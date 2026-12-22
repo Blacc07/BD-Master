@@ -7,7 +7,7 @@ from bd_master.database.repository import SQLiteRepository
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
-from bd_master.models import Pipeline
+from bd_master.models import Evidence, Pipeline
 
 
 def _repository(args) -> SQLiteRepository:
@@ -70,6 +70,24 @@ def _run_review(args) -> None:
                           "status": "REVIEW_REQUIRED"}))
 
 
+def _run_evidence(args) -> None:
+    evidence = Evidence(
+        source_name=args.source_name,
+        source_url=args.source_url,
+        claim=args.claim,
+        excerpt=args.excerpt,
+        confidence=args.confidence,
+    )
+    inserted = _repository(args).add_evidence(args.company_id, args.pipeline, evidence, args.actor)
+    print(json.dumps({"company_id": args.company_id, "pipeline": args.pipeline,
+                      "claim": args.claim, "inserted": inserted}))
+
+
+def _run_qualification(args) -> None:
+    result = _repository(args).qualify_opportunity(args.company_id, args.pipeline, args.actor)
+    print(json.dumps(result, indent=2))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="BD Master evidence-first prospect discovery")
     subparsers = parser.add_subparsers(dest="command")
@@ -108,6 +126,33 @@ def build_parser() -> argparse.ArgumentParser:
     promote.add_argument("--actor", required=True)
     promote.add_argument("--country")
 
+    evidence = subparsers.add_parser("evidence", help="Record source-backed evidence for one pipeline")
+    evidence.add_argument("--db", default="bd_master.sqlite3")
+    evidence_commands = evidence.add_subparsers(dest="evidence_command", required=True)
+    evidence_add = evidence_commands.add_parser("add", help="Attach a claim and source excerpt to a company")
+    evidence_add.add_argument("company_id")
+    evidence_add.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    evidence_add.add_argument("--source-name", required=True)
+    evidence_add.add_argument("--source-url", required=True)
+    evidence_add.add_argument("--claim", choices=[
+        "market_making_or_hft_activity",
+        "institutional_or_professional_presence",
+        "crypto_payment_product_or_infrastructure",
+        "business_customer_or_merchant_focus",
+        "retail_only_signal",
+        "consumer_only_signal",
+        "unsupported_entity",
+    ], required=True)
+    evidence_add.add_argument("--excerpt", required=True)
+    evidence_add.add_argument("--confidence", type=float, default=0.5)
+    evidence_add.add_argument("--actor", required=True)
+
+    qualification = subparsers.add_parser("qualify", help="Run hard gates for one company and pipeline")
+    qualification.add_argument("company_id")
+    qualification.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    qualification.add_argument("--db", default="bd_master.sqlite3")
+    qualification.add_argument("--actor", required=True)
+
     return parser
 
 
@@ -126,6 +171,10 @@ def main(argv: list[str] | None = None) -> None:
         _run_discovery(args)
     elif args.command == "review":
         _run_review(args)
+    elif args.command == "evidence":
+        _run_evidence(args)
+    elif args.command == "qualify":
+        _run_qualification(args)
 
 
 if __name__ == "__main__":
