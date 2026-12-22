@@ -24,7 +24,7 @@ class SQLiteRepository:
             connection.executescript(schema_path.read_text(encoding="utf-8"))
 
     def save_company(self, company: Company, actor: str = "system") -> None:
-        """Insert or update a company and append its current evidence/opportunities."""
+        """Idempotently upsert a company's current records and append an audit event."""
         with self._connect() as connection:
             connection.execute(
                 """INSERT INTO companies(company_id,name,website,country,created_at)
@@ -35,14 +35,14 @@ class SQLiteRepository:
             )
             for item in company.evidence:
                 connection.execute(
-                    """INSERT INTO evidence(company_id,source_name,source_url,claim,excerpt,observed_at,confidence)
+                    """INSERT OR IGNORE INTO evidence(company_id,source_name,source_url,claim,excerpt,observed_at,confidence)
                        VALUES(?,?,?,?,?,?,?)""",
                     (company.company_id, item.source_name, item.source_url, item.claim, item.excerpt,
                      item.observed_at.isoformat(), item.confidence),
                 )
             for contact in company.contacts:
                 connection.execute(
-                    """INSERT INTO contacts(company_id,full_name,role,source_url,publicly_listed,email)
+                    """INSERT OR IGNORE INTO contacts(company_id,full_name,role,source_url,publicly_listed,email)
                        VALUES(?,?,?,?,?,?)""",
                     (company.company_id, contact.full_name, contact.role, contact.source_url,
                      int(contact.publicly_listed), contact.email),
@@ -50,7 +50,9 @@ class SQLiteRepository:
             for opportunity in company.opportunities:
                 connection.execute(
                     """INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
-                       VALUES(?,?,?,?,?)""",
+                       VALUES(?,?,?,?,?)
+                       ON CONFLICT(company_id,pipeline) DO UPDATE SET
+                         status=excluded.status, score=excluded.score, reasons_json=excluded.reasons_json""",
                     (company.company_id, opportunity.pipeline.value, opportunity.status.value,
                      opportunity.score, json.dumps(opportunity.reasons)),
                 )
