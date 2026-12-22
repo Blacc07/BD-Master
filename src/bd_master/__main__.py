@@ -8,6 +8,7 @@ from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
 from bd_master.models import Contact, Evidence, Pipeline
+from bd_master.research.first_party import inspect_first_party_page
 
 
 def _repository(args) -> SQLiteRepository:
@@ -170,6 +171,14 @@ def build_parser() -> argparse.ArgumentParser:
     qualification.add_argument("--db", default="bd_master.sqlite3")
     qualification.add_argument("--actor", required=True)
 
+    research = subparsers.add_parser("research", help="Inspect one explicitly supplied first-party company page")
+    research.add_argument("company_id")
+    research.add_argument("--db", default="bd_master.sqlite3")
+    research_commands = research.add_subparsers(dest="research_command", required=True)
+    research_fetch = research_commands.add_parser("fetch", help="Fetch one official company, product, institutional, team, or leadership page")
+    research_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
+    research_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership"], required=True)
+
     contacts = subparsers.add_parser("contact", help="Record or list publicly sourced decision-makers")
     contacts.add_argument("--db", default="bd_master.sqlite3")
     contact_commands = contacts.add_subparsers(dest="contact_command", required=True)
@@ -207,6 +216,8 @@ def main(argv: list[str] | None = None) -> None:
         _run_qualification(args)
     elif args.command == "contact":
         _run_contacts(args)
+    elif args.command == "research" and args.research_command == "fetch":
+        _run_research(args)
 
 
 if __name__ == "__main__":
