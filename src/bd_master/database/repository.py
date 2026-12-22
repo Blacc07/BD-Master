@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from bd_master.discovery.review import SignalReviewState, validate_transition
-from bd_master.models import AuditEvent, Company, DecisionStatus, Evidence, Opportunity, Pipeline
+from bd_master.models import AuditEvent, Company, Contact, DecisionStatus, Evidence, Opportunity, Pipeline
 from bd_master.qualification.rules import qualify
 from bd_master.scoring.score import score_opportunity
 
@@ -246,6 +246,46 @@ class SQLiteRepository:
                                  "source_url": evidence.source_url}), now),
                 )
             return bool(cursor.rowcount)
+
+
+    def add_contact(self, company_id: str, contact: Contact, actor: str) -> bool:
+        """Store only explicitly sourced, publicly listed professional contacts."""
+        if not actor.strip():
+            raise ValueError("An actor label is required")
+        if not contact.publicly_listed:
+            raise ValueError("Only publicly listed professional contacts may be stored")
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO contacts(
+                   company_id,full_name,role,source_url,publicly_listed,email
+                   ) VALUES(?,?,?,?,?,?)""",
+                (company_id, contact.full_name, contact.role, contact.source_url,
+                 int(contact.publicly_listed), contact.email),
+            )
+            if cursor.rowcount:
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "public_contact_added", actor,
+                     json.dumps({"full_name": contact.full_name, "role": contact.role,
+                                 "source_url": contact.source_url, "email_supplied": bool(contact.email)}),
+                     datetime.now(timezone.utc).isoformat()),
+                )
+            return bool(cursor.rowcount)
+
+    def list_contacts(self, company_id: str) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT full_name,role,source_url,publicly_listed,email
+                   FROM contacts WHERE company_id=? ORDER BY full_name,role""",
+                (company_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def qualify_opportunity(self, company_id: str, pipeline: str, actor: str) -> dict:
         """Recalculate hard-gate status and informational score from pipeline-scoped evidence."""
