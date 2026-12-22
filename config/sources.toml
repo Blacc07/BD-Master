@@ -1,6 +1,7 @@
 # Public RSS sources. Signals are research leads only; they are NOT company qualification.
 # Google News RSS is an observed, undocumented endpoint. Revalidate periodically.
 # Edit enabled/terms to tune coverage. No crawler follows links from these feeds.
+# Crypto Briefing announced that its RSS feed is being retired; keep disabled unless its status changes.
 
 [[feeds]]
 name = "Google News — Market Making and HFT"
@@ -19,6 +20,14 @@ enabled = true
 max_items = 50
 
 [[feeds]]
+name = "Finextra — Trade Execution"
+pipeline = "market_making_hft"
+url = "https://www.finextra.com/rss/channel.aspx?channel=execution"
+terms = ["market making", "liquidity provider", "high-frequency", "algorithmic trading", "execution"]
+enabled = true
+max_items = 50
+
+[[feeds]]
 name = "Google News — Crypto Payments"
 pipeline = "crypto_payments"
 url = "https://news.google.com/rss/search?q=%22crypto+payments%22+OR+%22stablecoin+payments%22+OR+%22merchant+payments%22+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
@@ -30,7 +39,15 @@ max_items = 50
 name = "Finextra — Payments"
 pipeline = "crypto_payments"
 url = "https://www.finextra.com/rss/channel.aspx?channel=payments"
-terms = ["crypto", "stablecoin", "digital asset", "merchant", "cross-border"]
+terms = ["crypto", "stablecoin", "digital asset", "blockchain", "tokenized deposit"]
+enabled = true
+max_items = 50
+
+[[feeds]]
+name = "Finextra — Crypto"
+pipeline = "crypto_payments"
+url = "https://www.finextra.com/rss/channel.aspx?channel=crypto"
+terms = ["payment", "payments", "stablecoin", "merchant", "cross-border"]
 enabled = true
 max_items = 50
 
