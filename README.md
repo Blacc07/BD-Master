@@ -105,6 +105,32 @@ python -m bd_master review --db bd_master.sqlite3 export review-queue.csv --stat
 
 All state changes and promotions are audited. Use a real reviewer identifier for human review actions.
 
+## Evidence capture and qualification
+
+Evidence is attached to a specific pipeline so crypto-payment evidence cannot accidentally satisfy HFT gates, or vice versa. Each evidence record needs a source name, source URL, explicit claim label and exact excerpt. The reviewer supplies a confidence value; the default is a neutral 0.5.
+
+Add evidence for the crypto-payments pipeline:
+
+```bash
+python -m bd_master evidence --db bd_master.sqlite3 add COMPANY_ID \\
+  --pipeline crypto_payments \\
+  --source-name "Official product documentation" \\
+  --source-url "https://example.com/product" \\
+  --claim crypto_payment_product_or_infrastructure \\
+  --excerpt "Exact statement from the company's product documentation" \\
+  --confidence 0.8 --actor "reviewer"
+```
+
+Run the hard gates after collecting the required evidence:
+
+```bash
+python -m bd_master qualify COMPANY_ID --pipeline crypto_payments --db bd_master.sqlite3 --actor "reviewer"
+```
+
+For Market Making & HFT, use the claim labels `market_making_or_hft_activity` and `institutional_or_professional_presence`. For Crypto Payments, use `crypto_payment_product_or_infrastructure` and `business_customer_or_merchant_focus`. Exclusion claims (`retail_only_signal`, `consumer_only_signal`, `unsupported_entity`) cause rejection when supported by recorded evidence.
+
+Qualification is deterministic and auditable. It only evaluates evidence assigned to the selected pipeline. A score is informational and cannot override missing evidence or a hard exclusion. Legacy evidence records are migrated with no pipeline assignment and are not used to pass either pipeline's gates.
+
 ## Decision statuses
 
 - `QUALIFIED`: all mandatory gates pass with sufficient evidence.
