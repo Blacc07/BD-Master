@@ -32,11 +32,11 @@ def valid_hft(**overrides):
             "commercial_capacity": "PASS",
         },
         "commercial_metrics": {
-            "liquidity_and_trading_activity": 90,
-            "market_quality_need": 80,
-            "professional_maturity": 80,
-            "buying_signals": 85,
-            "ability_to_pay": 80,
+            "liquidity_and_trading_activity": metric(90),
+            "market_quality_need": metric(80),
+            "professional_maturity": metric(80),
+            "buying_signals": metric(85),
+            "ability_to_pay": metric(80),
         },
         "evidence": [
             evidence(),
