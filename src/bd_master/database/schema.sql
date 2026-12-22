@@ -34,13 +34,14 @@ CREATE INDEX IF NOT EXISTS idx_discovery_signals_pipeline_state
 CREATE TABLE IF NOT EXISTS evidence (
     evidence_id INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id TEXT NOT NULL REFERENCES companies(company_id),
+    pipeline TEXT,
     source_name TEXT NOT NULL,
     source_url TEXT NOT NULL,
     claim TEXT NOT NULL,
     excerpt TEXT NOT NULL,
     observed_at TEXT NOT NULL,
     confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
-    UNIQUE(company_id, source_url, claim, excerpt)
+    UNIQUE(company_id, pipeline, source_url, claim, excerpt)
 );
 
 CREATE TABLE IF NOT EXISTS opportunities (
