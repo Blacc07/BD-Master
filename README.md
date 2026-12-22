@@ -54,10 +54,10 @@ python -m bd_master --pipeline crypto_payments --db bd_master.sqlite3
 python -m bd_master --pipeline market_making_hft --db bd_master.sqlite3
 ```
 
-Preview without persistence:
+Preview without persistence (does not create or modify the database):
 
 ```bash
-python -m bd_master --dry-run
+python -m bd_master discover --dry-run
 ```
 
 Signals are stored with source/feed URL, article URL, publisher, publication date, matched terms, and observed timestamp. Repeated runs are idempotent. The default review state is `NEW`.
@@ -74,6 +74,34 @@ Review states are separate from company decision statuses:
 - `DISMISSED`
 
 Promotion and state changes are written to the audit log. Promoted signals cannot be silently reclassified or re-promoted.
+
+## Review queue commands
+
+List new signals:
+
+```bash
+python -m bd_master review --db bd_master.sqlite3 list --state NEW
+```
+
+Mark a signal as being researched:
+
+```bash
+python -m bd_master review --db bd_master.sqlite3 set-state SIGNAL_ID IN_REVIEW --actor "reviewer" --notes "Checking official company sources"
+```
+
+Promote only after verifying the company identity and first-party source:
+
+```bash
+python -m bd_master review --db bd_master.sqlite3 promote SIGNAL_ID --company-name "Example Payments" --website "https://example.com" --evidence-url "https://example.com/about" --evidence-excerpt "Exact relevant statement from the official company page" --actor "reviewer"
+```
+
+Export the review queue:
+
+```bash
+python -m bd_master review --db bd_master.sqlite3 export review-queue.csv --state NEW
+```
+
+All state changes and promotions are audited. Use a real reviewer identifier for human review actions.
 
 ## Decision statuses
 
