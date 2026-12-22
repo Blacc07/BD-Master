@@ -17,16 +17,16 @@ The system is designed for a $0/month enrichment budget. It must not invent comp
 - Keep an auditable decision history.
 - Use free/public sources and adapters only; no paid enrichment dependencies.
 
-## Initial architecture
+## Architecture
 
-- `discovery/market_making` and `discovery/payments`: independent pipeline boundaries.
+- `discovery`: independent RSS/Atom discovery pipelines and explicit human review.
 - `qualification`: hard eligibility gates and explicit statuses.
 - `scoring`: transparent, explainable score components.
 - `sources`: provenance records and adapter contracts.
 - `deduplication`: conservative company identity matching.
-- `database`: SQLite persistence foundation.
+- `database`: SQLite persistence for signals, companies, evidence, opportunities, contacts, and audit events.
 - `exports`: CSV output.
-- `tests`: acceptance tests for core rules.
+- `tests`: acceptance tests for core rules and review safeguards.
 
 ## Quick start
 
@@ -39,9 +39,41 @@ python -m pip install -e ".[dev]"
 pytest
 ```
 
-## Current scope
+## Run discovery
 
-This repository starts with the domain model and quality controls. It does not yet contain production web crawlers, a dashboard, or a scheduled deployment. Source adapters must be added with source-specific terms, rate limits, and tests before being enabled.
+Run both pipelines and persist newly discovered signals to SQLite:
+
+```bash
+python -m bd_master --db bd_master.sqlite3
+```
+
+Run one pipeline:
+
+```bash
+python -m bd_master --pipeline crypto_payments --db bd_master.sqlite3
+python -m bd_master --pipeline market_making_hft --db bd_master.sqlite3
+```
+
+Preview without persistence:
+
+```bash
+python -m bd_master --dry-run
+```
+
+Signals are stored with source/feed URL, article URL, publisher, publication date, matched terms, and observed timestamp. Repeated runs are idempotent. The default review state is `NEW`.
+
+## Human review and promotion
+
+A discovery signal is **not** a company and is **not** qualified. Reviewers must explicitly move it from `NEW` to `IN_REVIEW`. Only then can it be promoted, and promotion requires a human-supplied company name, official HTTPS website, and first-party evidence URL hosted on that website's domain. The promoted company receives a `REVIEW_REQUIRED` opportunity; discovery alone never satisfies the pipeline hard gates.
+
+Review states are separate from company decision statuses:
+
+- `NEW`
+- `IN_REVIEW`
+- `PROMOTED_TO_COMPANY`
+- `DISMISSED`
+
+Promotion and state changes are written to the audit log. Promoted signals cannot be silently reclassified or re-promoted.
 
 ## Decision statuses
 
