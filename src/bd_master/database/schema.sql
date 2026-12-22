@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS evidence (
     claim TEXT NOT NULL,
     excerpt TEXT NOT NULL,
     observed_at TEXT NOT NULL,
-    confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1)
+    confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
+    UNIQUE(company_id, source_url, claim, excerpt)
 );
 
 CREATE TABLE IF NOT EXISTS opportunities (
@@ -25,7 +26,8 @@ CREATE TABLE IF NOT EXISTS opportunities (
     pipeline TEXT NOT NULL,
     status TEXT NOT NULL,
     score REAL NOT NULL DEFAULT 0,
-    reasons_json TEXT NOT NULL DEFAULT '[]'
+    reasons_json TEXT NOT NULL DEFAULT '[]',
+    UNIQUE(company_id, pipeline)
 );
 
 CREATE TABLE IF NOT EXISTS contacts (
@@ -35,7 +37,8 @@ CREATE TABLE IF NOT EXISTS contacts (
     role TEXT NOT NULL,
     source_url TEXT NOT NULL,
     publicly_listed INTEGER NOT NULL DEFAULT 1,
-    email TEXT
+    email TEXT,
+    UNIQUE(company_id, full_name, role, source_url)
 );
 
 CREATE TABLE IF NOT EXISTS audit_events (
