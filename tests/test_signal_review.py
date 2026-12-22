@@ -94,7 +94,7 @@ def test_review_transition_cannot_skip_review_or_promote_directly(tmp_path):
     repo = SQLiteRepository(tmp_path / "transitions.sqlite3")
     signal = sample_signal()
     repo.save_signals([signal])
-    with pytest.raises(ValueError, match="IN_REVIEW"):
+    with pytest.raises(ValueError, match="Invalid signal review transition"):
         repo.update_signal_review(signal.signal_id, "PROMOTED_TO_COMPANY", actor="reviewer")
     repo.update_signal_review(signal.signal_id, "DISMISSED", actor="reviewer")
     repo.update_signal_review(signal.signal_id, "NEW", actor="reviewer", notes="Reopened")
