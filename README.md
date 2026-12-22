@@ -66,9 +66,9 @@ Signals are stored with source/feed URL, article URL, publisher, publication dat
 
 The configured feeds are split by pipeline: Google News plus Finextra Trade Execution for HFT/electronic trading, and Google News plus Finextra Payments/Crypto for payment infrastructure. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that can be run manually and is scheduled weekly.
 
-## Human review and promotion
+## Optional manual review and legacy promotion path
 
-A discovery signal is **not** a company and is **not** qualified. Reviewers must explicitly move it from `NEW` to `IN_REVIEW`. Only then can it be promoted, and promotion requires a human-supplied company name, official HTTPS website, and first-party evidence URL hosted on that website's domain. The promoted company receives a `REVIEW_REQUIRED` opportunity; discovery alone never satisfies the pipeline hard gates.
+Human review is an optional exception and audit path, not a required step in the autonomous decision engine. The legacy signal-promotion commands remain available for manual investigations and exceptional cases. A discovery signal is **not** itself a verified company or qualified opportunity; any automated discovery-to-company adapter must establish identity with attributable first-party evidence before creating a candidate. The legacy manual promotion command still requires an explicitly supplied company name, official HTTPS website, and first-party evidence URL, and creates a `REVIEW_REQUIRED` opportunity.
 
 Review states are separate from company decision statuses:
 
@@ -176,7 +176,7 @@ Create a JSON input file for a company already in the local company database. Ex
   "commercial_metrics": {
     "liquidity_and_trading_activity": {
       "value": 82,
-      "source_url": "https://example.com/market-data",
+      "source_url": "https://example.com/about",
       "observed_at": "2026-12-22T10:00:00+00:00",
       "method": "30-day median normalized against the configured peer set"
     }
