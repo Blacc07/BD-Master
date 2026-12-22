@@ -336,6 +336,14 @@ class SQLiteRepository:
                     (company.company_id, opportunity.pipeline.value, opportunity.status.value,
                      opportunity.score, json.dumps(opportunity.reasons)),
                 )
+                for item in opportunity.evidence:
+                    connection.execute(
+                        """INSERT OR IGNORE INTO evidence(
+                           company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+                           ) VALUES(?,?,?,?,?,?,?,?)""",
+                        (company.company_id, opportunity.pipeline.value, item.source_name, item.source_url,
+                         item.claim, item.excerpt, item.observed_at.isoformat(), item.confidence),
+                    )
             connection.execute(
                 """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
                    VALUES(?,?,?,?,datetime('now'))""",
