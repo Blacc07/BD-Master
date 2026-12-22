@@ -131,6 +131,21 @@ For Market Making & HFT, use the claim labels `market_making_or_hft_activity` an
 
 Qualification is deterministic and auditable. It only evaluates evidence assigned to the selected pipeline. A score is informational and cannot override missing evidence or a hard exclusion. Legacy evidence records are migrated with no pipeline assignment and are not used to pass either pipeline's gates.
 
+## Public decision-maker records
+
+Add a professional contact only after confirming the person's name and role on a public source page:
+
+```bash
+python -m bd_master contact --db bd_master.sqlite3 add COMPANY_ID \\
+  --full-name "Alex Example" \\
+  --role "Head of Trading" \\
+  --source-url "https://example.com/team" \\
+  --actor "reviewer"
+python -m bd_master contact --db bd_master.sqlite3 list COMPANY_ID
+```
+
+An email is optional and must only be supplied when that exact email is explicitly published at the cited source URL. The system does not guess email formats, infer private contact details, or automate outreach. Contacts are deduplicated and changes are audited.
+
 ## Decision statuses
 
 - `QUALIFIED`: all mandatory gates pass with sufficient evidence.
