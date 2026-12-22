@@ -1,0 +1,56 @@
+# BD Master
+
+BD Master is an evidence-first prospect discovery and qualification system for two independent markets:
+
+1. **Market Making & HFT**
+2. **Crypto Payment Infrastructure**
+
+The system is designed for a $0/month enrichment budget. It must not invent company facts, people, roles, emails, or source evidence. Discovery volume targets are operational goals, never reasons to weaken qualification standards.
+
+## Principles
+
+- Preserve source URLs, retrieval timestamps, evidence excerpts, and provenance.
+- Separate discovery from eligibility, scoring, and human review.
+- Reject or flag records when required evidence is absent or contradictory.
+- Deduplicate companies while retaining multiple service opportunities.
+- Never initiate outreach automatically.
+- Keep an auditable decision history.
+- Use free/public sources and adapters only; no paid enrichment dependencies.
+
+## Initial architecture
+
+- `discovery/market_making` and `discovery/payments`: independent pipeline boundaries.
+- `qualification`: hard eligibility gates and explicit statuses.
+- `scoring`: transparent, explainable score components.
+- `sources`: provenance records and adapter contracts.
+- `deduplication`: conservative company identity matching.
+- `database`: SQLite persistence foundation.
+- `exports`: CSV output.
+- `tests`: acceptance tests for core rules.
+
+## Quick start
+
+Requires Python 3.11+.
+
+```bash
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -e ".[dev]"
+pytest
+```
+
+## Current scope
+
+This repository starts with the domain model and quality controls. It does not yet contain production web crawlers, a dashboard, or a scheduled deployment. Source adapters must be added with source-specific terms, rate limits, and tests before being enabled.
+
+## Decision statuses
+
+- `QUALIFIED`: all mandatory gates pass with sufficient evidence.
+- `REVIEW_REQUIRED`: potentially relevant, but evidence or interpretation needs a human.
+- `REJECTED`: a hard exclusion applies.
+- `MONITOR`: relevant signal, but not currently actionable.
+- `DUPLICATE`: same underlying company as an existing canonical record.
+
+## Safety and data quality
+
+A prospect is not qualified merely because a search result mentions a keyword. Every positive decision must be traceable to evidence. Contact details are stored only when publicly published and source-attributed. No guessing or automated unsolicited outreach.
