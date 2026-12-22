@@ -142,12 +142,13 @@ class SQLiteRepository:
                 raise KeyError(f"Unknown discovery signal: {signal_id}")
             if signal["review_state"] != SignalReviewState.IN_REVIEW.value:
                 raise ValueError("Signal must be IN_REVIEW before promotion")
-            existing = connection.execute(
-                "SELECT company_id FROM companies WHERE lower(replace(website,'www.',''))=?",
-                (website.lower().replace("www.", ""),),
-            ).fetchone()
-            if existing is not None:
-                raise ValueError(f"Company website already exists as company_id {existing['company_id']}")
+            existing_companies = connection.execute(
+                "SELECT company_id,website FROM companies"
+            ).fetchall()
+            for existing in existing_companies:
+                existing_host = urlparse(existing["website"]).hostname
+                if existing_host and existing_host.lower().removeprefix("www.") == website_host:
+                    raise ValueError(f"Company website already exists as company_id {existing['company_id']}")
             connection.execute(
                 "INSERT INTO companies(company_id,name,website,country,created_at) VALUES(?,?,?,?,?)",
                 (company_id, company_name.strip(), website, country, now.isoformat()),
