@@ -313,7 +313,14 @@ class SQLiteRepository:
                      name=excluded.name, website=excluded.website, country=excluded.country""",
                 (company.company_id, company.name, company.website, company.country, company.created_at.isoformat()),
             )
+            opportunity_evidence_keys = {
+                (item.source_url, item.claim, item.excerpt)
+                for opportunity in company.opportunities
+                for item in opportunity.evidence
+            }
             for item in company.evidence:
+                if (item.source_url, item.claim, item.excerpt) in opportunity_evidence_keys:
+                    continue
                 connection.execute(
                     """INSERT OR IGNORE INTO evidence(company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence)
                        VALUES(?,?,?,?,?,?,?,?)""",
