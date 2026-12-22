@@ -60,6 +60,7 @@ class AutomatedDecision:
     identity_status: str
     reasons: tuple[str, ...]
     score_breakdown: dict[str, float]
+    metric_provenance: dict[str, dict[str, str]]
     confidence_breakdown: dict[str, float]
     retry_count: int
     evaluated_at: str
@@ -178,14 +179,34 @@ def evaluate_candidate(payload: dict[str, Any]) -> AutomatedDecision:
         raise ValueError("commercial_metrics must be an object")
     weights = PIPELINE_DIMENSIONS[pipeline]
     score_parts: dict[str, float] = {}
+    metric_provenance: dict[str, dict[str, str]] = {}
+    evidence_urls = {item["source_url"] for item in evidence}
     present_weight = 0.0
     weighted_total = 0.0
-    for name, value in dimensions.items():
+    for name, metric in dimensions.items():
         if name not in weights:
             raise ValueError(f"Unsupported commercial metric for {pipeline}: {name}")
-        score = _number(value, f"commercial_metrics.{name}")
+        if not isinstance(metric, dict):
+            raise ValueError(f"commercial_metrics.{name} must include value, source_url, observed_at, and method")
+        score = _number(metric.get("value"), f"commercial_metrics.{name}.value")
+        source_url = metric.get("source_url")
+        observed_at = metric.get("observed_at")
+        method = metric.get("method")
+        if not isinstance(source_url, str) or urlparse(source_url).scheme != "https" or source_url not in evidence_urls:
+            raise ValueError(f"commercial_metrics.{name}.source_url must match a recorded HTTPS evidence source")
+        if not isinstance(observed_at, str) or not isinstance(method, str) or not method.strip():
+            raise ValueError(f"commercial_metrics.{name} requires observed_at and a non-empty method")
+        try:
+            datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError(f"commercial_metrics.{name}.observed_at must be ISO-8601") from exc
         weight = weights[name]
         score_parts[name] = score
+        metric_provenance[name] = {
+            "source_url": source_url,
+            "observed_at": observed_at,
+            "method": method.strip(),
+        }
         weighted_total += score * weight
         present_weight += weight
     opportunity_score = round(weighted_total / present_weight, 2) if present_weight else 0.0
@@ -194,7 +215,10 @@ def evaluate_candidate(payload: dict[str, Any]) -> AutomatedDecision:
 
     status = "EXCLUDE"
     eligible = False
-    if definitive_failure or identity == "INVALID":
+    identity_invalid_definitive = payload.get("identity_invalid_definitive", False)
+    if not isinstance(identity_invalid_definitive, bool):
+        raise ValueError("identity_invalid_definitive must be boolean")
+    if definitive_failure or (identity == "INVALID" and identity_invalid_definitive):
         status = "REJECTED"
         reasons.append("A definitive identity or eligibility failure blocks submission")
     elif unavailable:
@@ -226,7 +250,7 @@ def evaluate_candidate(payload: dict[str, Any]) -> AutomatedDecision:
         eligible = True
         reasons.append("Identity verified; all mandatory checks passed; confidence and commercial thresholds met")
 
-    if identity == "INVALID" and not definitive_failure:
+    if identity == "INVALID" and not identity_invalid_definitive and not definitive_failure:
         reasons.append("Identity invalidity was supplied without definitive corroboration; treated as unknown")
         status = "EXCLUDE"
         eligible = False
@@ -241,6 +265,7 @@ def evaluate_candidate(payload: dict[str, Any]) -> AutomatedDecision:
         identity_status=identity,
         reasons=tuple(dict.fromkeys(reasons)),
         score_breakdown=score_parts,
+        metric_provenance=metric_provenance,
         confidence_breakdown=confidence_parts,
         retry_count=retry_count,
         evaluated_at=datetime.now(timezone.utc).isoformat(),
