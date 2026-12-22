@@ -39,3 +39,8 @@ Adapters are not enabled merely by implementing the interface. Each needs docume
 3. Source-specific discovery adapters with compliance notes.
 4. Review queue and dashboard.
 5. Scheduling, monitoring, backups, and operational runbook.
+
+
+## Pipeline-scoped evidence and qualification
+
+Evidence rows are associated with a pipeline. The qualification service reads only evidence explicitly assigned to the opportunity's pipeline; generic legacy evidence is preserved but excluded from hard-gate evaluation. The CLI accepts source name, URL, claim label, exact excerpt, reviewer confidence and actor. Qualification persists the resulting status, score and reasons and appends an audit event. Scores are informational only and do not override hard-gate results.
