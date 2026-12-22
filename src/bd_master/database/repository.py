@@ -409,6 +409,17 @@ class SQLiteRepository:
                  json.dumps(event.details, sort_keys=True), event.occurred_at.isoformat()),
             )
 
+    def get_company(self, company_id: str) -> dict:
+        """Return the canonical company identity needed to scope first-party research."""
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT company_id,name,website,country,created_at FROM companies WHERE company_id=?",
+                (company_id,),
+            ).fetchone()
+        if row is None:
+            raise KeyError(f"Unknown company: {company_id}")
+        return dict(row)
+
     def list_companies(self) -> list[dict]:
         with self._connect() as connection:
             rows = connection.execute(
