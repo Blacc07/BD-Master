@@ -54,3 +54,26 @@ def test_legacy_discovery_invocation_is_preserved():
     assert normalize_argv(["--db", "leads.sqlite3"]) == ["discover", "--db", "leads.sqlite3"]
     assert normalize_argv(["--pipeline", "crypto_payments"]) == ["discover", "--pipeline", "crypto_payments"]
     assert normalize_argv(["review", "list"]) == ["review", "list"]
+
+
+
+def test_evidence_and_qualification_cli_commands_parse():
+    parser = build_parser()
+    evidence = parser.parse_args([
+        "evidence", "--db", "leads.sqlite3", "add", "company-1",
+        "--pipeline", "crypto_payments",
+        "--source-name", "Official docs",
+        "--source-url", "https://example.com/product",
+        "--claim", "crypto_payment_product_or_infrastructure",
+        "--excerpt", "The company provides stablecoin settlement.",
+        "--actor", "analyst",
+    ])
+    assert evidence.command == "evidence"
+    assert evidence.evidence_command == "add"
+    assert evidence.pipeline == "crypto_payments"
+
+    qualification = parser.parse_args([
+        "qualify", "company-1", "--pipeline", "crypto_payments", "--actor", "analyst"
+    ])
+    assert qualification.command == "qualify"
+    assert qualification.company_id == "company-1"
