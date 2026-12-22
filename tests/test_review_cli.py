@@ -1,6 +1,6 @@
 import csv
 
-from bd_master.__main__ import build_parser
+from bd_master.__main__ import build_parser, normalize_argv
 from bd_master.exports.signal_export import export_signals
 
 
@@ -47,3 +47,10 @@ def test_signal_csv_export_includes_provenance_and_review_state(tmp_path):
     assert rows[0]["article_url"] == "https://publisher.example/article"
     assert rows[0]["review_state"] == "NEW"
     assert rows[0]["matched_terms"] == "stablecoin; merchant"
+
+
+
+def test_legacy_discovery_invocation_is_preserved():
+    assert normalize_argv(["--db", "leads.sqlite3"]) == ["discover", "--db", "leads.sqlite3"]
+    assert normalize_argv(["--pipeline", "crypto_payments"]) == ["discover", "--pipeline", "crypto_payments"]
+    assert normalize_argv(["review", "list"]) == ["review", "list"]
