@@ -409,6 +409,84 @@ class SQLiteRepository:
                  json.dumps(event.details, sort_keys=True), event.occurred_at.isoformat()),
             )
 
+    def save_automated_decision(self, company_id: str, decision: dict, actor: str = "automation") -> int:
+        """Persist an immutable decision snapshot and expose eligible leads in submissions."""
+        if not actor.strip():
+            raise ValueError("An actor label is required")
+        pipeline = Pipeline(decision["pipeline"])
+        status = decision["status"]
+        if status not in {"QUALIFIED_HIGH", "QUALIFIED_MEDIUM", "MONITOR", "REJECTED", "EXCLUDE", "RETRY"}:
+            raise ValueError(f"Unsupported automated decision status: {status}")
+        eligible = bool(decision["submission_eligible"])
+        if eligible != (status in {"QUALIFIED_HIGH", "QUALIFIED_MEDIUM"}):
+            raise ValueError("Only qualified high/medium decisions may be submission eligible")
+        now = decision["evaluated_at"]
+        legacy_status = (
+            DecisionStatus.QUALIFIED.value if eligible else
+            DecisionStatus.REJECTED.value if status == "REJECTED" else
+            DecisionStatus.MONITOR.value if status == "MONITOR" else
+            DecisionStatus.REVIEW_REQUIRED.value
+        )
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            cursor = connection.execute(
+                """INSERT INTO qualification_decisions(
+                   company_id,pipeline,status,submission_eligible,opportunity_score,
+                   evidence_confidence,decision_json,evaluated_at)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (company_id, pipeline.value, status, int(eligible),
+                 decision["opportunity_score"], decision["evidence_confidence"],
+                 json.dumps(decision, sort_keys=True), now),
+            )
+            connection.execute(
+                """INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
+                   VALUES(?,?,?,?,?)
+                   ON CONFLICT(company_id,pipeline) DO UPDATE SET
+                     status=excluded.status,score=excluded.score,reasons_json=excluded.reasons_json""",
+                (company_id, pipeline.value, legacy_status, decision["opportunity_score"],
+                 json.dumps(list(decision.get("reasons", [])))),
+            )
+            connection.execute(
+                """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                   VALUES(?,?,?,?,?)""",
+                (company_id, "automated_qualification_decision", actor,
+                 json.dumps({"pipeline": pipeline.value, "status": status,
+                             "submission_eligible": eligible,
+                             "opportunity_score": decision["opportunity_score"],
+                             "evidence_confidence": decision["evidence_confidence"],
+                             "decision_id": cursor.lastrowid}), now),
+            )
+            return int(cursor.lastrowid)
+
+    def list_submissions(self, pipeline: str | None = None) -> list[dict]:
+        """Return the latest eligible decision per company and pipeline."""
+        query = """SELECT d.decision_id,d.company_id,c.name,c.website,d.pipeline,d.status,
+                          d.opportunity_score,d.evidence_confidence,d.evaluated_at,d.decision_json
+                   FROM qualification_decisions d
+                   JOIN companies c ON c.company_id=d.company_id
+                   WHERE d.submission_eligible=1
+                     AND d.decision_id=(
+                         SELECT MAX(latest.decision_id) FROM qualification_decisions latest
+                         WHERE latest.company_id=d.company_id AND latest.pipeline=d.pipeline
+                     )"""
+        params: tuple = ()
+        if pipeline is not None:
+            query += " AND d.pipeline=?"
+            params = (Pipeline(pipeline).value,)
+        query += " ORDER BY d.opportunity_score DESC,d.evidence_confidence DESC"
+        with self._connect() as connection:
+            rows = connection.execute(query, params).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["decision"] = json.loads(item.pop("decision_json"))
+            result.append(item)
+        return result
+
     def get_company(self, company_id: str) -> dict:
         """Return the canonical company identity needed to scope first-party research."""
         with self._connect() as connection:
