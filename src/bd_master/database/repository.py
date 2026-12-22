@@ -84,6 +84,8 @@ class SQLiteRepository:
     def update_signal_review(
         self, signal_id: str, target_state: str, actor: str, notes: str | None = None
     ) -> None:
+        if not actor.strip():
+            raise ValueError("A reviewer actor label is required")
         with self._connect() as connection:
             row = connection.execute(
                 "SELECT review_state FROM discovery_signals WHERE signal_id=?", (signal_id,)
@@ -118,6 +120,8 @@ class SQLiteRepository:
         """Create a REVIEW_REQUIRED company record from explicit human-verified details."""
         if not company_name.strip() or not first_party_evidence_excerpt.strip():
             raise ValueError("Company name and first-party evidence excerpt are required")
+        if not actor.strip():
+            raise ValueError("A reviewer actor label is required")
         website_parts = urlparse(website)
         evidence_parts = urlparse(first_party_evidence_url)
         if website_parts.scheme != "https" or not website_parts.hostname:
@@ -153,7 +157,7 @@ class SQLiteRepository:
                    VALUES(?,?,?,?,?,?,?)""",
                 (company_id, "Company first-party source", first_party_evidence_url,
                  "company_identity_and_first_party_presence", first_party_evidence_excerpt.strip(),
-                 now.isoformat(), 0.8),
+                 now.isoformat(), 0.5),
             )
             connection.execute(
                 """INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
