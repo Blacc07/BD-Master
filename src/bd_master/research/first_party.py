@@ -48,8 +48,10 @@ class _SameSiteRedirect(HTTPRedirectHandler):
         self.official_host = official_host
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not _same_site(_host(newurl), self.official_host):
+        redirect_host = _host(newurl)
+        if not _same_site(redirect_host, self.official_host):
             raise ValueError("Cross-domain redirects are blocked during first-party research")
+        _assert_public_host(redirect_host)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
