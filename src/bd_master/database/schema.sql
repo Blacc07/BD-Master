@@ -8,6 +8,29 @@ CREATE TABLE IF NOT EXISTS companies (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS discovery_signals (
+    signal_id TEXT PRIMARY KEY,
+    pipeline TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    feed_url TEXT NOT NULL,
+    article_url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    publisher TEXT,
+    published_at TEXT,
+    matched_terms_json TEXT NOT NULL DEFAULT '[]',
+    observed_at TEXT NOT NULL,
+    review_state TEXT NOT NULL DEFAULT 'NEW'
+        CHECK(review_state IN ('NEW','IN_REVIEW','PROMOTED_TO_COMPANY','DISMISSED')),
+    review_notes TEXT,
+    company_id TEXT REFERENCES companies(company_id),
+    reviewed_by TEXT,
+    reviewed_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_discovery_signals_pipeline_state
+    ON discovery_signals(pipeline, review_state, observed_at);
+
 CREATE TABLE IF NOT EXISTS evidence (
     evidence_id INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id TEXT NOT NULL REFERENCES companies(company_id),
