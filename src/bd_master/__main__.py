@@ -5,6 +5,7 @@ import json
 from bd_master.database.repository import SQLiteRepository
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
+from bd_master.exports.signal_export import export_signals
 from bd_master.models import Pipeline
 
 
@@ -51,6 +52,9 @@ def _run_review(args) -> None:
     elif args.review_command == "set-state":
         repo.update_signal_review(args.signal_id, args.target_state, args.actor, args.notes)
         print(json.dumps({"updated": args.signal_id, "review_state": args.target_state}))
+    elif args.review_command == "export":
+        path = export_signals(repo.list_signals(args.state, args.pipeline), args.destination)
+        print(json.dumps({"exported_to": str(path)}))
     elif args.review_command == "promote":
         company_id = repo.promote_signal(
             signal_id=args.signal_id,
@@ -82,6 +86,11 @@ def build_parser() -> argparse.ArgumentParser:
     listing = review_commands.add_parser("list", help="List queued signals")
     listing.add_argument("--state", choices=["NEW", "IN_REVIEW", "PROMOTED_TO_COMPANY", "DISMISSED"])
     listing.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+
+    export = review_commands.add_parser("export", help="Export queued signals to CSV")
+    export.add_argument("destination")
+    export.add_argument("--state", choices=["NEW", "IN_REVIEW", "PROMOTED_TO_COMPANY", "DISMISSED"])
+    export.add_argument("--pipeline", choices=[p.value for p in Pipeline])
 
     state = review_commands.add_parser("set-state", help="Move a signal through the review workflow")
     state.add_argument("signal_id")
