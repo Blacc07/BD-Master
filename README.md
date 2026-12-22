@@ -41,7 +41,9 @@ pytest
 
 ## Run discovery
 
-Run both pipelines and persist newly discovered signals to SQLite:
+The weekday GitHub Actions workflow is configured to run both pipelines and update the private SQLite database in `data/bd_master.sqlite3`. It runs at 07:15 UTC on weekdays and can be started manually from the Actions tab. GitHub's scheduled workflows run from the default branch, so this automation becomes active after the PR is merged.
+
+To run locally, run both pipelines and persist newly discovered signals to SQLite:
 
 ```bash
 python -m bd_master --db bd_master.sqlite3
