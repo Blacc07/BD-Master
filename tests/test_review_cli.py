@@ -1,0 +1,49 @@
+import csv
+
+from bd_master.__main__ import build_parser
+from bd_master.exports.signal_export import export_signals
+
+
+def test_review_cli_parses_list_and_promotion_commands():
+    parser = build_parser()
+    listing = parser.parse_args(["review", "--db", "queue.sqlite3", "list", "--state", "NEW"])
+    assert listing.command == "review"
+    assert listing.review_command == "list"
+    assert listing.db == "queue.sqlite3"
+    assert listing.state == "NEW"
+
+    promotion = parser.parse_args([
+        "review", "promote", "signal-1",
+        "--company-name", "Example",
+        "--website", "https://example.com",
+        "--evidence-url", "https://example.com/about",
+        "--evidence-excerpt", "Official company profile",
+        "--actor", "reviewer",
+    ])
+    assert promotion.review_command == "promote"
+    assert promotion.signal_id == "signal-1"
+    assert promotion.actor == "reviewer"
+
+
+def test_signal_csv_export_includes_provenance_and_review_state(tmp_path):
+    destination = export_signals([{
+        "signal_id": "signal-1",
+        "pipeline": "crypto_payments",
+        "review_state": "NEW",
+        "source_name": "Example feed",
+        "publisher": "Publisher",
+        "title": "Stablecoin payments",
+        "summary": "Merchant payment article",
+        "article_url": "https://publisher.example/article",
+        "feed_url": "https://publisher.example/rss",
+        "published_at": "2026-12-22T10:00:00Z",
+        "matched_terms": ["stablecoin", "merchant"],
+        "observed_at": "2026-12-22T11:00:00+00:00",
+        "review_notes": None,
+        "company_id": None,
+    }], tmp_path / "exports" / "queue.csv")
+    with destination.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[0]["article_url"] == "https://publisher.example/article"
+    assert rows[0]["review_state"] == "NEW"
+    assert rows[0]["matched_terms"] == "stablecoin; merchant"
