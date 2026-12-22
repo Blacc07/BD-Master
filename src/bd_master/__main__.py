@@ -1,6 +1,7 @@
 """Command-line tools for discovery and human review."""
 import argparse
 import json
+import sys
 
 from bd_master.database.repository import SQLiteRepository
 from bd_master.discovery.config import load_feeds
@@ -110,17 +111,18 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main() -> None:
+def normalize_argv(argv: list[str]) -> list[str]:
+    """Keep legacy discovery flags working without an explicit subcommand."""
+    normalized = list(argv)
+    if not normalized or normalized[0].startswith("-"):
+        normalized.insert(0, "discover")
+    return normalized
+
+
+def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
-    args = parser.parse_args()
-    # Preserve the original invocation as a shorthand for discovery.
-    if args.command in (None, "discover"):
-        if args.command is None:
-            args.command = "discover"
-            args.pipeline = None
-            args.config = "config/sources.toml"
-            args.db = "bd_master.sqlite3"
-            args.dry_run = False
+    args = parser.parse_args(normalize_argv(sys.argv[1:] if argv is None else argv))
+    if args.command == "discover":
         _run_discovery(args)
     elif args.command == "review":
         _run_review(args)
