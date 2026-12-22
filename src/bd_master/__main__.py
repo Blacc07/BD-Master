@@ -7,7 +7,7 @@ from bd_master.database.repository import SQLiteRepository
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
-from bd_master.models import Evidence, Pipeline
+from bd_master.models import Contact, Evidence, Pipeline
 
 
 def _repository(args) -> SQLiteRepository:
@@ -88,6 +88,23 @@ def _run_qualification(args) -> None:
     print(json.dumps(result, indent=2))
 
 
+def _run_contacts(args) -> None:
+    repo = _repository(args)
+    if args.contact_command == "add":
+        contact = Contact(
+            full_name=args.full_name,
+            role=args.role,
+            source_url=args.source_url,
+            publicly_listed=True,
+            email=args.email,
+        )
+        inserted = repo.add_contact(args.company_id, contact, args.actor)
+        print(json.dumps({"company_id": args.company_id, "full_name": args.full_name,
+                          "inserted": inserted, "publicly_listed": True}))
+    elif args.contact_command == "list":
+        print(json.dumps(repo.list_contacts(args.company_id), indent=2, ensure_ascii=False))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="BD Master evidence-first prospect discovery")
     subparsers = parser.add_subparsers(dest="command")
@@ -153,6 +170,19 @@ def build_parser() -> argparse.ArgumentParser:
     qualification.add_argument("--db", default="bd_master.sqlite3")
     qualification.add_argument("--actor", required=True)
 
+    contacts = subparsers.add_parser("contact", help="Record or list publicly sourced decision-makers")
+    contacts.add_argument("--db", default="bd_master.sqlite3")
+    contact_commands = contacts.add_subparsers(dest="contact_command", required=True)
+    contact_add = contact_commands.add_parser("add", help="Add a publicly listed professional contact")
+    contact_add.add_argument("company_id")
+    contact_add.add_argument("--full-name", required=True)
+    contact_add.add_argument("--role", required=True)
+    contact_add.add_argument("--source-url", required=True)
+    contact_add.add_argument("--email", help="Only supply when explicitly published at the source URL")
+    contact_add.add_argument("--actor", required=True)
+    contact_list = contact_commands.add_parser("list", help="List contacts for a company")
+    contact_list.add_argument("company_id")
+
     return parser
 
 
@@ -175,6 +205,8 @@ def main(argv: list[str] | None = None) -> None:
         _run_evidence(args)
     elif args.command == "qualify":
         _run_qualification(args)
+    elif args.command == "contact":
+        _run_contacts(args)
 
 
 if __name__ == "__main__":
