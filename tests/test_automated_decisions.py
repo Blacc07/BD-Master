@@ -88,7 +88,7 @@ def test_missing_mandatory_check_never_passes():
 
 
 def test_commercial_score_does_not_override_low_confidence():
-    payload = valid_hft(evidence=[evidence("https://company.example", 0.2)])
+    payload = valid_hft(evidence=[evidence("https://company.example/about", 0.2)])
     result = evaluate_candidate(payload)
     assert result.opportunity_score > 75
     assert result.status == "EXCLUDE"
