@@ -111,11 +111,11 @@ def test_payment_pipeline_uses_separate_metric_model():
             "commercial_capacity": "PASS",
         },
         "commercial_metrics": {
-            "operational_maturity": metric(80),
-            "payment_activity": metric(75),
-            "expansion_and_adoption": metric(80),
-            "crypto_payment_fit": metric(80),
-            "ability_to_pay": metric(75),
+            "operational_maturity": metric(70),
+            "payment_activity": metric(65),
+            "expansion_and_adoption": metric(70),
+            "crypto_payment_fit": metric(70),
+            "ability_to_pay": metric(65),
         },
         "evidence": [evidence(), evidence("https://registry.example/company")],
     }
