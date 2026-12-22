@@ -12,6 +12,15 @@ def evidence(url="https://company.example/about", reliability=0.95):
     }
 
 
+def metric(value, url="https://company.example/about"):
+    return {
+        "value": value,
+        "source_url": url,
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "method": "Normalized 30-day metric mapped to a 0-100 internal scale",
+    }
+
+
 def valid_hft(**overrides):
     payload = {
         "pipeline": "market_making_hft",
@@ -102,11 +111,11 @@ def test_payment_pipeline_uses_separate_metric_model():
             "commercial_capacity": "PASS",
         },
         "commercial_metrics": {
-            "operational_maturity": 80,
-            "payment_activity": 75,
-            "expansion_and_adoption": 80,
-            "crypto_payment_fit": 80,
-            "ability_to_pay": 75,
+            "operational_maturity": metric(80),
+            "payment_activity": metric(75),
+            "expansion_and_adoption": metric(80),
+            "crypto_payment_fit": metric(80),
+            "ability_to_pay": metric(75),
         },
         "evidence": [evidence(), evidence("https://registry.example/company")],
     }
@@ -115,10 +124,34 @@ def test_payment_pipeline_uses_separate_metric_model():
 
 def test_invalid_metric_range_is_rejected():
     payload = valid_hft()
-    payload["commercial_metrics"]["ability_to_pay"] = 120
+    payload["commercial_metrics"]["ability_to_pay"]["value"] = 120
     try:
         evaluate_candidate(payload)
     except ValueError as exc:
         assert "from 0 to 100" in str(exc)
     else:
         raise AssertionError("Expected invalid score to raise ValueError")
+
+
+def test_metric_without_recorded_evidence_is_rejected():
+    payload = valid_hft()
+    payload["commercial_metrics"]["ability_to_pay"]["source_url"] = "https://unrecorded.example/metric"
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "recorded HTTPS evidence source" in str(exc)
+    else:
+        raise AssertionError("Expected missing metric provenance to raise ValueError")
+
+
+def test_unconfirmed_invalid_identity_is_excluded_not_rejected():
+    result = evaluate_candidate(valid_hft(identity_status="INVALID"))
+    assert result.status == "EXCLUDE"
+
+
+def test_definitively_invalid_identity_is_rejected():
+    result = evaluate_candidate(valid_hft(
+        identity_status="INVALID",
+        identity_invalid_definitive=True,
+    ))
+    assert result.status == "REJECTED"
