@@ -9,7 +9,9 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from bd_master.discovery.review import SignalReviewState, validate_transition
-from bd_master.models import AuditEvent, Company, DecisionStatus, Evidence, Opportunity
+from bd_master.models import AuditEvent, Company, DecisionStatus, Evidence, Opportunity, Pipeline
+from bd_master.qualification.rules import qualify
+from bd_master.scoring.score import score_opportunity
 
 
 class SQLiteRepository:
@@ -27,6 +29,32 @@ class SQLiteRepository:
         schema_path = Path(__file__).with_name("schema.sql")
         with self._connect() as connection:
             connection.executescript(schema_path.read_text(encoding="utf-8"))
+            evidence_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(evidence)").fetchall()
+            }
+            if "pipeline" not in evidence_columns:
+                connection.execute("ALTER TABLE evidence ADD COLUMN pipeline TEXT")
+                connection.executescript("""
+                    CREATE TABLE evidence_migrated (
+                        evidence_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        company_id TEXT NOT NULL REFERENCES companies(company_id),
+                        pipeline TEXT,
+                        source_name TEXT NOT NULL,
+                        source_url TEXT NOT NULL,
+                        claim TEXT NOT NULL,
+                        excerpt TEXT NOT NULL,
+                        observed_at TEXT NOT NULL,
+                        confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
+                        UNIQUE(company_id, pipeline, source_url, claim, excerpt)
+                    );
+                    INSERT INTO evidence_migrated(
+                        evidence_id,company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+                    )
+                    SELECT evidence_id,company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+                    FROM evidence;
+                    DROP TABLE evidence;
+                    ALTER TABLE evidence_migrated RENAME TO evidence;
+                """)
 
     def save_signals(self, signals, actor: str = "discovery") -> int:
         """Insert signals idempotently; return the number of newly stored signals."""
@@ -154,9 +182,9 @@ class SQLiteRepository:
                 (company_id, company_name.strip(), website, country, now.isoformat()),
             )
             connection.execute(
-                """INSERT INTO evidence(company_id,source_name,source_url,claim,excerpt,observed_at,confidence)
-                   VALUES(?,?,?,?,?,?,?)""",
-                (company_id, "Company first-party source", first_party_evidence_url,
+                """INSERT INTO evidence(company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (company_id, signal["pipeline"], "Company first-party source", first_party_evidence_url,
                  "company_identity_and_first_party_presence", first_party_evidence_excerpt.strip(),
                  now.isoformat(), 0.5),
             )
@@ -182,6 +210,99 @@ class SQLiteRepository:
             )
         return company_id
 
+
+    def add_evidence(self, company_id: str, pipeline: str, evidence: Evidence, actor: str) -> bool:
+        """Attach human-reviewed evidence to one pipeline only."""
+        if not actor.strip():
+            raise ValueError("An actor label is required")
+        pipeline_value = Pipeline(pipeline)
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+                   ) VALUES(?,?,?,?,?,?,?,?)""",
+                (company_id, pipeline_value.value, evidence.source_name, evidence.source_url,
+                 evidence.claim, evidence.excerpt, evidence.observed_at.isoformat(), evidence.confidence),
+            )
+            connection.execute(
+                """INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
+                   VALUES(?,?,?,?,?)
+                   ON CONFLICT(company_id,pipeline) DO NOTHING""",
+                (company_id, pipeline_value.value, DecisionStatus.REVIEW_REQUIRED.value, 0.0,
+                 json.dumps(["Evidence added; qualification has not yet been run"])),
+            )
+            if cursor.rowcount:
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "pipeline_evidence_added", actor,
+                     json.dumps({"pipeline": pipeline_value.value, "claim": evidence.claim,
+                                 "source_url": evidence.source_url}), now),
+                )
+            return bool(cursor.rowcount)
+
+    def qualify_opportunity(self, company_id: str, pipeline: str, actor: str) -> dict:
+        """Recalculate hard-gate status and informational score from pipeline-scoped evidence."""
+        if not actor.strip():
+            raise ValueError("An actor label is required")
+        pipeline_value = Pipeline(pipeline)
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            rows = connection.execute(
+                """SELECT source_name,source_url,claim,excerpt,observed_at,confidence
+                   FROM evidence WHERE company_id=? AND pipeline=? ORDER BY evidence_id""",
+                (company_id, pipeline_value.value),
+            ).fetchall()
+            evidence = [
+                Evidence(
+                    source_name=row["source_name"],
+                    source_url=row["source_url"],
+                    claim=row["claim"],
+                    excerpt=row["excerpt"],
+                    observed_at=datetime.fromisoformat(row["observed_at"]),
+                    confidence=row["confidence"],
+                )
+                for row in rows
+            ]
+            opportunity = Opportunity(pipeline=pipeline_value, evidence=evidence)
+            qualify(opportunity)
+            score_opportunity(opportunity)
+            connection.execute(
+                """INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
+                   VALUES(?,?,?,?,?)
+                   ON CONFLICT(company_id,pipeline) DO UPDATE SET
+                     status=excluded.status,score=excluded.score,reasons_json=excluded.reasons_json""",
+                (company_id, pipeline_value.value, opportunity.status.value,
+                 opportunity.score, json.dumps(opportunity.reasons)),
+            )
+            now = datetime.now(timezone.utc).isoformat()
+            connection.execute(
+                """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                   VALUES(?,?,?,?,?)""",
+                (company_id, "pipeline_qualification_run", actor,
+                 json.dumps({"pipeline": pipeline_value.value, "status": opportunity.status.value,
+                             "score": opportunity.score, "evidence_count": len(evidence),
+                             "reasons": opportunity.reasons}), now),
+            )
+            return {
+                "company_id": company_id,
+                "pipeline": pipeline_value.value,
+                "status": opportunity.status.value,
+                "score": opportunity.score,
+                "evidence_count": len(evidence),
+                "reasons": opportunity.reasons,
+            }
+
     def save_company(self, company: Company, actor: str = "system") -> None:
         """Idempotently upsert a company's current records and append an audit event."""
         with self._connect() as connection:
@@ -194,9 +315,9 @@ class SQLiteRepository:
             )
             for item in company.evidence:
                 connection.execute(
-                    """INSERT OR IGNORE INTO evidence(company_id,source_name,source_url,claim,excerpt,observed_at,confidence)
-                       VALUES(?,?,?,?,?,?,?)""",
-                    (company.company_id, item.source_name, item.source_url, item.claim, item.excerpt,
+                    """INSERT OR IGNORE INTO evidence(company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence)
+                       VALUES(?,?,?,?,?,?,?,?)""",
+                    (company.company_id, None, item.source_name, item.source_url, item.claim, item.excerpt,
                      item.observed_at.isoformat(), item.confidence),
                 )
             for contact in company.contacts:
