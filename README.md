@@ -159,3 +159,21 @@ An email is optional and must only be supplied when that exact email is explicit
 ## Safety and data quality
 
 A prospect is not qualified merely because a search result mentions a keyword. Every positive decision must be traceable to evidence. Contact details are stored only when publicly published and source-attributed. No guessing or automated unsolicited outreach.
+
+
+## First-party company research
+
+Use the research command to inspect a single page that you explicitly supply from the company's official HTTPS domain. The fetcher is deliberately narrow: no search-engine scraping, broad crawling, login, or off-domain redirects. It checks that the host resolves to public IP space, uses a short timeout and 1 MB response cap, and returns extracted page text with the exact final URL and retrieval timestamp. It does not create evidence or qualify a company automatically.
+
+Inspect official company, product, institutional, team, or leadership pages:
+
+```bash
+python -m bd_master research COMPANY_ID fetch \\
+  --url "https://example.com/company" --purpose company
+python -m bd_master research COMPANY_ID fetch \\
+  --url "https://example.com/products/payments" --purpose product
+python -m bd_master research COMPANY_ID fetch \\
+  --url "https://example.com/team" --purpose team
+```
+
+The result is marked `UNREVIEWED` and has no qualification effect. A reviewer must assess the exact page text, then add a concise verbatim excerpt with the appropriate pipeline claim using the `evidence add` command. For public decision-makers, inspect official team/leadership pages and add only names and roles actually shown there with the `contact add` command. Never infer email addresses or treat a person's presence as buying intent.
