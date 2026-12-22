@@ -1,0 +1,124 @@
+from bd_master.qualification.decision import evaluate_candidate
+
+
+def evidence(url="https://company.example/about", reliability=0.95):
+    return {
+        "source_name": "Official company website",
+        "source_url": url,
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "Exact source excerpt captured from the page.",
+        "source_reliability": reliability,
+        "claim": "company activity",
+    }
+
+
+def valid_hft(**overrides):
+    payload = {
+        "pipeline": "market_making_hft",
+        "identity_status": "VERIFIED",
+        "hard_checks": {
+            "token_or_entity_identity_verified": "PASS",
+            "active_market_activity": "PASS",
+            "professional_market_presence": "PASS",
+            "commercial_capacity": "PASS",
+        },
+        "commercial_metrics": {
+            "liquidity_and_trading_activity": 90,
+            "market_quality_need": 80,
+            "professional_maturity": 80,
+            "buying_signals": 85,
+            "ability_to_pay": 80,
+        },
+        "evidence": [
+            evidence(),
+            evidence("https://regulator.example/registry", 0.95),
+        ],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_qualified_high_requires_identity_gates_confidence_and_score():
+    result = evaluate_candidate(valid_hft())
+    assert result.status == "QUALIFIED_HIGH"
+    assert result.submission_eligible is True
+    assert result.evidence_confidence >= 75
+    assert result.opportunity_score >= 75
+
+
+def test_unknown_identity_is_excluded_not_rejected():
+    result = evaluate_candidate(valid_hft(identity_status="UNKNOWN"))
+    assert result.status == "EXCLUDE"
+    assert result.submission_eligible is False
+
+
+def test_definitive_hard_failure_rejects():
+    payload = valid_hft()
+    payload["hard_checks"]["active_market_activity"] = {"status": "FAIL", "definitive": True}
+    result = evaluate_candidate(payload)
+    assert result.status == "REJECTED"
+
+
+def test_unconfirmed_failure_is_monitor_not_rejected():
+    payload = valid_hft()
+    payload["hard_checks"]["active_market_activity"] = {"status": "FAIL", "definitive": False}
+    result = evaluate_candidate(payload)
+    assert result.status == "MONITOR"
+
+
+def test_temporary_source_failure_retries_then_excludes():
+    assert evaluate_candidate(valid_hft(unavailable_sources=["market data API"])).status == "RETRY"
+    result = evaluate_candidate(valid_hft(unavailable_sources=["market data API"], retry_count=3))
+    assert result.status == "EXCLUDE"
+
+
+def test_missing_mandatory_check_never_passes():
+    payload = valid_hft()
+    del payload["hard_checks"]["commercial_capacity"]
+    assert evaluate_candidate(payload).status == "EXCLUDE"
+
+
+def test_commercial_score_does_not_override_low_confidence():
+    payload = valid_hft(evidence=[evidence("https://company.example", 0.2)])
+    result = evaluate_candidate(payload)
+    assert result.opportunity_score > 75
+    assert result.status == "EXCLUDE"
+
+
+def test_missing_metrics_monitor_without_fabricating_score():
+    result = evaluate_candidate(valid_hft(commercial_metrics={}))
+    assert result.opportunity_score == 0
+    assert result.status == "MONITOR"
+
+
+def test_payment_pipeline_uses_separate_metric_model():
+    payload = {
+        "pipeline": "crypto_payments",
+        "identity_status": "VERIFIED",
+        "hard_checks": {
+            "operational_business": "PASS",
+            "genuine_payment_use_case": "PASS",
+            "business_customer_or_merchant_focus": "PASS",
+            "commercial_capacity": "PASS",
+        },
+        "commercial_metrics": {
+            "operational_maturity": 80,
+            "payment_activity": 75,
+            "expansion_and_adoption": 80,
+            "crypto_payment_fit": 80,
+            "ability_to_pay": 75,
+        },
+        "evidence": [evidence(), evidence("https://registry.example/company")],
+    }
+    assert evaluate_candidate(payload).status == "QUALIFIED_MEDIUM"
+
+
+def test_invalid_metric_range_is_rejected():
+    payload = valid_hft()
+    payload["commercial_metrics"]["ability_to_pay"] = 120
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "from 0 to 100" in str(exc)
+    else:
+        raise AssertionError("Expected invalid score to raise ValueError")
