@@ -2,6 +2,7 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
 from bd_master.discovery.config import load_feeds
@@ -9,6 +10,7 @@ from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
 from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page
+from bd_master.qualification.decision import evaluate_candidate
 
 
 def _repository(args) -> SQLiteRepository:
@@ -106,6 +108,33 @@ def _run_contacts(args) -> None:
         print(json.dumps(repo.list_contacts(args.company_id), indent=2, ensure_ascii=False))
 
 
+
+def _run_automated_decision(args) -> None:
+    payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    company_id = payload.get("company_id")
+    if not isinstance(company_id, str) or not company_id.strip():
+        raise ValueError("Decision input JSON must include company_id")
+    repo = _repository(args)
+    company = repo.get_company(company_id)
+    decision = evaluate_candidate(payload).to_dict()
+    decision_id = repo.save_automated_decision(company_id, decision, args.actor)
+    print(json.dumps({
+        "decision_id": decision_id,
+        "company_id": company_id,
+        "company_name": company["name"],
+        "pipeline": decision["pipeline"],
+        "status": decision["status"],
+        "submission_eligible": decision["submission_eligible"],
+        "opportunity_score": decision["opportunity_score"],
+        "evidence_confidence": decision["evidence_confidence"],
+        "reasons": decision["reasons"],
+    }, indent=2, ensure_ascii=False))
+
+
+def _run_submissions(args) -> None:
+    print(json.dumps(_repository(args).list_submissions(args.pipeline), indent=2, ensure_ascii=False))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="BD Master evidence-first prospect discovery")
     subparsers = parser.add_subparsers(dest="command")
@@ -171,6 +200,15 @@ def build_parser() -> argparse.ArgumentParser:
     qualification.add_argument("--db", default="bd_master.sqlite3")
     qualification.add_argument("--actor", required=True)
 
+    automated = subparsers.add_parser("decide", help="Evaluate and persist an autonomous qualification decision from source-backed JSON")
+    automated.add_argument("input", help="Path to candidate JSON containing company_id, pipeline, checks, metrics, and evidence")
+    automated.add_argument("--db", default="bd_master.sqlite3")
+    automated.add_argument("--actor", default="automation")
+
+    submissions = subparsers.add_parser("submissions", help="List latest automatically qualified leads")
+    submissions.add_argument("--db", default="bd_master.sqlite3")
+    submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+
     research = subparsers.add_parser("research", help="Inspect one explicitly supplied first-party company page")
     research.add_argument("company_id")
     research.add_argument("--db", default="bd_master.sqlite3")
@@ -218,6 +256,10 @@ def main(argv: list[str] | None = None) -> None:
         _run_contacts(args)
     elif args.command == "research" and args.research_command == "fetch":
         _run_research(args)
+    elif args.command == "decide":
+        _run_automated_decision(args)
+    elif args.command == "submissions":
+        _run_submissions(args)
 
 
 if __name__ == "__main__":
