@@ -77,3 +77,20 @@ def test_evidence_and_qualification_cli_commands_parse():
     ])
     assert qualification.command == "qualify"
     assert qualification.company_id == "company-1"
+
+
+
+def test_public_contact_cli_parses_add_and_list():
+    parser = build_parser()
+    add = parser.parse_args([
+        "contact", "--db", "leads.sqlite3", "add", "company-1",
+        "--full-name", "Alex Example",
+        "--role", "Head of Trading",
+        "--source-url", "https://example.com/team",
+        "--actor", "analyst",
+    ])
+    assert add.command == "contact"
+    assert add.contact_command == "add"
+    assert add.full_name == "Alex Example"
+    listing = parser.parse_args(["contact", "list", "company-1"])
+    assert listing.contact_command == "list"
