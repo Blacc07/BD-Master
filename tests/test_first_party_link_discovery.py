@@ -102,3 +102,21 @@ def test_discovery_finds_same_site_decision_maker_pages_without_fetching_them():
     assert all(item["status"] == "UNFETCHED_CANDIDATE" for item in candidates)
     assert result["pages_crawled"] == 1
     assert result["qualification_effect"] == "NONE"
+
+
+
+def test_discovery_finds_hft_and_payment_product_pages_as_distinct_categories():
+    result = discover("""
+      <a href="/markets/liquidity">Market making and liquidity services</a>
+      <a href="/products/payment-api">Merchant payment API infrastructure</a>
+      <a href="/team">Executive team</a>
+    """)
+
+    assert result["candidate_urls"]["market_activity"][0]["url"] == "https://issuer.example/markets/liquidity"
+    assert result["candidate_urls"]["payment_infrastructure"][0]["url"] == "https://issuer.example/products/payment-api"
+    assert result["candidate_urls"]["decision_makers"][0]["url"] == "https://issuer.example/team"
+    assert all(
+        item["status"] == "UNFETCHED_CANDIDATE"
+        for category in ("market_activity", "payment_infrastructure", "decision_makers")
+        for item in result["candidate_urls"][category]
+    )
