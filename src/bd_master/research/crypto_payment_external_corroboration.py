@@ -9,8 +9,12 @@ from bd_master.research.crypto_payment_metric_claims import extract_crypto_payme
 
 def _host(url: str) -> str:
     parsed = urlparse(url)
+    try:
+        standard_port = parsed.port in (None, 443)
+    except ValueError:
+        standard_port = False
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username
-            or parsed.password or parsed.port not in (None, 443)):
+            or parsed.password or not standard_port):
         raise ValueError("External article and official website must be standard-port HTTPS")
     return parsed.hostname.lower().removeprefix("www.").rstrip(".")
 
