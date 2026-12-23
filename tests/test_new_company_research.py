@@ -25,7 +25,7 @@ def _database(path):
         );
         INSERT INTO discovery_signals VALUES(
             'sig1','market_making_hft','https://news.example/story','New firm','newfirm.io',
-            NULL,'2026-12-23T10:00:00Z'
+            NULL,'2026-12-23T10:00:00Z','NEW',NULL,NULL,NULL
         );
         INSERT INTO new_company_candidates VALUES(
             1,'sig1','market_making_hft','https://news.example/story','newfirm.io',
