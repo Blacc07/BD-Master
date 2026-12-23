@@ -49,24 +49,14 @@ def assess_candidate(database: str, payload: dict) -> dict:
     repo = SQLiteRepository(database)
     company = repo.get_company(company_id)
     issuer_page = _optional_page(repo, company_id, issuer_page_id, "issuer_asset_registry")
-    reserve_page = _optional_page(
-        repo, company_id, payload.get("reserve_page_id"), "reserve_transparency"
-    )
+    if payload.get("reserve_page_id") is not None:
+        raise ValueError(
+            "Independent reserve reports are not yet part of the same-site page workflow; "
+            "do not treat issuer-hosted pages as independent assurance"
+        )
     redemption_page = _optional_page(
         repo, company_id, payload.get("redemption_page_id"), "redemption"
     )
-
-    provider_name = payload.get("provider_name")
-    published_at = payload.get("reserve_published_at")
-    period_end = payload.get("reserve_period_end")
-    if reserve_page is not None and not all(
-        isinstance(value, str) and value.strip()
-        for value in (provider_name, published_at, period_end)
-    ):
-        raise ValueError(
-            "When reserve_page_id is supplied, provider_name, reserve_published_at, "
-            "and reserve_period_end must be supplied explicitly"
-        )
 
     assessed_at = payload.get("assessed_at")
     if assessed_at is None:
@@ -87,11 +77,11 @@ def assess_candidate(database: str, payload: dict) -> dict:
         chain_id=chain_id,
         token_contract=token_contract,
         issuer_page=issuer_page,
-        reserve_page=reserve_page,
+        reserve_page=None,
         redemption_page=redemption_page,
-        provider_name=provider_name,
-        reserve_published_at=published_at,
-        reserve_period_end=period_end,
+        provider_name=None,
+        reserve_published_at=None,
+        reserve_period_end=None,
         assessed_at=timestamp.isoformat(),
     )
     return {
@@ -103,16 +93,15 @@ def assess_candidate(database: str, payload: dict) -> dict:
         "token_contract": token_contract,
         "source_observation_ids": {
             "issuer": issuer_page_id,
-            "reserve": payload.get("reserve_page_id"),
             "redemption": payload.get("redemption_page_id"),
         },
         "assessment": result,
         "persisted": False,
         "qualification_usable": False,
         "warnings": [
-            "The exact token identity and any reserve provider/report dates are caller-supplied.",
+            "The exact token identity is caller-supplied; reserve assurance is intentionally not assessed by this same-site workflow.",
             "The assessment is based on unreviewed page text and does not authenticate documents or issuers.",
-            "No stablecoin backing, solvency, redemption right, payment activity or company ownership is proven.",
+            "No stablecoin backing, reserve assurance, solvency, redemption right, payment activity or company ownership is proven.",
             "This output is not written to qualification evidence and cannot change opportunity scores.",
         ],
     }
