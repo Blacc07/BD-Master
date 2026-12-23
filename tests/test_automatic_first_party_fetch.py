@@ -68,8 +68,9 @@ def test_batch_fetch_can_skip_weak_candidates():
         result = fetch_discovered_research_pages(
             "https://issuer.example", max_per_category=2, min_match_score=3
         )
-    inspect.assert_not_called()
-    assert result["candidate_pages_attempted"] == 0
+    assert inspect.call_count == 1
+    assert inspect.call_args.args[1].endswith("assets-strong")
+    assert result["candidate_pages_attempted"] == 1
 
 
 @pytest.mark.parametrize("kwargs", [
