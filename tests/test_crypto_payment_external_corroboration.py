@@ -150,3 +150,21 @@ def test_external_corroboration_is_not_inserted_into_qualification_evidence(tmp_
     repo.save_crypto_payment_external_corroboration(registered.company_id, candidate)
     with sqlite3.connect(tmp_path / "external-corroboration-isolated.sqlite3") as connection:
         assert connection.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == 0
+
+
+
+def test_external_corroboration_rejects_forged_first_party_claim_references(tmp_path):
+    import pytest
+
+    repo = SQLiteRepository(tmp_path / "external-corroboration-forged-link.sqlite3")
+    registered = Company("Example Pay Services", "https://examplepayservices.com")
+    repo.save_company(registered)
+    candidate = assess_external_payment_claims(
+        {"company_id": registered.company_id, "name": registered.name},
+        registered.website,
+        article("Example Pay Services processed USD 2.5 million in merchant payments."),
+    )
+    candidate["claims"][0]["corroboration_status"] = "EXTERNAL_CLAIM_MATCHES_FIRST_PARTY_CLAIM"
+    candidate["claims"][0]["matching_first_party_claim_ids"] = [999999]
+    with pytest.raises(ValueError, match="missing or mismatched first-party claim"):
+        repo.save_crypto_payment_external_corroboration(registered.company_id, candidate)
