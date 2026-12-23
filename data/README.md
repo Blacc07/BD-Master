@@ -7,4 +7,4 @@ The discovery workflow does not commit its SQLite database to this directory. Tr
 - The repository is private. Do not change its visibility while this file contains operational data.
 - Never store passwords, API keys, private personal data, guessed contact details or outreach credentials here.
 - Discovery runs only ingest public signals. They do not qualify companies or send outreach.
-- The daily workflow runs on weekdays after the workflow is merged into the default branch; it can also be started manually from GitHub Actions.
+- Discovery, feed-health, and live-smoke workflows are manual-only. Do not enable schedules until durable storage, backups, restore testing, and live acceptance are complete.
