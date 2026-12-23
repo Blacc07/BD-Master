@@ -122,7 +122,11 @@ adapter rather than silently refreshed.
 The scheduled `evaluate-ready` command evaluates companies from stored
 pipeline-scoped reviewed evidence and latest reviewed metric observations:
 
-    python -m bd_master evaluate-ready --db data/bd_master.sqlite3
+    python -m bd_master evaluate-ready --db data/bd_master.sqlite3 --fail-on-error
+
+The `--fail-on-error` option makes a scheduled run exit non-zero if any
+company/pipeline evaluation fails, so a partial evaluation cannot be reported
+as a successful run. The default remains suitable for exploratory CLI use.
 
 It skips companies with no reviewed inputs, isolates per-company errors, and
 persists immutable decision snapshots. Identical consecutive decisions are
