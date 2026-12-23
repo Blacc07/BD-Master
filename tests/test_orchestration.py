@@ -107,7 +107,7 @@ def test_cycle_defaults_to_dry_run_and_does_not_persist(monkeypatch, tmp_path):
     assert result["totals"]["first_party_claims_attributed"] >= 2
     assert result["first_party_verifications"][0]["qualification_usable"] is False
     assert result["safety"]["new_company_records_created"] == 0
-    assert result["stages"]["qualification"].startswith("NOT_RUN")
+    assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
 
 
 def test_persist_mode_saves_candidates_but_never_qualifies(monkeypatch, tmp_path):
@@ -421,3 +421,116 @@ def test_payment_cycle_persists_external_claim_candidates_only_when_requested(mo
     assert len(repo.saved_external_corroboration) == 1
     assert repo.saved_external_corroboration[0]["qualification_usable"] is False
     assert result["stages"]["qualification"].startswith("NOT_RUN")
+
+
+
+def test_reviewed_qualification_dry_run_previews_without_persisting(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+
+    class ReviewedRepository(FakeRepository):
+        def __init__(self):
+            super().__init__()
+            self.saved_decisions = []
+
+        def list_companies(self):
+            return [{"company_id": "co-1", "name": "Example Market Makers"}]
+
+        def list_reviewed_commercial_metrics(self, company_id, pipeline):
+            return {}
+
+        def list_pipeline_evidence(self, company_id, pipeline):
+            return [{"claim": "reviewed-evidence-placeholder"}]
+
+        def save_automated_decision(self, company_id, decision, actor):
+            self.saved_decisions.append((company_id, decision, actor))
+            return 77
+
+    repo = ReviewedRepository()
+    monkeypatch.setattr(
+        orchestration,
+        "build_reviewed_evidence_payload",
+        lambda repository, company_id, pipeline, metrics: {
+            "company_id": company_id,
+            "pipeline": pipeline,
+            "identity_status": "UNKNOWN",
+            "identity_invalid_definitive": False,
+            "hard_checks": {
+                "token_or_entity_identity_verified": "UNKNOWN",
+                "active_market_activity": "UNKNOWN",
+                "professional_market_presence": "UNKNOWN",
+                "commercial_capacity": "UNKNOWN",
+            },
+            "commercial_metrics": {},
+            "evidence": [],
+            "unavailable_sources": [],
+            "retry_count": 0,
+        },
+    )
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", evaluate_reviewed=True,
+    )
+
+    assert result["stages"]["qualification"] == "COMPLETED_REVIEWED_EVIDENCE_ONLY"
+    assert len(result["reviewed_qualification_results"]) == 1
+    assert result["reviewed_qualification_results"][0]["decision_id"] is None
+    assert repo.saved_decisions == []
+
+
+def test_reviewed_qualification_persists_only_reviewed_decisions_when_opted_in(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+
+    class ReviewedRepository(FakeRepository):
+        def __init__(self):
+            super().__init__()
+            self.saved_decisions = []
+
+        def list_companies(self):
+            return [{"company_id": "co-1", "name": "Example Market Makers"}]
+
+        def list_reviewed_commercial_metrics(self, company_id, pipeline):
+            return {}
+
+        def list_pipeline_evidence(self, company_id, pipeline):
+            return [{"claim": "reviewed-evidence-placeholder"}]
+
+        def save_automated_decision(self, company_id, decision, actor):
+            self.saved_decisions.append((company_id, decision, actor))
+            return 88
+
+    repo = ReviewedRepository()
+    monkeypatch.setattr(
+        orchestration,
+        "build_reviewed_evidence_payload",
+        lambda repository, company_id, pipeline, metrics: {
+            "company_id": company_id,
+            "pipeline": pipeline,
+            "identity_status": "UNKNOWN",
+            "identity_invalid_definitive": False,
+            "hard_checks": {
+                "token_or_entity_identity_verified": "UNKNOWN",
+                "active_market_activity": "UNKNOWN",
+                "professional_market_presence": "UNKNOWN",
+                "commercial_capacity": "UNKNOWN",
+            },
+            "commercial_metrics": {},
+            "evidence": [],
+            "unavailable_sources": [],
+            "retry_count": 0,
+        },
+    )
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", persist=True,
+        evaluate_reviewed=True, actor="scheduled-qualification",
+    )
+
+    assert result["stages"]["qualification"] == "COMPLETED_REVIEWED_EVIDENCE_ONLY"
+    assert result["stages"]["internal_submission"] == "DECISIONS_PERSISTED_FROM_REVIEWED_EVIDENCE"
+    assert len(repo.saved_decisions) == 1
+    assert repo.saved_decisions[0][2] == "scheduled-qualification"
+    assert result["reviewed_qualification_results"][0]["decision_id"] == 88
