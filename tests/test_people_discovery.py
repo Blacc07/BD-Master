@@ -74,7 +74,7 @@ def test_extract_public_people_from_existing_page_observation_without_refetch():
         page={
             "source_url": "https://example.com/team",
             "retrieved_at": "2026-12-23T10:00:00+00:00",
-            "structured_data": [HTML.split(b">", 1)[1].split(b"</script>", 1)[0].decode()],
+            "structured_data": [HTML.split(b"application/ld+json>", 1)[1].split(b"</script>", 1)[0].decode()],
         },
     )
     assert result["candidate_count"] == 1
