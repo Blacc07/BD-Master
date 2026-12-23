@@ -68,3 +68,22 @@ creates no company and leaves the source signal unlinked. Each candidate receive
 one append-only review decision; already-linked/dismissed signals and duplicate
 domains are blocked. The company must still pass normal pipeline-specific
 research, evidence, commercial metric and qualification gates.
+
+
+## Homepage refresh policy
+
+The autonomous cycle avoids fetching the same unreviewed candidate homepage every
+day. After a successful persisted observation, subsequent research attempts are
+skipped for seven days by default and the cycle reports
+`new_company_homepage_refreshes_skipped`. This is a request-load safeguard, not
+an identity or qualification signal.
+
+An operator can override the cooldown for a one-off investigation:
+
+    python -m bd_master.new_company_research 12 --db bd_master.sqlite3 \
+      --persist --force-refresh
+
+The standalone command accepts `--refresh-after-days` from 1 to 90. Failed
+fetches are not treated as successful observations and therefore do not suppress
+a later retry. The standard page-fetch limits and same-site/public-IP checks
+remain in force.
