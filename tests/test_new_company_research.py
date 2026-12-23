@@ -15,6 +15,10 @@ def _database(path):
             summary TEXT,company_id TEXT,observed_at TEXT,review_state TEXT,
             reviewed_by TEXT,reviewed_at TEXT,review_notes TEXT
         );
+        CREATE TABLE opportunities(
+            opportunity_id INTEGER PRIMARY KEY,company_id TEXT,pipeline TEXT,
+            status TEXT,score REAL,reasons_json TEXT
+        );
         CREATE TABLE audit_events(
             event_id INTEGER PRIMARY KEY,entity_id TEXT,action TEXT,actor TEXT,
             details_json TEXT,occurred_at TEXT
@@ -179,6 +183,13 @@ def test_analyst_approval_creates_company_shell_and_audits_without_qualifying(tm
     actions = [row[0] for row in connection.execute("SELECT action FROM audit_events")]
     connection.close()
     assert company == ("New Firm Holdings", "https://newfirm.io")
+    connection = sqlite3.connect(db)
+    opportunity = connection.execute(
+        "SELECT pipeline,status,score FROM opportunities WHERE company_id=?",
+        (result["created_company_id"],),
+    ).fetchone()
+    connection.close()
+    assert opportunity == ("market_making_hft", "REVIEW_REQUIRED", 0.0)
     assert "company_identity_approved_from_jsonld" in actions
     assert "new_company_identity_candidate_reviewed" in actions
     connection = sqlite3.connect(db)
