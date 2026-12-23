@@ -15,6 +15,7 @@ from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.corroboration import assess_discovery_signal
 from bd_master.research.identity_matching import match_signal_to_companies
+from bd_master.research.identity_activity import assess_identity_activity_candidate
 
 
 def _repository(args) -> SQLiteRepository:
@@ -222,6 +223,25 @@ def _run_identity_matching(args) -> None:
     }, indent=2, ensure_ascii=False))
 
 
+def _run_identity_activity(args) -> None:
+    repo = _repository(args)
+    candidates = []
+    for record in repo.list_identity_match_candidates():
+        if record["status"] != "IDENTITY_MATCH_CANDIDATE":
+            continue
+        assessment = assess_identity_activity_candidate(record)
+        convergence_id = repo.save_identity_activity_candidate(
+            record["candidate_id"], assessment, actor=args.actor,
+        )
+        candidates.append({"convergence_id": convergence_id, "assessment": assessment})
+    print(json.dumps({
+        "identity_candidates_scanned": len(repo.list_identity_match_candidates()),
+        "convergence_candidates": candidates,
+        "candidate_count": len(candidates),
+        "qualification_effect": "NONE",
+    }, indent=2, ensure_ascii=False))
+
+
 def _run_submissions(args) -> None:
     print(json.dumps(_repository(args).list_submissions(args.pipeline), indent=2, ensure_ascii=False))
 
@@ -303,6 +323,13 @@ def build_parser() -> argparse.ArgumentParser:
     identity_list = subparsers.add_parser("identity-matches", help="List unreviewed article/company identity match candidates")
     identity_list.add_argument("--db", default="bd_master.sqlite3")
 
+    identity_activity_scan = subparsers.add_parser("corroborate-identity-matches", help="Combine exact identity and activity-language candidates without qualification")
+    identity_activity_scan.add_argument("--db", default="bd_master.sqlite3")
+    identity_activity_scan.add_argument("--actor", default="identity_activity_automation")
+
+    identity_activity_list = subparsers.add_parser("identity-activity-candidates", help="List unreviewed identity/activity convergence candidates")
+    identity_activity_list.add_argument("--db", default="bd_master.sqlite3")
+
     submissions = subparsers.add_parser("submissions", help="List latest automatically qualified leads")
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
@@ -379,6 +406,10 @@ def main(argv: list[str] | None = None) -> None:
         _run_identity_matching(args)
     elif args.command == "identity-matches":
         print(json.dumps(_repository(args).list_identity_match_candidates(), indent=2, ensure_ascii=False))
+    elif args.command == "corroborate-identity-matches":
+        _run_identity_activity(args)
+    elif args.command == "identity-activity-candidates":
+        print(json.dumps(_repository(args).list_identity_activity_candidates(), indent=2, ensure_ascii=False))
     elif args.command == "submissions":
         _run_submissions(args)
 
