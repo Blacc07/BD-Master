@@ -20,6 +20,7 @@ from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.first_party import inspect_first_party_page
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
+from bd_master.qualification.first_party_verification import verify_first_party_page
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
 from bd_master.new_company_discovery import (
@@ -178,6 +179,7 @@ def run_cycle(
     payment_assessments = 0
     payment_metric_claims = 0
     payment_metric_claims_persisted = 0
+    first_party_verifications: list[dict] = []
     for company_id, target_pipelines in list(research_targets.items())[:max_research_companies]:
         company = company_by_id.get(company_id)
         if not company:
@@ -196,6 +198,11 @@ def run_cycle(
                 "qualification_effect": "NONE",
             }
             researched_companies += 1
+            for target_pipeline in sorted(target_pipelines):
+                verification = verify_first_party_page(
+                    company, page, target_pipeline,
+                )
+                first_party_verifications.append(verification)
             if Pipeline.MARKET_MAKING_HFT.value in target_pipelines:
                 assessment = assess_hft_first_party_observation(
                     observation, official_website=company["website"],
@@ -359,6 +366,7 @@ def run_cycle(
         "run_mode": "PERSIST" if persist else "DRY_RUN",
         "actor": actor,
         "pipelines": [asdict(item) for item in results],
+        "first_party_verifications": first_party_verifications,
         "totals": {
             "discovered": sum(item.discovered for item in results),
             "newly_persisted": sum(item.newly_persisted for item in results),
@@ -369,6 +377,10 @@ def run_cycle(
             "crypto_payment_assessments": payment_assessments,
             "crypto_payment_metric_claims": payment_metric_claims,
             "crypto_payment_metric_claims_persisted": payment_metric_claims_persisted,
+            "first_party_source_verifications": len(first_party_verifications),
+            "first_party_claims_attributed": sum(
+                len(item.get("verified_claims", [])) for item in first_party_verifications
+            ),
             "crypto_payment_external_corroboration_candidates": external_corroboration_candidates,
             "crypto_payment_external_corroboration_persisted": external_corroboration_persisted,
             "new_company_domain_candidates": new_company_scan.get("candidate_count", 0),
