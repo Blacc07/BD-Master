@@ -31,6 +31,27 @@ in a JSON file. Every metric's source URL must already exist in the selected
 pipeline's reviewed evidence records; the decision engine validates this
 provenance. No score or metric is invented by this command.
 
+Commercial metric provenance is also claim-specific. A URL that merely appears
+somewhere in the evidence table is not sufficient:
+
+| Pipeline metric | Required supporting reviewed claim |
+|---|---|
+| HFT liquidity / trading activity | `market_making_or_hft_activity` |
+| HFT market quality need | `market_making_or_hft_activity` |
+| HFT professional maturity | `institutional_or_professional_presence` |
+| HFT buying signals | `buying_signals` |
+| HFT ability to pay | `commercial_capacity` |
+| Payments operational maturity | `operational_business` |
+| Payments activity | `crypto_payment_product_or_infrastructure` |
+| Payments expansion / adoption | `business_customer_or_merchant_focus` |
+| Crypto-payment fit | `crypto_payment_product_or_infrastructure` |
+| Payments ability to pay | `commercial_capacity` |
+
+For example, an identity-only page cannot be cited as the basis for an
+ability-to-pay score. The evidence record's source URL and mapped claim must
+both match the metric's provenance. HFT buying-signal evidence is treated as a
+90-day observation and can be added through the `evidence add` CLI command.
+
 The decision engine repeats the critical checks at its own boundary, so a
 caller cannot bypass them by submitting a hand-built decision payload. Every
 hard check marked PASS must have a reviewed evidence item carrying the exact
