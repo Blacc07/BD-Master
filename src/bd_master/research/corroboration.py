@@ -88,7 +88,7 @@ def assess_discovery_signal(
     }:
         status = "NON_INDEPENDENT_SOURCE"
     elif matches:
-        status = "EXTERNAL_SUPPORT_CANDIDATE_INDEPENDENCE_UNVERIFIED"
+        status = "INDEPENDENT_SUPPORT_CANDIDATE"
     else:
         status = "NO_EXPLICIT_ACTIVITY_MATCH"
 
