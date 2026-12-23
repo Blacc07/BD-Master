@@ -506,6 +506,7 @@ def build_parser() -> argparse.ArgumentParser:
     cycle.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     cycle.add_argument("--persist", action="store_true", help="Persist discovery and unreviewed candidate records")
     cycle.add_argument("--max-research-companies", type=int, default=10, help="Maximum matched registered companies to research per cycle (1–50)")
+    cycle.add_argument("--max-corroboration-articles", type=int, default=5, help="Maximum linked Crypto Payments articles to inspect per company (1–20)")
     cycle.add_argument("--actor", default="pipeline_automation")
 
     new_domains = subparsers.add_parser(
@@ -652,6 +653,7 @@ def main(argv: list[str] | None = None) -> None:
             _repository(args), config_path=args.config, pipeline=args.pipeline,
             persist=args.persist, actor=args.actor,
             max_research_companies=args.max_research_companies,
+            max_corroboration_articles=args.max_corroboration_articles,
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "new-company-domains":
