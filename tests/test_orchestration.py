@@ -786,5 +786,5 @@ def test_discovery_persistence_failure_isolated_between_pipelines(monkeypatch, t
         "persistence: OSError: temporary database write failure",
     )
     assert result["pipelines"][1]["errors"] == ()
-    assert result["stages"]["rss_discovery"] == "COMPLETED_WITH_SOURCE_ERRORS"
+    assert result["stages"]["rss_discovery"] == "COMPLETED_WITH_ERRORS"
     assert any("temporary database write failure" in error for error in result["errors"])
