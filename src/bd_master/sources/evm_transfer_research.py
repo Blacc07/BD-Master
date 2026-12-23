@@ -139,6 +139,8 @@ class EvmErc20TransferResearch:
         for log in logs:
             if not isinstance(log, dict):
                 raise ChainResearchUnavailable("RPC returned a malformed log")
+            if str(log.get("address", "")).lower() != token_contract.lower():
+                raise ChainResearchUnavailable("RPC returned a log from a different contract")
             topics = log.get("topics")
             data = log.get("data")
             if not isinstance(topics, list) or len(topics) != 3 or topics[0] != TRANSFER_TOPIC:
@@ -159,6 +161,11 @@ class EvmErc20TransferResearch:
                 raise ChainResearchUnavailable("Transfer log has invalid block/log indexes") from exc
             if not from_block <= block_number <= to_block:
                 raise ChainResearchUnavailable("RPC returned a log outside the requested block range")
+            raw_amount = int(data, 16)
+            if token_decimals:
+                amount_decimal = f"{raw_amount // (10 ** token_decimals)}.{raw_amount % (10 ** token_decimals):0{token_decimals}d}"
+            else:
+                amount_decimal = str(raw_amount)
             transfers.append({
                 "chain_id": self.chain_id,
                 "token_contract": token_contract.lower(),
@@ -167,7 +174,7 @@ class EvmErc20TransferResearch:
                 "to_address": "0x" + topics[2][-40:].lower(),
                 "raw_amount": str(int(data, 16)),
                 "token_decimals": token_decimals,
-                "amount_decimal": format(int(data, 16) / (10 ** token_decimals), f".{token_decimals}f"),
+                "amount_decimal": amount_decimal,
                 "transaction_hash": tx_hash.lower(),
                 "block_hash": block_hash.lower(),
                 "block_number": block_number,
