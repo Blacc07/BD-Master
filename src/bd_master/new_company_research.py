@@ -166,7 +166,7 @@ def review_identity_candidate(
         _ensure_identity_tables(connection)
         with connection:
             row = connection.execute("""
-                SELECT i.*,c.candidate_domain,c.signal_id
+                SELECT i.*,c.candidate_domain,c.signal_id,c.pipeline
                 FROM new_company_identity_candidates i
                 JOIN new_company_candidates c ON c.candidate_id=i.candidate_id
                 WHERE i.identity_candidate_id=?
@@ -210,6 +210,16 @@ def review_identity_candidate(
                     INSERT INTO companies(company_id,name,website,country,created_at)
                     VALUES(?,?,?,NULL,?)
                 """, (created_company_id, row["company_name"], row["official_website"], reviewed_at))
+                connection.execute("""
+                    INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
+                    VALUES(?,?,'REVIEW_REQUIRED',0,?)
+                """, (
+                    created_company_id, row["pipeline"],
+                    json.dumps([
+                        "Company identity explicitly approved from official-site structured data.",
+                        "Pipeline hard gates, commercial evidence and metrics still require research.",
+                    ]),
+                ))
                 connection.execute("""
                     UPDATE discovery_signals
                     SET company_id=?,review_state='PROMOTED_TO_COMPANY',
