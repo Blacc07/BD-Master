@@ -444,6 +444,12 @@ def run_cycle(
             "new_company_homepages_researched": sum(
                 item.get("status") == "FETCHED_UNREVIEWED" for item in new_company_research_results
             ),
+            "new_company_identity_candidates": sum(
+                len(item.get("identity_candidates", [])) for item in new_company_research_results
+            ),
+            "new_company_identity_candidates_persisted": sum(
+                item.get("identity_candidates_persisted", 0) for item in new_company_research_results
+            ),
             "new_company_homepage_fetch_failures": sum(
                 item.get("status") == "FETCH_FAILED" for item in new_company_research_results
             ),
