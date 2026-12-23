@@ -232,6 +232,8 @@ def _run_reviewed_decision(args) -> None:
         "hard_checks": payload["hard_checks"],
         "identity_status": payload["identity_status"],
         "evidence_records_used": len(payload["evidence"]),
+        "stale_evidence_excluded": payload["stale_evidence"],
+        "stale_metrics_excluded": payload["stale_metrics"],
         "reasons": decision["reasons"],
     }, indent=2, ensure_ascii=False))
 
