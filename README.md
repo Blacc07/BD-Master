@@ -298,3 +298,15 @@ The stablecoin page-evidence integration converts explicitly fetched first-party
 ## Official research-page discovery
 
 The first-party research CLI can inspect exactly one homepage on a company's recorded official website and return same-site candidate links for issuer asset registries, reserve/transparency reports, and redemption terms. Run `python -m bd_master research COMPANY_ID discover-links`. Then explicitly fetch a selected URL with `research COMPANY_ID fetch --url ... --purpose issuer_asset_registry|reserve_transparency|redemption`. This is a one-page link index, not a crawler: external links are excluded, candidate pages are not fetched automatically, and outputs have no qualification effect. See `docs/official-page-discovery.md`.
+
+
+## Bounded automatic first-party research fetch
+
+For a company with a verified official website recorded in the database, BD Master can automatically index one homepage and fetch a small number of likely stablecoin research pages:
+
+```bash
+python -m bd_master.research.batch COMPANY_ID --db bd_master.sqlite3 \
+  --max-per-category 1 --min-match-score 1
+```
+
+This fetches at most one top-ranked candidate for each of the issuer asset registry, reserve/transparency, and redemption categories. Candidate ranking uses homepage link text and URL-path keywords only. Fetches remain limited to same-site HTTPS pages, standard ports, 1 MB per page, and 12 seconds per request. It does not recursively crawl, follow candidate-page links, persist observations, infer report details, or qualify companies. Successful observations are explicitly `UNREVIEWED`; failed candidates are reported independently and are not treated as invalid companies. See `docs/official-page-discovery.md`.

@@ -49,6 +49,8 @@ class _SameSiteRedirect(HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         redirect_host = _host(newurl)
+        if urlparse(newurl).port not in (None, 443):
+            raise ValueError("Nonstandard HTTPS ports are blocked during first-party research")
         if not _same_site(redirect_host, self.official_host):
             raise ValueError("Cross-domain redirects are blocked during first-party research")
         _assert_public_host(redirect_host)
@@ -92,6 +94,8 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
         raise ValueError(f"purpose must be one of: {', '.join(sorted(allowed_purposes))}")
     official_host = _host(official_website)
     page_host = _host(page_url)
+    if urlparse(page_url).port not in (None, 443):
+        raise ValueError("Research pages must use the standard HTTPS port")
     if not _same_site(page_host, official_host):
         raise ValueError("Research page must be on the company's official website domain")
     _assert_public_host(page_host)
@@ -104,6 +108,8 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
     try:
         with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             final_url = response.geturl()
+            if urlparse(final_url).port not in (None, 443):
+                raise ValueError("Final research page URL uses a nonstandard HTTPS port")
             if not _same_site(_host(final_url), official_host):
                 raise ValueError("Final page URL is outside the official website domain")
             content_type = response.headers.get("Content-Type", "").lower()
@@ -266,5 +272,72 @@ def discover_first_party_research_links(official_website: str, max_candidates: i
             "Only same-site HTTPS links are returned; external links and non-HTML document extensions are excluded.",
             "Keyword matches are discovery hints, not proof that a page contains relevant or accurate evidence.",
             "Candidates remain unfetched; use inspect_first_party_page for a separate bounded fetch.",
+        ],
+    }
+
+
+
+def fetch_discovered_research_pages(
+    official_website: str,
+    max_per_category: int = 1,
+    min_match_score: int = 1,
+) -> dict:
+    """Discover and fetch a small set of same-site candidate pages.
+
+    This composes the one-homepage link index with the existing bounded page
+    fetcher. It never follows links from candidate pages, persists observations,
+    or upgrades them into qualification evidence.
+    """
+    if not isinstance(max_per_category, int) or isinstance(max_per_category, bool) or not 1 <= max_per_category <= 3:
+        raise ValueError("max_per_category must be an integer from 1 to 3")
+    if not isinstance(min_match_score, int) or isinstance(min_match_score, bool) or not 1 <= min_match_score <= 20:
+        raise ValueError("min_match_score must be an integer from 1 to 20")
+
+    discovery = discover_first_party_research_links(official_website, max_candidates=50)
+    results = {}
+    attempted = 0
+    fetched = 0
+    for purpose, candidates in discovery["candidate_urls"].items():
+        selected = sorted(
+            (item for item in candidates if item["match_score"] >= min_match_score),
+            key=lambda item: (-item["match_score"], item["url"]),
+        )[:max_per_category]
+        results[purpose] = []
+        for candidate in selected:
+            attempted += 1
+            record = {
+                **candidate,
+                "purpose": purpose,
+                "status": "FETCH_FAILED",
+                "observation": None,
+                "error": None,
+            }
+            try:
+                observation = inspect_first_party_page(official_website, candidate["url"], purpose)
+                observation["review_status"] = "UNREVIEWED"
+                observation["qualification_effect"] = "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE"
+                record["status"] = "FETCHED_UNREVIEWED"
+                record["observation"] = observation
+                fetched += 1
+            except ValueError as exc:
+                record["error"] = str(exc)
+            results[purpose].append(record)
+
+    return {
+        "record_type": "FIRST_PARTY_RESEARCH_PAGE_BATCH",
+        "official_website": official_website,
+        "homepage_pages_crawled": 1,
+        "candidate_pages_attempted": attempted,
+        "candidate_pages_fetched": fetched,
+        "max_per_category": max_per_category,
+        "min_match_score": min_match_score,
+        "pages": results,
+        "persisted": False,
+        "qualification_effect": "NONE",
+        "warnings": [
+            "Only the recorded official homepage is indexed; candidate pages are fetched individually.",
+            "No candidate page links are followed and no recursive crawling occurs.",
+            "Fetched observations remain UNREVIEWED and are not qualification evidence.",
+            "Fetch failures are recorded per candidate; they do not imply the company or token is invalid.",
         ],
     }

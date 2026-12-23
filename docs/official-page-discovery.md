@@ -39,3 +39,19 @@ The page fetcher checks the URL against the canonical official website stored fo
 - No PDF/document downloads; only candidate HTML pages are supported by the current page fetcher.
 - No automated claims that a link is official beyond same-site URL checks against the company website already recorded.
 - Discovery output is not evidence and cannot qualify a prospect.
+
+
+## Bounded automatic candidate fetching
+
+For a small automatic research pass, run:
+
+```bash
+python -m bd_master.research.batch COMPANY_ID --db bd_master.sqlite3 \
+  --max-per-category 1 --min-match-score 1
+```
+
+The command reads the canonical company website from the database, indexes one homepage, then fetches at most one highest-scoring candidate in each of the three categories (three candidate pages maximum). Set `--max-per-category` from 1 to 3 and `--min-match-score` from 1 to 20 to tighten or widen selection. Selection is deterministic: higher keyword match scores first, then URL order.
+
+Each candidate fetch uses the existing 1 MB page cap, 12-second timeout, public-IP check, same-site HTTPS restriction, and same-site redirect handling. Nonstandard HTTPS ports are rejected. A failure on one candidate is recorded without stopping the remaining candidates. The command reports fetched observations in its JSON output; it does not persist them, follow their links, or create stablecoin assessments.
+
+Every fetched page remains `UNREVIEWED` with `qualification_effect: NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE`. Candidate ranking is based only on link text/path keywords and must not be interpreted as evidence quality, authenticity, reserve assurance, or commercial qualification.
