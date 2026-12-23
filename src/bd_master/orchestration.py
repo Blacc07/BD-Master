@@ -17,7 +17,10 @@ from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.models import Pipeline
 from bd_master.research.identity_activity import assess_identity_activity_candidate
 from bd_master.research.identity_matching import match_signal_to_companies
-from bd_master.research.first_party import inspect_first_party_page
+from bd_master.research.first_party import (
+    inspect_first_party_page, fetch_discovered_research_pages,
+)
+from bd_master.research.people_discovery import extract_public_people_candidates
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.qualification.first_party_verification import verify_first_party_page
@@ -179,6 +182,7 @@ def run_cycle(
         if match.get("status") == "IDENTITY_MATCH_CANDIDATE":
             research_targets.setdefault(match["company_id"], set()).add(match["pipeline"])
     queued_research_companies = 0
+    queued_research_company_ids: set[str] = set()
     if hasattr(repository, "list_companies_requiring_first_party_research"):
         try:
             for queued in repository.list_companies_requiring_first_party_research(selected_values):
@@ -189,6 +193,7 @@ def run_cycle(
                     research_targets.setdefault(company_id, set()).add(selected_pipeline)
                     if len(research_targets[company_id]) > before:
                         queued_research_companies += 1
+                    queued_research_company_ids.add(company_id)
         except Exception as exc:
             matching_errors.append(
                 f"first_party_research_queue: {type(exc).__name__}: {exc}"
@@ -199,6 +204,9 @@ def run_cycle(
     payment_assessments = 0
     payment_metric_claims = 0
     payment_metric_claims_persisted = 0
+    specialized_pages_fetched = 0
+    public_decision_maker_candidates = 0
+    public_decision_maker_candidates_persisted = 0
     first_party_verifications: list[dict] = []
     for company_id, target_pipelines in list(research_targets.items())[:max_research_companies]:
         company = company_by_id.get(company_id)
@@ -250,6 +258,87 @@ def run_cycle(
                         company_id, metric_claim_result, actor=actor,
                     )
                     payment_metric_claims_persisted += len(saved_ids)
+
+            # Newly approved companies receive one bounded, pipeline-specific
+            # multi-page pass. Product/market pages and decision-maker candidates
+            # remain separate from qualification evidence.
+            if company_id in queued_research_company_ids:
+                categories = []
+                if Pipeline.MARKET_MAKING_HFT.value in target_pipelines:
+                    categories.append("market_activity")
+                if Pipeline.CRYPTO_PAYMENTS.value in target_pipelines:
+                    categories.append("payment_infrastructure")
+                categories.append("decision_makers")
+                try:
+                    batch = fetch_discovered_research_pages(
+                        company["website"], max_per_category=1,
+                        include_categories=categories,
+                    )
+                    for purpose, page_records in batch.get("pages", {}).items():
+                        for record in page_records:
+                            if record.get("status") != "FETCHED_UNREVIEWED":
+                                if record.get("error"):
+                                    research_errors.append(
+                                        f"specialized_research {company_id} {purpose}: {record['error']}"
+                                    )
+                                continue
+                            specialized_pages_fetched += 1
+                            page = record.get("observation") or {}
+                            page_observation = {
+                                "purpose": purpose,
+                                "source_url": page.get("source_url"),
+                                "page_title": page.get("page_title", ""),
+                                "extracted_text": page.get("text", ""),
+                                "retrieved_at": page.get("retrieved_at"),
+                                "structured_data": page.get("structured_data", []),
+                                "status": "UNREVIEWED",
+                                "qualification_effect": "NONE",
+                            }
+                            if (purpose == "market_activity"
+                                    and Pipeline.MARKET_MAKING_HFT.value in target_pipelines):
+                                assessment = assess_hft_first_party_observation(
+                                    page_observation, official_website=company["website"],
+                                )
+                                if persist:
+                                    repository.save_hft_activity_assessment(
+                                        company_id, assessment, actor=actor,
+                                    )
+                                hft_assessments += 1
+                            elif (purpose == "payment_infrastructure"
+                                    and Pipeline.CRYPTO_PAYMENTS.value in target_pipelines):
+                                assessment = assess_crypto_payment_first_party_observation(
+                                    page_observation, official_website=company["website"],
+                                )
+                                if persist:
+                                    repository.save_crypto_payment_assessment(
+                                        company_id, assessment, actor=actor,
+                                    )
+                                payment_assessments += 1
+                                metric_claim_result = extract_crypto_payment_metric_claims(
+                                    page_observation, official_website=company["website"],
+                                )
+                                payment_metric_claims += metric_claim_result["claim_count"]
+                                if persist and metric_claim_result["claims"]:
+                                    saved_ids = repository.save_crypto_payment_metric_claims(
+                                        company_id, metric_claim_result, actor=actor,
+                                    )
+                                    payment_metric_claims_persisted += len(saved_ids)
+                            elif purpose == "decision_makers":
+                                people_result = extract_public_people_candidates(
+                                    official_website=company["website"],
+                                    company_name=company["name"],
+                                    page=page,
+                                )
+                                public_decision_maker_candidates += people_result["candidate_count"]
+                                if persist and people_result["candidates"]:
+                                    inserted = repository.save_public_contact_candidates(
+                                        company_id, people_result, actor=actor,
+                                    )
+                                    public_decision_maker_candidates_persisted += inserted
+                except Exception as exc:
+                    research_errors.append(
+                        f"specialized_research {company_id}: {type(exc).__name__}: {exc}"
+                    )
         except Exception as exc:
             research_errors.append(
                 f"first_party_research {company_id}: {type(exc).__name__}: {exc}"
@@ -445,6 +534,9 @@ def run_cycle(
             "identity_and_activity_candidates": activity_candidate_count,
             "companies_researched": researched_companies,
             "companies_queued_for_first_party_research": queued_research_companies,
+            "specialized_first_party_pages_fetched": specialized_pages_fetched,
+            "public_decision_maker_candidates": public_decision_maker_candidates,
+            "public_decision_maker_candidates_persisted": public_decision_maker_candidates_persisted,
             "hft_assessments": hft_assessments,
             "crypto_payment_assessments": payment_assessments,
             "crypto_payment_metric_claims": payment_metric_claims,
