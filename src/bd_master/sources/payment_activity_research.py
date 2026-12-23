@@ -146,6 +146,10 @@ def build_wallet_transfer_activity(
         seen.add(key)
         source = item["from_address"].lower()
         destination = item["to_address"].lower()
+        # The RPC result contains every transfer for this token in the range.
+        # Keep only logs where the exact disclosed address is an endpoint.
+        if wallet.lower() not in (source, destination):
+            continue
         if source == wallet.lower():
             outbound += 1
             if destination != wallet.lower():
