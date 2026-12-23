@@ -178,6 +178,21 @@ def run_cycle(
     for match in identity_matches:
         if match.get("status") == "IDENTITY_MATCH_CANDIDATE":
             research_targets.setdefault(match["company_id"], set()).add(match["pipeline"])
+    queued_research_companies = 0
+    if hasattr(repository, "list_companies_requiring_first_party_research"):
+        try:
+            for queued in repository.list_companies_requiring_first_party_research(selected_values):
+                company_id = queued["company_id"]
+                selected_pipeline = queued["pipeline"]
+                if company_id in company_by_id and selected_pipeline in selected_values:
+                    before = len(research_targets.get(company_id, set()))
+                    research_targets.setdefault(company_id, set()).add(selected_pipeline)
+                    if len(research_targets[company_id]) > before:
+                        queued_research_companies += 1
+        except Exception as exc:
+            matching_errors.append(
+                f"first_party_research_queue: {type(exc).__name__}: {exc}"
+            )
     research_errors: list[str] = []
     researched_companies = 0
     hft_assessments = 0
@@ -429,6 +444,7 @@ def run_cycle(
             "identity_match_candidates": identity_candidate_count,
             "identity_and_activity_candidates": activity_candidate_count,
             "companies_researched": researched_companies,
+            "companies_queued_for_first_party_research": queued_research_companies,
             "hft_assessments": hft_assessments,
             "crypto_payment_assessments": payment_assessments,
             "crypto_payment_metric_claims": payment_metric_claims,
@@ -468,8 +484,8 @@ def run_cycle(
             "activity_language_convergence": "COMPLETED",
             "first_party_research": (
                 "COMPLETED_WITH_ERRORS" if research_errors else
-                "COMPLETED_FOR_MATCHED_REGISTERED_COMPANIES" if researched_companies else
-                "SKIPPED_NO_UNAMBIGUOUS_REGISTERED_COMPANY_MATCHES"
+                "COMPLETED_FOR_MATCHED_AND_REVIEW_REQUIRED_COMPANIES" if researched_companies else
+                "SKIPPED_NO_RESEARCH_TARGETS"
             ),
             "new_company_domain_discovery": (
                 "COMPLETED_WITH_ERRORS" if new_company_errors else
