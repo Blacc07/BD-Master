@@ -183,6 +183,10 @@ _PAGE_KEYWORDS = {
     "redemption": (
         "redeem", "redemption", "legal", "terms", "conversion", "mint and redeem",
     ),
+    "decision_makers": (
+        "leadership", "executive team", "management team", "team",
+        "our people", "board of directors", "directors", "management",
+    ),
 }
 
 
