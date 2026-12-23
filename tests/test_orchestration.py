@@ -841,3 +841,90 @@ def test_real_sqlite_cycle_evaluates_pipelines_independently_and_fails_closed(mo
             (company.company_id,),
         ).fetchone()[0]
     assert stored_count == 2
+
+
+
+def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypatch, tmp_path):
+    from datetime import datetime, timezone
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.models import Company, Evidence
+
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", lambda feeds: type(
+        "EmptyAdapter", (), {"discover": lambda self, pipeline: []}
+    )())
+
+    repo = SQLiteRepository(tmp_path / "qualified-cycle.sqlite3")
+    company = Company("Dual Pipeline Acceptance Firm", "https://dual-pipeline.example")
+    repo.save_company(company, actor="test-setup")
+    observed_at = datetime.now(timezone.utc).isoformat()
+
+    evidence_by_pipeline = {
+        Pipeline.MARKET_MAKING_HFT.value: {
+            "company_identity_and_first_party_presence": "identity",
+            "market_making_or_hft_activity": "markets",
+            "institutional_or_professional_presence": "professional",
+            "commercial_capacity": "capacity",
+        },
+        Pipeline.CRYPTO_PAYMENTS.value: {
+            "company_identity_and_first_party_presence": "identity",
+            "operational_business": "operations",
+            "crypto_payment_product_or_infrastructure": "payments",
+            "business_customer_or_merchant_focus": "merchants",
+            "commercial_capacity": "capacity",
+        },
+    }
+    for pipeline_name, claims in evidence_by_pipeline.items():
+        for claim, path_part in claims.items():
+            repo.add_evidence(
+                company.company_id, pipeline_name,
+                Evidence(
+                    "Reviewed acceptance source",
+                    f"https://dual-pipeline.example/{path_part}/{pipeline_name}",
+                    claim, f"Reviewed first-party evidence for {claim}.",
+                    observed_at=observed_at, confidence=0.95,
+                ),
+                actor="reviewer",
+            )
+
+    metric_sources = {
+        Pipeline.MARKET_MAKING_HFT.value: {
+            "liquidity_and_trading_activity": ("market_making_or_hft_activity", "markets"),
+            "market_quality_need": ("market_making_or_hft_activity", "markets"),
+            "professional_maturity": ("institutional_or_professional_presence", "professional"),
+        },
+        Pipeline.CRYPTO_PAYMENTS.value: {
+            "operational_maturity": ("operational_business", "operations"),
+            "payment_activity": ("crypto_payment_product_or_infrastructure", "payments"),
+            "expansion_and_adoption": ("business_customer_or_merchant_focus", "merchants"),
+        },
+    }
+    for pipeline_name, metrics in metric_sources.items():
+        for metric_name, (_, path_part) in metrics.items():
+            repo.save_reviewed_commercial_metric(
+                company.company_id, pipeline_name, metric_name, 80,
+                f"https://dual-pipeline.example/{path_part}/{pipeline_name}",
+                observed_at, "Explicit reviewed 0-100 acceptance-test rubric.",
+                reviewer="reviewer",
+            )
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "empty-feeds.toml",
+        persist=True, evaluate_reviewed=True, actor="acceptance-test",
+    )
+
+    decisions = {
+        item["pipeline"]: item for item in result["reviewed_qualification_results"]
+    }
+    assert set(decisions) == {
+        Pipeline.MARKET_MAKING_HFT.value,
+        Pipeline.CRYPTO_PAYMENTS.value,
+    }
+    assert all(item["status"] == "QUALIFIED_HIGH" for item in decisions.values())
+    assert all(item["submission_eligible"] is True for item in decisions.values())
+    assert all(item["missing_hard_checks"] == [] for item in decisions.values())
+    assert all(len(item["fresh_metric_names"]) == 3 for item in decisions.values())
+    submissions = repo.list_submissions()
+    assert len(submissions) == 2
+    assert {item["pipeline"] for item in submissions} == set(decisions)
+    assert all(item["company_id"] == company.company_id for item in submissions)
