@@ -47,7 +47,13 @@ def _same_official_domain(source_url: str, website: str) -> bool:
     official = urlparse(website)
     if source.scheme != "https" or official.scheme != "https":
         return False
-    if not source.hostname or not official.hostname or source.username or source.password:
+    if (not source.hostname or not official.hostname
+            or source.username or source.password or official.username or official.password):
+        return False
+    try:
+        if source.port not in (None, 443) or official.port not in (None, 443):
+            return False
+    except ValueError:
         return False
     source_host = source.hostname.lower().removeprefix("www.")
     official_host = official.hostname.lower().removeprefix("www.")
@@ -105,7 +111,12 @@ def build_reviewed_evidence_payload(
     for row in rows:
         source_url = row["source_url"]
         parsed = urlparse(source_url)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        try:
+            standard_port = parsed.port in (None, 443)
+        except ValueError:
+            standard_port = False
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+                or parsed.password or not standard_port):
             continue
         all_https_urls.add(source_url)
         claim = row["claim"]
