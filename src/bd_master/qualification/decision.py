@@ -21,6 +21,7 @@ MAX_METRIC_AGE = timedelta(days=90)
 MAX_EVIDENCE_AGE = {
     "company_identity_and_first_party_presence": timedelta(days=365),
     "market_making_or_hft_activity": timedelta(days=90),
+    "buying_signals": timedelta(days=90),
     "institutional_or_professional_presence": timedelta(days=180),
     "operational_business": timedelta(days=180),
     "crypto_payment_product_or_infrastructure": timedelta(days=90),
