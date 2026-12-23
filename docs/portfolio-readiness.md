@@ -25,8 +25,11 @@ daily production reports, and pre-deployment acceptance checks.
 
 ## Scheduled private report
 
-The private `daily-discovery` GitHub Actions workflow also generates
-`data/portfolio-readiness.json` after its discovery refresh and commits the
-report alongside the SQLite database. This happens only when that workflow is
+The private `daily-discovery` GitHub Actions workflow runs the bounded
+autonomous `run-cycle --persist` research process for both pipelines, then
+generates `data/portfolio-readiness.json` and commits the report alongside
+the SQLite database. The research cycle stores only unreviewed candidates and
+does not create qualification decisions or send outreach. This happens only
+when that workflow is
 present on the repository's default branch and the schedule is active. Until
 the required PR chain is merged, no scheduled report is running.
