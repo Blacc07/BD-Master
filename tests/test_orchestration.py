@@ -670,9 +670,16 @@ def test_specialized_page_error_does_not_block_later_decision_maker_page(monkeyp
     monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
     monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
     monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+    original_hft_assessor = orchestration.assess_hft_first_party_observation
+
+    def fail_only_market_activity_page(observation, **kwargs):
+        if observation.get("purpose") == "market_activity":
+            raise ValueError("invalid market page")
+        return original_hft_assessor(observation, **kwargs)
+
     monkeypatch.setattr(
         orchestration, "assess_hft_first_party_observation",
-        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("invalid market page")),
+        fail_only_market_activity_page,
     )
     monkeypatch.setattr(
         orchestration, "fetch_discovered_research_pages",
