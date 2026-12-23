@@ -729,4 +729,4 @@ def test_specialized_page_error_does_not_block_later_decision_maker_page(monkeyp
 
     assert result["totals"]["specialized_first_party_pages_fetched"] == 2
     assert result["totals"]["public_decision_maker_candidates_persisted"] == 1
-    assert any("invalid market page" in item for item in result["errors"]["first_party_research"])
+    assert any("invalid market page" in item for item in result["errors"])
