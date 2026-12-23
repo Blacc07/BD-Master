@@ -10,7 +10,9 @@ def _add(repo, company_id, pipeline, claim):
         company_id, pipeline,
         Evidence(
             "Reviewed source", "https://example.com/evidence", claim,
-            f"Explicit reviewed excerpt for {claim}", confidence=0.95,
+            f"Explicit reviewed excerpt for {claim}",
+            observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc),
+            confidence=0.95,
         ),
         actor="reviewer",
     )
