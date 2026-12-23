@@ -17,7 +17,7 @@ readiness. A green unit-test run alone is not a production release.
 | Live public-source smoke test | PENDING | Manual-only `live-smoke` workflow validates configured RSS/Atom feeds and runs both discovery pipelines in dry-run mode. It must be run after the workflow is present on the default branch. |
 | Real-prospect end-to-end trial | PENDING | Test with attributable public sources for actual prospects in both pipelines; verify identity, every hard gate, all required metrics, decision provenance, dedupe, and internal submission behavior. No synthetic company may count as this trial. |
 | Autonomous evidence verification | NOT YET PASS | Research candidates are not automatically promoted to reviewed evidence or metrics. Qualification currently consumes explicit reviewed evidence and metric observations. This must be solved without weakening source attribution or quality gates if fully autonomous qualification is required. |
-| Default-branch deployment | NOT YET PASS | The PR chain is still unmerged. Scheduled workflows are not active on `main`. |
+| Default-branch deployment | PENDING | The integration PR must be merged and validated on `main`. Workflows remain manual-only until the durable database and live acceptance gates pass. |
 
 ## Safe live smoke test
 
