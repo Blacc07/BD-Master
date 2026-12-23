@@ -77,7 +77,7 @@ def test_portfolio_report_covers_both_pipelines_by_default(tmp_path):
 
 def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(tmp_path):
     repo = SQLiteRepository(tmp_path / "portfolio-submission.sqlite3")
-    company = Company("Qualified Evidence Ltd", "https://qualified.example")
+    company = Company("Qualified Evidence Ltd", "https://ready.example")
     repo.save_company(company, actor="reviewer")
     for claim in (
         "company_identity_and_first_party_presence",
