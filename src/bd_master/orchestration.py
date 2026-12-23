@@ -103,39 +103,43 @@ def run_cycle(
     signals_for_matching = list(signals_by_id.values())
     companies = repository.list_identity_match_companies()
     identity_matches: list[dict] = []
+    matching_errors: list[str] = []
     for signal in signals_for_matching:
-        identity_matches.extend(match_signal_to_companies(signal, companies))
+        try:
+            identity_matches.extend(match_signal_to_companies(signal, companies))
+        except Exception as exc:
+            matching_errors.append(
+                f"identity_matching {signal.get('signal_id', 'unknown')}: {type(exc).__name__}: {exc}"
+            )
 
     identity_candidate_count = 0
     activity_candidate_count = 0
     identity_counts: dict[str, int] = {}
     activity_counts: dict[str, int] = {}
     for match in identity_matches:
-        if persist:
-            candidate_id = repository.save_identity_match_candidate(match, actor=actor)
+        try:
+            candidate_id = None
+            if persist:
+                candidate_id = repository.save_identity_match_candidate(match, actor=actor)
             identity_candidate_count += 1
             identity_counts[match["pipeline"]] = identity_counts.get(match["pipeline"], 0) + 1
             if match.get("status") != "IDENTITY_MATCH_CANDIDATE":
                 continue
-            assessment = assess_identity_activity_candidate({
-                "candidate_id": candidate_id,
-                "match": match,
-            })
+            assessment_input = (
+                {"candidate_id": candidate_id, "match": match} if persist else match
+            )
+            assessment = assess_identity_activity_candidate(assessment_input)
             if assessment.get("status") == "IDENTITY_AND_ACTIVITY_CANDIDATE":
-                repository.save_identity_activity_candidate(
-                    candidate_id, assessment, actor=actor,
-                )
+                if persist:
+                    repository.save_identity_activity_candidate(
+                        candidate_id, assessment, actor=actor,
+                    )
                 activity_candidate_count += 1
                 activity_counts[match["pipeline"]] = activity_counts.get(match["pipeline"], 0) + 1
-        else:
-            identity_candidate_count += 1
-            identity_counts[match["pipeline"]] = identity_counts.get(match["pipeline"], 0) + 1
-            if match.get("status") != "IDENTITY_MATCH_CANDIDATE":
-                continue
-            assessment = assess_identity_activity_candidate(match)
-            if assessment.get("status") == "IDENTITY_AND_ACTIVITY_CANDIDATE":
-                activity_candidate_count += 1
-                activity_counts[match["pipeline"]] = activity_counts.get(match["pipeline"], 0) + 1
+        except Exception as exc:
+            matching_errors.append(
+                f"candidate_processing {match.get('signal_id', 'unknown')}: {type(exc).__name__}: {exc}"
+            )
 
     results = [
         PipelineCycleResult(
@@ -219,7 +223,9 @@ def run_cycle(
         },
         "stages": {
             "rss_discovery": "COMPLETED_WITH_SOURCE_ERRORS" if discovery_errors else "COMPLETED",
-            "registered_company_identity_matching": "COMPLETED",
+            "registered_company_identity_matching": (
+                "COMPLETED_WITH_ERRORS" if matching_errors else "COMPLETED"
+            ),
             "activity_language_convergence": "COMPLETED",
             "first_party_research": (
                 "COMPLETED_WITH_ERRORS" if research_errors else
@@ -236,5 +242,5 @@ def run_cycle(
             "automated_outreach": False,
             "trading_or_payments": False,
         },
-        "errors": discovery_errors + research_errors,
+        "errors": discovery_errors + matching_errors + research_errors,
     }
