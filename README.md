@@ -5,15 +5,15 @@ BD Master is an evidence-first prospect discovery and qualification system for t
 1. **Market Making & HFT**
 2. **Crypto Payment Infrastructure**
 
-The system is designed for a $0/month enrichment budget. It must not invent company facts, people, roles, emails, or source evidence. Discovery volume targets are operational goals, never reasons to weaken qualification standards.
+The system is designed for a $0/month enrichment budget. Its normal target workflow is autonomous discovery, source verification, metric analysis, qualification, scoring, and internal submission. Human review is an optional exception path. It must not invent company facts, people, roles, emails, metrics, or source evidence.
 
 ## Principles
 
 - Preserve source URLs, retrieval timestamps, evidence excerpts, and provenance.
-- Separate discovery from eligibility, scoring, and human review.
+- Separate discovery, identity verification, hard eligibility, commercial scoring, evidence confidence, and internal submission.
 - Reject or flag records when required evidence is absent or contradictory.
 - Deduplicate companies while retaining multiple service opportunities.
-- Never initiate outreach automatically.
+- Automatically submit only prospects that pass identity, all mandatory checks, evidence-confidence, and commercial thresholds; never initiate outreach automatically.
 - Keep an auditable decision history.
 - Use free/public sources and adapters only; no paid enrichment dependencies.
 
@@ -66,9 +66,9 @@ Signals are stored with source/feed URL, article URL, publisher, publication dat
 
 The configured feeds are split by pipeline: Google News plus Finextra Trade Execution for HFT/electronic trading, and Google News plus Finextra Payments/Crypto for payment infrastructure. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that can be run manually and is scheduled weekly.
 
-## Human review and promotion
+## Optional manual review and legacy promotion path
 
-A discovery signal is **not** a company and is **not** qualified. Reviewers must explicitly move it from `NEW` to `IN_REVIEW`. Only then can it be promoted, and promotion requires a human-supplied company name, official HTTPS website, and first-party evidence URL hosted on that website's domain. The promoted company receives a `REVIEW_REQUIRED` opportunity; discovery alone never satisfies the pipeline hard gates.
+Human review is an optional exception and audit path, not a required step in the autonomous decision engine. The legacy signal-promotion commands remain available for manual investigations and exceptional cases. A discovery signal is **not** itself a verified company or qualified opportunity; any automated discovery-to-company adapter must establish identity with attributable first-party evidence before creating a candidate. The legacy manual promotion command still requires an explicitly supplied company name, official HTTPS website, and first-party evidence URL, and creates a `REVIEW_REQUIRED` opportunity.
 
 Review states are separate from company decision statuses:
 
@@ -132,6 +132,86 @@ python -m bd_master qualify COMPANY_ID --pipeline crypto_payments --db bd_master
 For Market Making & HFT, use the claim labels `market_making_or_hft_activity` and `institutional_or_professional_presence`. For Crypto Payments, use `crypto_payment_product_or_infrastructure` and `business_customer_or_merchant_focus`. Exclusion claims (`retail_only_signal`, `consumer_only_signal`, `unsupported_entity`) cause rejection when supported by recorded evidence.
 
 Qualification is deterministic and auditable. It only evaluates evidence assigned to the selected pipeline. A score is informational and cannot override missing evidence or a hard exclusion. Legacy evidence records are migrated with no pipeline assignment and are not used to pass either pipeline's gates.
+
+## Autonomous qualification (Version 1.1)
+
+The autonomous decision engine is the normal decision path. It evaluates structured results supplied by research and metric adapters; it does not guess facts from article headlines or unstructured text. The two service lines use separate mandatory checks and commercial scoring dimensions.
+
+### Decision outcomes
+
+| Outcome | Meaning |
+| --- | --- |
+| `QUALIFIED_HIGH` | All mandatory gates pass, confidence is at least 75, and opportunity score is at least 75. Automatically eligible for internal submission. |
+| `QUALIFIED_MEDIUM` | All mandatory gates pass, confidence is at least 75, and opportunity score is 55–74. Automatically eligible for internal submission. |
+| `MONITOR` | Legitimate candidate with an unconfirmed issue or commercial score below the medium threshold. Not submitted. |
+| `REJECTED` | Definitive identity invalidity or definitive hard-gate failure. |
+| `EXCLUDE` | Identity or required evidence is unknown, confidence is below 75, or retries are exhausted. This is not a fraud finding. |
+| `RETRY` | A required source is temporarily unavailable; retry up to three times before exclusion. |
+
+Identity is a separate gate. A high commercial score cannot compensate for unknown or failed identity. A failure is rejected only when marked definitive; an unconfirmed failure is monitored. Unknown checks never pass.
+
+### Scoring
+
+Commercial opportunity is scored independently from evidence confidence. Market Making & HFT uses liquidity/trading activity, market-quality need, professional maturity, buying signals, and ability to pay. Crypto Payments uses operational maturity, payment activity, expansion/adoption, crypto-payment fit, and ability to pay. The configured weights are visible in `src/bd_master/qualification/decision.py`.
+
+Confidence is an internal 0–100 heuristic based on recorded source reliability (55%), mandatory-check completeness (25%), and independent source-domain breadth (20%). These are operating thresholds, not statistically calibrated probabilities. Confidence below 75 blocks submission; 75–89 and 90–100 are both eligible only when every other gate passes. The score breakdown and component calculations are persisted.
+
+Every commercial metric must include its numeric value, HTTPS source URL, observation timestamp, and calculation method. Its URL must also appear in the candidate's recorded evidence. Every evidence item stores its exact excerpt, source reliability, and observation timestamp. Missing metrics are omitted, not imputed; less than 60% of the configured metric weight yields monitoring rather than a fabricated score.
+
+### Run the autonomous decision engine
+
+Create a JSON input file for a company already in the local company database. Example structure:
+
+```json
+{
+  "company_id": "COMPANY_ID",
+  "pipeline": "market_making_hft",
+  "identity_status": "VERIFIED",
+  "hard_checks": {
+    "token_or_entity_identity_verified": "PASS",
+    "active_market_activity": "PASS",
+    "professional_market_presence": "PASS",
+    "commercial_capacity": "PASS"
+  },
+  "commercial_metrics": {
+    "liquidity_and_trading_activity": {
+      "value": 82,
+      "source_url": "https://example.com/about",
+      "observed_at": "2026-12-22T10:00:00+00:00",
+      "method": "30-day median normalized against the configured peer set"
+    }
+  },
+  "evidence": [
+    {
+      "source_name": "Official company website",
+      "source_url": "https://example.com/about",
+      "observed_at": "2026-12-22T10:00:00+00:00",
+      "excerpt": "Exact source excerpt supporting the relevant claim.",
+      "source_reliability": 0.95,
+      "claim": "professional market presence"
+    }
+  ],
+  "retry_count": 0,
+  "unavailable_sources": []
+}
+```
+
+Run and persist the decision:
+
+```bash
+python -m bd_master decide candidate.json --db bd_master.sqlite3
+```
+
+List the latest internally submitted prospects:
+
+```bash
+python -m bd_master submissions --db bd_master.sqlite3
+python -m bd_master submissions --db bd_master.sqlite3 --pipeline crypto_payments
+```
+
+Each decision is stored as an immutable snapshot with source excerpts, metric provenance, score breakdowns, rationale, timestamps, and an audit event. Only the latest decision for a company/pipeline appears in submissions; a later exclusion or rejection removes its older qualified submission from the current list. This is internal lead submission only—not an email, message, or external outreach action.
+
+**Automation boundary:** This engine and persistence path are implemented, but live adapters that independently retrieve and normalize token/contract verification, exchange liquidity/order-book data, payment activity, funding, and buying signals are still required before BD Master can autonomously move every discovered signal all the way to a decision. Until those adapters exist, structured input must come from a trusted source adapter or operator; the engine does not pretend that this data collection is already complete.
 
 ## Public decision-maker records
 

@@ -73,3 +73,18 @@ CREATE TABLE IF NOT EXISTS audit_events (
     details_json TEXT NOT NULL,
     occurred_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS qualification_decisions (
+    decision_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    pipeline TEXT NOT NULL,
+    status TEXT NOT NULL,
+    submission_eligible INTEGER NOT NULL CHECK(submission_eligible IN (0,1)),
+    opportunity_score REAL NOT NULL,
+    evidence_confidence REAL NOT NULL,
+    decision_json TEXT NOT NULL,
+    evaluated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_qualification_decisions_submission
+    ON qualification_decisions(submission_eligible, pipeline, evaluated_at);
