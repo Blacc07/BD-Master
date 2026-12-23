@@ -771,6 +771,100 @@ class SQLiteRepository:
             result.append(item)
         return result
 
+
+    def list_company_discovery_signals(self, company_id: str) -> list[dict]:
+        """Return discovery signals explicitly linked to this company."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT signal_id,pipeline,source_name,feed_url,article_url,title,summary,
+                          publisher,published_at,matched_terms_json,observed_at,review_state,company_id
+                   FROM discovery_signals WHERE company_id=?
+                   ORDER BY observed_at DESC,signal_id""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["matched_terms"] = json.loads(item.pop("matched_terms_json"))
+            result.append(item)
+        return result
+
+    def save_corroboration_candidate(self, company_id: str, assessment: dict, actor: str = "research_automation") -> int:
+        """Persist a non-qualifying RSS corroboration candidate linked to a promoted signal."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if not isinstance(assessment, dict) or assessment.get("record_type") != "INDEPENDENT_ACTIVITY_CORROBORATION_CANDIDATE":
+            raise ValueError("An independent activity corroboration candidate is required")
+        if assessment.get("review_status") != "UNREVIEWED" or assessment.get("qualification_usable") is not False:
+            raise ValueError("Corroboration candidates must remain UNREVIEWED and non-qualifying")
+        signal_id = assessment.get("signal_id")
+        source_url = assessment.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        if not parsed or parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("Corroboration source must be a credential-free HTTPS URL")
+        if assessment.get("domain_relationship") not in {"EXTERNAL_PUBLISHER_DOMAIN", "SAME_COMPANY_DOMAIN"}:
+            raise ValueError("Corroboration domain relationship is invalid")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            signal = connection.execute(
+                "SELECT company_id,review_state,pipeline,article_url FROM discovery_signals WHERE signal_id=?",
+                (signal_id,),
+            ).fetchone()
+            if signal is None or signal["company_id"] != company_id:
+                raise ValueError("Discovery signal is not linked to this company")
+            if signal["review_state"] != "PROMOTED_TO_COMPANY":
+                raise ValueError("Only company-linked promoted discovery signals can be corroborated")
+            if signal["pipeline"] != assessment.get("pipeline") or signal["article_url"] != source_url:
+                raise ValueError("Assessment pipeline or source URL does not match the stored discovery signal")
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO corroboration_candidates(
+                   company_id,signal_id,pipeline,source_url,source_domain,status,
+                   assessment_json,review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (company_id, signal_id, assessment["pipeline"], source_url,
+                 assessment["source_domain"], assessment["status"],
+                 json.dumps(assessment, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                candidate_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "independent_corroboration_candidate_saved", actor,
+                     json.dumps({"candidate_id": candidate_id, "signal_id": signal_id,
+                                 "source_url": source_url, "status": assessment["status"],
+                                 "qualification_usable": False}), now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT candidate_id FROM corroboration_candidates
+                       WHERE company_id=? AND signal_id=?""",
+                    (company_id, signal_id),
+                ).fetchone()
+                candidate_id = int(row["candidate_id"])
+            return candidate_id
+
+    def list_corroboration_candidates(self, company_id: str) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT candidate_id,company_id,signal_id,pipeline,source_url,source_domain,
+                          status,review_status,qualification_usable,assessment_json
+                   FROM corroboration_candidates WHERE company_id=?
+                   ORDER BY candidate_id DESC""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["assessment"] = json.loads(item.pop("assessment_json"))
+            result.append(item)
+        return result
+
     def list_audit_events(self, entity_id: str | None = None) -> list[dict]:
         query = "SELECT entity_id,action,actor,details_json,occurred_at FROM audit_events"
         params: tuple = ()

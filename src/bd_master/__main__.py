@@ -13,6 +13,7 @@ from bd_master.research.first_party import inspect_first_party_page, discover_fi
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
+from bd_master.research.corroboration import assess_discovery_signal
 
 
 def _repository(args) -> SQLiteRepository:
@@ -157,6 +158,17 @@ def _run_research(args) -> None:
                   "assessment": assessment, "persisted": True}
     elif args.research_command == "payment-assessments":
         result = {"assessments": repo.list_crypto_payment_assessments(args.company_id)}
+    elif args.research_command == "corroborate-signals":
+        candidates = []
+        for signal in repo.list_company_discovery_signals(args.company_id):
+            assessment = assess_discovery_signal(signal, official_website=company["website"])
+            candidate_id = repo.save_corroboration_candidate(
+                args.company_id, assessment, actor=args.actor,
+            )
+            candidates.append({"candidate_id": candidate_id, "assessment": assessment})
+        result = {"corroboration_candidates": candidates, "count": len(candidates)}
+    elif args.research_command == "corroboration":
+        result = {"corroboration_candidates": repo.list_corroboration_candidates(args.company_id)}
     elif args.research_command == "discover-links":
         result = discover_first_party_research_links(company["website"], args.max_candidates)
     elif args.research_command == "pages":
@@ -283,7 +295,10 @@ def build_parser() -> argparse.ArgumentParser:
     payments_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership"], required=True)
     payments_fetch.add_argument("--max-findings", type=int, default=20, help="Maximum keyword findings (1–100)")
     payments_fetch.add_argument("--actor", default="research_automation")
-    research_commands.add_parser("payment-assessments", help="List stored unreviewed crypto-payment assessments")
+    corroborate = research_commands.add_parser("corroborate-signals", help="Match linked RSS discovery signals to activity claims")
+    corroborate.add_argument("--actor", default="research_automation")
+    research_commands.add_parser("corroboration", help="List stored independent corroboration candidates")
+
     research_fetch = research_commands.add_parser("fetch", help="Fetch one official company, product, institutional, team, or leadership page")
     research_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
     research_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership", "issuer_asset_registry", "reserve_transparency", "redemption"], required=True)
