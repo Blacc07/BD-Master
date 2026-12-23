@@ -6,7 +6,7 @@ facts from prose, invent missing metrics, or treat a confidence score as a proba
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlparse
 
@@ -15,6 +15,34 @@ RETRY_LIMIT = 3
 MIN_SUBMISSION_CONFIDENCE = 75.0
 HIGH_OPPORTUNITY_SCORE = 75.0
 MEDIUM_OPPORTUNITY_SCORE = 55.0
+
+FUTURE_CLOCK_SKEW = timedelta(minutes=5)
+MAX_METRIC_AGE = timedelta(days=90)
+MAX_EVIDENCE_AGE = {
+    "company_identity_and_first_party_presence": timedelta(days=365),
+    "market_making_or_hft_activity": timedelta(days=90),
+    "institutional_or_professional_presence": timedelta(days=180),
+    "operational_business": timedelta(days=180),
+    "crypto_payment_product_or_infrastructure": timedelta(days=90),
+    "business_customer_or_merchant_focus": timedelta(days=180),
+    "commercial_capacity": timedelta(days=180),
+}
+DEFAULT_EVIDENCE_AGE = timedelta(days=180)
+
+CHECK_EVIDENCE_CLAIMS = {
+    "market_making_hft": {
+        "token_or_entity_identity_verified": "company_identity_and_first_party_presence",
+        "active_market_activity": "market_making_or_hft_activity",
+        "professional_market_presence": "institutional_or_professional_presence",
+        "commercial_capacity": "commercial_capacity",
+    },
+    "crypto_payments": {
+        "operational_business": "operational_business",
+        "genuine_payment_use_case": "crypto_payment_product_or_infrastructure",
+        "business_customer_or_merchant_focus": "business_customer_or_merchant_focus",
+        "commercial_capacity": "commercial_capacity",
+    },
+}
 
 PIPELINE_CHECKS = {
     "market_making_hft": (
