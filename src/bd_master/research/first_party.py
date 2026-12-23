@@ -1,0 +1,131 @@
+"""Bounded first-party page inspection; never crawls or qualifies automatically."""
+from __future__ import annotations
+
+import ipaddress
+import socket
+from html.parser import HTMLParser
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+from datetime import datetime, timezone
+
+
+MAX_PAGE_BYTES = 1_000_000
+TIMEOUT_SECONDS = 12
+USER_AGENT = "BD-Master-Research/0.1 (+https://github.com/Blacc07/BD-Master)"
+
+
+def _host(url: str) -> str:
+    parts = urlparse(url)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+        raise ValueError("Research URLs must be absolute HTTPS URLs without embedded credentials")
+    return parts.hostname.lower().rstrip(".")
+
+
+def _same_site(host: str, official_host: str) -> bool:
+    host = host.removeprefix("www.")
+    official_host = official_host.removeprefix("www.")
+    return host == official_host or host.endswith("." + official_host)
+
+
+def _assert_public_host(host: str) -> None:
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
+        raise ValueError("Local and private network hosts are not permitted")
+    try:
+        addresses = {item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
+    except socket.gaierror as exc:
+        raise ValueError(f"Could not resolve research host: {host}") from exc
+    if not addresses:
+        raise ValueError(f"Research host did not resolve: {host}")
+    for address in addresses:
+        ip = ipaddress.ip_address(address)
+        if not ip.is_global:
+            raise ValueError("Research host resolves to a non-public IP address")
+
+
+class _SameSiteRedirect(HTTPRedirectHandler):
+    def __init__(self, official_host: str):
+        self.official_host = official_host
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirect_host = _host(newurl)
+        if not _same_site(redirect_host, self.official_host):
+            raise ValueError("Cross-domain redirects are blocked during first-party research")
+        _assert_public_host(redirect_host)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class _TextExtractor(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.title_parts: list[str] = []
+        self.text_parts: list[str] = []
+        self._in_title = False
+        self._skip_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "title":
+            self._in_title = True
+        if tag.lower() in {"script", "style", "noscript", "svg"}:
+            self._skip_depth += 1
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "title":
+            self._in_title = False
+        if tag.lower() in {"script", "style", "noscript", "svg"} and self._skip_depth:
+            self._skip_depth -= 1
+
+    def handle_data(self, data):
+        value = " ".join(data.split())
+        if not value:
+            return
+        if self._in_title:
+            self.title_parts.append(value)
+        elif not self._skip_depth:
+            self.text_parts.append(value)
+
+
+def inspect_first_party_page(official_website: str, page_url: str, purpose: str) -> dict:
+    """Fetch one explicitly supplied official page, bounded to 1 MB and same-site redirects."""
+    allowed_purposes = {"company", "product", "institutional", "team", "leadership"}
+    if purpose not in allowed_purposes:
+        raise ValueError(f"purpose must be one of: {', '.join(sorted(allowed_purposes))}")
+    official_host = _host(official_website)
+    page_host = _host(page_url)
+    if not _same_site(page_host, official_host):
+        raise ValueError("Research page must be on the company's official website domain")
+    _assert_public_host(page_host)
+
+    request = Request(page_url, headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "text/html,application/xhtml+xml;q=0.9",
+    })
+    opener = build_opener(_SameSiteRedirect(official_host))
+    try:
+        with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
+            final_url = response.geturl()
+            if not _same_site(_host(final_url), official_host):
+                raise ValueError("Final page URL is outside the official website domain")
+            content_type = response.headers.get("Content-Type", "").lower()
+            if "text/html" not in content_type and "application/xhtml+xml" not in content_type:
+                raise ValueError(f"Expected an HTML page, received: {content_type or 'unknown content type'}")
+            raw = response.read(MAX_PAGE_BYTES + 1)
+            if len(raw) > MAX_PAGE_BYTES:
+                raise ValueError("Page exceeds the 1 MB research limit")
+            charset = response.headers.get_content_charset() or "utf-8"
+    except (HTTPError, URLError, TimeoutError) as exc:
+        raise ValueError(f"Could not retrieve first-party page: {exc}") from exc
+
+    parser = _TextExtractor()
+    parser.feed(raw.decode(charset, errors="replace"))
+    text = " ".join(parser.text_parts)
+    return {
+        "purpose": purpose,
+        "source_url": final_url,
+        "page_title": " ".join(parser.title_parts),
+        "text": text[:20000],
+        "truncated": len(text) > 20000,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "review_status": "UNREVIEWED",
+        "qualification_effect": "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE",
+    }
