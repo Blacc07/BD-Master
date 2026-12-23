@@ -73,7 +73,7 @@ def assess_crypto_payment_first_party_observation(
         raise ValueError("Only UNREVIEWED stored first-party observations are accepted")
     if observation.get("qualification_effect") not in (None, "NONE"):
         raise ValueError("Observation with a qualification effect cannot be assessed here")
-    if observation.get("purpose") not in {"company", "product", "institutional", "team", "leadership"}:
+    if observation.get("purpose") not in {"company", "product", "institutional", "team", "leadership", "payment_infrastructure"}:
         raise ValueError("Unsupported first-party observation purpose")
     title, text, retrieved_at = (
         observation.get("page_title"), observation.get("extracted_text"),
