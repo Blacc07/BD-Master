@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 
 from bd_master.database.repository import SQLiteRepository
 from bd_master.models import Company, Evidence
@@ -153,3 +154,111 @@ def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsy
     assert result["submission_eligible"] is True
     assert result["evidence_records_used"] == 4
     assert len(repo.list_submissions("market_making_hft")) == 1
+
+
+
+def _add_at(repo, company_id, pipeline, claim, observed_at, source_url="https://example.com/evidence"):
+    return repo.add_evidence(
+        company_id, pipeline,
+        Evidence(
+            "Reviewed source", source_url, claim,
+            f"Reviewed excerpt supporting {claim}",
+            observed_at=observed_at,
+            confidence=0.9,
+        ),
+        actor="reviewer",
+    )
+
+
+def test_stale_hft_activity_evidence_does_not_pass_mandatory_gate(tmp_path):
+    repo = SQLiteRepository(tmp_path / "stale-hft.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    as_of = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
+    _add_at(repo, company.company_id, "market_making_hft",
+            "company_identity_and_first_party_presence", as_of - timedelta(days=10))
+    _add_at(repo, company.company_id, "market_making_hft",
+            "market_making_or_hft_activity", as_of - timedelta(days=91))
+    _add_at(repo, company.company_id, "market_making_hft",
+            "institutional_or_professional_presence", as_of - timedelta(days=20))
+    _add_at(repo, company.company_id, "market_making_hft",
+            "commercial_capacity", as_of - timedelta(days=20))
+
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", {}, as_of=as_of,
+    )
+    assert payload["hard_checks"]["active_market_activity"] == "UNKNOWN"
+    assert len(payload["stale_evidence"]) == 1
+    assert payload["stale_evidence"][0]["reason"] == "OBSERVATION_EXCEEDS_MAXIMUM_AGE"
+
+
+def test_stale_commercial_metrics_are_excluded_and_do_not_qualify(tmp_path):
+    repo = SQLiteRepository(tmp_path / "stale-metrics.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    as_of = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
+    for claim in (
+        "company_identity_and_first_party_presence",
+        "market_making_or_hft_activity",
+        "institutional_or_professional_presence",
+        "commercial_capacity",
+    ):
+        _add_at(repo, company.company_id, "market_making_hft", claim,
+                as_of - timedelta(days=10))
+
+    metrics = _metric_bundle("https://example.com/evidence")
+    for metric in metrics.values():
+        metric["observed_at"] = (as_of - timedelta(days=91)).isoformat()
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", metrics, as_of=as_of,
+    )
+    decision = evaluate_candidate(payload)
+    assert payload["commercial_metrics"] == {}
+    assert len(payload["stale_metrics"]) == 3
+    assert decision.status == "MONITOR"
+    assert decision.submission_eligible is False
+
+
+def test_stale_official_identity_evidence_is_not_verified(tmp_path):
+    repo = SQLiteRepository(tmp_path / "stale-identity.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    as_of = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
+    _add_at(repo, company.company_id, "market_making_hft",
+            "company_identity_and_first_party_presence", as_of - timedelta(days=366))
+
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", {}, as_of=as_of,
+    )
+    assert payload["identity_status"] == "UNKNOWN"
+    assert payload["hard_checks"]["token_or_entity_identity_verified"] == "UNKNOWN"
+
+
+def test_timezone_naive_evidence_is_excluded_as_unverifiable(tmp_path):
+    repo = SQLiteRepository(tmp_path / "naive-evidence.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    _add_at(repo, company.company_id, "market_making_hft",
+            "company_identity_and_first_party_presence",
+            datetime(2026, 12, 23, 10, 0))
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", {},
+        as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
+    )
+    assert payload["identity_status"] == "UNKNOWN"
+    assert payload["stale_evidence"][0]["reason"] == "MISSING_OR_INVALID_TIMEZONE_AWARE_TIMESTAMP"
+
+
+
+def test_nonstandard_port_identity_evidence_is_not_accepted(tmp_path):
+    repo = SQLiteRepository(tmp_path / "nonstandard-port.sqlite3")
+    company = Company("Example", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    _add(repo, company.company_id, "market_making_hft",
+         "company_identity_and_first_party_presence",
+         "https://example.com:8443/identity")
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", {},
+    )
+    assert payload["identity_status"] == "UNKNOWN"
+    assert payload["evidence"] == []

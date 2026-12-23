@@ -38,3 +38,31 @@ Example:
 The resulting immutable decision is saved. Only a decision that independently
 passes identity, every hard gate, evidence-confidence and commercial thresholds
 appears in internal submissions. This does not send messages or contact leads.
+
+
+## Evidence freshness policy
+
+The decision bridge excludes evidence that is too old or has a timezone-naive,
+invalid, or materially future-dated timestamp. Missing or stale evidence leaves
+the corresponding hard check UNKNOWN; it is not treated as proof of failure or
+fraud. Excluded records and reasons are returned in the command output.
+
+Current conservative maximum ages:
+
+| Evidence claim | Maximum age |
+|---|---:|
+| Official company identity | 365 days |
+| HFT / market-making activity | 90 days |
+| Institutional / professional presence | 180 days |
+| Operational business | 180 days |
+| Crypto payment product / infrastructure | 90 days |
+| Business customer / merchant focus | 180 days |
+| Commercial capacity | 180 days |
+| Other reviewed evidence | 180 days |
+| Commercial metric observations | 90 days |
+
+These are conservative operating defaults, not universal truths. They should be
+reviewed against source update frequency and the actual buying cycle before
+deployment. A metric tied to stale supporting evidence is excluded as well.
+The decision report lists stale evidence and metrics so operators can refresh
+the underlying sources rather than silently relying on old facts.

@@ -6,12 +6,26 @@ intentionally not queried here.
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 from bd_master.qualification.decision import PIPELINE_CHECKS
 
 
 IDENTITY_CLAIM = "company_identity_and_first_party_presence"
+MAX_METRIC_AGE_DAYS = 90
+MAX_EVIDENCE_AGE_DAYS = {
+    IDENTITY_CLAIM: 365,
+    "market_making_or_hft_activity": 90,
+    "institutional_or_professional_presence": 180,
+    "operational_business": 180,
+    "crypto_payment_product_or_infrastructure": 90,
+    "business_customer_or_merchant_focus": 180,
+    "commercial_capacity": 180,
+}
+DEFAULT_EVIDENCE_AGE_DAYS = 180
+FUTURE_CLOCK_SKEW = timedelta(minutes=5)
+
 CHECK_CLAIMS = {
     "market_making_hft": {
         "token_or_entity_identity_verified": IDENTITY_CLAIM,
@@ -33,11 +47,40 @@ def _same_official_domain(source_url: str, website: str) -> bool:
     official = urlparse(website)
     if source.scheme != "https" or official.scheme != "https":
         return False
-    if not source.hostname or not official.hostname or source.username or source.password:
+    if (not source.hostname or not official.hostname
+            or source.username or source.password or official.username or official.password):
+        return False
+    try:
+        if source.port not in (None, 443) or official.port not in (None, 443):
+            return False
+    except ValueError:
         return False
     source_host = source.hostname.lower().removeprefix("www.")
     official_host = official.hostname.lower().removeprefix("www.")
     return source_host == official_host or source_host.endswith("." + official_host)
+
+
+def _timestamp(value: str) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
+def _freshness(value: str, *, now: datetime, max_age_days: int) -> tuple[bool, str | None]:
+    observed = _timestamp(value)
+    if observed is None:
+        return False, "MISSING_OR_INVALID_TIMEZONE_AWARE_TIMESTAMP"
+    if observed > now + FUTURE_CLOCK_SKEW:
+        return False, "OBSERVATION_TIMESTAMP_IN_FUTURE"
+    if now - observed > timedelta(days=max_age_days):
+        return False, "OBSERVATION_EXCEEDS_MAXIMUM_AGE"
+    return True, None
 
 
 def build_reviewed_evidence_payload(
@@ -45,29 +88,84 @@ def build_reviewed_evidence_payload(
     company_id: str,
     pipeline: str,
     commercial_metrics: dict,
+    *,
+    as_of: datetime | None = None,
 ) -> dict:
-    """Build decision inputs without promoting unreviewed observations into evidence."""
+    """Build decision inputs from fresh, reviewed evidence; stale facts remain UNKNOWN."""
     if pipeline not in PIPELINE_CHECKS:
         raise ValueError(f"Unsupported pipeline: {pipeline}")
     if not isinstance(commercial_metrics, dict):
         raise ValueError("commercial_metrics must be a JSON object")
+    now = as_of or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("as_of must be timezone-aware")
+    now = now.astimezone(timezone.utc)
+
     company = repository.get_company(company_id)
     rows = repository.list_pipeline_evidence(company_id, pipeline)
-
     evidence = []
+    stale_evidence = []
+    all_https_urls = set()
+    fresh_https_urls = set()
+
     for row in rows:
         source_url = row["source_url"]
         parsed = urlparse(source_url)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        try:
+            standard_port = parsed.port in (None, 443)
+        except ValueError:
+            standard_port = False
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+                or parsed.password or not standard_port):
             continue
+        all_https_urls.add(source_url)
+        claim = row["claim"]
+        max_age = MAX_EVIDENCE_AGE_DAYS.get(claim, DEFAULT_EVIDENCE_AGE_DAYS)
+        is_fresh, reason = _freshness(row["observed_at"], now=now, max_age_days=max_age)
+        if not is_fresh:
+            stale_evidence.append({
+                "claim": claim,
+                "source_url": source_url,
+                "observed_at": row["observed_at"],
+                "max_age_days": max_age,
+                "reason": reason,
+            })
+            continue
+        fresh_https_urls.add(source_url)
         evidence.append({
             "source_name": row["source_name"],
             "source_url": source_url,
             "observed_at": row["observed_at"],
             "excerpt": row["excerpt"],
             "source_reliability": float(row["confidence"]),
-            "claim": row["claim"],
+            "claim": claim,
         })
+
+    stale_metrics = []
+    fresh_metrics = {}
+    for name, metric in commercial_metrics.items():
+        if not isinstance(metric, dict):
+            fresh_metrics[name] = metric
+            continue
+        source_url = metric.get("source_url")
+        if isinstance(source_url, str) and source_url in all_https_urls and source_url not in fresh_https_urls:
+            stale_metrics.append({
+                "metric": name,
+                "source_url": source_url,
+                "reason": "METRIC_SOURCE_EVIDENCE_STALE",
+            })
+            continue
+        is_fresh, reason = _freshness(
+            metric.get("observed_at", ""), now=now, max_age_days=MAX_METRIC_AGE_DAYS,
+        )
+        if not is_fresh:
+            stale_metrics.append({
+                "metric": name,
+                "source_url": source_url,
+                "reason": reason,
+            })
+            continue
+        fresh_metrics[name] = metric
 
     claims = {item["claim"] for item in evidence}
     identity_records = [
@@ -92,8 +190,10 @@ def build_reviewed_evidence_payload(
         "identity_status": identity_status,
         "identity_invalid_definitive": False,
         "hard_checks": hard_checks,
-        "commercial_metrics": commercial_metrics,
+        "commercial_metrics": fresh_metrics,
         "evidence": evidence,
+        "stale_evidence": stale_evidence,
+        "stale_metrics": stale_metrics,
         "unavailable_sources": [],
         "retry_count": 0,
     }
