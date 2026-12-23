@@ -69,7 +69,7 @@ def test_attestation_must_be_on_distinct_domain():
         assess(a=report(source_url="https://issuer.example/reserves"))
 
 
-@pytest.mark.parametrize("url", ["http://assurance.example/x", "https://issuer.example.attacker.test/x",
+@pytest.mark.parametrize("url", ["http://assurance.example/x", "https://assurance.issuer.example/x",
                                  "https://user:pass@assurance.example/x"])
 def test_attestation_rejects_unsafe_or_lookalike_urls(url):
     with pytest.raises(StablecoinEvidenceError):
