@@ -211,6 +211,23 @@ class SQLiteRepository:
         return company_id
 
 
+    def list_pipeline_evidence(self, company_id: str, pipeline: str) -> list[dict]:
+        """Return only explicitly stored, pipeline-scoped evidence records."""
+        pipeline_value = Pipeline(pipeline)
+        with self._connect() as connection:
+            if connection.execute(
+                "SELECT 1 FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone() is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            rows = connection.execute(
+                """SELECT source_name,source_url,claim,excerpt,observed_at,confidence
+                   FROM evidence WHERE company_id=? AND pipeline=?
+                   ORDER BY evidence_id""",
+                (company_id, pipeline_value.value),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+
     def add_evidence(self, company_id: str, pipeline: str, evidence: Evidence, actor: str) -> bool:
         """Attach human-reviewed evidence to one pipeline only."""
         if not actor.strip():
