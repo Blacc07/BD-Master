@@ -6,36 +6,37 @@ evidence, changes hard gates, or asserts that an article proves company activity
 from __future__ import annotations
 
 import re
+from urllib.parse import urlparse
 
 
 _PATTERNS = {
     "market_making_hft": {
         "DIRECT_MARKET_MAKING": (
-            r"\\bmarket[ -]making\\b", r"\\bmarket maker\\b",
-            r"\\bliquidity provider\\b", r"\\bprovide\\w* liquidity\\b",
-            r"\\bliquidity provision\\b",
+            r"\bmarket[ -]making\b", r"\bmarket maker\b",
+            r"\bliquidity provider\b", r"\bprovide\w* liquidity\b",
+            r"\bliquidity provision\b",
         ),
         "RELATED_PROFESSIONAL_TRADING": (
-            r"\\bhigh[ -]frequency trading\\b", r"\\bHFT\\b",
-            r"\\bproprietary trading\\b", r"\\bprop trading\\b",
-            r"\\balgorithmic trading\\b", r"\\belectronic trading\\b",
+            r"\bhigh[ -]frequency trading\b", r"\bHFT\b",
+            r"\bproprietary trading\b", r"\bprop trading\b",
+            r"\balgorithmic trading\b", r"\belectronic trading\b",
         ),
     },
     "crypto_payments": {
         "BUSINESS_CRYPTO_PAYMENT_ACTIVITY": (
-            r"\\bcrypto payment (?:gateway|processing|processor)\\b",
-            r"\\bmerchants? accept(?:s|ing)? crypto payments?\\b",
-            r"\\bcrypto payments? for merchants\\b",
-            r"\\bstablecoin payments?\\b",
-            r"\\bmerchant settlement\\b", r"\\bbusiness payouts?\\b",
-            r"\\bpayment API\\b", r"\\bcrypto payment infrastructure\\b",
+            r"\bcrypto payment (?:gateway|processing|processor)\b",
+            r"\bmerchants? accept(?:s|ing)? crypto payments?\b",
+            r"\bcrypto payments? for merchants\b",
+            r"\bstablecoin payments?\b",
+            r"\bmerchant settlement\b", r"\bbusiness payouts?\b",
+            r"\bpayment API\b", r"\bcrypto payment infrastructure\b",
         ),
     },
 }
 
 _NEGATION = re.compile(
-    r"\\b(?:no|not|never|without|does not|doesn't|did not|isn't|is not)\\b"
-    r"(?:\\W+\\w+){0,4}\\W*$", re.IGNORECASE
+    r"\b(?:no|not|never|without|does not|doesn't|did not|isn't|is not)\b"
+    r"(?:\W+\w+){0,4}\W*$", re.IGNORECASE
 )
 
 
@@ -59,8 +60,9 @@ def assess_identity_activity_candidate(identity_candidate: dict) -> dict:
     if not isinstance(title, str) or not title.strip() or not isinstance(summary, str):
         raise ValueError("Identity candidate must contain a title and text summary")
     source_url = match.get("source_url")
-    if not isinstance(source_url, str) or not source_url.startswith("https://"):
-        raise ValueError("Identity candidate source must be HTTPS")
+    parsed = urlparse(source_url) if isinstance(source_url, str) else None
+    if not parsed or parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("Identity candidate source must be a credential-free HTTPS URL")
 
     haystack = f"{title} {summary}"
     findings = []
@@ -79,16 +81,7 @@ def assess_identity_activity_candidate(identity_candidate: dict) -> dict:
                     "end": found.end(),
                 })
 
-    direct = any(item["activity_category"] in {
-        "DIRECT_MARKET_MAKING", "BUSINESS_CRYPTO_PAYMENT_ACTIVITY"
-    } for item in findings)
-    if direct:
-        status = "IDENTITY_AND_ACTIVITY_CANDIDATE"
-    elif findings:
-        status = "IDENTITY_AND_ACTIVITY_CANDIDATE"
-    else:
-        status = "IDENTITY_MATCH_WITHOUT_ACTIVITY_CANDIDATE"
-
+    status = "IDENTITY_AND_ACTIVITY_CANDIDATE" if findings else "IDENTITY_MATCH_WITHOUT_ACTIVITY_CANDIDATE"
     return {
         "record_type": "IDENTITY_AND_ACTIVITY_CONVERGENCE_CANDIDATE",
         "company_id": match.get("company_id"),
