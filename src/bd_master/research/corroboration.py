@@ -12,24 +12,24 @@ from urllib.parse import urlparse
 _PATTERNS = {
     "market_making_hft": {
         "DIRECT_MARKET_MAKING": (
-            r"\\bmarket[ -]making\\b", r"\\bmarket maker\\b",
-            r"\\bliquidity provider\\b", r"\\bprovide\\w* liquidity\\b",
+            r"\bmarket[ -]making\b", r"\bmarket maker\b",
+            r"\bliquidity provider\b", r"\bprovide\w* liquidity\b",
         ),
         "PROFESSIONAL_TRADING": (
-            r"\\bhigh[ -]frequency trading\\b", r"\\bHFT\\b",
-            r"\\bproprietary trading\\b", r"\\balgorithmic trading\\b",
-            r"\\belectronic trading\\b",
+            r"\bhigh[ -]frequency trading\b", r"\bHFT\b",
+            r"\bproprietary trading\b", r"\balgorithmic trading\b",
+            r"\belectronic trading\b",
         ),
     },
     "crypto_payments": {
         "CRYPTO_PAYMENT_PROCESSING": (
-            r"\\bcrypto payment (?:gateway|processing|processor)\\b",
-            r"\\bmerchant(?:s)? accept(?:ing)? crypto payments?\\b",
-            r"\\bcrypto payments? for merchants\\b",
-            r"\\bstablecoin payments?\\b",
-            r"\\bmerchant settlement\\b",
-            r"\\bbusiness payouts?\\b",
-            r"\\bpayment API\\b",
+            r"\bcrypto payment (?:gateway|processing|processor)\b",
+            r"\bmerchant(?:s)? accept(?:ing)? crypto payments?\b",
+            r"\bcrypto payments? for merchants\b",
+            r"\bstablecoin payments?\b",
+            r"\bmerchant settlement\b",
+            r"\bbusiness payouts?\b",
+            r"\bpayment API\b",
         ),
     },
 }
