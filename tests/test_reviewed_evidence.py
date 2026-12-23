@@ -1,3 +1,5 @@
+import json
+
 from bd_master.database.repository import SQLiteRepository
 from bd_master.models import Company, Evidence
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
@@ -119,3 +121,35 @@ def test_official_identity_evidence_must_match_recorded_company_domain(tmp_path)
     )
     assert payload["identity_status"] == "UNKNOWN"
     assert payload["hard_checks"]["token_or_entity_identity_verified"] == "UNKNOWN"
+
+
+
+def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsys):
+    from bd_master import __main__ as cli
+
+    database = tmp_path / "cli-reviewed.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    for claim in (
+        "company_identity_and_first_party_presence",
+        "market_making_or_hft_activity",
+        "institutional_or_professional_presence",
+        "commercial_capacity",
+    ):
+        _add(repo, company.company_id, "market_making_hft", claim)
+
+    metrics_path = tmp_path / "metrics.json"
+    metrics_path.write_text(json.dumps(_metric_bundle("https://example.com/evidence")))
+    cli.main([
+        "decide-reviewed", company.company_id,
+        "--pipeline", "market_making_hft",
+        "--metrics", str(metrics_path),
+        "--db", str(database),
+        "--actor", "test_automation",
+    ])
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "QUALIFIED_HIGH"
+    assert result["submission_eligible"] is True
+    assert result["evidence_records_used"] == 4
+    assert len(repo.list_submissions("market_making_hft")) == 1
