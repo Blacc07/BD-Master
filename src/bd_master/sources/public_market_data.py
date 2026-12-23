@@ -9,10 +9,11 @@ from __future__ import annotations
 import json
 import math
 import re
+from urllib.parse import urlparse
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 BINANCE_BASE = "https://data-api.binance.vision"
@@ -27,13 +28,31 @@ class PublicDataUnavailable(RuntimeError):
     """A public source could not provide a usable observation."""
 
 
+class _SameHostHTTPSRedirectHandler(HTTPRedirectHandler):
+    """Allow only same-host HTTPS redirects to standard port 443."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        original = urlparse(req.full_url)
+        target = urlparse(newurl)
+        try:
+            standard_port = target.port in (None, 443)
+        except ValueError:
+            standard_port = False
+        if (target.scheme != "https" or not target.hostname
+                or target.hostname.lower() != (original.hostname or "").lower()
+                or target.username or target.password or not standard_port):
+            raise PublicDataUnavailable(
+                "Public data source attempted an unsafe cross-host, non-HTTPS, or non-standard-port redirect"
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
 def _fetch_json(url: str) -> object:
     request = Request(url, headers={
         "User-Agent": USER_AGENT,
         "Accept": "application/json",
     })
     try:
-        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        with build_opener(_SameHostHTTPSRedirectHandler()).open(request, timeout=TIMEOUT_SECONDS) as response:
             content_type = response.headers.get("Content-Type", "").lower()
             if "json" not in content_type:
                 raise PublicDataUnavailable("Source returned a non-JSON content type")
