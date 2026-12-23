@@ -342,8 +342,8 @@ def _fake_payment_homepage(official_website, page_url, purpose):
         "source_url": official_website,
         "page_title": "Merchant payment platform",
         "text": (
-            "Our crypto payment gateway processed USD 2.5 million in merchant "
-            "payments for 1,200 merchants."
+            "Example Pay Services operates a crypto payment gateway and processed "
+            "USD 2.5 million in merchant payments for 1,200 merchants."
         ),
         "retrieved_at": "2026-12-23T10:00:00+00:00",
     }
