@@ -83,7 +83,7 @@ def _timestamp(value: str) -> datetime:
     except ValueError as exc:
         raise ValueError("retrieved_at must be a timezone-aware ISO-8601 timestamp") from exc
     if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise ValueError("retrieved_at must include a timezone")
+        raise ValueError("retrieved_at must be timezone-aware and include a timezone")
     return parsed.astimezone(timezone.utc)
 
 
