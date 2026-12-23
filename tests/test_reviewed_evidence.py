@@ -1,0 +1,121 @@
+from bd_master.database.repository import SQLiteRepository
+from bd_master.models import Company, Evidence
+from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
+from bd_master.qualification.decision import evaluate_candidate
+
+
+def _metric_bundle(source_url):
+    names = (
+        "liquidity_and_trading_activity",
+        "market_quality_need",
+        "professional_maturity",
+    )
+    return {
+        name: {
+            "value": 80,
+            "source_url": source_url,
+            "observed_at": "2026-12-23T10:00:00+00:00",
+            "method": "Explicitly supplied analyst rubric; no inferred values",
+        }
+        for name in names
+    }
+
+
+def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evidence"):
+    return repo.add_evidence(
+        company_id, pipeline,
+        Evidence(
+            "Reviewed source", source_url, claim,
+            f"Reviewed excerpt supporting {claim}",
+            confidence=0.9,
+        ),
+        actor="reviewer",
+    )
+
+
+def test_hft_payload_uses_only_pipeline_scoped_reviewed_evidence(tmp_path):
+    repo = SQLiteRepository(tmp_path / "reviewed-hft.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    for claim in (
+        "company_identity_and_first_party_presence",
+        "market_making_or_hft_activity",
+        "institutional_or_professional_presence",
+        "commercial_capacity",
+    ):
+        _add(repo, company.company_id, "market_making_hft", claim)
+    # A strong payment signal in the other pipeline must not satisfy HFT gates.
+    _add(repo, company.company_id, "crypto_payments", "operational_business")
+
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft",
+        _metric_bundle("https://example.com/evidence"),
+    )
+    decision = evaluate_candidate(payload)
+    assert payload["identity_status"] == "VERIFIED"
+    assert all(value == "PASS" for value in payload["hard_checks"].values())
+    assert decision.status == "QUALIFIED_HIGH"
+    assert decision.submission_eligible is True
+
+
+def test_missing_identity_or_commercial_capacity_fails_closed(tmp_path):
+    repo = SQLiteRepository(tmp_path / "incomplete.sqlite3")
+    company = Company("Incomplete Firm", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    _add(repo, company.company_id, "market_making_hft", "market_making_or_hft_activity")
+    _add(repo, company.company_id, "market_making_hft", "institutional_or_professional_presence")
+
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft",
+        _metric_bundle("https://example.com/evidence"),
+    )
+    decision = evaluate_candidate(payload)
+    assert payload["identity_status"] == "UNKNOWN"
+    assert payload["hard_checks"]["commercial_capacity"] == "UNKNOWN"
+    assert decision.status == "EXCLUDE"
+    assert decision.submission_eligible is False
+
+
+def test_crypto_payment_pipeline_requires_its_own_explicit_claims(tmp_path):
+    repo = SQLiteRepository(tmp_path / "payments.sqlite3")
+    company = Company("Example Payments", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    for claim in (
+        "company_identity_and_first_party_presence",
+        "operational_business",
+        "crypto_payment_product_or_infrastructure",
+        "business_customer_or_merchant_focus",
+        "commercial_capacity",
+    ):
+        _add(repo, company.company_id, "crypto_payments", claim)
+    metrics = {
+        name: {
+            "value": 75,
+            "source_url": "https://example.com/evidence",
+            "observed_at": "2026-12-23T10:00:00+00:00",
+            "method": "Explicit analyst rubric",
+        }
+        for name in (
+            "operational_maturity", "payment_activity", "expansion_and_adoption",
+        )
+    }
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "crypto_payments", metrics,
+    )
+    decision = evaluate_candidate(payload)
+    assert all(value == "PASS" for value in payload["hard_checks"].values())
+    assert decision.status == "QUALIFIED_MEDIUM"
+    assert decision.submission_eligible is True
+
+
+def test_official_identity_evidence_must_match_recorded_company_domain(tmp_path):
+    repo = SQLiteRepository(tmp_path / "domain-check.sqlite3")
+    company = Company("Example", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    _add(repo, company.company_id, "market_making_hft",
+         "company_identity_and_first_party_presence", "https://lookalike.example/identity")
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", {},
+    )
+    assert payload["identity_status"] == "UNKNOWN"
+    assert payload["hard_checks"]["token_or_entity_identity_verified"] == "UNKNOWN"
