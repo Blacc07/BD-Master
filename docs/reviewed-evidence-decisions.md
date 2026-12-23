@@ -31,6 +31,21 @@ in a JSON file. Every metric's source URL must already exist in the selected
 pipeline's reviewed evidence records; the decision engine validates this
 provenance. No score or metric is invented by this command.
 
+The decision engine repeats the critical checks at its own boundary, so a
+caller cannot bypass them by submitting a hand-built decision payload. Every
+hard check marked PASS must have a reviewed evidence item carrying the exact
+mapped claim. A VERIFIED identity additionally requires a timezone-aware,
+fresh identity record on the supplied `company_website` host (or a subdomain
+of that host). The recorded company website is included automatically by
+`decide-reviewed`; direct `decide` payloads must supply it themselves.
+
+The engine also independently rejects malformed/nonstandard-port HTTPS source
+URLs, timezone-naive timestamps, evidence beyond the claim-specific age limit,
+evidence materially dated in the future, and commercial metrics older than 90
+days or materially dated in the future. The reviewed-evidence adapter remains
+responsible for returning stale records as explicit gaps; the decision engine
+is a second fail-closed boundary.
+
 Example:
 
     python -m bd_master decide-reviewed COMPANY_ID --pipeline market_making_hft --metrics metrics.json --db bd_master.sqlite3
