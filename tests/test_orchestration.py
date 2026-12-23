@@ -474,6 +474,7 @@ def test_reviewed_qualification_dry_run_previews_without_persisting(monkeypatch,
     )
 
     assert result["stages"]["qualification"] == "COMPLETED_REVIEWED_EVIDENCE_ONLY"
+    assert result["reviewed_qualification_errors"] == []
     assert len(result["reviewed_qualification_results"]) == 1
     assert result["reviewed_qualification_results"][0]["decision_id"] is None
     assert repo.saved_decisions == []
