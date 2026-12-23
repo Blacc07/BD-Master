@@ -35,10 +35,25 @@ def portfolio_readiness(repository, pipeline: str | None = None) -> dict:
 
     for company in companies:
         for selected_pipeline in pipelines:
-            readiness = qualification_readiness(
-                repository, company["company_id"], selected_pipeline,
-            )
             current_submission = submitted.get((company["company_id"], selected_pipeline))
+            latest_metrics = {}
+            if current_submission:
+                decision = current_submission.get("decision", {})
+                score_breakdown = decision.get("score_breakdown", {})
+                metric_provenance = decision.get("metric_provenance", {})
+                if isinstance(score_breakdown, dict) and isinstance(metric_provenance, dict):
+                    for metric_name, value in score_breakdown.items():
+                        provenance = metric_provenance.get(metric_name)
+                        if isinstance(provenance, dict):
+                            latest_metrics[metric_name] = {
+                                "value": value,
+                                "source_url": provenance.get("source_url"),
+                                "observed_at": provenance.get("observed_at"),
+                                "method": provenance.get("method"),
+                            }
+            readiness = qualification_readiness(
+                repository, company["company_id"], selected_pipeline, latest_metrics,
+            )
             missing_checks = readiness["missing_hard_checks"]
             missing_metrics = readiness["missing_metric_names"]
             row = {
