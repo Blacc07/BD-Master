@@ -568,7 +568,7 @@ class SQLiteRepository:
             ).fetchone()
             if previous is not None:
                 previous_snapshot = json.loads(previous["decision_json"])
-                current_snapshot = dict(decision)
+                current_snapshot = json.loads(json.dumps(decision, sort_keys=True))
                 previous_snapshot.pop("evaluated_at", None)
                 current_snapshot.pop("evaluated_at", None)
                 if previous_snapshot == current_snapshot:
