@@ -11,6 +11,7 @@ from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
 from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
+from bd_master.research.people_discovery import discover_public_people
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.readiness import qualification_readiness
@@ -284,6 +285,23 @@ def _run_research(args) -> None:
         result = {"corroboration_candidates": candidates, "count": len(candidates)}
     elif args.research_command == "corroboration":
         result = {"corroboration_candidates": repo.list_corroboration_candidates(args.company_id)}
+    elif args.research_command == "people-fetch":
+        result = discover_public_people(
+            official_website=company["website"], page_url=args.url,
+            company_name=company["name"],
+        )
+        inserted = 0
+        if args.persist:
+            inserted = repo.save_public_contact_candidates(
+                args.company_id, result, actor=args.actor,
+            )
+        result["candidate_records_persisted"] = inserted
+        result["persisted"] = bool(args.persist)
+    elif args.research_command == "people-candidates":
+        result = {
+            "candidates": repo.list_public_contact_candidates(args.company_id),
+            "qualification_effect": "NONE",
+        }
     elif args.research_command == "discover-links":
         result = discover_first_party_research_links(company["website"], args.max_candidates)
     elif args.research_command == "pages":
@@ -746,6 +764,15 @@ def build_parser() -> argparse.ArgumentParser:
     research_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership", "issuer_asset_registry", "reserve_transparency", "redemption"], required=True)
     research_links = research_commands.add_parser("discover-links", help="Find likely research-page links on the one recorded official homepage")
     research_links.add_argument("--max-candidates", type=int, default=30, help="Maximum candidates per category (1–50)")
+    people_fetch = research_commands.add_parser(
+        "people-fetch", help="Extract explicit public Person JSON-LD from one official team/leadership page"
+    )
+    people_fetch.add_argument("--url", required=True, help="Exact same-site HTTPS team or leadership page URL")
+    people_fetch.add_argument("--persist", action="store_true", help="Persist results as unreviewed candidates, never as contacts")
+    people_fetch.add_argument("--actor", default="research_automation")
+    research_commands.add_parser(
+        "people-candidates", help="List unreviewed public decision-maker candidates"
+    )
     research_pages = research_commands.add_parser("pages", help="List stored unreviewed first-party research observations")
     research_pages.add_argument("--purpose", choices=["issuer_asset_registry", "reserve_transparency", "redemption"])
 
