@@ -473,8 +473,8 @@ def test_reviewed_qualification_dry_run_previews_without_persisting(monkeypatch,
         repo, config_path=tmp_path / "feeds.toml", pipeline=Pipeline.MARKET_MAKING_HFT.value, evaluate_reviewed=True,
     )
 
-    assert result["stages"]["qualification"] == "COMPLETED_REVIEWED_EVIDENCE_ONLY"
     assert result["reviewed_qualification_errors"] == []
+    assert result["stages"]["qualification"] == "COMPLETED_REVIEWED_EVIDENCE_ONLY"
     assert len(result["reviewed_qualification_results"]) == 1
     assert result["reviewed_qualification_results"][0]["decision_id"] is None
     assert repo.saved_decisions == []
