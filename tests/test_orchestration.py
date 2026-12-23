@@ -30,6 +30,8 @@ class FakeRepository:
         self.saved_activity = []
         self.saved_hft = []
         self.saved_payments = []
+        self.extra_companies = []
+        self.research_queue = []
 
     def save_signals(self, signals, actor):
         self.saved_signals.extend(signals)
@@ -51,7 +53,13 @@ class FakeRepository:
             "company_id": "co-1",
             "name": "Example Market Makers",
             "website": "https://examplemarketmakers.com",
-        }]
+        }, *self.extra_companies]
+
+    def list_companies_requiring_first_party_research(self, pipelines=None):
+        return [
+            item for item in self.research_queue
+            if pipelines is None or item["pipeline"] in pipelines
+        ]
 
     def save_identity_match_candidate(self, match, actor):
         self.saved_identity.append(match)
@@ -552,3 +560,35 @@ def test_reviewed_qualification_flag_requires_boolean(monkeypatch, tmp_path):
             config_path=tmp_path / "feeds.toml",
             evaluate_reviewed="yes",
         )
+
+
+
+def test_cycle_researches_approved_review_required_company_without_new_rss_match(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+    repo = FakeRepository()
+    repo.extra_companies = [{
+        "company_id": "co-new",
+        "name": "New HFT Firm",
+        "website": "https://newhft.example",
+    }]
+    repo.research_queue = [{
+        "company_id": "co-new",
+        "name": "New HFT Firm",
+        "website": "https://newhft.example",
+        "pipeline": Pipeline.MARKET_MAKING_HFT.value,
+    }]
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml",
+        pipeline=Pipeline.MARKET_MAKING_HFT.value,
+    )
+
+    assert result["totals"]["companies_queued_for_first_party_research"] == 1
+    assert result["totals"]["companies_researched"] == 2
+    assert any(
+        item["company_id"] == "co-new"
+        for item in result["first_party_verifications"]
+    )
+    assert result["safety"]["new_company_records_created"] == 0
