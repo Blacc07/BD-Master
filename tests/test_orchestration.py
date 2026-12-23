@@ -163,3 +163,24 @@ def test_ambiguous_name_matches_are_saved_but_never_converged(monkeypatch, tmp_p
     assert all(item["status"] == "AMBIGUOUS_IDENTITY_CANDIDATE"
                for item in repo.saved_identity)
     assert repo.saved_activity == []
+
+
+
+def test_dry_run_matches_fresh_signals_without_database_writes(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+
+    class EmptyQueueRepository(FakeRepository):
+        def list_unlinked_discovery_signals(self):
+            return []
+
+    repo = EmptyQueueRepository()
+    result = orchestration.run_cycle(repo, config_path=tmp_path / "feeds.toml")
+
+    assert result["totals"]["discovered"] == 1
+    assert result["totals"]["identity_match_candidates"] == 1
+    assert result["totals"]["identity_and_activity_candidates"] == 1
+    assert result["totals"]["companies_researched"] == 1
+    assert repo.saved_signals == []
+    assert repo.saved_identity == []
