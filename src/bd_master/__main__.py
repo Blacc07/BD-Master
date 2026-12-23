@@ -336,6 +336,7 @@ def build_parser() -> argparse.ArgumentParser:
     cycle.add_argument("--config", default="config/sources.toml")
     cycle.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     cycle.add_argument("--persist", action="store_true", help="Persist discovery and unreviewed candidate records")
+    cycle.add_argument("--max-research-companies", type=int, default=10, help="Maximum matched registered companies to research per cycle (1–50)")
     cycle.add_argument("--actor", default="pipeline_automation")
 
     submissions = subparsers.add_parser("submissions", help="List latest automatically qualified leads")
@@ -422,6 +423,7 @@ def main(argv: list[str] | None = None) -> None:
         result = run_cycle(
             _repository(args), config_path=args.config, pipeline=args.pipeline,
             persist=args.persist, actor=args.actor,
+            max_research_companies=args.max_research_companies,
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "submissions":
