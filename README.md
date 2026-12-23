@@ -220,6 +220,13 @@ A read-only EVM adapter can collect ERC-20 `Transfer` logs for an explicitly sup
 
 See `docs/evm-transfer-research.md` for usage and limitations. The adapter output is explicitly `qualification_usable: false`: raw transfers do not prove a token is a stablecoin, wallet ownership, merchant acceptance, payment intent, revenue, or payment adoption. Token decimals and labels are caller-supplied metadata. Do not populate `payment_activity` from these observations. Company-wallet attribution and independent payment-use evidence remain separate requirements.
 
+
+## Company-wallet attribution and payment-use evidence
+
+`src/bd_master/sources/company_wallet_evidence.py` validates candidate first-party disclosures. Wallet evidence requires an exact EVM address in an excerpt hosted on the supplied official company domain, plus chain ID, page title, source URL, and timezone-aware observation time. Crypto-payment disclosure evidence is recorded separately and requires explicit crypto/stablecoin payment acceptance or settlement language.
+
+Both outputs are explicitly non-qualifying candidates. A first-party wallet mention does not prove exclusive control or beneficial ownership; a payment-product statement does not prove that the feature is live, used by customers, or linked to that wallet. Neither can populate payment activity or merchant adoption metrics. See `docs/company-wallet-evidence.md`.
+
 ## Public decision-maker records
 
 Add a professional contact only after confirming the person's name and role on a public source page:
