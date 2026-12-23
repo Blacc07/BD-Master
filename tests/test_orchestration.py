@@ -1,3 +1,6 @@
+from datetime import datetime, timezone
+from pathlib import Path
+
 from bd_master.models import Pipeline
 from bd_master import orchestration
 
@@ -184,3 +187,89 @@ def test_dry_run_matches_fresh_signals_without_database_writes(monkeypatch, tmp_
     assert result["totals"]["companies_researched"] == 1
     assert repo.saved_signals == []
     assert repo.saved_identity == []
+
+
+def test_cycle_discovers_new_domains_in_dry_run_without_creating_companies(monkeypatch, tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.discovery.signals import DiscoverySignal
+
+    database = tmp_path / "new-domain-dry-run.sqlite3"
+    repo = SQLiteRepository(database)
+    signal = DiscoverySignal(
+        pipeline=Pipeline.MARKET_MAKING_HFT,
+        source_name="Test publisher",
+        feed_url="https://news.example.org/rss",
+        article_url="https://news.example.org/story",
+        title="Example market maker expands",
+        summary="The company is Example Market Makers at examplemarketmakers.io.",
+        publisher="news.example.org",
+        published_at=None,
+        matched_terms=("market maker",),
+        observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc),
+    )
+
+    class OneSignalAdapter:
+        def __init__(self, feeds):
+            pass
+
+        def discover(self, pipeline):
+            return [signal] if pipeline == Pipeline.MARKET_MAKING_HFT else []
+
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", OneSignalAdapter)
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+
+    result = orchestration.run_cycle(repo, config_path=tmp_path / "feeds.toml")
+    assert result["totals"]["new_company_domain_candidates"] == 1
+    assert result["totals"]["new_company_domain_candidates_persisted"] == 0
+    assert result["safety"]["new_company_records_created"] == 0
+    assert repo.list_companies() == []
+    assert result["run_mode"] == "DRY_RUN"
+
+
+def test_cycle_persists_new_domain_candidate_and_unreviewed_homepage(monkeypatch, tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.discovery.signals import DiscoverySignal
+    import bd_master.new_company_research as new_company_research
+
+    database = tmp_path / "new-domain-persist.sqlite3"
+    repo = SQLiteRepository(database)
+    signal = DiscoverySignal(
+        pipeline=Pipeline.CRYPTO_PAYMENTS,
+        source_name="Test publisher",
+        feed_url="https://news.example.org/rss",
+        article_url="https://news.example.org/story",
+        title="Merchant payments provider announces crypto settlement",
+        summary="Example Pay Services operates at examplepayservices.com.",
+        publisher="news.example.org",
+        published_at=None,
+        matched_terms=("crypto settlement",),
+        observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc),
+    )
+
+    class OneSignalAdapter:
+        def __init__(self, feeds):
+            pass
+
+        def discover(self, pipeline):
+            return [signal] if pipeline == Pipeline.CRYPTO_PAYMENTS else []
+
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", OneSignalAdapter)
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", _fake_homepage)
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", persist=True, actor="test-runner",
+    )
+    assert result["totals"]["new_company_domain_candidates"] == 1
+    assert result["totals"]["new_company_domain_candidates_persisted"] == 1
+    assert result["totals"]["new_company_homepages_researched"] == 1
+    assert result["safety"]["new_company_records_created"] == 0
+    assert repo.list_companies() == []
+    import sqlite3
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            "SELECT review_status,qualification_usable FROM new_company_domain_observations"
+        ).fetchall()
+    assert rows == [("UNREVIEWED", 0)]
