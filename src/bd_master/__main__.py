@@ -9,6 +9,7 @@ from bd_master.database.repository import SQLiteRepository
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
+from bd_master.exports.submission_export import export_submissions
 from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.research.people_discovery import discover_public_people
@@ -526,7 +527,19 @@ def _run_identity_activity(args) -> None:
 
 
 def _run_submissions(args) -> None:
-    print(json.dumps(_repository(args).list_submissions(args.pipeline), indent=2, ensure_ascii=False))
+    submissions = _repository(args).list_submissions(args.pipeline)
+    if args.export_csv:
+        destination = export_submissions(submissions, args.export_csv)
+        result = {
+            "exported": True,
+            "path": str(destination),
+            "submission_count": len(submissions),
+            "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in submissions),
+            "outreach_sent": False,
+        }
+    else:
+        result = submissions
+    print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -710,6 +723,7 @@ def build_parser() -> argparse.ArgumentParser:
     submissions = subparsers.add_parser("submissions", help="List latest automatically qualified leads")
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    submissions.add_argument("--export-csv", help="Write the latest qualified internal submissions to this CSV path")
 
     research = subparsers.add_parser("research", help="Inspect one explicitly supplied first-party company page")
     research.add_argument("company_id")
