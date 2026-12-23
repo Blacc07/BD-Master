@@ -819,6 +819,10 @@ class SQLiteRepository:
             for item in claims
         ):
             raise ValueError("Every external claim must remain non-qualifying")
+        fingerprint = candidate.get("content_fingerprint")
+        if (not isinstance(fingerprint, str) or len(fingerprint) != 64
+                or any(character not in "0123456789abcdef" for character in fingerprint)):
+            raise ValueError("External article requires a SHA-256 content fingerprint")
         try:
             retrieved = datetime.fromisoformat(candidate.get("retrieved_at").replace("Z", "+00:00"))
         except (AttributeError, TypeError, ValueError) as exc:
@@ -857,13 +861,53 @@ class SQLiteRepository:
                             or first_party["normalized_numeric_value"] != claim.get("normalized_numeric_value")
                             or first_party["unit"] != claim.get("unit")):
                         raise ValueError("External corroboration references a missing or mismatched first-party claim")
+            existing_rows = connection.execute(
+                """SELECT corroboration_id,source_url,publisher_domain,retrieved_at,candidate_json
+                   FROM crypto_payment_external_corroboration WHERE company_id=?""",
+                (company_id,),
+            ).fetchall()
+            duplicate_rows = []
+            for existing in existing_rows:
+                if (existing["source_url"] == source_url
+                        and existing["retrieved_at"] == retrieved.isoformat()):
+                    continue
+                try:
+                    stored_candidate = json.loads(existing["candidate_json"])
+                except (TypeError, ValueError):
+                    continue
+                if stored_candidate.get("content_fingerprint") == fingerprint:
+                    duplicate_rows.append(existing)
+            candidate_to_store = dict(candidate)
+            duplicate_ids = [int(row["corroboration_id"]) for row in duplicate_rows]
+            candidate_to_store["duplicate_corroboration_ids"] = duplicate_ids
+            cross_publisher_duplicate = any(
+                row["publisher_domain"] != publisher
+                and not row["publisher_domain"].endswith("." + publisher)
+                and not publisher.endswith("." + row["publisher_domain"])
+                for row in duplicate_rows
+            )
+            same_publisher_duplicate = bool(duplicate_rows) and not cross_publisher_duplicate
+            candidate_to_store["content_duplicate_status"] = (
+                "EXACT_CROSS_PUBLISHER_DUPLICATE" if cross_publisher_duplicate else
+                "SAME_PUBLISHER_REPEAT_CONTENT" if same_publisher_duplicate else
+                "NO_EXACT_DUPLICATE_FOUND"
+            )
+            if duplicate_rows:
+                for claim in candidate_to_store.get("claims", []):
+                    claim.setdefault(
+                        "first_party_claim_match_status",
+                        "EXACT_AMOUNT_AND_UNIT_MATCH_CANDIDATE"
+                        if claim.get("matching_first_party_claim_ids")
+                        else "NO_EXACT_AMOUNT_AND_UNIT_MATCH",
+                    )
+                    claim["corroboration_status"] = "DUPLICATE_CONTENT_NOT_INDEPENDENT"
             cursor = connection.execute(
                 """INSERT OR IGNORE INTO crypto_payment_external_corroboration(
                    company_id,source_url,publisher_domain,retrieved_at,candidate_json,
                    review_status,qualification_usable,created_at
                    ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)""",
                 (company_id, source_url, publisher, retrieved.isoformat(),
-                 json.dumps(candidate, sort_keys=True), now),
+                 json.dumps(candidate_to_store, sort_keys=True), now),
             )
             if cursor.rowcount:
                 candidate_id = int(cursor.lastrowid)
