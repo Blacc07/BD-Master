@@ -1,7 +1,7 @@
 import json
 import sqlite3
 from bd_master.database.repository import SQLiteRepository
-from bd_master.models import AuditEvent, Company, Evidence, Opportunity, Pipeline
+from bd_master.models import AuditEvent, Company, Contact, Evidence, Opportunity, Pipeline
 from bd_master.qualification.rules import qualify
 
 
@@ -112,11 +112,21 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     }
     decision = evaluate_candidate(payload).to_dict()
     repo.save_automated_decision(company.company_id, decision, actor="automation")
+    repo.add_contact(
+        company.company_id,
+        Contact(
+            full_name="Alex Example", role="Head of Trading",
+            source_url="https://example.com/team", email="alex@example.com",
+        ),
+        actor="analyst",
+    )
     submissions = repo.list_submissions()
     assert len(submissions) == 1
     assert submissions[0]["company_id"] == company.company_id
     assert submissions[0]["status"] == "QUALIFIED_HIGH"
     assert submissions[0]["decision"]["metric_provenance"]["ability_to_pay"]["source_url"] == source_d["source_url"]
+    assert submissions[0]["decision_maker_count"] == 1
+    assert submissions[0]["contacts"][0]["full_name"] == "Alex Example"
 
     payload["identity_status"] = "UNKNOWN"
     excluded = evaluate_candidate(payload).to_dict()
