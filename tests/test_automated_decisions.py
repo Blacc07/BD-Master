@@ -229,3 +229,100 @@ def test_shared_hosting_platform_tenants_do_not_count_as_independent_sources():
     payload = _use_metric_source(payload, "https://alpha.github.io/profile")
     result = evaluate_candidate(payload)
     assert result.confidence_breakdown["source_independence"] == 50.0
+
+
+from datetime import datetime, timezone
+
+
+def test_hard_gate_cannot_pass_without_matching_reviewed_claim():
+    payload = valid_hft()
+    payload["evidence"] = [
+        item for item in payload["evidence"]
+        if item["claim"] != "market_making_or_hft_activity"
+    ]
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "cannot PASS without reviewed evidence" in str(exc)
+    else:
+        raise AssertionError("A hard gate passed without claim-specific evidence")
+
+
+def test_verified_identity_requires_recorded_official_domain_evidence():
+    payload = valid_hft(company_website="https://lookalike.example")
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "recorded official HTTPS domain" in str(exc)
+    else:
+        raise AssertionError("Identity was verified from a different domain")
+
+
+def test_naive_evidence_timestamp_is_rejected():
+    payload = valid_hft()
+    payload["evidence"][0]["observed_at"] = "2026-12-22T10:00:00"
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "include a timezone" in str(exc)
+    else:
+        raise AssertionError("Timezone-naive evidence was accepted")
+
+
+def test_future_evidence_timestamp_is_rejected():
+    payload = valid_hft()
+    payload["evidence"][0]["observed_at"] = "2027-01-01T10:00:00+00:00"
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "is in the future" in str(exc)
+    else:
+        raise AssertionError("Future-dated evidence was accepted")
+
+
+def test_stale_claim_specific_evidence_is_rejected():
+    payload = valid_hft()
+    payload["evidence"][1]["observed_at"] = "2026-09-01T10:00:00+00:00"
+    try:
+        evaluate_candidate(
+            payload, as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
+        )
+    except ValueError as exc:
+        assert "exceeds the maximum age" in str(exc)
+    else:
+        raise AssertionError("Stale market activity evidence was accepted")
+
+
+def test_stale_commercial_metric_is_rejected_by_decision_engine():
+    payload = valid_hft()
+    payload["commercial_metrics"]["ability_to_pay"]["observed_at"] = "2026-08-01T10:00:00+00:00"
+    try:
+        evaluate_candidate(
+            payload, as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
+        )
+    except ValueError as exc:
+        assert "90-day freshness limit" in str(exc)
+    else:
+        raise AssertionError("Stale commercial metric was accepted")
+
+
+def test_future_commercial_metric_is_rejected_by_decision_engine():
+    payload = valid_hft()
+    payload["commercial_metrics"]["ability_to_pay"]["observed_at"] = "2027-01-01T10:00:00+00:00"
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "is in the future" in str(exc)
+    else:
+        raise AssertionError("Future commercial metric was accepted")
+
+
+def test_nonstandard_port_evidence_is_rejected_by_decision_engine():
+    payload = valid_hft()
+    payload["evidence"][0]["source_url"] = "https://company.example:8443/about"
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "standard-port HTTPS" in str(exc)
+    else:
+        raise AssertionError("Nonstandard HTTPS port was accepted")
