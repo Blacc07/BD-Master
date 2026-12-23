@@ -195,3 +195,80 @@ def test_metric_cli_add_and_list_use_reviewed_repository_records(tmp_path, capsy
     ])
     listed = json.loads(capsys.readouterr().out)
     assert listed["metrics"]["liquidity_and_trading_activity"]["value"] == 76
+
+
+def test_evaluate_ready_qualifies_crypto_payments_from_pipeline_scoped_reviewed_inputs(tmp_path, capsys):
+    database = tmp_path / "evaluate-crypto-payments.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Pay Maker Services", "https://paymaker.example")
+    repo.save_company(company)
+
+    evidence_sources = {
+        "company_identity_and_first_party_presence": "https://paymaker.example/about",
+        "operational_business": "https://paymaker.example/about",
+        "crypto_payment_product_or_infrastructure": "https://paymaker.example/payments",
+        "business_customer_or_merchant_focus": "https://registry.example/company",
+        "commercial_capacity": "https://registry.example/financials",
+    }
+    for claim, url in evidence_sources.items():
+        repo.add_evidence(
+            company.company_id, "crypto_payments",
+            Evidence(
+                "Reviewed source", url, claim,
+                f"Reviewed excerpt supporting {claim}",
+                observed_at=datetime.now(timezone.utc),
+                confidence=0.95,
+            ),
+            actor="reviewer",
+        )
+
+    metric_sources = {
+        "operational_maturity": evidence_sources["operational_business"],
+        "payment_activity": evidence_sources["crypto_payment_product_or_infrastructure"],
+        "expansion_and_adoption": evidence_sources["business_customer_or_merchant_focus"],
+        "crypto_payment_fit": evidence_sources["crypto_payment_product_or_infrastructure"],
+        "ability_to_pay": evidence_sources["commercial_capacity"],
+    }
+    for metric_name, source_url in metric_sources.items():
+        repo.save_reviewed_commercial_metric(
+            company.company_id, "crypto_payments", metric_name, 84,
+            source_url, datetime.now(timezone.utc).isoformat(),
+            "Reviewed payments rubric v1", "analyst",
+        )
+
+    cli.main(["evaluate-ready", "--db", str(database), "--actor", "test-scheduler"])
+    result = json.loads(capsys.readouterr().out)
+    assert result["evaluated_count"] == 1
+    assert result["error_count"] == 0
+    assert result["results"][0]["pipeline"] == "crypto_payments"
+    assert result["results"][0]["status"] == "QUALIFIED_HIGH"
+    assert result["results"][0]["submission_eligible"] is True
+    assert len(repo.list_submissions("crypto_payments")) == 1
+    assert repo.list_submissions("market_making_hft") == []
+
+
+def test_evaluate_ready_can_fail_the_job_when_one_company_evaluation_errors(tmp_path, monkeypatch, capsys):
+    import pytest
+
+    database = tmp_path / "evaluate-error.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Broken Evidence Ltd", "https://broken.example")
+    repo.save_company(company)
+    add_evidence(
+        repo, company.company_id, "market_making_or_hft_activity",
+        "https://broken.example/markets",
+    )
+
+    def fail_payload(*args, **kwargs):
+        raise RuntimeError("synthetic evaluation failure")
+
+    monkeypatch.setattr(cli, "build_reviewed_evidence_payload", fail_payload)
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main([
+            "evaluate-ready", "--db", str(database),
+            "--actor", "test-scheduler", "--fail-on-error",
+        ])
+    result = json.loads(capsys.readouterr().out)
+    assert exit_info.value.code == 2
+    assert result["error_count"] == 1
+    assert "synthetic evaluation failure" in result["errors"][0]["error"]
