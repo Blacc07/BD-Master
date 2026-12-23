@@ -13,6 +13,7 @@ from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
+from bd_master.qualification.readiness import qualification_readiness
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.corroboration import assess_discovery_signal
@@ -209,6 +210,18 @@ def _run_automated_decision(args) -> None:
     }, indent=2, ensure_ascii=False))
 
 
+def _run_qualification_readiness(args) -> None:
+    metrics = {}
+    if args.metrics:
+        metrics = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
+        if not isinstance(metrics, dict):
+            raise ValueError("Metrics JSON must contain a commercial_metrics object")
+    result = qualification_readiness(
+        _repository(args), args.company_id, args.pipeline, metrics,
+    )
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
 def _run_reviewed_decision(args) -> None:
     metrics = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
     if not isinstance(metrics, dict):
@@ -364,6 +377,15 @@ def build_parser() -> argparse.ArgumentParser:
     reviewed_decision.add_argument("--db", default="bd_master.sqlite3")
     reviewed_decision.add_argument("--actor", default="reviewed_evidence_automation")
 
+    readiness = subparsers.add_parser(
+        "qualification-readiness",
+        help="Report missing or stale evidence and preview qualification without persisting",
+    )
+    readiness.add_argument("company_id")
+    readiness.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    readiness.add_argument("--metrics", help="Optional JSON object of explicit commercial metrics and provenance")
+    readiness.add_argument("--db", default="bd_master.sqlite3")
+
     identity_scan = subparsers.add_parser("link-discovery-signals", help="Find exact article/company identity match candidates without linking signals")
     identity_scan.add_argument("--db", default="bd_master.sqlite3")
     identity_scan.add_argument("--actor", default="identity_matching_automation")
@@ -481,6 +503,8 @@ def main(argv: list[str] | None = None) -> None:
         _run_automated_decision(args)
     elif args.command == "decide-reviewed":
         _run_reviewed_decision(args)
+    elif args.command == "qualification-readiness":
+        _run_qualification_readiness(args)
     elif args.command == "link-discovery-signals":
         _run_identity_matching(args)
     elif args.command == "identity-matches":
