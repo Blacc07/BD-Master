@@ -72,3 +72,9 @@ def test_rejects_insecure_or_nonstandard_source_urls():
             "https://publisher.test:8443/story",
             "https://company.test",
         )
+
+
+def test_content_fingerprint_normalizes_whitespace():
+    assert content_fingerprint("A company\n\tlaunched   a service.") == content_fingerprint(
+        "a company launched a service."
+    )
