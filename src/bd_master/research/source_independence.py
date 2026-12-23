@@ -54,7 +54,7 @@ def canonical_source_url(url: str) -> str:
 def content_fingerprint(text: str) -> str:
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Source text is required for content fingerprinting")
-    normalized = re.sub(r"\\s+", " ", text).strip().casefold()
+    normalized = re.sub(r"\s+", " ", text).strip().casefold()
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
