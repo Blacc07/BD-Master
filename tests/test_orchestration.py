@@ -663,3 +663,63 @@ def test_approved_company_cycle_fetches_pipeline_pages_and_persists_contact_cand
     assert result["totals"]["public_decision_maker_candidates_persisted"] == 1
     assert repo.saved_public_contacts[0][0] == "co-new"
     assert repo.saved_public_contacts[0][1]["candidates"][0]["full_name"] == "Taylor Example"
+
+
+
+def test_specialized_page_error_does_not_block_later_decision_maker_page(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+    monkeypatch.setattr(
+        orchestration, "assess_hft_first_party_observation",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("invalid market page")),
+    )
+    monkeypatch.setattr(
+        orchestration, "fetch_discovered_research_pages",
+        lambda website, **kwargs: {
+            "pages": {
+                "market_activity": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": {
+                        "source_url": website + "/markets",
+                        "page_title": "Market services",
+                        "text": "Market making and liquidity provision.",
+                        "retrieved_at": "2026-12-23T10:00:00+00:00",
+                        "structured_data": [],
+                    },
+                }],
+                "decision_makers": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": {
+                        "source_url": website + "/team",
+                        "page_title": "Leadership",
+                        "text": "Leadership team",
+                        "retrieved_at": "2026-12-23T10:00:00+00:00",
+                        "structured_data": [json.dumps({
+                            "@type": "Person", "name": "Taylor Example",
+                            "jobTitle": "Head of Markets",
+                        })],
+                    },
+                }],
+            },
+        },
+    )
+    repo = FakeRepository()
+    repo.extra_companies = [{
+        "company_id": "co-new", "name": "New HFT Firm",
+        "website": "https://newhft.example",
+    }]
+    repo.research_queue = [{
+        "company_id": "co-new", "name": "New HFT Firm",
+        "website": "https://newhft.example",
+        "pipeline": Pipeline.MARKET_MAKING_HFT.value,
+    }]
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml",
+        pipeline=Pipeline.MARKET_MAKING_HFT.value, persist=True,
+    )
+
+    assert result["totals"]["specialized_first_party_pages_fetched"] == 2
+    assert result["totals"]["public_decision_maker_candidates_persisted"] == 1
+    assert any("invalid market page" in item for item in result["errors"]["first_party_research"])
