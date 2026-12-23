@@ -18,47 +18,47 @@ SOURCE_RELIABILITY = 0.75
 _PATTERNS = {
     "market_making_hft": {
         "market_making_or_hft_activity": (
-            r"\\bmarket[ -]making\\b",
-            r"\\bmarket[ -]maker\\b",
-            r"\\bliquidity provider\\b",
-            r"\\bprovide(?:s|d|ing)? liquidity\\b",
-            r"\\bliquidity provision\\b",
+            r"\bmarket[ -]making\b",
+            r"\bmarket[ -]maker\b",
+            r"\bliquidity provider\b",
+            r"\bprovide(?:s|d|ing)? liquidity\b",
+            r"\bliquidity provision\b",
         ),
         "institutional_or_professional_presence": (
-            r"\\binstitutional (?:clients?|trading|liquidity)\\b",
-            r"\\bprofessional (?:trading|clients?|counterparties)\\b",
-            r"\\bserv(?:e|es|ing) (?:institutional|professional) clients?\\b",
+            r"\binstitutional (?:clients?|trading|liquidity)\b",
+            r"\bprofessional (?:trading|clients?|counterparties)\b",
+            r"\bserv(?:e|es|ing) (?:institutional|professional) clients?\b",
         ),
     },
     "crypto_payments": {
         "crypto_payment_product_or_infrastructure": (
-            r"\\bcrypto payment (?:gateway|processing|processor|infrastructure)\\b",
-            r"\\bcryptocurrency payment processing\\b",
-            r"\\bprocess(?:es|ing)? crypto payments?\\b",
-            r"\\bstablecoin payment rails?\\b",
-            r"\\bmerchant settlement\\b",
-            r"\\bbusiness payouts?\\b",
-            r"\\bpayment API\\b",
+            r"\bcrypto payment (?:gateway|processing|processor|infrastructure)\b",
+            r"\bcryptocurrency payment processing\b",
+            r"\bprocess(?:es|ing)? crypto payments?\b",
+            r"\bstablecoin payment rails?\b",
+            r"\bmerchant settlement\b",
+            r"\bbusiness payouts?\b",
+            r"\bpayment API\b",
         ),
         "business_customer_or_merchant_focus": (
-            r"\\bmerchants?\\b",
-            r"\\bbusiness customers?\\b",
-            r"\\benterprise customers?\\b",
-            r"\\bB2B payments?\\b",
-            r"\\bsupplier payouts?\\b",
+            r"\bmerchants?\b",
+            r"\bbusiness customers?\b",
+            r"\benterprise customers?\b",
+            r"\bB2B payments?\b",
+            r"\bsupplier payouts?\b",
         ),
         "operational_business": (
-            r"\\bserving (?:businesses|merchants|enterprise customers)\\b",
-            r"\\btrusted by (?:businesses|merchants|enterprises)\\b",
-            r"\\bcurrently (?:process|processing) payments?\\b",
-            r"\\bavailable to (?:businesses|merchants)\\b",
+            r"\bserving (?:businesses|merchants|enterprise customers)\b",
+            r"\btrusted by (?:businesses|merchants|enterprises)\b",
+            r"\bcurrently (?:process|processing) payments?\b",
+            r"\bavailable to (?:businesses|merchants)\b",
         ),
     },
 }
 
 _NEGATION = re.compile(
-    r"\\b(?:not|never|does not|do not|doesn't|don't|no longer|ceased|stopped)\\b"
-    r"(?:\\W+\\w+){0,5}\\W*$",
+    r"\b(?:not|never|does not|do not|doesn't|don't|no longer|ceased|stopped)\b"
+    r"(?:\W+\w+){0,5}\W*$",
     re.IGNORECASE,
 )
 
@@ -92,7 +92,7 @@ def _contains_company_name(company_name: str, text: str) -> bool:
     normalized = " ".join(text.casefold().split())
     if not name or len(name) < 3:
         return False
-    return re.search(r"(?<![\\w])" + re.escape(name) + r"(?![\\w])", normalized) is not None
+    return re.search(r"(?<![\w])" + re.escape(name) + r"(?![\w])", normalized) is not None
 
 
 def _find_claims(text: str, pipeline: str) -> list[dict]:
