@@ -232,3 +232,40 @@ def test_repository_detects_cross_publisher_duplicate_even_without_caller_hint(t
     assert duplicate["candidate"]["content_duplicate_status"] == "EXACT_CROSS_PUBLISHER_DUPLICATE"
     assert duplicate["candidate"]["duplicate_corroboration_ids"] == [first_id]
     assert duplicate["candidate"]["claims"][0]["corroboration_status"] == "DUPLICATE_CONTENT_NOT_INDEPENDENT"
+
+
+
+def test_external_candidate_marks_different_domain_as_unverified_not_independent():
+    result = assess_external_payment_claims(
+        company(), "https://examplepayservices.com",
+        article("Example Pay Services processed USD 2.5 million in merchant payments."),
+    )
+    assert result["independence_assessment"] == "DIFFERENT_DOMAIN_INDEPENDENCE_UNVERIFIED"
+    assert result["source_provenance"]["independent_publisher_verified"] is False
+    assert result["qualification_usable"] is False
+
+
+def test_external_candidate_detects_known_affiliated_publisher_domain():
+    result = assess_external_payment_claims(
+        company(), "https://examplepayservices.com",
+        article("Example Pay Services processed USD 2.5 million in merchant payments."),
+        known_affiliated_domains=["example.org"],
+    )
+    assert result["independence_assessment"] == "KNOWN_AFFILIATED_DOMAIN"
+    assert result["source_provenance"]["qualification_usable"] is False
+
+
+def test_external_candidate_identifies_prior_publisher_domain():
+    result = assess_external_payment_claims(
+        company(), "https://examplepayservices.com",
+        article("Example Pay Services processed USD 2.5 million in merchant payments."),
+        prior_external_candidates=[{
+            "publisher_domain": "news.example.org",
+            "candidate": {
+                "publisher_domain": "news.example.org",
+                "source_url": "https://news.example.org/older-story",
+                "content_fingerprint": "different-content",
+            },
+        }],
+    )
+    assert result["independence_assessment"] == "SAME_PUBLISHER_DOMAIN"
