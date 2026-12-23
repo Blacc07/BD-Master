@@ -106,7 +106,7 @@ def test_crypto_payment_pipeline_requires_its_own_explicit_claims(tmp_path):
     )
     decision = evaluate_candidate(payload)
     assert all(value == "PASS" for value in payload["hard_checks"].values())
-    assert decision.status == "QUALIFIED_MEDIUM"
+    assert decision.status == "QUALIFIED_HIGH"
     assert decision.submission_eligible is True
 
 
