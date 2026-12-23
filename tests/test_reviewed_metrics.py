@@ -144,3 +144,21 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
     assert [
         event["action"] for event in repo.list_audit_events(company.company_id)
     ].count("automated_qualification_decision") == 1
+
+    import sqlite3
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE evidence SET observed_at=? WHERE company_id=?",
+            ("2026-01-01T10:00:00+00:00", company.company_id),
+        )
+        connection.execute(
+            "UPDATE reviewed_commercial_metrics SET observed_at=? WHERE company_id=?",
+            ("2026-01-01T10:00:00+00:00", company.company_id),
+        )
+
+    cli.main(["evaluate-ready", "--db", str(database), "--actor", "test-scheduler"])
+    stale = json.loads(capsys.readouterr().out)
+    assert stale["evaluated_count"] == 1
+    assert stale["results"][0]["status"] == "EXCLUDE"
+    assert stale["current_submission_count"] == 0
+    assert repo.list_submissions() == []
