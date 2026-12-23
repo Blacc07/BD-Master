@@ -88,3 +88,27 @@ CREATE TABLE IF NOT EXISTS qualification_decisions (
 
 CREATE INDEX IF NOT EXISTS idx_qualification_decisions_submission
     ON qualification_decisions(submission_eligible, pipeline, evaluated_at);
+
+
+-- Raw first-party research observations are retained separately from qualification evidence.
+-- UNREVIEWED observations must never be consumed directly by qualification scoring.
+CREATE TABLE IF NOT EXISTS research_page_observations (
+    observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    purpose TEXT NOT NULL CHECK(purpose IN (
+        'issuer_asset_registry','reserve_transparency','redemption'
+    )),
+    source_url TEXT NOT NULL,
+    page_title TEXT NOT NULL,
+    page_text TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status = 'UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect = 'NONE'),
+    observation_json TEXT NOT NULL,
+    UNIQUE(company_id, purpose, source_url, retrieved_at)
+);
+
+CREATE INDEX IF NOT EXISTS idx_research_pages_company_purpose
+    ON research_page_observations(company_id, purpose, retrieved_at);
