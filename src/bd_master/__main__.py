@@ -475,7 +475,7 @@ def build_parser() -> argparse.ArgumentParser:
     qualification.add_argument("--actor", required=True)
 
     automated = subparsers.add_parser("decide", help="Evaluate and persist an autonomous qualification decision from source-backed JSON")
-    automated.add_argument("input", help="Path to candidate JSON containing company_id, pipeline, checks, metrics, and evidence")
+    automated.add_argument("input", help="Path to JSON containing company_id, pipeline, and explicit commercial_metrics; hard checks and evidence are read from the reviewed database")
     automated.add_argument("--db", default="bd_master.sqlite3")
     automated.add_argument("--actor", default="automation")
 
