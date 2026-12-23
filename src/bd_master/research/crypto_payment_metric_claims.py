@@ -63,10 +63,16 @@ def extract_crypto_payment_metric_claims(observation: dict, *,
     source = observation.get("source_url")
     official = urlparse(official_website)
     parsed = urlparse(source) if isinstance(source, str) else None
+    try:
+        standard_ports = (
+            official.port in (None, 443) and parsed is not None
+            and parsed.port in (None, 443)
+        )
+    except ValueError:
+        standard_ports = False
     if (official.scheme != "https" or not official.hostname or official.username
-            or official.password or official.port not in (None, 443)
-            or not parsed or parsed.scheme != "https" or not parsed.hostname
-            or parsed.username or parsed.password or parsed.port not in (None, 443)):
+            or official.password or not parsed or parsed.scheme != "https"
+            or not parsed.hostname or parsed.username or parsed.password or not standard_ports):
         raise ValueError("Official and source URLs must be standard-port HTTPS")
     official_host = official.hostname.lower().removeprefix("www.")
     source_host = parsed.hostname.lower().removeprefix("www.")
