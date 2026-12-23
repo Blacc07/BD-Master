@@ -290,12 +290,25 @@ def _run_research(args) -> None:
 
 def _run_automated_decision(args) -> None:
     payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("Decision input JSON must be an object")
     company_id = payload.get("company_id")
+    pipeline = payload.get("pipeline")
+    metrics = payload.get("commercial_metrics", {})
     if not isinstance(company_id, str) or not company_id.strip():
         raise ValueError("Decision input JSON must include company_id")
+    if not isinstance(pipeline, str) or not pipeline.strip():
+        raise ValueError("Decision input JSON must include pipeline")
+    if not isinstance(metrics, dict):
+        raise ValueError("commercial_metrics must be an object")
     repo = _repository(args)
     company = repo.get_company(company_id)
-    decision = evaluate_candidate(payload).to_dict()
+    # Never trust hard-check, identity, or evidence assertions supplied in a
+    # JSON file. Rebuild those fields exclusively from reviewed DB evidence.
+    reviewed_payload = build_reviewed_evidence_payload(
+        repo, company_id, pipeline, metrics,
+    )
+    decision = evaluate_candidate(reviewed_payload).to_dict()
     decision_id = repo.save_automated_decision(company_id, decision, args.actor)
     print(json.dumps({
         "decision_id": decision_id,
