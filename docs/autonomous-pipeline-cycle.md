@@ -45,9 +45,10 @@ The command returns a structured JSON report with per-pipeline discovery counts,
 5. For unambiguous matches to already registered companies, fetches at most one official homepage per company using the existing HTTPS, public-IP, same-site redirect, 1 MB, and 12-second safeguards. It extracts HFT and/or business crypto-payment language into separate unreviewed candidate assessments.
 6. Discovers explicit unregistered domains mentioned in stored article text and safely fetches a bounded number of candidate homepages. These are research observations, not registered companies.
 7. Extracts same-domain Schema.org Organization JSON-LD as identity candidates. Candidates remain unreviewed and non-qualifying. An explicit analyst approval command can create a company shell, initialize its pipeline opportunity as `REVIEW_REQUIRED`, and link the original discovery signal atomically. Rejection creates no company.
-8. Skips successful homepage observations younger than seven days to avoid repeatedly fetching the same candidate domain; the standalone research command supports a bounded refresh interval and `--force-refresh` override.
-9. Optionally evaluates companies using only pipeline-scoped reviewed evidence and reviewed commercial metrics already stored in the database. `--evaluate-reviewed` previews decisions without writing them; `--persist --evaluate-reviewed` stores immutable decisions and exposes eligible leads as internal submissions.
-10. Reports the latest internally qualified submissions.
+8. Places analyst-approved company opportunities in `REVIEW_REQUIRED` into a pipeline-specific first-party research queue. The next cycle researches these companies even if no new RSS article mentions them; a completed pipeline assessment removes that opportunity from the initial-research queue. HFT and crypto-payment queues remain independent.
+9. Skips successful homepage observations younger than seven days to avoid repeatedly fetching the same candidate domain; the standalone research command supports a bounded refresh interval and `--force-refresh` override.
+10. Optionally evaluates companies using only pipeline-scoped reviewed evidence and reviewed commercial metrics already stored in the database. `--evaluate-reviewed` previews decisions without writing them; `--persist --evaluate-reviewed` stores immutable decisions and exposes eligible leads as internal submissions.
+11. Reports the latest internally qualified submissions.
 
 ## Deliberate stopping points
 
