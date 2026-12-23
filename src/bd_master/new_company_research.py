@@ -385,15 +385,39 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Inspect one unregistered-company domain candidate")
-    parser.add_argument("candidate_id", type=int)
+    parser = argparse.ArgumentParser(
+        description="Inspect a new-company candidate and review explicit organization identity"
+    )
+    parser.add_argument("candidate_id", type=int, nargs="?", help="Persisted domain candidate ID to research")
     parser.add_argument("--db", default="bd_master.sqlite3")
-    parser.add_argument("--persist", action="store_true", help="Save the fetched page as an unreviewed observation")
+    parser.add_argument("--persist", action="store_true", help="Save the page observation and JSON-LD identity candidates")
     parser.add_argument("--actor", default="new_company_research")
+    parser.add_argument("--list-identities", action="store_true", help="List extracted identity candidates")
+    parser.add_argument("--candidate-filter", type=int, help="Filter identity candidates by domain candidate ID")
+    parser.add_argument("--review-identity", type=int, help="Identity candidate ID to review")
+    parser.add_argument(
+        "--decision", choices=["APPROVE_COMPANY_IDENTITY", "REJECT"],
+        help="Explicit analyst decision for --review-identity",
+    )
+    parser.add_argument("--notes", default="")
     args = parser.parse_args(argv)
-    print(json.dumps(research_candidate(
-        args.db, args.candidate_id, persist=args.persist, actor=args.actor,
-    ), indent=2, ensure_ascii=False))
+    if args.list_identities:
+        result = {
+            "identity_candidates": list_identity_candidates(args.db, args.candidate_filter),
+        }
+    elif args.review_identity is not None:
+        if not args.decision:
+            parser.error("--decision is required with --review-identity")
+        result = review_identity_candidate(
+            args.db, args.review_identity, args.decision, args.actor, args.notes,
+        )
+    else:
+        if args.candidate_id is None:
+            parser.error("candidate_id is required unless --list-identities or --review-identity is used")
+        result = research_candidate(
+            args.db, args.candidate_id, persist=args.persist, actor=args.actor,
+        )
+    print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":
