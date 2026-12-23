@@ -25,6 +25,7 @@ def test_batch_cli_uses_canonical_company_website(monkeypatch, capsys):
         "fetch_discovered_research_pages",
         lambda website, **kwargs: {
             "official_website": website,
+            "pages": {},
             "persisted": False,
             "qualification_effect": "NONE",
             "limits": kwargs,
@@ -66,7 +67,7 @@ def test_batch_cli_can_skip_persistence(monkeypatch, capsys):
         "fetch_discovered_research_pages",
         lambda website, **kwargs: {"pages": {}, "qualification_effect": "NONE"},
     )
-    batch.main(["company-123", "--no-persist"])
+    batch.main(["company-123", "--db", "test.sqlite3", "--no-persist"])
     result = json.loads(capsys.readouterr().out)
     assert result["persisted"] is False
     assert result["observations_persisted"] == 0
