@@ -17,6 +17,8 @@ from bd_master.research.corroboration import assess_discovery_signal
 from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.identity_activity import assess_identity_activity_candidate
 from bd_master.orchestration import run_cycle
+from bd_master.new_company_discovery import scan_database as scan_new_company_domains
+from bd_master.new_company_research import research_candidate as research_new_company_domain
 
 
 def _repository(args) -> SQLiteRepository:
@@ -339,6 +341,27 @@ def build_parser() -> argparse.ArgumentParser:
     cycle.add_argument("--max-research-companies", type=int, default=10, help="Maximum matched registered companies to research per cycle (1–50)")
     cycle.add_argument("--actor", default="pipeline_automation")
 
+    new_domains = subparsers.add_parser(
+        "new-company-domains",
+        help="Find explicit unregistered domain mentions in stored discovery signals",
+    )
+    new_domains.add_argument("action", choices=["scan", "list"])
+    new_domains.add_argument("--db", default="bd_master.sqlite3")
+    new_domains.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    new_domains.add_argument("--persist", action="store_true",
+                             help="Save review-only candidates (scan only)")
+    new_domains.add_argument("--actor", default="new_company_discovery")
+
+    new_domain_research = subparsers.add_parser(
+        "research-new-company-domain",
+        help="Fetch one persisted candidate's public homepage as an unreviewed observation",
+    )
+    new_domain_research.add_argument("candidate_id", type=int)
+    new_domain_research.add_argument("--db", default="bd_master.sqlite3")
+    new_domain_research.add_argument("--persist", action="store_true",
+                                     help="Save the page as a non-qualifying observation")
+    new_domain_research.add_argument("--actor", default="new_company_research")
+
     submissions = subparsers.add_parser("submissions", help="List latest automatically qualified leads")
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
@@ -424,6 +447,34 @@ def main(argv: list[str] | None = None) -> None:
             _repository(args), config_path=args.config, pipeline=args.pipeline,
             persist=args.persist, actor=args.actor,
             max_research_companies=args.max_research_companies,
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.command == "new-company-domains":
+        _repository(args)  # Ensure the core database schema exists before scanning.
+        if args.action == "scan":
+            result = scan_new_company_domains(
+                args.db, pipeline=args.pipeline, persist=args.persist, actor=args.actor,
+            )
+        else:
+            import sqlite3
+            connection = sqlite3.connect(args.db)
+            connection.row_factory = __import__("sqlite3").Row
+            try:
+                rows = connection.execute("""
+                    SELECT candidate_id,signal_id,pipeline,source_url,candidate_domain,
+                           matched_text,status,review_status,qualification_usable,created_at
+                    FROM new_company_candidates ORDER BY candidate_id DESC
+                """).fetchall()
+                result = {"candidates": [dict(row) for row in rows], "count": len(rows)}
+            except sqlite3.OperationalError:
+                result = {"candidates": [], "count": 0}
+            finally:
+                connection.close()
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.command == "research-new-company-domain":
+        _repository(args)
+        result = research_new_company_domain(
+            args.db, args.candidate_id, persist=args.persist, actor=args.actor,
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "submissions":
