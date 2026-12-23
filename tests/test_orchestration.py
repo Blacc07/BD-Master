@@ -540,3 +540,15 @@ def test_reviewed_qualification_persists_only_reviewed_decisions_when_opted_in(m
     assert len(repo.saved_decisions) == 1
     assert repo.saved_decisions[0][2] == "scheduled-qualification"
     assert result["reviewed_qualification_results"][0]["decision_id"] == 88
+
+
+
+def test_reviewed_qualification_flag_requires_boolean(monkeypatch, tmp_path):
+    import pytest
+
+    with pytest.raises(ValueError, match="evaluate_reviewed must be a boolean"):
+        orchestration.run_cycle(
+            FakeRepository(),
+            config_path=tmp_path / "feeds.toml",
+            evaluate_reviewed="yes",
+        )
