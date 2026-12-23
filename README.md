@@ -41,7 +41,7 @@ pytest
 
 ## Run discovery
 
-The weekday GitHub Actions workflow is configured to run both pipelines and retain the SQLite state as a private GitHub Actions artifact (30-day retention), outside Git history. It runs at 07:15 UTC on weekdays and can be started manually from the Actions tab. The workflow fails closed if prior state is missing after an earlier run rather than silently creating an empty database. GitHub's scheduled workflows run from the default branch, so this automation becomes active only after the required PR chain is integrated. Actions artifacts are a transitional, bounded-retention store; sustained production operation requires a durable managed or self-hosted database with backup and access-control policy.
+The dual-pipeline discovery and reviewed-evidence evaluation workflow is currently **manual-only**. It stores SQLite state and readiness reports as private GitHub Actions artifacts (30-day retention), outside Git history, and fails closed if prior state is missing after an earlier run. Actions artifacts are transitional, bounded-retention storage, not a durable production database. Do not enable a schedule until a durable encrypted database, backups, restore testing, and least-privilege access are configured and verified. The feed-health and live-smoke workflows are also manual-only pending acceptance.
 
 To run locally, run both pipelines and persist newly discovered signals to SQLite:
 
