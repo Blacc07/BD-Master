@@ -788,3 +788,50 @@ def test_discovery_persistence_failure_isolated_between_pipelines(monkeypatch, t
     assert result["pipelines"][1]["errors"] == ()
     assert result["stages"]["rss_discovery"] == "COMPLETED_WITH_ERRORS"
     assert any("temporary database write failure" in error for error in result["errors"])
+
+
+
+def test_real_sqlite_cycle_evaluates_pipelines_independently_and_fails_closed(monkeypatch, tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.models import Company, Evidence
+
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", lambda feeds: type(
+        "EmptyAdapter", (), {"discover": lambda self, pipeline: []}
+    )())
+
+    database = tmp_path / "cycle-end-to-end.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Cross-pipeline Test Firm", "https://cross-pipeline.example")
+    repo.save_company(company, actor="test-setup")
+    repo.add_evidence(
+        company.company_id, Pipeline.MARKET_MAKING_HFT.value,
+        Evidence("Reviewed source", "https://cross-pipeline.example/markets",
+                 "market_making_or_hft_activity", "Explicit market-making disclosure", confidence=0.95),
+        actor="reviewer",
+    )
+    repo.add_evidence(
+        company.company_id, Pipeline.CRYPTO_PAYMENTS.value,
+        Evidence("Reviewed source", "https://cross-pipeline.example/business",
+                 "operational_business", "Explicit operating business disclosure", confidence=0.95),
+        actor="reviewer",
+    )
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "empty-feeds.toml",
+        persist=True, evaluate_reviewed=True, actor="acceptance-test",
+    )
+
+    decisions = result["reviewed_qualification_results"]
+    by_pipeline = {item["pipeline"]: item for item in decisions}
+    assert set(by_pipeline) == {
+        Pipeline.MARKET_MAKING_HFT.value,
+        Pipeline.CRYPTO_PAYMENTS.value,
+    }
+    assert by_pipeline[Pipeline.MARKET_MAKING_HFT.value]["status"] == "EXCLUDE"
+    assert by_pipeline[Pipeline.CRYPTO_PAYMENTS.value]["status"] == "EXCLUDE"
+    assert all(item["submission_eligible"] is False for item in decisions)
+    assert by_pipeline[Pipeline.MARKET_MAKING_HFT.value]["reviewed_evidence_count"] == 1
+    assert by_pipeline[Pipeline.CRYPTO_PAYMENTS.value]["reviewed_evidence_count"] == 1
+    assert repo.list_submissions() == []
+    assert result["safety"]["qualification_decisions_persisted"] == 2
