@@ -10,7 +10,7 @@ import argparse
 import json
 import sqlite3
 from uuid import uuid4
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 from bd_master.research.first_party import inspect_first_party_page
@@ -278,11 +278,16 @@ def review_identity_candidate(
 
 
 def research_candidate(database_path: str, candidate_id: int, *, persist: bool = False,
-                      actor: str = "new_company_research") -> dict:
+                      actor: str = "new_company_research", refresh_after_days: int = 7,
+                      force_refresh: bool = False) -> dict:
     if isinstance(candidate_id, bool) or not isinstance(candidate_id, int) or candidate_id < 1:
         raise ValueError("candidate_id must be a positive integer")
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("An actor label is required")
+    if isinstance(refresh_after_days, bool) or not isinstance(refresh_after_days, int) or not 1 <= refresh_after_days <= 90:
+        raise ValueError("refresh_after_days must be an integer from 1 to 90")
+    if not isinstance(force_refresh, bool):
+        raise ValueError("force_refresh must be a boolean")
 
     connection = sqlite3.connect(database_path)
     connection.row_factory = sqlite3.Row
@@ -306,6 +311,42 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
         raise ValueError("Only unreviewed, non-qualifying candidates can be researched")
 
     domain = candidate["candidate_domain"]
+    if not force_refresh:
+        try:
+            recent = connection.execute("""
+                SELECT source_url,page_title,retrieved_at,observation_json
+                FROM new_company_domain_observations
+                WHERE candidate_id=?
+                ORDER BY retrieved_at DESC LIMIT 1
+            """, (candidate_id,)).fetchone()
+        except sqlite3.OperationalError:
+            recent = None
+        if recent:
+            try:
+                retrieved = datetime.fromisoformat(recent["retrieved_at"].replace("Z", "+00:00"))
+                if retrieved.tzinfo is not None and retrieved.utcoffset() is not None:
+                    age = datetime.now(timezone.utc) - retrieved.astimezone(timezone.utc)
+                    if age < timedelta(days=refresh_after_days) and age >= timedelta(minutes=-5):
+                        stored_observation = json.loads(recent["observation_json"])
+                        identity_count = connection.execute(
+                            "SELECT COUNT(*) FROM new_company_identity_candidates WHERE candidate_id=?",
+                            (candidate_id,),
+                        ).fetchone()[0]
+                        connection.close()
+                        return {
+                            "candidate_id": candidate_id,
+                            "candidate_domain": domain,
+                            "status": "SKIPPED_RECENTLY_RESEARCHED",
+                            "last_retrieved_at": recent["retrieved_at"],
+                            "last_source_url": recent["source_url"],
+                            "last_page_title": recent["page_title"],
+                            "refresh_after_days": refresh_after_days,
+                            "age_hours": round(age.total_seconds() / 3600, 2),
+                            "identity_candidates_available": identity_count,
+                            "qualification_effect": "NONE",
+                        }
+            except (ValueError, TypeError, json.JSONDecodeError, sqlite3.OperationalError):
+                pass
     parsed = urlparse("https://" + domain)
     if parsed.scheme != "https" or parsed.hostname != domain or parsed.port:
         connection.close()
@@ -433,6 +474,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--db", default="bd_master.sqlite3")
     parser.add_argument("--persist", action="store_true", help="Save the page observation and JSON-LD identity candidates")
     parser.add_argument("--actor", default="new_company_research")
+    parser.add_argument("--refresh-after-days", type=int, default=7)
+    parser.add_argument("--force-refresh", action="store_true", help="Bypass the recent-research cooldown")
     parser.add_argument("--list-identities", action="store_true", help="List extracted identity candidates")
     parser.add_argument("--candidate-filter", type=int, help="Filter identity candidates by domain candidate ID")
     parser.add_argument("--review-identity", type=int, help="Identity candidate ID to review")
