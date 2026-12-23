@@ -17,6 +17,7 @@ from bd_master.qualification.readiness import qualification_readiness
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
+from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
 from bd_master.research.corroboration import assess_discovery_signal
 from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.identity_activity import assess_identity_activity_candidate
@@ -209,6 +210,58 @@ def _run_research(args) -> None:
     elif args.research_command == "payment-metric-claims":
         result = {
             "claims": repo.list_crypto_payment_metric_claims(args.company_id),
+            "qualification_usable": False,
+        }
+    elif args.research_command == "payment-corroborate":
+        first_party_claims = repo.list_crypto_payment_metric_claims(args.company_id)
+        signals = repo.list_company_discovery_signals(args.company_id)
+        candidates = []
+        errors = []
+        seen_urls = set()
+        for signal in signals:
+            article_url = signal.get("article_url") or signal.get("source_url")
+            if not isinstance(article_url, str) or article_url in seen_urls:
+                continue
+            seen_urls.add(article_url)
+            if len(candidates) + len(errors) >= args.max_articles:
+                break
+            try:
+                page = inspect_first_party_page(
+                    article_url, article_url, purpose="company",
+                )
+                observation = {
+                    "source_url": page["source_url"],
+                    "page_title": page["page_title"],
+                    "extracted_text": page["text"],
+                    "retrieved_at": page["retrieved_at"],
+                }
+                candidate = assess_external_payment_claims(
+                    company, company["website"], observation, first_party_claims,
+                )
+                candidate_id = None
+                if args.persist:
+                    candidate_id = repo.save_crypto_payment_external_corroboration(
+                        args.company_id, candidate, actor=args.actor,
+                    )
+                candidates.append({
+                    "corroboration_id": candidate_id,
+                    "candidate": candidate,
+                })
+            except Exception as exc:
+                errors.append({
+                    "article_url": article_url,
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
+        result = {
+            "candidates": candidates,
+            "errors": errors,
+            "articles_attempted": len(seen_urls),
+            "persisted": bool(args.persist),
+            "qualification_usable": False,
+        }
+    elif args.research_command == "payment-corroboration":
+        result = {
+            "candidates": repo.list_crypto_payment_external_corroboration(args.company_id),
             "qualification_usable": False,
         }
     elif args.research_command == "corroborate-signals":
@@ -515,6 +568,17 @@ def build_parser() -> argparse.ArgumentParser:
     research_commands.add_parser(
         "payment-metric-claims",
         help="List stored unreviewed, non-qualifying payment metric claims",
+    )
+    payment_corroborate = research_commands.add_parser(
+        "payment-corroborate",
+        help="Fetch linked public articles and compare explicit payment claims against first-party claims",
+    )
+    payment_corroborate.add_argument("--max-articles", type=int, default=5, help="Maximum linked articles to inspect (1–20)")
+    payment_corroborate.add_argument("--persist", action="store_true", help="Persist unreviewed external corroboration candidates")
+    payment_corroborate.add_argument("--actor", default="research_automation")
+    research_commands.add_parser(
+        "payment-corroboration",
+        help="List stored external payment corroboration candidates",
     )
     corroborate = research_commands.add_parser("corroborate-signals", help="Match linked RSS discovery signals to activity claims")
     corroborate.add_argument("--actor", default="research_automation")
