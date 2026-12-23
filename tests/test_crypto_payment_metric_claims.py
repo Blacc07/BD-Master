@@ -1,4 +1,6 @@
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
+from bd_master.database.repository import SQLiteRepository
+from bd_master.models import Company
 
 
 def observation(text, *, source="https://www.example.com/payments"):
@@ -78,3 +80,54 @@ def test_only_explicit_page_types_are_accepted():
     item["purpose"] = "leadership"
     with pytest.raises(ValueError, match="company, product"):
         extract_crypto_payment_metric_claims(item, official_website="https://example.com")
+
+
+
+def test_metric_claims_persist_idempotently_and_are_audited(tmp_path):
+    repo = SQLiteRepository(tmp_path / "metric-claims.sqlite3")
+    company = Company("Example Payments", "https://example.com")
+    repo.save_company(company)
+    result = extract_crypto_payment_metric_claims(
+        observation("We processed USD 2.5 million in merchant payments for 1,200 merchants."),
+        official_website=company.website,
+    )
+    first = repo.save_crypto_payment_metric_claims(company.company_id, result, actor="test")
+    second = repo.save_crypto_payment_metric_claims(company.company_id, result, actor="test")
+    records = repo.list_crypto_payment_metric_claims(company.company_id)
+    assert first == second
+    assert len(records) == 2
+    assert all(item["review_status"] == "UNREVIEWED" for item in records)
+    assert all(item["qualification_usable"] == 0 for item in records)
+    assert [event["action"] for event in repo.list_audit_events(company.company_id)].count(
+        "crypto_payment_metric_claim_saved"
+    ) == 2
+
+
+def test_metric_claims_cannot_be_promoted_on_persistence(tmp_path):
+    import pytest
+
+    repo = SQLiteRepository(tmp_path / "metric-claims-unsafe.sqlite3")
+    company = Company("Example Payments", "https://example.com")
+    repo.save_company(company)
+    result = extract_crypto_payment_metric_claims(
+        observation("We processed USD 2.5 million in merchant payments."),
+        official_website=company.website,
+    )
+    result["qualification_usable"] = True
+    with pytest.raises(ValueError, match="unreviewed, non-qualifying"):
+        repo.save_crypto_payment_metric_claims(company.company_id, result)
+
+
+def test_metric_claims_are_not_added_to_qualification_evidence(tmp_path):
+    import sqlite3
+
+    repo = SQLiteRepository(tmp_path / "metric-claims-isolated.sqlite3")
+    company = Company("Example Payments", "https://example.com")
+    repo.save_company(company)
+    result = extract_crypto_payment_metric_claims(
+        observation("We processed USD 2.5 million in merchant payments."),
+        official_website=company.website,
+    )
+    repo.save_crypto_payment_metric_claims(company.company_id, result)
+    with sqlite3.connect(tmp_path / "metric-claims-isolated.sqlite3") as connection:
+        assert connection.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == 0
