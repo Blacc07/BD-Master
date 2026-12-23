@@ -22,3 +22,11 @@ are absent, stale, or below the opportunity threshold.
 
 The report is intentionally read-only and can be used for operator reviews,
 daily production reports, and pre-deployment acceptance checks.
+
+## Scheduled private report
+
+The private `daily-discovery` GitHub Actions workflow also generates
+`data/portfolio-readiness.json` after its discovery refresh and commits the
+report alongside the SQLite database. This happens only when that workflow is
+present on the repository's default branch and the schedule is active. Until
+the required PR chain is merged, no scheduled report is running.
