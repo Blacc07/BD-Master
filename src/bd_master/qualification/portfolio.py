@@ -36,8 +36,10 @@ def portfolio_readiness(repository, pipeline: str | None = None) -> dict:
     for company in companies:
         for selected_pipeline in pipelines:
             current_submission = submitted.get((company["company_id"], selected_pipeline))
-            latest_metrics = {}
-            if current_submission:
+            latest_metrics = repository.list_reviewed_commercial_metrics(
+                company["company_id"], selected_pipeline,
+            )
+            if not latest_metrics and current_submission:
                 decision = current_submission.get("decision", {})
                 score_breakdown = decision.get("score_breakdown", {})
                 metric_provenance = decision.get("metric_provenance", {})
