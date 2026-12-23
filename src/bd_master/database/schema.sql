@@ -211,3 +211,21 @@ CREATE TABLE IF NOT EXISTS identity_activity_candidates (
 );
 CREATE INDEX IF NOT EXISTS idx_identity_activity_company
     ON identity_activity_candidates(company_id, pipeline, convergence_id);
+
+
+-- Exact-symbol exchange snapshots remain raw, unreviewed market context.
+-- They cannot be consumed directly as qualification evidence or metrics.
+CREATE TABLE IF NOT EXISTS hft_market_observations (
+    observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    symbol TEXT NOT NULL,
+    attribution_source_url TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable=0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, symbol, observed_at)
+);
+CREATE INDEX IF NOT EXISTS idx_hft_market_observations_company
+    ON hft_market_observations(company_id, observed_at);
