@@ -162,3 +162,36 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
     assert stale["results"][0]["status"] == "EXCLUDE"
     assert stale["current_submission_count"] == 0
     assert repo.list_submissions() == []
+
+
+def test_metric_cli_add_and_list_use_reviewed_repository_records(tmp_path, capsys):
+    database = tmp_path / "metric-cli.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Metric Maker Ltd", "https://maker.example")
+    repo.save_company(company)
+    add_evidence(repo, company.company_id, "market_making_or_hft_activity",
+                 "https://maker.example/markets")
+    observed = datetime.now(timezone.utc).isoformat()
+
+    cli.main([
+        "metric", "add", company.company_id,
+        "--pipeline", "market_making_hft",
+        "--name", "liquidity_and_trading_activity",
+        "--value", "76",
+        "--source-url", "https://maker.example/markets",
+        "--observed-at", observed,
+        "--method", "Reviewed liquidity rubric v1",
+        "--reviewer", "analyst",
+        "--db", str(database),
+    ])
+    added = json.loads(capsys.readouterr().out)
+    assert added["saved"] is True
+    assert added["metric_name"] == "liquidity_and_trading_activity"
+
+    cli.main([
+        "metric", "list", company.company_id,
+        "--pipeline", "market_making_hft",
+        "--db", str(database),
+    ])
+    listed = json.loads(capsys.readouterr().out)
+    assert listed["metrics"]["liquidity_and_trading_activity"]["value"] == 76
