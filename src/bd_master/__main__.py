@@ -14,6 +14,7 @@ from bd_master.qualification.decision import evaluate_candidate
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.corroboration import assess_discovery_signal
+from bd_master.research.identity_matching import match_signal_to_companies
 
 
 def _repository(args) -> SQLiteRepository:
@@ -202,6 +203,25 @@ def _run_automated_decision(args) -> None:
     }, indent=2, ensure_ascii=False))
 
 
+def _run_identity_matching(args) -> None:
+    repo = _repository(args)
+    signals = repo.list_unlinked_discovery_signals()
+    companies = repo.list_identity_match_companies()
+    saved = []
+    for signal in signals:
+        for match in match_signal_to_companies(signal, companies):
+            candidate_id = repo.save_identity_match_candidate(match, actor=args.actor)
+            saved.append({"candidate_id": candidate_id, "match": match})
+    print(json.dumps({
+        "signals_scanned": len(signals),
+        "registered_companies_checked": len(companies),
+        "identity_match_candidates": saved,
+        "candidate_count": len(saved),
+        "signals_linked_or_promoted": 0,
+        "qualification_effect": "NONE",
+    }, indent=2, ensure_ascii=False))
+
+
 def _run_submissions(args) -> None:
     print(json.dumps(_repository(args).list_submissions(args.pipeline), indent=2, ensure_ascii=False))
 
@@ -276,6 +296,13 @@ def build_parser() -> argparse.ArgumentParser:
     automated.add_argument("--db", default="bd_master.sqlite3")
     automated.add_argument("--actor", default="automation")
 
+    identity_scan = subparsers.add_parser("link-discovery-signals", help="Find exact article/company identity match candidates without linking signals")
+    identity_scan.add_argument("--db", default="bd_master.sqlite3")
+    identity_scan.add_argument("--actor", default="identity_matching_automation")
+
+    identity_list = subparsers.add_parser("identity-matches", help="List unreviewed article/company identity match candidates")
+    identity_list.add_argument("--db", default="bd_master.sqlite3")
+
     submissions = subparsers.add_parser("submissions", help="List latest automatically qualified leads")
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
@@ -348,6 +375,10 @@ def main(argv: list[str] | None = None) -> None:
         _run_research(args)
     elif args.command == "decide":
         _run_automated_decision(args)
+    elif args.command == "link-discovery-signals":
+        _run_identity_matching(args)
+    elif args.command == "identity-matches":
+        print(json.dumps(_repository(args).list_identity_match_candidates(), indent=2, ensure_ascii=False))
     elif args.command == "submissions":
         _run_submissions(args)
 
