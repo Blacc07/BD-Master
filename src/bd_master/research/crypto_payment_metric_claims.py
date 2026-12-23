@@ -94,7 +94,7 @@ def extract_crypto_payment_metric_claims(observation: dict, *,
     for pattern, kind in ((_MONEY, "PAYMENT_VALUE_CLAIM"), (_COUNT, "PAYMENT_ACTIVITY_COUNT_CLAIM")):
         for match in pattern.finditer(text):
             start, end = match.span()
-            context = text[max(0, start - 110):min(len(text), end + 110)]
+            context = text[max(0, start - 30):min(len(text), end + 30)]
             if not _CONTEXT.search(context):
                 continue
             if kind == "PAYMENT_VALUE_CLAIM":
