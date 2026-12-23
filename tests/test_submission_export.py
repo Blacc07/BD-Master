@@ -43,3 +43,43 @@ def test_submission_export_creates_header_for_empty_list(tmp_path):
         rows = list(csv.reader(handle))
     assert rows[0][0] == "company_id"
     assert len(rows) == 1
+
+
+
+def test_submissions_cli_exports_latest_qualified_records(monkeypatch, tmp_path, capsys):
+    import argparse
+    import json
+    from bd_master import __main__ as cli
+
+    class FakeRepository:
+        def list_submissions(self, pipeline):
+            assert pipeline == "market_making_hft"
+            return [{
+                "company_id": "co-1",
+                "name": "Example Market Maker",
+                "pipeline": "market_making_hft",
+                "decision_maker_count": 1,
+                "contacts": [{"full_name": "Alex Example"}],
+            }]
+
+    monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
+    destination = tmp_path / "qualified.csv"
+    args = argparse.Namespace(
+        db="test.sqlite3", pipeline="market_making_hft", export_csv=str(destination),
+    )
+    cli._run_submissions(args)
+    result = json.loads(capsys.readouterr().out)
+    assert result["exported"] is True
+    assert result["submission_count"] == 1
+    assert result["decision_makers_exported"] == 1
+    assert destination.exists()
+
+
+def test_submissions_parser_supports_csv_export():
+    from bd_master import __main__ as cli
+
+    args = cli.build_parser().parse_args([
+        "submissions", "--pipeline", "crypto_payments", "--export-csv", "out/leads.csv",
+    ])
+    assert args.pipeline == "crypto_payments"
+    assert args.export_csv == "out/leads.csv"
