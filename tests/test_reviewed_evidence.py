@@ -309,3 +309,50 @@ def test_raw_decide_cli_ignores_unreviewed_json_evidence_and_hard_checks(tmp_pat
     assert result["submission_eligible"] is False
     assert result["status"] == "EXCLUDE"
     assert repo.list_submissions() == []
+
+
+
+def test_unreviewed_hft_activity_assessment_cannot_satisfy_reviewed_gate(tmp_path):
+    repo = SQLiteRepository(tmp_path / "unreviewed-hft-candidate.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    now = datetime.now(timezone.utc)
+    repo.save_hft_activity_assessment(company.company_id, {
+        "record_type": "FIRST_PARTY_HFT_ACTIVITY_CANDIDATE",
+        "source_url": "https://example.com/about",
+        "page_title": "Example Market Maker",
+        "retrieved_at": now.isoformat(),
+        "assessment": "DIRECT_ACTIVITY_LANGUAGE_FOUND",
+        "review_status": "UNREVIEWED",
+        "qualification_usable": False,
+        "findings": [{"claim": "market_making_or_hft_activity"}],
+    })
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", {}, as_of=now,
+    )
+    assert payload["evidence"] == []
+    assert payload["hard_checks"]["active_market_activity"] == "UNKNOWN"
+    assert payload["identity_status"] == "UNKNOWN"
+
+
+def test_unreviewed_crypto_payment_assessment_cannot_satisfy_reviewed_gate(tmp_path):
+    repo = SQLiteRepository(tmp_path / "unreviewed-payment-candidate.sqlite3")
+    company = Company("Example Pay", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    now = datetime.now(timezone.utc)
+    repo.save_crypto_payment_assessment(company.company_id, {
+        "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE",
+        "source_url": "https://example.com/payments",
+        "page_title": "Example Pay",
+        "retrieved_at": now.isoformat(),
+        "assessment": "DIRECT_PAYMENT_LANGUAGE_FOUND",
+        "review_status": "UNREVIEWED",
+        "qualification_usable": False,
+        "findings": [{"claim": "crypto_payment_product_or_infrastructure"}],
+    })
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "crypto_payments", {}, as_of=now,
+    )
+    assert payload["evidence"] == []
+    assert payload["hard_checks"]["genuine_payment_use_case"] == "UNKNOWN"
+    assert payload["hard_checks"]["operational_business"] == "UNKNOWN"
