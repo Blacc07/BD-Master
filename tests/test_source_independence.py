@@ -78,3 +78,12 @@ def test_content_fingerprint_normalizes_whitespace():
     assert content_fingerprint("A company\n\tlaunched   a service.") == content_fingerprint(
         "a company launched a service."
     )
+
+
+def test_publisher_subdomain_is_grouped_with_prior_root_domain():
+    result = assess_source_independence(
+        "https://news.publisher.test/story",
+        "https://company.test",
+        prior_source_urls=["publisher.test/older-story"],
+    )
+    assert result["relationship_status"] == "SAME_PUBLISHER_DOMAIN"
