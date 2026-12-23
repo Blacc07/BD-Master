@@ -12,6 +12,7 @@ from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.research.hft_activity import assess_hft_first_party_observation
+from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 
 
 def _repository(args) -> SQLiteRepository:
@@ -137,6 +138,25 @@ def _run_research(args) -> None:
                   "assessment": assessment, "persisted": True}
     elif args.research_command == "hft-assessments":
         result = {"assessments": repo.list_hft_activity_assessments(args.company_id)}
+    elif args.research_command == "payments-fetch":
+        page = inspect_first_party_page(company["website"], args.url, args.purpose)
+        observation = {
+            "purpose": page["purpose"], "source_url": page["source_url"],
+            "page_title": page["page_title"], "extracted_text": page["text"],
+            "retrieved_at": page["retrieved_at"], "status": "UNREVIEWED",
+            "qualification_effect": "NONE",
+        }
+        assessment = assess_crypto_payment_first_party_observation(
+            observation, official_website=company["website"],
+            max_findings=args.max_findings,
+        )
+        assessment_id = repo.save_crypto_payment_assessment(
+            args.company_id, assessment, actor=args.actor,
+        )
+        result = {"page_observation": page, "assessment_id": assessment_id,
+                  "assessment": assessment, "persisted": True}
+    elif args.research_command == "payment-assessments":
+        result = {"assessments": repo.list_crypto_payment_assessments(args.company_id)}
     elif args.research_command == "discover-links":
         result = discover_first_party_research_links(company["website"], args.max_candidates)
     elif args.research_command == "pages":
@@ -258,6 +278,12 @@ def build_parser() -> argparse.ArgumentParser:
     hft_fetch.add_argument("--max-findings", type=int, default=20, help="Maximum keyword findings (1–100)")
     hft_fetch.add_argument("--actor", default="research_automation")
     research_commands.add_parser("hft-assessments", help="List stored unreviewed HFT activity assessments")
+    payments_fetch = research_commands.add_parser("payments-fetch", help="Fetch one official company page, extract crypto-payment language, and persist a non-qualifying assessment")
+    payments_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
+    payments_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership"], required=True)
+    payments_fetch.add_argument("--max-findings", type=int, default=20, help="Maximum keyword findings (1–100)")
+    payments_fetch.add_argument("--actor", default="research_automation")
+    research_commands.add_parser("payment-assessments", help="List stored unreviewed crypto-payment assessments")
     research_fetch = research_commands.add_parser("fetch", help="Fetch one official company, product, institutional, team, or leadership page")
     research_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
     research_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership", "issuer_asset_registry", "reserve_transparency", "redemption"], required=True)
