@@ -136,3 +136,47 @@ def test_rejects_rpc_error_and_response_id_mismatch():
         return {"jsonrpc": "2.0", "id": 99, "result": "0x1"}
     with pytest.raises(ChainResearchUnavailable, match="id"):
         adapter(wrong_id).fetch_transfers(TOKEN, from_block=1, to_block=1, token_decimals=6)
+
+
+
+def test_transfer_rows_include_verified_block_timestamp_and_hash():
+    result = adapter(rpc_transport([valid_log()])).fetch_transfers(
+        TOKEN, from_block=16, to_block=20, token_decimals=6
+    )
+    row = result["transfers"][0]
+    assert row["block_timestamp_utc"].endswith("+00:00")
+    assert row["block_timestamp_unix"] == int("694a0000", 16)
+    assert result["timestamp_enrichment"] == "complete"
+    assert result["block_timestamps"][0]["block_hash"] == BLOCK
+
+
+def test_rejects_block_hash_mismatch_during_timestamp_enrichment():
+    def changed_hash(url, *, payload, timeout, max_bytes):
+        response = rpc_transport([valid_log()])(url, payload=payload, timeout=timeout, max_bytes=max_bytes)
+        if payload["method"] == "eth_getBlockByNumber":
+            response["result"]["hash"] = "0x" + "d" * 64
+        return response
+    with pytest.raises(ChainResearchUnavailable, match="Block hash mismatch"):
+        adapter(changed_hash).fetch_transfers(
+            TOKEN, from_block=16, to_block=20, token_decimals=6
+        )
+
+
+def test_token_metadata_is_read_from_exact_contract_and_marked_unverified():
+    result = adapter().fetch_token_metadata(TOKEN)
+    assert result["token_contract"] == TOKEN
+    assert result["metadata_fields"] == {
+        "name": "Example USD", "symbol": "USD", "decimals": 6
+    }
+    assert result["metadata_complete"] is True
+    assert result["stablecoin_status_verified"] is False
+    assert result["qualification_usable"] is False
+
+
+def test_can_disable_timestamp_enrichment_explicitly():
+    result = adapter(rpc_transport([valid_log()])).fetch_transfers(
+        TOKEN, from_block=16, to_block=20, token_decimals=6,
+        include_block_timestamps=False,
+    )
+    assert "block_timestamp_utc" not in result["transfers"][0]
+    assert result["timestamp_enrichment"] == "disabled"
