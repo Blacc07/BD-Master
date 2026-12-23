@@ -1,14 +1,15 @@
 from bd_master.qualification.decision import evaluate_candidate
 
 
-def evidence(url="https://company.example/about", reliability=0.95):
+def evidence(url="https://company.example/about", reliability=0.95,
+             claim="company_identity_and_first_party_presence"):
     return {
         "source_name": "Official company website",
         "source_url": url,
         "observed_at": "2026-12-22T10:00:00+00:00",
         "excerpt": "Exact source excerpt captured from the page.",
         "source_reliability": reliability,
-        "claim": "company activity",
+        "claim": claim,
     }
 
 
@@ -24,6 +25,7 @@ def metric(value, url="https://company.example/about"):
 def valid_hft(**overrides):
     payload = {
         "pipeline": "market_making_hft",
+        "company_website": "https://company.example",
         "identity_status": "VERIFIED",
         "hard_checks": {
             "token_or_entity_identity_verified": "PASS",
@@ -39,8 +41,12 @@ def valid_hft(**overrides):
             "ability_to_pay": metric(80),
         },
         "evidence": [
-            evidence(),
-            evidence("https://regulator.example/registry", 0.95),
+            evidence(claim="company_identity_and_first_party_presence"),
+            evidence(claim="market_making_or_hft_activity"),
+            evidence("https://regulator.example/registry", 0.95,
+                     "institutional_or_professional_presence"),
+            evidence("https://regulator.example/registry", 0.95,
+                     "commercial_capacity"),
         ],
     }
     payload.update(overrides)
@@ -88,7 +94,12 @@ def test_missing_mandatory_check_never_passes():
 
 
 def test_commercial_score_does_not_override_low_confidence():
-    payload = valid_hft(evidence=[evidence("https://company.example/about", 0.2)])
+    payload = valid_hft(evidence=[
+        evidence(reliability=0.2, claim="company_identity_and_first_party_presence"),
+        evidence(reliability=0.2, claim="market_making_or_hft_activity"),
+        evidence("https://regulator.example/registry", 0.2, "institutional_or_professional_presence"),
+        evidence("https://regulator.example/registry", 0.2, "commercial_capacity"),
+    ])
     result = evaluate_candidate(payload)
     assert result.opportunity_score > 75
     assert result.status == "EXCLUDE"
@@ -103,6 +114,7 @@ def test_missing_metrics_monitor_without_fabricating_score():
 def test_payment_pipeline_uses_separate_metric_model():
     payload = {
         "pipeline": "crypto_payments",
+        "company_website": "https://company.example",
         "identity_status": "VERIFIED",
         "hard_checks": {
             "operational_business": "PASS",
@@ -117,7 +129,13 @@ def test_payment_pipeline_uses_separate_metric_model():
             "crypto_payment_fit": metric(70),
             "ability_to_pay": metric(65),
         },
-        "evidence": [evidence(), evidence("https://registry.example/company")],
+        "evidence": [
+            evidence(claim="company_identity_and_first_party_presence"),
+            evidence("https://registry.example/company", claim="operational_business"),
+            evidence("https://registry.example/company", claim="crypto_payment_product_or_infrastructure"),
+            evidence("https://registry.example/company", claim="business_customer_or_merchant_focus"),
+            evidence("https://registry.example/company", claim="commercial_capacity"),
+        ],
     }
     assert evaluate_candidate(payload).status == "QUALIFIED_MEDIUM"
 
@@ -166,9 +184,10 @@ def _use_metric_source(payload, source_url):
 
 def test_subdomains_of_one_organisation_do_not_count_as_independent_sources():
     payload = valid_hft(evidence=[
-        evidence("https://www.company.example/about", 0.95),
-        evidence("https://blog.company.example/news", 0.95),
-        evidence("https://research.company.example/report", 0.95),
+        evidence("https://www.company.example/about", 0.95, "company_identity_and_first_party_presence"),
+        evidence("https://blog.company.example/news", 0.95, "market_making_or_hft_activity"),
+        evidence("https://research.company.example/report", 0.95, "institutional_or_professional_presence"),
+        evidence("https://www.company.example/capacity", 0.95, "commercial_capacity"),
     ])
     payload = _use_metric_source(payload, "https://www.company.example/about")
     result = evaluate_candidate(payload)
@@ -178,8 +197,10 @@ def test_subdomains_of_one_organisation_do_not_count_as_independent_sources():
 
 def test_distinct_registrable_domains_count_as_independent_sources():
     payload = valid_hft(evidence=[
-        evidence("https://www.company.example/about", 0.95),
-        evidence("https://registry.example/company", 0.95),
+        evidence("https://www.company.example/about", 0.95, "company_identity_and_first_party_presence"),
+        evidence("https://www.company.example/activity", 0.95, "market_making_or_hft_activity"),
+        evidence("https://registry.example/company", 0.95, "institutional_or_professional_presence"),
+        evidence("https://registry.example/capacity", 0.95, "commercial_capacity"),
     ])
     payload = _use_metric_source(payload, "https://www.company.example/about")
     result = evaluate_candidate(payload)
@@ -188,9 +209,11 @@ def test_distinct_registrable_domains_count_as_independent_sources():
 
 def test_compound_public_suffix_subdomains_are_grouped_together():
     payload = valid_hft(evidence=[
-        evidence("https://news.example.co.uk/about", 0.95),
-        evidence("https://www.example.co.uk/reports", 0.95),
-    ])
+        evidence("https://news.example.co.uk/about", 0.95, "company_identity_and_first_party_presence"),
+        evidence("https://www.example.co.uk/activity", 0.95, "market_making_or_hft_activity"),
+        evidence("https://research.example.co.uk/reports", 0.95, "institutional_or_professional_presence"),
+        evidence("https://www.example.co.uk/capacity", 0.95, "commercial_capacity"),
+    ], company_website="https://example.co.uk")
     payload = _use_metric_source(payload, "https://news.example.co.uk/about")
     result = evaluate_candidate(payload)
     assert result.confidence_breakdown["source_independence"] == 50.0
@@ -198,9 +221,108 @@ def test_compound_public_suffix_subdomains_are_grouped_together():
 
 def test_shared_hosting_platform_tenants_do_not_count_as_independent_sources():
     payload = valid_hft(evidence=[
-        evidence("https://alpha.github.io/profile", 0.95),
-        evidence("https://beta.github.io/profile", 0.95),
-    ])
+        evidence("https://alpha.github.io/profile", 0.95, "company_identity_and_first_party_presence"),
+        evidence("https://beta.github.io/activity", 0.95, "market_making_or_hft_activity"),
+        evidence("https://beta.github.io/professional", 0.95, "institutional_or_professional_presence"),
+        evidence("https://alpha.github.io/capacity", 0.95, "commercial_capacity"),
+    ], company_website="https://alpha.github.io")
     payload = _use_metric_source(payload, "https://alpha.github.io/profile")
     result = evaluate_candidate(payload)
     assert result.confidence_breakdown["source_independence"] == 50.0
+
+
+from datetime import datetime, timezone
+
+
+def test_hard_gate_cannot_pass_without_matching_reviewed_claim():
+    payload = valid_hft()
+    payload["evidence"] = [
+        item for item in payload["evidence"]
+        if item["claim"] != "market_making_or_hft_activity"
+    ]
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "cannot PASS without reviewed evidence" in str(exc)
+    else:
+        raise AssertionError("A hard gate passed without claim-specific evidence")
+
+
+def test_verified_identity_requires_recorded_official_domain_evidence():
+    payload = valid_hft(company_website="https://lookalike.example")
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "recorded official HTTPS domain" in str(exc)
+    else:
+        raise AssertionError("Identity was verified from a different domain")
+
+
+def test_naive_evidence_timestamp_is_rejected():
+    payload = valid_hft()
+    payload["evidence"][0]["observed_at"] = "2026-12-22T10:00:00"
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "include a timezone" in str(exc)
+    else:
+        raise AssertionError("Timezone-naive evidence was accepted")
+
+
+def test_future_evidence_timestamp_is_rejected():
+    payload = valid_hft()
+    payload["evidence"][0]["observed_at"] = "2027-01-01T10:00:00+00:00"
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "is in the future" in str(exc)
+    else:
+        raise AssertionError("Future-dated evidence was accepted")
+
+
+def test_stale_claim_specific_evidence_is_rejected():
+    payload = valid_hft()
+    payload["evidence"][1]["observed_at"] = "2026-09-01T10:00:00+00:00"
+    try:
+        evaluate_candidate(
+            payload, as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
+        )
+    except ValueError as exc:
+        assert "exceeds the maximum age" in str(exc)
+    else:
+        raise AssertionError("Stale market activity evidence was accepted")
+
+
+def test_stale_commercial_metric_is_rejected_by_decision_engine():
+    payload = valid_hft()
+    payload["commercial_metrics"]["ability_to_pay"]["observed_at"] = "2026-08-01T10:00:00+00:00"
+    try:
+        evaluate_candidate(
+            payload, as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
+        )
+    except ValueError as exc:
+        assert "90-day freshness limit" in str(exc)
+    else:
+        raise AssertionError("Stale commercial metric was accepted")
+
+
+def test_future_commercial_metric_is_rejected_by_decision_engine():
+    payload = valid_hft()
+    payload["commercial_metrics"]["ability_to_pay"]["observed_at"] = "2027-01-01T10:00:00+00:00"
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "is in the future" in str(exc)
+    else:
+        raise AssertionError("Future commercial metric was accepted")
+
+
+def test_nonstandard_port_evidence_is_rejected_by_decision_engine():
+    payload = valid_hft()
+    payload["evidence"][0]["source_url"] = "https://company.example:8443/about"
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "standard-port HTTPS" in str(exc)
+    else:
+        raise AssertionError("Nonstandard HTTPS port was accepted")

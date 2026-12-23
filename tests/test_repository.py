@@ -54,15 +54,33 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
         "source_name": "Official company site",
         "source_url": "https://example.com/about",
         "observed_at": "2026-12-22T10:00:00+00:00",
-        "excerpt": "The company provides professional market-making services.",
+        "excerpt": "The company is the registered entity and provides market-making services.",
         "source_reliability": 0.95,
+        "claim": "company_identity_and_first_party_presence",
     }
     source_b = {
+        "source_name": "Official company site",
+        "source_url": "https://example.com/markets",
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "The company actively provides professional market-making services.",
+        "source_reliability": 0.95,
+        "claim": "market_making_or_hft_activity",
+    }
+    source_c = {
         "source_name": "Public registry",
         "source_url": "https://registry.example/entity",
         "observed_at": "2026-12-22T10:00:00+00:00",
-        "excerpt": "The entity is an active registered business.",
+        "excerpt": "The entity is an active registered professional business.",
         "source_reliability": 0.95,
+        "claim": "institutional_or_professional_presence",
+    }
+    source_d = {
+        "source_name": "Public registry",
+        "source_url": "https://registry.example/capacity",
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "The company has documented commercial operating capacity.",
+        "source_reliability": 0.95,
+        "claim": "commercial_capacity",
     }
     metrics = {
         name: {"value": 85, "source_url": source_a["source_url"],
@@ -72,6 +90,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     }
     payload = {
         "pipeline": "market_making_hft",
+        "company_website": "https://example.com",
         "identity_status": "VERIFIED",
         "hard_checks": {
             "token_or_entity_identity_verified": "PASS",
@@ -80,7 +99,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
             "commercial_capacity": "PASS",
         },
         "commercial_metrics": metrics,
-        "evidence": [source_a, source_b],
+        "evidence": [source_a, source_b, source_c, source_d],
     }
     decision = evaluate_candidate(payload).to_dict()
     repo.save_automated_decision(company.company_id, decision, actor="automation")

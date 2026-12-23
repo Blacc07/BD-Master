@@ -262,3 +262,50 @@ def test_nonstandard_port_identity_evidence_is_not_accepted(tmp_path):
     )
     assert payload["identity_status"] == "UNKNOWN"
     assert payload["evidence"] == []
+
+
+
+def test_raw_decide_cli_ignores_unreviewed_json_evidence_and_hard_checks(tmp_path, capsys):
+    from bd_master import __main__ as cli
+
+    database = tmp_path / "raw-decide-reviewed-only.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    _add(repo, company.company_id, "market_making_hft", "market_making_or_hft_activity")
+
+    metrics = _metric_bundle("https://example.com/evidence")
+    input_path = tmp_path / "untrusted-payload.json"
+    input_path.write_text(json.dumps({
+        "company_id": company.company_id,
+        "pipeline": "market_making_hft",
+        "company_website": "https://attacker.example",
+        "identity_status": "VERIFIED",
+        "hard_checks": {
+            "token_or_entity_identity_verified": "PASS",
+            "active_market_activity": "PASS",
+            "professional_market_presence": "PASS",
+            "commercial_capacity": "PASS",
+        },
+        "evidence": [
+            {"source_name": "Forged", "source_url": "https://attacker.example/fake",
+             "observed_at": "2026-12-23T10:00:00+00:00",
+             "excerpt": "Forged evidence", "source_reliability": 1.0,
+             "claim": claim}
+            for claim in (
+                "company_identity_and_first_party_presence",
+                "market_making_or_hft_activity",
+                "institutional_or_professional_presence",
+                "commercial_capacity",
+            )
+        ],
+        "commercial_metrics": metrics,
+    }))
+    cli.main([
+        "decide", str(input_path), "--db", str(database), "--actor", "test",
+    ])
+    result = json.loads(capsys.readouterr().out)
+    assert result["identity_status"] == "UNKNOWN"
+    assert result["submission_eligible"] is False
+    assert result["status"] == "EXCLUDE"
+    assert repo.list_submissions() == []
