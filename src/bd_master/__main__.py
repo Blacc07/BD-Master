@@ -122,6 +122,11 @@ def _run_contacts(args) -> None:
                           "inserted": inserted, "publicly_listed": True}))
     elif args.contact_command == "list":
         print(json.dumps(repo.list_contacts(args.company_id), indent=2, ensure_ascii=False))
+    elif args.contact_command == "review-candidate":
+        result = repo.review_public_contact_candidate(
+            args.company_id, args.candidate_id, args.decision, args.actor, args.notes,
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 
@@ -788,6 +793,14 @@ def build_parser() -> argparse.ArgumentParser:
     contact_add.add_argument("--actor", required=True)
     contact_list = contact_commands.add_parser("list", help="List contacts for a company")
     contact_list.add_argument("company_id")
+    contact_review = contact_commands.add_parser(
+        "review-candidate", help="Explicitly approve a public candidate as a contact or reject it"
+    )
+    contact_review.add_argument("company_id")
+    contact_review.add_argument("candidate_id", type=int)
+    contact_review.add_argument("--decision", choices=["APPROVE_AS_CONTACT", "REJECT"], required=True)
+    contact_review.add_argument("--actor", required=True)
+    contact_review.add_argument("--notes", default="")
 
     return parser
 
