@@ -102,7 +102,7 @@ class EvmErc20TransferResearch:
         if not raw:
             raise ChainResearchUnavailable("Token metadata call returned empty ABI data")
         if len(raw) == 32:
-            return raw.rstrip(b"\\x00").decode("utf-8", errors="strict")
+            return raw.rstrip(b"\x00").decode("utf-8", errors="strict")
         if len(raw) < 64 or len(raw) % 32:
             raise ChainResearchUnavailable("Token metadata string has an invalid ABI layout")
         offset = int.from_bytes(raw[:32], "big")
