@@ -204,6 +204,8 @@ def build_wallet_transfer_activity(
             "to_address": destination,
             "raw_amount": raw,
             "token_decimals": row_decimals,
+            **({"block_timestamp_utc": item["block_timestamp_utc"]} if "block_timestamp_utc" in item else {}),
+            **({"block_timestamp_unix": item["block_timestamp_unix"]} if "block_timestamp_unix" in item else {}),
         })
 
     if transfer_observation.get("transfer_count") != len(transfers):
