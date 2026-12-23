@@ -1,14 +1,15 @@
 from bd_master.qualification.decision import evaluate_candidate
 
 
-def evidence(url="https://company.example/about", reliability=0.95):
+def evidence(url="https://company.example/about", reliability=0.95,
+             claim="company_identity_and_first_party_presence"):
     return {
         "source_name": "Official company website",
         "source_url": url,
         "observed_at": "2026-12-22T10:00:00+00:00",
         "excerpt": "Exact source excerpt captured from the page.",
         "source_reliability": reliability,
-        "claim": "company activity",
+        "claim": claim,
     }
 
 
@@ -24,6 +25,7 @@ def metric(value, url="https://company.example/about"):
 def valid_hft(**overrides):
     payload = {
         "pipeline": "market_making_hft",
+        "company_website": "https://company.example",
         "identity_status": "VERIFIED",
         "hard_checks": {
             "token_or_entity_identity_verified": "PASS",
@@ -39,8 +41,12 @@ def valid_hft(**overrides):
             "ability_to_pay": metric(80),
         },
         "evidence": [
-            evidence(),
-            evidence("https://regulator.example/registry", 0.95),
+            evidence(claim="company_identity_and_first_party_presence"),
+            evidence(claim="market_making_or_hft_activity"),
+            evidence("https://regulator.example/registry", 0.95,
+                     "institutional_or_professional_presence"),
+            evidence("https://regulator.example/registry", 0.95,
+                     "commercial_capacity"),
         ],
     }
     payload.update(overrides)
@@ -88,7 +94,12 @@ def test_missing_mandatory_check_never_passes():
 
 
 def test_commercial_score_does_not_override_low_confidence():
-    payload = valid_hft(evidence=[evidence("https://company.example/about", 0.2)])
+    payload = valid_hft(evidence=[
+        evidence(reliability=0.2, claim="company_identity_and_first_party_presence"),
+        evidence(reliability=0.2, claim="market_making_or_hft_activity"),
+        evidence("https://regulator.example/registry", 0.2, "institutional_or_professional_presence"),
+        evidence("https://regulator.example/registry", 0.2, "commercial_capacity"),
+    ])
     result = evaluate_candidate(payload)
     assert result.opportunity_score > 75
     assert result.status == "EXCLUDE"
@@ -103,6 +114,7 @@ def test_missing_metrics_monitor_without_fabricating_score():
 def test_payment_pipeline_uses_separate_metric_model():
     payload = {
         "pipeline": "crypto_payments",
+        "company_website": "https://company.example",
         "identity_status": "VERIFIED",
         "hard_checks": {
             "operational_business": "PASS",
@@ -117,7 +129,13 @@ def test_payment_pipeline_uses_separate_metric_model():
             "crypto_payment_fit": metric(70),
             "ability_to_pay": metric(65),
         },
-        "evidence": [evidence(), evidence("https://registry.example/company")],
+        "evidence": [
+            evidence(claim="company_identity_and_first_party_presence"),
+            evidence("https://registry.example/company", claim="operational_business"),
+            evidence("https://registry.example/company", claim="crypto_payment_product_or_infrastructure"),
+            evidence("https://registry.example/company", claim="business_customer_or_merchant_focus"),
+            evidence("https://registry.example/company", claim="commercial_capacity"),
+        ],
     }
     assert evaluate_candidate(payload).status == "QUALIFIED_MEDIUM"
 
