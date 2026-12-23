@@ -103,11 +103,11 @@ def assess_external_payment_claims(
         source_url,
         official_website,
         prior_source_urls=[
-            item.get("publisher_domain", "")
+            (item.get("candidate", item) if isinstance(item, dict) else {}).get("publisher_domain", "")
             for item in (prior_external_candidates or [])
             if isinstance(item, dict)
-            and isinstance(item.get("publisher_domain"), str)
-            and item.get("publisher_domain")
+            and isinstance((item.get("candidate", item) if isinstance(item, dict) else {}).get("publisher_domain"), str)
+            and (item.get("candidate", item) if isinstance(item, dict) else {}).get("publisher_domain")
         ],
         known_affiliated_domains=known_affiliated_domains,
         source_text=text,
