@@ -354,10 +354,14 @@ class SQLiteRepository:
     def list_public_contact_candidates(self, company_id: str) -> list[dict]:
         with self._connect() as connection:
             rows = connection.execute(
-                """SELECT candidate_id,company_id,full_name,role,email,source_url,source_type,
-                          retrieved_at,review_status,qualification_effect,candidate_json
-                   FROM public_contact_candidates WHERE company_id=?
-                   ORDER BY candidate_id""",
+                """SELECT p.candidate_id,p.company_id,p.full_name,p.role,p.email,p.source_url,
+                          p.source_type,p.retrieved_at,p.review_status,p.qualification_effect,
+                          p.candidate_json,r.decision AS review_decision,
+                          r.reviewed_by,r.reviewed_at,r.notes AS review_notes
+                   FROM public_contact_candidates p
+                   LEFT JOIN public_contact_candidate_reviews r
+                     ON r.candidate_id=p.candidate_id
+                   WHERE p.company_id=? ORDER BY p.candidate_id""",
                 (company_id,),
             ).fetchall()
         result = []
