@@ -216,6 +216,7 @@ def _run_research(args) -> None:
         if isinstance(args.max_articles, bool) or not 1 <= args.max_articles <= 20:
             raise ValueError("max_articles must be between 1 and 20")
         first_party_claims = repo.list_crypto_payment_metric_claims(args.company_id)
+        prior_external_candidates = repo.list_crypto_payment_external_corroboration(args.company_id)
         signals = repo.list_company_discovery_signals(args.company_id)
         candidates = []
         errors = []
@@ -239,6 +240,7 @@ def _run_research(args) -> None:
                 }
                 candidate = assess_external_payment_claims(
                     company, company["website"], observation, first_party_claims,
+                    prior_external_candidates,
                 )
                 candidate_id = None
                 if args.persist:
@@ -246,6 +248,10 @@ def _run_research(args) -> None:
                         args.company_id, candidate, actor=args.actor,
                     )
                 candidates.append({
+                    "corroboration_id": candidate_id,
+                    "candidate": candidate,
+                })
+                prior_external_candidates.append({
                     "corroboration_id": candidate_id,
                     "candidate": candidate,
                 })
