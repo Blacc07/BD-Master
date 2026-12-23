@@ -12,7 +12,8 @@ def _database(path):
         CREATE TABLE companies(company_id TEXT PRIMARY KEY,name TEXT,website TEXT,country TEXT,created_at TEXT);
         CREATE TABLE discovery_signals(
             signal_id TEXT PRIMARY KEY,pipeline TEXT,article_url TEXT,title TEXT,
-            summary TEXT,company_id TEXT,observed_at TEXT
+            summary TEXT,company_id TEXT,observed_at TEXT,review_state TEXT,
+            reviewed_by TEXT,reviewed_at TEXT,review_notes TEXT
         );
         CREATE TABLE audit_events(
             event_id INTEGER PRIMARY KEY,entity_id TEXT,action TEXT,actor TEXT,
@@ -180,6 +181,12 @@ def test_analyst_approval_creates_company_shell_and_audits_without_qualifying(tm
     assert company == ("New Firm Holdings", "https://newfirm.io")
     assert "company_identity_approved_from_jsonld" in actions
     assert "new_company_identity_candidate_reviewed" in actions
+    connection = sqlite3.connect(db)
+    signal = connection.execute(
+        "SELECT company_id,review_state,reviewed_by FROM discovery_signals WHERE signal_id='sig1'"
+    ).fetchone()
+    connection.close()
+    assert signal == (result["created_company_id"], "PROMOTED_TO_COMPANY", "analyst")
     assert new_company_research.list_identity_candidates(str(db), 1)[0]["review_decision"] == "APPROVE_COMPANY_IDENTITY"
 
 
