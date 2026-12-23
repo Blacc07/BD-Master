@@ -61,6 +61,8 @@ def run_cycle(
     """
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("An actor label is required")
+    if not isinstance(evaluate_reviewed, bool):
+        raise ValueError("evaluate_reviewed must be a boolean")
     if isinstance(max_research_companies, bool) or not isinstance(max_research_companies, int) or not 1 <= max_research_companies <= 50:
         raise ValueError("max_research_companies must be an integer from 1 to 50")
     if isinstance(max_corroboration_articles, bool) or not isinstance(max_corroboration_articles, int) or not 1 <= max_corroboration_articles <= 20:
