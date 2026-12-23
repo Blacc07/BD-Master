@@ -41,18 +41,24 @@ _MULTI_LABEL_SUFFIXES = {
     "co.jp", "ne.jp", "or.jp", "ac.jp",
     "com.br", "com.cn", "com.sg", "com.my", "com.hk", "com.tw",
     "co.in", "firm.in", "net.in", "org.in", "co.za", "com.mx", "com.tr",
+}
+
+
+_SHARED_HOSTING_SUFFIXES = {
     "github.io", "pages.dev", "vercel.app", "netlify.app",
     "herokuapp.com", "appspot.com", "cloudfront.net", "azurewebsites.net",
 }
 
 
 def _source_group(hostname: str) -> str:
-    """Collapse subdomains to a conservative registrable/hosting-domain group."""
+    """Collapse subdomains and shared-hosting tenants conservatively."""
     host = hostname.lower().strip(".").removeprefix("www.")
     labels = host.split(".")
     if len(labels) <= 2:
         return host
     suffix = ".".join(labels[-2:])
+    if suffix in _SHARED_HOSTING_SUFFIXES:
+        return suffix
     if suffix in _MULTI_LABEL_SUFFIXES:
         return ".".join(labels[-3:])
     return suffix
