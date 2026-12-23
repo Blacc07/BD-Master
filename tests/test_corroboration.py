@@ -23,7 +23,7 @@ def signal(**overrides):
 
 def test_external_rss_domain_and_activity_phrase_create_support_candidate():
     result = assess_discovery_signal(signal(), official_website="https://company.example.com")
-    assert result["status"] == "EXTERNAL_SUPPORT_CANDIDATE_INDEPENDENCE_UNVERIFIED"
+    assert result["status"] == "INDEPENDENT_SUPPORT_CANDIDATE"
     assert result["domain_relationship"] == "EXTERNAL_PUBLISHER_DOMAIN"
     assert result["matched_claims"][0]["claim_category"] == "DIRECT_MARKET_MAKING"
     assert result["qualification_usable"] is False
