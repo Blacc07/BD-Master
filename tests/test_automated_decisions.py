@@ -155,3 +155,42 @@ def test_definitively_invalid_identity_is_rejected():
         identity_invalid_definitive=True,
     ))
     assert result.status == "REJECTED"
+
+
+
+def test_subdomains_of_one_organisation_do_not_count_as_independent_sources():
+    payload = valid_hft(evidence=[
+        evidence("https://www.company.example/about", 0.95),
+        evidence("https://blog.company.example/news", 0.95),
+        evidence("https://research.company.example/report", 0.95),
+    ])
+    result = evaluate_candidate(payload)
+    assert result.confidence_breakdown["source_independence"] == 50.0
+    assert result.evidence_confidence == 87.25
+
+
+def test_distinct_registrable_domains_count_as_independent_sources():
+    payload = valid_hft(evidence=[
+        evidence("https://www.company.example/about", 0.95),
+        evidence("https://registry.example/company", 0.95),
+    ])
+    result = evaluate_candidate(payload)
+    assert result.confidence_breakdown["source_independence"] == 100.0
+
+
+def test_compound_public_suffix_subdomains_are_grouped_together():
+    payload = valid_hft(evidence=[
+        evidence("https://news.example.co.uk/about", 0.95),
+        evidence("https://www.example.co.uk/reports", 0.95),
+    ])
+    result = evaluate_candidate(payload)
+    assert result.confidence_breakdown["source_independence"] == 50.0
+
+
+def test_shared_hosting_platform_domains_are_not_treated_as_independent_tenants():
+    payload = valid_hft(evidence=[
+        evidence("https://alpha.github.io/profile", 0.95),
+        evidence("https://beta.github.io/profile", 0.95),
+    ])
+    result = evaluate_candidate(payload)
+    assert result.confidence_breakdown["source_independence"] == 100.0
