@@ -444,6 +444,9 @@ def run_cycle(
             "new_company_homepages_researched": sum(
                 item.get("status") == "FETCHED_UNREVIEWED" for item in new_company_research_results
             ),
+            "new_company_homepage_refreshes_skipped": sum(
+                item.get("status") == "SKIPPED_RECENTLY_RESEARCHED" for item in new_company_research_results
+            ),
             "new_company_identity_candidates": sum(
                 len(item.get("identity_candidates", [])) for item in new_company_research_results
             ),
@@ -474,6 +477,10 @@ def run_cycle(
             ),
             "new_company_homepage_research": (
                 "COMPLETED_WITH_ERRORS" if new_company_errors else
+                "COMPLETED_WITH_REFRESH_COOLDOWN_SKIPS" if any(
+                    item.get("status") == "SKIPPED_RECENTLY_RESEARCHED"
+                    for item in new_company_research_results
+                ) else
                 "COMPLETED_UNREVIEWED_OBSERVATIONS" if new_company_research_results else
                 "CANDIDATES_ONLY_OR_DRY_RUN"
             ),
