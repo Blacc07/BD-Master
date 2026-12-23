@@ -1,3 +1,5 @@
+import json
+
 from datetime import datetime, timezone
 
 from bd_master.database.repository import SQLiteRepository
@@ -95,3 +97,24 @@ def test_readiness_reports_stale_metric_gaps(tmp_path):
     assert result["readiness_status"] == "NEEDS_EVIDENCE_OR_METRICS"
     assert len(result["stale_metrics_excluded"]) == 3
     assert len(result["missing_metric_names"]) == 5
+
+
+
+def test_readiness_cli_is_read_only(tmp_path, capsys):
+    from bd_master import __main__ as cli
+
+    database = tmp_path / "readiness-cli.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Example HFT", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    _add(repo, company.company_id, "market_making_hft", "market_making_or_hft_activity")
+
+    cli.main([
+        "qualification-readiness", company.company_id,
+        "--pipeline", "market_making_hft", "--db", str(database),
+    ])
+    result = json.loads(capsys.readouterr().out)
+    assert result["readiness_status"] == "NEEDS_EVIDENCE_OR_METRICS"
+    assert result["decision_persisted"] is False
+    assert result["submission_created"] is False
+    assert repo.list_submissions() == []
