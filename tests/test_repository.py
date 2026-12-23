@@ -82,11 +82,20 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
         "source_reliability": 0.95,
         "claim": "commercial_capacity",
     }
+    source_e = {
+        "source_name": "Official company site",
+        "source_url": "https://example.com/buying",
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "The company is actively seeking market-making partners.",
+        "source_reliability": 0.95,
+        "claim": "buying_signals",
+    }
     metrics = {
-        name: {"value": 85, "source_url": source_a["source_url"],
-               "observed_at": source_a["observed_at"], "method": "Documented internal 30-day scoring rubric"}
-        for name in ("liquidity_and_trading_activity", "market_quality_need",
-                     "professional_maturity", "buying_signals", "ability_to_pay")
+        "liquidity_and_trading_activity": {"value": 85, "source_url": source_b["source_url"], "observed_at": source_b["observed_at"], "method": "Documented internal 30-day scoring rubric"},
+        "market_quality_need": {"value": 85, "source_url": source_b["source_url"], "observed_at": source_b["observed_at"], "method": "Documented internal 30-day scoring rubric"},
+        "professional_maturity": {"value": 85, "source_url": source_c["source_url"], "observed_at": source_c["observed_at"], "method": "Documented internal 30-day scoring rubric"},
+        "buying_signals": {"value": 85, "source_url": source_e["source_url"], "observed_at": source_e["observed_at"], "method": "Documented internal 30-day scoring rubric"},
+        "ability_to_pay": {"value": 85, "source_url": source_d["source_url"], "observed_at": source_d["observed_at"], "method": "Documented internal 30-day scoring rubric"},
     }
     payload = {
         "pipeline": "market_making_hft",
@@ -99,7 +108,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
             "commercial_capacity": "PASS",
         },
         "commercial_metrics": metrics,
-        "evidence": [source_a, source_b, source_c, source_d],
+        "evidence": [source_a, source_b, source_c, source_d, source_e],
     }
     decision = evaluate_candidate(payload).to_dict()
     repo.save_automated_decision(company.company_id, decision, actor="automation")
@@ -107,7 +116,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     assert len(submissions) == 1
     assert submissions[0]["company_id"] == company.company_id
     assert submissions[0]["status"] == "QUALIFIED_HIGH"
-    assert submissions[0]["decision"]["metric_provenance"]["ability_to_pay"]["source_url"] == source_a["source_url"]
+    assert submissions[0]["decision"]["metric_provenance"]["ability_to_pay"]["source_url"] == source_d["source_url"]
 
     payload["identity_status"] = "UNKNOWN"
     excluded = evaluate_candidate(payload).to_dict()
