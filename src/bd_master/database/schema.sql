@@ -293,3 +293,26 @@ CREATE TABLE IF NOT EXISTS crypto_payment_external_corroboration (
 );
 CREATE INDEX IF NOT EXISTS idx_crypto_payment_external_corroboration_company
     ON crypto_payment_external_corroboration(company_id, retrieved_at);
+
+
+-- Publicly disclosed decision-makers remain unreviewed candidates until an
+-- analyst explicitly confirms the record. They are not contacts or evidence.
+CREATE TABLE IF NOT EXISTS public_contact_candidates (
+    candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    full_name TEXT NOT NULL,
+    role TEXT NOT NULL,
+    email TEXT,
+    source_url TEXT NOT NULL,
+    source_type TEXT NOT NULL CHECK(source_type = 'SCHEMA_ORG_PERSON_JSON_LD'),
+    retrieved_at TEXT NOT NULL,
+    candidate_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status = 'UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect = 'NONE'),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, full_name, role, source_url)
+);
+CREATE INDEX IF NOT EXISTS idx_public_contact_candidates_company
+    ON public_contact_candidates(company_id, review_status, candidate_id);
