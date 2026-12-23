@@ -18,6 +18,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Maximum fetched candidates per category (1–3)")
     parser.add_argument("--min-match-score", type=int, default=1,
                         help="Minimum keyword match score (1–20)")
+    parser.add_argument("--no-persist", action="store_true",
+                        help="Print fetched pages without saving observations to the database")
     return parser
 
 
@@ -32,8 +34,21 @@ def main(argv: list[str] | None = None) -> None:
         max_per_category=args.max_per_category,
         min_match_score=args.min_match_score,
     )
+    observations = [
+        item["observation"]
+        for category_pages in result["pages"].values()
+        for item in category_pages
+        if item.get("status") == "FETCHED_UNREVIEWED" and item.get("observation")
+    ]
+    persisted = 0
+    if not args.no_persist:
+        persisted = SQLiteRepository(args.db).save_research_page_observations(
+            args.company_id, observations, actor="research_automation"
+        )
     result["company_id"] = args.company_id
     result["company_name"] = company["name"]
+    result["observations_persisted"] = persisted
+    result["persisted"] = not args.no_persist
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
