@@ -1,0 +1,64 @@
+import json
+from email.message import Message
+from unittest.mock import patch
+import pytest
+from bd_master.research.people_discovery import discover_public_people
+
+HTML=b"""<html><script type="application/ld+json">{
+"@context":"https://schema.org","@graph":[
+{"@type":"Person","name":"Ada Example","jobTitle":"Chief Technology Officer","email":"ada@example.com"},
+{"@type":"Person","name":"Sam Example"},
+{"@type":"Organization","name":"Example Co"}
+]}</script></html>"""
+class Response:
+    def __init__(self,body=HTML,url="https://example.com/team"):
+        self.body,self.url=body,url; self.headers=Message(); self.headers["Content-Type"]="text/html; charset=utf-8"
+    def __enter__(self): return self
+    def __exit__(self,*args): return False
+    def geturl(self): return self.url
+    def read(self,size=-1): return self.body[:size]
+
+def run(body=HTML,**kw):
+    args=dict(official_website="https://example.com",page_url="https://example.com/team",company_name="Example Co")
+    args.update(kw)
+    with patch("bd_master.research.people_discovery._assert_public_host"):
+        with patch("bd_master.research.people_discovery.build_opener") as opener:
+            opener.return_value.open.return_value=Response(body)
+            return discover_public_people(**args)
+
+def test_only_person_records_with_name_and_role_are_returned():
+    result=run()
+    assert result["candidate_count"]==1
+    person=result["candidates"][0]
+    assert person["full_name"]=="Ada Example"
+    assert person["role"]=="Chief Technology Officer"
+    assert person["email"]=="ada@example.com"
+    assert person["review_status"]=="UNREVIEWED"
+    assert person["contact_persisted"] is False
+
+def test_email_is_not_guessed_or_inferred():
+    body=b'<script type="application/ld+json">{"@type":"Person","name":"Ada Example","jobTitle":"CTO"}</script>'
+    assert run(body)["candidates"][0]["email"] is None
+
+def test_duplicate_people_are_deduplicated():
+    body=b'<script type="application/ld+json">[{"@type":"Person","name":"Ada","jobTitle":"CTO"},{"@type":"Person","name":"Ada","jobTitle":"CTO"}]</script>'
+    assert run(body)["candidate_count"]==1
+
+def test_malformed_jsonld_is_ignored():
+    assert run(b'<script type="application/ld+json">{bad json}</script>')["candidate_count"]==0
+
+def test_external_page_is_rejected():
+    with pytest.raises(ValueError,match="official website"):
+        run(page_url="https://external.example/team")
+
+def test_nonstandard_port_is_rejected():
+    with pytest.raises(ValueError,match="standard-port"):
+        run(page_url="https://example.com:8443/team")
+
+def test_non_html_is_rejected():
+    with patch("bd_master.research.people_discovery._assert_public_host"):
+        with patch("bd_master.research.people_discovery.build_opener") as opener:
+            response=Response(); response.headers=Message(); response.headers["Content-Type"]="application/pdf"
+            opener.return_value.open.return_value=response
+            with pytest.raises(ValueError,match="HTML"):
+                discover_public_people(official_website="https://example.com",page_url="https://example.com/team",company_name="Example Co")
