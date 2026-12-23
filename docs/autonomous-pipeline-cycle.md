@@ -22,7 +22,19 @@ Run one pipeline only:
 python -m bd_master run-cycle --pipeline crypto_payments --db bd_master.sqlite3 --persist
 ```
 
-The command returns a structured JSON report with per-pipeline discovery counts, identity-match candidate counts, activity-language convergence counts, bounded first-party homepage research counts, existing internal submissions, and source errors. A failure in one pipeline's RSS fetch is reported without suppressing the other pipeline's run.
+Preview qualification using only evidence and commercial metrics that have already been explicitly reviewed and stored:
+
+```bash
+python -m bd_master run-cycle --db bd_master.sqlite3 --evaluate-reviewed
+```
+
+Persist those reviewed-evidence decisions and any resulting internal submissions only when both flags are supplied:
+
+```bash
+python -m bd_master run-cycle --db bd_master.sqlite3 --persist --evaluate-reviewed
+```
+
+The command returns a structured JSON report with per-pipeline discovery counts, identity-match candidate counts, activity-language convergence counts, bounded first-party homepage research counts, optional reviewed-evidence qualification previews/decisions, existing internal submissions, and source errors. A failure in one pipeline's RSS fetch is reported without suppressing the other pipeline's run.
 
 ## What it currently automates
 
@@ -31,7 +43,8 @@ The command returns a structured JSON report with per-pipeline discovery counts,
 3. Compares newly discovered and previously stored unlinked signals against companies already registered in the database using exact official-domain or full multi-word company-name matching. In dry-run mode, newly discovered signals are matched in memory without being written to the database.
 4. Creates unreviewed identity-match candidates, and activity-language convergence candidates where the text contains a supported activity phrase.
 5. For unambiguous matches to already registered companies, fetches at most one official homepage per company using the existing HTTPS, public-IP, same-site redirect, 1 MB, and 12-second safeguards. It extracts HFT and/or business crypto-payment language into separate unreviewed candidate assessments.
-6. Reports the latest existing internally qualified submissions.
+6. Optionally evaluates companies using only pipeline-scoped reviewed evidence and reviewed commercial metrics already stored in the database. `--evaluate-reviewed` previews decisions without writing them; `--persist --evaluate-reviewed` stores immutable decisions and exposes eligible leads as internal submissions.
+7. Reports the latest internally qualified submissions.
 
 ## Deliberate stopping points
 
@@ -41,13 +54,13 @@ This is an integration milestone, not yet full autonomous prospect qualification
 - It fetches only the recorded official homepage for companies already in the database and matched unambiguously. It does not discover new official domains or crawl arbitrary pages. A per-cycle cap of 10 companies applies by default (configurable from 1 to 50).
 - Identity matches and first-party activity assessments remain candidate-only and cannot satisfy qualification gates. Research assessments are stored only when `--persist` is supplied.
 - It does not construct decision JSON from raw market/payment data. The qualification engine still requires complete, provenance-checked inputs from trusted adapters.
-- It does not create new qualification decisions or promote a candidate into the internal submissions list.
+- It never promotes discovery signals, identity matches, first-party activity assessments, or other unreviewed candidates into qualification evidence. The optional qualification stage reads only the reviewed evidence and reviewed metric tables. It can persist decisions only when both `--persist` and `--evaluate-reviewed` are explicitly supplied.
 - It never sends outreach, trades, or moves funds.
 
-The JSON report makes these unimplemented stages explicit (`NOT_RUN...`) rather than silently treating candidate signals as verified leads.
+The JSON report makes skipped qualification explicit and records whether qualification used reviewed inputs only, whether decisions were persisted, and any per-company evaluation errors.
 
 ## Production implications
 
 `run-cycle` defaults to dry-run. Use `--persist` only when intentionally writing to the selected database. GitHub Actions schedules remain inactive until their workflows are merged into the repository's default branch. This command does not activate or deploy scheduled workflows.
 
-The next integration milestones are new-company candidate discovery with first-party identity verification, automated selection of safe official research pages, evidence normalization into the decision-engine schema, and end-to-end acceptance tests proving that only fully verified prospects can become submissions.
+The next integration milestones are stronger automatic company identity resolution, safe multi-page first-party research, independently corroborated commercial metric extraction, and end-to-end acceptance tests proving that only fully verified prospects can become submissions.
