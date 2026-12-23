@@ -325,10 +325,13 @@ def build_parser() -> argparse.ArgumentParser:
     evidence_add.add_argument("--source-name", required=True)
     evidence_add.add_argument("--source-url", required=True)
     evidence_add.add_argument("--claim", choices=[
+        "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
         "institutional_or_professional_presence",
+        "operational_business",
         "crypto_payment_product_or_infrastructure",
         "business_customer_or_merchant_focus",
+        "commercial_capacity",
         "retail_only_signal",
         "consumer_only_signal",
         "unsupported_entity",
