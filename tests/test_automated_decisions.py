@@ -183,7 +183,7 @@ def test_distinct_registrable_domains_count_as_independent_sources():
     ])
     payload = _use_metric_source(payload, "https://www.company.example/about")
     result = evaluate_candidate(payload)
-    assert result.confidence_breakdown["source_independence"] == 50.0
+    assert result.confidence_breakdown["source_independence"] == 100.0
 
 
 def test_compound_public_suffix_subdomains_are_grouped_together():
