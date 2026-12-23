@@ -1568,6 +1568,37 @@ class SQLiteRepository:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def list_companies_requiring_first_party_research(self, pipelines=None) -> list[dict]:
+        """Return pipeline opportunities awaiting their first persisted homepage assessment."""
+        selected = [Pipeline(item).value for item in pipelines] if pipelines else [
+            item.value for item in Pipeline
+        ]
+        if not selected:
+            return []
+        placeholders = ",".join("?" for _ in selected)
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"""SELECT c.company_id,c.name,c.website,o.pipeline
+                    FROM opportunities o
+                    JOIN companies c ON c.company_id=o.company_id
+                    WHERE o.status='REVIEW_REQUIRED'
+                      AND o.pipeline IN ({placeholders})
+                      AND (
+                        (o.pipeline=? AND NOT EXISTS (
+                            SELECT 1 FROM hft_activity_assessments a
+                            WHERE a.company_id=c.company_id
+                        ))
+                        OR
+                        (o.pipeline=? AND NOT EXISTS (
+                            SELECT 1 FROM crypto_payment_assessments a
+                            WHERE a.company_id=c.company_id
+                        ))
+                      )
+                    ORDER BY c.created_at,c.company_id,o.pipeline""",
+                (*selected, Pipeline.MARKET_MAKING_HFT.value, Pipeline.CRYPTO_PAYMENTS.value),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def save_identity_match_candidate(self, match: dict, actor: str = "identity_matching_automation") -> int:
         """Persist an unreviewed identity match without linking or promoting the signal."""
         if not isinstance(actor, str) or not actor.strip():
