@@ -1,6 +1,7 @@
 """Command-line tools for discovery and human review."""
 import argparse
 import json
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -456,9 +457,8 @@ def main(argv: list[str] | None = None) -> None:
                 args.db, pipeline=args.pipeline, persist=args.persist, actor=args.actor,
             )
         else:
-            import sqlite3
             connection = sqlite3.connect(args.db)
-            connection.row_factory = __import__("sqlite3").Row
+            connection.row_factory = sqlite3.Row
             try:
                 rows = connection.execute("""
                     SELECT candidate_id,signal_id,pipeline,source_url,candidate_domain,
