@@ -71,8 +71,9 @@ def test_research_cli_lists_persisted_page_observations(monkeypatch, capsys):
                               research_command="pages", purpose="reserve_transparency")
     cli._run_research(args)
     result = json.loads(capsys.readouterr().out)
-    assert result[0]["purpose"] == "reserve_transparency"
-    assert result[0]["review_status"] == "UNREVIEWED"
+    assert result["company_id"] == "company-123"
+    assert result["observations"][0]["purpose"] == "reserve_transparency"
+    assert result["observations"][0]["review_status"] == "UNREVIEWED"
 
 
 def test_parser_exposes_research_page_listing():
