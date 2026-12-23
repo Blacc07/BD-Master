@@ -16,3 +16,20 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install -e ".[dev]"
       - run: pytest
+      - name: Verify GPG AES-256 state encryption round-trip
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'BD Master encrypted-state smoke test\n' > "$RUNNER_TEMP/state-test.txt"
+          printf 'temporary-ci-only-passphrase' > "$RUNNER_TEMP/state-test.key"
+          chmod 600 "$RUNNER_TEMP/state-test.key"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$RUNNER_TEMP/state-test.key" \
+            --symmetric --cipher-algo AES256 \
+            --output "$RUNNER_TEMP/state-test.txt.gpg" \
+            "$RUNNER_TEMP/state-test.txt"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$RUNNER_TEMP/state-test.key" \
+            --decrypt --output "$RUNNER_TEMP/state-test-restored.txt" \
+            "$RUNNER_TEMP/state-test.txt.gpg"
+          cmp "$RUNNER_TEMP/state-test.txt" "$RUNNER_TEMP/state-test-restored.txt"
