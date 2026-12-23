@@ -470,7 +470,7 @@ def test_reviewed_qualification_dry_run_previews_without_persisting(monkeypatch,
     )
 
     result = orchestration.run_cycle(
-        repo, config_path=tmp_path / "feeds.toml", evaluate_reviewed=True,
+        repo, config_path=tmp_path / "feeds.toml", pipeline=Pipeline.MARKET_MAKING_HFT.value, evaluate_reviewed=True,
     )
 
     assert result["stages"]["qualification"] == "COMPLETED_REVIEWED_EVIDENCE_ONLY"
@@ -525,8 +525,8 @@ def test_reviewed_qualification_persists_only_reviewed_decisions_when_opted_in(m
     )
 
     result = orchestration.run_cycle(
-        repo, config_path=tmp_path / "feeds.toml", persist=True,
-        evaluate_reviewed=True, actor="scheduled-qualification",
+        repo, config_path=tmp_path / "feeds.toml", pipeline=Pipeline.MARKET_MAKING_HFT.value,
+        persist=True, evaluate_reviewed=True, actor="scheduled-qualification",
     )
 
     assert result["stages"]["qualification"] == "COMPLETED_REVIEWED_EVIDENCE_ONLY"
