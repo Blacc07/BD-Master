@@ -804,6 +804,8 @@ class SQLiteRepository:
         for row in rows:
             item = dict(row)
             item["decision"] = json.loads(item.pop("decision_json"))
+            item["contacts"] = self.list_contacts(item["company_id"])
+            item["decision_maker_count"] = len(item["contacts"])
             result.append(item)
         return result
 
