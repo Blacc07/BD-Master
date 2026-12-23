@@ -43,15 +43,18 @@ The command returns a structured JSON report with per-pipeline discovery counts,
 3. Compares newly discovered and previously stored unlinked signals against companies already registered in the database using exact official-domain or full multi-word company-name matching. In dry-run mode, newly discovered signals are matched in memory without being written to the database.
 4. Creates unreviewed identity-match candidates, and activity-language convergence candidates where the text contains a supported activity phrase.
 5. For unambiguous matches to already registered companies, fetches at most one official homepage per company using the existing HTTPS, public-IP, same-site redirect, 1 MB, and 12-second safeguards. It extracts HFT and/or business crypto-payment language into separate unreviewed candidate assessments.
-6. Optionally evaluates companies using only pipeline-scoped reviewed evidence and reviewed commercial metrics already stored in the database. `--evaluate-reviewed` previews decisions without writing them; `--persist --evaluate-reviewed` stores immutable decisions and exposes eligible leads as internal submissions.
-7. Reports the latest internally qualified submissions.
+6. Discovers explicit unregistered domains mentioned in stored article text and safely fetches a bounded number of candidate homepages. These are research observations, not registered companies.
+7. Extracts same-domain Schema.org Organization JSON-LD as identity candidates. Candidates remain unreviewed and non-qualifying. An explicit analyst approval command can create a company shell, initialize its pipeline opportunity as `REVIEW_REQUIRED`, and link the original discovery signal atomically. Rejection creates no company.
+8. Skips successful homepage observations younger than seven days to avoid repeatedly fetching the same candidate domain; the standalone research command supports a bounded refresh interval and `--force-refresh` override.
+9. Optionally evaluates companies using only pipeline-scoped reviewed evidence and reviewed commercial metrics already stored in the database. `--evaluate-reviewed` previews decisions without writing them; `--persist --evaluate-reviewed` stores immutable decisions and exposes eligible leads as internal submissions.
+10. Reports the latest internally qualified submissions.
 
 ## Deliberate stopping points
 
 This is an integration milestone, not yet full autonomous prospect qualification.
 
-- It does not discover or create new company records from article links.
-- It fetches only the recorded official homepage for companies already in the database and matched unambiguously. It does not discover new official domains or crawl arbitrary pages. A per-cycle cap of 10 companies applies by default (configurable from 1 to 50).
+- It does not automatically create or approve company records from article links. New-domain mentions and JSON-LD identity are candidates only; company creation requires an explicit analyst approval.
+- It does not recursively crawl arbitrary websites. For registered companies, it fetches the recorded official homepage after an unambiguous match. For new-domain candidates, it fetches only the candidate homepage under the same HTTPS, public-IP, same-site redirect, 1 MB and 12-second safeguards. Per-cycle caps apply (10 companies by default, configurable from 1 to 50).
 - Identity matches and first-party activity assessments remain candidate-only and cannot satisfy qualification gates. Research assessments are stored only when `--persist` is supplied.
 - It does not construct decision JSON from raw market/payment data. The qualification engine still requires complete, provenance-checked inputs from trusted adapters.
 - It never promotes discovery signals, identity matches, first-party activity assessments, or other unreviewed candidates into qualification evidence. The optional qualification stage reads only the reviewed evidence and reviewed metric tables. It can persist decisions only when both `--persist` and `--evaluate-reviewed` are explicitly supplied.
@@ -63,4 +66,4 @@ The JSON report makes skipped qualification explicit and records whether qualifi
 
 `run-cycle` defaults to dry-run. Use `--persist` only when intentionally writing to the selected database. GitHub Actions schedules remain inactive until their workflows are merged into the repository's default branch. This command does not activate or deploy scheduled workflows.
 
-The next integration milestones are stronger automatic company identity resolution, safe multi-page first-party research, independently corroborated commercial metric extraction, and end-to-end acceptance tests proving that only fully verified prospects can become submissions.
+The next integration milestones are a safe multi-page first-party research queue, independently corroborated commercial metric extraction, durable state restore testing, live source smoke tests, and real-prospect end-to-end acceptance tests proving that only fully verified prospects can become submissions.
