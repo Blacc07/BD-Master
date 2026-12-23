@@ -143,8 +143,8 @@ def test_first_party_research_queue_returns_only_review_required_unresearched_pi
     repo.save_company(company, actor="test")
     with sqlite3.connect(repo.database_path) as connection:
         connection.execute(
-            "UPDATE opportunities SET status='REVIEW_REQUIRED' WHERE company_id=?",
-            (company.company_id,),
+            "INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json) VALUES(?,?,?,?,?)",
+            (company.company_id, Pipeline.MARKET_MAKING_HFT.value, "REVIEW_REQUIRED", 0, "[]"),
         )
         connection.commit()
         rows = repo.list_companies_requiring_first_party_research(
@@ -180,8 +180,8 @@ def test_first_party_research_queue_keeps_pipeline_opportunities_independent(tmp
             (company.company_id, Pipeline.CRYPTO_PAYMENTS.value, "REVIEW_REQUIRED", 0, "[]"),
         )
         connection.execute(
-            "UPDATE opportunities SET status='REVIEW_REQUIRED' WHERE company_id=? AND pipeline=?",
-            (company.company_id, Pipeline.MARKET_MAKING_HFT.value),
+            "INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json) VALUES(?,?,?,?,?)",
+            (company.company_id, Pipeline.MARKET_MAKING_HFT.value, "REVIEW_REQUIRED", 0, "[]"),
         )
         connection.commit()
 
