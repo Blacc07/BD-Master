@@ -82,26 +82,6 @@ def scan_database(database_path: str | Path, *, pipeline: str | None = None,
     connection = sqlite3.connect(str(database_path))
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS new_company_candidates (
-            candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            signal_id TEXT NOT NULL REFERENCES discovery_signals(signal_id),
-            pipeline TEXT NOT NULL,
-            source_url TEXT NOT NULL,
-            candidate_domain TEXT NOT NULL,
-            matched_text TEXT NOT NULL,
-            match_method TEXT NOT NULL CHECK(match_method='EXPLICIT_DOMAIN_TEXT_MENTION'),
-            status TEXT NOT NULL CHECK(status='DOMAIN_MENTION_CANDIDATE'),
-            review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
-            qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable=0),
-            created_at TEXT NOT NULL,
-            UNIQUE(signal_id, candidate_domain)
-        )
-    """)
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_new_company_candidates_domain
-        ON new_company_candidates(candidate_domain, pipeline, candidate_id)
-    """)
     companies = connection.execute("SELECT website FROM companies").fetchall()
     registered = set()
     for row in companies:
@@ -135,6 +115,26 @@ def scan_database(database_path: str | Path, *, pipeline: str | None = None,
 
     inserted = 0
     if persist:
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS new_company_candidates (
+            candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            signal_id TEXT NOT NULL REFERENCES discovery_signals(signal_id),
+            pipeline TEXT NOT NULL,
+            source_url TEXT NOT NULL,
+            candidate_domain TEXT NOT NULL,
+            matched_text TEXT NOT NULL,
+            match_method TEXT NOT NULL CHECK(match_method='EXPLICIT_DOMAIN_TEXT_MENTION'),
+            status TEXT NOT NULL CHECK(status='DOMAIN_MENTION_CANDIDATE'),
+            review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
+            qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable=0),
+            created_at TEXT NOT NULL,
+            UNIQUE(signal_id, candidate_domain)
+        )
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_new_company_candidates_domain
+        ON new_company_candidates(candidate_domain, pipeline, candidate_id)
+    """)
         now = datetime.now(timezone.utc).isoformat()
         with connection:
             for item in candidates:
