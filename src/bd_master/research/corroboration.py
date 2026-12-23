@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
+from bd_master.research.source_independence import assess_source_independence
+
 
 _PATTERNS = {
     "market_making_hft": {
@@ -35,7 +37,14 @@ _PATTERNS = {
 }
 
 
-def assess_discovery_signal(signal: dict, *, official_website: str) -> dict:
+def assess_discovery_signal(
+    signal: dict,
+    *,
+    official_website: str,
+    prior_source_urls: list[str] | None = None,
+    known_affiliated_domains: list[str] | None = None,
+    prior_content_fingerprints: list[str] | None = None,
+) -> dict:
     """Classify an already-discovered RSS item against one company pipeline."""
     if not isinstance(signal, dict):
         raise ValueError("Discovery signal must be an object")
@@ -65,10 +74,21 @@ def assess_discovery_signal(signal: dict, *, official_website: str) -> dict:
         found = sorted({m.group(0) for pattern in patterns for m in re.finditer(pattern, haystack, re.IGNORECASE)})
         if found:
             matches.append({"claim_category": category, "matched_phrases": found})
-    if independence != "EXTERNAL_PUBLISHER_DOMAIN":
+    provenance = assess_source_independence(
+        article_url,
+        official_website,
+        prior_source_urls=prior_source_urls,
+        known_affiliated_domains=known_affiliated_domains,
+        source_text=haystack,
+        prior_content_fingerprints=prior_content_fingerprints,
+    )
+    if provenance["relationship_status"] in {
+        "SAME_COMPANY_DOMAIN", "KNOWN_AFFILIATED_DOMAIN",
+        "SAME_PUBLISHER_DOMAIN", "DUPLICATE_CONTENT_ACROSS_DOMAINS",
+    }:
         status = "NON_INDEPENDENT_SOURCE"
     elif matches:
-        status = "INDEPENDENT_SUPPORT_CANDIDATE"
+        status = "EXTERNAL_SUPPORT_CANDIDATE_INDEPENDENCE_UNVERIFIED"
     else:
         status = "NO_EXPLICIT_ACTIVITY_MATCH"
 
@@ -82,6 +102,7 @@ def assess_discovery_signal(signal: dict, *, official_website: str) -> dict:
         "source_domain": source_domain,
         "official_company_domain": official_domain,
         "domain_relationship": independence,
+        "source_provenance": provenance,
         "title": title,
         "summary": summary,
         "published_at": signal.get("published_at"),
@@ -92,6 +113,7 @@ def assess_discovery_signal(signal: dict, *, official_website: str) -> dict:
         "qualification_usable": False,
         "warnings": [
             "A different domain does not establish different ownership or editorial independence.",
+            "Publisher relationship and exact-content checks are warnings only; no source is certified independent.",
             "RSS title/summary matches are candidate corroboration, not verification of the company's activity.",
             "The article may discuss a market or competitor rather than this company; entity attribution needs separate evidence.",
             "No qualification hard gates, scores, or submissions are changed.",
