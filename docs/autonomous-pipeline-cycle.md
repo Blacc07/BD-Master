@@ -13,7 +13,7 @@ python -m bd_master run-cycle --db bd_master.sqlite3
 Persist discovery signals and unreviewed candidate records explicitly:
 
 ```bash
-python -m bd_master run-cycle --db bd_master.sqlite3 --persist --actor pipeline_automation
+python -m bd_master run-cycle --db bd_master.sqlite3 --persist --actor pipeline_automation --max-research-companies 10
 ```
 
 Run one pipeline only:
@@ -22,7 +22,7 @@ Run one pipeline only:
 python -m bd_master run-cycle --pipeline crypto_payments --db bd_master.sqlite3 --persist
 ```
 
-The command returns a structured JSON report with per-pipeline discovery counts, identity-match candidate counts, activity-language convergence counts, existing internal submissions, and source errors. A failure in one pipeline's RSS fetch is reported without suppressing the other pipeline's run.
+The command returns a structured JSON report with per-pipeline discovery counts, identity-match candidate counts, activity-language convergence counts, bounded first-party homepage research counts, existing internal submissions, and source errors. A failure in one pipeline's RSS fetch is reported without suppressing the other pipeline's run.
 
 ## What it currently automates
 
@@ -30,15 +30,16 @@ The command returns a structured JSON report with per-pipeline discovery counts,
 2. Discovers and optionally persists source-attributed signals.
 3. Compares unlinked signals against companies already registered in the database using exact official-domain or full multi-word company-name matching.
 4. Creates unreviewed identity-match candidates, and activity-language convergence candidates where the text contains a supported activity phrase.
-5. Reports the latest existing internally qualified submissions.
+5. For unambiguous matches to already registered companies, fetches at most one official homepage per company using the existing HTTPS, public-IP, same-site redirect, 1 MB, and 12-second safeguards. It extracts HFT and/or business crypto-payment language into separate unreviewed candidate assessments.
+6. Reports the latest existing internally qualified submissions.
 
 ## Deliberate stopping points
 
 This is an integration milestone, not yet full autonomous prospect qualification.
 
 - It does not discover or create new company records from article links.
-- It does not automatically fetch arbitrary first-party pages. The current safe fetcher requires an explicitly supplied URL on a company's recorded official domain.
-- Identity and activity matches remain candidate-only and cannot satisfy qualification gates.
+- It fetches only the recorded official homepage for companies already in the database and matched unambiguously. It does not discover new official domains or crawl arbitrary pages. A per-cycle cap of 10 companies applies by default (configurable from 1 to 50).
+- Identity matches and first-party activity assessments remain candidate-only and cannot satisfy qualification gates. Research assessments are stored only when `--persist` is supplied.
 - It does not construct decision JSON from raw market/payment data. The qualification engine still requires complete, provenance-checked inputs from trusted adapters.
 - It does not create new qualification decisions or promote a candidate into the internal submissions list.
 - It never sends outreach, trades, or moves funds.
