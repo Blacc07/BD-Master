@@ -271,3 +271,10 @@ python -m bd_master research COMPANY_ID fetch \\
 ```
 
 The result is marked `UNREVIEWED` and has no qualification effect. A reviewer must assess the exact page text, then add a concise verbatim excerpt with the appropriate pipeline claim using the `evidence add` command. For public decision-makers, inspect official team/leadership pages and add only names and roles actually shown there with the `contact add` command. Never infer email addresses or treat a person's presence as buying intent.
+
+
+## Wallet-to-transfer activity research (candidate only)
+
+`src/bd_master/sources/payment_activity_research.py` joins an exact wallet address disclosed on a supplied official company domain to bounded ERC-20 transfer observations for the same EVM chain and exact token contract. It validates provenance and block bounds, deduplicates logs, and reports transfer counts relative to the disclosed address, distinct counterparty addresses, and raw integer amounts.
+
+The output is always `ATTRIBUTED_WALLET_TRANSFER_ACTIVITY_CANDIDATE` and `qualification_usable: false`. It does not prove wallet ownership, payment intent, customer identity, merchant adoption, revenue, payment volume, or stablecoin status. Inbound/outbound means direction relative to the disclosed address only. The current adapter has no block timestamps, so daily activity buckets are not inferred. An empty bounded query is not evidence that no payments occurred. A separate payment-use disclosure is not automatically linked to the wallet or transactions. See `docs/payment-activity-research.md`.
