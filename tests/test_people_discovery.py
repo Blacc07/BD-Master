@@ -62,3 +62,37 @@ def test_non_html_is_rejected():
             opener.return_value.open.return_value=response
             with pytest.raises(ValueError,match="HTML"):
                 discover_public_people(official_website="https://example.com",page_url="https://example.com/team",company_name="Example Co")
+
+
+
+def test_extract_public_people_from_existing_page_observation_without_refetch():
+    from bd_master.research.people_discovery import extract_public_people_candidates
+
+    result = extract_public_people_candidates(
+        official_website="https://example.com",
+        company_name="Example Co",
+        page={
+            "source_url": "https://example.com/team",
+            "retrieved_at": "2026-12-23T10:00:00+00:00",
+            "structured_data": [HTML.split(b">", 1)[1].split(b"</script>", 1)[0].decode()],
+        },
+    )
+    assert result["candidate_count"] == 1
+    assert result["candidates"][0]["full_name"] == "Ada Example"
+    assert result["persisted"] is False
+    assert result["qualification_effect"] == "NONE"
+
+
+def test_extract_public_people_rejects_page_outside_official_domain():
+    from bd_master.research.people_discovery import extract_public_people_candidates
+
+    with pytest.raises(ValueError, match="recorded official website"):
+        extract_public_people_candidates(
+            official_website="https://example.com",
+            company_name="Example Co",
+            page={
+                "source_url": "https://attacker.example/team",
+                "retrieved_at": "2026-12-23T10:00:00+00:00",
+                "structured_data": [],
+            },
+        )
