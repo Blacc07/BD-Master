@@ -426,6 +426,8 @@ def _run_evaluate_ready(args) -> None:
         "outreach_sent": False,
         "trading_or_payments_performed": False,
     }, indent=2, ensure_ascii=False))
+    if errors and args.fail_on_error:
+        raise SystemExit(2)
 
 
 def _run_portfolio_readiness(args) -> None:
@@ -605,6 +607,10 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     evaluate.add_argument("--db", default="bd_master.sqlite3")
     evaluate.add_argument("--actor", default="scheduled_qualification")
+    evaluate.add_argument(
+        "--fail-on-error", action="store_true",
+        help="Exit non-zero if any company/pipeline evaluation fails",
+    )
 
     portfolio = subparsers.add_parser(
         "portfolio-readiness",
