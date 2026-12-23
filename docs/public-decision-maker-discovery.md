@@ -29,3 +29,6 @@ python -m bd_master contact review-candidate COMPANY_ID CANDIDATE_ID \
 Only records containing both a public name and `jobTitle` are returned. An email is retained only if it appears explicitly in that same JSON-LD record. The module does not infer seniority, decision authority, employment status, or email formats, and it does not crawl linked profiles or social networks.
 
 With `--persist`, records are stored in `public_contact_candidates` with immutable `UNREVIEWED` and `qualification_effect=NONE` safeguards and an audit event. They are not inserted into the operational contacts table, are not qualification evidence, and are not outreach targets. Candidate persistence is idempotent. The explicit `contact review-candidate` command records one append-only analyst decision; only `APPROVE_AS_CONTACT` creates an operational contact, while `REJECT` leaves it out. Review decisions do not change qualification. No automated messaging is performed.
+
+
+Approved public contacts are included in the qualified internal submission records with a `decision_maker_count`. Companies can still qualify without a contact; the contact count is informational and never bypasses or weakens qualification gates.
