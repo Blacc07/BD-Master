@@ -23,6 +23,19 @@ def rpc_transport(logs=None, chain="0x1"):
             result = chain
         elif payload["method"] == "eth_getLogs":
             result = logs or []
+        elif payload["method"] == "eth_getBlockByNumber":
+            result = {"hash": BLOCK, "timestamp": "0x694a0000"}
+        elif payload["method"] == "eth_call":
+            selector = payload["params"][0]["data"]
+            if selector == "0x313ce567":
+                result = "0x" + (6).to_bytes(32, "big").hex()
+            elif selector == "0x95d89b41":
+                result = "0x" + (32).to_bytes(32, "big").hex() + (3).to_bytes(32, "big").hex() + b"USD".ljust(32, b"\\x00").hex()
+            elif selector == "0x06fdde03":
+                raw = b"Example USD"
+                result = "0x" + (32).to_bytes(32, "big").hex() + len(raw).to_bytes(32, "big").hex() + raw.ljust(32, b"\\x00").hex()
+            else:
+                raise AssertionError(selector)
         else:
             raise AssertionError(payload["method"])
         return {"jsonrpc": "2.0", "id": payload["id"], "result": result}
