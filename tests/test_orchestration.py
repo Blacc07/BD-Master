@@ -273,3 +273,104 @@ def test_cycle_persists_new_domain_candidate_and_unreviewed_homepage(monkeypatch
             "SELECT review_status,qualification_usable FROM new_company_domain_observations"
         ).fetchall()
     assert rows == [("UNREVIEWED", 0)]
+
+
+class PaymentOnlyAdapter:
+    def __init__(self, feeds):
+        pass
+
+    def discover(self, pipeline):
+        if pipeline != Pipeline.CRYPTO_PAYMENTS:
+            return []
+        return [{
+            "signal_id": "payment-signal-1",
+            "pipeline": "crypto_payments",
+            "article_url": "https://news.example.org/payment-story",
+            "title": "Example Pay Services expands merchant settlement",
+            "summary": "Example Pay Services offers crypto payment infrastructure.",
+            "published_at": None,
+            "observed_at": "2026-12-23T10:00:00+00:00",
+        }]
+
+
+class PaymentOnlyRepository(FakeRepository):
+    def __init__(self):
+        super().__init__()
+        self.saved_metric_claims = []
+
+    def list_unlinked_discovery_signals(self):
+        return [{
+            "signal_id": "payment-signal-1",
+            "pipeline": "crypto_payments",
+            "article_url": "https://news.example.org/payment-story",
+            "title": "Example Pay Services expands merchant settlement",
+            "summary": "Example Pay Services offers crypto payment infrastructure.",
+            "published_at": None,
+            "observed_at": "2026-12-23T10:00:00+00:00",
+        }]
+
+    def list_identity_match_companies(self):
+        return [{
+            "company_id": "payment-co-1",
+            "name": "Example Pay Services",
+            "website": "https://examplepayservices.com",
+        }]
+
+    def get_company(self, company_id):
+        return {
+            "company_id": company_id,
+            "name": "Example Pay Services",
+            "website": "https://examplepayservices.com",
+        }
+
+    def save_crypto_payment_metric_claims(self, company_id, result, actor):
+        self.saved_metric_claims.extend(result["claims"])
+        return list(range(1, len(result["claims"]) + 1))
+
+
+def _fake_payment_homepage(official_website, page_url, purpose):
+    return {
+        "purpose": purpose,
+        "source_url": official_website,
+        "page_title": "Merchant payment platform",
+        "text": (
+            "Our crypto payment gateway processed USD 2.5 million in merchant "
+            "payments for 1,200 merchants."
+        ),
+        "retrieved_at": "2026-12-23T10:00:00+00:00",
+    }
+
+
+def test_payment_cycle_extracts_numeric_claims_without_persisting_in_dry_run(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_payment_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", PaymentOnlyAdapter)
+    repo = PaymentOnlyRepository()
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", pipeline="crypto_payments",
+    )
+
+    assert result["totals"]["crypto_payment_assessments"] == 1
+    assert result["totals"]["crypto_payment_metric_claims"] == 2
+    assert result["totals"]["crypto_payment_metric_claims_persisted"] == 0
+    assert repo.saved_metric_claims == []
+    assert result["stages"]["qualification"].startswith("NOT_RUN")
+
+
+def test_payment_cycle_persists_metric_claim_candidates_only_in_persist_mode(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_payment_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", PaymentOnlyAdapter)
+    repo = PaymentOnlyRepository()
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml",
+        pipeline="crypto_payments", persist=True, actor="test-runner",
+    )
+
+    assert result["totals"]["crypto_payment_metric_claims"] == 2
+    assert result["totals"]["crypto_payment_metric_claims_persisted"] == 2
+    assert len(repo.saved_metric_claims) == 2
+    assert all(item["qualification_usable"] is False for item in repo.saved_metric_claims)
+    assert result["stages"]["qualification"].startswith("NOT_RUN")

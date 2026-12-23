@@ -16,6 +16,7 @@ from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_pa
 from bd_master.qualification.readiness import qualification_readiness
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
+from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.research.corroboration import assess_discovery_signal
 from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.identity_activity import assess_identity_activity_candidate
@@ -183,6 +184,33 @@ def _run_research(args) -> None:
                   "assessment": assessment, "persisted": True}
     elif args.research_command == "payment-assessments":
         result = {"assessments": repo.list_crypto_payment_assessments(args.company_id)}
+    elif args.research_command == "payment-metric-claims-fetch":
+        page = inspect_first_party_page(company["website"], args.url, args.purpose)
+        observation = {
+            "purpose": page["purpose"], "source_url": page["source_url"],
+            "page_title": page["page_title"], "extracted_text": page["text"],
+            "retrieved_at": page["retrieved_at"], "status": "UNREVIEWED",
+            "qualification_effect": "NONE",
+        }
+        claims = extract_crypto_payment_metric_claims(
+            observation, official_website=company["website"],
+            max_claims=args.max_claims,
+        )
+        claim_ids = repo.save_crypto_payment_metric_claims(
+            args.company_id, claims, actor=args.actor,
+        )
+        result = {
+            "page_observation": page,
+            "claim_ids": claim_ids,
+            "claims": claims,
+            "persisted": True,
+            "qualification_usable": False,
+        }
+    elif args.research_command == "payment-metric-claims":
+        result = {
+            "claims": repo.list_crypto_payment_metric_claims(args.company_id),
+            "qualification_usable": False,
+        }
     elif args.research_command == "corroborate-signals":
         candidates = []
         for signal in repo.list_company_discovery_signals(args.company_id):
@@ -476,6 +504,18 @@ def build_parser() -> argparse.ArgumentParser:
     payments_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership"], required=True)
     payments_fetch.add_argument("--max-findings", type=int, default=20, help="Maximum keyword findings (1–100)")
     payments_fetch.add_argument("--actor", default="research_automation")
+    payment_claims_fetch = research_commands.add_parser(
+        "payment-metric-claims-fetch",
+        help="Fetch one official payment/product page and extract explicit numeric claims as unreviewed candidates",
+    )
+    payment_claims_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
+    payment_claims_fetch.add_argument("--purpose", choices=["company", "product", "institutional"], required=True)
+    payment_claims_fetch.add_argument("--max-claims", type=int, default=30, help="Maximum explicit numeric claims (1–100)")
+    payment_claims_fetch.add_argument("--actor", default="research_automation")
+    research_commands.add_parser(
+        "payment-metric-claims",
+        help="List stored unreviewed, non-qualifying payment metric claims",
+    )
     corroborate = research_commands.add_parser("corroborate-signals", help="Match linked RSS discovery signals to activity claims")
     corroborate.add_argument("--actor", default="research_automation")
     research_commands.add_parser("corroboration", help="List stored independent corroboration candidates")

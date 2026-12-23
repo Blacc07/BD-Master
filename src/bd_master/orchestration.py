@@ -20,6 +20,7 @@ from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.first_party import inspect_first_party_page
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
+from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.new_company_discovery import (
     scan_database as scan_new_company_domains,
     extract_domain_candidates,
@@ -171,6 +172,8 @@ def run_cycle(
     researched_companies = 0
     hft_assessments = 0
     payment_assessments = 0
+    payment_metric_claims = 0
+    payment_metric_claims_persisted = 0
     for company_id, target_pipelines in list(research_targets.items())[:max_research_companies]:
         company = company_by_id.get(company_id)
         if not company:
@@ -207,6 +210,15 @@ def run_cycle(
                         company_id, assessment, actor=actor,
                     )
                 payment_assessments += 1
+                metric_claim_result = extract_crypto_payment_metric_claims(
+                    observation, official_website=company["website"],
+                )
+                payment_metric_claims += metric_claim_result["claim_count"]
+                if persist and metric_claim_result["claims"]:
+                    saved_ids = repository.save_crypto_payment_metric_claims(
+                        company_id, metric_claim_result, actor=actor,
+                    )
+                    payment_metric_claims_persisted += len(saved_ids)
         except Exception as exc:
             research_errors.append(
                 f"first_party_research {company_id}: {type(exc).__name__}: {exc}"
@@ -298,6 +310,8 @@ def run_cycle(
             "companies_researched": researched_companies,
             "hft_assessments": hft_assessments,
             "crypto_payment_assessments": payment_assessments,
+            "crypto_payment_metric_claims": payment_metric_claims,
+            "crypto_payment_metric_claims_persisted": payment_metric_claims_persisted,
             "new_company_domain_candidates": new_company_scan.get("candidate_count", 0),
             "new_company_domain_candidates_persisted": new_company_scan.get("newly_persisted", 0),
             "new_company_homepages_researched": sum(
