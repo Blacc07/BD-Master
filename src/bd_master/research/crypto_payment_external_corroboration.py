@@ -72,7 +72,7 @@ def assess_external_payment_claims(
         observation, official_website=source_url,
     )
     prior = first_party_claim_records or []
-    normalized_text = re.sub(r"\\s+", " ", text).strip().casefold()
+    normalized_text = re.sub(r"\s+", " ", text).strip().casefold()
     content_fingerprint = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
     duplicate_records = []
     for record in prior_external_candidates or []:
