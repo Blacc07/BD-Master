@@ -316,3 +316,14 @@ CREATE TABLE IF NOT EXISTS public_contact_candidates (
 );
 CREATE INDEX IF NOT EXISTS idx_public_contact_candidates_company
     ON public_contact_candidates(company_id, review_status, candidate_id);
+
+
+-- Analyst decisions are append-only and separate from immutable discovery candidates.
+CREATE TABLE IF NOT EXISTS public_contact_candidate_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    candidate_id INTEGER NOT NULL UNIQUE REFERENCES public_contact_candidates(candidate_id),
+    decision TEXT NOT NULL CHECK(decision IN ('APPROVE_AS_CONTACT','REJECT')),
+    reviewed_by TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT ''
+);
