@@ -79,7 +79,7 @@ def _fake_homepage(official_website, page_url, purpose):
     return {
         "purpose": purpose,
         "source_url": official_website,
-        "page_title": "Company",
+        "page_title": "Example Market Makers",
         "text": "Example Market Makers provides market making and liquidity provision services.",
         "retrieved_at": "2026-12-23T10:00:00+00:00",
     }
@@ -103,6 +103,9 @@ def test_cycle_defaults_to_dry_run_and_does_not_persist(monkeypatch, tmp_path):
     assert repo.saved_hft == []
     assert result["totals"]["companies_researched"] == 1
     assert result["totals"]["hft_assessments"] == 1
+    assert result["totals"]["first_party_source_verifications"] == 1
+    assert result["totals"]["first_party_claims_attributed"] >= 2
+    assert result["first_party_verifications"][0]["qualification_usable"] is False
     assert result["safety"]["new_company_records_created"] == 0
     assert result["stages"]["qualification"].startswith("NOT_RUN")
 
@@ -125,6 +128,8 @@ def test_persist_mode_saves_candidates_but_never_qualifies(monkeypatch, tmp_path
     assert repo.saved_activity[0][0] == 41
     assert repo.saved_activity[0][1]["qualification_usable"] is False
     assert len(repo.saved_hft) == 1
+    assert result["totals"]["first_party_source_verifications"] == 1
+    assert result["first_party_verifications"][0]["status"] == "SOURCE_AND_IDENTITY_VERIFIED"
     assert repo.saved_hft[0][1]["qualification_usable"] is False
     assert result["totals"]["companies_researched"] == 1
     assert result["safety"]["signals_linked_or_promoted"] == 0
