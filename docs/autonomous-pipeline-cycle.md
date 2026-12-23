@@ -63,6 +63,10 @@ This is an integration milestone, not yet full autonomous prospect qualification
 
 The JSON report makes skipped qualification explicit and records whether qualification used reviewed inputs only, whether decisions were persisted, and any per-company evaluation errors.
 
+## End-to-end acceptance coverage
+
+The test suite runs the reviewed-evidence qualification stage against a real temporary SQLite database for both pipelines in the same cycle. It verifies that HFT evidence cannot satisfy crypto-payment checks (and vice versa), incomplete reviewed evidence produces non-submission decisions, both decision snapshots are persisted only in explicit persist mode, and the internal submission list remains empty. This is a deterministic safety regression test; it is not a substitute for a live-prospect shadow-mode trial.
+
 ## Production implications
 
 `run-cycle` defaults to dry-run. Use `--persist` only when intentionally writing to the selected database. GitHub Actions schedules remain inactive until their workflows are merged into the repository's default branch. This command does not activate or deploy scheduled workflows.
