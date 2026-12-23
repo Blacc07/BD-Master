@@ -1,0 +1,343 @@
+"""Bounded first-party page inspection; never crawls or qualifies automatically."""
+from __future__ import annotations
+
+import ipaddress
+import socket
+from html.parser import HTMLParser
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse, urljoin, urldefrag
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+from datetime import datetime, timezone
+
+
+MAX_PAGE_BYTES = 1_000_000
+TIMEOUT_SECONDS = 12
+USER_AGENT = "BD-Master-Research/0.1 (+https://github.com/Blacc07/BD-Master)"
+
+
+def _host(url: str) -> str:
+    parts = urlparse(url)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+        raise ValueError("Research URLs must be absolute HTTPS URLs without embedded credentials")
+    return parts.hostname.lower().rstrip(".")
+
+
+def _same_site(host: str, official_host: str) -> bool:
+    host = host.removeprefix("www.")
+    official_host = official_host.removeprefix("www.")
+    return host == official_host or host.endswith("." + official_host)
+
+
+def _assert_public_host(host: str) -> None:
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
+        raise ValueError("Local and private network hosts are not permitted")
+    try:
+        addresses = {item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
+    except socket.gaierror as exc:
+        raise ValueError(f"Could not resolve research host: {host}") from exc
+    if not addresses:
+        raise ValueError(f"Research host did not resolve: {host}")
+    for address in addresses:
+        ip = ipaddress.ip_address(address)
+        if not ip.is_global:
+            raise ValueError("Research host resolves to a non-public IP address")
+
+
+class _SameSiteRedirect(HTTPRedirectHandler):
+    def __init__(self, official_host: str):
+        self.official_host = official_host
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirect_host = _host(newurl)
+        if urlparse(newurl).port not in (None, 443):
+            raise ValueError("Nonstandard HTTPS ports are blocked during first-party research")
+        if not _same_site(redirect_host, self.official_host):
+            raise ValueError("Cross-domain redirects are blocked during first-party research")
+        _assert_public_host(redirect_host)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class _TextExtractor(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.title_parts: list[str] = []
+        self.text_parts: list[str] = []
+        self._in_title = False
+        self._skip_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "title":
+            self._in_title = True
+        if tag.lower() in {"script", "style", "noscript", "svg"}:
+            self._skip_depth += 1
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "title":
+            self._in_title = False
+        if tag.lower() in {"script", "style", "noscript", "svg"} and self._skip_depth:
+            self._skip_depth -= 1
+
+    def handle_data(self, data):
+        value = " ".join(data.split())
+        if not value:
+            return
+        if self._in_title:
+            self.title_parts.append(value)
+        elif not self._skip_depth:
+            self.text_parts.append(value)
+
+
+def inspect_first_party_page(official_website: str, page_url: str, purpose: str) -> dict:
+    """Fetch one explicitly supplied official page, bounded to 1 MB and same-site redirects."""
+    allowed_purposes = {"company", "product", "institutional", "team", "leadership", "issuer_asset_registry", "reserve_transparency", "redemption"}
+    if purpose not in allowed_purposes:
+        raise ValueError(f"purpose must be one of: {', '.join(sorted(allowed_purposes))}")
+    official_host = _host(official_website)
+    page_host = _host(page_url)
+    if urlparse(page_url).port not in (None, 443):
+        raise ValueError("Research pages must use the standard HTTPS port")
+    if not _same_site(page_host, official_host):
+        raise ValueError("Research page must be on the company's official website domain")
+    _assert_public_host(page_host)
+
+    request = Request(page_url, headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "text/html,application/xhtml+xml;q=0.9",
+    })
+    opener = build_opener(_SameSiteRedirect(official_host))
+    try:
+        with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
+            final_url = response.geturl()
+            if urlparse(final_url).port not in (None, 443):
+                raise ValueError("Final research page URL uses a nonstandard HTTPS port")
+            if not _same_site(_host(final_url), official_host):
+                raise ValueError("Final page URL is outside the official website domain")
+            content_type = response.headers.get("Content-Type", "").lower()
+            if "text/html" not in content_type and "application/xhtml+xml" not in content_type:
+                raise ValueError(f"Expected an HTML page, received: {content_type or 'unknown content type'}")
+            raw = response.read(MAX_PAGE_BYTES + 1)
+            if len(raw) > MAX_PAGE_BYTES:
+                raise ValueError("Page exceeds the 1 MB research limit")
+            charset = response.headers.get_content_charset() or "utf-8"
+    except (HTTPError, URLError, TimeoutError) as exc:
+        raise ValueError(f"Could not retrieve first-party page: {exc}") from exc
+
+    parser = _TextExtractor()
+    parser.feed(raw.decode(charset, errors="replace"))
+    text = " ".join(parser.text_parts)
+    return {
+        "purpose": purpose,
+        "source_url": final_url,
+        "page_title": " ".join(parser.title_parts),
+        "text": text[:20000],
+        "truncated": len(text) > 20000,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "review_status": "UNREVIEWED",
+        "qualification_effect": "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE",
+    }
+
+
+
+class _LinkExtractor(HTMLParser):
+    """Collect bounded anchor text and hrefs from one HTML page."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links: list[tuple[str, str]] = []
+        self._href: str | None = None
+        self._text: list[str] = []
+        self._skip_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if tag in {"script", "style", "noscript", "svg"}:
+            self._skip_depth += 1
+        if tag == "a" and not self._skip_depth:
+            self._href = dict(attrs).get("href")
+            self._text = []
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if tag == "a" and self._href:
+            label = " ".join(" ".join(self._text).split())[:300]
+            self.links.append((self._href, label))
+            self._href = None
+            self._text = []
+        if tag in {"script", "style", "noscript", "svg"} and self._skip_depth:
+            self._skip_depth -= 1
+
+    def handle_data(self, data):
+        if self._href is not None and not self._skip_depth:
+            self._text.append(data)
+
+
+_PAGE_KEYWORDS = {
+    "issuer_asset_registry": (
+        "token", "asset list", "supported assets", "contract address", "digital assets",
+        "stablecoin", "token addresses", "asset registry",
+    ),
+    "reserve_transparency": (
+        "transparency", "reserve", "attestation", "assurance", "audit", "monthly report",
+        "proof of reserves", "reserve report",
+    ),
+    "redemption": (
+        "redeem", "redemption", "legal", "terms", "conversion", "mint and redeem",
+    ),
+}
+
+
+def discover_first_party_research_links(official_website: str, max_candidates: int = 30) -> dict:
+    """Inspect one official homepage and return same-site research-page URL candidates.
+
+    This is a one-page link index, not a crawler. Candidate URLs are not fetched,
+    validated as relevant, or treated as evidence by this function.
+    """
+    if not isinstance(max_candidates, int) or isinstance(max_candidates, bool) or not 1 <= max_candidates <= 50:
+        raise ValueError("max_candidates must be an integer from 1 to 50")
+    official_host = _host(official_website)
+    parsed_home = urlparse(official_website)
+    if parsed_home.port not in (None, 443):
+        raise ValueError("Official website must use the standard HTTPS port")
+    _assert_public_host(official_host)
+
+    request = Request(official_website, headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "text/html,application/xhtml+xml;q=0.9",
+    })
+    opener = build_opener(_SameSiteRedirect(official_host))
+    try:
+        with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
+            final_url = response.geturl()
+            if not _same_site(_host(final_url), official_host):
+                raise ValueError("Final homepage URL is outside the official website domain")
+            content_type = response.headers.get("Content-Type", "").lower()
+            if "text/html" not in content_type and "application/xhtml+xml" not in content_type:
+                raise ValueError(f"Expected an HTML homepage, received: {content_type or 'unknown content type'}")
+            raw = response.read(MAX_PAGE_BYTES + 1)
+            if len(raw) > MAX_PAGE_BYTES:
+                raise ValueError("Homepage exceeds the 1 MB research limit")
+            charset = response.headers.get_content_charset() or "utf-8"
+    except (HTTPError, URLError, TimeoutError) as exc:
+        raise ValueError(f"Could not retrieve official homepage: {exc}") from exc
+
+    parser = _LinkExtractor()
+    parser.feed(raw.decode(charset, errors="replace"))
+    candidates = {key: [] for key in _PAGE_KEYWORDS}
+    seen: set[str] = set()
+    for href, label in parser.links:
+        if not href or href.startswith(("#", "mailto:", "tel:", "javascript:", "data:")):
+            continue
+        absolute = urldefrag(urljoin(final_url, href)).url
+        try:
+            host = _host(absolute)
+            parsed = urlparse(absolute)
+        except (ValueError, AttributeError):
+            continue
+        if not _same_site(host, official_host) or parsed.port not in (None, 443):
+            continue
+        if parsed.path.lower().endswith((".pdf", ".zip", ".png", ".jpg", ".jpeg", ".svg", ".xml")):
+            continue
+        normalized = absolute.rstrip("/")
+        if normalized in seen:
+            continue
+        haystack = f"{label} {parsed.path.replace('-', ' ').replace('_', ' ')}".casefold()
+        matches = []
+        for category, keywords in _PAGE_KEYWORDS.items():
+            score = sum(1 for keyword in keywords if keyword in haystack)
+            if score:
+                matches.append((score, category))
+        if not matches:
+            continue
+        seen.add(normalized)
+        for score, category in sorted(matches, reverse=True):
+            candidates[category].append({
+                "url": normalized,
+                "link_text": label,
+                "match_score": score,
+                "status": "UNFETCHED_CANDIDATE",
+            })
+    for category in candidates:
+        candidates[category] = candidates[category][:max_candidates]
+    return {
+        "record_type": "FIRST_PARTY_RESEARCH_LINK_DISCOVERY",
+        "official_website": official_website,
+        "official_host": official_host,
+        "homepage_fetched": True,
+        "pages_crawled": 1,
+        "candidate_urls": candidates,
+        "candidate_count": sum(len(items) for items in candidates.values()),
+        "qualification_effect": "NONE",
+        "warnings": [
+            "Only links found on the one explicitly supplied official homepage are considered.",
+            "Only same-site HTTPS links are returned; external links and non-HTML document extensions are excluded.",
+            "Keyword matches are discovery hints, not proof that a page contains relevant or accurate evidence.",
+            "Candidates remain unfetched; use inspect_first_party_page for a separate bounded fetch.",
+        ],
+    }
+
+
+
+def fetch_discovered_research_pages(
+    official_website: str,
+    max_per_category: int = 1,
+    min_match_score: int = 1,
+) -> dict:
+    """Discover and fetch a small set of same-site candidate pages.
+
+    This composes the one-homepage link index with the existing bounded page
+    fetcher. It never follows links from candidate pages, persists observations,
+    or upgrades them into qualification evidence.
+    """
+    if not isinstance(max_per_category, int) or isinstance(max_per_category, bool) or not 1 <= max_per_category <= 3:
+        raise ValueError("max_per_category must be an integer from 1 to 3")
+    if not isinstance(min_match_score, int) or isinstance(min_match_score, bool) or not 1 <= min_match_score <= 20:
+        raise ValueError("min_match_score must be an integer from 1 to 20")
+
+    discovery = discover_first_party_research_links(official_website, max_candidates=50)
+    results = {}
+    attempted = 0
+    fetched = 0
+    for purpose, candidates in discovery["candidate_urls"].items():
+        selected = sorted(
+            (item for item in candidates if item["match_score"] >= min_match_score),
+            key=lambda item: (-item["match_score"], item["url"]),
+        )[:max_per_category]
+        results[purpose] = []
+        for candidate in selected:
+            attempted += 1
+            record = {
+                **candidate,
+                "purpose": purpose,
+                "status": "FETCH_FAILED",
+                "observation": None,
+                "error": None,
+            }
+            try:
+                observation = inspect_first_party_page(official_website, candidate["url"], purpose)
+                observation["review_status"] = "UNREVIEWED"
+                observation["qualification_effect"] = "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE"
+                record["status"] = "FETCHED_UNREVIEWED"
+                record["observation"] = observation
+                fetched += 1
+            except ValueError as exc:
+                record["error"] = str(exc)
+            results[purpose].append(record)
+
+    return {
+        "record_type": "FIRST_PARTY_RESEARCH_PAGE_BATCH",
+        "official_website": official_website,
+        "homepage_pages_crawled": 1,
+        "candidate_pages_attempted": attempted,
+        "candidate_pages_fetched": fetched,
+        "max_per_category": max_per_category,
+        "min_match_score": min_match_score,
+        "pages": results,
+        "persisted": False,
+        "qualification_effect": "NONE",
+        "warnings": [
+            "Only the recorded official homepage is indexed; candidate pages are fetched individually.",
+            "No candidate page links are followed and no recursive crawling occurs.",
+            "Fetched observations remain UNREVIEWED and are not qualification evidence.",
+            "Fetch failures are recorded per candidate; they do not imply the company or token is invalid.",
+        ],
+    }

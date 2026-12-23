@@ -3,54 +3,90 @@ import pytest
 from bd_master.research.identity_activity import assess_identity_activity_candidate
 
 
-def record(status="IDENTITY_MATCH_CANDIDATE", pipeline="market_making_hft"):
-    match = {
-        "status": status, "review_status": "UNREVIEWED", "qualification_usable": False,
-        "signal_id": "sig-1", "pipeline": pipeline,
+def candidate(**overrides):
+    item = {
+        "company_id": "co-1",
+        "company_name": "Example Markets",
+        "signal_id": "sig-1",
+        "pipeline": "market_making_hft",
         "source_url": "https://news.example.net/story",
-        "company_domain": "examplemarkets.com",
         "match_method": "EXACT_COMPANY_NAME_MENTION",
         "matched_text": "Example Markets",
-        "title": "Example Markets provides liquidity to digital asset venues",
-        "summary": "The company offers market-making services.",
-        "published_at": "2026-12-22T10:00:00Z",
-        "observed_at": "2026-12-23T10:00:00Z",
+        "title": "Example Markets expands institutional market-making",
+        "summary": "The firm provides liquidity to digital asset venues.",
+        "status": "IDENTITY_MATCH_CANDIDATE",
     }
-    return {"candidate_id": 9, "company_id": "co-1", "match": match}
+    item.update(overrides)
+    return item
 
 
-def test_identity_and_activity_candidate_requires_both_candidate_layers():
-    result = assess_identity_activity_candidate(record())
-    assert result["record_type"] == "IDENTITY_AND_ACTIVITY_CONVERGENCE_CANDIDATE"
+def test_direct_market_making_phrase_is_candidate_only():
+    result = assess_identity_activity_candidate(candidate())
     assert result["status"] == "IDENTITY_AND_ACTIVITY_CANDIDATE"
-    assert result["identity_candidate_id"] == 9
-    assert result["qualification_usable"] is False
+    assert result["activity_findings"][0]["activity_category"] == "DIRECT_MARKET_MAKING"
     assert result["review_status"] == "UNREVIEWED"
+    assert result["qualification_usable"] is False
 
 
-def test_no_activity_language_does_not_become_positive_candidate():
-    item = record()
-    item["match"]["title"] = "Example Markets appoints a new chief executive"
-    item["match"]["summary"] = "The company announced leadership changes."
-    result = assess_identity_activity_candidate(item)
-    assert result["status"] == "NO_EXPLICIT_ACTIVITY_MATCH"
-
-
-def test_ambiguous_identity_is_not_converged():
-    with pytest.raises(ValueError, match="Ambiguous"):
-        assess_identity_activity_candidate(record(status="AMBIGUOUS_IDENTITY_CANDIDATE"))
-
-
-def test_crypto_payment_pipeline_uses_payment_activity_patterns():
-    item = record(pipeline="crypto_payments")
-    item["match"]["title"] = "Example Markets launches stablecoin payments for merchants"
-    result = assess_identity_activity_candidate(item)
-    assert result["pipeline"] == "crypto_payments"
+def test_related_hft_language_is_candidate_not_direct_market_making():
+    result = assess_identity_activity_candidate(candidate(
+        title="Example Markets expands proprietary trading",
+        summary="The team uses algorithmic trading systems.",
+    ))
     assert result["status"] == "IDENTITY_AND_ACTIVITY_CANDIDATE"
+    assert all(x["activity_category"] == "RELATED_PROFESSIONAL_TRADING"
+               for x in result["activity_findings"])
 
 
-def test_tampered_review_or_qualification_state_is_rejected():
-    item = record()
-    item["match"]["qualification_usable"] = True
-    with pytest.raises(ValueError, match="non-qualifying"):
-        assess_identity_activity_candidate(item)
+def test_crypto_payment_language_uses_business_pipeline_patterns():
+    result = assess_identity_activity_candidate(candidate(
+        pipeline="crypto_payments",
+        title="Example Markets launches stablecoin payments for merchants",
+        summary="The platform offers merchant settlement.",
+    ))
+    assert result["status"] == "IDENTITY_AND_ACTIVITY_CANDIDATE"
+    assert {x["activity_category"] for x in result["activity_findings"]} == {
+        "BUSINESS_CRYPTO_PAYMENT_ACTIVITY"
+    }
+
+
+def test_no_activity_language_is_non_positive():
+    result = assess_identity_activity_candidate(candidate(
+        title="Example Markets announces new office",
+        summary="The company expanded its team.",
+    ))
+    assert result["status"] == "IDENTITY_MATCH_WITHOUT_ACTIVITY_CANDIDATE"
+    assert result["activity_findings"] == []
+
+
+def test_ambiguous_identity_is_rejected_from_convergence():
+    with pytest.raises(ValueError, match="unambiguous"):
+        assess_identity_activity_candidate(candidate(status="AMBIGUOUS_IDENTITY_CANDIDATE"))
+
+
+def test_unknown_pipeline_is_rejected():
+    with pytest.raises(ValueError, match="pipeline"):
+        assess_identity_activity_candidate(candidate(pipeline="other"))
+
+
+def test_non_https_source_is_rejected():
+    with pytest.raises(ValueError, match="HTTPS"):
+        assess_identity_activity_candidate(candidate(source_url="http://news.example.net/story"))
+
+
+def test_nested_repository_record_is_supported():
+    result = assess_identity_activity_candidate({
+        "candidate_id": 7,
+        "match": candidate(),
+    })
+    assert result["company_id"] == "co-1"
+    assert result["signal_id"] == "sig-1"
+
+
+def test_negated_activity_phrase_is_not_counted():
+    result = assess_identity_activity_candidate(candidate(
+        title="Example Markets",
+        summary="The company does not provide liquidity to customers.",
+    ))
+    assert result["activity_findings"] == []
+    assert result["status"] == "IDENTITY_MATCH_WITHOUT_ACTIVITY_CANDIDATE"

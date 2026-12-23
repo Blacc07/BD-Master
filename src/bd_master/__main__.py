@@ -1,13 +1,31 @@
 """Command-line tools for discovery and human review."""
 import argparse
 import json
+import sqlite3
 import sys
+from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
 from bd_master.models import Contact, Evidence, Pipeline
+from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
+from bd_master.qualification.decision import evaluate_candidate
+from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
+from bd_master.qualification.readiness import qualification_readiness
+from bd_master.qualification.portfolio import portfolio_readiness
+from bd_master.research.hft_activity import assess_hft_first_party_observation
+from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
+from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
+from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
+from bd_master.research.corroboration import assess_discovery_signal
+from bd_master.research.identity_matching import match_signal_to_companies
+from bd_master.research.identity_activity import assess_identity_activity_candidate
+from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
+from bd_master.orchestration import run_cycle
+from bd_master.new_company_discovery import scan_database as scan_new_company_domains
+from bd_master.new_company_research import research_candidate as research_new_company_domain
 
 
 def _repository(args) -> SQLiteRepository:
@@ -105,6 +123,389 @@ def _run_contacts(args) -> None:
         print(json.dumps(repo.list_contacts(args.company_id), indent=2, ensure_ascii=False))
 
 
+
+
+def _run_research(args) -> None:
+    repo = _repository(args)
+    company = repo.get_company(args.company_id)
+    if not company.get("website"):
+        raise ValueError("Company has no official website recorded")
+    if args.research_command == "fetch":
+        result = inspect_first_party_page(company["website"], args.url, args.purpose)
+    elif args.research_command == "hft-fetch":
+        page = inspect_first_party_page(company["website"], args.url, args.purpose)
+        observation = {
+            "purpose": page["purpose"], "source_url": page["source_url"],
+            "page_title": page["page_title"], "extracted_text": page["text"],
+            "retrieved_at": page["retrieved_at"], "status": "UNREVIEWED",
+            "qualification_effect": "NONE",
+        }
+        assessment = assess_hft_first_party_observation(
+            observation, official_website=company["website"],
+            max_findings=args.max_findings,
+        )
+        assessment_id = repo.save_hft_activity_assessment(
+            args.company_id, assessment, actor=args.actor,
+        )
+        result = {"page_observation": page, "assessment_id": assessment_id,
+                  "assessment": assessment, "persisted": True}
+    elif args.research_command == "hft-assessments":
+        result = {"assessments": repo.list_hft_activity_assessments(args.company_id)}
+    elif args.research_command == "hft-market-snapshot":
+        observation = collect_attributed_hft_snapshot(
+            repo, args.company_id, args.symbol,
+        )
+        observation_id = None
+        if args.persist:
+            observation_id = repo.save_hft_market_observation(
+                args.company_id, observation, actor=args.actor,
+            )
+        result = {
+            "observation_id": observation_id,
+            "observation": observation,
+            "persisted": bool(args.persist),
+        }
+    elif args.research_command == "hft-market-observations":
+        result = {"observations": repo.list_hft_market_observations(args.company_id)}
+    elif args.research_command == "payments-fetch":
+        page = inspect_first_party_page(company["website"], args.url, args.purpose)
+        observation = {
+            "purpose": page["purpose"], "source_url": page["source_url"],
+            "page_title": page["page_title"], "extracted_text": page["text"],
+            "retrieved_at": page["retrieved_at"], "status": "UNREVIEWED",
+            "qualification_effect": "NONE",
+        }
+        assessment = assess_crypto_payment_first_party_observation(
+            observation, official_website=company["website"],
+            max_findings=args.max_findings,
+        )
+        assessment_id = repo.save_crypto_payment_assessment(
+            args.company_id, assessment, actor=args.actor,
+        )
+        result = {"page_observation": page, "assessment_id": assessment_id,
+                  "assessment": assessment, "persisted": True}
+    elif args.research_command == "payment-assessments":
+        result = {"assessments": repo.list_crypto_payment_assessments(args.company_id)}
+    elif args.research_command == "payment-metric-claims-fetch":
+        page = inspect_first_party_page(company["website"], args.url, args.purpose)
+        observation = {
+            "purpose": page["purpose"], "source_url": page["source_url"],
+            "page_title": page["page_title"], "extracted_text": page["text"],
+            "retrieved_at": page["retrieved_at"], "status": "UNREVIEWED",
+            "qualification_effect": "NONE",
+        }
+        claims = extract_crypto_payment_metric_claims(
+            observation, official_website=company["website"],
+            max_claims=args.max_claims,
+        )
+        claim_ids = repo.save_crypto_payment_metric_claims(
+            args.company_id, claims, actor=args.actor,
+        )
+        result = {
+            "page_observation": page,
+            "claim_ids": claim_ids,
+            "claims": claims,
+            "persisted": True,
+            "qualification_usable": False,
+        }
+    elif args.research_command == "payment-metric-claims":
+        result = {
+            "claims": repo.list_crypto_payment_metric_claims(args.company_id),
+            "qualification_usable": False,
+        }
+    elif args.research_command == "payment-corroborate":
+        if isinstance(args.max_articles, bool) or not 1 <= args.max_articles <= 20:
+            raise ValueError("max_articles must be between 1 and 20")
+        first_party_claims = repo.list_crypto_payment_metric_claims(args.company_id)
+        prior_external_candidates = repo.list_crypto_payment_external_corroboration(args.company_id)
+        signals = repo.list_company_discovery_signals(args.company_id)
+        candidates = []
+        errors = []
+        seen_urls = set()
+        for signal in signals:
+            article_url = signal.get("article_url") or signal.get("source_url")
+            if not isinstance(article_url, str) or article_url in seen_urls:
+                continue
+            seen_urls.add(article_url)
+            if len(candidates) + len(errors) >= args.max_articles:
+                break
+            try:
+                page = inspect_first_party_page(
+                    article_url, article_url, purpose="company",
+                )
+                observation = {
+                    "source_url": page["source_url"],
+                    "page_title": page["page_title"],
+                    "extracted_text": page["text"],
+                    "retrieved_at": page["retrieved_at"],
+                }
+                candidate = assess_external_payment_claims(
+                    company, company["website"], observation, first_party_claims,
+                    prior_external_candidates,
+                )
+                candidate_id = None
+                if args.persist:
+                    candidate_id = repo.save_crypto_payment_external_corroboration(
+                        args.company_id, candidate, actor=args.actor,
+                    )
+                candidates.append({
+                    "corroboration_id": candidate_id,
+                    "candidate": candidate,
+                })
+                prior_external_candidates.append({
+                    "corroboration_id": candidate_id,
+                    "candidate": candidate,
+                })
+            except Exception as exc:
+                errors.append({
+                    "article_url": article_url,
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
+        result = {
+            "candidates": candidates,
+            "errors": errors,
+            "articles_attempted": len(seen_urls),
+            "persisted": bool(args.persist),
+            "qualification_usable": False,
+        }
+    elif args.research_command == "payment-corroboration":
+        result = {
+            "candidates": repo.list_crypto_payment_external_corroboration(args.company_id),
+            "qualification_usable": False,
+        }
+    elif args.research_command == "corroborate-signals":
+        candidates = []
+        for signal in repo.list_company_discovery_signals(args.company_id):
+            assessment = assess_discovery_signal(signal, official_website=company["website"])
+            candidate_id = repo.save_corroboration_candidate(
+                args.company_id, assessment, actor=args.actor,
+            )
+            candidates.append({"candidate_id": candidate_id, "assessment": assessment})
+        result = {"corroboration_candidates": candidates, "count": len(candidates)}
+    elif args.research_command == "corroboration":
+        result = {"corroboration_candidates": repo.list_corroboration_candidates(args.company_id)}
+    elif args.research_command == "discover-links":
+        result = discover_first_party_research_links(company["website"], args.max_candidates)
+    elif args.research_command == "pages":
+        result = {"observations": repo.list_research_page_observations(args.company_id, args.purpose)}
+    else:
+        raise ValueError("Unsupported research command")
+    result["company_id"] = args.company_id
+    result["company_name"] = company["name"]
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+def _run_automated_decision(args) -> None:
+    payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("Decision input JSON must be an object")
+    company_id = payload.get("company_id")
+    pipeline = payload.get("pipeline")
+    metrics = payload.get("commercial_metrics", {})
+    if not isinstance(company_id, str) or not company_id.strip():
+        raise ValueError("Decision input JSON must include company_id")
+    if not isinstance(pipeline, str) or not pipeline.strip():
+        raise ValueError("Decision input JSON must include pipeline")
+    if not isinstance(metrics, dict):
+        raise ValueError("commercial_metrics must be an object")
+    repo = _repository(args)
+    company = repo.get_company(company_id)
+    # Never trust hard-check, identity, or evidence assertions supplied in a
+    # JSON file. Rebuild those fields exclusively from reviewed DB evidence.
+    reviewed_payload = build_reviewed_evidence_payload(
+        repo, company_id, pipeline, metrics,
+    )
+    decision = evaluate_candidate(reviewed_payload).to_dict()
+    decision_id = repo.save_automated_decision(company_id, decision, args.actor)
+    print(json.dumps({
+        "decision_id": decision_id,
+        "company_id": company_id,
+        "company_name": company["name"],
+        "pipeline": decision["pipeline"],
+        "status": decision["status"],
+        "submission_eligible": decision["submission_eligible"],
+        "opportunity_score": decision["opportunity_score"],
+        "evidence_confidence": decision["evidence_confidence"],
+        "identity_status": reviewed_payload["identity_status"],
+        "hard_checks": reviewed_payload["hard_checks"],
+        "evidence_records_used": len(reviewed_payload["evidence"]),
+        "stale_evidence_excluded": reviewed_payload["stale_evidence"],
+        "stale_metrics_excluded": reviewed_payload["stale_metrics"],
+        "reasons": decision["reasons"],
+    }, indent=2, ensure_ascii=False))
+
+
+def _run_qualification_readiness(args) -> None:
+    metrics = {}
+    if args.metrics:
+        metrics = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
+        if not isinstance(metrics, dict):
+            raise ValueError("Metrics JSON must contain a commercial_metrics object")
+    result = qualification_readiness(
+        _repository(args), args.company_id, args.pipeline, metrics,
+    )
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+def _run_metric_command(args) -> None:
+    repo = _repository(args)
+    if args.metric_command == "add":
+        metric_id = repo.save_reviewed_commercial_metric(
+            args.company_id, args.pipeline, args.name, args.value,
+            args.source_url, args.observed_at, args.method, args.reviewer,
+        )
+        result = {"metric_id": metric_id, "company_id": args.company_id,
+                  "pipeline": args.pipeline, "metric_name": args.name,
+                  "saved": True}
+    elif args.metric_command == "list":
+        result = {
+            "company_id": args.company_id,
+            "pipeline": args.pipeline,
+            "metrics": repo.list_reviewed_commercial_metrics(args.company_id, args.pipeline),
+        }
+    else:
+        raise ValueError("Unsupported metric command")
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+def _run_evaluate_ready(args) -> None:
+    repo = _repository(args)
+    pipelines = [args.pipeline] if args.pipeline else [
+        Pipeline.MARKET_MAKING_HFT.value, Pipeline.CRYPTO_PAYMENTS.value,
+    ]
+    evaluated = []
+    skipped = 0
+    errors = []
+    for company in repo.list_companies():
+        for pipeline in pipelines:
+            metrics = repo.list_reviewed_commercial_metrics(company["company_id"], pipeline)
+            evidence = repo.list_pipeline_evidence(company["company_id"], pipeline)
+            if not evidence and not metrics:
+                skipped += 1
+                continue
+            try:
+                payload = build_reviewed_evidence_payload(
+                    repo, company["company_id"], pipeline, metrics,
+                )
+                decision = evaluate_candidate(payload).to_dict()
+                decision_id = repo.save_automated_decision(
+                    company["company_id"], decision, actor=args.actor,
+                )
+                evaluated.append({
+                    "company_id": company["company_id"],
+                    "company_name": company["name"],
+                    "pipeline": pipeline,
+                    "decision_id": decision_id,
+                    "status": decision["status"],
+                    "submission_eligible": decision["submission_eligible"],
+                    "opportunity_score": decision["opportunity_score"],
+                    "evidence_confidence": decision["evidence_confidence"],
+                    "missing_hard_checks": [
+                        name for name, status in payload["hard_checks"].items()
+                        if status != "PASS"
+                    ],
+                    "fresh_metric_names": sorted(payload["commercial_metrics"]),
+                    "stale_evidence_excluded": payload["stale_evidence"],
+                    "stale_metrics_excluded": payload["stale_metrics"],
+                })
+            except Exception as exc:
+                errors.append({
+                    "company_id": company["company_id"],
+                    "pipeline": pipeline,
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
+    submissions = repo.list_submissions(args.pipeline)
+    print(json.dumps({
+        "run_type": "REVIEWED_EVIDENCE_AUTOMATED_EVALUATION",
+        "evaluated_count": len(evaluated),
+        "skipped_without_reviewed_inputs": skipped,
+        "error_count": len(errors),
+        "results": evaluated,
+        "errors": errors,
+        "current_submission_count": len(submissions),
+        "outreach_sent": False,
+        "trading_or_payments_performed": False,
+    }, indent=2, ensure_ascii=False))
+    if errors and args.fail_on_error:
+        raise SystemExit(2)
+
+
+def _run_portfolio_readiness(args) -> None:
+    result = portfolio_readiness(_repository(args), args.pipeline)
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+def _run_reviewed_decision(args) -> None:
+    metrics = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
+    if not isinstance(metrics, dict):
+        raise ValueError("Metrics JSON must contain a commercial_metrics object")
+    repo = _repository(args)
+    payload = build_reviewed_evidence_payload(
+        repo, args.company_id, args.pipeline, metrics,
+    )
+    decision = evaluate_candidate(payload).to_dict()
+    decision_id = repo.save_automated_decision(args.company_id, decision, args.actor)
+    company = repo.get_company(args.company_id)
+    print(json.dumps({
+        "decision_id": decision_id,
+        "company_id": args.company_id,
+        "company_name": company["name"],
+        "pipeline": decision["pipeline"],
+        "status": decision["status"],
+        "submission_eligible": decision["submission_eligible"],
+        "opportunity_score": decision["opportunity_score"],
+        "evidence_confidence": decision["evidence_confidence"],
+        "hard_checks": payload["hard_checks"],
+        "identity_status": payload["identity_status"],
+        "evidence_records_used": len(payload["evidence"]),
+        "stale_evidence_excluded": payload["stale_evidence"],
+        "stale_metrics_excluded": payload["stale_metrics"],
+        "reasons": decision["reasons"],
+    }, indent=2, ensure_ascii=False))
+
+
+def _run_identity_matching(args) -> None:
+    repo = _repository(args)
+    signals = repo.list_unlinked_discovery_signals()
+    companies = repo.list_identity_match_companies()
+    saved = []
+    for signal in signals:
+        for match in match_signal_to_companies(signal, companies):
+            candidate_id = repo.save_identity_match_candidate(match, actor=args.actor)
+            saved.append({"candidate_id": candidate_id, "match": match})
+    print(json.dumps({
+        "signals_scanned": len(signals),
+        "registered_companies_checked": len(companies),
+        "identity_match_candidates": saved,
+        "candidate_count": len(saved),
+        "signals_linked_or_promoted": 0,
+        "qualification_effect": "NONE",
+    }, indent=2, ensure_ascii=False))
+
+
+def _run_identity_activity(args) -> None:
+    repo = _repository(args)
+    candidates = []
+    for record in repo.list_identity_match_candidates():
+        if record["status"] != "IDENTITY_MATCH_CANDIDATE":
+            continue
+        assessment = assess_identity_activity_candidate(record)
+        convergence_id = repo.save_identity_activity_candidate(
+            record["candidate_id"], assessment, actor=args.actor,
+        )
+        candidates.append({"convergence_id": convergence_id, "assessment": assessment})
+    print(json.dumps({
+        "identity_candidates_scanned": len(repo.list_identity_match_candidates()),
+        "convergence_candidates": candidates,
+        "candidate_count": len(candidates),
+        "qualification_effect": "NONE",
+    }, indent=2, ensure_ascii=False))
+
+
+def _run_submissions(args) -> None:
+    print(json.dumps(_repository(args).list_submissions(args.pipeline), indent=2, ensure_ascii=False))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="BD Master evidence-first prospect discovery")
     subparsers = parser.add_subparsers(dest="command")
@@ -152,10 +553,14 @@ def build_parser() -> argparse.ArgumentParser:
     evidence_add.add_argument("--source-name", required=True)
     evidence_add.add_argument("--source-url", required=True)
     evidence_add.add_argument("--claim", choices=[
+        "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
+        "buying_signals",
         "institutional_or_professional_presence",
+        "operational_business",
         "crypto_payment_product_or_infrastructure",
         "business_customer_or_merchant_focus",
+        "commercial_capacity",
         "retail_only_signal",
         "consumer_only_signal",
         "unsupported_entity",
@@ -169,6 +574,179 @@ def build_parser() -> argparse.ArgumentParser:
     qualification.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
     qualification.add_argument("--db", default="bd_master.sqlite3")
     qualification.add_argument("--actor", required=True)
+
+    automated = subparsers.add_parser("decide", help="Evaluate and persist an autonomous qualification decision from source-backed JSON")
+    automated.add_argument("input", help="Path to JSON containing company_id, pipeline, and explicit commercial_metrics; hard checks and evidence are read from the reviewed database")
+    automated.add_argument("--db", default="bd_master.sqlite3")
+    automated.add_argument("--actor", default="automation")
+
+    metric_parser = subparsers.add_parser(
+        "metric",
+        help="Add or list explicit reviewed commercial metric observations",
+    )
+    metric_commands = metric_parser.add_subparsers(dest="metric_command", required=True)
+    metric_add = metric_commands.add_parser("add", help="Store one reviewed metric observation")
+    metric_add.add_argument("company_id")
+    metric_add.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    metric_add.add_argument("--name", required=True)
+    metric_add.add_argument("--value", type=float, required=True)
+    metric_add.add_argument("--source-url", required=True)
+    metric_add.add_argument("--observed-at", required=True)
+    metric_add.add_argument("--method", required=True)
+    metric_add.add_argument("--reviewer", required=True)
+    metric_add.add_argument("--db", default="bd_master.sqlite3")
+    metric_list = metric_commands.add_parser("list", help="List latest reviewed metrics for one pipeline")
+    metric_list.add_argument("company_id")
+    metric_list.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    metric_list.add_argument("--db", default="bd_master.sqlite3")
+
+    evaluate = subparsers.add_parser(
+        "evaluate-ready",
+        help="Evaluate all companies using only reviewed evidence and stored reviewed metrics",
+    )
+    evaluate.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    evaluate.add_argument("--db", default="bd_master.sqlite3")
+    evaluate.add_argument("--actor", default="scheduled_qualification")
+    evaluate.add_argument(
+        "--fail-on-error", action="store_true",
+        help="Exit non-zero if any company/pipeline evaluation fails",
+    )
+
+    portfolio = subparsers.add_parser(
+        "portfolio-readiness",
+        help="Report evidence gaps and latest qualification submissions across companies",
+    )
+    portfolio.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    portfolio.add_argument("--db", default="bd_master.sqlite3")
+
+    reviewed_decision = subparsers.add_parser(
+        "decide-reviewed",
+        help="Qualify using only human-reviewed, pipeline-scoped evidence already in the database",
+    )
+    reviewed_decision.add_argument("company_id")
+    reviewed_decision.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    reviewed_decision.add_argument("--metrics", required=True,
+                                   help="JSON object of explicit commercial metrics and provenance")
+    reviewed_decision.add_argument("--db", default="bd_master.sqlite3")
+    reviewed_decision.add_argument("--actor", default="reviewed_evidence_automation")
+
+    readiness = subparsers.add_parser(
+        "qualification-readiness",
+        help="Report missing or stale evidence and preview qualification without persisting",
+    )
+    readiness.add_argument("company_id")
+    readiness.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    readiness.add_argument("--metrics", help="Optional JSON object of explicit commercial metrics and provenance")
+    readiness.add_argument("--db", default="bd_master.sqlite3")
+
+    identity_scan = subparsers.add_parser("link-discovery-signals", help="Find exact article/company identity match candidates without linking signals")
+    identity_scan.add_argument("--db", default="bd_master.sqlite3")
+    identity_scan.add_argument("--actor", default="identity_matching_automation")
+
+    identity_list = subparsers.add_parser("identity-matches", help="List unreviewed article/company identity match candidates")
+    identity_list.add_argument("--db", default="bd_master.sqlite3")
+
+    identity_activity_scan = subparsers.add_parser("corroborate-identity-matches", help="Combine exact identity and activity-language candidates without qualification")
+    identity_activity_scan.add_argument("--db", default="bd_master.sqlite3")
+    identity_activity_scan.add_argument("--actor", default="identity_activity_automation")
+
+    identity_activity_list = subparsers.add_parser("identity-activity-candidates", help="List unreviewed identity/activity convergence candidates")
+    identity_activity_list.add_argument("--db", default="bd_master.sqlite3")
+
+    cycle = subparsers.add_parser("run-cycle", help="Coordinate discovery and candidate matching; dry-run unless --persist is supplied")
+    cycle.add_argument("--db", default="bd_master.sqlite3")
+    cycle.add_argument("--config", default="config/sources.toml")
+    cycle.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    cycle.add_argument("--persist", action="store_true", help="Persist discovery and unreviewed candidate records")
+    cycle.add_argument("--max-research-companies", type=int, default=10, help="Maximum matched registered companies to research per cycle (1–50)")
+    cycle.add_argument("--max-corroboration-articles", type=int, default=5, help="Maximum linked Crypto Payments articles to inspect per company (1–20)")
+    cycle.add_argument("--actor", default="pipeline_automation")
+
+    new_domains = subparsers.add_parser(
+        "new-company-domains",
+        help="Find explicit unregistered domain mentions in stored discovery signals",
+    )
+    new_domains.add_argument("action", choices=["scan", "list"])
+    new_domains.add_argument("--db", default="bd_master.sqlite3")
+    new_domains.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    new_domains.add_argument("--persist", action="store_true",
+                             help="Save review-only candidates (scan only)")
+    new_domains.add_argument("--actor", default="new_company_discovery")
+
+    new_domain_research = subparsers.add_parser(
+        "research-new-company-domain",
+        help="Fetch one persisted candidate's public homepage as an unreviewed observation",
+    )
+    new_domain_research.add_argument("candidate_id", type=int)
+    new_domain_research.add_argument("--db", default="bd_master.sqlite3")
+    new_domain_research.add_argument("--persist", action="store_true",
+                                     help="Save the page as a non-qualifying observation")
+    new_domain_research.add_argument("--actor", default="new_company_research")
+
+    submissions = subparsers.add_parser("submissions", help="List latest automatically qualified leads")
+    submissions.add_argument("--db", default="bd_master.sqlite3")
+    submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+
+    research = subparsers.add_parser("research", help="Inspect one explicitly supplied first-party company page")
+    research.add_argument("company_id")
+    research.add_argument("--db", default="bd_master.sqlite3")
+    research_commands = research.add_subparsers(dest="research_command", required=True)
+    hft_fetch = research_commands.add_parser("hft-fetch", help="Fetch one official company page, extract HFT activity language, and persist a non-qualifying assessment")
+    hft_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
+    hft_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership"], required=True)
+    hft_fetch.add_argument("--max-findings", type=int, default=20, help="Maximum keyword findings (1–100)")
+    hft_fetch.add_argument("--actor", default="research_automation")
+    research_commands.add_parser("hft-assessments", help="List stored unreviewed HFT activity assessments")
+    hft_market = research_commands.add_parser(
+        "hft-market-snapshot",
+        help="Fetch read-only Binance market context for a symbol explicitly attributed on a fresh official company page",
+    )
+    hft_market.add_argument("--symbol", required=True, help="Exact uppercase Binance symbol from reviewed official-domain evidence")
+    hft_market.add_argument("--persist", action="store_true", help="Save the raw snapshot as unreviewed, non-qualifying context")
+    hft_market.add_argument("--actor", default="market_data_research")
+    research_commands.add_parser(
+        "hft-market-observations",
+        help="List saved non-qualifying HFT market snapshots",
+    )
+    payments_fetch = research_commands.add_parser("payments-fetch", help="Fetch one official company page, extract crypto-payment language, and persist a non-qualifying assessment")
+    payments_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
+    payments_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership"], required=True)
+    payments_fetch.add_argument("--max-findings", type=int, default=20, help="Maximum keyword findings (1–100)")
+    payments_fetch.add_argument("--actor", default="research_automation")
+    payment_claims_fetch = research_commands.add_parser(
+        "payment-metric-claims-fetch",
+        help="Fetch one official payment/product page and extract explicit numeric claims as unreviewed candidates",
+    )
+    payment_claims_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
+    payment_claims_fetch.add_argument("--purpose", choices=["company", "product", "institutional"], required=True)
+    payment_claims_fetch.add_argument("--max-claims", type=int, default=30, help="Maximum explicit numeric claims (1–100)")
+    payment_claims_fetch.add_argument("--actor", default="research_automation")
+    research_commands.add_parser(
+        "payment-metric-claims",
+        help="List stored unreviewed, non-qualifying payment metric claims",
+    )
+    payment_corroborate = research_commands.add_parser(
+        "payment-corroborate",
+        help="Fetch linked public articles and compare explicit payment claims against first-party claims",
+    )
+    payment_corroborate.add_argument("--max-articles", type=int, default=5, help="Maximum linked articles to inspect (1–20)")
+    payment_corroborate.add_argument("--persist", action="store_true", help="Persist unreviewed external corroboration candidates")
+    payment_corroborate.add_argument("--actor", default="research_automation")
+    research_commands.add_parser(
+        "payment-corroboration",
+        help="List stored external payment corroboration candidates",
+    )
+    corroborate = research_commands.add_parser("corroborate-signals", help="Match linked RSS discovery signals to activity claims")
+    corroborate.add_argument("--actor", default="research_automation")
+    research_commands.add_parser("corroboration", help="List stored independent corroboration candidates")
+
+    research_fetch = research_commands.add_parser("fetch", help="Fetch one official company, product, institutional, team, or leadership page")
+    research_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
+    research_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership", "issuer_asset_registry", "reserve_transparency", "redemption"], required=True)
+    research_links = research_commands.add_parser("discover-links", help="Find likely research-page links on the one recorded official homepage")
+    research_links.add_argument("--max-candidates", type=int, default=30, help="Maximum candidates per category (1–50)")
+    research_pages = research_commands.add_parser("pages", help="List stored unreviewed first-party research observations")
+    research_pages.add_argument("--purpose", choices=["issuer_asset_registry", "reserve_transparency", "redemption"])
 
     contacts = subparsers.add_parser("contact", help="Record or list publicly sourced decision-makers")
     contacts.add_argument("--db", default="bd_master.sqlite3")
@@ -207,6 +785,65 @@ def main(argv: list[str] | None = None) -> None:
         _run_qualification(args)
     elif args.command == "contact":
         _run_contacts(args)
+    elif args.command == "research":
+        _run_research(args)
+    elif args.command == "decide":
+        _run_automated_decision(args)
+    elif args.command == "decide-reviewed":
+        _run_reviewed_decision(args)
+    elif args.command == "qualification-readiness":
+        _run_qualification_readiness(args)
+    elif args.command == "portfolio-readiness":
+        _run_portfolio_readiness(args)
+    elif args.command == "metric":
+        _run_metric_command(args)
+    elif args.command == "evaluate-ready":
+        _run_evaluate_ready(args)
+    elif args.command == "link-discovery-signals":
+        _run_identity_matching(args)
+    elif args.command == "identity-matches":
+        print(json.dumps(_repository(args).list_identity_match_candidates(), indent=2, ensure_ascii=False))
+    elif args.command == "corroborate-identity-matches":
+        _run_identity_activity(args)
+    elif args.command == "identity-activity-candidates":
+        print(json.dumps(_repository(args).list_identity_activity_candidates(), indent=2, ensure_ascii=False))
+    elif args.command == "run-cycle":
+        result = run_cycle(
+            _repository(args), config_path=args.config, pipeline=args.pipeline,
+            persist=args.persist, actor=args.actor,
+            max_research_companies=args.max_research_companies,
+            max_corroboration_articles=args.max_corroboration_articles,
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.command == "new-company-domains":
+        _repository(args)  # Ensure the core database schema exists before scanning.
+        if args.action == "scan":
+            result = scan_new_company_domains(
+                args.db, pipeline=args.pipeline, persist=args.persist, actor=args.actor,
+            )
+        else:
+            connection = sqlite3.connect(args.db)
+            connection.row_factory = sqlite3.Row
+            try:
+                rows = connection.execute("""
+                    SELECT candidate_id,signal_id,pipeline,source_url,candidate_domain,
+                           matched_text,status,review_status,qualification_usable,created_at
+                    FROM new_company_candidates ORDER BY candidate_id DESC
+                """).fetchall()
+                result = {"candidates": [dict(row) for row in rows], "count": len(rows)}
+            except sqlite3.OperationalError:
+                result = {"candidates": [], "count": 0}
+            finally:
+                connection.close()
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.command == "research-new-company-domain":
+        _repository(args)
+        result = research_new_company_domain(
+            args.db, args.candidate_id, persist=args.persist, actor=args.actor,
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.command == "submissions":
+        _run_submissions(args)
 
 
 if __name__ == "__main__":
