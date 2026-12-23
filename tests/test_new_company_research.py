@@ -219,3 +219,22 @@ def test_identity_approval_rejects_existing_company_domain(tmp_path, monkeypatch
         new_company_research.review_identity_candidate(
             str(db), 1, "APPROVE_COMPANY_IDENTITY", "analyst",
         )
+
+
+
+def test_identity_candidate_cli_list_and_review(monkeypatch, tmp_path, capsys):
+    db = tmp_path / "identity-cli.sqlite3"
+    _database(db)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", _identity_page)
+    new_company_research.research_candidate(str(db), 1, persist=True, actor="research")
+
+    new_company_research.main(["--db", str(db), "--list-identities", "--candidate-filter", "1"])
+    listed = json.loads(capsys.readouterr().out)
+    assert listed["identity_candidates"][0]["company_name"] == "New Firm Holdings"
+
+    new_company_research.main([
+        "--db", str(db), "--review-identity", "1",
+        "--decision", "APPROVE_COMPANY_IDENTITY", "--actor", "analyst",
+    ])
+    reviewed = json.loads(capsys.readouterr().out)
+    assert reviewed["company_created"] is True
