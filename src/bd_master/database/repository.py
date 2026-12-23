@@ -560,6 +560,19 @@ class SQLiteRepository:
             ).fetchone()
             if company is None:
                 raise KeyError(f"Unknown company: {company_id}")
+            previous = connection.execute(
+                """SELECT decision_id,decision_json FROM qualification_decisions
+                   WHERE company_id=? AND pipeline=?
+                   ORDER BY decision_id DESC LIMIT 1""",
+                (company_id, pipeline.value),
+            ).fetchone()
+            if previous is not None:
+                previous_snapshot = json.loads(previous["decision_json"])
+                current_snapshot = dict(decision)
+                previous_snapshot.pop("evaluated_at", None)
+                current_snapshot.pop("evaluated_at", None)
+                if previous_snapshot == current_snapshot:
+                    return int(previous["decision_id"])
             cursor = connection.execute(
                 """INSERT INTO qualification_decisions(
                    company_id,pipeline,status,submission_eligible,opportunity_score,
