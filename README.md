@@ -283,3 +283,8 @@ The output is always `ATTRIBUTED_WALLET_TRANSFER_ACTIVITY_CANDIDATE` and `qualif
 ## EVM timestamps and token metadata
 
 The EVM transfer adapter now enriches transfer logs with UTC block timestamps by retrieving each distinct block header and matching its hash to the log's block hash. Enrichment is bounded to 200 distinct block lookups per query (split ranges when exceeded) and can be disabled explicitly. The adapter also offers `fetch_token_metadata(exact_contract)`, which reads contract-reported `name()`, `symbol()`, and `decimals()` using `eth_call`. These values are not certified token identity and do not prove stablecoin status, reserves, issuer identity, or fiat backing. The wallet activity integration can produce UTC daily buckets only when all retained transfers carry verified block timestamps. All outputs remain non-qualifying; see `docs/evm-transfer-research.md`.
+
+
+## Stablecoin issuer and reserve evidence
+
+The bounded stablecoin evidence checker in src/bd_master/sources/stablecoin_evidence.py compares a supplied issuer asset disclosure, an independent reserve-report reference, and issuer redemption terms against the same exact EVM chain and contract. It checks source-domain separation, timestamps, report-period freshness, and exact excerpt references. It does not crawl or authenticate the documents, verify reserves or solvency, or establish legal redemption rights. Its strongest result is ASSESSMENT_SUPPORTED, never verified stablecoin status; all results remain qualification_usable: false. Missing or stale evidence is UNKNOWN or incomplete, not fraud. See docs/stablecoin-evidence.md.
