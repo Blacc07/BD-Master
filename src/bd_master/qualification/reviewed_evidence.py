@@ -17,6 +17,7 @@ MAX_METRIC_AGE_DAYS = 90
 MAX_EVIDENCE_AGE_DAYS = {
     IDENTITY_CLAIM: 365,
     "market_making_or_hft_activity": 90,
+    "buying_signals": 90,
     "institutional_or_professional_presence": 180,
     "operational_business": 180,
     "crypto_payment_product_or_infrastructure": 90,
