@@ -14,6 +14,7 @@ from bd_master.research.first_party import inspect_first_party_page, discover_fi
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.readiness import qualification_readiness
+from bd_master.qualification.portfolio import portfolio_readiness
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
@@ -346,6 +347,11 @@ def _run_qualification_readiness(args) -> None:
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
+def _run_portfolio_readiness(args) -> None:
+    result = portfolio_readiness(_repository(args), args.pipeline)
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
 def _run_reviewed_decision(args) -> None:
     metrics = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
     if not isinstance(metrics, dict):
@@ -490,6 +496,13 @@ def build_parser() -> argparse.ArgumentParser:
     automated.add_argument("input", help="Path to JSON containing company_id, pipeline, and explicit commercial_metrics; hard checks and evidence are read from the reviewed database")
     automated.add_argument("--db", default="bd_master.sqlite3")
     automated.add_argument("--actor", default="automation")
+
+    portfolio = subparsers.add_parser(
+        "portfolio-readiness",
+        help="Report evidence gaps and latest qualification submissions across companies",
+    )
+    portfolio.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    portfolio.add_argument("--db", default="bd_master.sqlite3")
 
     reviewed_decision = subparsers.add_parser(
         "decide-reviewed",
@@ -665,6 +678,8 @@ def main(argv: list[str] | None = None) -> None:
         _run_reviewed_decision(args)
     elif args.command == "qualification-readiness":
         _run_qualification_readiness(args)
+    elif args.command == "portfolio-readiness":
+        _run_portfolio_readiness(args)
     elif args.command == "link-discovery-signals":
         _run_identity_matching(args)
     elif args.command == "identity-matches":
