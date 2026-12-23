@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from bd_master.database.repository import SQLiteRepository
 from bd_master.models import Company, Evidence
 from bd_master.qualification.portfolio import portfolio_readiness
+from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
+from bd_master.qualification.decision import evaluate_candidate
 
 
 def add_claim(repo, company_id, claim):
@@ -70,3 +72,49 @@ def test_portfolio_report_covers_both_pipelines_by_default(tmp_path):
     ]
     assert len(result["company_pipeline_rows"]) == 2
     assert all(item["company_id"] == company.company_id for item in result["company_pipeline_rows"])
+
+
+
+def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(tmp_path):
+    repo = SQLiteRepository(tmp_path / "portfolio-submission.sqlite3")
+    company = Company("Qualified Evidence Ltd", "https://qualified.example")
+    repo.save_company(company, actor="reviewer")
+    for claim in (
+        "company_identity_and_first_party_presence",
+        "market_making_or_hft_activity",
+        "institutional_or_professional_presence",
+        "commercial_capacity",
+        "buying_signals",
+    ):
+        add_claim(repo, company.company_id, claim)
+
+    observed = datetime.now(timezone.utc).isoformat()
+    metrics = {
+        name: {
+            "value": 82,
+            "source_url": "https://ready.example/evidence",
+            "observed_at": observed,
+            "method": "Reviewed internal metric rubric v1",
+        }
+        for name in (
+            "liquidity_and_trading_activity",
+            "market_quality_need",
+            "professional_maturity",
+            "buying_signals",
+            "ability_to_pay",
+        )
+    }
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", metrics,
+    )
+    decision = evaluate_candidate(payload).to_dict()
+    assert decision["submission_eligible"] is True
+    repo.save_automated_decision(company.company_id, decision, actor="test")
+
+    report = portfolio_readiness(repo, "market_making_hft")
+    row = report["company_pipeline_rows"][0]
+    summary = report["pipeline_summaries"][0]
+    assert row["latest_submission"] is not None
+    assert row["missing_metric_names"] == []
+    assert summary["submission_eligible_count"] == 1
+    assert summary["companies_missing_metrics"] == 0
