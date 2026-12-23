@@ -58,7 +58,7 @@ def test_nonstandard_port_is_rejected():
 def test_non_html_is_rejected():
     with patch("bd_master.research.people_discovery._assert_public_host"):
         with patch("bd_master.research.people_discovery.build_opener") as opener:
-            response=Response(); response.headers["Content-Type"]="application/pdf"
+            response=Response(); response.headers=Message(); response.headers["Content-Type"]="application/pdf"
             opener.return_value.open.return_value=response
             with pytest.raises(ValueError,match="HTML"):
                 discover_public_people(official_website="https://example.com",page_url="https://example.com/team",company_name="Example Co")
