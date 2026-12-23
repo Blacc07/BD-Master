@@ -133,7 +133,7 @@ def test_persist_mode_saves_candidates_but_never_qualifies(monkeypatch, tmp_path
     assert repo.saved_hft[0][1]["qualification_usable"] is False
     assert result["totals"]["companies_researched"] == 1
     assert result["safety"]["signals_linked_or_promoted"] == 0
-    assert result["stages"]["qualification"].startswith("NOT_RUN")
+    assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
 
 
 def test_invalid_actor_is_rejected_before_running(monkeypatch, tmp_path):
@@ -368,7 +368,7 @@ def test_payment_cycle_extracts_numeric_claims_without_persisting_in_dry_run(mon
     assert result["totals"]["crypto_payment_metric_claims"] == 2
     assert result["totals"]["crypto_payment_metric_claims_persisted"] == 0
     assert repo.saved_metric_claims == []
-    assert result["stages"]["qualification"].startswith("NOT_RUN")
+    assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
 
 
 def test_payment_cycle_persists_metric_claim_candidates_only_in_persist_mode(monkeypatch, tmp_path):
@@ -386,7 +386,7 @@ def test_payment_cycle_persists_metric_claim_candidates_only_in_persist_mode(mon
     assert result["totals"]["crypto_payment_metric_claims_persisted"] == 2
     assert len(repo.saved_metric_claims) == 2
     assert all(item["qualification_usable"] is False for item in repo.saved_metric_claims)
-    assert result["stages"]["qualification"].startswith("NOT_RUN")
+    assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
 
 
 def test_payment_cycle_collects_external_claim_candidates_in_dry_run(monkeypatch, tmp_path):
@@ -402,7 +402,7 @@ def test_payment_cycle_collects_external_claim_candidates_in_dry_run(monkeypatch
     assert result["totals"]["crypto_payment_external_corroboration_candidates"] == 1
     assert result["totals"]["crypto_payment_external_corroboration_persisted"] == 0
     assert repo.saved_external_corroboration == []
-    assert result["stages"]["qualification"].startswith("NOT_RUN")
+    assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
 
 
 def test_payment_cycle_persists_external_claim_candidates_only_when_requested(monkeypatch, tmp_path):
@@ -420,7 +420,7 @@ def test_payment_cycle_persists_external_claim_candidates_only_when_requested(mo
     assert result["totals"]["crypto_payment_external_corroboration_persisted"] == 1
     assert len(repo.saved_external_corroboration) == 1
     assert repo.saved_external_corroboration[0]["qualification_usable"] is False
-    assert result["stages"]["qualification"].startswith("NOT_RUN")
+    assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
 
 
 
