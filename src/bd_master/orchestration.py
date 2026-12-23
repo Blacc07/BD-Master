@@ -21,6 +21,7 @@ from bd_master.research.first_party import inspect_first_party_page
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
+from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
 from bd_master.new_company_discovery import (
     scan_database as scan_new_company_domains,
     extract_domain_candidates,
@@ -46,6 +47,7 @@ def run_cycle(
     persist: bool = False,
     actor: str = "pipeline_automation",
     max_research_companies: int = 10,
+    max_corroboration_articles: int = 5,
 ) -> dict:
     """Run bounded discovery and candidate matching; persist only with explicit opt-in.
 
@@ -57,6 +59,8 @@ def run_cycle(
         raise ValueError("An actor label is required")
     if isinstance(max_research_companies, bool) or not isinstance(max_research_companies, int) or not 1 <= max_research_companies <= 50:
         raise ValueError("max_research_companies must be an integer from 1 to 50")
+    if isinstance(max_corroboration_articles, bool) or not isinstance(max_corroboration_articles, int) or not 1 <= max_corroboration_articles <= 20:
+        raise ValueError("max_corroboration_articles must be an integer from 1 to 20")
     selected = [Pipeline(pipeline)] if pipeline else list(Pipeline)
     feeds = load_feeds(config_path)
     adapter = RSSDiscoveryAdapter(feeds)
@@ -224,6 +228,59 @@ def run_cycle(
                 f"first_party_research {company_id}: {type(exc).__name__}: {exc}"
             )
 
+    # Independently inspect a small number of matched Crypto Payments articles.
+    # A different publisher hostname is only a corroboration candidate, never proof
+    # of editorial independence or a verified commercial metric.
+    external_corroboration_candidates = 0
+    external_corroboration_persisted = 0
+    external_corroboration_errors: list[str] = []
+    article_targets: dict[str, list[str]] = {}
+    for match in identity_matches:
+        if (match.get("pipeline") == Pipeline.CRYPTO_PAYMENTS.value
+                and match.get("status") == "IDENTITY_MATCH_CANDIDATE"):
+            article_url = match.get("source_url")
+            if isinstance(article_url, str):
+                targets = article_targets.setdefault(match["company_id"], [])
+                if article_url not in targets and len(targets) < max_corroboration_articles:
+                    targets.append(article_url)
+    for company_id, article_urls in article_targets.items():
+        company = company_by_id.get(company_id)
+        if not company:
+            continue
+        try:
+            first_party_claims = repository.list_crypto_payment_metric_claims(company_id)
+        except Exception as exc:
+            external_corroboration_errors.append(
+                f"payment_corroboration {company_id}: first_party_claims "
+                f"{type(exc).__name__}: {exc}"
+            )
+            continue
+        for article_url in article_urls:
+            try:
+                page = inspect_first_party_page(
+                    article_url, article_url, purpose="company",
+                )
+                observation = {
+                    "source_url": page["source_url"],
+                    "page_title": page["page_title"],
+                    "extracted_text": page["text"],
+                    "retrieved_at": page["retrieved_at"],
+                }
+                candidate = assess_external_payment_claims(
+                    company, company["website"], observation, first_party_claims,
+                )
+                external_corroboration_candidates += 1
+                if persist:
+                    repository.save_crypto_payment_external_corroboration(
+                        company_id, candidate, actor=actor,
+                    )
+                    external_corroboration_persisted += 1
+            except Exception as exc:
+                external_corroboration_errors.append(
+                    f"payment_corroboration {company_id} {article_url}: "
+                    f"{type(exc).__name__}: {exc}"
+                )
+
     # Discover explicit unregistered-domain mentions from stored RSS articles.
     # In persist mode, fetch a small number of their homepages as unreviewed observations.
     # This stage never creates company records or promotes identity.
@@ -312,6 +369,8 @@ def run_cycle(
             "crypto_payment_assessments": payment_assessments,
             "crypto_payment_metric_claims": payment_metric_claims,
             "crypto_payment_metric_claims_persisted": payment_metric_claims_persisted,
+            "crypto_payment_external_corroboration_candidates": external_corroboration_candidates,
+            "crypto_payment_external_corroboration_persisted": external_corroboration_persisted,
             "new_company_domain_candidates": new_company_scan.get("candidate_count", 0),
             "new_company_domain_candidates_persisted": new_company_scan.get("newly_persisted", 0),
             "new_company_homepages_researched": sum(
@@ -352,5 +411,5 @@ def run_cycle(
             "automated_outreach": False,
             "trading_or_payments": False,
         },
-        "errors": discovery_errors + matching_errors + research_errors + new_company_errors,
+        "errors": discovery_errors + matching_errors + research_errors + external_corroboration_errors + new_company_errors,
     }
