@@ -32,3 +32,13 @@ With `--persist`, records are stored in `public_contact_candidates` with immutab
 
 
 Approved public contacts are included in the qualified internal submission records with a `decision_maker_count`. Companies can still qualify without a contact; the contact count is informational and never bypasses or weakens qualification gates.
+
+
+Export the latest qualified internal submissions, including only explicitly approved public contacts:
+
+```bash
+python -m bd_master submissions --pipeline market_making_hft --export-csv exports/hft-qualified.csv
+python -m bd_master submissions --pipeline crypto_payments --export-csv exports/payments-qualified.csv
+```
+
+The export contains company identity, pipeline, decision status, opportunity/evidence-confidence scores, evaluation timestamp, and the approved decision-maker records. It is an internal export only; it does not send email or messages.
