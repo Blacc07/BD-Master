@@ -1,0 +1,79 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from bd_master.database.repository import SQLiteRepository
+from bd_master.models import Company, Evidence
+from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
+
+
+class FakeMarketAdapter:
+    def __init__(self):
+        self.calls = []
+
+    def fetch_snapshot(self, symbol):
+        self.calls.append(symbol)
+        return {
+            "symbol": symbol,
+            "observed_at": "2026-12-23T12:00:00+00:00",
+            "ticker_24h": {"quote_volume": 1000000, "trade_count": 1234},
+            "order_book": {"spread_bps": 12.5, "bid_depth_quote_notional": 50000},
+            "qualification_warning": "Exchange-level data is not proof of company activity.",
+        }
+
+
+def _company_with_evidence(tmp_path, *, claim="company_exchange_symbol_attribution",
+                           source_url="https://example.com/markets",
+                           excerpt="Our company actively trades ABCUSDT on Binance.",
+                           observed_at="2026-12-20T10:00:00+00:00"):
+    repo = SQLiteRepository(tmp_path / "market-observation.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    repo.add_evidence(
+        company.company_id, "market_making_hft",
+        Evidence("Official markets page", source_url, claim, excerpt,
+                 observed_at=datetime.fromisoformat(observed_at), confidence=0.95),
+        actor="reviewer",
+    )
+    return repo, company
+
+
+def test_exact_symbol_requires_fresh_official_domain_attribution(tmp_path):
+    repo, company = _company_with_evidence(tmp_path)
+    adapter = FakeMarketAdapter()
+    result = collect_attributed_hft_snapshot(
+        repo, company.company_id, "ABCUSDT", adapter=adapter,
+        as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
+    )
+    assert adapter.calls == ["ABCUSDT"]
+    assert result["symbol_attribution"]["status"] == "FRESH_REVIEWED_OFFICIAL_DOMAIN_ATTRIBUTION"
+    assert result["review_status"] == "UNREVIEWED"
+    assert result["qualification_usable"] is False
+    assert result["market_snapshot"]["ticker_24h"]["quote_volume"] == 1000000
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"source_url": "https://lookalike.example/markets"},
+    {"excerpt": "We discuss market making but disclose no exchange instrument."},
+    {"observed_at": "2026-01-01T10:00:00+00:00"},
+    {"claim": "market_making_or_hft_activity"},
+])
+def test_snapshot_refuses_unattributed_or_stale_symbols(tmp_path, kwargs):
+    repo, company = _company_with_evidence(tmp_path, **kwargs)
+    adapter = FakeMarketAdapter()
+    with pytest.raises(ValueError, match="No fresh official-domain"):
+        collect_attributed_hft_snapshot(
+            repo, company.company_id, "ABCUSDT", adapter=adapter,
+            as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
+        )
+    assert adapter.calls == []
+
+
+def test_symbol_match_is_exact_not_substring(tmp_path):
+    repo, company = _company_with_evidence(
+        tmp_path, excerpt="Our public page mentions XABCUSDTY only."
+    )
+    adapter = FakeMarketAdapter()
+    with pytest.raises(ValueError):
+        collect_attributed_hft_snapshot(repo, company.company_id, "ABCUSDT", adapter=adapter)
+    assert adapter.calls == []
