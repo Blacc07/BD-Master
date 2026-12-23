@@ -51,3 +51,10 @@ candidate = build_wallet_transfer_activity(wallet, observations)
 
 The example addresses and block range are placeholders. Supply only addresses
 and official URLs independently verified from source material.
+
+
+## Daily activity and token metadata
+
+When the transfer adapter's default timestamp enrichment is enabled, each log is joined to its block header and the returned block hash must match the log's block hash. The integration groups retained transfers by UTC calendar day, separately counting inbound/outbound direction relative to the disclosed address and raw amount sums. It does not interpret those counts as payments.
+
+An optional `token_metadata` argument accepts output from `EvmErc20TransferResearch.fetch_token_metadata` only when chain ID and exact contract address match. If on-chain decimals are available, they must match the transfer rows. Name, symbol, and decimals are contract-reported metadata and do not prove legitimacy, stablecoin status, reserves, issuer identity, or fiat backing.

@@ -164,3 +164,60 @@ def test_does_not_mix_token_decimals():
 def test_rejects_qualification_usable_input():
     with pytest.raises(PaymentActivityEvidenceError, match="non-qualifying"):
         build_wallet_transfer_activity(disclosure(), observation(qualification_usable=True))
+
+
+
+def test_daily_utc_buckets_are_built_only_from_block_timestamps():
+    first = transfer(block_timestamp_utc="2026-12-22T23:59:00+00:00", block_timestamp_unix=1797983940)
+    second = transfer(
+        transaction_hash="0x" + "6" * 64, log_index=1,
+        block_timestamp_utc="2026-12-23T00:01:00+00:00", block_timestamp_unix=1797984060,
+    )
+    result = build_wallet_transfer_activity(disclosure(), observation([first, second]))
+    assert [row["date_utc"] for row in result["daily_activity_utc"]] == ["2026-12-22", "2026-12-23"]
+    assert result["daily_activity_utc"][0]["transfer_count"] == 1
+    assert result["daily_activity_status"] == "available_from_verified_block_headers"
+
+
+def test_rejects_partial_block_timestamp_enrichment():
+    first = transfer(block_timestamp_utc="2026-12-23T00:01:00+00:00")
+    second = transfer(transaction_hash="0x" + "7" * 64, log_index=1)
+    with pytest.raises(PaymentActivityEvidenceError, match="all retained"):
+        build_wallet_transfer_activity(disclosure(), observation([first, second]))
+
+
+def test_joins_contract_reported_metadata_only_when_exact_chain_and_contract_match():
+    metadata = {
+        "metadata_source": "on_chain_eth_call",
+        "source_url": "https://rpc.example.net",
+        "observed_at": TIME,
+        "chain_id": 1,
+        "token_contract": TOKEN,
+        "metadata_fields": {"name": "Example USD", "symbol": "EUSD", "decimals": 6},
+        "metadata_complete": True,
+        "contract_reported_metadata_only": True,
+        "qualification_usable": False,
+    }
+    result = build_wallet_transfer_activity(disclosure(), observation(), metadata)
+    assert result["token_metadata"]["metadata_fields"]["symbol"] == "EUSD"
+    assert result["token_metadata"]["stablecoin_status_verified"] is False
+
+
+def test_rejects_contract_metadata_for_another_token():
+    metadata = {
+        "metadata_source": "on_chain_eth_call", "source_url": "https://rpc.example.net",
+        "observed_at": TIME, "chain_id": 1, "token_contract": OTHER,
+        "metadata_fields": {"decimals": 6}, "qualification_usable": False,
+    }
+    with pytest.raises(PaymentActivityEvidenceError, match="does not match"):
+        build_wallet_transfer_activity(disclosure(), observation(), metadata)
+
+
+def test_rejects_decimals_that_conflict_with_on_chain_contract_metadata():
+    metadata = {
+        "metadata_source": "on_chain_eth_call", "source_url": "https://rpc.example.net",
+        "observed_at": TIME, "chain_id": 1, "token_contract": TOKEN,
+        "metadata_fields": {"decimals": 18}, "qualification_usable": False,
+    }
+    with pytest.raises(PaymentActivityEvidenceError, match="decimals"):
+        build_wallet_transfer_activity(disclosure(), observation(), metadata)
