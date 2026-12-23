@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
 
 from bd_master.discovery.review import SignalReviewState, validate_transition
 from bd_master.models import AuditEvent, Company, Contact, DecisionStatus, Evidence, Opportunity, Pipeline
+from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS
 from bd_master.qualification.rules import qualify
 from bd_master.scoring.score import score_opportunity
 
@@ -426,6 +427,115 @@ class SQLiteRepository:
                  json.dumps(event.details, sort_keys=True), event.occurred_at.isoformat()),
             )
 
+    def save_reviewed_commercial_metric(
+        self, company_id: str, pipeline: str, metric_name: str, value: float,
+        source_url: str, observed_at: str, method: str, reviewer: str,
+    ) -> int:
+        """Persist one explicit metric review tied to claim-specific reviewed evidence."""
+        selected_pipeline = Pipeline(pipeline).value
+        if metric_name not in PIPELINE_DIMENSIONS[selected_pipeline]:
+            raise ValueError(f"Unsupported commercial metric for {selected_pipeline}: {metric_name}")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
+            raise ValueError("Commercial metric value must be a number from 0 to 100")
+        if not isinstance(method, str) or not method.strip():
+            raise ValueError("A metric calculation method is required")
+        if not isinstance(reviewer, str) or not reviewer.strip():
+            raise ValueError("A reviewer identity is required")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        try:
+            standard_port = parsed.port in (None, 443) if parsed else False
+        except ValueError:
+            standard_port = False
+        if (not parsed or parsed.scheme != "https" or not parsed.hostname
+                or parsed.username or parsed.password or not standard_port):
+            raise ValueError("Metric source URL must be credential-free standard-port HTTPS")
+        try:
+            observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Metric observation time must be ISO-8601") from exc
+        if observed.tzinfo is None or observed.utcoffset() is None:
+            raise ValueError("Metric observation time must include a timezone")
+        now_dt = datetime.now(timezone.utc)
+        if observed > now_dt + timedelta(minutes=5):
+            raise ValueError("Metric observation time is materially in the future")
+        now = now_dt.isoformat()
+        required_claims = METRIC_EVIDENCE_CLAIMS[selected_pipeline][metric_name]
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            placeholders = ",".join("?" for _ in required_claims)
+            evidence = connection.execute(
+                f"""SELECT 1 FROM evidence
+                    WHERE company_id=? AND pipeline=? AND source_url=?
+                      AND claim IN ({placeholders}) LIMIT 1""",
+                (company_id, selected_pipeline, source_url, *sorted(required_claims)),
+            ).fetchone()
+            if evidence is None:
+                expected = ", ".join(sorted(required_claims))
+                raise ValueError(
+                    f"Metric source must have reviewed evidence for claim(s): {expected}"
+                )
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO reviewed_commercial_metrics(
+                   company_id,pipeline,metric_name,value,source_url,observed_at,
+                   method,reviewed_by,reviewed_at,created_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (company_id, selected_pipeline, metric_name, float(value), source_url,
+                 observed.astimezone(timezone.utc).isoformat(), method.strip(),
+                 reviewer.strip(), now, now),
+            )
+            if cursor.rowcount:
+                metric_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "reviewed_commercial_metric_saved", reviewer.strip(),
+                     json.dumps({"metric_id": metric_id, "pipeline": selected_pipeline,
+                                 "metric_name": metric_name, "value": float(value),
+                                 "source_url": source_url, "observed_at": observed.isoformat()}), now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT metric_id FROM reviewed_commercial_metrics
+                       WHERE company_id=? AND pipeline=? AND metric_name=?
+                         AND source_url=? AND observed_at=?""",
+                    (company_id, selected_pipeline, metric_name, source_url,
+                     observed.astimezone(timezone.utc).isoformat()),
+                ).fetchone()
+                metric_id = int(row["metric_id"])
+        return metric_id
+
+    def list_reviewed_commercial_metrics(self, company_id: str, pipeline: str) -> dict:
+        """Return the latest reviewed observation for each metric in one pipeline."""
+        selected_pipeline = Pipeline(pipeline).value
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT metric_id,metric_name,value,source_url,observed_at,method,
+                          reviewed_by,reviewed_at
+                   FROM reviewed_commercial_metrics
+                   WHERE company_id=? AND pipeline=?
+                   ORDER BY observed_at DESC,metric_id DESC""",
+                (company_id, selected_pipeline),
+            ).fetchall()
+        result = {}
+        for row in rows:
+            item = dict(row)
+            name = item.pop("metric_name")
+            if name not in result:
+                result[name] = {
+                    "value": item["value"],
+                    "source_url": item["source_url"],
+                    "observed_at": item["observed_at"],
+                    "method": item["method"],
+                    "reviewed_by": item["reviewed_by"],
+                    "reviewed_at": item["reviewed_at"],
+                    "metric_id": item["metric_id"],
+                }
+        return result
+
     def save_automated_decision(self, company_id: str, decision: dict, actor: str = "automation") -> int:
         """Persist an immutable decision snapshot and expose eligible leads in submissions."""
         if not actor.strip():
@@ -450,6 +560,19 @@ class SQLiteRepository:
             ).fetchone()
             if company is None:
                 raise KeyError(f"Unknown company: {company_id}")
+            previous = connection.execute(
+                """SELECT decision_id,decision_json FROM qualification_decisions
+                   WHERE company_id=? AND pipeline=?
+                   ORDER BY decision_id DESC LIMIT 1""",
+                (company_id, pipeline.value),
+            ).fetchone()
+            if previous is not None:
+                previous_snapshot = json.loads(previous["decision_json"])
+                current_snapshot = json.loads(json.dumps(decision, sort_keys=True))
+                previous_snapshot.pop("evaluated_at", None)
+                current_snapshot.pop("evaluated_at", None)
+                if previous_snapshot == current_snapshot:
+                    return int(previous["decision_id"])
             cursor = connection.execute(
                 """INSERT INTO qualification_decisions(
                    company_id,pipeline,status,submission_eligible,opportunity_score,

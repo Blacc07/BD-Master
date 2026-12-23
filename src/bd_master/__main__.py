@@ -347,6 +347,87 @@ def _run_qualification_readiness(args) -> None:
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
+def _run_metric_command(args) -> None:
+    repo = _repository(args)
+    if args.metric_command == "add":
+        metric_id = repo.save_reviewed_commercial_metric(
+            args.company_id, args.pipeline, args.name, args.value,
+            args.source_url, args.observed_at, args.method, args.reviewer,
+        )
+        result = {"metric_id": metric_id, "company_id": args.company_id,
+                  "pipeline": args.pipeline, "metric_name": args.name,
+                  "saved": True}
+    elif args.metric_command == "list":
+        result = {
+            "company_id": args.company_id,
+            "pipeline": args.pipeline,
+            "metrics": repo.list_reviewed_commercial_metrics(args.company_id, args.pipeline),
+        }
+    else:
+        raise ValueError("Unsupported metric command")
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+def _run_evaluate_ready(args) -> None:
+    repo = _repository(args)
+    pipelines = [args.pipeline] if args.pipeline else [
+        Pipeline.MARKET_MAKING_HFT.value, Pipeline.CRYPTO_PAYMENTS.value,
+    ]
+    evaluated = []
+    skipped = 0
+    errors = []
+    for company in repo.list_companies():
+        for pipeline in pipelines:
+            metrics = repo.list_reviewed_commercial_metrics(company["company_id"], pipeline)
+            evidence = repo.list_pipeline_evidence(company["company_id"], pipeline)
+            if not evidence and not metrics:
+                skipped += 1
+                continue
+            try:
+                payload = build_reviewed_evidence_payload(
+                    repo, company["company_id"], pipeline, metrics,
+                )
+                decision = evaluate_candidate(payload).to_dict()
+                decision_id = repo.save_automated_decision(
+                    company["company_id"], decision, actor=args.actor,
+                )
+                evaluated.append({
+                    "company_id": company["company_id"],
+                    "company_name": company["name"],
+                    "pipeline": pipeline,
+                    "decision_id": decision_id,
+                    "status": decision["status"],
+                    "submission_eligible": decision["submission_eligible"],
+                    "opportunity_score": decision["opportunity_score"],
+                    "evidence_confidence": decision["evidence_confidence"],
+                    "missing_hard_checks": [
+                        name for name, status in payload["hard_checks"].items()
+                        if status != "PASS"
+                    ],
+                    "fresh_metric_names": sorted(payload["commercial_metrics"]),
+                    "stale_evidence_excluded": payload["stale_evidence"],
+                    "stale_metrics_excluded": payload["stale_metrics"],
+                })
+            except Exception as exc:
+                errors.append({
+                    "company_id": company["company_id"],
+                    "pipeline": pipeline,
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
+    submissions = repo.list_submissions(args.pipeline)
+    print(json.dumps({
+        "run_type": "REVIEWED_EVIDENCE_AUTOMATED_EVALUATION",
+        "evaluated_count": len(evaluated),
+        "skipped_without_reviewed_inputs": skipped,
+        "error_count": len(errors),
+        "results": evaluated,
+        "errors": errors,
+        "current_submission_count": len(submissions),
+        "outreach_sent": False,
+        "trading_or_payments_performed": False,
+    }, indent=2, ensure_ascii=False))
+
+
 def _run_portfolio_readiness(args) -> None:
     result = portfolio_readiness(_repository(args), args.pipeline)
     print(json.dumps(result, indent=2, ensure_ascii=False))
@@ -496,6 +577,34 @@ def build_parser() -> argparse.ArgumentParser:
     automated.add_argument("input", help="Path to JSON containing company_id, pipeline, and explicit commercial_metrics; hard checks and evidence are read from the reviewed database")
     automated.add_argument("--db", default="bd_master.sqlite3")
     automated.add_argument("--actor", default="automation")
+
+    metric_parser = subparsers.add_parser(
+        "metric",
+        help="Add or list explicit reviewed commercial metric observations",
+    )
+    metric_commands = metric_parser.add_subparsers(dest="metric_command", required=True)
+    metric_add = metric_commands.add_parser("add", help="Store one reviewed metric observation")
+    metric_add.add_argument("company_id")
+    metric_add.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    metric_add.add_argument("--name", required=True)
+    metric_add.add_argument("--value", type=float, required=True)
+    metric_add.add_argument("--source-url", required=True)
+    metric_add.add_argument("--observed-at", required=True)
+    metric_add.add_argument("--method", required=True)
+    metric_add.add_argument("--reviewer", required=True)
+    metric_add.add_argument("--db", default="bd_master.sqlite3")
+    metric_list = metric_commands.add_parser("list", help="List latest reviewed metrics for one pipeline")
+    metric_list.add_argument("company_id")
+    metric_list.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    metric_list.add_argument("--db", default="bd_master.sqlite3")
+
+    evaluate = subparsers.add_parser(
+        "evaluate-ready",
+        help="Evaluate all companies using only reviewed evidence and stored reviewed metrics",
+    )
+    evaluate.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    evaluate.add_argument("--db", default="bd_master.sqlite3")
+    evaluate.add_argument("--actor", default="scheduled_qualification")
 
     portfolio = subparsers.add_parser(
         "portfolio-readiness",
@@ -680,6 +789,10 @@ def main(argv: list[str] | None = None) -> None:
         _run_qualification_readiness(args)
     elif args.command == "portfolio-readiness":
         _run_portfolio_readiness(args)
+    elif args.command == "metric":
+        _run_metric_command(args)
+    elif args.command == "evaluate-ready":
+        _run_evaluate_ready(args)
     elif args.command == "link-discovery-signals":
         _run_identity_matching(args)
     elif args.command == "identity-matches":

@@ -104,3 +104,28 @@ reviewed against source update frequency and the actual buying cycle before
 deployment. A metric tied to stale supporting evidence is excluded as well.
 The decision report lists stale evidence and metrics so operators can refresh
 the underlying sources rather than silently relying on old facts.
+
+## Stored metric observations and scheduled evaluation
+
+Commercial metric observations can be stored explicitly after review:
+
+    python -m bd_master metric add COMPANY_ID --pipeline market_making_hft --name liquidity_and_trading_activity --value 78 --source-url https://company.example/markets --observed-at 2026-12-23T10:00:00+00:00 --method "Reviewed 30-day liquidity rubric v1" --reviewer analyst --db data/bd_master.sqlite3
+    python -m bd_master metric list COMPANY_ID --pipeline market_making_hft --db data/bd_master.sqlite3
+
+The repository accepts only metric names defined for the selected pipeline,
+valid 0–100 values, timezone-aware observations, standard-port HTTPS sources,
+and a source URL that has reviewed evidence for the metric's mapped claim.
+Observations are append-only and audited; the latest observation per metric
+is used for evaluation. Stale observations are excluded by the decision
+adapter rather than silently refreshed.
+
+The scheduled `evaluate-ready` command evaluates companies from stored
+pipeline-scoped reviewed evidence and latest reviewed metric observations:
+
+    python -m bd_master evaluate-ready --db data/bd_master.sqlite3
+
+It skips companies with no reviewed inputs, isolates per-company errors, and
+persists immutable decision snapshots. Identical consecutive decisions are
+idempotent and do not create duplicate snapshots. A latest non-eligible
+decision supersedes an earlier eligible submission. Only qualified decisions
+appear in the internal submission list; no outreach is sent.

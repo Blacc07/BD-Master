@@ -26,8 +26,9 @@ daily production reports, and pre-deployment acceptance checks.
 ## Scheduled private report
 
 The private `daily-discovery` GitHub Actions workflow runs the bounded
-autonomous `run-cycle --persist` research process for both pipelines, then
-generates `data/portfolio-readiness.json` and commits the report alongside
+autonomous `run-cycle --persist` research process for both pipelines, runs
+`evaluate-ready` against stored reviewed evidence and metric observations,
+then generates `data/portfolio-readiness.json` and commits the report alongside
 the SQLite database. The research cycle stores only unreviewed candidates and
 does not create qualification decisions or send outreach. This happens only
 when that workflow is
