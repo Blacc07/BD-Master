@@ -83,3 +83,22 @@ def test_discovery_rejects_nonstandard_port_and_private_host():
     ]):
         with pytest.raises(ValueError, match="non-public"):
             discover_first_party_research_links("https://issuer.example/")
+
+
+
+def test_discovery_finds_same_site_decision_maker_pages_without_fetching_them():
+    result = discover("""
+      <a href="/about/leadership">Executive leadership</a>
+      <a href="/company/team">Meet our team</a>
+      <a href="https://profiles.example/team">External team directory</a>
+    """)
+
+    candidates = result["candidate_urls"]["decision_makers"]
+    assert len(candidates) == 2
+    assert {item["url"] for item in candidates} == {
+        "https://issuer.example/about/leadership",
+        "https://issuer.example/company/team",
+    }
+    assert all(item["status"] == "UNFETCHED_CANDIDATE" for item in candidates)
+    assert result["pages_crawled"] == 1
+    assert result["qualification_effect"] == "NONE"
