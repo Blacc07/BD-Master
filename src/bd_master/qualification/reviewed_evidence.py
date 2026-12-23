@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from bd_master.qualification.decision import PIPELINE_CHECKS
+from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_CHECKS
 
 
 IDENTITY_CLAIM = "company_identity_and_first_party_presence"
@@ -145,17 +145,61 @@ def build_reviewed_evidence_payload(
     stale_metrics = []
     fresh_metrics = {}
     for name, metric in commercial_metrics.items():
-        if not isinstance(metric, dict):
-            fresh_metrics[name] = metric
+        if name not in METRIC_EVIDENCE_CLAIMS[pipeline]:
+            stale_metrics.append({
+                "metric": name,
+                "reason": "UNSUPPORTED_COMMERCIAL_METRIC",
+            })
             continue
+        if not isinstance(metric, dict):
+            stale_metrics.append({
+                "metric": name,
+                "reason": "INVALID_METRIC_RECORD",
+            })
+            continue
+
         source_url = metric.get("source_url")
-        if isinstance(source_url, str) and source_url in all_https_urls and source_url not in fresh_https_urls:
+        parsed_metric_source = urlparse(source_url) if isinstance(source_url, str) else None
+        try:
+            standard_metric_port = parsed_metric_source.port in (None, 443) if parsed_metric_source else False
+        except ValueError:
+            standard_metric_port = False
+        if (not parsed_metric_source or parsed_metric_source.scheme != "https"
+                or not parsed_metric_source.hostname or parsed_metric_source.username
+                or parsed_metric_source.password or not standard_metric_port):
+            stale_metrics.append({
+                "metric": name,
+                "source_url": source_url,
+                "reason": "INVALID_METRIC_SOURCE_URL",
+            })
+            continue
+        if source_url not in all_https_urls:
+            stale_metrics.append({
+                "metric": name,
+                "source_url": source_url,
+                "reason": "METRIC_SOURCE_EVIDENCE_MISSING",
+            })
+            continue
+        if source_url not in fresh_https_urls:
             stale_metrics.append({
                 "metric": name,
                 "source_url": source_url,
                 "reason": "METRIC_SOURCE_EVIDENCE_STALE",
             })
             continue
+
+        supporting_claims = METRIC_EVIDENCE_CLAIMS[pipeline][name]
+        if not any(
+            item["source_url"] == source_url and item["claim"] in supporting_claims
+            for item in evidence
+        ):
+            stale_metrics.append({
+                "metric": name,
+                "source_url": source_url,
+                "reason": "METRIC_SOURCE_CLAIM_MISMATCH",
+            })
+            continue
+
         is_fresh, reason = _freshness(
             metric.get("observed_at", ""), now=now, max_age_days=MAX_METRIC_AGE_DAYS,
         )
