@@ -963,6 +963,76 @@ class SQLiteRepository:
             result.append(item)
         return result
 
+    def save_identity_activity_candidate(self, identity_candidate_id: int, assessment: dict,
+                                         actor: str = "identity_activity_automation") -> int:
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if assessment.get("record_type") != "IDENTITY_AND_ACTIVITY_CONVERGENCE_CANDIDATE":
+            raise ValueError("A supported identity/activity candidate is required")
+        if assessment.get("review_status") != "UNREVIEWED" or assessment.get("qualification_usable") is not False:
+            raise ValueError("Identity/activity candidates must remain unreviewed and non-qualifying")
+        source_url = assessment.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        if not parsed or parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("Candidate source must be a credential-free HTTPS URL")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            identity = connection.execute(
+                """SELECT company_id,signal_id,pipeline,source_url,status
+                   FROM signal_identity_match_candidates WHERE candidate_id=?""",
+                (identity_candidate_id,),
+            ).fetchone()
+            if identity is None:
+                raise KeyError(f"Unknown identity candidate: {identity_candidate_id}")
+            if identity["status"] != "IDENTITY_MATCH_CANDIDATE":
+                raise ValueError("Only unambiguous identity candidates can be converged")
+            if (identity["company_id"] != assessment.get("company_id")
+                or identity["signal_id"] != assessment.get("signal_id")
+                or identity["pipeline"] != assessment.get("pipeline")
+                or identity["source_url"] != source_url):
+                raise ValueError("Assessment does not match the stored identity candidate")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO identity_activity_candidates(
+                   identity_candidate_id,company_id,signal_id,pipeline,source_url,status,
+                   assessment_json,review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (identity_candidate_id, identity["company_id"], identity["signal_id"],
+                 identity["pipeline"], source_url, assessment["status"],
+                 json.dumps(assessment, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                convergence_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (identity["company_id"], "identity_activity_candidate_saved", actor,
+                     json.dumps({"convergence_id": convergence_id,
+                                 "identity_candidate_id": identity_candidate_id,
+                                 "signal_id": identity["signal_id"], "source_url": source_url,
+                                 "status": assessment["status"], "qualification_usable": False}), now),
+                )
+            else:
+                row = connection.execute(
+                    "SELECT convergence_id FROM identity_activity_candidates WHERE identity_candidate_id=?",
+                    (identity_candidate_id,),
+                ).fetchone()
+                convergence_id = int(row["convergence_id"])
+            return convergence_id
+
+    def list_identity_activity_candidates(self) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT convergence_id,identity_candidate_id,company_id,signal_id,pipeline,
+                          source_url,status,review_status,qualification_usable,assessment_json
+                   FROM identity_activity_candidates ORDER BY convergence_id DESC"""
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["assessment"] = json.loads(item.pop("assessment_json"))
+            result.append(item)
+        return result
+
     def list_audit_events(self, entity_id: str | None = None) -> list[dict]:
         query = "SELECT entity_id,action,actor,details_json,occurred_at FROM audit_events"
         params: tuple = ()

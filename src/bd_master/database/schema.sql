@@ -192,3 +192,22 @@ CREATE TABLE IF NOT EXISTS signal_identity_match_candidates (
 );
 CREATE INDEX IF NOT EXISTS idx_identity_match_candidates_company
     ON signal_identity_match_candidates(company_id, pipeline, candidate_id);
+
+
+-- Identity plus activity language remains a separate, non-qualifying candidate layer.
+CREATE TABLE IF NOT EXISTS identity_activity_candidates (
+    convergence_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    identity_candidate_id INTEGER NOT NULL REFERENCES signal_identity_match_candidates(candidate_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    signal_id TEXT NOT NULL REFERENCES discovery_signals(signal_id),
+    pipeline TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    status TEXT NOT NULL,
+    assessment_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(identity_candidate_id)
+);
+CREATE INDEX IF NOT EXISTS idx_identity_activity_company
+    ON identity_activity_candidates(company_id, pipeline, convergence_id);
