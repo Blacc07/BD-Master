@@ -163,6 +163,7 @@ def test_first_party_research_queue_returns_only_review_required_unresearched_pi
             company.company_id, "https://newhft.example/", "New HFT Firm",
             "2026-12-23T10:00:00+00:00", "{}", "2026-12-23T10:00:00+00:00",
         ))
+        connection.commit()
 
     assert repo.list_companies_requiring_first_party_research(
         [Pipeline.MARKET_MAKING_HFT.value]
