@@ -146,6 +146,7 @@ def test_first_party_research_queue_returns_only_review_required_unresearched_pi
             "UPDATE opportunities SET status='REVIEW_REQUIRED' WHERE company_id=?",
             (company.company_id,),
         )
+        connection.commit()
         rows = repo.list_companies_requiring_first_party_research(
             [Pipeline.MARKET_MAKING_HFT.value]
         )
@@ -181,6 +182,7 @@ def test_first_party_research_queue_keeps_pipeline_opportunities_independent(tmp
             "UPDATE opportunities SET status='REVIEW_REQUIRED' WHERE company_id=? AND pipeline=?",
             (company.company_id, Pipeline.MARKET_MAKING_HFT.value),
         )
+        connection.commit()
 
     rows = repo.list_companies_requiring_first_party_research()
     assert {(row["company_id"], row["pipeline"]) for row in rows} == {
