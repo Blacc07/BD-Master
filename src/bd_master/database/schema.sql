@@ -169,3 +169,26 @@ CREATE TABLE IF NOT EXISTS corroboration_candidates (
 );
 CREATE INDEX IF NOT EXISTS idx_corroboration_company
     ON corroboration_candidates(company_id, pipeline, candidate_id);
+
+
+-- Exact article/company text matches remain candidates, never automatic ownership links.
+CREATE TABLE IF NOT EXISTS signal_identity_match_candidates (
+    candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    signal_id TEXT NOT NULL REFERENCES discovery_signals(signal_id),
+    pipeline TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    match_method TEXT NOT NULL CHECK(match_method IN (
+        'EXACT_OFFICIAL_DOMAIN_MENTION','EXACT_COMPANY_NAME_MENTION'
+    )),
+    status TEXT NOT NULL CHECK(status IN (
+        'IDENTITY_MATCH_CANDIDATE','AMBIGUOUS_IDENTITY_CANDIDATE'
+    )),
+    match_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, signal_id)
+);
+CREATE INDEX IF NOT EXISTS idx_identity_match_candidates_company
+    ON signal_identity_match_candidates(company_id, pipeline, candidate_id);
