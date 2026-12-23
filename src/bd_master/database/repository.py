@@ -367,6 +367,75 @@ class SQLiteRepository:
             result.append(item)
         return result
 
+    def review_public_contact_candidate(
+        self, company_id: str, candidate_id: int, decision: str,
+        actor: str, notes: str = "",
+    ) -> dict:
+        """Record an explicit analyst decision; approval creates a normal public contact."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if decision not in {"APPROVE_AS_CONTACT", "REJECT"}:
+            raise ValueError("Decision must be APPROVE_AS_CONTACT or REJECT")
+        if not isinstance(notes, str):
+            raise ValueError("Review notes must be text")
+        reviewed_at = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            candidate = connection.execute(
+                """SELECT candidate_id,company_id,full_name,role,email,source_url,
+                          review_status,qualification_effect
+                   FROM public_contact_candidates
+                   WHERE candidate_id=? AND company_id=?""",
+                (candidate_id, company_id),
+            ).fetchone()
+            if candidate is None:
+                raise KeyError(f"Unknown public contact candidate: {candidate_id}")
+            if candidate["review_status"] != "UNREVIEWED" or candidate["qualification_effect"] != "NONE":
+                raise ValueError("Candidate state is not eligible for analyst review")
+            cursor = connection.execute(
+                """INSERT INTO public_contact_candidate_reviews(
+                   candidate_id,decision,reviewed_by,reviewed_at,notes
+                   ) VALUES(?,?,?,?,?)""",
+                (candidate_id, decision, actor.strip(), reviewed_at, notes.strip()),
+            )
+            review_id = int(cursor.lastrowid)
+            contact_inserted = False
+            if decision == "APPROVE_AS_CONTACT":
+                contact_cursor = connection.execute(
+                    """INSERT OR IGNORE INTO contacts(
+                       company_id,full_name,role,source_url,publicly_listed,email
+                       ) VALUES(?,?,?,?,1,?)""",
+                    (company_id, candidate["full_name"], candidate["role"],
+                     candidate["source_url"], candidate["email"]),
+                )
+                contact_inserted = bool(contact_cursor.rowcount)
+                if contact_inserted:
+                    connection.execute(
+                        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                           VALUES(?,?,?,?,?)""",
+                        (company_id, "public_contact_added", actor.strip(),
+                         json.dumps({"full_name": candidate["full_name"],
+                                     "role": candidate["role"],
+                                     "source_url": candidate["source_url"],
+                                     "email_supplied": bool(candidate["email"]),
+                                     "candidate_id": candidate_id,
+                                     "review_id": review_id}), reviewed_at),
+                    )
+            connection.execute(
+                """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                   VALUES(?,?,?,?,?)""",
+                (company_id, "public_contact_candidate_reviewed", actor.strip(),
+                 json.dumps({"candidate_id": candidate_id, "review_id": review_id,
+                             "decision": decision, "contact_inserted": contact_inserted}),
+                 reviewed_at),
+            )
+        return {
+            "candidate_id": candidate_id,
+            "review_id": review_id,
+            "decision": decision,
+            "contact_inserted": contact_inserted,
+            "qualification_effect": "NONE",
+        }
+
     def add_contact(self, company_id: str, contact: Contact, actor: str) -> bool:
         """Store only explicitly sourced, publicly listed professional contacts."""
         if not actor.strip():
