@@ -788,6 +788,102 @@ class SQLiteRepository:
         return result
 
 
+    def save_crypto_payment_external_corroboration(self, company_id: str,
+                                                    candidate: dict,
+                                                    actor: str = "research_automation") -> int:
+        """Persist an external payment claim comparison as an unreviewed candidate."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if (not isinstance(candidate, dict)
+                or candidate.get("record_type") != "CRYPTO_PAYMENT_EXTERNAL_CORROBORATION_CANDIDATE"
+                or candidate.get("company_id") != company_id
+                or candidate.get("review_status") != "UNREVIEWED"
+                or candidate.get("qualification_usable") is not False
+                or candidate.get("publisher_domain_differs_from_company") is not True):
+            raise ValueError("An external, unreviewed, non-qualifying corroboration candidate is required")
+        source_url = candidate.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        try:
+            valid_port = parsed.port in (None, 443) if parsed else False
+        except ValueError:
+            valid_port = False
+        if (not parsed or parsed.scheme != "https" or not parsed.hostname
+                or parsed.username or parsed.password or not valid_port):
+            raise ValueError("External article source must be standard-port HTTPS")
+        publisher = parsed.hostname.lower().removeprefix("www.")
+        if publisher != candidate.get("publisher_domain"):
+            raise ValueError("Publisher domain does not match external source URL")
+        claims = candidate.get("claims")
+        if not isinstance(claims, list) or any(
+            not isinstance(item, dict) or item.get("qualification_usable") is not False
+            for item in claims
+        ):
+            raise ValueError("Every external claim must remain non-qualifying")
+        try:
+            retrieved = datetime.fromisoformat(candidate.get("retrieved_at").replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("External corroboration timestamp must be ISO-8601") from exc
+        if retrieved.tzinfo is None or retrieved.utcoffset() is None:
+            raise ValueError("External corroboration timestamp must include a timezone")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            official_host = (official.hostname or "").lower().removeprefix("www.")
+            if official.scheme != "https" or not official_host:
+                raise ValueError("Company must have a recorded official HTTPS website")
+            if (publisher == official_host or publisher.endswith("." + official_host)
+                    or official_host.endswith("." + publisher)):
+                raise ValueError("External publisher must be on a different domain from the company")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO crypto_payment_external_corroboration(
+                   company_id,source_url,publisher_domain,retrieved_at,candidate_json,
+                   review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (company_id, source_url, publisher, retrieved.isoformat(),
+                 json.dumps(candidate, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                candidate_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "crypto_payment_external_corroboration_saved", actor,
+                     json.dumps({"corroboration_id": candidate_id,
+                                 "source_url": source_url,
+                                 "claim_count": len(claims),
+                                 "qualification_usable": False}), now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT corroboration_id FROM crypto_payment_external_corroboration
+                       WHERE company_id=? AND source_url=? AND retrieved_at=?""",
+                    (company_id, source_url, retrieved.isoformat()),
+                ).fetchone()
+                candidate_id = int(row["corroboration_id"])
+        return candidate_id
+
+    def list_crypto_payment_external_corroboration(self, company_id: str) -> list[dict]:
+        """List external payment claim candidates without promoting them."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT corroboration_id,source_url,publisher_domain,retrieved_at,
+                          candidate_json,review_status,qualification_usable,created_at
+                   FROM crypto_payment_external_corroboration WHERE company_id=?
+                   ORDER BY retrieved_at DESC,corroboration_id DESC""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["candidate"] = json.loads(item.pop("candidate_json"))
+            result.append(item)
+        return result
+
     def save_crypto_payment_metric_claims(self, company_id: str, result: dict,
                                           actor: str = "research_automation") -> list[int]:
         """Persist explicit first-party numeric claims as unreviewed, non-qualifying records."""
