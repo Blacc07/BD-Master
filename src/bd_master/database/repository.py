@@ -266,6 +266,107 @@ class SQLiteRepository:
             return bool(cursor.rowcount)
 
 
+    def save_public_contact_candidates(
+        self, company_id: str, result: dict, actor: str = "research_automation"
+    ) -> int:
+        """Persist extracted public people as isolated, unreviewed candidates."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if not isinstance(result, dict) or result.get("record_type") != "PUBLIC_DECISION_MAKER_CANDIDATES":
+            raise ValueError("Expected public decision-maker candidate results")
+        if result.get("persisted") is not False or result.get("qualification_effect") != "NONE":
+            raise ValueError("Only non-qualifying, unpersisted candidate results may be stored")
+        retrieved_at = result.get("retrieved_at")
+        try:
+            datetime.fromisoformat(retrieved_at.replace("Z", "+00:00"))
+        except (AttributeError, ValueError):
+            raise ValueError("A valid retrieval timestamp is required")
+        official = urlparse(result.get("official_website", ""))
+        source = urlparse(result.get("source_url", ""))
+        if (official.scheme != "https" or not official.hostname or official.username or official.password
+                or official.port not in (None, 443)):
+            raise ValueError("Recorded company website must be standard-port HTTPS")
+        if (source.scheme != "https" or not source.hostname or source.username or source.password
+                or source.port not in (None, 443)):
+            raise ValueError("Candidate source must be standard-port HTTPS")
+        official_host = official.hostname.lower().removeprefix("www.").rstrip(".")
+        source_host = source.hostname.lower().removeprefix("www.").rstrip(".")
+        if source_host != official_host and not source_host.endswith("." + official_host):
+            raise ValueError("Candidate source must remain on the recorded official website")
+        candidates = result.get("candidates")
+        if not isinstance(candidates, list):
+            raise ValueError("Candidate list is required")
+        inserted = 0
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            recorded = urlparse(company["website"])
+            if (recorded.scheme != "https" or not recorded.hostname
+                    or recorded.hostname.lower().removeprefix("www.").rstrip(".") != official_host):
+                raise ValueError("Candidate website does not match the company's recorded official domain")
+            for candidate in candidates:
+                if not isinstance(candidate, dict):
+                    raise ValueError("Each public person candidate must be an object")
+                if (candidate.get("review_status") != "UNREVIEWED"
+                        or candidate.get("qualification_effect") != "NONE"
+                        or candidate.get("contact_persisted") is not False
+                        or candidate.get("source_type") != "SCHEMA_ORG_PERSON_JSON_LD"):
+                    raise ValueError("Candidate must remain unreviewed and non-qualifying")
+                name, role = candidate.get("full_name"), candidate.get("role")
+                candidate_url = candidate.get("source_url")
+                email = candidate.get("email")
+                if not isinstance(name, str) or not name.strip() or not isinstance(role, str) or not role.strip():
+                    raise ValueError("Candidate name and role are required")
+                if candidate_url != result["source_url"]:
+                    raise ValueError("Candidate source URL must match the fetched page")
+                if email is not None and (
+                    not isinstance(email, str) or len(email) > 254 or "@" not in email
+                    or any(char.isspace() for char in email)
+                ):
+                    raise ValueError("Candidate email must be an explicitly extracted address or null")
+                cursor = connection.execute(
+                    """INSERT OR IGNORE INTO public_contact_candidates(
+                       company_id,full_name,role,email,source_url,source_type,retrieved_at,
+                       candidate_json,review_status,qualification_effect,created_at
+                       ) VALUES(?,?,?,?,?,?,?,?, 'UNREVIEWED','NONE',?)""",
+                    (company_id, name.strip(), role.strip(), email, candidate_url,
+                     candidate["source_type"], retrieved_at,
+                     json.dumps(candidate, sort_keys=True), now),
+                )
+                if cursor.rowcount:
+                    inserted += 1
+                    connection.execute(
+                        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                           VALUES(?,?,?,?,?)""",
+                        (company_id, "public_contact_candidate_saved", actor,
+                         json.dumps({"candidate_id": cursor.lastrowid, "full_name": name.strip(),
+                                     "role": role.strip(), "source_url": candidate_url,
+                                     "email_supplied": bool(email),
+                                     "review_status": "UNREVIEWED", "qualification_effect": "NONE"}),
+                         now),
+                    )
+        return inserted
+
+    def list_public_contact_candidates(self, company_id: str) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT candidate_id,company_id,full_name,role,email,source_url,source_type,
+                          retrieved_at,review_status,qualification_effect,candidate_json
+                   FROM public_contact_candidates WHERE company_id=?
+                   ORDER BY candidate_id""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["candidate"] = json.loads(item.pop("candidate_json"))
+            result.append(item)
+        return result
+
     def add_contact(self, company_id: str, contact: Contact, actor: str) -> bool:
         """Store only explicitly sourced, publicly listed professional contacts."""
         if not actor.strip():
