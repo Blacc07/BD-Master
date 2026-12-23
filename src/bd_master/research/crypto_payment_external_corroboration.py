@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import datetime
+import hashlib
+import re
 from urllib.parse import urlparse
 
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
@@ -28,6 +30,7 @@ def assess_external_payment_claims(
     official_website: str,
     article_observation: dict,
     first_party_claim_records: list[dict] | None = None,
+    prior_external_candidates: list[dict] | None = None,
 ) -> dict:
     """Extract explicit article claims only after exact company identity is present."""
     if not isinstance(company, dict) or not isinstance(company.get("name"), str):
@@ -69,6 +72,31 @@ def assess_external_payment_claims(
         observation, official_website=source_url,
     )
     prior = first_party_claim_records or []
+    normalized_text = re.sub(r"\s+", " ", text).strip().casefold()
+    content_fingerprint = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
+    duplicate_records = []
+    for record in prior_external_candidates or []:
+        stored = record.get("candidate", record) if isinstance(record, dict) else {}
+        if (not isinstance(stored, dict)
+                or stored.get("content_fingerprint") != content_fingerprint
+                or stored.get("source_url") == source_url):
+            continue
+        duplicate_records.append({
+            "corroboration_id": record.get("corroboration_id") if isinstance(record, dict) else None,
+            "publisher_domain": stored.get("publisher_domain", ""),
+        })
+    same_publisher_duplicates = [
+        item for item in duplicate_records
+        if _same_site(item["publisher_domain"], source_host)
+    ]
+    cross_publisher_duplicates = [
+        item for item in duplicate_records
+        if item not in same_publisher_duplicates
+    ]
+    duplicate_ids = [
+        item["corroboration_id"] for item in duplicate_records
+        if isinstance(item.get("corroboration_id"), int)
+    ]
     candidates = []
     for claim in extracted["claims"]:
         matches = []
@@ -82,7 +110,13 @@ def assess_external_payment_claims(
                 matches.append(record.get("claim_id"))
         candidates.append({
             **claim,
+            "first_party_claim_match_status": (
+                "EXACT_AMOUNT_AND_UNIT_MATCH_CANDIDATE"
+                if matches else "NO_EXACT_AMOUNT_AND_UNIT_MATCH"
+            ),
             "corroboration_status": (
+                "DUPLICATE_CONTENT_NOT_INDEPENDENT"
+                if duplicate_records else
                 "EXTERNAL_CLAIM_MATCHES_FIRST_PARTY_CLAIM"
                 if matches else "EXTERNAL_CLAIM_NO_EXACT_FIRST_PARTY_MATCH"
             ),
@@ -113,12 +147,24 @@ def assess_external_payment_claims(
             "EXACT_COMPANY_NAME" if name_match else "EXACT_OFFICIAL_DOMAIN"
         ),
         "retrieved_at": retrieved.isoformat(),
+        "content_fingerprint": content_fingerprint,
+        "content_duplicate_status": (
+            "EXACT_CROSS_PUBLISHER_DUPLICATE"
+            if cross_publisher_duplicates else
+            "SAME_PUBLISHER_REPEAT_CONTENT"
+            if same_publisher_duplicates else
+            "NO_EXACT_DUPLICATE_FOUND"
+        ),
+        "duplicate_corroboration_ids": duplicate_ids,
+        "independence_assessment": "UNVERIFIED_DIFFERENT_DOMAIN_ONLY",
         "claim_count": len(candidates),
         "claims": candidates,
         "review_status": "UNREVIEWED",
         "qualification_usable": False,
         "limitations": [
             "A different publisher domain does not prove editorial independence or absence of corporate affiliation.",
+            "Exact normalized article-body matches across publishers are treated as duplicate/syndicated content, not independent corroboration.",
+            "No exact duplicate found does not establish independence; paraphrased syndication and shared ownership remain possible.",
             "Exact company-name/domain mention is candidate identity attribution, not proof the article's claims are accurate.",
             "An exact numeric match is corroboration candidate only; reporting period, scope, currency and methodology still require review.",
             "No numeric claim becomes a verified commercial metric or qualification evidence.",
