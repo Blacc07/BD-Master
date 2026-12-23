@@ -108,7 +108,11 @@ class _TextExtractor(HTMLParser):
 
 def inspect_first_party_page(official_website: str, page_url: str, purpose: str) -> dict:
     """Fetch one explicitly supplied official page, bounded to 1 MB and same-site redirects."""
-    allowed_purposes = {"company", "product", "institutional", "team", "leadership", "issuer_asset_registry", "reserve_transparency", "redemption"}
+    allowed_purposes = {
+        "company", "product", "institutional", "team", "leadership",
+        "issuer_asset_registry", "reserve_transparency", "redemption",
+        "market_activity", "payment_infrastructure",
+    }
     if purpose not in allowed_purposes:
         raise ValueError(f"purpose must be one of: {', '.join(sorted(allowed_purposes))}")
     official_host = _host(official_website)
@@ -206,6 +210,16 @@ _PAGE_KEYWORDS = {
     "decision_makers": (
         "leadership", "executive team", "management team", "team",
         "our people", "board of directors", "directors", "management",
+    ),
+    "market_activity": (
+        "market making", "market-maker", "market maker", "liquidity provision",
+        "liquidity services", "trading services", "institutional trading",
+        "market operations", "exchange services", "order book",
+    ),
+    "payment_infrastructure": (
+        "payment infrastructure", "crypto payments", "merchant payments",
+        "payment api", "payment processing", "settlement", "payouts",
+        "accept payments", "merchant services", "checkout",
     ),
 }
 
@@ -305,6 +319,7 @@ def fetch_discovered_research_pages(
     official_website: str,
     max_per_category: int = 1,
     min_match_score: int = 1,
+    include_categories: list[str] | None = None,
 ) -> dict:
     """Discover and fetch a small set of same-site candidate pages.
 
@@ -318,10 +333,20 @@ def fetch_discovered_research_pages(
         raise ValueError("min_match_score must be an integer from 1 to 20")
 
     discovery = discover_first_party_research_links(official_website, max_candidates=50)
+    if include_categories is not None:
+        if (not isinstance(include_categories, list)
+                or any(not isinstance(item, str) or item not in _PAGE_KEYWORDS for item in include_categories)):
+            raise ValueError("include_categories must contain only known first-party page categories")
+        categories = {
+            purpose: discovery["candidate_urls"][purpose]
+            for purpose in dict.fromkeys(include_categories)
+        }
+    else:
+        categories = discovery["candidate_urls"]
     results = {}
     attempted = 0
     fetched = 0
-    for purpose, candidates in discovery["candidate_urls"].items():
+    for purpose, candidates in categories.items():
         selected = sorted(
             (item for item in candidates if item["match_score"] >= min_match_score),
             key=lambda item: (-item["match_score"], item["url"]),
@@ -355,6 +380,7 @@ def fetch_discovered_research_pages(
         "candidate_pages_fetched": fetched,
         "max_per_category": max_per_category,
         "min_match_score": min_match_score,
+        "included_categories": list(categories),
         "pages": results,
         "persisted": False,
         "qualification_effect": "NONE",
