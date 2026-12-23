@@ -23,7 +23,7 @@ def signal(**overrides):
 
 def test_external_rss_domain_and_activity_phrase_create_support_candidate():
     result = assess_discovery_signal(signal(), official_website="https://company.example.com")
-    assert result["status"] == "INDEPENDENT_SUPPORT_CANDIDATE"
+    assert result["status"] == "EXTERNAL_SUPPORT_CANDIDATE_INDEPENDENCE_UNVERIFIED"
     assert result["domain_relationship"] == "EXTERNAL_PUBLISHER_DOMAIN"
     assert result["matched_claims"][0]["claim_category"] == "DIRECT_MARKET_MAKING"
     assert result["qualification_usable"] is False
@@ -117,3 +117,38 @@ def test_cannot_persist_unlinked_signal(tmp_path):
     assessment = assess_discovery_signal(signal(), official_website=company.website)
     with pytest.raises(ValueError, match="not linked"):
         repo.save_corroboration_candidate(company.company_id, assessment)
+
+
+
+def test_known_affiliated_publisher_is_not_independent_support():
+    result = assess_discovery_signal(
+        signal(),
+        official_website="https://company.example.com",
+        known_affiliated_domains=["example.net"],
+    )
+    assert result["status"] == "NON_INDEPENDENT_SOURCE"
+    assert result["source_provenance"]["relationship_status"] == "KNOWN_AFFILIATED_DOMAIN"
+    assert result["source_provenance"]["independent_publisher_verified"] is False
+
+
+def test_same_publisher_domain_is_identified_across_signals():
+    result = assess_discovery_signal(
+        signal(),
+        official_website="https://company.example.com",
+        prior_source_urls=["news.example.net"],
+    )
+    assert result["status"] == "NON_INDEPENDENT_SOURCE"
+    assert result["source_provenance"]["relationship_status"] == "SAME_PUBLISHER_DOMAIN"
+
+
+def test_exact_duplicate_article_on_another_domain_is_not_independent():
+    item = signal()
+    body = item["title"] + " " + item["summary"]
+    from bd_master.research.source_independence import content_fingerprint
+    result = assess_discovery_signal(
+        item,
+        official_website="https://company.example.com",
+        prior_content_fingerprints=[content_fingerprint(body)],
+    )
+    assert result["status"] == "NON_INDEPENDENT_SOURCE"
+    assert result["source_provenance"]["relationship_status"] == "DUPLICATE_CONTENT_ACROSS_DOMAINS"
