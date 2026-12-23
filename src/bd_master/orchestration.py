@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from pathlib import Path
 import sqlite3
+from urllib.parse import urlparse
 from typing import Any
 
 from bd_master.discovery.config import load_feeds
@@ -19,7 +20,10 @@ from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.first_party import inspect_first_party_page
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
-from bd_master.new_company_discovery import scan_database as scan_new_company_domains
+from bd_master.new_company_discovery import (
+    scan_database as scan_new_company_domains,
+    extract_domain_candidates,
+)
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 
 
@@ -223,6 +227,38 @@ def run_cycle(
                 persist=persist,
                 actor=actor,
             )
+            if not persist:
+                # Include current in-memory RSS results in dry-run reporting without DB writes.
+                registered_domains = {
+                    (urlparse(item.get("website", "")).hostname or "").lower().removeprefix("www.")
+                    for item in companies
+                }
+                candidates = list(new_company_scan.get("candidates", []))
+                seen_candidates = {
+                    (item.get("signal_id"), item.get("candidate_domain")) for item in candidates
+                }
+                for signal in discovered_records:
+                    if pipeline and signal.get("pipeline") != pipeline:
+                        continue
+                    article = urlparse(signal.get("article_url", ""))
+                    if article.scheme != "https" or not article.hostname:
+                        continue
+                    excluded = set(registered_domains)
+                    excluded.add(article.hostname)
+                    text = " ".join((signal.get("title") or "", signal.get("summary") or ""))
+                    for candidate in extract_domain_candidates(text, excluded_domains=excluded):
+                        key = (signal.get("signal_id"), candidate["candidate_domain"])
+                        if key in seen_candidates:
+                            continue
+                        seen_candidates.add(key)
+                        candidates.append({
+                            **candidate,
+                            "signal_id": signal.get("signal_id"),
+                            "pipeline": signal.get("pipeline"),
+                            "source_url": signal.get("article_url"),
+                        })
+                new_company_scan["candidates"] = candidates
+                new_company_scan["candidate_count"] = len(candidates)
             if persist:
                 with sqlite3.connect(str(database_path)) as connection:
                     connection.row_factory = sqlite3.Row
