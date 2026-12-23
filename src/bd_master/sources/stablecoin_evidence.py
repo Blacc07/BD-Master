@@ -86,7 +86,7 @@ def _attestation(record, issuer):
     if not isinstance(provider, str) or not provider.strip():
         raise StablecoinEvidenceError("reserve attestation provider_name is required")
     host = _host(record.get("source_url"), "attestation source_url")
-    if _site(host, issuer["official_host"]):
+    if _site(host, issuer["official_host"]) or _site(issuer["official_host"], host):
         raise StablecoinEvidenceError("Reserve report source must be on a domain distinct from the issuer's official domain")
     if record.get("issuer_name") != issuer["issuer_name"] or record.get("asset_name") != issuer["asset_name"]:
         raise StablecoinEvidenceError("Reserve report issuer and asset must match issuer disclosure")
@@ -141,6 +141,8 @@ def assess_stablecoin_evidence(*, issuer_disclosure, reserve_attestation, redemp
         att["age"] = age
         att["fresh"] = age <= max_reserve_age_days
     red = _redemption(redemption_disclosure, issuer) if redemption_disclosure is not None else None
+    if red and red["observed"] > now:
+        raise StablecoinEvidenceError("Redemption evidence timestamp cannot be in the future")
     complete = bool(att and att["fresh"] and red)
     return {
         "record_type": "STABLECOIN_EVIDENCE_ASSESSMENT",
