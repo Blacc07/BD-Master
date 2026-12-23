@@ -1,4 +1,6 @@
 from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
+from bd_master.database.repository import SQLiteRepository
+from bd_master.models import Company
 
 
 def article(text, source="https://news.example.org/story"):
@@ -89,3 +91,62 @@ def test_external_article_claims_never_become_qualification_usable():
     )
     assert result["review_status"] == "UNREVIEWED"
     assert result["qualification_usable"] is False
+
+
+
+def test_external_corroboration_persists_idempotently_and_is_audited(tmp_path):
+    repo = SQLiteRepository(tmp_path / "external-corroboration.sqlite3")
+    registered = Company("Example Pay Services", "https://examplepayservices.com")
+    repo.save_company(registered)
+    candidate = assess_external_payment_claims(
+        {"company_id": registered.company_id, "name": registered.name},
+        registered.website,
+        article("Example Pay Services processed USD 2.5 million in merchant payments."),
+    )
+    first = repo.save_crypto_payment_external_corroboration(
+        registered.company_id, candidate, actor="test",
+    )
+    second = repo.save_crypto_payment_external_corroboration(
+        registered.company_id, candidate, actor="test",
+    )
+    records = repo.list_crypto_payment_external_corroboration(registered.company_id)
+    assert first == second
+    assert len(records) == 1
+    assert records[0]["review_status"] == "UNREVIEWED"
+    assert records[0]["qualification_usable"] == 0
+    assert records[0]["candidate"]["claims"][0]["qualification_usable"] is False
+    assert [event["action"] for event in repo.list_audit_events(registered.company_id)].count(
+        "crypto_payment_external_corroboration_saved"
+    ) == 1
+
+
+def test_external_corroboration_storage_rejects_qualification_promotion(tmp_path):
+    import pytest
+
+    repo = SQLiteRepository(tmp_path / "external-corroboration-unsafe.sqlite3")
+    registered = Company("Example Pay Services", "https://examplepayservices.com")
+    repo.save_company(registered)
+    candidate = assess_external_payment_claims(
+        {"company_id": registered.company_id, "name": registered.name},
+        registered.website,
+        article("Example Pay Services processed USD 2.5 million in merchant payments."),
+    )
+    candidate["qualification_usable"] = True
+    with pytest.raises(ValueError, match="unreviewed, non-qualifying"):
+        repo.save_crypto_payment_external_corroboration(registered.company_id, candidate)
+
+
+def test_external_corroboration_is_not_inserted_into_qualification_evidence(tmp_path):
+    import sqlite3
+
+    repo = SQLiteRepository(tmp_path / "external-corroboration-isolated.sqlite3")
+    registered = Company("Example Pay Services", "https://examplepayservices.com")
+    repo.save_company(registered)
+    candidate = assess_external_payment_claims(
+        {"company_id": registered.company_id, "name": registered.name},
+        registered.website,
+        article("Example Pay Services processed USD 2.5 million in merchant payments."),
+    )
+    repo.save_crypto_payment_external_corroboration(registered.company_id, candidate)
+    with sqlite3.connect(tmp_path / "external-corroboration-isolated.sqlite3") as connection:
+        assert connection.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == 0
