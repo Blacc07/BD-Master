@@ -93,6 +93,21 @@ def test_counts_repeat_activity_and_deduplicates_same_log():
     assert result["observed_raw_amount_sum"] == "3750000"
 
 
+def test_ignores_token_transfers_that_do_not_involve_disclosed_wallet():
+    unrelated = transfer(
+        from_address="0x" + "e" * 40,
+        to_address="0x" + "f" * 40,
+        transaction_hash="0x" + "5" * 64,
+        log_index=2,
+    )
+    result = build_wallet_transfer_activity(
+        disclosure(), observation([transfer(), unrelated])
+    )
+    assert result["observed_transfer_count"] == 1
+    assert result["distinct_counterparty_address_count"] == 1
+    assert result["observed_raw_amount_sum"] == "1250000"
+
+
 def test_counts_outbound_separately_from_inbound():
     row = transfer(from_address=WALLET, to_address=OTHER)
     result = build_wallet_transfer_activity(disclosure(), observation([row]))
