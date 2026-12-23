@@ -356,3 +356,75 @@ def test_unreviewed_crypto_payment_assessment_cannot_satisfy_reviewed_gate(tmp_p
     assert payload["evidence"] == []
     assert payload["hard_checks"]["genuine_payment_use_case"] == "UNKNOWN"
     assert payload["hard_checks"]["operational_business"] == "UNKNOWN"
+
+
+
+def test_metrics_without_matching_reviewed_evidence_are_excluded(tmp_path):
+    repo = SQLiteRepository(tmp_path / "orphan-metric-source.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    for claim in (
+        "company_identity_and_first_party_presence",
+        "market_making_or_hft_activity",
+        "institutional_or_professional_presence",
+        "commercial_capacity",
+    ):
+        _add(repo, company.company_id, "market_making_hft", claim)
+    metrics = _metric_bundle("https://unreviewed-source.example/report")
+
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", metrics,
+    )
+
+    assert payload["commercial_metrics"] == {}
+    assert {item["reason"] for item in payload["stale_metrics"]} == {
+        "METRIC_SOURCE_EVIDENCE_MISSING"
+    }
+
+
+def test_metrics_with_claim_mismatch_are_excluded(tmp_path):
+    repo = SQLiteRepository(tmp_path / "mismatched-metric-claim.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    for claim in (
+        "company_identity_and_first_party_presence",
+        "institutional_or_professional_presence",
+        "commercial_capacity",
+    ):
+        _add(repo, company.company_id, "market_making_hft", claim)
+    metrics = {
+        "liquidity_and_trading_activity": {
+            "value": 80,
+            "source_url": "https://example.com/evidence",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "method": "Explicit reviewed rubric",
+        }
+    }
+
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", metrics,
+    )
+
+    assert payload["commercial_metrics"] == {}
+    assert payload["stale_metrics"][0]["reason"] == "METRIC_SOURCE_CLAIM_MISMATCH"
+
+
+def test_metric_with_invalid_source_url_is_excluded(tmp_path):
+    repo = SQLiteRepository(tmp_path / "invalid-metric-source.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    metrics = {
+        "liquidity_and_trading_activity": {
+            "value": 80,
+            "source_url": "http://example.com/evidence",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "method": "Explicit reviewed rubric",
+        }
+    }
+
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", metrics,
+    )
+
+    assert payload["commercial_metrics"] == {}
+    assert payload["stale_metrics"][0]["reason"] == "INVALID_METRIC_SOURCE_URL"
