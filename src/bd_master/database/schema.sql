@@ -149,3 +149,23 @@ CREATE TABLE IF NOT EXISTS crypto_payment_assessments (
 
 CREATE INDEX IF NOT EXISTS idx_crypto_payment_assessments_company
     ON crypto_payment_assessments(company_id, retrieved_at);
+
+-- External RSS activity matches are candidate corroboration, never qualification evidence.
+CREATE TABLE IF NOT EXISTS corroboration_candidates (
+    candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    signal_id TEXT NOT NULL REFERENCES discovery_signals(signal_id),
+    pipeline TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    source_domain TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN (
+        'INDEPENDENT_SUPPORT_CANDIDATE','NO_EXPLICIT_ACTIVITY_MATCH','NON_INDEPENDENT_SOURCE'
+    )),
+    assessment_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, signal_id)
+);
+CREATE INDEX IF NOT EXISTS idx_corroboration_company
+    ON corroboration_candidates(company_id, pipeline, candidate_id);
