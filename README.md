@@ -293,3 +293,8 @@ The bounded stablecoin evidence checker in src/bd_master/sources/stablecoin_evid
 ## First-party stablecoin page integration
 
 The stablecoin page-evidence integration converts explicitly fetched first-party page observations into issuer, reserve-report, and redemption evidence candidates. It uses exact asset-name/chain/contract references and keeps backing classification UNKNOWN unless explicitly supplied. It does not discover URLs or crawl websites; the bounded first-party fetcher remains responsible for network safety. Results remain unreviewed and qualification_usable=false. See docs/stablecoin-page-evidence.md.
+
+
+## Official research-page discovery
+
+The first-party research CLI can inspect exactly one homepage on a company's recorded official website and return same-site candidate links for issuer asset registries, reserve/transparency reports, and redemption terms. Run `python -m bd_master research COMPANY_ID discover-links`. Then explicitly fetch a selected URL with `research COMPANY_ID fetch --url ... --purpose issuer_asset_registry|reserve_transparency|redemption`. This is a one-page link index, not a crawler: external links are excluded, candidate pages are not fetched automatically, and outputs have no qualification effect. See `docs/official-page-discovery.md`.
