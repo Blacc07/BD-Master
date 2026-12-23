@@ -1,0 +1,143 @@
+"""Extract explicit business crypto-payment language from official first-party pages.
+
+This produces research candidates only; it is not a payment-use verification or
+qualification adapter.
+"""
+from __future__ import annotations
+
+import re
+from urllib.parse import urlparse
+
+
+_PATTERNS = {
+    "CRYPTO_PAYMENT_PROCESSING": (
+        r"\\bcrypto payment gateway\\b", r"\\bcryptocurrency payment processing\\b",
+        r"\\bcrypto payment processing\\b", r"\\bpayment processor for (?:crypto|digital assets)\\b",
+        r"\\bprocess(?:es|ing)? crypto payments\\b",
+    ),
+    "MERCHANT_CRYPTO_ACCEPTANCE": (
+        r"\\baccept(?:s|ing)? crypto payments?\\b",
+        r"\\bmerchant(?:s)? accept crypto\\b",
+        r"\\bcrypto payments? for merchants\\b",
+        r"\\bmerchant payment checkout\\b",
+    ),
+    "MERCHANT_SETTLEMENT": (
+        r"\\bmerchant settlement\\b", r"\\bsettle(?:s|ment|ing)? (?:payments? )?to merchants\\b",
+        r"\\bstablecoin settlement for merchants\\b",
+        r"\\bmerchant payouts?\\b",
+    ),
+    "BUSINESS_PAYOUTS": (
+        r"\\bbusiness payouts?\\b", r"\\bcross[ -]border payouts?\\b",
+        r"\\bpayroll payouts?\\b", r"\\bsupplier payouts?\\b",
+        r"\\bdisbursements? to businesses\\b",
+    ),
+    "PAYMENT_API_INFRASTRUCTURE": (
+        r"\\bpayment API\\b", r"\\bpayments? infrastructure\\b",
+        r"\\bstablecoin payment rails?\\b", r"\\bcrypto payment orchestration\\b",
+    ),
+    "CONSUMER_WALLET_OR_EXCHANGE_ONLY": (
+        r"\\bpersonal crypto wallet\\b", r"\\bretail crypto exchange\\b",
+        r"\\btrade cryptocurrencies\\b", r"\\bconsumer wallet\\b",
+    ),
+}
+_BUSINESS = {
+    "CRYPTO_PAYMENT_PROCESSING", "MERCHANT_CRYPTO_ACCEPTANCE",
+    "MERCHANT_SETTLEMENT", "BUSINESS_PAYOUTS", "PAYMENT_API_INFRASTRUCTURE",
+}
+_NEGATION = re.compile(
+    r"\\b(?:not|never|does not|do not|doesn't|don't|no longer|ceased|stopped)\\b"
+    r"(?:\\W+\\w+){0,5}\\W*$", re.IGNORECASE,
+)
+
+
+def _host(url: str) -> str:
+    parsed = urlparse(url)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+            or parsed.password or parsed.port not in (None, 443)):
+        raise ValueError("First-party payment source must be a credential-free standard-port HTTPS URL")
+    return parsed.hostname.lower().removeprefix("www.").rstrip(".")
+
+
+def assess_crypto_payment_first_party_observation(
+    observation: dict, *, official_website: str, max_findings: int = 20,
+) -> dict:
+    """Extract exact business-payment language from one unreviewed official page."""
+    if not isinstance(observation, dict):
+        raise ValueError("Observation must be an object")
+    official = _host(official_website)
+    source_url = observation.get("source_url")
+    source_host = _host(source_url) if isinstance(source_url, str) else ""
+    if source_host != official and not source_host.endswith("." + official):
+        raise ValueError("Observation source must belong to the recorded official website")
+    if observation.get("status") != "UNREVIEWED":
+        raise ValueError("Only UNREVIEWED stored first-party observations are accepted")
+    if observation.get("qualification_effect") not in (None, "NONE"):
+        raise ValueError("Observation with a qualification effect cannot be assessed here")
+    if observation.get("purpose") not in {"company", "product", "institutional", "team", "leadership"}:
+        raise ValueError("Unsupported first-party observation purpose")
+    title, text, retrieved_at = (
+        observation.get("page_title"), observation.get("extracted_text"),
+        observation.get("retrieved_at"),
+    )
+    if not isinstance(title, str) or not title.strip() or not isinstance(text, str) or not text.strip():
+        raise ValueError("Observation must contain a page title and extracted text")
+    if not isinstance(retrieved_at, str) or not retrieved_at.strip():
+        raise ValueError("Observation retrieval timestamp is required")
+    if not isinstance(max_findings, int) or isinstance(max_findings, bool) or not 1 <= max_findings <= 100:
+        raise ValueError("max_findings must be an integer between 1 and 100")
+
+    findings, seen = [], set()
+    for category, patterns in _PATTERNS.items():
+        for pattern in patterns:
+            for match in re.finditer(pattern, text, re.IGNORECASE):
+                start, end = match.span()
+                if _NEGATION.search(text[max(0, start - 100):start]):
+                    continue
+                key = (category, start, end)
+                if key in seen:
+                    continue
+                seen.add(key)
+                left, right = max(0, start - 180), min(len(text), end + 180)
+                findings.append({
+                    "activity_category": category,
+                    "activity_phrase": match.group(0),
+                    "excerpt": " ".join(text[left:right].split()),
+                    "character_start": start,
+                    "character_end": end,
+                    "business_payment_language": category in _BUSINESS,
+                    "review_status": "UNREVIEWED",
+                    "qualification_usable": False,
+                })
+                if len(findings) >= max_findings:
+                    break
+            if len(findings) >= max_findings:
+                break
+        if len(findings) >= max_findings:
+            break
+
+    business = any(item["business_payment_language"] for item in findings)
+    consumer_only = bool(findings) and not business
+    return {
+        "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE",
+        "source_url": source_url,
+        "page_title": title,
+        "retrieved_at": retrieved_at,
+        "finding_count": len(findings),
+        "findings": findings,
+        "business_payment_language_found": business,
+        "consumer_or_exchange_language_only": consumer_only,
+        "assessment": (
+            "BUSINESS_PAYMENT_LANGUAGE_CANDIDATE" if business else
+            "CONSUMER_OR_EXCHANGE_LANGUAGE_ONLY" if consumer_only else
+            "NO_EXPLICIT_PAYMENT_LANGUAGE_FOUND"
+        ),
+        "review_status": "UNREVIEWED",
+        "qualification_usable": False,
+        "warnings": [
+            "Keyword matches are candidate evidence, not proof that a payment product is live or used by customers.",
+            "Business payment wording does not establish merchant adoption, payment volume, revenue, or commercial capacity.",
+            "Consumer wallet or exchange language alone is not a business crypto-payment use case.",
+            "Absence of a phrase is not evidence that the company does not provide payment infrastructure.",
+            "This assessment does not change qualification scores, hard gates, or internal submissions.",
+        ],
+    }
