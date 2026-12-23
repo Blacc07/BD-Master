@@ -4,8 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: read
-  contents: read
+  contents: write
 
 concurrency:
   group: bd-master-daily-discovery
@@ -18,31 +17,32 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Install BD Master
         run: python -m pip install -e .
-      - name: Restore prior SQLite state from private Actions artifact
+      - name: Restore encrypted SQLite state
         env:
-          GH_TOKEN: ${{ github.token }}
+          BD_MASTER_STATE_KEY: ${{ secrets.BD_MASTER_STATE_KEY }}
         run: |
+          if [ -z "${BD_MASTER_STATE_KEY:-}" ]; then
+            echo "Repository secret BD_MASTER_STATE_KEY is required; refusing to run without encryption."
+            exit 1
+          fi
+          printf '%s' "$BD_MASTER_STATE_KEY" > "$RUNNER_TEMP/bd-master-state.key"
+          chmod 600 "$RUNNER_TEMP/bd-master-state.key"
           mkdir -p data
-          artifact_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "bd-master-state" and (.expired | not))] | sort_by(.created_at) | last | .id // empty')"
-          if [ -n "$artifact_id" ]; then
-            gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id/zip" > /tmp/bd-master-state.zip
-            if ! unzip -Z1 /tmp/bd-master-state.zip | grep -qx 'bd_master.sqlite3'; then
-              echo "State artifact is missing bd_master.sqlite3; refusing to start with an empty database."
-              exit 1
-            fi
-            unzip -p /tmp/bd-master-state.zip bd_master.sqlite3 > data/bd_master.sqlite3
+          if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
+            git fetch origin bd-master-state
+            git show origin/bd-master-state:bd_master.sqlite3.gpg > "$RUNNER_TEMP/bd-master-state.gpg"
+            gpg --batch --yes --pinentry-mode loopback \
+              --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
+              --decrypt --output data/bd_master.sqlite3 \
+              "$RUNNER_TEMP/bd-master-state.gpg"
           else
-            prior_runs="$(gh run list --workflow daily-discovery.yml --limit 2 --json databaseId --jq 'length')"
-            if [ "$prior_runs" -gt 1 ]; then
-              echo "No unexpired state artifact exists despite prior workflow runs; refusing silent state loss."
-              exit 1
-            fi
-            echo "No prior state artifact; bootstrapping the first SQLite database."
+            echo "No encrypted state branch exists; initializing the first SQLite database."
           fi
       - name: Run autonomous research cycle and persist unreviewed candidates
         run: |
@@ -54,14 +54,6 @@ jobs:
       - name: Generate read-only portfolio readiness report
         run: |
           python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json
-      - name: Store SQLite state outside Git history
-        uses: actions/upload-artifact@v4
-        with:
-          name: bd-master-state
-          path: data/bd_master.sqlite3
-          if-no-files-found: error
-          retention-days: 30
-          overwrite: true
       - name: Publish readiness report artifact
         uses: actions/upload-artifact@v4
         with:
@@ -70,3 +62,29 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           overwrite: true
+      - name: Encrypt and persist SQLite state on private state branch
+        env:
+          BD_MASTER_STATE_KEY: ${{ secrets.BD_MASTER_STATE_KEY }}
+        run: |
+          cp data/bd_master.sqlite3 "$RUNNER_TEMP/bd_master.sqlite3"
+          printf '%s' "$BD_MASTER_STATE_KEY" > "$RUNNER_TEMP/bd-master-state.key"
+          chmod 600 "$RUNNER_TEMP/bd-master-state.key"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
+            --symmetric --cipher-algo AES256 \
+            --output "$RUNNER_TEMP/bd_master.sqlite3.gpg" \
+            "$RUNNER_TEMP/bd_master.sqlite3"
+          if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
+            git fetch origin bd-master-state
+            git checkout -B bd-master-state origin/bd-master-state
+            git rm -rf . >/dev/null 2>&1 || true
+          else
+            git checkout --orphan bd-master-state
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          cp "$RUNNER_TEMP/bd_master.sqlite3.gpg" bd_master.sqlite3.gpg
+          git add bd_master.sqlite3.gpg
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "chore(state): update encrypted BD Master database"
+          git push origin HEAD:refs/heads/bd-master-state
