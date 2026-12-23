@@ -7,7 +7,7 @@ readiness. A green unit-test run alone is not a production release.
 
 | Gate | Status | Evidence / remaining work |
 |---|---|---|
-| Regression suite and state crypto | PASS on main | 336 tests pass; PR #48 adds and passes a GPG/AES-256 encrypt/decrypt round-trip in CI. |
+| Regression suite and state crypto | PASS on PR #50 baseline; latest cooldown changes awaiting CI | 390 tests passed on commit `b05818d`; the GPG/AES-256 encrypt/decrypt round-trip passed. Additional cooldown and retry-safety regression tests are in the current PR #50 head and must pass CI before acceptance. |
 | Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, and external-corroboration candidates remain unreviewed and non-qualifying. |
 | Stale evidence and metric handling | PASS in automated tests | Stale facts are excluded; a later ineligible decision supersedes an earlier eligible submission. |
@@ -16,8 +16,12 @@ readiness. A green unit-test run alone is not a production release.
 | Persistent encrypted state | IMPLEMENTED; OPERATIONAL TEST PENDING | The manual workflow stores only GPG/AES-256 ciphertext on private branch `bd-master-state`; CI validates the encryption round-trip. Configure repository secret `BD_MASTER_STATE_KEY`, run the workflow once, verify restore on a second run, and create an independent backup before sustained production. This is an encrypted SQLite pilot, not a managed database. |
 | Live public-source smoke test | PENDING | Manual-only `live-smoke` workflow validates configured RSS/Atom feeds and runs both discovery pipelines in dry-run mode. It must be run after the workflow is present on the default branch. |
 | Real-prospect end-to-end trial | PENDING | Test with attributable public sources for actual prospects in both pipelines; verify identity, every hard gate, all required metrics, decision provenance, dedupe, and internal submission behavior. No synthetic company may count as this trial. |
-| Autonomous evidence verification | NOT YET PASS | Research candidates are not automatically promoted to reviewed evidence or metrics. Qualification currently consumes explicit reviewed evidence and metric observations. This must be solved without weakening source attribution or quality gates if fully autonomous qualification is required. |
+| Autonomous evidence verification | NOT YET PASS | First-party and external research observations, identity candidates, and contact candidates remain non-qualifying. Qualification consumes explicitly reviewed, pipeline-scoped evidence and reviewed commercial metrics only. A future autonomous evidence-verification layer must establish source attribution, claim support, freshness, and independence before any claim can enter qualification; do not promote raw page text or discovery candidates. |
 | Default-branch deployment | PASS | PR #45 is merged into `main`; the default-branch regression run passed. Workflows remain manual-only until the durable database and live acceptance gates pass. |
+
+## Current integration branch
+
+PR #50 (`build/first-party-source-verifier`) extends the cycle with bounded new-domain homepage research, same-domain Organization JSON-LD identity candidates, explicit analyst approval/rejection, atomic source-signal linking and pipeline initialization, and a seven-day homepage refresh cooldown with a manual override. These additions remain on the unmerged PR branch until reviewed and integrated. The cycle itself still creates no company records and does not activate schedules.
 
 ## Safe live smoke test
 
@@ -39,5 +43,6 @@ availability, not that real prospects qualify.
 
 Do not call BD Master production-ready until all NOT YET PASS and PENDING
 gates above have passing evidence, a durable database and restore procedure
-are configured, and the required PR chain is integrated and validated on
-`main`. Do not lower thresholds to manufacture a passing result.
+are configured, the latest PR #50 changes and required dependency chain are
+integrated and validated on `main`, and both pipelines pass real-prospect
+end-to-end acceptance. Do not lower thresholds to manufacture a passing result.
