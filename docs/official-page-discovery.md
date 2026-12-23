@@ -55,3 +55,22 @@ The command reads the canonical company website from the database, indexes one h
 Each candidate fetch uses the existing 1 MB page cap, 12-second timeout, public-IP check, same-site HTTPS restriction, and same-site redirect handling. Nonstandard HTTPS ports are rejected. A failure on one candidate is recorded without stopping the remaining candidates. The command reports fetched observations in its JSON output; it does not persist them, follow their links, or create stablecoin assessments.
 
 Every fetched page remains `UNREVIEWED` with `qualification_effect: NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE`. Candidate ranking is based only on link text/path keywords and must not be interpreted as evidence quality, authenticity, reserve assurance, or commercial qualification.
+
+
+## Persisted research observations
+
+The batch CLI persists successful page fetches by default in the `research_page_observations` table. Each record retains the company ID, category/purpose, final source URL, page title, extracted text, retrieval timestamp, and the original observation JSON. Inserts are idempotent for the same company, purpose, URL, and retrieval timestamp. Each new observation creates an audit event.
+
+```bash
+# Fetch and persist (default)
+python -m bd_master.research.batch COMPANY_ID --db bd_master.sqlite3
+
+# Fetch without persisting
+python -m bd_master.research.batch COMPANY_ID --db bd_master.sqlite3 --no-persist
+
+# List stored observations
+python -m bd_master research COMPANY_ID pages --db bd_master.sqlite3
+python -m bd_master research COMPANY_ID pages --purpose reserve_transparency --db bd_master.sqlite3
+```
+
+Stored pages are constrained to `review_status=UNREVIEWED` and `qualification_effect=NONE`. They live in a separate table from the `evidence` table and are never automatically converted into qualification evidence. The repository validates HTTPS provenance, timestamps, purpose, and content bounds before storage. Human-reviewed evidence capture remains a separate explicit operation.

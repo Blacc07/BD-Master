@@ -12,6 +12,11 @@ class FakeRepository:
         return {"company_id": company_id, "name": "Example Issuer",
                 "website": "https://issuer.example"}
 
+    def save_research_page_observations(self, company_id, observations, actor):
+        assert company_id == "company-123"
+        assert actor == "research_automation"
+        return len(observations)
+
 
 def test_batch_cli_uses_canonical_company_website(monkeypatch, capsys):
     monkeypatch.setattr(batch, "SQLiteRepository", FakeRepository)
@@ -20,6 +25,7 @@ def test_batch_cli_uses_canonical_company_website(monkeypatch, capsys):
         "fetch_discovered_research_pages",
         lambda website, **kwargs: {
             "official_website": website,
+            "pages": {},
             "persisted": False,
             "qualification_effect": "NONE",
             "limits": kwargs,
@@ -32,6 +38,8 @@ def test_batch_cli_uses_canonical_company_website(monkeypatch, capsys):
     assert result["company_id"] == "company-123"
     assert result["company_name"] == "Example Issuer"
     assert result["limits"] == {"max_per_category": 2, "min_match_score": 3}
+    assert result["persisted"] is True
+    assert result["observations_persisted"] == 0
 
 
 def test_batch_cli_rejects_company_without_website(monkeypatch):
@@ -49,3 +57,17 @@ def test_batch_cli_rejects_company_without_website(monkeypatch):
         assert "no official website" in str(exc)
     else:
         raise AssertionError("Expected missing official website to be rejected")
+
+
+
+def test_batch_cli_can_skip_persistence(monkeypatch, capsys):
+    monkeypatch.setattr(batch, "SQLiteRepository", FakeRepository)
+    monkeypatch.setattr(
+        batch,
+        "fetch_discovered_research_pages",
+        lambda website, **kwargs: {"pages": {}, "qualification_effect": "NONE"},
+    )
+    batch.main(["company-123", "--db", "test.sqlite3", "--no-persist"])
+    result = json.loads(capsys.readouterr().out)
+    assert result["persisted"] is False
+    assert result["observations_persisted"] == 0

@@ -119,6 +119,8 @@ def _run_research(args) -> None:
         result = inspect_first_party_page(company["website"], args.url, args.purpose)
     elif args.research_command == "discover-links":
         result = discover_first_party_research_links(company["website"], args.max_candidates)
+    elif args.research_command == "pages":
+        result = {"observations": repo.list_research_page_observations(args.company_id, args.purpose)}
     else:
         raise ValueError("Unsupported research command")
     result["company_id"] = args.company_id
@@ -235,6 +237,8 @@ def build_parser() -> argparse.ArgumentParser:
     research_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership", "issuer_asset_registry", "reserve_transparency", "redemption"], required=True)
     research_links = research_commands.add_parser("discover-links", help="Find likely research-page links on the one recorded official homepage")
     research_links.add_argument("--max-candidates", type=int, default=30, help="Maximum candidates per category (1–50)")
+    research_pages = research_commands.add_parser("pages", help="List stored unreviewed first-party research observations")
+    research_pages.add_argument("--purpose", choices=["issuer_asset_registry", "reserve_transparency", "redemption"])
 
     contacts = subparsers.add_parser("contact", help="Record or list publicly sourced decision-makers")
     contacts.add_argument("--db", default="bd_master.sqlite3")
@@ -273,7 +277,7 @@ def main(argv: list[str] | None = None) -> None:
         _run_qualification(args)
     elif args.command == "contact":
         _run_contacts(args)
-    elif args.command == "research" and args.research_command == "fetch":
+    elif args.command == "research":
         _run_research(args)
     elif args.command == "decide":
         _run_automated_decision(args)
