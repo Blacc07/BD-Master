@@ -835,4 +835,9 @@ def test_real_sqlite_cycle_evaluates_pipelines_independently_and_fails_closed(mo
     assert by_pipeline[Pipeline.CRYPTO_PAYMENTS.value]["reviewed_evidence_count"] == 1
     assert repo.list_submissions() == []
     assert result["safety"]["qualification_decisions_persisted"] is True
-    assert len(repo.list_qualification_decisions(company.company_id)) == 2
+    with repo._connect() as connection:
+        stored_count = connection.execute(
+            "SELECT COUNT(*) FROM qualification_decisions WHERE company_id=?",
+            (company.company_id,),
+        ).fetchone()[0]
+    assert stored_count == 2
