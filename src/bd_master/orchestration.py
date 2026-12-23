@@ -83,6 +83,8 @@ def run_cycle(
         if persist:
             candidate_id = repository.save_identity_match_candidate(match, actor=actor)
             identity_candidate_count += 1
+            if match.get("status") != "IDENTITY_MATCH_CANDIDATE":
+                continue
             assessment = assess_identity_activity_candidate({
                 "candidate_id": candidate_id,
                 "match": match,
@@ -94,6 +96,8 @@ def run_cycle(
                 activity_candidate_count += 1
         else:
             identity_candidate_count += 1
+            if match.get("status") != "IDENTITY_MATCH_CANDIDATE":
+                continue
             assessment = assess_identity_activity_candidate(match)
             if assessment.get("status") == "IDENTITY_AND_ACTIVITY_CANDIDATE":
                 activity_candidate_count += 1
