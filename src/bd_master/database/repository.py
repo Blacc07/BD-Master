@@ -691,6 +691,86 @@ class SQLiteRepository:
             result.append(item)
         return result
 
+
+    def save_crypto_payment_assessment(self, company_id: str, assessment: dict, actor: str = "research_automation") -> int:
+        """Persist an immutable, unreviewed business-payment language candidate."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if not isinstance(assessment, dict) or assessment.get("record_type") != "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE":
+            raise ValueError("A first-party crypto-payment candidate assessment is required")
+        if assessment.get("review_status") != "UNREVIEWED" or assessment.get("qualification_usable") is not False:
+            raise ValueError("Payment assessments must remain UNREVIEWED and non-qualifying")
+        source_url = assessment.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        if (not parsed or parsed.scheme != "https" or not parsed.hostname or parsed.username
+                or parsed.password or parsed.port not in (None, 443)):
+            raise ValueError("Assessment source must be a credential-free standard-port HTTPS URL")
+        try:
+            observed = datetime.fromisoformat(assessment.get("retrieved_at").replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Assessment retrieval timestamp must be ISO-8601") from exc
+        if observed.tzinfo is None or observed.utcoffset() is None:
+            raise ValueError("Assessment retrieval timestamp must include a timezone")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            official_host = (official.hostname or "").lower().removeprefix("www.")
+            source_host = parsed.hostname.lower().removeprefix("www.")
+            if official.scheme != "https" or not official_host or not (
+                source_host == official_host or source_host.endswith("." + official_host)
+            ):
+                raise ValueError("Assessment source must belong to the company's recorded official website")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO crypto_payment_assessments(
+                   company_id,source_url,page_title,retrieved_at,assessment_json,
+                   review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (company_id, source_url, assessment.get("page_title", ""),
+                 observed.isoformat(), json.dumps(assessment, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                assessment_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "crypto_payment_assessment_saved", actor,
+                     json.dumps({"assessment_id": assessment_id, "source_url": source_url,
+                                 "assessment": assessment.get("assessment"),
+                                 "finding_count": assessment.get("finding_count", 0),
+                                 "review_status": "UNREVIEWED", "qualification_usable": False}),
+                     now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT assessment_id FROM crypto_payment_assessments
+                       WHERE company_id=? AND source_url=? AND retrieved_at=?""",
+                    (company_id, source_url, observed.isoformat()),
+                ).fetchone()
+                assessment_id = int(row["assessment_id"])
+            return assessment_id
+
+    def list_crypto_payment_assessments(self, company_id: str) -> list[dict]:
+        """List stored business-payment candidates outside qualification evidence."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT assessment_id,company_id,source_url,page_title,retrieved_at,
+                          review_status,qualification_usable,assessment_json
+                   FROM crypto_payment_assessments WHERE company_id=?
+                   ORDER BY retrieved_at DESC,assessment_id DESC""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["assessment"] = json.loads(item.pop("assessment_json"))
+            result.append(item)
+        return result
+
     def list_audit_events(self, entity_id: str | None = None) -> list[dict]:
         query = "SELECT entity_id,action,actor,details_json,occurred_at FROM audit_events"
         params: tuple = ()
