@@ -36,8 +36,10 @@ caller cannot bypass them by submitting a hand-built decision payload. Every
 hard check marked PASS must have a reviewed evidence item carrying the exact
 mapped claim. A VERIFIED identity additionally requires a timezone-aware,
 fresh identity record on the supplied `company_website` host (or a subdomain
-of that host). The recorded company website is included automatically by
-`decide-reviewed`; direct `decide` payloads must supply it themselves.
+of that host). The recorded company website is included automatically by both CLI decision
+paths. The `decide` command deliberately ignores identity, hard-check, and
+evidence assertions in its JSON input; it reads those only from the reviewed
+database and accepts the JSON file solely for explicit commercial metrics.
 
 The engine also independently rejects malformed/nonstandard-port HTTPS source
 URLs, timezone-naive timestamps, evidence beyond the claim-specific age limit,
