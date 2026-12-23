@@ -34,19 +34,20 @@ def valid_hft(**overrides):
             "commercial_capacity": "PASS",
         },
         "commercial_metrics": {
-            "liquidity_and_trading_activity": metric(90),
-            "market_quality_need": metric(80),
-            "professional_maturity": metric(80),
-            "buying_signals": metric(85),
-            "ability_to_pay": metric(80),
+            "liquidity_and_trading_activity": metric(90, "https://company.example/markets"),
+            "market_quality_need": metric(80, "https://company.example/markets"),
+            "professional_maturity": metric(80, "https://regulator.example/registry"),
+            "buying_signals": metric(85, "https://company.example/buying"),
+            "ability_to_pay": metric(80, "https://regulator.example/capacity"),
         },
         "evidence": [
             evidence(claim="company_identity_and_first_party_presence"),
-            evidence(claim="market_making_or_hft_activity"),
+            evidence("https://company.example/markets", claim="market_making_or_hft_activity"),
             evidence("https://regulator.example/registry", 0.95,
                      "institutional_or_professional_presence"),
-            evidence("https://regulator.example/registry", 0.95,
+            evidence("https://regulator.example/capacity", 0.95,
                      "commercial_capacity"),
+            evidence("https://company.example/buying", claim="buying_signals"),
         ],
     }
     payload.update(overrides)
@@ -96,9 +97,10 @@ def test_missing_mandatory_check_never_passes():
 def test_commercial_score_does_not_override_low_confidence():
     payload = valid_hft(evidence=[
         evidence(reliability=0.2, claim="company_identity_and_first_party_presence"),
-        evidence(reliability=0.2, claim="market_making_or_hft_activity"),
+        evidence("https://company.example/markets", 0.2, "market_making_or_hft_activity"),
         evidence("https://regulator.example/registry", 0.2, "institutional_or_professional_presence"),
-        evidence("https://regulator.example/registry", 0.2, "commercial_capacity"),
+        evidence("https://regulator.example/capacity", 0.2, "commercial_capacity"),
+        evidence("https://company.example/buying", 0.2, "buying_signals"),
     ])
     result = evaluate_candidate(payload)
     assert result.opportunity_score > 75
@@ -123,11 +125,11 @@ def test_payment_pipeline_uses_separate_metric_model():
             "commercial_capacity": "PASS",
         },
         "commercial_metrics": {
-            "operational_maturity": metric(70),
-            "payment_activity": metric(65),
-            "expansion_and_adoption": metric(70),
-            "crypto_payment_fit": metric(70),
-            "ability_to_pay": metric(65),
+            "operational_maturity": metric(70, "https://registry.example/company"),
+            "payment_activity": metric(65, "https://registry.example/company"),
+            "expansion_and_adoption": metric(70, "https://registry.example/company"),
+            "crypto_payment_fit": metric(70, "https://registry.example/company"),
+            "ability_to_pay": metric(65, "https://registry.example/company"),
         },
         "evidence": [
             evidence(claim="company_identity_and_first_party_presence"),
@@ -176,9 +178,21 @@ def test_definitively_invalid_identity_is_rejected():
 
 
 
-def _use_metric_source(payload, source_url):
-    for item in payload["commercial_metrics"].values():
-        item["source_url"] = source_url
+def _use_metric_source(payload, source_url=None):
+    claim_sources = {
+        claim: next(item["source_url"] for item in payload["evidence"] if item["claim"] == claim)
+        for claim in {
+            "market_making_or_hft_activity",
+            "institutional_or_professional_presence",
+            "buying_signals",
+            "commercial_capacity",
+        }
+    }
+    payload["commercial_metrics"]["liquidity_and_trading_activity"]["source_url"] = claim_sources["market_making_or_hft_activity"]
+    payload["commercial_metrics"]["market_quality_need"]["source_url"] = claim_sources["market_making_or_hft_activity"]
+    payload["commercial_metrics"]["professional_maturity"]["source_url"] = claim_sources["institutional_or_professional_presence"]
+    payload["commercial_metrics"]["buying_signals"]["source_url"] = claim_sources["buying_signals"]
+    payload["commercial_metrics"]["ability_to_pay"]["source_url"] = claim_sources["commercial_capacity"]
     return payload
 
 
@@ -188,6 +202,7 @@ def test_subdomains_of_one_organisation_do_not_count_as_independent_sources():
         evidence("https://blog.company.example/news", 0.95, "market_making_or_hft_activity"),
         evidence("https://research.company.example/report", 0.95, "institutional_or_professional_presence"),
         evidence("https://www.company.example/capacity", 0.95, "commercial_capacity"),
+        evidence("https://www.company.example/buying", 0.95, "buying_signals"),
     ])
     payload = _use_metric_source(payload, "https://www.company.example/about")
     result = evaluate_candidate(payload)
@@ -201,6 +216,7 @@ def test_distinct_registrable_domains_count_as_independent_sources():
         evidence("https://www.company.example/activity", 0.95, "market_making_or_hft_activity"),
         evidence("https://registry.example/company", 0.95, "institutional_or_professional_presence"),
         evidence("https://registry.example/capacity", 0.95, "commercial_capacity"),
+        evidence("https://www.company.example/buying", 0.95, "buying_signals"),
     ])
     payload = _use_metric_source(payload, "https://www.company.example/about")
     result = evaluate_candidate(payload)
@@ -213,6 +229,7 @@ def test_compound_public_suffix_subdomains_are_grouped_together():
         evidence("https://www.example.co.uk/activity", 0.95, "market_making_or_hft_activity"),
         evidence("https://research.example.co.uk/reports", 0.95, "institutional_or_professional_presence"),
         evidence("https://www.example.co.uk/capacity", 0.95, "commercial_capacity"),
+        evidence("https://news.example.co.uk/buying", 0.95, "buying_signals"),
     ], company_website="https://example.co.uk")
     payload = _use_metric_source(payload, "https://news.example.co.uk/about")
     result = evaluate_candidate(payload)
@@ -225,6 +242,7 @@ def test_shared_hosting_platform_tenants_do_not_count_as_independent_sources():
         evidence("https://beta.github.io/activity", 0.95, "market_making_or_hft_activity"),
         evidence("https://beta.github.io/professional", 0.95, "institutional_or_professional_presence"),
         evidence("https://alpha.github.io/capacity", 0.95, "commercial_capacity"),
+        evidence("https://alpha.github.io/buying", 0.95, "buying_signals"),
     ], company_website="https://alpha.github.io")
     payload = _use_metric_source(payload, "https://alpha.github.io/profile")
     result = evaluate_candidate(payload)
@@ -326,3 +344,15 @@ def test_nonstandard_port_evidence_is_rejected_by_decision_engine():
         assert "standard-port HTTPS" in str(exc)
     else:
         raise AssertionError("Nonstandard HTTPS port was accepted")
+
+
+
+def test_metric_cannot_use_evidence_for_an_unrelated_claim():
+    payload = valid_hft()
+    payload["commercial_metrics"]["ability_to_pay"]["source_url"] = "https://company.example/about"
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "reviewed evidence for claim(s): commercial_capacity" in str(exc)
+    else:
+        raise AssertionError("Ability-to-pay metric used identity-only evidence")

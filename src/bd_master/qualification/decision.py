@@ -21,6 +21,7 @@ MAX_METRIC_AGE = timedelta(days=90)
 MAX_EVIDENCE_AGE = {
     "company_identity_and_first_party_presence": timedelta(days=365),
     "market_making_or_hft_activity": timedelta(days=90),
+    "buying_signals": timedelta(days=90),
     "institutional_or_professional_presence": timedelta(days=180),
     "operational_business": timedelta(days=180),
     "crypto_payment_product_or_infrastructure": timedelta(days=90),
@@ -41,6 +42,23 @@ CHECK_EVIDENCE_CLAIMS = {
         "genuine_payment_use_case": "crypto_payment_product_or_infrastructure",
         "business_customer_or_merchant_focus": "business_customer_or_merchant_focus",
         "commercial_capacity": "commercial_capacity",
+    },
+}
+
+METRIC_EVIDENCE_CLAIMS = {
+    "market_making_hft": {
+        "liquidity_and_trading_activity": {"market_making_or_hft_activity"},
+        "market_quality_need": {"market_making_or_hft_activity"},
+        "professional_maturity": {"institutional_or_professional_presence"},
+        "buying_signals": {"buying_signals"},
+        "ability_to_pay": {"commercial_capacity"},
+    },
+    "crypto_payments": {
+        "operational_maturity": {"operational_business"},
+        "payment_activity": {"crypto_payment_product_or_infrastructure"},
+        "expansion_and_adoption": {"business_customer_or_merchant_focus"},
+        "crypto_payment_fit": {"crypto_payment_product_or_infrastructure"},
+        "ability_to_pay": {"commercial_capacity"},
     },
 }
 
@@ -312,6 +330,17 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
         method = metric.get("method")
         if not isinstance(source_url, str) or urlparse(source_url).scheme != "https" or source_url not in evidence_urls:
             raise ValueError(f"commercial_metrics.{name}.source_url must match a recorded HTTPS evidence source")
+        supporting_claims = METRIC_EVIDENCE_CLAIMS[pipeline][name]
+        supporting_sources = {
+            item["source_url"] for item in evidence
+            if item["claim"] in supporting_claims
+        }
+        if source_url not in supporting_sources:
+            expected = ", ".join(sorted(supporting_claims))
+            raise ValueError(
+                f"commercial_metrics.{name}.source_url must match reviewed evidence "
+                f"for claim(s): {expected}"
+            )
         if not isinstance(observed_at, str) or not isinstance(method, str) or not method.strip():
             raise ValueError(f"commercial_metrics.{name} requires observed_at and a non-empty method")
         metric_observed = _parse_aware_timestamp(

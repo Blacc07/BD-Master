@@ -274,7 +274,7 @@ def test_raw_decide_cli_ignores_unreviewed_json_evidence_and_hard_checks(tmp_pat
     repo.save_company(company, actor="reviewer")
     _add(repo, company.company_id, "market_making_hft", "market_making_or_hft_activity")
 
-    metrics = _metric_bundle("https://example.com/evidence")
+    metrics = {}
     input_path = tmp_path / "untrusted-payload.json"
     input_path.write_text(json.dumps({
         "company_id": company.company_id,
