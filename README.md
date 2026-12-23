@@ -323,3 +323,14 @@ python -m bd_master research COMPANY_ID pages --purpose reserve_transparency --d
 ```
 
 Use `--no-persist` on the batch command to run a fetch-only pass. See `docs/official-page-discovery.md`.
+
+
+## Assess stored stablecoin page observations
+
+After first-party pages are stored, build a conservative assessment candidate using exact observation IDs and the exact EVM token identity:
+
+```bash
+python -m bd_master.research.stablecoin_assessment candidate.json --db bd_master.sqlite3
+```
+
+The input JSON identifies the company, exact asset name, chain ID, token contract, and stored issuer page ID (optionally a redemption page ID). The tool checks the source excerpts for the exact references and outputs an assessment candidate only. It does not authenticate the issuer, prove stablecoin backing, or affect qualification scores. Independent reserve reports are deliberately excluded from this same-site workflow. See `docs/official-page-discovery.md`.
