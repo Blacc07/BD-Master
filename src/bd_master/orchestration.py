@@ -97,9 +97,14 @@ def run_cycle(
                     "published_at": signal.published_at,
                     "observed_at": signal.observed_at.isoformat(),
                 })
-        newly_persisted = (
-            repository.save_signals(signals, actor=actor) if persist and signals else 0
-        )
+        newly_persisted = 0
+        if persist and signals:
+            try:
+                newly_persisted = repository.save_signals(signals, actor=actor)
+            except Exception as exc:
+                # A transient storage error for one pipeline must not discard
+                # the other pipeline's independent discovery work/report.
+                errors.append(f"persistence: {type(exc).__name__}: {exc}")
         results.append(PipelineCycleResult(
             pipeline=selected_pipeline.value,
             discovered=len(signals),
