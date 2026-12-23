@@ -85,7 +85,7 @@ def assess_source_independence(
         status = "SAME_COMPANY_DOMAIN"
     elif any(_same_domain_family(source_host, item) for item in affiliation_hosts):
         status = "KNOWN_AFFILIATED_DOMAIN"
-    elif source_host in prior_hosts:
+    elif any(_same_domain_family(source_host, item) for item in prior_hosts):
         status = "SAME_PUBLISHER_DOMAIN"
     elif duplicate:
         status = "DUPLICATE_CONTENT_ACROSS_DOMAINS"
