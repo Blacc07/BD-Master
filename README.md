@@ -41,7 +41,7 @@ pytest
 
 ## Run discovery
 
-The weekday GitHub Actions workflow is configured to run both pipelines and update the private SQLite database in `data/bd_master.sqlite3`. It runs at 07:15 UTC on weekdays and can be started manually from the Actions tab. GitHub's scheduled workflows run from the default branch, so this automation becomes active after the PR is merged.
+The weekday GitHub Actions workflow is configured to run both pipelines and retain the SQLite state as a private GitHub Actions artifact (30-day retention), outside Git history. It runs at 07:15 UTC on weekdays and can be started manually from the Actions tab. The workflow fails closed if prior state is missing after an earlier run rather than silently creating an empty database. GitHub's scheduled workflows run from the default branch, so this automation becomes active only after the required PR chain is integrated. Actions artifacts are a transitional, bounded-retention store; sustained production operation requires a durable managed or self-hosted database with backup and access-control policy.
 
 To run locally, run both pipelines and persist newly discovered signals to SQLite:
 
