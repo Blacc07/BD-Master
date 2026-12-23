@@ -12,6 +12,7 @@ from bd_master.exports.signal_export import export_signals
 from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.qualification.decision import evaluate_candidate
+from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.corroboration import assess_discovery_signal
@@ -208,6 +209,33 @@ def _run_automated_decision(args) -> None:
     }, indent=2, ensure_ascii=False))
 
 
+def _run_reviewed_decision(args) -> None:
+    metrics = json.loads(Path(args.metrics).read_text(encoding="utf-8"))
+    if not isinstance(metrics, dict):
+        raise ValueError("Metrics JSON must contain a commercial_metrics object")
+    repo = _repository(args)
+    payload = build_reviewed_evidence_payload(
+        repo, args.company_id, args.pipeline, metrics,
+    )
+    decision = evaluate_candidate(payload).to_dict()
+    decision_id = repo.save_automated_decision(args.company_id, decision, args.actor)
+    company = repo.get_company(args.company_id)
+    print(json.dumps({
+        "decision_id": decision_id,
+        "company_id": args.company_id,
+        "company_name": company["name"],
+        "pipeline": decision["pipeline"],
+        "status": decision["status"],
+        "submission_eligible": decision["submission_eligible"],
+        "opportunity_score": decision["opportunity_score"],
+        "evidence_confidence": decision["evidence_confidence"],
+        "hard_checks": payload["hard_checks"],
+        "identity_status": payload["identity_status"],
+        "evidence_records_used": len(payload["evidence"]),
+        "reasons": decision["reasons"],
+    }, indent=2, ensure_ascii=False))
+
+
 def _run_identity_matching(args) -> None:
     repo = _repository(args)
     signals = repo.list_unlinked_discovery_signals()
@@ -319,6 +347,17 @@ def build_parser() -> argparse.ArgumentParser:
     automated.add_argument("input", help="Path to candidate JSON containing company_id, pipeline, checks, metrics, and evidence")
     automated.add_argument("--db", default="bd_master.sqlite3")
     automated.add_argument("--actor", default="automation")
+
+    reviewed_decision = subparsers.add_parser(
+        "decide-reviewed",
+        help="Qualify using only human-reviewed, pipeline-scoped evidence already in the database",
+    )
+    reviewed_decision.add_argument("company_id")
+    reviewed_decision.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    reviewed_decision.add_argument("--metrics", required=True,
+                                   help="JSON object of explicit commercial metrics and provenance")
+    reviewed_decision.add_argument("--db", default="bd_master.sqlite3")
+    reviewed_decision.add_argument("--actor", default="reviewed_evidence_automation")
 
     identity_scan = subparsers.add_parser("link-discovery-signals", help="Find exact article/company identity match candidates without linking signals")
     identity_scan.add_argument("--db", default="bd_master.sqlite3")
@@ -435,6 +474,8 @@ def main(argv: list[str] | None = None) -> None:
         _run_research(args)
     elif args.command == "decide":
         _run_automated_decision(args)
+    elif args.command == "decide-reviewed":
+        _run_reviewed_decision(args)
     elif args.command == "link-discovery-signals":
         _run_identity_matching(args)
     elif args.command == "identity-matches":
