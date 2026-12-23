@@ -5,6 +5,10 @@ from bd_master import __main__ as cli
 
 
 class FakeRepository:
+    def list_research_page_observations(self, company_id, purpose):
+        assert company_id == "company-123"
+        return [{"purpose": purpose, "review_status": "UNREVIEWED"}]
+
     def get_company(self, company_id):
         assert company_id == "company-123"
         return {"company_id": company_id, "name": "Example Issuer", "website": "https://issuer.example"}
@@ -58,3 +62,22 @@ def test_parser_exposes_research_link_discovery_and_stablecoin_page_purposes():
     args = parser.parse_args(["research", "company-123", "fetch", "--url",
                               "https://issuer.example/assets", "--purpose", "issuer_asset_registry"])
     assert args.purpose == "issuer_asset_registry"
+
+
+
+def test_research_cli_lists_persisted_page_observations(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
+    args = argparse.Namespace(db="test.sqlite3", company_id="company-123",
+                              research_command="pages", purpose="reserve_transparency")
+    cli._run_research(args)
+    result = json.loads(capsys.readouterr().out)
+    assert result[0]["purpose"] == "reserve_transparency"
+    assert result[0]["review_status"] == "UNREVIEWED"
+
+
+def test_parser_exposes_research_page_listing():
+    args = cli.build_parser().parse_args([
+        "research", "company-123", "pages", "--purpose", "redemption"
+    ])
+    assert args.research_command == "pages"
+    assert args.purpose == "redemption"
