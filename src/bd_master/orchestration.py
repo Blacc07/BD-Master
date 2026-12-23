@@ -1,8 +1,8 @@
 """Conservative coordinator for the currently implemented BD Master stages.
 
-This runner deliberately stops before qualification when candidate research has not
-produced verified, source-backed decision inputs. Candidate discovery signals and
-language matches are never promoted into qualification evidence.
+Qualification is optional and consumes only previously reviewed, pipeline-scoped
+evidence and commercial metrics. Discovery signals and research candidates are
+never promoted into qualification evidence.
 """
 from __future__ import annotations
 
