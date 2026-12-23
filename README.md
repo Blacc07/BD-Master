@@ -17,16 +17,16 @@ The system is designed for a $0/month enrichment budget. It must not invent comp
 - Keep an auditable decision history.
 - Use free/public sources and adapters only; no paid enrichment dependencies.
 
-## Initial architecture
+## Architecture
 
-- `discovery/market_making` and `discovery/payments`: independent pipeline boundaries.
+- `discovery`: independent RSS/Atom discovery pipelines and explicit human review.
 - `qualification`: hard eligibility gates and explicit statuses.
 - `scoring`: transparent, explainable score components.
 - `sources`: provenance records and adapter contracts.
 - `deduplication`: conservative company identity matching.
-- `database`: SQLite persistence foundation.
+- `database`: SQLite persistence for signals, companies, evidence, opportunities, contacts, and audit events.
 - `exports`: CSV output.
-- `tests`: acceptance tests for core rules.
+- `tests`: acceptance tests for core rules and review safeguards.
 
 ## Quick start
 
@@ -39,9 +39,114 @@ python -m pip install -e ".[dev]"
 pytest
 ```
 
-## Current scope
+## Run discovery
 
-This repository starts with the domain model and quality controls. It does not yet contain production web crawlers, a dashboard, or a scheduled deployment. Source adapters must be added with source-specific terms, rate limits, and tests before being enabled.
+The weekday GitHub Actions workflow is configured to run both pipelines and update the private SQLite database in `data/bd_master.sqlite3`. It runs at 07:15 UTC on weekdays and can be started manually from the Actions tab. GitHub's scheduled workflows run from the default branch, so this automation becomes active after the PR is merged.
+
+To run locally, run both pipelines and persist newly discovered signals to SQLite:
+
+```bash
+python -m bd_master --db bd_master.sqlite3
+```
+
+Run one pipeline:
+
+```bash
+python -m bd_master --pipeline crypto_payments --db bd_master.sqlite3
+python -m bd_master --pipeline market_making_hft --db bd_master.sqlite3
+```
+
+Preview without persistence (does not create or modify the database):
+
+```bash
+python -m bd_master discover --dry-run
+```
+
+Signals are stored with source/feed URL, article URL, publisher, publication date, matched terms, and observed timestamp. Repeated runs are idempotent. The default review state is `NEW`.
+
+The configured feeds are split by pipeline: Google News plus Finextra Trade Execution for HFT/electronic trading, and Google News plus Finextra Payments/Crypto for payment infrastructure. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that can be run manually and is scheduled weekly.
+
+## Human review and promotion
+
+A discovery signal is **not** a company and is **not** qualified. Reviewers must explicitly move it from `NEW` to `IN_REVIEW`. Only then can it be promoted, and promotion requires a human-supplied company name, official HTTPS website, and first-party evidence URL hosted on that website's domain. The promoted company receives a `REVIEW_REQUIRED` opportunity; discovery alone never satisfies the pipeline hard gates.
+
+Review states are separate from company decision statuses:
+
+- `NEW`
+- `IN_REVIEW`
+- `PROMOTED_TO_COMPANY`
+- `DISMISSED`
+
+Promotion and state changes are written to the audit log. Promoted signals cannot be silently reclassified or re-promoted.
+
+## Review queue commands
+
+List new signals:
+
+```bash
+python -m bd_master review --db bd_master.sqlite3 list --state NEW
+```
+
+Mark a signal as being researched:
+
+```bash
+python -m bd_master review --db bd_master.sqlite3 set-state SIGNAL_ID IN_REVIEW --actor "reviewer" --notes "Checking official company sources"
+```
+
+Promote only after verifying the company identity and first-party source:
+
+```bash
+python -m bd_master review --db bd_master.sqlite3 promote SIGNAL_ID --company-name "Example Payments" --website "https://example.com" --evidence-url "https://example.com/about" --evidence-excerpt "Exact relevant statement from the official company page" --actor "reviewer"
+```
+
+Export the review queue:
+
+```bash
+python -m bd_master review --db bd_master.sqlite3 export review-queue.csv --state NEW
+```
+
+All state changes and promotions are audited. Use a real reviewer identifier for human review actions.
+
+## Evidence capture and qualification
+
+Evidence is attached to a specific pipeline so crypto-payment evidence cannot accidentally satisfy HFT gates, or vice versa. Each evidence record needs a source name, source URL, explicit claim label and exact excerpt. The reviewer supplies a confidence value; the default is a neutral 0.5.
+
+Add evidence for the crypto-payments pipeline:
+
+```bash
+python -m bd_master evidence --db bd_master.sqlite3 add COMPANY_ID \\
+  --pipeline crypto_payments \\
+  --source-name "Official product documentation" \\
+  --source-url "https://example.com/product" \\
+  --claim crypto_payment_product_or_infrastructure \\
+  --excerpt "Exact statement from the company's product documentation" \\
+  --confidence 0.8 --actor "reviewer"
+```
+
+Run the hard gates after collecting the required evidence:
+
+```bash
+python -m bd_master qualify COMPANY_ID --pipeline crypto_payments --db bd_master.sqlite3 --actor "reviewer"
+```
+
+For Market Making & HFT, use the claim labels `market_making_or_hft_activity` and `institutional_or_professional_presence`. For Crypto Payments, use `crypto_payment_product_or_infrastructure` and `business_customer_or_merchant_focus`. Exclusion claims (`retail_only_signal`, `consumer_only_signal`, `unsupported_entity`) cause rejection when supported by recorded evidence.
+
+Qualification is deterministic and auditable. It only evaluates evidence assigned to the selected pipeline. A score is informational and cannot override missing evidence or a hard exclusion. Legacy evidence records are migrated with no pipeline assignment and are not used to pass either pipeline's gates.
+
+## Public decision-maker records
+
+Add a professional contact only after confirming the person's name and role on a public source page:
+
+```bash
+python -m bd_master contact --db bd_master.sqlite3 add COMPANY_ID \\
+  --full-name "Alex Example" \\
+  --role "Head of Trading" \\
+  --source-url "https://example.com/team" \\
+  --actor "reviewer"
+python -m bd_master contact --db bd_master.sqlite3 list COMPANY_ID
+```
+
+An email is optional and must only be supplied when that exact email is explicitly published at the cited source URL. The system does not guess email formats, infer private contact details, or automate outreach. Contacts are deduplicated and changes are audited.
 
 ## Decision statuses
 

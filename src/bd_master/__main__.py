@@ -1,0 +1,213 @@
+"""Command-line tools for discovery and human review."""
+import argparse
+import json
+import sys
+
+from bd_master.database.repository import SQLiteRepository
+from bd_master.discovery.config import load_feeds
+from bd_master.discovery.rss import RSSDiscoveryAdapter
+from bd_master.exports.signal_export import export_signals
+from bd_master.models import Contact, Evidence, Pipeline
+
+
+def _repository(args) -> SQLiteRepository:
+    return SQLiteRepository(args.db)
+
+
+def _run_discovery(args) -> None:
+    pipeline = Pipeline(args.pipeline) if args.pipeline else None
+    adapter = RSSDiscoveryAdapter(load_feeds(args.config))
+    signals = adapter.discover(pipeline)
+    inserted = 0
+    if not args.dry_run:
+        inserted = _repository(args).save_signals(signals)
+    print(json.dumps({
+        "discovered": len(signals),
+        "newly_persisted": inserted,
+        "database": None if args.dry_run else args.db,
+        "dry_run": args.dry_run,
+        "signals": [
+            {
+                "signal_id": signal.signal_id,
+                "pipeline": signal.pipeline.value,
+                "source_name": signal.source_name,
+                "publisher": signal.publisher,
+                "title": signal.title,
+                "summary": signal.summary,
+                "article_url": signal.article_url,
+                "feed_url": signal.feed_url,
+                "published_at": signal.published_at,
+                "matched_terms": list(signal.matched_terms),
+                "observed_at": signal.observed_at.isoformat(),
+                "review_state": "NEW",
+                "qualification": "NOT_QUALIFIED_REQUIRES_COMPANY_RESEARCH",
+            } for signal in signals
+        ],
+    }, indent=2, ensure_ascii=False))
+
+
+def _run_review(args) -> None:
+    repo = _repository(args)
+    if args.review_command == "list":
+        print(json.dumps(repo.list_signals(args.state, args.pipeline), indent=2, ensure_ascii=False))
+    elif args.review_command == "set-state":
+        repo.update_signal_review(args.signal_id, args.target_state, args.actor, args.notes)
+        print(json.dumps({"updated": args.signal_id, "review_state": args.target_state}))
+    elif args.review_command == "export":
+        path = export_signals(repo.list_signals(args.state, args.pipeline), args.destination)
+        print(json.dumps({"exported_to": str(path)}))
+    elif args.review_command == "promote":
+        company_id = repo.promote_signal(
+            signal_id=args.signal_id,
+            company_name=args.company_name,
+            website=args.website,
+            first_party_evidence_url=args.evidence_url,
+            first_party_evidence_excerpt=args.evidence_excerpt,
+            actor=args.actor,
+            country=args.country,
+        )
+        print(json.dumps({"promoted": args.signal_id, "company_id": company_id,
+                          "status": "REVIEW_REQUIRED"}))
+
+
+def _run_evidence(args) -> None:
+    evidence = Evidence(
+        source_name=args.source_name,
+        source_url=args.source_url,
+        claim=args.claim,
+        excerpt=args.excerpt,
+        confidence=args.confidence,
+    )
+    inserted = _repository(args).add_evidence(args.company_id, args.pipeline, evidence, args.actor)
+    print(json.dumps({"company_id": args.company_id, "pipeline": args.pipeline,
+                      "claim": args.claim, "inserted": inserted}))
+
+
+def _run_qualification(args) -> None:
+    result = _repository(args).qualify_opportunity(args.company_id, args.pipeline, args.actor)
+    print(json.dumps(result, indent=2))
+
+
+def _run_contacts(args) -> None:
+    repo = _repository(args)
+    if args.contact_command == "add":
+        contact = Contact(
+            full_name=args.full_name,
+            role=args.role,
+            source_url=args.source_url,
+            publicly_listed=True,
+            email=args.email,
+        )
+        inserted = repo.add_contact(args.company_id, contact, args.actor)
+        print(json.dumps({"company_id": args.company_id, "full_name": args.full_name,
+                          "inserted": inserted, "publicly_listed": True}))
+    elif args.contact_command == "list":
+        print(json.dumps(repo.list_contacts(args.company_id), indent=2, ensure_ascii=False))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="BD Master evidence-first prospect discovery")
+    subparsers = parser.add_subparsers(dest="command")
+
+    discover = subparsers.add_parser("discover", help="Fetch configured public RSS feeds")
+    discover.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    discover.add_argument("--config", default="config/sources.toml")
+    discover.add_argument("--db", default="bd_master.sqlite3")
+    discover.add_argument("--dry-run", action="store_true")
+
+    review = subparsers.add_parser("review", help="Inspect and review stored discovery signals")
+    review.add_argument("--db", default="bd_master.sqlite3")
+    review_commands = review.add_subparsers(dest="review_command", required=True)
+
+    listing = review_commands.add_parser("list", help="List queued signals")
+    listing.add_argument("--state", choices=["NEW", "IN_REVIEW", "PROMOTED_TO_COMPANY", "DISMISSED"])
+    listing.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+
+    export = review_commands.add_parser("export", help="Export queued signals to CSV")
+    export.add_argument("destination")
+    export.add_argument("--state", choices=["NEW", "IN_REVIEW", "PROMOTED_TO_COMPANY", "DISMISSED"])
+    export.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+
+    state = review_commands.add_parser("set-state", help="Move a signal through the review workflow")
+    state.add_argument("signal_id")
+    state.add_argument("target_state", choices=["NEW", "IN_REVIEW", "DISMISSED"])
+    state.add_argument("--actor", required=True)
+    state.add_argument("--notes")
+
+    promote = review_commands.add_parser("promote", help="Create a REVIEW_REQUIRED company from a reviewed signal")
+    promote.add_argument("signal_id")
+    promote.add_argument("--company-name", required=True)
+    promote.add_argument("--website", required=True)
+    promote.add_argument("--evidence-url", required=True)
+    promote.add_argument("--evidence-excerpt", required=True)
+    promote.add_argument("--actor", required=True)
+    promote.add_argument("--country")
+
+    evidence = subparsers.add_parser("evidence", help="Record source-backed evidence for one pipeline")
+    evidence.add_argument("--db", default="bd_master.sqlite3")
+    evidence_commands = evidence.add_subparsers(dest="evidence_command", required=True)
+    evidence_add = evidence_commands.add_parser("add", help="Attach a claim and source excerpt to a company")
+    evidence_add.add_argument("company_id")
+    evidence_add.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    evidence_add.add_argument("--source-name", required=True)
+    evidence_add.add_argument("--source-url", required=True)
+    evidence_add.add_argument("--claim", choices=[
+        "market_making_or_hft_activity",
+        "institutional_or_professional_presence",
+        "crypto_payment_product_or_infrastructure",
+        "business_customer_or_merchant_focus",
+        "retail_only_signal",
+        "consumer_only_signal",
+        "unsupported_entity",
+    ], required=True)
+    evidence_add.add_argument("--excerpt", required=True)
+    evidence_add.add_argument("--confidence", type=float, default=0.5)
+    evidence_add.add_argument("--actor", required=True)
+
+    qualification = subparsers.add_parser("qualify", help="Run hard gates for one company and pipeline")
+    qualification.add_argument("company_id")
+    qualification.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
+    qualification.add_argument("--db", default="bd_master.sqlite3")
+    qualification.add_argument("--actor", required=True)
+
+    contacts = subparsers.add_parser("contact", help="Record or list publicly sourced decision-makers")
+    contacts.add_argument("--db", default="bd_master.sqlite3")
+    contact_commands = contacts.add_subparsers(dest="contact_command", required=True)
+    contact_add = contact_commands.add_parser("add", help="Add a publicly listed professional contact")
+    contact_add.add_argument("company_id")
+    contact_add.add_argument("--full-name", required=True)
+    contact_add.add_argument("--role", required=True)
+    contact_add.add_argument("--source-url", required=True)
+    contact_add.add_argument("--email", help="Only supply when explicitly published at the source URL")
+    contact_add.add_argument("--actor", required=True)
+    contact_list = contact_commands.add_parser("list", help="List contacts for a company")
+    contact_list.add_argument("company_id")
+
+    return parser
+
+
+def normalize_argv(argv: list[str]) -> list[str]:
+    """Keep legacy discovery flags working without an explicit subcommand."""
+    normalized = list(argv)
+    if not normalized or normalized[0].startswith("-"):
+        normalized.insert(0, "discover")
+    return normalized
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = build_parser()
+    args = parser.parse_args(normalize_argv(sys.argv[1:] if argv is None else argv))
+    if args.command == "discover":
+        _run_discovery(args)
+    elif args.command == "review":
+        _run_review(args)
+    elif args.command == "evidence":
+        _run_evidence(args)
+    elif args.command == "qualify":
+        _run_qualification(args)
+    elif args.command == "contact":
+        _run_contacts(args)
+
+
+if __name__ == "__main__":
+    main()
