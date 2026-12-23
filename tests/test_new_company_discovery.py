@@ -56,6 +56,12 @@ def test_scan_dry_run_and_persist_are_separate(tmp_path):
     assert dry["candidate_count"] == 1
     assert dry["newly_persisted"] == 0
     assert dry["safety"]["company_records_created"] == 0
+    connection = sqlite3.connect(db)
+    tables = {row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    )}
+    connection.close()
+    assert "new_company_candidates" not in tables
 
     saved = scan_database(db, persist=True, actor="test")
     assert saved["newly_persisted"] == 1
