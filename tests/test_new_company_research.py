@@ -256,3 +256,49 @@ def test_identity_candidate_cli_list_and_review(monkeypatch, tmp_path, capsys):
     ])
     reviewed = json.loads(capsys.readouterr().out)
     assert reviewed["company_created"] is True
+
+
+
+def test_recent_persisted_homepage_is_not_refetched_within_cooldown(tmp_path, monkeypatch):
+    db = tmp_path / "research-cooldown.sqlite3"
+    _database(db)
+    calls = []
+
+    def counted_page(website, page_url, purpose):
+        calls.append(page_url)
+        return _page(website, page_url, purpose)
+
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", counted_page)
+    first = new_company_research.research_candidate(str(db), 1, persist=True, actor="test")
+    second = new_company_research.research_candidate(str(db), 1, persist=True, actor="test")
+
+    assert first["status"] == "FETCHED_UNREVIEWED"
+    assert second["status"] == "SKIPPED_RECENTLY_RESEARCHED"
+    assert second["identity_candidates_available"] == 0
+    assert len(calls) == 1
+
+
+def test_force_refresh_bypasses_new_company_homepage_cooldown(tmp_path, monkeypatch):
+    db = tmp_path / "research-force-refresh.sqlite3"
+    _database(db)
+    calls = []
+
+    def counted_page(website, page_url, purpose):
+        calls.append(page_url)
+        return _page(website, page_url, purpose)
+
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", counted_page)
+    new_company_research.research_candidate(str(db), 1, persist=True, actor="test")
+    refreshed = new_company_research.research_candidate(
+        str(db), 1, persist=True, actor="test", force_refresh=True,
+    )
+
+    assert refreshed["status"] == "FETCHED_UNREVIEWED"
+    assert len(calls) == 2
+
+
+def test_refresh_cooldown_configuration_is_bounded(tmp_path):
+    db = tmp_path / "research-cooldown-config.sqlite3"
+    _database(db)
+    with pytest.raises(ValueError, match="refresh_after_days"):
+        new_company_research.research_candidate(str(db), 1, refresh_after_days=0)
