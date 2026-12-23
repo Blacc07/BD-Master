@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
 
 from bd_master.discovery.review import SignalReviewState, validate_transition
 from bd_master.models import AuditEvent, Company, Contact, DecisionStatus, Evidence, Opportunity, Pipeline
+from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS
 from bd_master.qualification.rules import qualify
 from bd_master.scoring.score import score_opportunity
 
@@ -211,6 +212,23 @@ class SQLiteRepository:
         return company_id
 
 
+    def list_pipeline_evidence(self, company_id: str, pipeline: str) -> list[dict]:
+        """Return only explicitly stored, pipeline-scoped evidence records."""
+        pipeline_value = Pipeline(pipeline)
+        with self._connect() as connection:
+            if connection.execute(
+                "SELECT 1 FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone() is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            rows = connection.execute(
+                """SELECT source_name,source_url,claim,excerpt,observed_at,confidence
+                   FROM evidence WHERE company_id=? AND pipeline=?
+                   ORDER BY evidence_id""",
+                (company_id, pipeline_value.value),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+
     def add_evidence(self, company_id: str, pipeline: str, evidence: Evidence, actor: str) -> bool:
         """Attach human-reviewed evidence to one pipeline only."""
         if not actor.strip():
@@ -409,12 +427,1108 @@ class SQLiteRepository:
                  json.dumps(event.details, sort_keys=True), event.occurred_at.isoformat()),
             )
 
+    def save_reviewed_commercial_metric(
+        self, company_id: str, pipeline: str, metric_name: str, value: float,
+        source_url: str, observed_at: str, method: str, reviewer: str,
+    ) -> int:
+        """Persist one explicit metric review tied to claim-specific reviewed evidence."""
+        selected_pipeline = Pipeline(pipeline).value
+        if metric_name not in PIPELINE_DIMENSIONS[selected_pipeline]:
+            raise ValueError(f"Unsupported commercial metric for {selected_pipeline}: {metric_name}")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
+            raise ValueError("Commercial metric value must be a number from 0 to 100")
+        if not isinstance(method, str) or not method.strip():
+            raise ValueError("A metric calculation method is required")
+        if not isinstance(reviewer, str) or not reviewer.strip():
+            raise ValueError("A reviewer identity is required")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        try:
+            standard_port = parsed.port in (None, 443) if parsed else False
+        except ValueError:
+            standard_port = False
+        if (not parsed or parsed.scheme != "https" or not parsed.hostname
+                or parsed.username or parsed.password or not standard_port):
+            raise ValueError("Metric source URL must be credential-free standard-port HTTPS")
+        try:
+            observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Metric observation time must be ISO-8601") from exc
+        if observed.tzinfo is None or observed.utcoffset() is None:
+            raise ValueError("Metric observation time must include a timezone")
+        now_dt = datetime.now(timezone.utc)
+        if observed > now_dt + timedelta(minutes=5):
+            raise ValueError("Metric observation time is materially in the future")
+        now = now_dt.isoformat()
+        required_claims = METRIC_EVIDENCE_CLAIMS[selected_pipeline][metric_name]
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            placeholders = ",".join("?" for _ in required_claims)
+            evidence = connection.execute(
+                f"""SELECT 1 FROM evidence
+                    WHERE company_id=? AND pipeline=? AND source_url=?
+                      AND claim IN ({placeholders}) LIMIT 1""",
+                (company_id, selected_pipeline, source_url, *sorted(required_claims)),
+            ).fetchone()
+            if evidence is None:
+                expected = ", ".join(sorted(required_claims))
+                raise ValueError(
+                    f"Metric source must have reviewed evidence for claim(s): {expected}"
+                )
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO reviewed_commercial_metrics(
+                   company_id,pipeline,metric_name,value,source_url,observed_at,
+                   method,reviewed_by,reviewed_at,created_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (company_id, selected_pipeline, metric_name, float(value), source_url,
+                 observed.astimezone(timezone.utc).isoformat(), method.strip(),
+                 reviewer.strip(), now, now),
+            )
+            if cursor.rowcount:
+                metric_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "reviewed_commercial_metric_saved", reviewer.strip(),
+                     json.dumps({"metric_id": metric_id, "pipeline": selected_pipeline,
+                                 "metric_name": metric_name, "value": float(value),
+                                 "source_url": source_url, "observed_at": observed.isoformat()}), now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT metric_id FROM reviewed_commercial_metrics
+                       WHERE company_id=? AND pipeline=? AND metric_name=?
+                         AND source_url=? AND observed_at=?""",
+                    (company_id, selected_pipeline, metric_name, source_url,
+                     observed.astimezone(timezone.utc).isoformat()),
+                ).fetchone()
+                metric_id = int(row["metric_id"])
+        return metric_id
+
+    def list_reviewed_commercial_metrics(self, company_id: str, pipeline: str) -> dict:
+        """Return the latest reviewed observation for each metric in one pipeline."""
+        selected_pipeline = Pipeline(pipeline).value
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT metric_id,metric_name,value,source_url,observed_at,method,
+                          reviewed_by,reviewed_at
+                   FROM reviewed_commercial_metrics
+                   WHERE company_id=? AND pipeline=?
+                   ORDER BY observed_at DESC,metric_id DESC""",
+                (company_id, selected_pipeline),
+            ).fetchall()
+        result = {}
+        for row in rows:
+            item = dict(row)
+            name = item.pop("metric_name")
+            if name not in result:
+                result[name] = {
+                    "value": item["value"],
+                    "source_url": item["source_url"],
+                    "observed_at": item["observed_at"],
+                    "method": item["method"],
+                    "reviewed_by": item["reviewed_by"],
+                    "reviewed_at": item["reviewed_at"],
+                    "metric_id": item["metric_id"],
+                }
+        return result
+
+    def save_automated_decision(self, company_id: str, decision: dict, actor: str = "automation") -> int:
+        """Persist an immutable decision snapshot and expose eligible leads in submissions."""
+        if not actor.strip():
+            raise ValueError("An actor label is required")
+        pipeline = Pipeline(decision["pipeline"])
+        status = decision["status"]
+        if status not in {"QUALIFIED_HIGH", "QUALIFIED_MEDIUM", "MONITOR", "REJECTED", "EXCLUDE", "RETRY"}:
+            raise ValueError(f"Unsupported automated decision status: {status}")
+        eligible = bool(decision["submission_eligible"])
+        if eligible != (status in {"QUALIFIED_HIGH", "QUALIFIED_MEDIUM"}):
+            raise ValueError("Only qualified high/medium decisions may be submission eligible")
+        now = decision["evaluated_at"]
+        legacy_status = (
+            DecisionStatus.QUALIFIED.value if eligible else
+            DecisionStatus.REJECTED.value if status == "REJECTED" else
+            DecisionStatus.MONITOR.value if status == "MONITOR" else
+            DecisionStatus.REVIEW_REQUIRED.value
+        )
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            previous = connection.execute(
+                """SELECT decision_id,decision_json FROM qualification_decisions
+                   WHERE company_id=? AND pipeline=?
+                   ORDER BY decision_id DESC LIMIT 1""",
+                (company_id, pipeline.value),
+            ).fetchone()
+            if previous is not None:
+                previous_snapshot = json.loads(previous["decision_json"])
+                current_snapshot = json.loads(json.dumps(decision, sort_keys=True))
+                previous_snapshot.pop("evaluated_at", None)
+                current_snapshot.pop("evaluated_at", None)
+                if previous_snapshot == current_snapshot:
+                    return int(previous["decision_id"])
+            cursor = connection.execute(
+                """INSERT INTO qualification_decisions(
+                   company_id,pipeline,status,submission_eligible,opportunity_score,
+                   evidence_confidence,decision_json,evaluated_at)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (company_id, pipeline.value, status, int(eligible),
+                 decision["opportunity_score"], decision["evidence_confidence"],
+                 json.dumps(decision, sort_keys=True), now),
+            )
+            connection.execute(
+                """INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
+                   VALUES(?,?,?,?,?)
+                   ON CONFLICT(company_id,pipeline) DO UPDATE SET
+                     status=excluded.status,score=excluded.score,reasons_json=excluded.reasons_json""",
+                (company_id, pipeline.value, legacy_status, decision["opportunity_score"],
+                 json.dumps(list(decision.get("reasons", [])))),
+            )
+            connection.execute(
+                """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                   VALUES(?,?,?,?,?)""",
+                (company_id, "automated_qualification_decision", actor,
+                 json.dumps({"pipeline": pipeline.value, "status": status,
+                             "submission_eligible": eligible,
+                             "opportunity_score": decision["opportunity_score"],
+                             "evidence_confidence": decision["evidence_confidence"],
+                             "decision_id": cursor.lastrowid}), now),
+            )
+            return int(cursor.lastrowid)
+
+    def list_submissions(self, pipeline: str | None = None) -> list[dict]:
+        """Return the latest eligible decision per company and pipeline."""
+        query = """SELECT d.decision_id,d.company_id,c.name,c.website,d.pipeline,d.status,
+                          d.opportunity_score,d.evidence_confidence,d.evaluated_at,d.decision_json
+                   FROM qualification_decisions d
+                   JOIN companies c ON c.company_id=d.company_id
+                   WHERE d.submission_eligible=1
+                     AND d.decision_id=(
+                         SELECT MAX(latest.decision_id) FROM qualification_decisions latest
+                         WHERE latest.company_id=d.company_id AND latest.pipeline=d.pipeline
+                     )"""
+        params: tuple = ()
+        if pipeline is not None:
+            query += " AND d.pipeline=?"
+            params = (Pipeline(pipeline).value,)
+        query += " ORDER BY d.opportunity_score DESC,d.evidence_confidence DESC"
+        with self._connect() as connection:
+            rows = connection.execute(query, params).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["decision"] = json.loads(item.pop("decision_json"))
+            result.append(item)
+        return result
+
+    def save_research_page_observations(
+        self, company_id: str, pages: list[dict], actor: str = "research_automation"
+    ) -> int:
+        """Persist fetched first-party pages as unreviewed, non-qualifying observations."""
+        if not actor.strip():
+            raise ValueError("An actor label is required")
+        allowed_purposes = {"issuer_asset_registry", "reserve_transparency", "redemption"}
+        prepared = []
+        for page in pages:
+            if not isinstance(page, dict):
+                raise ValueError("Each research page must be an object")
+            if page.get("review_status") != "UNREVIEWED":
+                raise ValueError("Research page observations must remain UNREVIEWED")
+            if page.get("qualification_effect") != "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE":
+                raise ValueError("Research page observations cannot have a qualification effect")
+            purpose = page.get("purpose")
+            if purpose not in allowed_purposes:
+                raise ValueError("Unsupported first-party research page purpose")
+            source_url = page.get("source_url")
+            parsed = urlparse(source_url) if isinstance(source_url, str) else None
+            if (not parsed or parsed.scheme != "https" or not parsed.hostname
+                    or parsed.username or parsed.password or parsed.port not in (None, 443)):
+                raise ValueError("Research page source must be a credential-free standard-port HTTPS URL")
+            title, text, retrieved = page.get("page_title"), page.get("text"), page.get("retrieved_at")
+            if not isinstance(title, str) or not title.strip():
+                raise ValueError("Research page title is required")
+            if not isinstance(text, str) or not text.strip() or len(text) > 20000:
+                raise ValueError("Research page text must contain 1–20,000 characters")
+            if not isinstance(retrieved, str):
+                raise ValueError("Research page retrieval timestamp is required")
+            try:
+                parsed_time = datetime.fromisoformat(retrieved.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("Research page retrieval timestamp must be ISO-8601") from exc
+            if parsed_time.tzinfo is None or parsed_time.utcoffset() is None:
+                raise ValueError("Research page retrieval timestamp must include a timezone")
+            prepared.append((purpose, source_url, title.strip(), text, parsed_time.isoformat(), page))
+
+        inserted = 0
+        with self._connect() as connection:
+            if connection.execute(
+                "SELECT 1 FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone() is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            for purpose, source_url, title, text, retrieved, page in prepared:
+                cursor = connection.execute(
+                    """INSERT OR IGNORE INTO research_page_observations(
+                       company_id,purpose,source_url,page_title,page_text,retrieved_at,
+                       review_status,qualification_effect,observation_json
+                       ) VALUES(?,?,?,?,?,?,'UNREVIEWED','NONE',?)""",
+                    (company_id, purpose, source_url, title, text, retrieved,
+                     json.dumps(page, sort_keys=True)),
+                )
+                if cursor.rowcount:
+                    inserted += 1
+                    connection.execute(
+                        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                           VALUES(?,?,?,?,?)""",
+                        (company_id, "first_party_research_page_saved", actor,
+                         json.dumps({"purpose": purpose, "source_url": source_url,
+                                     "review_status": "UNREVIEWED",
+                                     "qualification_effect": "NONE"}),
+                         datetime.now(timezone.utc).isoformat()),
+                    )
+        return inserted
+
+    def list_research_page_observations(
+        self, company_id: str, purpose: str | None = None
+    ) -> list[dict]:
+        """List stored first-party observations; these are not qualification evidence."""
+        query = """SELECT observation_id,company_id,purpose,source_url,page_title,page_text,
+                          retrieved_at,review_status,qualification_effect,observation_json
+                   FROM research_page_observations WHERE company_id=?"""
+        params: list[str] = [company_id]
+        if purpose is not None:
+            if purpose not in {"issuer_asset_registry", "reserve_transparency", "redemption"}:
+                raise ValueError("Unsupported first-party research page purpose")
+            query += " AND purpose=?"
+            params.append(purpose)
+        query += " ORDER BY retrieved_at DESC,observation_id"
+        with self._connect() as connection:
+            rows = connection.execute(query, params).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["observation"] = json.loads(item.pop("observation_json"))
+            result.append(item)
+        return result
+
+    def get_research_page_observation(self, company_id: str, observation_id: int) -> dict:
+        """Retrieve one stored first-party page observation scoped to its company."""
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT observation_id,company_id,purpose,source_url,page_title,page_text,
+                          retrieved_at,review_status,qualification_effect,observation_json
+                   FROM research_page_observations
+                   WHERE company_id=? AND observation_id=?""",
+                (company_id, observation_id),
+            ).fetchone()
+        if row is None:
+            raise KeyError(f"Unknown research page observation {observation_id} for company {company_id}")
+        item = dict(row)
+        item["observation"] = json.loads(item.pop("observation_json"))
+        return item
+
+    def get_company(self, company_id: str) -> dict:
+        """Return the canonical company identity needed to scope first-party research."""
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT company_id,name,website,country,created_at FROM companies WHERE company_id=?",
+                (company_id,),
+            ).fetchone()
+        if row is None:
+            raise KeyError(f"Unknown company: {company_id}")
+        return dict(row)
+
     def list_companies(self) -> list[dict]:
         with self._connect() as connection:
             rows = connection.execute(
                 "SELECT company_id,name,website,country,created_at FROM companies ORDER BY name"
             ).fetchall()
         return [dict(row) for row in rows]
+
+
+    def save_hft_market_observation(self, company_id: str, observation: dict,
+                                    actor: str = "market_data_research") -> int:
+        """Persist raw attributed market context outside qualification evidence."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if (not isinstance(observation, dict)
+                or observation.get("record_type") != "ATTRIBUTED_EXCHANGE_MARKET_OBSERVATION"
+                or observation.get("review_status") != "UNREVIEWED"
+                or observation.get("qualification_usable") is not False
+                or observation.get("qualification_effect") != "NONE"):
+            raise ValueError("A non-qualifying attributed exchange observation is required")
+        symbol = observation.get("symbol")
+        attribution = observation.get("symbol_attribution")
+        snapshot = observation.get("market_snapshot")
+        if not isinstance(symbol, str) or not symbol.strip() or not isinstance(attribution, dict):
+            raise ValueError("Exact symbol and attribution provenance are required")
+        source_url = attribution.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        if (not parsed or parsed.scheme != "https" or not parsed.hostname
+                or parsed.username or parsed.password or parsed.port not in (None, 443)):
+            raise ValueError("Attribution source must be a standard-port HTTPS URL")
+        observed_at = snapshot.get("observed_at") if isinstance(snapshot, dict) else None
+        try:
+            observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Market observation timestamp must be ISO-8601") from exc
+        if observed.tzinfo is None or observed.utcoffset() is None:
+            raise ValueError("Market observation timestamp must include a timezone")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO hft_market_observations(
+                   company_id,symbol,attribution_source_url,observed_at,snapshot_json,
+                   review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (company_id, symbol, source_url, observed.isoformat(),
+                 json.dumps(observation, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                observation_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "hft_market_observation_saved", actor,
+                     json.dumps({"observation_id": observation_id, "symbol": symbol,
+                                 "source_url": source_url, "qualification_usable": False}),
+                     now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT observation_id FROM hft_market_observations
+                       WHERE company_id=? AND symbol=? AND observed_at=?""",
+                    (company_id, symbol, observed.isoformat()),
+                ).fetchone()
+                observation_id = int(row["observation_id"])
+        return observation_id
+
+    def list_hft_market_observations(self, company_id: str) -> list[dict]:
+        """List raw, unreviewed market observations for a company."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT observation_id,symbol,attribution_source_url,observed_at,
+                          snapshot_json,review_status,qualification_usable,created_at
+                   FROM hft_market_observations WHERE company_id=?
+                   ORDER BY observed_at DESC,observation_id DESC""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["snapshot"] = json.loads(item.pop("snapshot_json"))
+            result.append(item)
+        return result
+
+    def save_hft_activity_assessment(self, company_id: str, assessment: dict, actor: str = "research_automation") -> int:
+        """Persist an immutable, unreviewed HFT language assessment outside qualification evidence."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if not isinstance(assessment, dict) or assessment.get("record_type") != "FIRST_PARTY_HFT_ACTIVITY_CANDIDATE":
+            raise ValueError("A first-party HFT activity candidate assessment is required")
+        if assessment.get("review_status") != "UNREVIEWED" or assessment.get("qualification_usable") is not False:
+            raise ValueError("HFT activity assessments must remain UNREVIEWED and non-qualifying")
+        source_url = assessment.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        if (not parsed or parsed.scheme != "https" or not parsed.hostname or parsed.username
+                or parsed.password or parsed.port not in (None, 443)):
+            raise ValueError("Assessment source must be a credential-free standard-port HTTPS URL")
+        retrieved_at = assessment.get("retrieved_at")
+        try:
+            observed = datetime.fromisoformat(retrieved_at.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Assessment retrieval timestamp must be ISO-8601") from exc
+        if observed.tzinfo is None or observed.utcoffset() is None:
+            raise ValueError("Assessment retrieval timestamp must include a timezone")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            official_host = (official.hostname or "").lower().removeprefix("www.")
+            source_host = parsed.hostname.lower().removeprefix("www.")
+            if official.scheme != "https" or not official_host or not (
+                source_host == official_host or source_host.endswith("." + official_host)
+            ):
+                raise ValueError("Assessment source must belong to the company's recorded official website")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO hft_activity_assessments(
+                   company_id,source_url,page_title,retrieved_at,assessment_json,
+                   review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (company_id, source_url, assessment.get("page_title", ""),
+                 observed.isoformat(), json.dumps(assessment, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                assessment_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "hft_activity_assessment_saved", actor,
+                     json.dumps({"assessment_id": assessment_id, "source_url": source_url,
+                                 "assessment": assessment.get("assessment"),
+                                 "finding_count": assessment.get("finding_count", 0),
+                                 "review_status": "UNREVIEWED", "qualification_usable": False}),
+                     now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT assessment_id FROM hft_activity_assessments
+                       WHERE company_id=? AND source_url=? AND retrieved_at=?""",
+                    (company_id, source_url, observed.isoformat()),
+                ).fetchone()
+                assessment_id = int(row["assessment_id"])
+            return assessment_id
+
+    def list_hft_activity_assessments(self, company_id: str) -> list[dict]:
+        """List stored candidate assessments; never expose them as qualification evidence."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT assessment_id,company_id,source_url,page_title,retrieved_at,
+                          review_status,qualification_usable,assessment_json
+                   FROM hft_activity_assessments WHERE company_id=?
+                   ORDER BY retrieved_at DESC,assessment_id DESC""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["assessment"] = json.loads(item.pop("assessment_json"))
+            result.append(item)
+        return result
+
+
+    def save_crypto_payment_external_corroboration(self, company_id: str,
+                                                    candidate: dict,
+                                                    actor: str = "research_automation") -> int:
+        """Persist an external payment claim comparison as an unreviewed candidate."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if (not isinstance(candidate, dict)
+                or candidate.get("record_type") != "CRYPTO_PAYMENT_EXTERNAL_CORROBORATION_CANDIDATE"
+                or candidate.get("company_id") != company_id
+                or candidate.get("review_status") != "UNREVIEWED"
+                or candidate.get("qualification_usable") is not False
+                or candidate.get("publisher_domain_differs_from_company") is not True):
+            raise ValueError("An external, unreviewed, non-qualifying corroboration candidate is required")
+        source_url = candidate.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        try:
+            valid_port = parsed.port in (None, 443) if parsed else False
+        except ValueError:
+            valid_port = False
+        if (not parsed or parsed.scheme != "https" or not parsed.hostname
+                or parsed.username or parsed.password or not valid_port):
+            raise ValueError("External article source must be standard-port HTTPS")
+        publisher = parsed.hostname.lower().removeprefix("www.").rstrip(".")
+        if publisher != candidate.get("publisher_domain"):
+            raise ValueError("Publisher domain does not match external source URL")
+        claims = candidate.get("claims")
+        if not isinstance(claims, list) or any(
+            not isinstance(item, dict) or item.get("qualification_usable") is not False
+            for item in claims
+        ):
+            raise ValueError("Every external claim must remain non-qualifying")
+        fingerprint = candidate.get("content_fingerprint")
+        if (not isinstance(fingerprint, str) or len(fingerprint) != 64
+                or any(character not in "0123456789abcdef" for character in fingerprint)):
+            raise ValueError("External article requires a SHA-256 content fingerprint")
+        try:
+            retrieved = datetime.fromisoformat(candidate.get("retrieved_at").replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("External corroboration timestamp must be ISO-8601") from exc
+        if retrieved.tzinfo is None or retrieved.utcoffset() is None:
+            raise ValueError("External corroboration timestamp must include a timezone")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            official_host = (official.hostname or "").lower().removeprefix("www.")
+            if official.scheme != "https" or not official_host:
+                raise ValueError("Company must have a recorded official HTTPS website")
+            if (publisher == official_host or publisher.endswith("." + official_host)
+                    or official_host.endswith("." + publisher)):
+                raise ValueError("External publisher must be on a different domain from the company")
+            for claim in claims:
+                matching_ids = claim.get("matching_first_party_claim_ids", [])
+                if not isinstance(matching_ids, list):
+                    raise ValueError("Matching first-party claim IDs must be an array")
+                for matching_id in matching_ids:
+                    if not isinstance(matching_id, int) or isinstance(matching_id, bool):
+                        raise ValueError("Matching first-party claim ID must be an integer")
+                    first_party = connection.execute(
+                        """SELECT claim_type,normalized_numeric_value,unit
+                           FROM crypto_payment_metric_claims
+                           WHERE claim_id=? AND company_id=?""",
+                        (matching_id, company_id),
+                    ).fetchone()
+                    if (first_party is None
+                            or first_party["claim_type"] != claim.get("claim_type")
+                            or first_party["normalized_numeric_value"] != claim.get("normalized_numeric_value")
+                            or first_party["unit"] != claim.get("unit")):
+                        raise ValueError("External corroboration references a missing or mismatched first-party claim")
+            existing_rows = connection.execute(
+                """SELECT corroboration_id,source_url,publisher_domain,retrieved_at,candidate_json
+                   FROM crypto_payment_external_corroboration WHERE company_id=?""",
+                (company_id,),
+            ).fetchall()
+            duplicate_rows = []
+            for existing in existing_rows:
+                if (existing["source_url"] == source_url
+                        and existing["retrieved_at"] == retrieved.isoformat()):
+                    continue
+                try:
+                    stored_candidate = json.loads(existing["candidate_json"])
+                except (TypeError, ValueError):
+                    continue
+                if stored_candidate.get("content_fingerprint") == fingerprint:
+                    duplicate_rows.append(existing)
+            candidate_to_store = dict(candidate)
+            duplicate_ids = [int(row["corroboration_id"]) for row in duplicate_rows]
+            candidate_to_store["duplicate_corroboration_ids"] = duplicate_ids
+            cross_publisher_duplicate = any(
+                row["publisher_domain"] != publisher
+                and not row["publisher_domain"].endswith("." + publisher)
+                and not publisher.endswith("." + row["publisher_domain"])
+                for row in duplicate_rows
+            )
+            same_publisher_duplicate = bool(duplicate_rows) and not cross_publisher_duplicate
+            candidate_to_store["content_duplicate_status"] = (
+                "EXACT_CROSS_PUBLISHER_DUPLICATE" if cross_publisher_duplicate else
+                "SAME_PUBLISHER_REPEAT_CONTENT" if same_publisher_duplicate else
+                "NO_EXACT_DUPLICATE_FOUND"
+            )
+            if duplicate_rows:
+                for claim in candidate_to_store.get("claims", []):
+                    claim.setdefault(
+                        "first_party_claim_match_status",
+                        "EXACT_AMOUNT_AND_UNIT_MATCH_CANDIDATE"
+                        if claim.get("matching_first_party_claim_ids")
+                        else "NO_EXACT_AMOUNT_AND_UNIT_MATCH",
+                    )
+                    claim["corroboration_status"] = "DUPLICATE_CONTENT_NOT_INDEPENDENT"
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO crypto_payment_external_corroboration(
+                   company_id,source_url,publisher_domain,retrieved_at,candidate_json,
+                   review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (company_id, source_url, publisher, retrieved.isoformat(),
+                 json.dumps(candidate_to_store, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                candidate_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "crypto_payment_external_corroboration_saved", actor,
+                     json.dumps({"corroboration_id": candidate_id,
+                                 "source_url": source_url,
+                                 "claim_count": len(claims),
+                                 "qualification_usable": False}), now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT corroboration_id FROM crypto_payment_external_corroboration
+                       WHERE company_id=? AND source_url=? AND retrieved_at=?""",
+                    (company_id, source_url, retrieved.isoformat()),
+                ).fetchone()
+                candidate_id = int(row["corroboration_id"])
+        return candidate_id
+
+    def list_crypto_payment_external_corroboration(self, company_id: str) -> list[dict]:
+        """List external payment claim candidates without promoting them."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT corroboration_id,source_url,publisher_domain,retrieved_at,
+                          candidate_json,review_status,qualification_usable,created_at
+                   FROM crypto_payment_external_corroboration WHERE company_id=?
+                   ORDER BY retrieved_at DESC,corroboration_id DESC""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["candidate"] = json.loads(item.pop("candidate_json"))
+            result.append(item)
+        return result
+
+    def save_crypto_payment_metric_claims(self, company_id: str, result: dict,
+                                          actor: str = "research_automation") -> list[int]:
+        """Persist explicit first-party numeric claims as unreviewed, non-qualifying records."""
+        from decimal import Decimal, InvalidOperation
+
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if (not isinstance(result, dict)
+                or result.get("record_type") != "CRYPTO_PAYMENT_METRIC_CLAIM_CANDIDATES"
+                or result.get("review_status") != "UNREVIEWED"
+                or result.get("qualification_usable") is not False):
+            raise ValueError("An unreviewed, non-qualifying payment metric claim result is required")
+        claims = result.get("claims")
+        if not isinstance(claims, list):
+            raise ValueError("Payment metric claims must be an array")
+        source_url = result.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        try:
+            valid_port = parsed.port in (None, 443) if parsed else False
+        except ValueError:
+            valid_port = False
+        if (not parsed or parsed.scheme != "https" or not parsed.hostname
+                or parsed.username or parsed.password or not valid_port):
+            raise ValueError("Claim source must be a credential-free standard-port HTTPS URL")
+        retrieved = result.get("retrieved_at")
+        try:
+            retrieved_at = datetime.fromisoformat(retrieved.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Claim retrieval timestamp must be ISO-8601") from exc
+        if retrieved_at.tzinfo is None or retrieved_at.utcoffset() is None:
+            raise ValueError("Claim retrieval timestamp must include a timezone")
+        now = datetime.now(timezone.utc).isoformat()
+        ids: list[int] = []
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            official_host = (official.hostname or "").lower().removeprefix("www.")
+            source_host = parsed.hostname.lower().removeprefix("www.")
+            if (official.scheme != "https" or not official_host or
+                    (source_host != official_host and not source_host.endswith("." + official_host))):
+                raise ValueError("Claim source must belong to the company's recorded official website")
+
+            for claim in claims:
+                if not isinstance(claim, dict):
+                    raise ValueError("Each payment metric claim must be an object")
+                if (claim.get("claim_type") not in
+                        {"PAYMENT_VALUE_CLAIM", "PAYMENT_ACTIVITY_COUNT_CLAIM"}
+                        or claim.get("qualification_usable") is not False
+                        or claim.get("claim_status") != "UNREVIEWED_FIRST_PARTY_CLAIM"
+                        or claim.get("source_url") != source_url):
+                    raise ValueError("Claim must be an unreviewed, source-matched non-qualifying metric candidate")
+                raw = claim.get("raw_value_text")
+                unit = claim.get("unit")
+                excerpt = claim.get("excerpt")
+                observed_value = claim.get("observed_at")
+                numeric = claim.get("normalized_numeric_value")
+                if not all(isinstance(value, str) and value.strip()
+                           for value in (raw, unit, excerpt, observed_value, numeric)):
+                    raise ValueError("Claim raw value, unit, excerpt, timestamp and normalized value are required")
+                try:
+                    number = Decimal(numeric)
+                    observed = datetime.fromisoformat(observed_value.replace("Z", "+00:00"))
+                except (InvalidOperation, ValueError) as exc:
+                    raise ValueError("Claim numeric value or timestamp is invalid") from exc
+                if not number.is_finite() or number < 0:
+                    raise ValueError("Claim numeric value must be finite and non-negative")
+                if observed.tzinfo is None or observed.utcoffset() is None:
+                    raise ValueError("Claim observation timestamp must include a timezone")
+                cursor = connection.execute(
+                    """INSERT OR IGNORE INTO crypto_payment_metric_claims(
+                       company_id,source_url,claim_type,raw_value_text,
+                       normalized_numeric_value,unit,observed_at,claim_json,
+                       review_status,qualification_usable,created_at
+                       ) VALUES(?,?,?,?,?,?,?,?,'UNREVIEWED',0,?)""",
+                    (company_id, source_url, claim["claim_type"], raw, numeric,
+                     unit, observed.isoformat(), json.dumps(claim, sort_keys=True), now),
+                )
+                if cursor.rowcount:
+                    claim_id = int(cursor.lastrowid)
+                    connection.execute(
+                        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                           VALUES(?,?,?,?,?)""",
+                        (company_id, "crypto_payment_metric_claim_saved", actor,
+                         json.dumps({"claim_id": claim_id, "source_url": source_url,
+                                     "claim_type": claim["claim_type"],
+                                     "qualification_usable": False}), now),
+                    )
+                else:
+                    row = connection.execute(
+                        """SELECT claim_id FROM crypto_payment_metric_claims
+                           WHERE company_id=? AND source_url=? AND claim_type=?
+                             AND raw_value_text=? AND observed_at=?""",
+                        (company_id, source_url, claim["claim_type"], raw, observed.isoformat()),
+                    ).fetchone()
+                    claim_id = int(row["claim_id"])
+                ids.append(claim_id)
+        return ids
+
+    def list_crypto_payment_metric_claims(self, company_id: str) -> list[dict]:
+        """List stored first-party payment metric claims without promoting them."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT claim_id,source_url,claim_type,raw_value_text,
+                          normalized_numeric_value,unit,observed_at,claim_json,
+                          review_status,qualification_usable,created_at
+                   FROM crypto_payment_metric_claims WHERE company_id=?
+                   ORDER BY observed_at DESC,claim_id DESC""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["claim"] = json.loads(item.pop("claim_json"))
+            result.append(item)
+        return result
+
+    def save_crypto_payment_assessment(self, company_id: str, assessment: dict, actor: str = "research_automation") -> int:
+        """Persist an immutable, unreviewed business-payment language candidate."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if not isinstance(assessment, dict) or assessment.get("record_type") != "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE":
+            raise ValueError("A first-party crypto-payment candidate assessment is required")
+        if assessment.get("review_status") != "UNREVIEWED" or assessment.get("qualification_usable") is not False:
+            raise ValueError("Payment assessments must remain UNREVIEWED and non-qualifying")
+        source_url = assessment.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        if (not parsed or parsed.scheme != "https" or not parsed.hostname or parsed.username
+                or parsed.password or parsed.port not in (None, 443)):
+            raise ValueError("Assessment source must be a credential-free standard-port HTTPS URL")
+        try:
+            observed = datetime.fromisoformat(assessment.get("retrieved_at").replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Assessment retrieval timestamp must be ISO-8601") from exc
+        if observed.tzinfo is None or observed.utcoffset() is None:
+            raise ValueError("Assessment retrieval timestamp must include a timezone")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            official_host = (official.hostname or "").lower().removeprefix("www.")
+            source_host = parsed.hostname.lower().removeprefix("www.")
+            if official.scheme != "https" or not official_host or not (
+                source_host == official_host or source_host.endswith("." + official_host)
+            ):
+                raise ValueError("Assessment source must belong to the company's recorded official website")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO crypto_payment_assessments(
+                   company_id,source_url,page_title,retrieved_at,assessment_json,
+                   review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (company_id, source_url, assessment.get("page_title", ""),
+                 observed.isoformat(), json.dumps(assessment, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                assessment_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "crypto_payment_assessment_saved", actor,
+                     json.dumps({"assessment_id": assessment_id, "source_url": source_url,
+                                 "assessment": assessment.get("assessment"),
+                                 "finding_count": assessment.get("finding_count", 0),
+                                 "review_status": "UNREVIEWED", "qualification_usable": False}),
+                     now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT assessment_id FROM crypto_payment_assessments
+                       WHERE company_id=? AND source_url=? AND retrieved_at=?""",
+                    (company_id, source_url, observed.isoformat()),
+                ).fetchone()
+                assessment_id = int(row["assessment_id"])
+            return assessment_id
+
+    def list_crypto_payment_assessments(self, company_id: str) -> list[dict]:
+        """List stored business-payment candidates outside qualification evidence."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT assessment_id,company_id,source_url,page_title,retrieved_at,
+                          review_status,qualification_usable,assessment_json
+                   FROM crypto_payment_assessments WHERE company_id=?
+                   ORDER BY retrieved_at DESC,assessment_id DESC""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["assessment"] = json.loads(item.pop("assessment_json"))
+            result.append(item)
+        return result
+
+
+    def list_company_discovery_signals(self, company_id: str) -> list[dict]:
+        """Return discovery signals explicitly linked to this company."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT signal_id,pipeline,source_name,feed_url,article_url,title,summary,
+                          publisher,published_at,matched_terms_json,observed_at,review_state,company_id
+                   FROM discovery_signals WHERE company_id=?
+                   ORDER BY observed_at DESC,signal_id""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["matched_terms"] = json.loads(item.pop("matched_terms_json"))
+            result.append(item)
+        return result
+
+    def save_corroboration_candidate(self, company_id: str, assessment: dict, actor: str = "research_automation") -> int:
+        """Persist a non-qualifying RSS corroboration candidate linked to a promoted signal."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if not isinstance(assessment, dict) or assessment.get("record_type") != "INDEPENDENT_ACTIVITY_CORROBORATION_CANDIDATE":
+            raise ValueError("An independent activity corroboration candidate is required")
+        if assessment.get("review_status") != "UNREVIEWED" or assessment.get("qualification_usable") is not False:
+            raise ValueError("Corroboration candidates must remain UNREVIEWED and non-qualifying")
+        signal_id = assessment.get("signal_id")
+        source_url = assessment.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        if not parsed or parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("Corroboration source must be a credential-free HTTPS URL")
+        if assessment.get("domain_relationship") not in {"EXTERNAL_PUBLISHER_DOMAIN", "SAME_COMPANY_DOMAIN"}:
+            raise ValueError("Corroboration domain relationship is invalid")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            signal = connection.execute(
+                "SELECT company_id,review_state,pipeline,article_url FROM discovery_signals WHERE signal_id=?",
+                (signal_id,),
+            ).fetchone()
+            if signal is None or signal["company_id"] != company_id:
+                raise ValueError("Discovery signal is not linked to this company")
+            if signal["review_state"] != "PROMOTED_TO_COMPANY":
+                raise ValueError("Only company-linked promoted discovery signals can be corroborated")
+            if signal["pipeline"] != assessment.get("pipeline") or signal["article_url"] != source_url:
+                raise ValueError("Assessment pipeline or source URL does not match the stored discovery signal")
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO corroboration_candidates(
+                   company_id,signal_id,pipeline,source_url,source_domain,status,
+                   assessment_json,review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (company_id, signal_id, assessment["pipeline"], source_url,
+                 assessment["source_domain"], assessment["status"],
+                 json.dumps(assessment, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                candidate_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "independent_corroboration_candidate_saved", actor,
+                     json.dumps({"candidate_id": candidate_id, "signal_id": signal_id,
+                                 "source_url": source_url, "status": assessment["status"],
+                                 "qualification_usable": False}), now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT candidate_id FROM corroboration_candidates
+                       WHERE company_id=? AND signal_id=?""",
+                    (company_id, signal_id),
+                ).fetchone()
+                candidate_id = int(row["candidate_id"])
+            return candidate_id
+
+    def list_corroboration_candidates(self, company_id: str) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT candidate_id,company_id,signal_id,pipeline,source_url,source_domain,
+                          status,review_status,qualification_usable,assessment_json
+                   FROM corroboration_candidates WHERE company_id=?
+                   ORDER BY candidate_id DESC""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["assessment"] = json.loads(item.pop("assessment_json"))
+            result.append(item)
+        return result
+
+    def list_unlinked_discovery_signals(self) -> list[dict]:
+        """Return RSS signals that have not been manually promoted or linked."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT signal_id,pipeline,source_name,feed_url,article_url,title,summary,
+                          publisher,published_at,matched_terms_json,observed_at
+                   FROM discovery_signals WHERE company_id IS NULL
+                   ORDER BY observed_at DESC,signal_id"""
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["matched_terms"] = json.loads(item.pop("matched_terms_json"))
+            result.append(item)
+        return result
+
+    def list_identity_match_companies(self) -> list[dict]:
+        """Return registered company identity fields for exact candidate matching."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT company_id,name,website FROM companies ORDER BY company_id"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def save_identity_match_candidate(self, match: dict, actor: str = "identity_matching_automation") -> int:
+        """Persist an unreviewed identity match without linking or promoting the signal."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if not isinstance(match, dict) or match.get("status") not in {
+            "IDENTITY_MATCH_CANDIDATE", "AMBIGUOUS_IDENTITY_CANDIDATE"
+        }:
+            raise ValueError("A supported identity match candidate is required")
+        if match.get("review_status") != "UNREVIEWED" or match.get("qualification_usable") is not False:
+            raise ValueError("Identity match candidates must remain unreviewed and non-qualifying")
+        if match.get("match_method") not in {
+            "EXACT_OFFICIAL_DOMAIN_MENTION", "EXACT_COMPANY_NAME_MENTION"
+        }:
+            raise ValueError("Only exact identity match methods are accepted")
+        source_url = match.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        if not parsed or parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("Identity match source must be a credential-free HTTPS URL")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (match.get("company_id"),)
+            ).fetchone()
+            signal = connection.execute(
+                "SELECT company_id,pipeline,article_url FROM discovery_signals WHERE signal_id=?",
+                (match.get("signal_id"),),
+            ).fetchone()
+            if company is None or signal is None:
+                raise ValueError("Identity match must reference an existing company and discovery signal")
+            if signal["company_id"] is not None:
+                raise ValueError("Only unlinked discovery signals may receive identity match candidates")
+            if signal["pipeline"] != match.get("pipeline") or signal["article_url"] != source_url:
+                raise ValueError("Identity match pipeline or source URL does not match the stored signal")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO signal_identity_match_candidates(
+                   company_id,signal_id,pipeline,source_url,match_method,status,match_json,
+                   review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (match["company_id"], match["signal_id"], match["pipeline"], source_url,
+                 match["match_method"], match["status"], json.dumps(match, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                candidate_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (match["company_id"], "article_identity_match_candidate_saved", actor,
+                     json.dumps({"candidate_id": candidate_id, "signal_id": match["signal_id"],
+                                 "source_url": source_url, "match_method": match["match_method"],
+                                 "status": match["status"], "qualification_usable": False}), now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT candidate_id FROM signal_identity_match_candidates
+                       WHERE company_id=? AND signal_id=?""",
+                    (match["company_id"], match["signal_id"]),
+                ).fetchone()
+                candidate_id = int(row["candidate_id"])
+            return candidate_id
+
+    def list_identity_match_candidates(self) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT candidate_id,company_id,signal_id,pipeline,source_url,match_method,
+                          status,review_status,qualification_usable,match_json
+                   FROM signal_identity_match_candidates ORDER BY candidate_id DESC"""
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["match"] = json.loads(item.pop("match_json"))
+            result.append(item)
+        return result
+
+    def save_identity_activity_candidate(self, identity_candidate_id: int, assessment: dict,
+                                         actor: str = "identity_activity_automation") -> int:
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if assessment.get("record_type") != "IDENTITY_AND_ACTIVITY_CONVERGENCE_CANDIDATE":
+            raise ValueError("A supported identity/activity candidate is required")
+        if assessment.get("review_status") != "UNREVIEWED" or assessment.get("qualification_usable") is not False:
+            raise ValueError("Identity/activity candidates must remain unreviewed and non-qualifying")
+        source_url = assessment.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        if not parsed or parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("Candidate source must be a credential-free HTTPS URL")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            identity = connection.execute(
+                """SELECT company_id,signal_id,pipeline,source_url,status
+                   FROM signal_identity_match_candidates WHERE candidate_id=?""",
+                (identity_candidate_id,),
+            ).fetchone()
+            if identity is None:
+                raise KeyError(f"Unknown identity candidate: {identity_candidate_id}")
+            if identity["status"] != "IDENTITY_MATCH_CANDIDATE":
+                raise ValueError("Only unambiguous identity candidates can be converged")
+            if (identity["company_id"] != assessment.get("company_id")
+                or identity["signal_id"] != assessment.get("signal_id")
+                or identity["pipeline"] != assessment.get("pipeline")
+                or identity["source_url"] != source_url):
+                raise ValueError("Assessment does not match the stored identity candidate")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO identity_activity_candidates(
+                   identity_candidate_id,company_id,signal_id,pipeline,source_url,status,
+                   assessment_json,review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (identity_candidate_id, identity["company_id"], identity["signal_id"],
+                 identity["pipeline"], source_url, assessment["status"],
+                 json.dumps(assessment, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                convergence_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (identity["company_id"], "identity_activity_candidate_saved", actor,
+                     json.dumps({"convergence_id": convergence_id,
+                                 "identity_candidate_id": identity_candidate_id,
+                                 "signal_id": identity["signal_id"], "source_url": source_url,
+                                 "status": assessment["status"], "qualification_usable": False}), now),
+                )
+            else:
+                row = connection.execute(
+                    "SELECT convergence_id FROM identity_activity_candidates WHERE identity_candidate_id=?",
+                    (identity_candidate_id,),
+                ).fetchone()
+                convergence_id = int(row["convergence_id"])
+            return convergence_id
+
+    def list_identity_activity_candidates(self) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT convergence_id,identity_candidate_id,company_id,signal_id,pipeline,
+                          source_url,status,review_status,qualification_usable,assessment_json
+                   FROM identity_activity_candidates ORDER BY convergence_id DESC"""
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["assessment"] = json.loads(item.pop("assessment_json"))
+            result.append(item)
+        return result
 
     def list_audit_events(self, entity_id: str | None = None) -> list[dict]:
         query = "SELECT entity_id,action,actor,details_json,occurred_at FROM audit_events"

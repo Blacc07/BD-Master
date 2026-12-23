@@ -1,0 +1,42 @@
+# Production acceptance gates
+
+This checklist distinguishes automated test coverage from verified operational
+readiness. A green unit-test run alone is not a production release.
+
+## Current status
+
+| Gate | Status | Evidence / remaining work |
+|---|---|---|
+| Regression suite | PASS on PR #42 | 334 tests passed, including both HFT and Crypto Payments qualification paths and fail-closed scheduler errors. |
+| Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
+| Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, and external-corroboration candidates remain unreviewed and non-qualifying. |
+| Stale evidence and metric handling | PASS in automated tests | Stale facts are excluded; a later ineligible decision supersedes an earlier eligible submission. |
+| Scheduled error visibility | PASS in PR #42 | `evaluate-ready --fail-on-error` exits non-zero when any company/pipeline evaluation fails. |
+| Git data hygiene | PASS in PR #42 | SQLite and readiness JSON are no longer committed to Git history; state is stored in private Actions artifacts. |
+| Durable production database | NOT YET PASS | Actions artifacts have 30-day retention and are transitional only. Configure durable encrypted storage, backup, restore testing, and least-privilege access before sustained production. |
+| Live public-source smoke test | PENDING | Manual-only `live-smoke` workflow validates configured RSS/Atom feeds and runs both discovery pipelines in dry-run mode. It must be run after the workflow is present on the default branch. |
+| Real-prospect end-to-end trial | PENDING | Test with attributable public sources for actual prospects in both pipelines; verify identity, every hard gate, all required metrics, decision provenance, dedupe, and internal submission behavior. No synthetic company may count as this trial. |
+| Autonomous evidence verification | NOT YET PASS | Research candidates are not automatically promoted to reviewed evidence or metrics. Qualification currently consumes explicit reviewed evidence and metric observations. This must be solved without weakening source attribution or quality gates if fully autonomous qualification is required. |
+| Default-branch deployment | PENDING | The integration PR must be merged and validated on `main`. Workflows remain manual-only until the durable database and live acceptance gates pass. |
+
+## Safe live smoke test
+
+After the workflow is integrated into the default branch, manually run
+**Actions → live-smoke → Run workflow**. It:
+
+1. Runs the regression suite.
+2. Checks live enabled RSS/Atom endpoints.
+3. Runs the dual-pipeline discovery cycle in dry-run mode against a temporary
+   database.
+4. Uploads a short-lived report artifact.
+
+The live smoke test does not persist prospects, create decisions, send
+outreach, trade, or move funds. A successful feed smoke test proves source
+availability, not that real prospects qualify.
+
+## Release rule
+
+Do not call BD Master production-ready until all NOT YET PASS and PENDING
+gates above have passing evidence, a durable database and restore procedure
+are configured, and the required PR chain is integrated and validated on
+`main`. Do not lower thresholds to manufacture a passing result.

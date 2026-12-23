@@ -1,0 +1,418 @@
+from datetime import datetime, timezone
+from pathlib import Path
+
+from bd_master.models import Pipeline
+from bd_master import orchestration
+
+
+class FakeAdapter:
+    def __init__(self, feeds):
+        self.feeds = feeds
+
+    def discover(self, pipeline):
+        if pipeline == Pipeline.CRYPTO_PAYMENTS:
+            return []
+        return [{
+            "signal_id": "sig-1",
+            "pipeline": "market_making_hft",
+            "article_url": "https://news.example.org/story",
+            "title": "Example Market Makers expands market making services",
+            "summary": "Example Market Makers provides liquidity to venues.",
+            "published_at": None,
+            "observed_at": "2026-12-23T10:00:00+00:00",
+        }]
+
+
+class FakeRepository:
+    def __init__(self):
+        self.saved_signals = []
+        self.saved_identity = []
+        self.saved_activity = []
+        self.saved_hft = []
+        self.saved_payments = []
+
+    def save_signals(self, signals, actor):
+        self.saved_signals.extend(signals)
+        return len(signals)
+
+    def list_unlinked_discovery_signals(self):
+        return [{
+            "signal_id": "sig-1",
+            "pipeline": "market_making_hft",
+            "article_url": "https://news.example.org/story",
+            "title": "Example Market Makers expands market making services",
+            "summary": "Example Market Makers provides liquidity to venues.",
+            "published_at": None,
+            "observed_at": "2026-12-23T10:00:00+00:00",
+        }]
+
+    def list_identity_match_companies(self):
+        return [{
+            "company_id": "co-1",
+            "name": "Example Market Makers",
+            "website": "https://examplemarketmakers.com",
+        }]
+
+    def save_identity_match_candidate(self, match, actor):
+        self.saved_identity.append(match)
+        return 41
+
+    def save_identity_activity_candidate(self, candidate_id, assessment, actor):
+        self.saved_activity.append((candidate_id, assessment))
+        return 51
+
+    def get_company(self, company_id):
+        return {"company_id": company_id, "name": "Example Market Makers",
+                "website": "https://examplemarketmakers.com"}
+
+    def save_hft_activity_assessment(self, company_id, assessment, actor):
+        self.saved_hft.append((company_id, assessment))
+
+    def save_crypto_payment_assessment(self, company_id, assessment, actor):
+        self.saved_payments.append((company_id, assessment))
+
+    def list_submissions(self, pipeline=None):
+        return []
+
+
+def _fake_homepage(official_website, page_url, purpose):
+    return {
+        "purpose": purpose,
+        "source_url": official_website,
+        "page_title": "Company",
+        "text": "Example Market Makers provides market making and liquidity provision services.",
+        "retrieved_at": "2026-12-23T10:00:00+00:00",
+    }
+
+
+def test_cycle_defaults_to_dry_run_and_does_not_persist(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+    repo = FakeRepository()
+
+    result = orchestration.run_cycle(repo, config_path=tmp_path / "feeds.toml")
+
+    assert result["run_mode"] == "DRY_RUN"
+    assert result["totals"]["discovered"] == 1
+    assert result["totals"]["identity_match_candidates"] == 1
+    assert result["totals"]["identity_and_activity_candidates"] == 1
+    assert repo.saved_signals == []
+    assert repo.saved_identity == []
+    assert repo.saved_activity == []
+    assert repo.saved_hft == []
+    assert result["totals"]["companies_researched"] == 1
+    assert result["totals"]["hft_assessments"] == 1
+    assert result["safety"]["new_company_records_created"] == 0
+    assert result["stages"]["qualification"].startswith("NOT_RUN")
+
+
+def test_persist_mode_saves_candidates_but_never_qualifies(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+    repo = FakeRepository()
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", persist=True, actor="test-runner",
+    )
+
+    assert result["run_mode"] == "PERSIST"
+    assert result["totals"]["newly_persisted"] == 1
+    assert len(repo.saved_signals) == 1
+    assert len(repo.saved_identity) == 1
+    assert len(repo.saved_activity) == 1
+    assert repo.saved_activity[0][0] == 41
+    assert repo.saved_activity[0][1]["qualification_usable"] is False
+    assert len(repo.saved_hft) == 1
+    assert repo.saved_hft[0][1]["qualification_usable"] is False
+    assert result["totals"]["companies_researched"] == 1
+    assert result["safety"]["signals_linked_or_promoted"] == 0
+    assert result["stages"]["qualification"].startswith("NOT_RUN")
+
+
+def test_invalid_actor_is_rejected_before_running(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+    import pytest
+    with pytest.raises(ValueError, match="actor"):
+        orchestration.run_cycle(FakeRepository(), config_path=tmp_path / "feeds.toml", actor=" ")
+
+
+
+def test_ambiguous_name_matches_are_saved_but_never_converged(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+
+    class AmbiguousRepository(FakeRepository):
+        def list_identity_match_companies(self):
+            return [
+                {"company_id": "co-1", "name": "Example Market Makers",
+                 "website": "https://one.example.com"},
+                {"company_id": "co-2", "name": "Example Market Makers",
+                 "website": "https://two.example.com"},
+            ]
+
+    repo = AmbiguousRepository()
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", persist=True,
+    )
+
+    assert result["totals"]["identity_match_candidates"] == 2
+    assert result["totals"]["identity_and_activity_candidates"] == 0
+    assert len(repo.saved_identity) == 2
+    assert all(item["status"] == "AMBIGUOUS_IDENTITY_CANDIDATE"
+               for item in repo.saved_identity)
+    assert repo.saved_activity == []
+
+
+
+def test_dry_run_matches_fresh_signals_without_database_writes(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+
+    class EmptyQueueRepository(FakeRepository):
+        def list_unlinked_discovery_signals(self):
+            return []
+
+    repo = EmptyQueueRepository()
+    result = orchestration.run_cycle(repo, config_path=tmp_path / "feeds.toml")
+
+    assert result["totals"]["discovered"] == 1
+    assert result["totals"]["identity_match_candidates"] == 1
+    assert result["totals"]["identity_and_activity_candidates"] == 1
+    assert result["totals"]["companies_researched"] == 1
+    assert repo.saved_signals == []
+    assert repo.saved_identity == []
+
+
+def test_cycle_discovers_new_domains_in_dry_run_without_creating_companies(monkeypatch, tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.discovery.signals import DiscoverySignal
+
+    database = tmp_path / "new-domain-dry-run.sqlite3"
+    repo = SQLiteRepository(database)
+    signal = DiscoverySignal(
+        pipeline=Pipeline.MARKET_MAKING_HFT,
+        source_name="Test publisher",
+        feed_url="https://news.example.org/rss",
+        article_url="https://news.example.org/story",
+        title="Example market maker expands",
+        summary="The company is Example Market Makers at examplemarketmakers.io.",
+        publisher="news.example.org",
+        published_at=None,
+        matched_terms=("market maker",),
+        observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc),
+    )
+
+    class OneSignalAdapter:
+        def __init__(self, feeds):
+            pass
+
+        def discover(self, pipeline):
+            return [signal] if pipeline == Pipeline.MARKET_MAKING_HFT else []
+
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", OneSignalAdapter)
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+
+    result = orchestration.run_cycle(repo, config_path=tmp_path / "feeds.toml")
+    assert result["totals"]["new_company_domain_candidates"] == 1
+    assert result["totals"]["new_company_domain_candidates_persisted"] == 0
+    assert result["safety"]["new_company_records_created"] == 0
+    assert repo.list_companies() == []
+    assert result["run_mode"] == "DRY_RUN"
+
+
+def test_cycle_persists_new_domain_candidate_and_unreviewed_homepage(monkeypatch, tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.discovery.signals import DiscoverySignal
+    import bd_master.new_company_research as new_company_research
+
+    database = tmp_path / "new-domain-persist.sqlite3"
+    repo = SQLiteRepository(database)
+    signal = DiscoverySignal(
+        pipeline=Pipeline.CRYPTO_PAYMENTS,
+        source_name="Test publisher",
+        feed_url="https://news.example.org/rss",
+        article_url="https://news.example.org/story",
+        title="Merchant payments provider announces crypto settlement",
+        summary="Example Pay Services operates at examplepayservices.com.",
+        publisher="news.example.org",
+        published_at=None,
+        matched_terms=("crypto settlement",),
+        observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc),
+    )
+
+    class OneSignalAdapter:
+        def __init__(self, feeds):
+            pass
+
+        def discover(self, pipeline):
+            return [signal] if pipeline == Pipeline.CRYPTO_PAYMENTS else []
+
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", OneSignalAdapter)
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", _fake_homepage)
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", persist=True, actor="test-runner",
+    )
+    assert result["totals"]["new_company_domain_candidates"] == 1
+    assert result["totals"]["new_company_domain_candidates_persisted"] == 1
+    assert result["totals"]["new_company_homepages_researched"] == 1
+    assert result["safety"]["new_company_records_created"] == 0
+    assert repo.list_companies() == []
+    import sqlite3
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            "SELECT review_status,qualification_usable FROM new_company_domain_observations"
+        ).fetchall()
+    assert rows == [("UNREVIEWED", 0)]
+
+
+class PaymentOnlyAdapter:
+    def __init__(self, feeds):
+        pass
+
+    def discover(self, pipeline):
+        if pipeline != Pipeline.CRYPTO_PAYMENTS:
+            return []
+        return [{
+            "signal_id": "payment-signal-1",
+            "pipeline": "crypto_payments",
+            "article_url": "https://news.example.org/payment-story",
+            "title": "Example Pay Services expands merchant settlement",
+            "summary": "Example Pay Services offers crypto payment infrastructure.",
+            "published_at": None,
+            "observed_at": "2026-12-23T10:00:00+00:00",
+        }]
+
+
+class PaymentOnlyRepository(FakeRepository):
+    def __init__(self):
+        super().__init__()
+        self.saved_metric_claims = []
+        self.saved_external_corroboration = []
+
+    def list_crypto_payment_metric_claims(self, company_id):
+        return []
+
+    def save_crypto_payment_external_corroboration(self, company_id, candidate, actor):
+        self.saved_external_corroboration.append(candidate)
+        return len(self.saved_external_corroboration)
+
+    def list_unlinked_discovery_signals(self):
+        return [{
+            "signal_id": "payment-signal-1",
+            "pipeline": "crypto_payments",
+            "article_url": "https://news.example.org/payment-story",
+            "title": "Example Pay Services expands merchant settlement",
+            "summary": "Example Pay Services offers crypto payment infrastructure.",
+            "published_at": None,
+            "observed_at": "2026-12-23T10:00:00+00:00",
+        }]
+
+    def list_identity_match_companies(self):
+        return [{
+            "company_id": "payment-co-1",
+            "name": "Example Pay Services",
+            "website": "https://examplepayservices.com",
+        }]
+
+    def get_company(self, company_id):
+        return {
+            "company_id": company_id,
+            "name": "Example Pay Services",
+            "website": "https://examplepayservices.com",
+        }
+
+    def save_crypto_payment_metric_claims(self, company_id, result, actor):
+        self.saved_metric_claims.extend(result["claims"])
+        return list(range(1, len(result["claims"]) + 1))
+
+
+def _fake_payment_homepage(official_website, page_url, purpose):
+    return {
+        "purpose": purpose,
+        "source_url": official_website,
+        "page_title": "Merchant payment platform",
+        "text": (
+            "Example Pay Services operates a crypto payment gateway and processed "
+            "USD 2.5 million in merchant payments for 1,200 merchants."
+        ),
+        "retrieved_at": "2026-12-23T10:00:00+00:00",
+    }
+
+
+def test_payment_cycle_extracts_numeric_claims_without_persisting_in_dry_run(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_payment_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", PaymentOnlyAdapter)
+    repo = PaymentOnlyRepository()
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", pipeline="crypto_payments",
+    )
+
+    assert result["totals"]["crypto_payment_assessments"] == 1
+    assert result["totals"]["crypto_payment_metric_claims"] == 2
+    assert result["totals"]["crypto_payment_metric_claims_persisted"] == 0
+    assert repo.saved_metric_claims == []
+    assert result["stages"]["qualification"].startswith("NOT_RUN")
+
+
+def test_payment_cycle_persists_metric_claim_candidates_only_in_persist_mode(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_payment_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", PaymentOnlyAdapter)
+    repo = PaymentOnlyRepository()
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml",
+        pipeline="crypto_payments", persist=True, actor="test-runner",
+    )
+
+    assert result["totals"]["crypto_payment_metric_claims"] == 2
+    assert result["totals"]["crypto_payment_metric_claims_persisted"] == 2
+    assert len(repo.saved_metric_claims) == 2
+    assert all(item["qualification_usable"] is False for item in repo.saved_metric_claims)
+    assert result["stages"]["qualification"].startswith("NOT_RUN")
+
+
+def test_payment_cycle_collects_external_claim_candidates_in_dry_run(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_payment_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", PaymentOnlyAdapter)
+    repo = PaymentOnlyRepository()
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", pipeline="crypto_payments",
+    )
+
+    assert result["totals"]["crypto_payment_external_corroboration_candidates"] == 1
+    assert result["totals"]["crypto_payment_external_corroboration_persisted"] == 0
+    assert repo.saved_external_corroboration == []
+    assert result["stages"]["qualification"].startswith("NOT_RUN")
+
+
+def test_payment_cycle_persists_external_claim_candidates_only_when_requested(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_payment_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", PaymentOnlyAdapter)
+    repo = PaymentOnlyRepository()
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml",
+        pipeline="crypto_payments", persist=True, actor="test-runner",
+    )
+
+    assert result["totals"]["crypto_payment_external_corroboration_candidates"] == 1
+    assert result["totals"]["crypto_payment_external_corroboration_persisted"] == 1
+    assert len(repo.saved_external_corroboration) == 1
+    assert repo.saved_external_corroboration[0]["qualification_usable"] is False
+    assert result["stages"]["qualification"].startswith("NOT_RUN")

@@ -5,15 +5,15 @@ BD Master is an evidence-first prospect discovery and qualification system for t
 1. **Market Making & HFT**
 2. **Crypto Payment Infrastructure**
 
-The system is designed for a $0/month enrichment budget. It must not invent company facts, people, roles, emails, or source evidence. Discovery volume targets are operational goals, never reasons to weaken qualification standards.
+The system is designed for a $0/month enrichment budget. Its normal target workflow is autonomous discovery, source verification, metric analysis, qualification, scoring, and internal submission. Human review is an optional exception path. It must not invent company facts, people, roles, emails, metrics, or source evidence.
 
 ## Principles
 
 - Preserve source URLs, retrieval timestamps, evidence excerpts, and provenance.
-- Separate discovery from eligibility, scoring, and human review.
+- Separate discovery, identity verification, hard eligibility, commercial scoring, evidence confidence, and internal submission.
 - Reject or flag records when required evidence is absent or contradictory.
 - Deduplicate companies while retaining multiple service opportunities.
-- Never initiate outreach automatically.
+- Automatically submit only prospects that pass identity, all mandatory checks, evidence-confidence, and commercial thresholds; never initiate outreach automatically.
 - Keep an auditable decision history.
 - Use free/public sources and adapters only; no paid enrichment dependencies.
 
@@ -41,7 +41,7 @@ pytest
 
 ## Run discovery
 
-The weekday GitHub Actions workflow is configured to run both pipelines and update the private SQLite database in `data/bd_master.sqlite3`. It runs at 07:15 UTC on weekdays and can be started manually from the Actions tab. GitHub's scheduled workflows run from the default branch, so this automation becomes active after the PR is merged.
+The dual-pipeline discovery and reviewed-evidence evaluation workflow is currently **manual-only**. It stores SQLite state and readiness reports as private GitHub Actions artifacts (30-day retention), outside Git history, and fails closed if prior state is missing after an earlier run. Actions artifacts are transitional, bounded-retention storage, not a durable production database. Do not enable a schedule until a durable encrypted database, backups, restore testing, and least-privilege access are configured and verified. The feed-health and live-smoke workflows are also manual-only pending acceptance.
 
 To run locally, run both pipelines and persist newly discovered signals to SQLite:
 
@@ -66,9 +66,9 @@ Signals are stored with source/feed URL, article URL, publisher, publication dat
 
 The configured feeds are split by pipeline: Google News plus Finextra Trade Execution for HFT/electronic trading, and Google News plus Finextra Payments/Crypto for payment infrastructure. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that can be run manually and is scheduled weekly.
 
-## Human review and promotion
+## Optional manual review and legacy promotion path
 
-A discovery signal is **not** a company and is **not** qualified. Reviewers must explicitly move it from `NEW` to `IN_REVIEW`. Only then can it be promoted, and promotion requires a human-supplied company name, official HTTPS website, and first-party evidence URL hosted on that website's domain. The promoted company receives a `REVIEW_REQUIRED` opportunity; discovery alone never satisfies the pipeline hard gates.
+Human review is an optional exception and audit path, not a required step in the autonomous decision engine. The legacy signal-promotion commands remain available for manual investigations and exceptional cases. A discovery signal is **not** itself a verified company or qualified opportunity; any automated discovery-to-company adapter must establish identity with attributable first-party evidence before creating a candidate. The legacy manual promotion command still requires an explicitly supplied company name, official HTTPS website, and first-party evidence URL, and creates a `REVIEW_REQUIRED` opportunity.
 
 Review states are separate from company decision statuses:
 
@@ -133,6 +133,100 @@ For Market Making & HFT, use the claim labels `market_making_or_hft_activity` an
 
 Qualification is deterministic and auditable. It only evaluates evidence assigned to the selected pipeline. A score is informational and cannot override missing evidence or a hard exclusion. Legacy evidence records are migrated with no pipeline assignment and are not used to pass either pipeline's gates.
 
+## Autonomous qualification (Version 1.1)
+
+The autonomous decision engine is the normal decision path. It evaluates structured results supplied by research and metric adapters; it does not guess facts from article headlines or unstructured text. The two service lines use separate mandatory checks and commercial scoring dimensions.
+
+### Decision outcomes
+
+| Outcome | Meaning |
+| --- | --- |
+| `QUALIFIED_HIGH` | All mandatory gates pass, confidence is at least 75, and opportunity score is at least 75. Automatically eligible for internal submission. |
+| `QUALIFIED_MEDIUM` | All mandatory gates pass, confidence is at least 75, and opportunity score is 55–74. Automatically eligible for internal submission. |
+| `MONITOR` | Legitimate candidate with an unconfirmed issue or commercial score below the medium threshold. Not submitted. |
+| `REJECTED` | Definitive identity invalidity or definitive hard-gate failure. |
+| `EXCLUDE` | Identity or required evidence is unknown, confidence is below 75, or retries are exhausted. This is not a fraud finding. |
+| `RETRY` | A required source is temporarily unavailable; retry up to three times before exclusion. |
+
+Identity is a separate gate. A high commercial score cannot compensate for unknown or failed identity. A failure is rejected only when marked definitive; an unconfirmed failure is monitored. Unknown checks never pass.
+
+### Scoring
+
+Commercial opportunity is scored independently from evidence confidence. Market Making & HFT uses liquidity/trading activity, market-quality need, professional maturity, buying signals, and ability to pay. Crypto Payments uses operational maturity, payment activity, expansion/adoption, crypto-payment fit, and ability to pay. The configured weights are visible in `src/bd_master/qualification/decision.py`.
+
+Confidence is an internal 0–100 heuristic based on recorded source reliability (55%), mandatory-check completeness (25%), and independent source-domain breadth (20%). These are operating thresholds, not statistically calibrated probabilities. Confidence below 75 blocks submission; 75–89 and 90–100 are both eligible only when every other gate passes. The score breakdown and component calculations are persisted.
+
+Every commercial metric must include its numeric value, HTTPS source URL, observation timestamp, and calculation method. Its URL must also appear in the candidate's recorded evidence. Every evidence item stores its exact excerpt, source reliability, and observation timestamp. Missing metrics are omitted, not imputed; less than 60% of the configured metric weight yields monitoring rather than a fabricated score.
+
+### Run the autonomous decision engine
+
+Create a JSON input file for a company already in the local company database. Example structure:
+
+```json
+{
+  "company_id": "COMPANY_ID",
+  "pipeline": "market_making_hft",
+  "identity_status": "VERIFIED",
+  "hard_checks": {
+    "token_or_entity_identity_verified": "PASS",
+    "active_market_activity": "PASS",
+    "professional_market_presence": "PASS",
+    "commercial_capacity": "PASS"
+  },
+  "commercial_metrics": {
+    "liquidity_and_trading_activity": {
+      "value": 82,
+      "source_url": "https://example.com/about",
+      "observed_at": "2026-12-22T10:00:00+00:00",
+      "method": "30-day median normalized against the configured peer set"
+    }
+  },
+  "evidence": [
+    {
+      "source_name": "Official company website",
+      "source_url": "https://example.com/about",
+      "observed_at": "2026-12-22T10:00:00+00:00",
+      "excerpt": "Exact source excerpt supporting the relevant claim.",
+      "source_reliability": 0.95,
+      "claim": "professional market presence"
+    }
+  ],
+  "retry_count": 0,
+  "unavailable_sources": []
+}
+```
+
+Run and persist the decision:
+
+```bash
+python -m bd_master decide candidate.json --db bd_master.sqlite3
+```
+
+List the latest internally submitted prospects:
+
+```bash
+python -m bd_master submissions --db bd_master.sqlite3
+python -m bd_master submissions --db bd_master.sqlite3 --pipeline crypto_payments
+```
+
+Each decision is stored as an immutable snapshot with source excerpts, metric provenance, score breakdowns, rationale, timestamps, and an audit event. Only the latest decision for a company/pipeline appears in submissions; a later exclusion or rejection removes its older qualified submission from the current list. This is internal lead submission only—not an email, message, or external outreach action.
+
+**Automation boundary:** This engine and persistence path are implemented, but live adapters that independently retrieve and normalize token/contract verification, exchange liquidity/order-book data, payment activity, funding, and buying signals are still required before BD Master can autonomously move every discovered signal all the way to a decision. Until those adapters exist, structured input must come from a trusted source adapter or operator; the engine does not pretend that this data collection is already complete.
+
+
+## EVM token-transfer research (observation only)
+
+A read-only EVM adapter can collect ERC-20 `Transfer` logs for an explicitly supplied token contract and bounded block interval. It checks the RPC chain ID and caps each request at 2,000 blocks, 5,000 logs, a 10-second default timeout, and a 2 MB response. A free shared PublicNode Ethereum endpoint is documented, but public RPC service is best-effort and rate-limited; callers can configure another HTTPS JSON-RPC endpoint.
+
+See `docs/evm-transfer-research.md` for usage and limitations. The adapter output is explicitly `qualification_usable: false`: raw transfers do not prove a token is a stablecoin, wallet ownership, merchant acceptance, payment intent, revenue, or payment adoption. Token decimals and labels are caller-supplied metadata. Do not populate `payment_activity` from these observations. Company-wallet attribution and independent payment-use evidence remain separate requirements.
+
+
+## Company-wallet attribution and payment-use evidence
+
+`src/bd_master/sources/company_wallet_evidence.py` validates candidate first-party disclosures. Wallet evidence requires an exact EVM address in an excerpt hosted on the supplied official company domain, plus chain ID, page title, source URL, and timezone-aware observation time. Crypto-payment disclosure evidence is recorded separately and requires explicit crypto/stablecoin payment acceptance or settlement language.
+
+Both outputs are explicitly non-qualifying candidates. A first-party wallet mention does not prove exclusive control or beneficial ownership; a payment-product statement does not prove that the feature is live, used by customers, or linked to that wallet. Neither can populate payment activity or merchant adoption metrics. See `docs/company-wallet-evidence.md`.
+
 ## Public decision-maker records
 
 Add a professional contact only after confirming the person's name and role on a public source page:
@@ -159,3 +253,84 @@ An email is optional and must only be supplied when that exact email is explicit
 ## Safety and data quality
 
 A prospect is not qualified merely because a search result mentions a keyword. Every positive decision must be traceable to evidence. Contact details are stored only when publicly published and source-attributed. No guessing or automated unsolicited outreach.
+
+
+## First-party company research
+
+Use the research command to inspect a single page that you explicitly supply from the company's official HTTPS domain. The fetcher is deliberately narrow: no search-engine scraping, broad crawling, login, or off-domain redirects. It checks that the host resolves to public IP space, uses a short timeout and 1 MB response cap, and returns extracted page text with the exact final URL and retrieval timestamp. It does not create evidence or qualify a company automatically.
+
+Inspect official company, product, institutional, team, or leadership pages:
+
+```bash
+python -m bd_master research COMPANY_ID fetch \\
+  --url "https://example.com/company" --purpose company
+python -m bd_master research COMPANY_ID fetch \\
+  --url "https://example.com/products/payments" --purpose product
+python -m bd_master research COMPANY_ID fetch \\
+  --url "https://example.com/team" --purpose team
+```
+
+The result is marked `UNREVIEWED` and has no qualification effect. A reviewer must assess the exact page text, then add a concise verbatim excerpt with the appropriate pipeline claim using the `evidence add` command. For public decision-makers, inspect official team/leadership pages and add only names and roles actually shown there with the `contact add` command. Never infer email addresses or treat a person's presence as buying intent.
+
+
+## Wallet-to-transfer activity research (candidate only)
+
+`src/bd_master/sources/payment_activity_research.py` joins an exact wallet address disclosed on a supplied official company domain to bounded ERC-20 transfer observations for the same EVM chain and exact token contract. It validates provenance and block bounds, deduplicates logs, and reports transfer counts relative to the disclosed address, distinct counterparty addresses, and raw integer amounts.
+
+The output is always `ATTRIBUTED_WALLET_TRANSFER_ACTIVITY_CANDIDATE` and `qualification_usable: false`. It does not prove wallet ownership, payment intent, customer identity, merchant adoption, revenue, payment volume, or stablecoin status. Inbound/outbound means direction relative to the disclosed address only. The current adapter has no block timestamps, so daily activity buckets are not inferred. An empty bounded query is not evidence that no payments occurred. A separate payment-use disclosure is not automatically linked to the wallet or transactions. See `docs/payment-activity-research.md`.
+
+
+## EVM timestamps and token metadata
+
+The EVM transfer adapter now enriches transfer logs with UTC block timestamps by retrieving each distinct block header and matching its hash to the log's block hash. Enrichment is bounded to 200 distinct block lookups per query (split ranges when exceeded) and can be disabled explicitly. The adapter also offers `fetch_token_metadata(exact_contract)`, which reads contract-reported `name()`, `symbol()`, and `decimals()` using `eth_call`. These values are not certified token identity and do not prove stablecoin status, reserves, issuer identity, or fiat backing. The wallet activity integration can produce UTC daily buckets only when all retained transfers carry verified block timestamps. All outputs remain non-qualifying; see `docs/evm-transfer-research.md`.
+
+
+## Stablecoin issuer and reserve evidence
+
+The bounded stablecoin evidence checker in src/bd_master/sources/stablecoin_evidence.py compares a supplied issuer asset disclosure, an independent reserve-report reference, and issuer redemption terms against the same exact EVM chain and contract. It checks source-domain separation, timestamps, report-period freshness, and exact excerpt references. It does not crawl or authenticate the documents, verify reserves or solvency, or establish legal redemption rights. Its strongest result is ASSESSMENT_SUPPORTED, never verified stablecoin status; all results remain qualification_usable: false. Missing or stale evidence is UNKNOWN or incomplete, not fraud. See docs/stablecoin-evidence.md.
+
+
+## First-party stablecoin page integration
+
+The stablecoin page-evidence integration converts explicitly fetched first-party page observations into issuer, reserve-report, and redemption evidence candidates. It uses exact asset-name/chain/contract references and keeps backing classification UNKNOWN unless explicitly supplied. It does not discover URLs or crawl websites; the bounded first-party fetcher remains responsible for network safety. Results remain unreviewed and qualification_usable=false. See docs/stablecoin-page-evidence.md.
+
+
+## Official research-page discovery
+
+The first-party research CLI can inspect exactly one homepage on a company's recorded official website and return same-site candidate links for issuer asset registries, reserve/transparency reports, and redemption terms. Run `python -m bd_master research COMPANY_ID discover-links`. Then explicitly fetch a selected URL with `research COMPANY_ID fetch --url ... --purpose issuer_asset_registry|reserve_transparency|redemption`. This is a one-page link index, not a crawler: external links are excluded, candidate pages are not fetched automatically, and outputs have no qualification effect. See `docs/official-page-discovery.md`.
+
+
+## Bounded automatic first-party research fetch
+
+For a company with a verified official website recorded in the database, BD Master can automatically index one homepage and fetch a small number of likely stablecoin research pages:
+
+```bash
+python -m bd_master.research.batch COMPANY_ID --db bd_master.sqlite3 \
+  --max-per-category 1 --min-match-score 1
+```
+
+This fetches at most one top-ranked candidate for each of the issuer asset registry, reserve/transparency, and redemption categories. Candidate ranking uses homepage link text and URL-path keywords only. Fetches remain limited to same-site HTTPS pages, standard ports, 1 MB per page, and 12 seconds per request. It does not recursively crawl, follow candidate-page links, persist observations, infer report details, or qualify companies. Successful observations are explicitly `UNREVIEWED`; failed candidates are reported independently and are not treated as invalid companies. See `docs/official-page-discovery.md`.
+
+
+## Persisted first-party research
+
+The bounded first-party research batch now saves successful page observations by default. Records retain the company, page category, source URL, title, extracted text and retrieval timestamp in a separate `research_page_observations` table, with audit events. They remain `UNREVIEWED` and are excluded from qualification evidence.
+
+```bash
+python -m bd_master.research.batch COMPANY_ID --db bd_master.sqlite3
+python -m bd_master research COMPANY_ID pages --db bd_master.sqlite3
+python -m bd_master research COMPANY_ID pages --purpose reserve_transparency --db bd_master.sqlite3
+```
+
+Use `--no-persist` on the batch command to run a fetch-only pass. See `docs/official-page-discovery.md`.
+
+
+## Assess stored stablecoin page observations
+
+After first-party pages are stored, build a conservative assessment candidate using exact observation IDs and the exact EVM token identity:
+
+```bash
+python -m bd_master.research.stablecoin_assessment candidate.json --db bd_master.sqlite3
+```
+
+The input JSON identifies the company, exact asset name, chain ID, token contract, and stored issuer page ID (optionally a redemption page ID). The tool checks the source excerpts for the exact references and outputs an assessment candidate only. It does not authenticate the issuer, prove stablecoin backing, or affect qualification scores. Independent reserve reports are deliberately excluded from this same-site workflow. See `docs/official-page-discovery.md`.

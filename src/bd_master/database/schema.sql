@@ -73,3 +73,223 @@ CREATE TABLE IF NOT EXISTS audit_events (
     details_json TEXT NOT NULL,
     occurred_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS qualification_decisions (
+    decision_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    pipeline TEXT NOT NULL,
+    status TEXT NOT NULL,
+    submission_eligible INTEGER NOT NULL CHECK(submission_eligible IN (0,1)),
+    opportunity_score REAL NOT NULL,
+    evidence_confidence REAL NOT NULL,
+    decision_json TEXT NOT NULL,
+    evaluated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_qualification_decisions_submission
+    ON qualification_decisions(submission_eligible, pipeline, evaluated_at);
+
+
+-- Explicit analyst-reviewed commercial metric observations. These are the
+-- only reusable metric inputs for scheduled qualification evaluation.
+CREATE TABLE IF NOT EXISTS reviewed_commercial_metrics (
+    metric_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    pipeline TEXT NOT NULL CHECK(pipeline IN ('market_making_hft','crypto_payments')),
+    metric_name TEXT NOT NULL,
+    value REAL NOT NULL CHECK(value >= 0 AND value <= 100),
+    source_url TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    method TEXT NOT NULL,
+    reviewed_by TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id,pipeline,metric_name,source_url,observed_at)
+);
+CREATE INDEX IF NOT EXISTS idx_reviewed_metrics_company_pipeline
+    ON reviewed_commercial_metrics(company_id,pipeline,metric_name,observed_at);
+
+
+-- Raw first-party research observations are retained separately from qualification evidence.
+-- UNREVIEWED observations must never be consumed directly by qualification scoring.
+CREATE TABLE IF NOT EXISTS research_page_observations (
+    observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    purpose TEXT NOT NULL CHECK(purpose IN (
+        'issuer_asset_registry','reserve_transparency','redemption'
+    )),
+    source_url TEXT NOT NULL,
+    page_title TEXT NOT NULL,
+    page_text TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status = 'UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect = 'NONE'),
+    observation_json TEXT NOT NULL,
+    UNIQUE(company_id, purpose, source_url, retrieved_at)
+);
+
+CREATE INDEX IF NOT EXISTS idx_research_pages_company_purpose
+    ON research_page_observations(company_id, purpose, retrieved_at);
+
+
+-- HFT activity language assessments are isolated from qualification evidence.
+-- They remain unreviewed and cannot be used by scoring or hard-gate logic.
+CREATE TABLE IF NOT EXISTS hft_activity_assessments (
+    assessment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    source_url TEXT NOT NULL,
+    page_title TEXT NOT NULL DEFAULT '',
+    retrieved_at TEXT NOT NULL,
+    assessment_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, source_url, retrieved_at)
+);
+
+CREATE INDEX IF NOT EXISTS idx_hft_activity_assessments_company
+    ON hft_activity_assessments(company_id, retrieved_at);
+
+
+-- First-party business crypto-payment language assessments remain non-qualifying.
+CREATE TABLE IF NOT EXISTS crypto_payment_assessments (
+    assessment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    source_url TEXT NOT NULL,
+    page_title TEXT NOT NULL DEFAULT '',
+    retrieved_at TEXT NOT NULL,
+    assessment_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, source_url, retrieved_at)
+);
+
+CREATE INDEX IF NOT EXISTS idx_crypto_payment_assessments_company
+    ON crypto_payment_assessments(company_id, retrieved_at);
+
+-- External RSS activity matches are candidate corroboration, never qualification evidence.
+CREATE TABLE IF NOT EXISTS corroboration_candidates (
+    candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    signal_id TEXT NOT NULL REFERENCES discovery_signals(signal_id),
+    pipeline TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    source_domain TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN (
+        'INDEPENDENT_SUPPORT_CANDIDATE','NO_EXPLICIT_ACTIVITY_MATCH','NON_INDEPENDENT_SOURCE'
+    )),
+    assessment_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, signal_id)
+);
+CREATE INDEX IF NOT EXISTS idx_corroboration_company
+    ON corroboration_candidates(company_id, pipeline, candidate_id);
+
+
+-- Exact article/company text matches remain candidates, never automatic ownership links.
+CREATE TABLE IF NOT EXISTS signal_identity_match_candidates (
+    candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    signal_id TEXT NOT NULL REFERENCES discovery_signals(signal_id),
+    pipeline TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    match_method TEXT NOT NULL CHECK(match_method IN (
+        'EXACT_OFFICIAL_DOMAIN_MENTION','EXACT_COMPANY_NAME_MENTION'
+    )),
+    status TEXT NOT NULL CHECK(status IN (
+        'IDENTITY_MATCH_CANDIDATE','AMBIGUOUS_IDENTITY_CANDIDATE'
+    )),
+    match_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, signal_id)
+);
+CREATE INDEX IF NOT EXISTS idx_identity_match_candidates_company
+    ON signal_identity_match_candidates(company_id, pipeline, candidate_id);
+
+
+-- Identity plus activity language remains a separate, non-qualifying candidate layer.
+CREATE TABLE IF NOT EXISTS identity_activity_candidates (
+    convergence_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    identity_candidate_id INTEGER NOT NULL REFERENCES signal_identity_match_candidates(candidate_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    signal_id TEXT NOT NULL REFERENCES discovery_signals(signal_id),
+    pipeline TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    status TEXT NOT NULL,
+    assessment_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(identity_candidate_id)
+);
+CREATE INDEX IF NOT EXISTS idx_identity_activity_company
+    ON identity_activity_candidates(company_id, pipeline, convergence_id);
+
+
+-- Exact-symbol exchange snapshots remain raw, unreviewed market context.
+-- They cannot be consumed directly as qualification evidence or metrics.
+CREATE TABLE IF NOT EXISTS hft_market_observations (
+    observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    symbol TEXT NOT NULL,
+    attribution_source_url TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable=0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, symbol, observed_at)
+);
+CREATE INDEX IF NOT EXISTS idx_hft_market_observations_company
+    ON hft_market_observations(company_id, observed_at);
+
+
+-- Explicit company-published payment metrics are isolated as unreviewed claims.
+-- They are not qualification evidence until independently reviewed and corroborated.
+CREATE TABLE IF NOT EXISTS crypto_payment_metric_claims (
+    claim_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    source_url TEXT NOT NULL,
+    claim_type TEXT NOT NULL CHECK(claim_type IN (
+        'PAYMENT_VALUE_CLAIM','PAYMENT_ACTIVITY_COUNT_CLAIM'
+    )),
+    raw_value_text TEXT NOT NULL,
+    normalized_numeric_value TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    claim_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0
+        CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, source_url, claim_type, raw_value_text, observed_at)
+);
+CREATE INDEX IF NOT EXISTS idx_crypto_payment_metric_claims_company
+    ON crypto_payment_metric_claims(company_id, observed_at);
+
+
+-- External article numeric claims are candidate corroboration, not verified evidence.
+CREATE TABLE IF NOT EXISTS crypto_payment_external_corroboration (
+    corroboration_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    source_url TEXT NOT NULL,
+    publisher_domain TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    candidate_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0
+        CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, source_url, retrieved_at)
+);
+CREATE INDEX IF NOT EXISTS idx_crypto_payment_external_corroboration_company
+    ON crypto_payment_external_corroboration(company_id, retrieved_at);

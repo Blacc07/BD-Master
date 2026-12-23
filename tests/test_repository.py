@@ -41,3 +41,86 @@ def test_repository_records_explicit_audit_event(tmp_path):
     events = repo.list_audit_events("company-1")
     assert len(events) == 1
     assert events[0]["actor"] == "analyst"
+
+
+
+def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(tmp_path):
+    from bd_master.qualification.decision import evaluate_candidate
+
+    repo = SQLiteRepository(tmp_path / "automated.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="test")
+    source_a = {
+        "source_name": "Official company site",
+        "source_url": "https://example.com/about",
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "The company is the registered entity and provides market-making services.",
+        "source_reliability": 0.95,
+        "claim": "company_identity_and_first_party_presence",
+    }
+    source_b = {
+        "source_name": "Official company site",
+        "source_url": "https://example.com/markets",
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "The company actively provides professional market-making services.",
+        "source_reliability": 0.95,
+        "claim": "market_making_or_hft_activity",
+    }
+    source_c = {
+        "source_name": "Public registry",
+        "source_url": "https://registry.example/entity",
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "The entity is an active registered professional business.",
+        "source_reliability": 0.95,
+        "claim": "institutional_or_professional_presence",
+    }
+    source_d = {
+        "source_name": "Public registry",
+        "source_url": "https://registry.example/capacity",
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "The company has documented commercial operating capacity.",
+        "source_reliability": 0.95,
+        "claim": "commercial_capacity",
+    }
+    source_e = {
+        "source_name": "Official company site",
+        "source_url": "https://example.com/buying",
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "The company is actively seeking market-making partners.",
+        "source_reliability": 0.95,
+        "claim": "buying_signals",
+    }
+    metrics = {
+        "liquidity_and_trading_activity": {"value": 85, "source_url": source_b["source_url"], "observed_at": source_b["observed_at"], "method": "Documented internal 30-day scoring rubric"},
+        "market_quality_need": {"value": 85, "source_url": source_b["source_url"], "observed_at": source_b["observed_at"], "method": "Documented internal 30-day scoring rubric"},
+        "professional_maturity": {"value": 85, "source_url": source_c["source_url"], "observed_at": source_c["observed_at"], "method": "Documented internal 30-day scoring rubric"},
+        "buying_signals": {"value": 85, "source_url": source_e["source_url"], "observed_at": source_e["observed_at"], "method": "Documented internal 30-day scoring rubric"},
+        "ability_to_pay": {"value": 85, "source_url": source_d["source_url"], "observed_at": source_d["observed_at"], "method": "Documented internal 30-day scoring rubric"},
+    }
+    payload = {
+        "pipeline": "market_making_hft",
+        "company_website": "https://example.com",
+        "identity_status": "VERIFIED",
+        "hard_checks": {
+            "token_or_entity_identity_verified": "PASS",
+            "active_market_activity": "PASS",
+            "professional_market_presence": "PASS",
+            "commercial_capacity": "PASS",
+        },
+        "commercial_metrics": metrics,
+        "evidence": [source_a, source_b, source_c, source_d, source_e],
+    }
+    decision = evaluate_candidate(payload).to_dict()
+    repo.save_automated_decision(company.company_id, decision, actor="automation")
+    submissions = repo.list_submissions()
+    assert len(submissions) == 1
+    assert submissions[0]["company_id"] == company.company_id
+    assert submissions[0]["status"] == "QUALIFIED_HIGH"
+    assert submissions[0]["decision"]["metric_provenance"]["ability_to_pay"]["source_url"] == source_d["source_url"]
+
+    payload["identity_status"] = "UNKNOWN"
+    excluded = evaluate_candidate(payload).to_dict()
+    repo.save_automated_decision(company.company_id, excluded, actor="automation")
+    assert repo.list_submissions() == []
+    events = repo.list_audit_events(company.company_id)
+    assert [event["action"] for event in events].count("automated_qualification_decision") == 2
