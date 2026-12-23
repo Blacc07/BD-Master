@@ -487,6 +487,95 @@ class SQLiteRepository:
             result.append(item)
         return result
 
+    def save_research_page_observations(
+        self, company_id: str, pages: list[dict], actor: str = "research_automation"
+    ) -> int:
+        """Persist fetched first-party pages as unreviewed, non-qualifying observations."""
+        if not actor.strip():
+            raise ValueError("An actor label is required")
+        allowed_purposes = {"issuer_asset_registry", "reserve_transparency", "redemption"}
+        prepared = []
+        for page in pages:
+            if not isinstance(page, dict):
+                raise ValueError("Each research page must be an object")
+            if page.get("review_status") != "UNREVIEWED":
+                raise ValueError("Research page observations must remain UNREVIEWED")
+            if page.get("qualification_effect") != "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE":
+                raise ValueError("Research page observations cannot have a qualification effect")
+            purpose = page.get("purpose")
+            if purpose not in allowed_purposes:
+                raise ValueError("Unsupported first-party research page purpose")
+            source_url = page.get("source_url")
+            parsed = urlparse(source_url) if isinstance(source_url, str) else None
+            if (not parsed or parsed.scheme != "https" or not parsed.hostname
+                    or parsed.username or parsed.password or parsed.port not in (None, 443)):
+                raise ValueError("Research page source must be a credential-free standard-port HTTPS URL")
+            title, text, retrieved = page.get("page_title"), page.get("text"), page.get("retrieved_at")
+            if not isinstance(title, str) or not title.strip():
+                raise ValueError("Research page title is required")
+            if not isinstance(text, str) or not text.strip() or len(text) > 20000:
+                raise ValueError("Research page text must contain 1–20,000 characters")
+            if not isinstance(retrieved, str):
+                raise ValueError("Research page retrieval timestamp is required")
+            try:
+                parsed_time = datetime.fromisoformat(retrieved.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("Research page retrieval timestamp must be ISO-8601") from exc
+            if parsed_time.tzinfo is None or parsed_time.utcoffset() is None:
+                raise ValueError("Research page retrieval timestamp must include a timezone")
+            prepared.append((purpose, source_url, title.strip(), text, parsed_time.isoformat(), page))
+
+        inserted = 0
+        with self._connect() as connection:
+            if connection.execute(
+                "SELECT 1 FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone() is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            for purpose, source_url, title, text, retrieved, page in prepared:
+                cursor = connection.execute(
+                    """INSERT OR IGNORE INTO research_page_observations(
+                       company_id,purpose,source_url,page_title,page_text,retrieved_at,
+                       review_status,qualification_effect,observation_json
+                       ) VALUES(?,?,?,?,?,?,'UNREVIEWED','NONE',?)""",
+                    (company_id, purpose, source_url, title, text, retrieved,
+                     json.dumps(page, sort_keys=True)),
+                )
+                if cursor.rowcount:
+                    inserted += 1
+                    connection.execute(
+                        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                           VALUES(?,?,?,?,?)""",
+                        (company_id, "first_party_research_page_saved", actor,
+                         json.dumps({"purpose": purpose, "source_url": source_url,
+                                     "review_status": "UNREVIEWED",
+                                     "qualification_effect": "NONE"}),
+                         datetime.now(timezone.utc).isoformat()),
+                    )
+        return inserted
+
+    def list_research_page_observations(
+        self, company_id: str, purpose: str | None = None
+    ) -> list[dict]:
+        """List stored first-party observations; these are not qualification evidence."""
+        query = """SELECT observation_id,company_id,purpose,source_url,page_title,page_text,
+                          retrieved_at,review_status,qualification_effect,observation_json
+                   FROM research_page_observations WHERE company_id=?"""
+        params: list[str] = [company_id]
+        if purpose is not None:
+            if purpose not in {"issuer_asset_registry", "reserve_transparency", "redemption"}:
+                raise ValueError("Unsupported first-party research page purpose")
+            query += " AND purpose=?"
+            params.append(purpose)
+        query += " ORDER BY retrieved_at DESC,observation_id"
+        with self._connect() as connection:
+            rows = connection.execute(query, params).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["observation"] = json.loads(item.pop("observation_json"))
+            result.append(item)
+        return result
+
     def get_company(self, company_id: str) -> dict:
         """Return the canonical company identity needed to scope first-party research."""
         with self._connect() as connection:
