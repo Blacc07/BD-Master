@@ -27,6 +27,12 @@ def normalized_host(url: str) -> str:
     return parsed.hostname.lower().removeprefix("www.").rstrip(".")
 
 
+def _normalize_domain_input(value: str) -> str:
+    """Accept a hostname or HTTPS URL for configured domain metadata."""
+    candidate = value if "://" in value else "https://" + value
+    return normalized_host(candidate)
+
+
 def _same_domain_family(left: str, right: str) -> bool:
     return left == right or left.endswith("." + right) or right.endswith("." + left)
 
@@ -65,10 +71,10 @@ def assess_source_independence(
     source_host = normalized_host(source_url)
     official_host = normalized_host(official_company_url)
     affiliation_hosts = {
-        normalized_host(item) for item in (known_affiliated_domains or [])
+        _normalize_domain_input(item) for item in (known_affiliated_domains or [])
     }
     prior_hosts = {
-        normalized_host(item) for item in (prior_source_urls or [])
+        _normalize_domain_input(item) for item in (prior_source_urls or [])
     }
     fingerprint = content_fingerprint(source_text) if source_text is not None else None
     duplicate = bool(
