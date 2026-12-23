@@ -307,6 +307,7 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
         ],
     }
     inserted = False
+    identity_inserted = 0
     if persist:
         now = datetime.now(timezone.utc).isoformat()
         with connection:
@@ -361,6 +362,7 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
                     json.dumps(identity, sort_keys=True), now,
                 ))
                 if cursor.rowcount:
+                    identity_inserted += 1
                     connection.execute("""
                         INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
                         VALUES(?,?,?,?,?)
@@ -380,6 +382,7 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
         **observation,
         "persisted": persist,
         "newly_persisted": inserted,
+        "identity_candidates_persisted": identity_inserted,
         "qualification_effect": "NONE",
     }
 
