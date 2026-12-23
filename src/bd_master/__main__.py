@@ -9,7 +9,7 @@ from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
 from bd_master.models import Contact, Evidence, Pipeline
-from bd_master.research.first_party import inspect_first_party_page
+from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.qualification.decision import evaluate_candidate
 
 
@@ -107,6 +107,23 @@ def _run_contacts(args) -> None:
     elif args.contact_command == "list":
         print(json.dumps(repo.list_contacts(args.company_id), indent=2, ensure_ascii=False))
 
+
+
+
+def _run_research(args) -> None:
+    repo = _repository(args)
+    company = repo.get_company(args.company_id)
+    if not company.get("website"):
+        raise ValueError("Company has no official website recorded")
+    if args.research_command == "fetch":
+        result = inspect_first_party_page(company["website"], args.url, args.purpose)
+    elif args.research_command == "discover-links":
+        result = discover_first_party_research_links(company["website"], args.max_candidates)
+    else:
+        raise ValueError("Unsupported research command")
+    result["company_id"] = args.company_id
+    result["company_name"] = company["name"]
+    print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 def _run_automated_decision(args) -> None:
@@ -215,7 +232,9 @@ def build_parser() -> argparse.ArgumentParser:
     research_commands = research.add_subparsers(dest="research_command", required=True)
     research_fetch = research_commands.add_parser("fetch", help="Fetch one official company, product, institutional, team, or leadership page")
     research_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
-    research_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership"], required=True)
+    research_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership", "issuer_asset_registry", "reserve_transparency", "redemption"], required=True)
+    research_links = research_commands.add_parser("discover-links", help="Find likely research-page links on the one recorded official homepage")
+    research_links.add_argument("--max-candidates", type=int, default=30, help="Maximum candidates per category (1–50)")
 
     contacts = subparsers.add_parser("contact", help="Record or list publicly sourced decision-makers")
     contacts.add_argument("--db", default="bd_master.sqlite3")
