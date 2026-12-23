@@ -184,9 +184,10 @@ def _use_metric_source(payload, source_url):
 
 def test_subdomains_of_one_organisation_do_not_count_as_independent_sources():
     payload = valid_hft(evidence=[
-        evidence("https://www.company.example/about", 0.95),
-        evidence("https://blog.company.example/news", 0.95),
-        evidence("https://research.company.example/report", 0.95),
+        evidence("https://www.company.example/about", 0.95, "company_identity_and_first_party_presence"),
+        evidence("https://blog.company.example/news", 0.95, "market_making_or_hft_activity"),
+        evidence("https://research.company.example/report", 0.95, "institutional_or_professional_presence"),
+        evidence("https://www.company.example/capacity", 0.95, "commercial_capacity"),
     ])
     payload = _use_metric_source(payload, "https://www.company.example/about")
     result = evaluate_candidate(payload)
@@ -196,8 +197,10 @@ def test_subdomains_of_one_organisation_do_not_count_as_independent_sources():
 
 def test_distinct_registrable_domains_count_as_independent_sources():
     payload = valid_hft(evidence=[
-        evidence("https://www.company.example/about", 0.95),
-        evidence("https://registry.example/company", 0.95),
+        evidence("https://www.company.example/about", 0.95, "company_identity_and_first_party_presence"),
+        evidence("https://www.company.example/activity", 0.95, "market_making_or_hft_activity"),
+        evidence("https://registry.example/company", 0.95, "institutional_or_professional_presence"),
+        evidence("https://registry.example/capacity", 0.95, "commercial_capacity"),
     ])
     payload = _use_metric_source(payload, "https://www.company.example/about")
     result = evaluate_candidate(payload)
@@ -206,9 +209,11 @@ def test_distinct_registrable_domains_count_as_independent_sources():
 
 def test_compound_public_suffix_subdomains_are_grouped_together():
     payload = valid_hft(evidence=[
-        evidence("https://news.example.co.uk/about", 0.95),
-        evidence("https://www.example.co.uk/reports", 0.95),
-    ])
+        evidence("https://news.example.co.uk/about", 0.95, "company_identity_and_first_party_presence"),
+        evidence("https://www.example.co.uk/activity", 0.95, "market_making_or_hft_activity"),
+        evidence("https://research.example.co.uk/reports", 0.95, "institutional_or_professional_presence"),
+        evidence("https://www.example.co.uk/capacity", 0.95, "commercial_capacity"),
+    ], company_website="https://example.co.uk")
     payload = _use_metric_source(payload, "https://news.example.co.uk/about")
     result = evaluate_candidate(payload)
     assert result.confidence_breakdown["source_independence"] == 50.0
@@ -216,9 +221,11 @@ def test_compound_public_suffix_subdomains_are_grouped_together():
 
 def test_shared_hosting_platform_tenants_do_not_count_as_independent_sources():
     payload = valid_hft(evidence=[
-        evidence("https://alpha.github.io/profile", 0.95),
-        evidence("https://beta.github.io/profile", 0.95),
-    ])
+        evidence("https://alpha.github.io/profile", 0.95, "company_identity_and_first_party_presence"),
+        evidence("https://beta.github.io/activity", 0.95, "market_making_or_hft_activity"),
+        evidence("https://beta.github.io/professional", 0.95, "institutional_or_professional_presence"),
+        evidence("https://alpha.github.io/capacity", 0.95, "commercial_capacity"),
+    ], company_website="https://alpha.github.io")
     payload = _use_metric_source(payload, "https://alpha.github.io/profile")
     result = evaluate_candidate(payload)
     assert result.confidence_breakdown["source_independence"] == 50.0
