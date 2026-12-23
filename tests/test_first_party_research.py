@@ -36,3 +36,23 @@ def test_rejects_nonstandard_port_for_page_and_redirect():
         inspect_first_party_page(
             "https://example.com", "https://example.com:8443/team", "team"
         )
+
+
+
+def test_text_extractor_preserves_bounded_jsonld_but_not_script_text():
+    from bd_master.research.first_party import _TextExtractor
+
+    parser = _TextExtractor()
+    parser.feed("""
+        <html><head><title>New Firm</title>
+        <script type="application/ld+json">
+        {"@type":"Organization","name":"New Firm","url":"https://newfirm.io"}
+        </script></head>
+        <body><p>Institutional market-making services</p>
+        <script>window.secret = "not page text";</script></body></html>
+    """)
+
+    assert parser.title_parts == ["New Firm"]
+    assert parser.text_parts == ["Institutional market-making services"]
+    assert len(parser.structured_data) == 1
+    assert '"New Firm"' in parser.structured_data[0]
