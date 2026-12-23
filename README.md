@@ -41,7 +41,7 @@ pytest
 
 ## Run discovery
 
-The dual-pipeline discovery and reviewed-evidence evaluation workflow is currently **manual-only**. It stores SQLite state and readiness reports as private GitHub Actions artifacts (30-day retention), outside Git history, and fails closed if prior state is missing after an earlier run. Actions artifacts are transitional, bounded-retention storage, not a durable production database. Do not enable a schedule until a durable encrypted database, backups, restore testing, and least-privilege access are configured and verified. The feed-health and live-smoke workflows are also manual-only pending acceptance.
+The dual-pipeline discovery and reviewed-evidence evaluation workflow is currently **manual-only**. It is configured to encrypt SQLite state with GPG/AES-256 and persist only the ciphertext on a separate private `bd-master-state` branch; the readiness report remains a short-lived private Actions artifact. Before the workflow can run, set the repository Actions secret `BD_MASTER_STATE_KEY` to a strong random passphrase (generate one with `openssl rand -base64 32`). The workflow fails closed if the secret is absent or decryption fails. This provides persistent encrypted state without committing plaintext prospect data, but independent backups and a tested restore procedure are still required. Do not enable a schedule until those controls and the live acceptance gates are verified. The feed-health and live-smoke workflows are also manual-only pending acceptance.
 
 To run locally, run both pipelines and persist newly discovered signals to SQLite:
 
