@@ -151,7 +151,7 @@ def test_candidate_cannot_be_reviewed_twice(tmp_path):
         company.company_id, 1, "REJECT", "analyst",
     )
 
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError, match="already received"):
         repo.review_public_contact_candidate(
             company.company_id, 1, "APPROVE_AS_CONTACT", "analyst",
         )
