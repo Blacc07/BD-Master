@@ -16,6 +16,7 @@ from bd_master.research.crypto_payment_activity import assess_crypto_payment_fir
 from bd_master.research.corroboration import assess_discovery_signal
 from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.identity_activity import assess_identity_activity_candidate
+from bd_master.orchestration import run_cycle
 
 
 def _repository(args) -> SQLiteRepository:
@@ -330,6 +331,14 @@ def build_parser() -> argparse.ArgumentParser:
     identity_activity_list = subparsers.add_parser("identity-activity-candidates", help="List unreviewed identity/activity convergence candidates")
     identity_activity_list.add_argument("--db", default="bd_master.sqlite3")
 
+    cycle = subparsers.add_parser("run-cycle", help="Coordinate discovery and candidate matching; dry-run unless --persist is supplied")
+    cycle.add_argument("--db", default="bd_master.sqlite3")
+    cycle.add_argument("--config", default="config/sources.toml")
+    cycle.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    cycle.add_argument("--persist", action="store_true", help="Persist discovery and unreviewed candidate records")
+    cycle.add_argument("--max-research-companies", type=int, default=10, help="Maximum matched registered companies to research per cycle (1–50)")
+    cycle.add_argument("--actor", default="pipeline_automation")
+
     submissions = subparsers.add_parser("submissions", help="List latest automatically qualified leads")
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
@@ -410,6 +419,13 @@ def main(argv: list[str] | None = None) -> None:
         _run_identity_activity(args)
     elif args.command == "identity-activity-candidates":
         print(json.dumps(_repository(args).list_identity_activity_candidates(), indent=2, ensure_ascii=False))
+    elif args.command == "run-cycle":
+        result = run_cycle(
+            _repository(args), config_path=args.config, pipeline=args.pipeline,
+            persist=args.persist, actor=args.actor,
+            max_research_companies=args.max_research_companies,
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "submissions":
         _run_submissions(args)
 
