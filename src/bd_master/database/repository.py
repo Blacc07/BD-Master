@@ -391,6 +391,12 @@ class SQLiteRepository:
                 raise KeyError(f"Unknown public contact candidate: {candidate_id}")
             if candidate["review_status"] != "UNREVIEWED" or candidate["qualification_effect"] != "NONE":
                 raise ValueError("Candidate state is not eligible for analyst review")
+            existing_review = connection.execute(
+                "SELECT review_id FROM public_contact_candidate_reviews WHERE candidate_id=?",
+                (candidate_id,),
+            ).fetchone()
+            if existing_review is not None:
+                raise ValueError("Candidate has already received an analyst decision")
             cursor = connection.execute(
                 """INSERT INTO public_contact_candidate_reviews(
                    candidate_id,decision,reviewed_by,reviewed_at,notes
