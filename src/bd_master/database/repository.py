@@ -788,6 +788,126 @@ class SQLiteRepository:
         return result
 
 
+    def save_crypto_payment_metric_claims(self, company_id: str, result: dict,
+                                          actor: str = "research_automation") -> list[int]:
+        """Persist explicit first-party numeric claims as unreviewed, non-qualifying records."""
+        from decimal import Decimal, InvalidOperation
+
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if (not isinstance(result, dict)
+                or result.get("record_type") != "CRYPTO_PAYMENT_METRIC_CLAIM_CANDIDATES"
+                or result.get("review_status") != "UNREVIEWED"
+                or result.get("qualification_usable") is not False):
+            raise ValueError("An unreviewed, non-qualifying payment metric claim result is required")
+        claims = result.get("claims")
+        if not isinstance(claims, list):
+            raise ValueError("Payment metric claims must be an array")
+        source_url = result.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        try:
+            valid_port = parsed.port in (None, 443) if parsed else False
+        except ValueError:
+            valid_port = False
+        if (not parsed or parsed.scheme != "https" or not parsed.hostname
+                or parsed.username or parsed.password or not valid_port):
+            raise ValueError("Claim source must be a credential-free standard-port HTTPS URL")
+        retrieved = result.get("retrieved_at")
+        try:
+            retrieved_at = datetime.fromisoformat(retrieved.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Claim retrieval timestamp must be ISO-8601") from exc
+        if retrieved_at.tzinfo is None or retrieved_at.utcoffset() is None:
+            raise ValueError("Claim retrieval timestamp must include a timezone")
+        now = datetime.now(timezone.utc).isoformat()
+        ids: list[int] = []
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            official_host = (official.hostname or "").lower().removeprefix("www.")
+            source_host = parsed.hostname.lower().removeprefix("www.")
+            if (official.scheme != "https" or not official_host or
+                    (source_host != official_host and not source_host.endswith("." + official_host))):
+                raise ValueError("Claim source must belong to the company's recorded official website")
+
+            for claim in claims:
+                if not isinstance(claim, dict):
+                    raise ValueError("Each payment metric claim must be an object")
+                if (claim.get("claim_type") not in
+                        {"PAYMENT_VALUE_CLAIM", "PAYMENT_ACTIVITY_COUNT_CLAIM"}
+                        or claim.get("qualification_usable") is not False
+                        or claim.get("claim_status") != "UNREVIEWED_FIRST_PARTY_CLAIM"
+                        or claim.get("source_url") != source_url):
+                    raise ValueError("Claim must be an unreviewed, source-matched non-qualifying metric candidate")
+                raw = claim.get("raw_value_text")
+                unit = claim.get("unit")
+                excerpt = claim.get("excerpt")
+                observed_value = claim.get("observed_at")
+                numeric = claim.get("normalized_numeric_value")
+                if not all(isinstance(value, str) and value.strip()
+                           for value in (raw, unit, excerpt, observed_value, numeric)):
+                    raise ValueError("Claim raw value, unit, excerpt, timestamp and normalized value are required")
+                try:
+                    number = Decimal(numeric)
+                    observed = datetime.fromisoformat(observed_value.replace("Z", "+00:00"))
+                except (InvalidOperation, ValueError) as exc:
+                    raise ValueError("Claim numeric value or timestamp is invalid") from exc
+                if not number.is_finite() or number < 0:
+                    raise ValueError("Claim numeric value must be finite and non-negative")
+                if observed.tzinfo is None or observed.utcoffset() is None:
+                    raise ValueError("Claim observation timestamp must include a timezone")
+                cursor = connection.execute(
+                    """INSERT OR IGNORE INTO crypto_payment_metric_claims(
+                       company_id,source_url,claim_type,raw_value_text,
+                       normalized_numeric_value,unit,observed_at,claim_json,
+                       review_status,qualification_usable,created_at
+                       ) VALUES(?,?,?,?,?,?,?,?,'UNREVIEWED',0,?)""",
+                    (company_id, source_url, claim["claim_type"], raw, numeric,
+                     unit, observed.isoformat(), json.dumps(claim, sort_keys=True), now),
+                )
+                if cursor.rowcount:
+                    claim_id = int(cursor.lastrowid)
+                    connection.execute(
+                        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                           VALUES(?,?,?,?,?)""",
+                        (company_id, "crypto_payment_metric_claim_saved", actor,
+                         json.dumps({"claim_id": claim_id, "source_url": source_url,
+                                     "claim_type": claim["claim_type"],
+                                     "qualification_usable": False}), now),
+                    )
+                else:
+                    row = connection.execute(
+                        """SELECT claim_id FROM crypto_payment_metric_claims
+                           WHERE company_id=? AND source_url=? AND claim_type=?
+                             AND raw_value_text=? AND observed_at=?""",
+                        (company_id, source_url, claim["claim_type"], raw, observed.isoformat()),
+                    ).fetchone()
+                    claim_id = int(row["claim_id"])
+                ids.append(claim_id)
+        return ids
+
+    def list_crypto_payment_metric_claims(self, company_id: str) -> list[dict]:
+        """List stored first-party payment metric claims without promoting them."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT claim_id,source_url,claim_type,raw_value_text,
+                          normalized_numeric_value,unit,observed_at,claim_json,
+                          review_status,qualification_usable,created_at
+                   FROM crypto_payment_metric_claims WHERE company_id=?
+                   ORDER BY observed_at DESC,claim_id DESC""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["claim"] = json.loads(item.pop("claim_json"))
+            result.append(item)
+        return result
+
     def save_crypto_payment_assessment(self, company_id: str, assessment: dict, actor: str = "research_automation") -> int:
         """Persist an immutable, unreviewed business-payment language candidate."""
         if not isinstance(actor, str) or not actor.strip():
