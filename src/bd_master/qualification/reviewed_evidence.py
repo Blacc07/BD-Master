@@ -186,6 +186,7 @@ def build_reviewed_evidence_payload(
 
     return {
         "company_id": company_id,
+        "company_website": company["website"],
         "pipeline": pipeline,
         "identity_status": identity_status,
         "identity_invalid_definitive": False,
