@@ -857,7 +857,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
     repo = SQLiteRepository(tmp_path / "qualified-cycle.sqlite3")
     company = Company("Dual Pipeline Acceptance Firm", "https://dual-pipeline.example")
     repo.save_company(company, actor="test-setup")
-    observed_at = datetime.now(timezone.utc).isoformat()
+    observed_at = datetime.now(timezone.utc)
 
     evidence_by_pipeline = {
         Pipeline.MARKET_MAKING_HFT.value: {
@@ -904,7 +904,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
             repo.save_reviewed_commercial_metric(
                 company.company_id, pipeline_name, metric_name, 80,
                 f"https://dual-pipeline.example/{path_part}/{pipeline_name}",
-                observed_at, "Explicit reviewed 0-100 acceptance-test rubric.",
+                observed_at.isoformat(), "Explicit reviewed 0-100 acceptance-test rubric.",
                 reviewer="reviewer",
             )
 
