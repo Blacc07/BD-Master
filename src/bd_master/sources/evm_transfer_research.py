@@ -156,27 +156,6 @@ class EvmErc20TransferResearch:
             values["decimals"] = None
             errors["decimals"] = str(exc)
 
-        block_timestamps = {}
-        if include_block_timestamps and transfers:
-            expected_hashes = {}
-            for transfer in transfers:
-                number = transfer["block_number"]
-                prior = expected_hashes.setdefault(number, transfer["block_hash"])
-                if prior.lower() != transfer["block_hash"].lower():
-                    raise ChainResearchUnavailable(
-                        f"Conflicting block hashes reported for block {number}"
-                    )
-            if len(expected_hashes) > max_timestamp_blocks:
-                raise ChainResearchUnavailable(
-                    f"Timestamp enrichment needs {len(expected_hashes)} block lookups; "
-                    f"limit is {max_timestamp_blocks}. Split the block range."
-                )
-            for number, expected_hash in expected_hashes.items():
-                block_timestamps[number] = self._fetch_block_timestamp(number, expected_hash)
-            for transfer in transfers:
-                transfer["block_timestamp_utc"] = block_timestamps[transfer["block_number"]]["timestamp_utc"]
-                transfer["block_timestamp_unix"] = block_timestamps[transfer["block_number"]]["timestamp_unix"]
-
         return {
             "source_name": self.name,
             "source_url": self.rpc_url,
@@ -314,6 +293,27 @@ class EvmErc20TransferResearch:
                 "log_index": log_index,
                 "removed": bool(log.get("removed", False)),
             })
+
+        block_timestamps = {}
+        if include_block_timestamps and transfers:
+            expected_hashes = {}
+            for transfer in transfers:
+                number = transfer["block_number"]
+                prior = expected_hashes.setdefault(number, transfer["block_hash"])
+                if prior.lower() != transfer["block_hash"].lower():
+                    raise ChainResearchUnavailable(
+                        f"Conflicting block hashes reported for block {number}"
+                    )
+            if len(expected_hashes) > max_timestamp_blocks:
+                raise ChainResearchUnavailable(
+                    f"Timestamp enrichment needs {len(expected_hashes)} block lookups; "
+                    f"limit is {max_timestamp_blocks}. Split the block range."
+                )
+            for number, expected_hash in expected_hashes.items():
+                block_timestamps[number] = self._fetch_block_timestamp(number, expected_hash)
+            for transfer in transfers:
+                transfer["block_timestamp_utc"] = block_timestamps[transfer["block_number"]]["timestamp_utc"]
+                transfer["block_timestamp_unix"] = block_timestamps[transfer["block_number"]]["timestamp_unix"]
 
         return {
             "source_name": self.name,
