@@ -295,7 +295,6 @@ def build_parser() -> argparse.ArgumentParser:
     payments_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership"], required=True)
     payments_fetch.add_argument("--max-findings", type=int, default=20, help="Maximum keyword findings (1–100)")
     payments_fetch.add_argument("--actor", default="research_automation")
-    research_commands.add_parser("corroborate-signals", help="Match linked RSS discovery signals to activity claims and persist non-qualifying candidates")
     corroborate = research_commands.add_parser("corroborate-signals", help="Match linked RSS discovery signals to activity claims")
     corroborate.add_argument("--actor", default="research_automation")
     research_commands.add_parser("corroboration", help="List stored independent corroboration candidates")
