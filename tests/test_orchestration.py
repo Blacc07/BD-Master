@@ -522,6 +522,8 @@ def test_reviewed_qualification_persists_only_reviewed_decisions_when_opted_in(m
             },
             "commercial_metrics": {},
             "evidence": [],
+            "stale_evidence": [],
+            "stale_metrics": [],
             "unavailable_sources": [],
             "retry_count": 0,
         },
@@ -532,6 +534,7 @@ def test_reviewed_qualification_persists_only_reviewed_decisions_when_opted_in(m
         persist=True, evaluate_reviewed=True, actor="scheduled-qualification",
     )
 
+    assert result["reviewed_qualification_errors"] == []
     assert result["stages"]["qualification"] == "COMPLETED_REVIEWED_EVIDENCE_ONLY"
     assert result["stages"]["internal_submission"] == "DECISIONS_PERSISTED_FROM_REVIEWED_EVIDENCE"
     assert len(repo.saved_decisions) == 1
