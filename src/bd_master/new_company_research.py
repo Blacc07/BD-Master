@@ -1,7 +1,8 @@
-"""Safely inspect an unregistered-company domain candidate's public homepage.
+"""Safely research unregistered domains and review structured company identities.
 
-Homepage content is an unreviewed observation only. This module never creates
-companies, changes signal ownership, adds qualification evidence, or submits leads.
+Homepage content and JSON-LD identity claims remain unreviewed observations.
+Only the explicit analyst identity-approval function can create a company shell;
+it never adds qualification evidence or submits leads.
 """
 from __future__ import annotations
 
@@ -186,12 +187,16 @@ def review_identity_candidate(
                 if (website.scheme != "https" or host != row["candidate_domain"]
                         or website.username or website.password or website.port not in (None, 443)):
                     raise ValueError("Identity candidate website does not match the discovered domain")
-                duplicate = connection.execute(
-                    "SELECT company_id FROM companies WHERE lower(replace(website,'https://www.','https://'))=?",
-                    (row["official_website"].lower(),),
-                ).fetchone()
-                if duplicate:
-                    raise ValueError(f"Company website is already registered: {duplicate['company_id']}")
+                existing_companies = connection.execute(
+                    "SELECT company_id,website FROM companies"
+                ).fetchall()
+                for existing_company in existing_companies:
+                    existing_url = urlparse(existing_company["website"])
+                    existing_host = (existing_url.hostname or "").lower().removeprefix("www.").rstrip(".")
+                    if existing_host == host:
+                        raise ValueError(
+                            f"Company domain is already registered: {existing_company['company_id']}"
+                        )
                 created_company_id = str(uuid4())
                 connection.execute("""
                     INSERT INTO companies(company_id,name,website,country,created_at)
