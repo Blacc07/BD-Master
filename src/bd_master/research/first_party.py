@@ -49,6 +49,8 @@ class _SameSiteRedirect(HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         redirect_host = _host(newurl)
+        if urlparse(newurl).port not in (None, 443):
+            raise ValueError("Nonstandard HTTPS ports are blocked during first-party research")
         if not _same_site(redirect_host, self.official_host):
             raise ValueError("Cross-domain redirects are blocked during first-party research")
         _assert_public_host(redirect_host)
@@ -92,6 +94,8 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
         raise ValueError(f"purpose must be one of: {', '.join(sorted(allowed_purposes))}")
     official_host = _host(official_website)
     page_host = _host(page_url)
+    if urlparse(page_url).port not in (None, 443):
+        raise ValueError("Research pages must use the standard HTTPS port")
     if not _same_site(page_host, official_host):
         raise ValueError("Research page must be on the company's official website domain")
     _assert_public_host(page_host)
@@ -104,6 +108,8 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
     try:
         with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             final_url = response.geturl()
+            if urlparse(final_url).port not in (None, 443):
+                raise ValueError("Final research page URL uses a nonstandard HTTPS port")
             if not _same_site(_host(final_url), official_host):
                 raise ValueError("Final page URL is outside the official website domain")
             content_type = response.headers.get("Content-Type", "").lower()
