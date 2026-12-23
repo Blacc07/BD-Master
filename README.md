@@ -213,6 +213,13 @@ Each decision is stored as an immutable snapshot with source excerpts, metric pr
 
 **Automation boundary:** This engine and persistence path are implemented, but live adapters that independently retrieve and normalize token/contract verification, exchange liquidity/order-book data, payment activity, funding, and buying signals are still required before BD Master can autonomously move every discovered signal all the way to a decision. Until those adapters exist, structured input must come from a trusted source adapter or operator; the engine does not pretend that this data collection is already complete.
 
+
+## EVM token-transfer research (observation only)
+
+A read-only EVM adapter can collect ERC-20 `Transfer` logs for an explicitly supplied token contract and bounded block interval. It checks the RPC chain ID and caps each request at 2,000 blocks, 5,000 logs, a 10-second default timeout, and a 2 MB response. A free shared PublicNode Ethereum endpoint is documented, but public RPC service is best-effort and rate-limited; callers can configure another HTTPS JSON-RPC endpoint.
+
+See `docs/evm-transfer-research.md` for usage and limitations. The adapter output is explicitly `qualification_usable: false`: raw transfers do not prove a token is a stablecoin, wallet ownership, merchant acceptance, payment intent, revenue, or payment adoption. Token decimals and labels are caller-supplied metadata. Do not populate `payment_activity` from these observations. Company-wallet attribution and independent payment-use evidence remain separate requirements.
+
 ## Public decision-maker records
 
 Add a professional contact only after confirming the person's name and role on a public source page:

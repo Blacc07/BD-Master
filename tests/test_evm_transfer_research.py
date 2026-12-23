@@ -1,0 +1,125 @@
+import pytest
+
+from bd_master.sources.evm_transfer_research import (
+    ChainResearchUnavailable,
+    EvmErc20TransferResearch,
+    TRANSFER_TOPIC,
+)
+
+TOKEN = "0x" + "a" * 40
+TX = "0x" + "b" * 64
+BLOCK = "0x" + "c" * 64
+FROM = "0x" + "1" * 40
+TO = "0x" + "2" * 40
+
+
+def topic_address(address):
+    return "0x" + "0" * 24 + address[2:]
+
+
+def rpc_transport(logs=None, chain="0x1"):
+    def transport(url, *, payload, timeout, max_bytes):
+        if payload["method"] == "eth_chainId":
+            result = chain
+        elif payload["method"] == "eth_getLogs":
+            result = logs or []
+        else:
+            raise AssertionError(payload["method"])
+        return {"jsonrpc": "2.0", "id": payload["id"], "result": result}
+    return transport
+
+
+def valid_log():
+    return {
+        "address": TOKEN,
+        "topics": [TRANSFER_TOPIC, topic_address(FROM), topic_address(TO)],
+        "data": "0x" + (1250000).to_bytes(32, "big").hex(),
+        "blockNumber": "0x10",
+        "blockHash": BLOCK,
+        "transactionHash": TX,
+        "logIndex": "0x2",
+        "removed": False,
+    }
+
+
+def adapter(transport=None, url="https://ethereum-rpc.publicnode.com", chain_id=1):
+    return EvmErc20TransferResearch(url, chain_id=chain_id, transport=transport or rpc_transport())
+
+
+def test_decodes_transfer_log_and_never_labels_it_payment():
+    result = adapter(rpc_transport([valid_log()])).fetch_transfers(
+        TOKEN, from_block=16, to_block=20, token_decimals=6, token_label="Example USD"
+    )
+    transfer = result["transfers"][0]
+    assert transfer["from_address"] == FROM
+    assert transfer["to_address"] == TO
+    assert transfer["raw_amount"] == "1250000"
+    assert transfer["amount_decimal"] == "1.250000"
+    assert result["activity_type"] == "ERC20_TOKEN_TRANSFER"
+    assert result["qualification_usable"] is False
+    assert "payment intent" in result["interpretation"]
+
+
+def test_empty_result_is_zero_observed_transfers_not_no_payment_adoption():
+    result = adapter().fetch_transfers(TOKEN, from_block=1, to_block=1, token_decimals=6)
+    assert result["transfer_count"] == 0
+    assert result["transfers"] == []
+    assert result["qualification_usable"] is False
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"from_block": -1, "to_block": 1, "token_decimals": 6},
+    {"from_block": 5, "to_block": 4, "token_decimals": 6},
+    {"from_block": 0, "to_block": 2000, "token_decimals": 6},
+    {"from_block": 0, "to_block": 1, "token_decimals": 37},
+])
+def test_rejects_unsafe_ranges_and_decimals(kwargs):
+    with pytest.raises(ValueError):
+        adapter().fetch_transfers(TOKEN, **kwargs)
+
+
+@pytest.mark.parametrize("url", [
+    "http://example.com/rpc",
+    "https://user:pass@example.com/rpc",
+    "file:///tmp/rpc",
+])
+def test_requires_https_rpc_without_embedded_credentials(url):
+    with pytest.raises(ValueError):
+        adapter(url=url)
+
+
+def test_rejects_wrong_chain_id():
+    with pytest.raises(ChainResearchUnavailable, match="chain id mismatch"):
+        adapter(rpc_transport(chain="0x89")).fetch_transfers(
+            TOKEN, from_block=1, to_block=1, token_decimals=6
+        )
+
+
+def test_rejects_malformed_log_and_does_not_return_partial_result():
+    bad = valid_log()
+    bad["topics"] = [TRANSFER_TOPIC, "0x1234", topic_address(TO)]
+    with pytest.raises(ChainResearchUnavailable, match="malformed topics"):
+        adapter(rpc_transport([bad])).fetch_transfers(
+            TOKEN, from_block=16, to_block=20, token_decimals=6
+        )
+
+
+def test_rejects_logs_outside_requested_range():
+    bad = valid_log()
+    bad["blockNumber"] = "0x30"
+    with pytest.raises(ChainResearchUnavailable, match="outside"):
+        adapter(rpc_transport([bad])).fetch_transfers(
+            TOKEN, from_block=16, to_block=20, token_decimals=6
+        )
+
+
+def test_rejects_rpc_error_and_response_id_mismatch():
+    def error_transport(url, *, payload, timeout, max_bytes):
+        return {"jsonrpc": "2.0", "id": payload["id"], "error": {"code": -32000}}
+    with pytest.raises(ChainResearchUnavailable, match="RPC error"):
+        adapter(error_transport).fetch_transfers(TOKEN, from_block=1, to_block=1, token_decimals=6)
+
+    def wrong_id(url, *, payload, timeout, max_bytes):
+        return {"jsonrpc": "2.0", "id": 99, "result": "0x1"}
+    with pytest.raises(ChainResearchUnavailable, match="id"):
+        adapter(wrong_id).fetch_transfers(TOKEN, from_block=1, to_block=1, token_decimals=6)
