@@ -64,20 +64,39 @@ class _TextExtractor(HTMLParser):
         self.text_parts: list[str] = []
         self._in_title = False
         self._skip_depth = 0
+        self._capture_jsonld = False
+        self._jsonld_parts: list[str] = []
+        self.structured_data: list[str] = []
 
     def handle_starttag(self, tag, attrs):
-        if tag.lower() == "title":
+        tag = tag.lower()
+        attributes = dict(attrs)
+        if tag == "title":
             self._in_title = True
-        if tag.lower() in {"script", "style", "noscript", "svg"}:
+        if tag == "script":
+            self._capture_jsonld = "ld+json" in (attributes.get("type") or "").lower()
+            self._jsonld_parts = []
+        if tag in {"script", "style", "noscript", "svg"}:
             self._skip_depth += 1
 
     def handle_endtag(self, tag):
-        if tag.lower() == "title":
+        tag = tag.lower()
+        if tag == "title":
             self._in_title = False
-        if tag.lower() in {"script", "style", "noscript", "svg"} and self._skip_depth:
+        if tag == "script" and self._capture_jsonld:
+            raw = "".join(self._jsonld_parts).strip()
+            if raw:
+                self.structured_data.append(raw[:200_000])
+            self._capture_jsonld = False
+            self._jsonld_parts = []
+        if tag in {"script", "style", "noscript", "svg"} and self._skip_depth:
             self._skip_depth -= 1
 
     def handle_data(self, data):
+        if self._capture_jsonld:
+            if sum(map(len, self._jsonld_parts)) < 200_000:
+                self._jsonld_parts.append(data)
+            return
         value = " ".join(data.split())
         if not value:
             return
@@ -131,6 +150,7 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
         "page_title": " ".join(parser.title_parts),
         "text": text[:20000],
         "truncated": len(text) > 20000,
+        "structured_data": parser.structured_data[:20],
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
         "review_status": "UNREVIEWED",
         "qualification_effect": "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE",
