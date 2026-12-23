@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from bd_master.database.repository import SQLiteRepository
 from bd_master.models import Company, Evidence
@@ -34,11 +34,13 @@ def test_reviewed_metric_storage_is_audited_and_latest_observation_wins(tmp_path
     add_evidence(repo, company.company_id, "market_making_or_hft_activity",
                  "https://maker.example/markets")
 
-    first = add_hft_metric(
-        repo, company.company_id, "liquidity_and_trading_activity", 65,
-        "https://maker.example/markets",
+    now = datetime.now(timezone.utc)
+    first = repo.save_reviewed_commercial_metric(
+        company.company_id, "market_making_hft", "liquidity_and_trading_activity",
+        65, "https://maker.example/markets", (now - timedelta(minutes=2)).isoformat(),
+        "Reviewed metric rubric v1", "analyst",
     )
-    observed = datetime(2026, 12, 23, 11, 0, tzinfo=timezone.utc).isoformat()
+    observed = (now - timedelta(minutes=1)).isoformat()
     second = repo.save_reviewed_commercial_metric(
         company.company_id, "market_making_hft", "liquidity_and_trading_activity",
         82, "https://maker.example/markets", observed,
