@@ -54,6 +54,7 @@ def run_cycle(
     adapter = RSSDiscoveryAdapter(feeds)
     results: list[PipelineCycleResult] = []
     discovery_errors: list[str] = []
+    discovered_records: list[dict] = []
 
     for selected_pipeline in selected:
         errors: list[str] = []
@@ -62,6 +63,19 @@ def run_cycle(
         except Exception as exc:  # isolate source failures between the two pipelines
             signals = []
             errors.append(f"discovery: {type(exc).__name__}: {exc}")
+        for signal in signals:
+            if isinstance(signal, dict):
+                discovered_records.append(signal)
+            else:
+                discovered_records.append({
+                    "signal_id": signal.signal_id,
+                    "pipeline": signal.pipeline.value,
+                    "article_url": signal.article_url,
+                    "title": signal.title,
+                    "summary": signal.summary,
+                    "published_at": signal.published_at,
+                    "observed_at": signal.observed_at.isoformat(),
+                })
         newly_persisted = (
             repository.save_signals(signals, actor=actor) if persist and signals else 0
         )
@@ -77,10 +91,14 @@ def run_cycle(
 
     # Match unlinked RSS signals only against companies already in the database.
     # This is not new-company discovery and does not link or promote any signal.
-    signals = repository.list_unlinked_discovery_signals()
+    stored_signals = repository.list_unlinked_discovery_signals()
+    signals_by_id = {item["signal_id"]: item for item in stored_signals}
+    for item in discovered_records:
+        signals_by_id.setdefault(item["signal_id"], item)
+    signals_for_matching = list(signals_by_id.values())
     companies = repository.list_identity_match_companies()
     identity_matches: list[dict] = []
-    for signal in signals:
+    for signal in signals_for_matching:
         identity_matches.extend(match_signal_to_companies(signal, companies))
 
     identity_candidate_count = 0
