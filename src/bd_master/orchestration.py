@@ -92,9 +92,14 @@ def run_cycle(
     # Match unlinked RSS signals only against companies already in the database.
     # This is not new-company discovery and does not link or promote any signal.
     stored_signals = repository.list_unlinked_discovery_signals()
-    signals_by_id = {item["signal_id"]: item for item in stored_signals}
+    selected_values = {item.value for item in selected}
+    signals_by_id = {
+        item["signal_id"]: item for item in stored_signals
+        if item.get("pipeline") in selected_values
+    }
     for item in discovered_records:
-        signals_by_id.setdefault(item["signal_id"], item)
+        if item.get("pipeline") in selected_values:
+            signals_by_id.setdefault(item["signal_id"], item)
     signals_for_matching = list(signals_by_id.values())
     companies = repository.list_identity_match_companies()
     identity_matches: list[dict] = []
@@ -103,10 +108,13 @@ def run_cycle(
 
     identity_candidate_count = 0
     activity_candidate_count = 0
+    identity_counts: dict[str, int] = {}
+    activity_counts: dict[str, int] = {}
     for match in identity_matches:
         if persist:
             candidate_id = repository.save_identity_match_candidate(match, actor=actor)
             identity_candidate_count += 1
+            identity_counts[match["pipeline"]] = identity_counts.get(match["pipeline"], 0) + 1
             if match.get("status") != "IDENTITY_MATCH_CANDIDATE":
                 continue
             assessment = assess_identity_activity_candidate({
@@ -118,13 +126,28 @@ def run_cycle(
                     candidate_id, assessment, actor=actor,
                 )
                 activity_candidate_count += 1
+                activity_counts[match["pipeline"]] = activity_counts.get(match["pipeline"], 0) + 1
         else:
             identity_candidate_count += 1
+            identity_counts[match["pipeline"]] = identity_counts.get(match["pipeline"], 0) + 1
             if match.get("status") != "IDENTITY_MATCH_CANDIDATE":
                 continue
             assessment = assess_identity_activity_candidate(match)
             if assessment.get("status") == "IDENTITY_AND_ACTIVITY_CANDIDATE":
                 activity_candidate_count += 1
+                activity_counts[match["pipeline"]] = activity_counts.get(match["pipeline"], 0) + 1
+
+    results = [
+        PipelineCycleResult(
+            pipeline=item.pipeline,
+            discovered=item.discovered,
+            newly_persisted=item.newly_persisted,
+            identity_candidates=identity_counts.get(item.pipeline, 0),
+            activity_candidates=activity_counts.get(item.pipeline, 0),
+            errors=item.errors,
+        )
+        for item in results
+    ]
 
     # Fetch one bounded homepage per matched, registered company. The resulting
     # language assessments remain candidate-only and never become qualification evidence.
