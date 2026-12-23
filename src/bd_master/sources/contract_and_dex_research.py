@@ -1,0 +1,207 @@
+"""Read-only contract verification and DEX market observations.
+
+These adapters require exact chain/address identifiers supplied by the
+candidate research workflow. They do not discover or attribute contracts.
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+from datetime import datetime, timezone
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+
+SOURCIFY_BASE = "https://sourcify.dev/server"
+DEXSCREENER_BASE = "https://api.dexscreener.com"
+USER_AGENT = "BD-Master-PublicResearch/0.2 (+https://github.com/Blacc07/BD-Master)"
+TIMEOUT_SECONDS = 10
+MAX_RESPONSE_BYTES = 2_000_000
+_EVM_ADDRESS = re.compile(r"^0x[a-fA-F0-9]{40}$")
+_CHAIN_ID = re.compile(r"^[1-9][0-9]{0,8}$")
+_CHAIN_SLUG = re.compile(r"^[a-z0-9-]{2,40}$")
+_TOKEN_ADDRESS = re.compile(r"^[A-Za-z0-9_-]{20,100}$")
+
+
+class ResearchSourceUnavailable(RuntimeError):
+    """A public source failed or returned data that cannot be trusted."""
+
+
+def _read_json(url: str, *, not_found_is_none: bool = False):
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    try:
+        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            if "json" not in response.headers.get("Content-Type", "").lower():
+                raise ResearchSourceUnavailable("Source returned a non-JSON content type")
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+    except HTTPError as exc:
+        if not_found_is_none and exc.code == 404:
+            return None
+        raise ResearchSourceUnavailable(f"Public source HTTP error: {exc.code}") from exc
+    except (URLError, TimeoutError, OSError) as exc:
+        raise ResearchSourceUnavailable(f"Public source unavailable: {exc}") from exc
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise ResearchSourceUnavailable("Public source response exceeded 2 MB")
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ResearchSourceUnavailable("Public source returned invalid JSON") from exc
+
+
+def _finite_nonnegative(value, field: str):
+    try:
+        result = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ResearchSourceUnavailable(f"Invalid numeric field: {field}") from exc
+    if not math.isfinite(result) or result < 0:
+        raise ResearchSourceUnavailable(f"Invalid numeric field: {field}")
+    return result
+
+
+class SourcifyContractLookup:
+    """Look up a single EVM contract in Sourcify's verified-contract registry.
+
+    A 404 is returned as NOT_FOUND_IN_REGISTRY, never as proof of fraud or an
+    invalid contract. Only a successful lookup establishes registry presence.
+    """
+
+    name = "Sourcify verified contract registry"
+    source_reliability = 0.95
+
+    def __init__(self, fetch_json=_read_json):
+        self._fetch_json = fetch_json
+
+    def lookup(self, chain_id: str, address: str) -> dict:
+        if not isinstance(chain_id, str) or not _CHAIN_ID.fullmatch(chain_id):
+            raise ValueError("chain_id must be a positive numeric EVM chain ID")
+        if not isinstance(address, str) or not _EVM_ADDRESS.fullmatch(address):
+            raise ValueError("address must be a 20-byte 0x-prefixed EVM address")
+        url = f"{SOURCIFY_BASE}/v2/contract/{chain_id}/{quote(address, safe='')}"
+        # The default transport maps a 404 to None. Injected transports can
+        # model that response by returning None as well.
+        try:
+            payload = self._fetch_json(url, not_found_is_none=True)
+        except TypeError:
+            payload = self._fetch_json(url)
+        observed_at = datetime.now(timezone.utc).isoformat()
+        if payload is None:
+            return {
+                "source_name": self.name,
+                "source_reliability": self.source_reliability,
+                "chain_id": chain_id,
+                "contract_address": address,
+                "status": "NOT_FOUND_IN_REGISTRY",
+                "verified": False,
+                "is_definitive_invalidity": False,
+                "observed_at": observed_at,
+                "source_url": url,
+                "interpretation": (
+                    "No Sourcify record was found. This is not proof that the "
+                    "contract is invalid, fraudulent, or undeployed."
+                ),
+            }
+        if not isinstance(payload, dict) or not payload:
+            raise ResearchSourceUnavailable("Unexpected Sourcify contract response")
+        match = payload.get("match")
+        if match is not None and not isinstance(match, str):
+            raise ResearchSourceUnavailable("Unexpected Sourcify match field")
+        return {
+            "source_name": self.name,
+            "source_reliability": self.source_reliability,
+            "chain_id": chain_id,
+            "contract_address": address,
+            "status": "VERIFIED_IN_SOURCIFY",
+            "verified": True,
+            "match": match,
+            "contract_name": payload.get("name") or payload.get("contractName"),
+            "observed_at": observed_at,
+            "source_url": url,
+            "interpretation": (
+                "The address has a Sourcify verification record. This verifies "
+                "source/bytecode correspondence according to the returned match "
+                "type; it does not prove company ownership or legitimacy."
+            ),
+        }
+
+
+class DexScreenerTokenPairs:
+    """Fetch DEX pair observations for one exact chain/token address."""
+
+    name = "DEX Screener token-pair market data"
+    source_reliability = 0.85
+
+    def __init__(self, fetch_json=_read_json):
+        self._fetch_json = fetch_json
+
+    def fetch_pairs(self, chain_id: str, token_address: str) -> dict:
+        if not isinstance(chain_id, str) or not _CHAIN_SLUG.fullmatch(chain_id):
+            raise ValueError("chain_id must be a documented lowercase chain slug")
+        if not isinstance(token_address, str) or not _TOKEN_ADDRESS.fullmatch(token_address):
+            raise ValueError("token_address must be an exact address-like identifier")
+        url = (
+            f"{DEXSCREENER_BASE}/token-pairs/v1/"
+            f"{quote(chain_id, safe='')}/{quote(token_address, safe='')}"
+        )
+        payload = self._fetch_json(url)
+        if not isinstance(payload, list):
+            raise ResearchSourceUnavailable("Unexpected DEX Screener token-pairs response")
+
+        pairs = []
+        for item in payload:
+            if not isinstance(item, dict):
+                continue
+            liquidity = item.get("liquidity") or {}
+            volume = item.get("volume") or {}
+            txns = item.get("txns") or {}
+            h24_txns = txns.get("h24") or {}
+            pairs.append({
+                "chain_id": item.get("chainId"),
+                "dex_id": item.get("dexId"),
+                "pair_address": item.get("pairAddress"),
+                "pair_url": item.get("url"),
+                "base_token": item.get("baseToken"),
+                "quote_token": item.get("quoteToken"),
+                "price_usd": item.get("priceUsd"),
+                "liquidity_usd": (
+                    _finite_nonnegative(liquidity["usd"], "liquidity.usd")
+                    if liquidity.get("usd") is not None else None
+                ),
+                "volume_24h_usd": (
+                    _finite_nonnegative(volume["h24"], "volume.h24")
+                    if volume.get("h24") is not None else None
+                ),
+                "buys_24h": (
+                    int(_finite_nonnegative(h24_txns["buys"], "txns.h24.buys"))
+                    if h24_txns.get("buys") is not None else None
+                ),
+                "sells_24h": (
+                    int(_finite_nonnegative(h24_txns["sells"], "txns.h24.sells"))
+                    if h24_txns.get("sells") is not None else None
+                ),
+                "pair_created_at_ms": item.get("pairCreatedAt"),
+            })
+        pairs.sort(
+            key=lambda pair: pair["liquidity_usd"] if pair["liquidity_usd"] is not None else -1,
+            reverse=True,
+        )
+        return {
+            "source_name": self.name,
+            "source_reliability": self.source_reliability,
+            "chain_id": chain_id,
+            "token_address": token_address,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "source_url": url,
+            "pair_count": len(pairs),
+            "pairs": pairs,
+            "qualification_warning": (
+                "DEX pair data describes public pools for the supplied token address. "
+                "It does not prove the token belongs to a candidate company, establish "
+                "centralized-exchange activity, or establish that a company is a market maker."
+            ),
+            "aggregation_warning": (
+                "Pool liquidity and volume are reported per pair. Do not sum across "
+                "pools without deduplication and quote-asset normalization."
+            ),
+        }
