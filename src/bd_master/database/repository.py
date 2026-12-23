@@ -576,6 +576,22 @@ class SQLiteRepository:
             result.append(item)
         return result
 
+    def get_research_page_observation(self, company_id: str, observation_id: int) -> dict:
+        """Retrieve one stored first-party page observation scoped to its company."""
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT observation_id,company_id,purpose,source_url,page_title,page_text,
+                          retrieved_at,review_status,qualification_effect,observation_json
+                   FROM research_page_observations
+                   WHERE company_id=? AND observation_id=?""",
+                (company_id, observation_id),
+            ).fetchone()
+        if row is None:
+            raise KeyError(f"Unknown research page observation {observation_id} for company {company_id}")
+        item = dict(row)
+        item["observation"] = json.loads(item.pop("observation_json"))
+        return item
+
     def get_company(self, company_id: str) -> dict:
         """Return the canonical company identity needed to scope first-party research."""
         with self._connect() as connection:
