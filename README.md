@@ -310,3 +310,16 @@ python -m bd_master.research.batch COMPANY_ID --db bd_master.sqlite3 \
 ```
 
 This fetches at most one top-ranked candidate for each of the issuer asset registry, reserve/transparency, and redemption categories. Candidate ranking uses homepage link text and URL-path keywords only. Fetches remain limited to same-site HTTPS pages, standard ports, 1 MB per page, and 12 seconds per request. It does not recursively crawl, follow candidate-page links, persist observations, infer report details, or qualify companies. Successful observations are explicitly `UNREVIEWED`; failed candidates are reported independently and are not treated as invalid companies. See `docs/official-page-discovery.md`.
+
+
+## Persisted first-party research
+
+The bounded first-party research batch now saves successful page observations by default. Records retain the company, page category, source URL, title, extracted text and retrieval timestamp in a separate `research_page_observations` table, with audit events. They remain `UNREVIEWED` and are excluded from qualification evidence.
+
+```bash
+python -m bd_master.research.batch COMPANY_ID --db bd_master.sqlite3
+python -m bd_master research COMPANY_ID pages --db bd_master.sqlite3
+python -m bd_master research COMPANY_ID pages --purpose reserve_transparency --db bd_master.sqlite3
+```
+
+Use `--no-persist` on the batch command to run a fetch-only pass. See `docs/official-page-discovery.md`.
