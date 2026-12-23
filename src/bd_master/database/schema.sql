@@ -132,3 +132,20 @@ CREATE TABLE IF NOT EXISTS hft_activity_assessments (
 CREATE INDEX IF NOT EXISTS idx_hft_activity_assessments_company
     ON hft_activity_assessments(company_id, retrieved_at);
 
+
+-- First-party business crypto-payment language assessments remain non-qualifying.
+CREATE TABLE IF NOT EXISTS crypto_payment_assessments (
+    assessment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    source_url TEXT NOT NULL,
+    page_title TEXT NOT NULL DEFAULT '',
+    retrieved_at TEXT NOT NULL,
+    assessment_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, source_url, retrieved_at)
+);
+
+CREATE INDEX IF NOT EXISTS idx_crypto_payment_assessments_company
+    ON crypto_payment_assessments(company_id, retrieved_at);
