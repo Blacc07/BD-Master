@@ -319,6 +319,11 @@ def _run_automated_decision(args) -> None:
         "submission_eligible": decision["submission_eligible"],
         "opportunity_score": decision["opportunity_score"],
         "evidence_confidence": decision["evidence_confidence"],
+        "identity_status": reviewed_payload["identity_status"],
+        "hard_checks": reviewed_payload["hard_checks"],
+        "evidence_records_used": len(reviewed_payload["evidence"]),
+        "stale_evidence_excluded": reviewed_payload["stale_evidence"],
+        "stale_metrics_excluded": reviewed_payload["stale_metrics"],
         "reasons": decision["reasons"],
     }, indent=2, ensure_ascii=False))
 
