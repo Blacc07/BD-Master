@@ -810,7 +810,7 @@ class SQLiteRepository:
         if (not parsed or parsed.scheme != "https" or not parsed.hostname
                 or parsed.username or parsed.password or not valid_port):
             raise ValueError("External article source must be standard-port HTTPS")
-        publisher = parsed.hostname.lower().removeprefix("www.")
+        publisher = parsed.hostname.lower().removeprefix("www.").rstrip(".")
         if publisher != candidate.get("publisher_domain"):
             raise ValueError("Publisher domain does not match external source URL")
         claims = candidate.get("claims")
@@ -839,6 +839,24 @@ class SQLiteRepository:
             if (publisher == official_host or publisher.endswith("." + official_host)
                     or official_host.endswith("." + publisher)):
                 raise ValueError("External publisher must be on a different domain from the company")
+            for claim in claims:
+                matching_ids = claim.get("matching_first_party_claim_ids", [])
+                if not isinstance(matching_ids, list):
+                    raise ValueError("Matching first-party claim IDs must be an array")
+                for matching_id in matching_ids:
+                    if not isinstance(matching_id, int) or isinstance(matching_id, bool):
+                        raise ValueError("Matching first-party claim ID must be an integer")
+                    first_party = connection.execute(
+                        """SELECT claim_type,normalized_numeric_value,unit
+                           FROM crypto_payment_metric_claims
+                           WHERE claim_id=? AND company_id=?""",
+                        (matching_id, company_id),
+                    ).fetchone()
+                    if (first_party is None
+                            or first_party["claim_type"] != claim.get("claim_type")
+                            or first_party["normalized_numeric_value"] != claim.get("normalized_numeric_value")
+                            or first_party["unit"] != claim.get("unit")):
+                        raise ValueError("External corroboration references a missing or mismatched first-party claim")
             cursor = connection.execute(
                 """INSERT OR IGNORE INTO crypto_payment_external_corroboration(
                    company_id,source_url,publisher_domain,retrieved_at,candidate_json,
