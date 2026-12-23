@@ -60,9 +60,10 @@ An analyst can explicitly approve or reject one identity candidate:
       --review-identity 7 --decision APPROVE_COMPANY_IDENTITY \
       --actor analyst --notes "Confirmed legal entity and official domain"
 
-Approval creates a company shell and links the source discovery signal to that
-company with `PROMOTED_TO_COMPANY` state in one database transaction. The shell
-has no qualification evidence, no pipeline decision, and no submission. Rejection
+Approval creates a company shell, initializes its source pipeline opportunity as
+`REVIEW_REQUIRED`, and links the source discovery signal to that company with
+`PROMOTED_TO_COMPANY` state in one database transaction. The shell has no
+qualification evidence, no qualification decision, and no submission. Rejection
 creates no company and leaves the source signal unlinked. Each candidate receives
 one append-only review decision; already-linked/dismissed signals and duplicate
 domains are blocked. The company must still pass normal pipeline-specific
