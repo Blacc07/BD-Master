@@ -8,10 +8,235 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+from uuid import uuid4
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 from bd_master.research.first_party import inspect_first_party_page
+
+
+
+_ORGANIZATION_TYPES = {
+    "organization", "corporation", "financialservice", "localbusiness",
+    "professionalservice", "store", "bankorcreditunion",
+}
+
+
+def extract_organization_identity_candidates(page: dict, candidate_domain: str) -> list[dict]:
+    """Extract explicit same-domain Schema.org organization records as review-only candidates."""
+    if not isinstance(page, dict) or not isinstance(candidate_domain, str):
+        raise ValueError("A page observation and candidate domain are required")
+    expected = candidate_domain.lower().removeprefix("www.").rstrip(".")
+    found: dict[tuple[str, str], dict] = {}
+
+    def visit(value, depth=0):
+        if depth > 8:
+            return
+        if isinstance(value, list):
+            for item in value[:100]:
+                visit(item, depth + 1)
+            return
+        if not isinstance(value, dict):
+            return
+        raw_type = value.get("@type", [])
+        types = raw_type if isinstance(raw_type, list) else [raw_type]
+        normalized_types = {
+            str(item).rsplit("/", 1)[-1].casefold()
+            for item in types if isinstance(item, str)
+        }
+        if normalized_types & _ORGANIZATION_TYPES:
+            name = value.get("name")
+            website = value.get("url")
+            legal_name = value.get("legalName")
+            if isinstance(name, str) and name.strip() and isinstance(website, str):
+                parsed = urlparse(website.strip())
+                host = (parsed.hostname or "").lower().removeprefix("www.").rstrip(".")
+                if (parsed.scheme == "https" and host == expected
+                        and not parsed.username and not parsed.password
+                        and parsed.port in (None, 443)):
+                    key = (name.strip().casefold(), host)
+                    found.setdefault(key, {
+                        "company_name": name.strip()[:300],
+                        "legal_name": legal_name.strip()[:300]
+                            if isinstance(legal_name, str) and legal_name.strip() else None,
+                        "organization_types": sorted(normalized_types & _ORGANIZATION_TYPES),
+                        "official_website": f"https://{expected}",
+                        "source_url": page.get("source_url"),
+                        "retrieved_at": page.get("retrieved_at"),
+                        "source_type": "SCHEMA_ORG_ORGANIZATION_JSON_LD",
+                        "review_status": "UNREVIEWED",
+                        "qualification_usable": False,
+                        "qualification_effect": "NONE",
+                    })
+        # JSON-LD graphs and nested @graph/mainEntity records are common.
+        for key in ("@graph", "mainEntity", "mainEntityOfPage", "publisher", "about"):
+            if key in value:
+                visit(value[key], depth + 1)
+
+    for raw in page.get("structured_data", [])[:20]:
+        if not isinstance(raw, str) or len(raw) > 200_000:
+            continue
+        try:
+            parsed = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        visit(parsed)
+    return list(found.values())
+
+
+def _ensure_identity_tables(connection) -> None:
+    connection.executescript("""
+        CREATE TABLE IF NOT EXISTS new_company_identity_candidates (
+            identity_candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            candidate_id INTEGER NOT NULL REFERENCES new_company_candidates(candidate_id),
+            company_name TEXT NOT NULL,
+            legal_name TEXT,
+            organization_types_json TEXT NOT NULL,
+            official_website TEXT NOT NULL,
+            source_url TEXT NOT NULL,
+            retrieved_at TEXT NOT NULL,
+            source_type TEXT NOT NULL CHECK(source_type='SCHEMA_ORG_ORGANIZATION_JSON_LD'),
+            candidate_json TEXT NOT NULL,
+            review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
+            qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable=0),
+            created_at TEXT NOT NULL,
+            UNIQUE(candidate_id,company_name,official_website,source_url,retrieved_at)
+        );
+        CREATE TABLE IF NOT EXISTS new_company_identity_reviews (
+            review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            identity_candidate_id INTEGER NOT NULL UNIQUE
+                REFERENCES new_company_identity_candidates(identity_candidate_id),
+            decision TEXT NOT NULL CHECK(decision IN ('APPROVE_COMPANY_IDENTITY','REJECT')),
+            reviewed_by TEXT NOT NULL,
+            reviewed_at TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_company_id TEXT UNIQUE
+        );
+        CREATE INDEX IF NOT EXISTS idx_new_company_identity_candidate
+            ON new_company_identity_candidates(candidate_id,identity_candidate_id);
+    """)
+
+
+def list_identity_candidates(database_path: str, candidate_id: int | None = None) -> list[dict]:
+    connection = sqlite3.connect(database_path)
+    connection.row_factory = sqlite3.Row
+    try:
+        _ensure_identity_tables(connection)
+        query = """
+            SELECT i.identity_candidate_id,i.candidate_id,i.company_name,i.legal_name,
+                   i.organization_types_json,i.official_website,i.source_url,i.retrieved_at,
+                   i.review_status,i.qualification_usable,r.decision AS review_decision,
+                   r.reviewed_by,r.reviewed_at,r.notes,r.created_company_id
+            FROM new_company_identity_candidates i
+            LEFT JOIN new_company_identity_reviews r
+              ON r.identity_candidate_id=i.identity_candidate_id
+        """
+        params = ()
+        if candidate_id is not None:
+            query += " WHERE i.candidate_id=?"
+            params = (candidate_id,)
+        query += " ORDER BY i.identity_candidate_id"
+        return [
+            {**dict(row), "organization_types": json.loads(row["organization_types_json"])}
+            for row in connection.execute(query, params).fetchall()
+        ]
+    finally:
+        connection.close()
+
+
+def review_identity_candidate(
+    database_path: str, identity_candidate_id: int, decision: str,
+    actor: str, notes: str = "",
+) -> dict:
+    """Record one explicit analyst decision; approval creates a company shell only."""
+    if isinstance(identity_candidate_id, bool) or not isinstance(identity_candidate_id, int) or identity_candidate_id < 1:
+        raise ValueError("identity_candidate_id must be a positive integer")
+    if decision not in {"APPROVE_COMPANY_IDENTITY", "REJECT"}:
+        raise ValueError("Decision must be APPROVE_COMPANY_IDENTITY or REJECT")
+    if not isinstance(actor, str) or not actor.strip():
+        raise ValueError("An actor label is required")
+    if not isinstance(notes, str):
+        raise ValueError("Review notes must be text")
+    connection = sqlite3.connect(database_path)
+    connection.row_factory = sqlite3.Row
+    created_company_id = None
+    reviewed_at = datetime.now(timezone.utc).isoformat()
+    try:
+        _ensure_identity_tables(connection)
+        with connection:
+            row = connection.execute("""
+                SELECT i.*,c.candidate_domain
+                FROM new_company_identity_candidates i
+                JOIN new_company_candidates c ON c.candidate_id=i.candidate_id
+                WHERE i.identity_candidate_id=?
+            """, (identity_candidate_id,)).fetchone()
+            if row is None:
+                raise KeyError(f"Unknown company identity candidate: {identity_candidate_id}")
+            existing = connection.execute(
+                "SELECT review_id FROM new_company_identity_reviews WHERE identity_candidate_id=?",
+                (identity_candidate_id,),
+            ).fetchone()
+            if existing:
+                raise ValueError("Company identity candidate has already received an analyst decision")
+            if row["review_status"] != "UNREVIEWED" or row["qualification_usable"] != 0:
+                raise ValueError("Only unreviewed, non-qualifying identity candidates can be reviewed")
+            if decision == "APPROVE_COMPANY_IDENTITY":
+                website = urlparse(row["official_website"])
+                host = (website.hostname or "").lower().removeprefix("www.").rstrip(".")
+                if (website.scheme != "https" or host != row["candidate_domain"]
+                        or website.username or website.password or website.port not in (None, 443)):
+                    raise ValueError("Identity candidate website does not match the discovered domain")
+                duplicate = connection.execute(
+                    "SELECT company_id FROM companies WHERE lower(replace(website,'https://www.','https://'))=?",
+                    (row["official_website"].lower(),),
+                ).fetchone()
+                if duplicate:
+                    raise ValueError(f"Company website is already registered: {duplicate['company_id']}")
+                created_company_id = str(uuid4())
+                connection.execute("""
+                    INSERT INTO companies(company_id,name,website,country,created_at)
+                    VALUES(?,?,?,NULL,?)
+                """, (created_company_id, row["company_name"], row["official_website"], reviewed_at))
+                connection.execute("""
+                    INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                    VALUES(?,?,?,?,?)
+                """, (
+                    created_company_id, "company_identity_approved_from_jsonld", actor.strip(),
+                    json.dumps({
+                        "identity_candidate_id": identity_candidate_id,
+                        "candidate_id": row["candidate_id"],
+                        "source_url": row["source_url"],
+                        "source_type": row["source_type"],
+                        "review_decision": decision,
+                        "qualification_effect": "NONE",
+                    }, sort_keys=True), reviewed_at,
+                ))
+            cursor = connection.execute("""
+                INSERT INTO new_company_identity_reviews(
+                    identity_candidate_id,decision,reviewed_by,reviewed_at,notes,created_company_id
+                ) VALUES(?,?,?,?,?,?)
+            """, (identity_candidate_id, decision, actor.strip(), reviewed_at, notes.strip(), created_company_id))
+            connection.execute("""
+                INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                VALUES(?,?,?,?,?)
+            """, (
+                str(row["candidate_id"]), "new_company_identity_candidate_reviewed", actor.strip(),
+                json.dumps({
+                    "identity_candidate_id": identity_candidate_id,
+                    "review_id": cursor.lastrowid,
+                    "decision": decision,
+                    "created_company_id": created_company_id,
+                }, sort_keys=True), reviewed_at,
+            ))
+        return {
+            "identity_candidate_id": identity_candidate_id,
+            "decision": decision,
+            "created_company_id": created_company_id,
+            "company_created": created_company_id is not None,
+            "qualification_effect": "NONE",
+        }
+    finally:
+        connection.close()
 
 
 def research_candidate(database_path: str, candidate_id: int, *, persist: bool = False,
@@ -74,15 +299,18 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
         "review_status": "UNREVIEWED",
         "qualification_usable": False,
         "qualification_effect": "NONE",
+        "identity_candidates": extract_organization_identity_candidates(page, domain),
         "warnings": [
             "A reachable homepage does not prove that the article's domain mention identifies the company.",
-            "The page title and text are unreviewed observations, not verified company identity or qualification evidence.",
+            "JSON-LD organization records are first-party assertions, not independent verification.",
+            "Company identity candidates remain unreviewed and cannot qualify a lead.",
         ],
     }
     inserted = False
     if persist:
         now = datetime.now(timezone.utc).isoformat()
         with connection:
+            _ensure_identity_tables(connection)
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS new_company_domain_observations (
                     observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -118,6 +346,35 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
                         "qualification_usable": False,
                     }, sort_keys=True), now,
                 ))
+            for identity in observation["identity_candidates"]:
+                cursor = connection.execute("""
+                    INSERT OR IGNORE INTO new_company_identity_candidates(
+                        candidate_id,company_name,legal_name,organization_types_json,
+                        official_website,source_url,retrieved_at,source_type,candidate_json,
+                        review_status,qualification_usable,created_at
+                    ) VALUES(?,?,?,?,?,?,?,?,?,'UNREVIEWED',0,?)
+                """, (
+                    candidate_id, identity["company_name"], identity["legal_name"],
+                    json.dumps(identity["organization_types"], sort_keys=True),
+                    identity["official_website"], identity["source_url"],
+                    identity["retrieved_at"], identity["source_type"],
+                    json.dumps(identity, sort_keys=True), now,
+                ))
+                if cursor.rowcount:
+                    connection.execute("""
+                        INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                        VALUES(?,?,?,?,?)
+                    """, (
+                        candidate["signal_id"], "new_company_identity_candidate_saved", actor,
+                        json.dumps({
+                            "candidate_id": candidate_id,
+                            "identity_candidate_id": cursor.lastrowid,
+                            "company_name": identity["company_name"],
+                            "official_website": identity["official_website"],
+                            "source_url": identity["source_url"],
+                            "qualification_usable": False,
+                        }, sort_keys=True), now,
+                    ))
     connection.close()
     return {
         **observation,
