@@ -90,6 +90,26 @@ CREATE INDEX IF NOT EXISTS idx_qualification_decisions_submission
     ON qualification_decisions(submission_eligible, pipeline, evaluated_at);
 
 
+-- Explicit analyst-reviewed commercial metric observations. These are the
+-- only reusable metric inputs for scheduled qualification evaluation.
+CREATE TABLE IF NOT EXISTS reviewed_commercial_metrics (
+    metric_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    pipeline TEXT NOT NULL CHECK(pipeline IN ('market_making_hft','crypto_payments')),
+    metric_name TEXT NOT NULL,
+    value REAL NOT NULL CHECK(value >= 0 AND value <= 100),
+    source_url TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    method TEXT NOT NULL,
+    reviewed_by TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id,pipeline,metric_name,source_url,observed_at)
+);
+CREATE INDEX IF NOT EXISTS idx_reviewed_metrics_company_pipeline
+    ON reviewed_commercial_metrics(company_id,pipeline,metric_name,observed_at);
+
+
 -- Raw first-party research observations are retained separately from qualification evidence.
 -- UNREVIEWED observations must never be consumed directly by qualification scoring.
 CREATE TABLE IF NOT EXISTS research_page_observations (
