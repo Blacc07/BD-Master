@@ -19,6 +19,7 @@ from bd_master.research.crypto_payment_activity import assess_crypto_payment_fir
 from bd_master.research.corroboration import assess_discovery_signal
 from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.identity_activity import assess_identity_activity_candidate
+from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
 from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import scan_database as scan_new_company_domains
 from bd_master.new_company_research import research_candidate as research_new_company_domain
@@ -147,6 +148,22 @@ def _run_research(args) -> None:
                   "assessment": assessment, "persisted": True}
     elif args.research_command == "hft-assessments":
         result = {"assessments": repo.list_hft_activity_assessments(args.company_id)}
+    elif args.research_command == "hft-market-snapshot":
+        observation = collect_attributed_hft_snapshot(
+            repo, args.company_id, args.symbol,
+        )
+        observation_id = None
+        if args.persist:
+            observation_id = repo.save_hft_market_observation(
+                args.company_id, observation, actor=args.actor,
+            )
+        result = {
+            "observation_id": observation_id,
+            "observation": observation,
+            "persisted": bool(args.persist),
+        }
+    elif args.research_command == "hft-market-observations":
+        result = {"observations": repo.list_hft_market_observations(args.company_id)}
     elif args.research_command == "payments-fetch":
         page = inspect_first_party_page(company["website"], args.url, args.purpose)
         observation = {
@@ -443,6 +460,17 @@ def build_parser() -> argparse.ArgumentParser:
     hft_fetch.add_argument("--max-findings", type=int, default=20, help="Maximum keyword findings (1–100)")
     hft_fetch.add_argument("--actor", default="research_automation")
     research_commands.add_parser("hft-assessments", help="List stored unreviewed HFT activity assessments")
+    hft_market = research_commands.add_parser(
+        "hft-market-snapshot",
+        help="Fetch read-only Binance market context for a symbol explicitly attributed on a fresh official company page",
+    )
+    hft_market.add_argument("--symbol", required=True, help="Exact uppercase Binance symbol from reviewed official-domain evidence")
+    hft_market.add_argument("--persist", action="store_true", help="Save the raw snapshot as unreviewed, non-qualifying context")
+    hft_market.add_argument("--actor", default="market_data_research")
+    research_commands.add_parser(
+        "hft-market-observations",
+        help="List saved non-qualifying HFT market snapshots",
+    )
     payments_fetch = research_commands.add_parser("payments-fetch", help="Fetch one official company page, extract crypto-payment language, and persist a non-qualifying assessment")
     payments_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
     payments_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership"], required=True)
