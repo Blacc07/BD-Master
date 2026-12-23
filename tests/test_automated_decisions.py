@@ -97,9 +97,9 @@ def test_missing_mandatory_check_never_passes():
 def test_commercial_score_does_not_override_low_confidence():
     payload = valid_hft(evidence=[
         evidence(reliability=0.2, claim="company_identity_and_first_party_presence"),
-        evidence(reliability=0.2, claim="market_making_or_hft_activity"),
+        evidence("https://company.example/markets", 0.2, "market_making_or_hft_activity"),
         evidence("https://regulator.example/registry", 0.2, "institutional_or_professional_presence"),
-        evidence("https://regulator.example/registry", 0.2, "commercial_capacity"),
+        evidence("https://regulator.example/capacity", 0.2, "commercial_capacity"),
         evidence("https://company.example/buying", 0.2, "buying_signals"),
     ])
     result = evaluate_candidate(payload)
@@ -125,11 +125,11 @@ def test_payment_pipeline_uses_separate_metric_model():
             "commercial_capacity": "PASS",
         },
         "commercial_metrics": {
-            "operational_maturity": metric(70),
-            "payment_activity": metric(65),
-            "expansion_and_adoption": metric(70),
-            "crypto_payment_fit": metric(70),
-            "ability_to_pay": metric(65),
+            "operational_maturity": metric(70, "https://registry.example/company"),
+            "payment_activity": metric(65, "https://registry.example/company"),
+            "expansion_and_adoption": metric(70, "https://registry.example/company"),
+            "crypto_payment_fit": metric(70, "https://registry.example/company"),
+            "ability_to_pay": metric(65, "https://registry.example/company"),
         },
         "evidence": [
             evidence(claim="company_identity_and_first_party_presence"),
