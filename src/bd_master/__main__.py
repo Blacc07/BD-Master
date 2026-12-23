@@ -213,6 +213,8 @@ def _run_research(args) -> None:
             "qualification_usable": False,
         }
     elif args.research_command == "payment-corroborate":
+        if isinstance(args.max_articles, bool) or not 1 <= args.max_articles <= 20:
+            raise ValueError("max_articles must be between 1 and 20")
         first_party_claims = repo.list_crypto_payment_metric_claims(args.company_id)
         signals = repo.list_company_discovery_signals(args.company_id)
         candidates = []
