@@ -282,59 +282,65 @@ def run_cycle(
                                         f"specialized_research {company_id} {purpose}: {record['error']}"
                                     )
                                 continue
-                            specialized_pages_fetched += 1
-                            page = record.get("observation") or {}
-                            page_observation = {
-                                "purpose": purpose,
-                                "source_url": page.get("source_url"),
-                                "page_title": page.get("page_title", ""),
-                                "extracted_text": page.get("text", ""),
-                                "retrieved_at": page.get("retrieved_at"),
-                                "structured_data": page.get("structured_data", []),
-                                "status": "UNREVIEWED",
-                                "qualification_effect": "NONE",
-                            }
-                            if (purpose == "market_activity"
-                                    and Pipeline.MARKET_MAKING_HFT.value in target_pipelines):
-                                assessment = assess_hft_first_party_observation(
-                                    page_observation, official_website=company["website"],
-                                )
-                                if persist:
-                                    repository.save_hft_activity_assessment(
-                                        company_id, assessment, actor=actor,
+                            try:
+                                specialized_pages_fetched += 1
+                                page = record.get("observation") or {}
+                                page_observation = {
+                                    "purpose": purpose,
+                                    "source_url": page.get("source_url"),
+                                    "page_title": page.get("page_title", ""),
+                                    "extracted_text": page.get("text", ""),
+                                    "retrieved_at": page.get("retrieved_at"),
+                                    "structured_data": page.get("structured_data", []),
+                                    "status": "UNREVIEWED",
+                                    "qualification_effect": "NONE",
+                                }
+                                if (purpose == "market_activity"
+                                        and Pipeline.MARKET_MAKING_HFT.value in target_pipelines):
+                                    assessment = assess_hft_first_party_observation(
+                                        page_observation, official_website=company["website"],
                                     )
-                                hft_assessments += 1
-                            elif (purpose == "payment_infrastructure"
-                                    and Pipeline.CRYPTO_PAYMENTS.value in target_pipelines):
-                                assessment = assess_crypto_payment_first_party_observation(
-                                    page_observation, official_website=company["website"],
-                                )
-                                if persist:
-                                    repository.save_crypto_payment_assessment(
-                                        company_id, assessment, actor=actor,
+                                    if persist:
+                                        repository.save_hft_activity_assessment(
+                                            company_id, assessment, actor=actor,
+                                        )
+                                    hft_assessments += 1
+                                elif (purpose == "payment_infrastructure"
+                                        and Pipeline.CRYPTO_PAYMENTS.value in target_pipelines):
+                                    assessment = assess_crypto_payment_first_party_observation(
+                                        page_observation, official_website=company["website"],
                                     )
-                                payment_assessments += 1
-                                metric_claim_result = extract_crypto_payment_metric_claims(
-                                    page_observation, official_website=company["website"],
-                                )
-                                payment_metric_claims += metric_claim_result["claim_count"]
-                                if persist and metric_claim_result["claims"]:
-                                    saved_ids = repository.save_crypto_payment_metric_claims(
-                                        company_id, metric_claim_result, actor=actor,
+                                    if persist:
+                                        repository.save_crypto_payment_assessment(
+                                            company_id, assessment, actor=actor,
+                                        )
+                                    payment_assessments += 1
+                                    metric_claim_result = extract_crypto_payment_metric_claims(
+                                        page_observation, official_website=company["website"],
                                     )
-                                    payment_metric_claims_persisted += len(saved_ids)
-                            elif purpose == "decision_makers":
-                                people_result = extract_public_people_candidates(
-                                    official_website=company["website"],
-                                    company_name=company["name"],
-                                    page=page,
-                                )
-                                public_decision_maker_candidates += people_result["candidate_count"]
-                                if persist and people_result["candidates"]:
-                                    inserted = repository.save_public_contact_candidates(
-                                        company_id, people_result, actor=actor,
+                                    payment_metric_claims += metric_claim_result["claim_count"]
+                                    if persist and metric_claim_result["claims"]:
+                                        saved_ids = repository.save_crypto_payment_metric_claims(
+                                            company_id, metric_claim_result, actor=actor,
+                                        )
+                                        payment_metric_claims_persisted += len(saved_ids)
+                                elif purpose == "decision_makers":
+                                    people_result = extract_public_people_candidates(
+                                        official_website=company["website"],
+                                        company_name=company["name"],
+                                        page=page,
                                     )
-                                    public_decision_maker_candidates_persisted += inserted
+                                    public_decision_maker_candidates += people_result["candidate_count"]
+                                    if persist and people_result["candidates"]:
+                                        inserted = repository.save_public_contact_candidates(
+                                            company_id, people_result, actor=actor,
+                                        )
+                                        public_decision_maker_candidates_persisted += inserted
+    
+                            except Exception as exc:
+                                research_errors.append(
+                                    f"specialized_research {company_id} {purpose}: {type(exc).__name__}: {exc}"
+                                )
                 except Exception as exc:
                     research_errors.append(
                         f"specialized_research {company_id}: {type(exc).__name__}: {exc}"
