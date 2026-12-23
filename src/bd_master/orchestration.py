@@ -21,6 +21,8 @@ from bd_master.research.first_party import inspect_first_party_page
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.qualification.first_party_verification import verify_first_party_page
+from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
+from bd_master.qualification.decision import evaluate_candidate
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
 from bd_master.new_company_discovery import (
@@ -49,6 +51,7 @@ def run_cycle(
     actor: str = "pipeline_automation",
     max_research_companies: int = 10,
     max_corroboration_articles: int = 5,
+    evaluate_reviewed: bool = False,
 ) -> dict:
     """Run bounded discovery and candidate matching; persist only with explicit opt-in.
 
@@ -360,13 +363,64 @@ def run_cycle(
                 f"new_company_domain_discovery: {type(exc).__name__}: {exc}"
             )
 
-    # Report existing submissions; this runner does not invent decision inputs.
+    # Optional qualification consumes only the explicit reviewed evidence and
+    # reviewed metric tables. New RSS/page candidates are never promoted here.
+    qualification_results: list[dict] = []
+    qualification_errors: list[dict] = []
+    if evaluate_reviewed:
+        for company in repository.list_companies():
+            for selected_pipeline in [item.value for item in selected]:
+                try:
+                    metrics = repository.list_reviewed_commercial_metrics(
+                        company["company_id"], selected_pipeline,
+                    )
+                    evidence_rows = repository.list_pipeline_evidence(
+                        company["company_id"], selected_pipeline,
+                    )
+                    if not evidence_rows and not metrics:
+                        continue
+                    payload = build_reviewed_evidence_payload(
+                        repository, company["company_id"], selected_pipeline, metrics,
+                    )
+                    decision = evaluate_candidate(payload).to_dict()
+                    decision_id = (
+                        repository.save_automated_decision(
+                            company["company_id"], decision, actor=actor,
+                        ) if persist else None
+                    )
+                    qualification_results.append({
+                        "company_id": company["company_id"],
+                        "company_name": company["name"],
+                        "pipeline": selected_pipeline,
+                        "decision_id": decision_id,
+                        "status": decision["status"],
+                        "submission_eligible": decision["submission_eligible"],
+                        "opportunity_score": decision["opportunity_score"],
+                        "evidence_confidence": decision["evidence_confidence"],
+                        "reviewed_evidence_count": len(payload["evidence"]),
+                        "fresh_metric_names": sorted(payload["commercial_metrics"]),
+                        "missing_hard_checks": [
+                            name for name, status in payload["hard_checks"].items()
+                            if status != "PASS"
+                        ],
+                        "stale_evidence_excluded": payload["stale_evidence"],
+                        "stale_metrics_excluded": payload["stale_metrics"],
+                    })
+                except Exception as exc:
+                    qualification_errors.append({
+                        "company_id": company["company_id"],
+                        "pipeline": selected_pipeline,
+                        "error": f"{type(exc).__name__}: {exc}",
+                    })
+
     submissions = repository.list_submissions(pipeline)
     return {
         "run_mode": "PERSIST" if persist else "DRY_RUN",
         "actor": actor,
         "pipelines": [asdict(item) for item in results],
         "first_party_verifications": first_party_verifications,
+        "reviewed_qualification_results": qualification_results,
+        "reviewed_qualification_errors": qualification_errors,
         "totals": {
             "discovered": sum(item.discovered for item in results),
             "newly_persisted": sum(item.newly_persisted for item in results),
@@ -392,6 +446,8 @@ def run_cycle(
                 item.get("status") == "FETCH_FAILED" for item in new_company_research_results
             ),
             "current_internal_submissions": len(submissions),
+            "reviewed_companies_evaluated": len(qualification_results),
+            "reviewed_qualification_errors": len(qualification_errors),
         },
         "stages": {
             "rss_discovery": "COMPLETED_WITH_SOURCE_ERRORS" if discovery_errors else "COMPLETED",
@@ -413,8 +469,16 @@ def run_cycle(
                 "COMPLETED_UNREVIEWED_OBSERVATIONS" if new_company_research_results else
                 "CANDIDATES_ONLY_OR_DRY_RUN"
             ),
-            "qualification": "NOT_RUN_REQUIRES_VERIFIED_SOURCE_BACKED_DECISION_INPUTS",
-            "internal_submission": "EXISTING_SUBMISSIONS_REPORTED_ONLY",
+            "qualification": (
+                "COMPLETED_WITH_ERRORS" if qualification_errors else
+                "COMPLETED_REVIEWED_EVIDENCE_ONLY" if evaluate_reviewed else
+                "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
+            ),
+            "internal_submission": (
+                "DECISIONS_PERSISTED_FROM_REVIEWED_EVIDENCE" if evaluate_reviewed and persist else
+                "DECISION_PREVIEW_ONLY" if evaluate_reviewed else
+                "EXISTING_SUBMISSIONS_REPORTED_ONLY"
+            ),
         },
         "safety": {
             "new_company_records_created": 0,
@@ -423,5 +487,5 @@ def run_cycle(
             "automated_outreach": False,
             "trading_or_payments": False,
         },
-        "errors": discovery_errors + matching_errors + research_errors + external_corroboration_errors + new_company_errors,
+        "errors": discovery_errors + matching_errors + research_errors + external_corroboration_errors + new_company_errors + qualification_errors,
     }
