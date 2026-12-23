@@ -41,7 +41,7 @@ pytest
 
 ## Run discovery
 
-The dual-pipeline discovery and reviewed-evidence evaluation workflow is currently **manual-only**. It stores SQLite state and readiness reports as private GitHub Actions artifacts (30-day retention), outside Git history, and fails closed if prior state is missing after an earlier run. Actions artifacts are transitional, bounded-retention storage, not a durable production database. Do not enable a schedule until a durable encrypted database, backups, restore testing, and least-privilege access are configured and verified. The feed-health and live-smoke workflows are also manual-only pending acceptance.
+The dual-pipeline discovery and reviewed-evidence evaluation workflow is currently **manual-only**. It is configured to encrypt SQLite state with GPG/AES-256 and persist only the ciphertext on a separate private `bd-master-state` branch; the readiness report remains a short-lived private Actions artifact. Before the workflow can run, set the repository Actions secret `BD_MASTER_STATE_KEY` to a strong random passphrase (generate one with `openssl rand -base64 32`). The workflow fails closed if the secret is absent or decryption fails. This provides persistent encrypted state without committing plaintext prospect data, but independent backups and a tested restore procedure are still required. Do not enable a schedule until those controls and the live acceptance gates are verified. The feed-health and live-smoke workflows are also manual-only pending acceptance.
 
 To run locally, run both pipelines and persist newly discovered signals to SQLite:
 
@@ -64,7 +64,7 @@ python -m bd_master discover --dry-run
 
 Signals are stored with source/feed URL, article URL, publisher, publication date, matched terms, and observed timestamp. Repeated runs are idempotent. The default review state is `NEW`.
 
-The configured feeds are split by pipeline: Google News plus Finextra Trade Execution for HFT/electronic trading, and Google News plus Finextra Payments/Crypto for payment infrastructure. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that can be run manually and is scheduled weekly.
+The configured feeds are split by pipeline: Google News plus Finextra Trade Execution for HFT/electronic trading, and Google News plus Finextra Payments/Crypto for payment infrastructure. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that is currently manual-only.
 
 ## Optional manual review and legacy promotion path
 
