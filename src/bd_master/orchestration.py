@@ -15,6 +15,9 @@ from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.models import Pipeline
 from bd_master.research.identity_activity import assess_identity_activity_candidate
 from bd_master.research.identity_matching import match_signal_to_companies
+from bd_master.research.first_party import inspect_first_party_page
+from bd_master.research.hft_activity import assess_hft_first_party_observation
+from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +37,7 @@ def run_cycle(
     pipeline: str | None = None,
     persist: bool = False,
     actor: str = "pipeline_automation",
+    max_research_companies: int = 10,
 ) -> dict:
     """Run bounded discovery and candidate matching; persist only with explicit opt-in.
 
@@ -43,6 +47,8 @@ def run_cycle(
     """
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("An actor label is required")
+    if isinstance(max_research_companies, bool) or not isinstance(max_research_companies, int) or not 1 <= max_research_companies <= 50:
+        raise ValueError("max_research_companies must be an integer from 1 to 50")
     selected = [Pipeline(pipeline)] if pipeline else list(Pipeline)
     feeds = load_feeds(config_path)
     adapter = RSSDiscoveryAdapter(feeds)
@@ -102,6 +108,58 @@ def run_cycle(
             if assessment.get("status") == "IDENTITY_AND_ACTIVITY_CANDIDATE":
                 activity_candidate_count += 1
 
+    # Fetch one bounded homepage per matched, registered company. The resulting
+    # language assessments remain candidate-only and never become qualification evidence.
+    company_by_id = {item["company_id"]: item for item in companies}
+    research_targets: dict[str, set[str]] = {}
+    for match in identity_matches:
+        if match.get("status") == "IDENTITY_MATCH_CANDIDATE":
+            research_targets.setdefault(match["company_id"], set()).add(match["pipeline"])
+    research_errors: list[str] = []
+    researched_companies = 0
+    hft_assessments = 0
+    payment_assessments = 0
+    for company_id, target_pipelines in list(research_targets.items())[:max_research_companies]:
+        company = company_by_id.get(company_id)
+        if not company:
+            continue
+        try:
+            page = inspect_first_party_page(
+                company["website"], company["website"], purpose="company",
+            )
+            observation = {
+                "purpose": "company",
+                "source_url": page["source_url"],
+                "page_title": page["page_title"],
+                "extracted_text": page["text"],
+                "retrieved_at": page["retrieved_at"],
+                "status": "UNREVIEWED",
+                "qualification_effect": "NONE",
+            }
+            researched_companies += 1
+            if Pipeline.MARKET_MAKING_HFT.value in target_pipelines:
+                assessment = assess_hft_first_party_observation(
+                    observation, official_website=company["website"],
+                )
+                if persist:
+                    repository.save_hft_activity_assessment(
+                        company_id, assessment, actor=actor,
+                    )
+                hft_assessments += 1
+            if Pipeline.CRYPTO_PAYMENTS.value in target_pipelines:
+                assessment = assess_crypto_payment_first_party_observation(
+                    observation, official_website=company["website"],
+                )
+                if persist:
+                    repository.save_crypto_payment_assessment(
+                        company_id, assessment, actor=actor,
+                    )
+                payment_assessments += 1
+        except Exception as exc:
+            research_errors.append(
+                f"first_party_research {company_id}: {type(exc).__name__}: {exc}"
+            )
+
     # Report existing submissions; this runner does not invent decision inputs.
     submissions = repository.list_submissions(pipeline)
     return {
@@ -113,13 +171,20 @@ def run_cycle(
             "newly_persisted": sum(item.newly_persisted for item in results),
             "identity_match_candidates": identity_candidate_count,
             "identity_and_activity_candidates": activity_candidate_count,
+            "companies_researched": researched_companies,
+            "hft_assessments": hft_assessments,
+            "crypto_payment_assessments": payment_assessments,
             "current_internal_submissions": len(submissions),
         },
         "stages": {
             "rss_discovery": "COMPLETED_WITH_SOURCE_ERRORS" if discovery_errors else "COMPLETED",
             "registered_company_identity_matching": "COMPLETED",
             "activity_language_convergence": "COMPLETED",
-            "first_party_research": "NOT_RUN_NO_AUTOMATIC_NEW_COMPANY_ONBOARDING",
+            "first_party_research": (
+                "COMPLETED_WITH_ERRORS" if research_errors else
+                "COMPLETED_FOR_MATCHED_REGISTERED_COMPANIES" if researched_companies else
+                "SKIPPED_NO_UNAMBIGUOUS_REGISTERED_COMPANY_MATCHES"
+            ),
             "qualification": "NOT_RUN_REQUIRES_VERIFIED_SOURCE_BACKED_DECISION_INPUTS",
             "internal_submission": "EXISTING_SUBMISSIONS_REPORTED_ONLY",
         },
@@ -130,5 +195,5 @@ def run_cycle(
             "automated_outreach": False,
             "trading_or_payments": False,
         },
-        "errors": discovery_errors,
+        "errors": discovery_errors + research_errors,
     }
