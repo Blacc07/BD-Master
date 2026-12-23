@@ -104,3 +104,54 @@ def test_public_people_candidate_persistence_rejects_qualification_effect(tmp_pa
 
     with pytest.raises(ValueError, match="unreviewed and non-qualifying"):
         repo.save_public_contact_candidates(company.company_id, result)
+
+
+
+def test_explicit_candidate_approval_promotes_to_contact_with_audit(tmp_path):
+    repo = SQLiteRepository(tmp_path / "people-approve.sqlite3")
+    company = Company("Example HFT", "https://example.com")
+    repo.save_company(company)
+    repo.save_public_contact_candidates(company.company_id, _people_result(), actor="research")
+
+    result = repo.review_public_contact_candidate(
+        company.company_id, 1, "APPROVE_AS_CONTACT", "analyst", "Confirmed official leadership page",
+    )
+
+    assert result["contact_inserted"] is True
+    assert result["qualification_effect"] == "NONE"
+    contacts = repo.list_contacts(company.company_id)
+    assert len(contacts) == 1
+    assert contacts[0]["full_name"] == "Alex Example"
+    assert contacts[0]["email"] == "alex@example.com"
+    actions = [event["action"] for event in repo.list_audit_events(company.company_id)]
+    assert "public_contact_added" in actions
+    assert "public_contact_candidate_reviewed" in actions
+
+
+def test_explicit_candidate_rejection_does_not_create_contact(tmp_path):
+    repo = SQLiteRepository(tmp_path / "people-reject.sqlite3")
+    company = Company("Example HFT", "https://example.com")
+    repo.save_company(company)
+    repo.save_public_contact_candidates(company.company_id, _people_result(), actor="research")
+
+    result = repo.review_public_contact_candidate(
+        company.company_id, 1, "REJECT", "analyst", "Role could not be confirmed",
+    )
+
+    assert result["contact_inserted"] is False
+    assert repo.list_contacts(company.company_id) == []
+
+
+def test_candidate_cannot_be_reviewed_twice(tmp_path):
+    repo = SQLiteRepository(tmp_path / "people-double-review.sqlite3")
+    company = Company("Example HFT", "https://example.com")
+    repo.save_company(company)
+    repo.save_public_contact_candidates(company.company_id, _people_result(), actor="research")
+    repo.review_public_contact_candidate(
+        company.company_id, 1, "REJECT", "analyst",
+    )
+
+    with pytest.raises(Exception):
+        repo.review_public_contact_candidate(
+            company.company_id, 1, "APPROVE_AS_CONTACT", "analyst",
+        )
