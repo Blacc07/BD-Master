@@ -247,3 +247,18 @@ def test_timezone_naive_evidence_is_excluded_as_unverifiable(tmp_path):
     )
     assert payload["identity_status"] == "UNKNOWN"
     assert payload["stale_evidence"][0]["reason"] == "MISSING_OR_INVALID_TIMEZONE_AWARE_TIMESTAMP"
+
+
+
+def test_nonstandard_port_identity_evidence_is_not_accepted(tmp_path):
+    repo = SQLiteRepository(tmp_path / "nonstandard-port.sqlite3")
+    company = Company("Example", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    _add(repo, company.company_id, "market_making_hft",
+         "company_identity_and_first_party_presence",
+         "https://example.com:8443/identity")
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", {},
+    )
+    assert payload["identity_status"] == "UNKNOWN"
+    assert payload["evidence"] == []
