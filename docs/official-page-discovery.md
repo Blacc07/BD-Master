@@ -74,3 +74,30 @@ python -m bd_master research COMPANY_ID pages --purpose reserve_transparency --d
 ```
 
 Stored pages are constrained to `review_status=UNREVIEWED` and `qualification_effect=NONE`. They live in a separate table from the `evidence` table and are never automatically converted into qualification evidence. The repository validates HTTPS provenance, timestamps, purpose, and content bounds before storage. Human-reviewed evidence capture remains a separate explicit operation.
+
+
+## Assess stored issuer and redemption observations
+
+After storing an issuer asset-registry page and (optionally) an issuer redemption-terms page, an assessment candidate can be built using exact stored observation IDs. Example input:
+
+```json
+{
+  "company_id": "COMPANY_ID",
+  "asset_name": "Exact issuer-published asset name",
+  "chain_id": "1",
+  "token_contract": "0x0000000000000000000000000000000000000000",
+  "issuer_page_id": 12,
+  "redemption_page_id": 14,
+  "assessed_at": "2026-12-23T10:00:00+00:00"
+}
+```
+
+Run:
+
+```bash
+python -m bd_master.research.stablecoin_assessment candidate.json --db bd_master.sqlite3
+```
+
+The command retrieves each page by both company ID and observation ID, verifies the expected page category, and requires exact asset name, numeric EVM chain ID, and token contract references to co-occur in the source excerpt. The issuer identity and official website are taken from the stored company record, not from the input JSON.
+
+This same-site workflow intentionally does **not** accept reserve-page IDs: an issuer-hosted page cannot be represented as an independent reserve assurance source. Independent report research needs a separate source workflow and domain-separation checks. Without independent reserve evidence, the result should remain incomplete. The assessment is printed only; it is not persisted, is never qualification-usable, and cannot alter scores or submissions.
