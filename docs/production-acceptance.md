@@ -31,7 +31,8 @@ After the workflow is integrated into the default branch, manually run
 4. Uploads a short-lived report artifact.
 
 The live smoke test does not persist prospects, create decisions, send
-outreach, trade, or move funds. A successful feed smoke test proves source
+outreach, trade, or move funds. The scheduled discovery workflow additionally
+requires the `BD_MASTER_STATE_KEY` repository secret before it can run. A successful feed smoke test proves source
 availability, not that real prospects qualify.
 
 ## Release rule
