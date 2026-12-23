@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from pathlib import Path
+import sqlite3
 from typing import Any
 
 from bd_master.discovery.config import load_feeds
@@ -18,6 +19,8 @@ from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.first_party import inspect_first_party_page
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
+from bd_master.new_company_discovery import scan_database as scan_new_company_domains
+from bd_master.new_company_research import research_candidate as research_new_company_domain
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +208,46 @@ def run_cycle(
                 f"first_party_research {company_id}: {type(exc).__name__}: {exc}"
             )
 
+    # Discover explicit unregistered-domain mentions from stored RSS articles.
+    # In persist mode, fetch a small number of their homepages as unreviewed observations.
+    # This stage never creates company records or promotes identity.
+    new_company_scan: dict = {"candidate_count": 0, "newly_persisted": 0, "candidates": []}
+    new_company_research_results: list[dict] = []
+    new_company_errors: list[str] = []
+    database_path = getattr(repository, "database_path", None)
+    if database_path:
+        try:
+            new_company_scan = scan_new_company_domains(
+                database_path,
+                pipeline=pipeline,
+                persist=persist,
+                actor=actor,
+            )
+            if persist:
+                with sqlite3.connect(str(database_path)) as connection:
+                    connection.row_factory = sqlite3.Row
+                    for candidate in new_company_scan.get("candidates", [])[:max_research_companies]:
+                        row = connection.execute(
+                            """SELECT candidate_id FROM new_company_candidates
+                               WHERE signal_id=? AND candidate_domain=?""",
+                            (candidate["signal_id"], candidate["candidate_domain"]),
+                        ).fetchone()
+                        if row is None:
+                            continue
+                        result = research_new_company_domain(
+                            str(database_path), int(row["candidate_id"]),
+                            persist=True, actor=actor,
+                        )
+                        new_company_research_results.append(result)
+                        if result.get("status") == "FETCH_FAILED":
+                            new_company_errors.append(
+                                f"new_company_homepage {candidate['candidate_domain']}: {result.get('error')}"
+                            )
+        except Exception as exc:
+            new_company_errors.append(
+                f"new_company_domain_discovery: {type(exc).__name__}: {exc}"
+            )
+
     # Report existing submissions; this runner does not invent decision inputs.
     submissions = repository.list_submissions(pipeline)
     return {
@@ -219,6 +262,14 @@ def run_cycle(
             "companies_researched": researched_companies,
             "hft_assessments": hft_assessments,
             "crypto_payment_assessments": payment_assessments,
+            "new_company_domain_candidates": new_company_scan.get("candidate_count", 0),
+            "new_company_domain_candidates_persisted": new_company_scan.get("newly_persisted", 0),
+            "new_company_homepages_researched": sum(
+                item.get("status") == "FETCHED_UNREVIEWED" for item in new_company_research_results
+            ),
+            "new_company_homepage_fetch_failures": sum(
+                item.get("status") == "FETCH_FAILED" for item in new_company_research_results
+            ),
             "current_internal_submissions": len(submissions),
         },
         "stages": {
@@ -232,6 +283,15 @@ def run_cycle(
                 "COMPLETED_FOR_MATCHED_REGISTERED_COMPANIES" if researched_companies else
                 "SKIPPED_NO_UNAMBIGUOUS_REGISTERED_COMPANY_MATCHES"
             ),
+            "new_company_domain_discovery": (
+                "COMPLETED_WITH_ERRORS" if new_company_errors else
+                "COMPLETED" if database_path else "SKIPPED_REPOSITORY_HAS_NO_DATABASE_PATH"
+            ),
+            "new_company_homepage_research": (
+                "COMPLETED_WITH_ERRORS" if new_company_errors else
+                "COMPLETED_UNREVIEWED_OBSERVATIONS" if new_company_research_results else
+                "CANDIDATES_ONLY_OR_DRY_RUN"
+            ),
             "qualification": "NOT_RUN_REQUIRES_VERIFIED_SOURCE_BACKED_DECISION_INPUTS",
             "internal_submission": "EXISTING_SUBMISSIONS_REPORTED_ONLY",
         },
@@ -242,5 +302,5 @@ def run_cycle(
             "automated_outreach": False,
             "trading_or_payments": False,
         },
-        "errors": discovery_errors + matching_errors + research_errors,
+        "errors": discovery_errors + matching_errors + research_errors + new_company_errors,
     }
