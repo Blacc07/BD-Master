@@ -134,3 +134,56 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     assert repo.list_submissions() == []
     events = repo.list_audit_events(company.company_id)
     assert [event["action"] for event in events].count("automated_qualification_decision") == 2
+
+
+
+def test_first_party_research_queue_returns_only_review_required_unresearched_pipelines(tmp_path):
+    repo = SQLiteRepository(tmp_path / "research-queue.sqlite3")
+    company = Company("New HFT Firm", "https://newhft.example")
+    repo.save_company(company, actor="test")
+    with sqlite3.connect(repo.database_path) as connection:
+        connection.execute(
+            "UPDATE opportunities SET status='REVIEW_REQUIRED' WHERE company_id=?",
+            (company.company_id,),
+        )
+        rows = repo.list_companies_requiring_first_party_research(
+            [Pipeline.MARKET_MAKING_HFT.value]
+        )
+        assert len(rows) == 1
+        assert rows[0]["company_id"] == company.company_id
+        assert rows[0]["pipeline"] == Pipeline.MARKET_MAKING_HFT.value
+
+        connection.execute("""
+            INSERT INTO hft_activity_assessments(
+                company_id,source_url,page_title,retrieved_at,assessment_json,
+                review_status,qualification_usable,created_at
+            ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)
+        """, (
+            company.company_id, "https://newhft.example/", "New HFT Firm",
+            "2026-12-23T10:00:00+00:00", "{}", "2026-12-23T10:00:00+00:00",
+        ))
+
+    assert repo.list_companies_requiring_first_party_research(
+        [Pipeline.MARKET_MAKING_HFT.value]
+    ) == []
+
+
+def test_first_party_research_queue_keeps_pipeline_opportunities_independent(tmp_path):
+    repo = SQLiteRepository(tmp_path / "research-queue-pipelines.sqlite3")
+    company = Company("Dual Pipeline Firm", "https://dual.example")
+    repo.save_company(company, actor="test")
+    with sqlite3.connect(repo.database_path) as connection:
+        connection.execute(
+            "INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json) VALUES(?,?,?,?,?)",
+            (company.company_id, Pipeline.CRYPTO_PAYMENTS.value, "REVIEW_REQUIRED", 0, "[]"),
+        )
+        connection.execute(
+            "UPDATE opportunities SET status='REVIEW_REQUIRED' WHERE company_id=? AND pipeline=?",
+            (company.company_id, Pipeline.MARKET_MAKING_HFT.value),
+        )
+
+    rows = repo.list_companies_requiring_first_party_research()
+    assert {(row["company_id"], row["pipeline"]) for row in rows} == {
+        (company.company_id, Pipeline.MARKET_MAKING_HFT.value),
+        (company.company_id, Pipeline.CRYPTO_PAYMENTS.value),
+    }
