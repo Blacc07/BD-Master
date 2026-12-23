@@ -865,6 +865,104 @@ class SQLiteRepository:
             result.append(item)
         return result
 
+    def list_unlinked_discovery_signals(self) -> list[dict]:
+        """Return RSS signals that have not been manually promoted or linked."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT signal_id,pipeline,source_name,feed_url,article_url,title,summary,
+                          publisher,published_at,matched_terms_json,observed_at
+                   FROM discovery_signals WHERE company_id IS NULL
+                   ORDER BY observed_at DESC,signal_id"""
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["matched_terms"] = json.loads(item.pop("matched_terms_json"))
+            result.append(item)
+        return result
+
+    def list_identity_match_companies(self) -> list[dict]:
+        """Return registered company identity fields for exact candidate matching."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT company_id,name,website FROM companies ORDER BY company_id"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def save_identity_match_candidate(self, match: dict, actor: str = "identity_matching_automation") -> int:
+        """Persist an unreviewed identity match without linking or promoting the signal."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if not isinstance(match, dict) or match.get("status") not in {
+            "IDENTITY_MATCH_CANDIDATE", "AMBIGUOUS_IDENTITY_CANDIDATE"
+        }:
+            raise ValueError("A supported identity match candidate is required")
+        if match.get("review_status") != "UNREVIEWED" or match.get("qualification_usable") is not False:
+            raise ValueError("Identity match candidates must remain unreviewed and non-qualifying")
+        if match.get("match_method") not in {
+            "EXACT_OFFICIAL_DOMAIN_MENTION", "EXACT_COMPANY_NAME_MENTION"
+        }:
+            raise ValueError("Only exact identity match methods are accepted")
+        source_url = match.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        if not parsed or parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("Identity match source must be a credential-free HTTPS URL")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (match.get("company_id"),)
+            ).fetchone()
+            signal = connection.execute(
+                "SELECT company_id,pipeline,article_url FROM discovery_signals WHERE signal_id=?",
+                (match.get("signal_id"),),
+            ).fetchone()
+            if company is None or signal is None:
+                raise ValueError("Identity match must reference an existing company and discovery signal")
+            if signal["company_id"] is not None:
+                raise ValueError("Only unlinked discovery signals may receive identity match candidates")
+            if signal["pipeline"] != match.get("pipeline") or signal["article_url"] != source_url:
+                raise ValueError("Identity match pipeline or source URL does not match the stored signal")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO signal_identity_match_candidates(
+                   company_id,signal_id,pipeline,source_url,match_method,status,match_json,
+                   review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (match["company_id"], match["signal_id"], match["pipeline"], source_url,
+                 match["match_method"], match["status"], json.dumps(match, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                candidate_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (match["company_id"], "article_identity_match_candidate_saved", actor,
+                     json.dumps({"candidate_id": candidate_id, "signal_id": match["signal_id"],
+                                 "source_url": source_url, "match_method": match["match_method"],
+                                 "status": match["status"], "qualification_usable": False}), now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT candidate_id FROM signal_identity_match_candidates
+                       WHERE company_id=? AND signal_id=?""",
+                    (match["company_id"], match["signal_id"]),
+                ).fetchone()
+                candidate_id = int(row["candidate_id"])
+            return candidate_id
+
+    def list_identity_match_candidates(self) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT candidate_id,company_id,signal_id,pipeline,source_url,match_method,
+                          status,review_status,qualification_usable,match_json
+                   FROM signal_identity_match_candidates ORDER BY candidate_id DESC"""
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["match"] = json.loads(item.pop("match_json"))
+            result.append(item)
+        return result
+
     def list_audit_events(self, entity_id: str | None = None) -> list[dict]:
         query = "SELECT entity_id,action,actor,details_json,occurred_at FROM audit_events"
         params: tuple = ()
