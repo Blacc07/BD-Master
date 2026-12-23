@@ -29,3 +29,10 @@ def test_rejects_private_host_before_fetch():
     ]):
         with pytest.raises(ValueError, match="non-public"):
             inspect_first_party_page("https://example.com", "https://example.com/team", "team")
+
+
+def test_rejects_nonstandard_port_for_page_and_redirect():
+    with pytest.raises(ValueError, match="standard HTTPS port"):
+        inspect_first_party_page(
+            "https://example.com", "https://example.com:8443/team", "team"
+        )
