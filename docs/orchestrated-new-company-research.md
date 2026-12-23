@@ -31,3 +31,37 @@ can enter the qualification pipeline.
 The cycle report includes candidate counts, persistence counts, homepage
 fetch success/failure counts, and stage errors. Qualification remains explicitly
 NOT_RUN until verified source-backed decision inputs are available.
+
+
+## Structured company identity candidates
+
+The bounded homepage fetcher also retains a small number of `application/ld+json`
+blocks (up to 20 blocks, each bounded to 200 KB) and extracts explicit
+Schema.org organization records. It accepts only organization-like types with
+an explicit name and HTTPS `url` on the discovered domain. Person records,
+external URLs, missing URLs, and malformed JSON are ignored.
+
+These are first-party assertions, not independent proof. Persisted records live
+in `new_company_identity_candidates` with immutable `UNREVIEWED` and
+`qualification_usable=0` safeguards. The cycle reports candidate and persistence
+counts but does not create company records automatically.
+
+List candidates:
+
+    python -m bd_master.new_company_research --db bd_master.sqlite3 --list-identities
+
+Review candidates for one discovered domain:
+
+    python -m bd_master.new_company_research --db bd_master.sqlite3 --list-identities --candidate-filter 12
+
+An analyst can explicitly approve or reject one identity candidate:
+
+    python -m bd_master.new_company_research --db bd_master.sqlite3 \
+      --review-identity 7 --decision APPROVE_COMPANY_IDENTITY \
+      --actor analyst --notes "Confirmed legal entity and official domain"
+
+Approval creates only a company shell in the existing companies table, with no
+qualification evidence, no pipeline decision, and no submission. Rejection
+creates no company. Each candidate receives one append-only review decision;
+duplicate domains are blocked. The company must still pass the normal
+pipeline-specific research, evidence, commercial metric and qualification gates.
