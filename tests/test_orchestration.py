@@ -730,3 +730,61 @@ def test_specialized_page_error_does_not_block_later_decision_maker_page(monkeyp
     assert result["totals"]["specialized_first_party_pages_fetched"] == 2
     assert result["totals"]["public_decision_maker_candidates_persisted"] == 1
     assert any("invalid market page" in item for item in result["errors"])
+
+
+def test_discovery_persistence_failure_isolated_between_pipelines(monkeypatch, tmp_path):
+    class BothPipelineAdapter:
+        def __init__(self, feeds):
+            pass
+
+        def discover(self, pipeline):
+            return [{
+                "signal_id": f"signal-{pipeline.value}",
+                "pipeline": pipeline.value,
+                "article_url": f"https://news.example.org/{pipeline.value}",
+                "title": f"Signal for {pipeline.value}",
+                "summary": "A source-attributed discovery signal.",
+                "published_at": None,
+                "observed_at": "2026-12-23T10:00:00+00:00",
+            }]
+
+    class PartiallyFailingRepository(FakeRepository):
+        def __init__(self):
+            super().__init__()
+            self.persistence_attempts = []
+
+        def list_unlinked_discovery_signals(self):
+            return []
+
+        def list_identity_match_companies(self):
+            return []
+
+        def save_signals(self, signals, actor):
+            pipeline_name = signals[0]["pipeline"]
+            self.persistence_attempts.append(pipeline_name)
+            if pipeline_name == Pipeline.MARKET_MAKING_HFT.value:
+                raise OSError("temporary database write failure")
+            self.saved_signals.extend(signals)
+            return len(signals)
+
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", BothPipelineAdapter)
+    repo = PartiallyFailingRepository()
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", persist=True,
+    )
+
+    assert repo.persistence_attempts == [
+        Pipeline.MARKET_MAKING_HFT.value,
+        Pipeline.CRYPTO_PAYMENTS.value,
+    ]
+    assert result["totals"]["discovered"] == 2
+    assert result["totals"]["newly_persisted"] == 1
+    assert len(repo.saved_signals) == 1
+    assert result["pipelines"][0]["errors"] == (
+        "persistence: OSError: temporary database write failure",
+    )
+    assert result["pipelines"][1]["errors"] == ()
+    assert result["stages"]["rss_discovery"] == "COMPLETED_WITH_SOURCE_ERRORS"
+    assert any("temporary database write failure" in error for error in result["errors"])
