@@ -344,3 +344,15 @@ def test_nonstandard_port_evidence_is_rejected_by_decision_engine():
         assert "standard-port HTTPS" in str(exc)
     else:
         raise AssertionError("Nonstandard HTTPS port was accepted")
+
+
+
+def test_metric_cannot_use_evidence_for_an_unrelated_claim():
+    payload = valid_hft()
+    payload["commercial_metrics"]["ability_to_pay"]["source_url"] = "https://company.example/about"
+    try:
+        evaluate_candidate(payload)
+    except ValueError as exc:
+        assert "reviewed evidence for claim(s): commercial_capacity" in str(exc)
+    else:
+        raise AssertionError("Ability-to-pay metric used identity-only evidence")
