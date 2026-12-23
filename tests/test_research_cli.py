@@ -19,6 +19,13 @@ class FakeRepository:
         assert company_id == "company-123"
         return [{"full_name": "Alex Example", "review_status": "UNREVIEWED"}]
 
+    def review_public_contact_candidate(self, company_id, candidate_id, decision, actor, notes):
+        return {
+            "candidate_id": candidate_id, "decision": decision,
+            "contact_inserted": decision == "APPROVE_AS_CONTACT",
+            "qualification_effect": "NONE",
+        }
+
     def get_company(self, company_id):
         assert company_id == "company-123"
         return {"company_id": company_id, "name": "Example Issuer", "website": "https://issuer.example"}
@@ -136,3 +143,28 @@ def test_parser_exposes_people_fetch_and_candidate_listing():
     assert args.persist is True
     args = parser.parse_args(["research", "company-123", "people-candidates"])
     assert args.research_command == "people-candidates"
+
+
+
+def test_contact_cli_explicitly_reviews_public_people_candidate(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
+    args = argparse.Namespace(
+        db="test.sqlite3", contact_command="review-candidate", company_id="company-123",
+        candidate_id=42, decision="APPROVE_AS_CONTACT", actor="analyst",
+        notes="Confirmed from official leadership page",
+    )
+    cli._run_contacts(args)
+    result = json.loads(capsys.readouterr().out)
+    assert result["candidate_id"] == 42
+    assert result["contact_inserted"] is True
+    assert result["qualification_effect"] == "NONE"
+
+
+def test_parser_exposes_explicit_candidate_review_command():
+    args = cli.build_parser().parse_args([
+        "contact", "review-candidate", "company-123", "42",
+        "--decision", "REJECT", "--actor", "analyst",
+    ])
+    assert args.contact_command == "review-candidate"
+    assert args.candidate_id == 42
+    assert args.decision == "REJECT"
