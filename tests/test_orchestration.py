@@ -834,4 +834,5 @@ def test_real_sqlite_cycle_evaluates_pipelines_independently_and_fails_closed(mo
     assert by_pipeline[Pipeline.MARKET_MAKING_HFT.value]["reviewed_evidence_count"] == 1
     assert by_pipeline[Pipeline.CRYPTO_PAYMENTS.value]["reviewed_evidence_count"] == 1
     assert repo.list_submissions() == []
-    assert result["safety"]["qualification_decisions_persisted"] == 2
+    assert result["safety"]["qualification_decisions_persisted"] is True
+    assert len(repo.list_qualification_decisions(company.company_id)) == 2
