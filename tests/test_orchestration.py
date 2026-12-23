@@ -104,3 +104,30 @@ def test_invalid_actor_is_rejected_before_running(monkeypatch, tmp_path):
     import pytest
     with pytest.raises(ValueError, match="actor"):
         orchestration.run_cycle(FakeRepository(), config_path=tmp_path / "feeds.toml", actor=" ")
+
+
+
+def test_ambiguous_name_matches_are_saved_but_never_converged(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+
+    class AmbiguousRepository(FakeRepository):
+        def list_identity_match_companies(self):
+            return [
+                {"company_id": "co-1", "name": "Example Market Makers",
+                 "website": "https://one.example.com"},
+                {"company_id": "co-2", "name": "Example Market Makers",
+                 "website": "https://two.example.com"},
+            ]
+
+    repo = AmbiguousRepository()
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", persist=True,
+    )
+
+    assert result["totals"]["identity_match_candidates"] == 2
+    assert result["totals"]["identity_and_activity_candidates"] == 0
+    assert len(repo.saved_identity) == 2
+    assert all(item["status"] == "AMBIGUOUS_IDENTITY_CANDIDATE"
+               for item in repo.saved_identity)
+    assert repo.saved_activity == []
