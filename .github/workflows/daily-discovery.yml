@@ -52,7 +52,7 @@ jobs:
           python -m bd_master run-cycle --db data/bd_master.sqlite3 --config config/sources.toml --persist --max-research-companies 10 --max-corroboration-articles 5
       - name: Re-evaluate companies from reviewed evidence and metrics
         run: |
-          python -m bd_master evaluate-ready --db data/bd_master.sqlite3 --actor scheduled_qualification
+          python -m bd_master evaluate-ready --db data/bd_master.sqlite3 --actor scheduled_qualification --fail-on-error
       - name: Generate read-only portfolio readiness report
         run: |
           python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json
