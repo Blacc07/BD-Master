@@ -12,7 +12,7 @@ readiness. A green unit-test run alone is not a production release.
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, and external-corroboration candidates remain unreviewed and non-qualifying. |
 | Stale evidence and metric handling | PASS in automated tests | Stale facts are excluded; a later ineligible decision supersedes an earlier eligible submission. |
 | Scheduled error visibility | PASS in PR #42 | `evaluate-ready --fail-on-error` exits non-zero when any company/pipeline evaluation fails. |
-| Git data hygiene | PASS in PR #42 | SQLite and readiness JSON are no longer committed to Git history; state is stored in private Actions artifacts. |
+| Git data hygiene | PASS on main | Plaintext SQLite is not committed to Git; the workflow stores only GPG/AES-256 ciphertext on a separate private state branch. |
 | Durable production database | NOT YET PASS | Encrypted private `bd-master-state` branch storage is implemented in the workflow, but the repository secret `BD_MASTER_STATE_KEY` must be configured and restore plus independent-backup procedures must be tested. This is an encrypted SQLite pilot, not a managed database. |
 | Live public-source smoke test | PENDING | Manual-only `live-smoke` workflow validates configured RSS/Atom feeds and runs both discovery pipelines in dry-run mode. It must be run after the workflow is present on the default branch. |
 | Real-prospect end-to-end trial | PENDING | Test with attributable public sources for actual prospects in both pipelines; verify identity, every hard gate, all required metrics, decision provenance, dedupe, and internal submission behavior. No synthetic company may count as this trial. |
