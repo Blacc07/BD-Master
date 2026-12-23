@@ -77,3 +77,30 @@ def test_symbol_match_is_exact_not_substring(tmp_path):
     with pytest.raises(ValueError):
         collect_attributed_hft_snapshot(repo, company.company_id, "ABCUSDT", adapter=adapter)
     assert adapter.calls == []
+
+
+
+def test_market_snapshot_repository_storage_is_audited_and_non_qualifying(tmp_path):
+    repo, company = _company_with_evidence(tmp_path)
+    observation = collect_attributed_hft_snapshot(
+        repo, company.company_id, "ABCUSDT", adapter=FakeMarketAdapter(),
+        as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
+    )
+    first = repo.save_hft_market_observation(company.company_id, observation, actor="test")
+    second = repo.save_hft_market_observation(company.company_id, observation, actor="test")
+    rows = repo.list_hft_market_observations(company.company_id)
+    assert first == second
+    assert len(rows) == 1
+    assert rows[0]["review_status"] == "UNREVIEWED"
+    assert rows[0]["qualification_usable"] == 0
+    assert rows[0]["snapshot"]["qualification_usable"] is False
+
+
+def test_market_snapshot_storage_rejects_qualification_promotion(tmp_path):
+    repo, company = _company_with_evidence(tmp_path)
+    observation = collect_attributed_hft_snapshot(
+        repo, company.company_id, "ABCUSDT", adapter=FakeMarketAdapter(),
+    )
+    observation["qualification_usable"] = True
+    with pytest.raises(ValueError, match="non-qualifying"):
+        repo.save_hft_market_observation(company.company_id, observation)
