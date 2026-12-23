@@ -580,7 +580,7 @@ def run_cycle(
             "reviewed_qualification_errors": len(qualification_errors),
         },
         "stages": {
-            "rss_discovery": "COMPLETED_WITH_SOURCE_ERRORS" if discovery_errors else "COMPLETED",
+            "rss_discovery": "COMPLETED_WITH_ERRORS" if discovery_errors else "COMPLETED",
             "registered_company_identity_matching": (
                 "COMPLETED_WITH_ERRORS" if matching_errors else "COMPLETED"
             ),
