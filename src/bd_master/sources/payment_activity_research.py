@@ -42,6 +42,7 @@ def _https_url(value: object, field: str) -> str:
 def build_wallet_transfer_activity(
     wallet_disclosure: dict,
     transfer_observation: dict,
+    token_metadata: dict | None = None,
 ) -> dict:
     """Summarize bounded transfer logs for the exact first-party disclosed wallet.
 
@@ -85,6 +86,37 @@ def build_wallet_transfer_activity(
     rpc_url = _https_url(transfer_observation.get("source_url"), "transfer observation source_url")
     disclosure_time = _timestamp(wallet_disclosure.get("observed_at"), "wallet disclosure observed_at")
     rpc_time = _timestamp(transfer_observation.get("observed_at"), "transfer observation observed_at")
+
+    metadata_provenance = None
+    metadata_decimals = None
+    if token_metadata is not None:
+        if not isinstance(token_metadata, dict):
+            raise PaymentActivityEvidenceError("token_metadata must be an object")
+        if token_metadata.get("metadata_source") != "on_chain_eth_call":
+            raise PaymentActivityEvidenceError("token metadata must come from on-chain eth_call")
+        if token_metadata.get("qualification_usable") is not False:
+            raise PaymentActivityEvidenceError("token metadata must remain non-qualifying")
+        if token_metadata.get("chain_id") != int(chain) or str(token_metadata.get("token_contract", "")).lower() != token.lower():
+            raise PaymentActivityEvidenceError("token metadata chain or contract does not match transfer observation")
+        metadata_url = _https_url(token_metadata.get("source_url"), "token metadata source_url")
+        metadata_time = _timestamp(token_metadata.get("observed_at"), "token metadata observed_at")
+        fields = token_metadata.get("metadata_fields")
+        if not isinstance(fields, dict):
+            raise PaymentActivityEvidenceError("token metadata fields are missing")
+        metadata_decimals = fields.get("decimals")
+        if metadata_decimals is not None and (
+            not isinstance(metadata_decimals, int) or isinstance(metadata_decimals, bool)
+            or not 0 <= metadata_decimals <= 36
+        ):
+            raise PaymentActivityEvidenceError("on-chain token decimals are invalid")
+        metadata_provenance = {
+            "source_url": metadata_url,
+            "observed_at": metadata_time,
+            "metadata_fields": fields,
+            "metadata_complete": token_metadata.get("metadata_complete") is True,
+            "contract_reported_metadata_only": token_metadata.get("contract_reported_metadata_only") is True,
+            "stablecoin_status_verified": False,
+        }
 
     block_range = transfer_observation.get("block_range")
     if not isinstance(block_range, dict):
@@ -137,6 +169,8 @@ def build_wallet_transfer_activity(
             decimals = row_decimals
         elif decimals != row_decimals:
             raise PaymentActivityEvidenceError("cannot aggregate rows with inconsistent token decimals")
+        if metadata_decimals is not None and row_decimals != metadata_decimals:
+            raise PaymentActivityEvidenceError("transfer decimals do not match on-chain contract metadata")
         if item.get("removed") is True:
             continue
 
@@ -175,6 +209,33 @@ def build_wallet_transfer_activity(
     if transfer_observation.get("transfer_count") != len(transfers):
         raise PaymentActivityEvidenceError("transfer_count does not match supplied transfer rows")
 
+    timestamp_presence = ["block_timestamp_utc" in row for row in retained]
+    if timestamp_presence and any(timestamp_presence) and not all(timestamp_presence):
+        raise PaymentActivityEvidenceError("block timestamps must be present for all retained transfers or none")
+    daily = defaultdict(lambda: {"transfer_count": 0, "inbound_count": 0, "outbound_count": 0,
+                                 "distinct_counterparties": set(), "raw_amount_sum": 0})
+    if retained and all(timestamp_presence):
+        for row in retained:
+            timestamp = _timestamp(row["block_timestamp_utc"], "transfer block_timestamp_utc")
+            day = datetime.fromisoformat(timestamp).date().isoformat()
+            bucket = daily[day]
+            bucket["transfer_count"] += 1
+            if row["from_address"] == wallet.lower():
+                bucket["outbound_count"] += 1
+                bucket["distinct_counterparties"].add(row["to_address"])
+            if row["to_address"] == wallet.lower():
+                bucket["inbound_count"] += 1
+                bucket["distinct_counterparties"].add(row["from_address"])
+            bucket["raw_amount_sum"] += int(row["raw_amount"])
+    daily_summary = [
+        {"date_utc": day, "transfer_count": bucket["transfer_count"],
+         "inbound_count_relative_to_disclosed_wallet": bucket["inbound_count"],
+         "outbound_count_relative_to_disclosed_wallet": bucket["outbound_count"],
+         "distinct_counterparty_address_count": len(bucket["distinct_counterparties"]),
+         "raw_amount_sum": str(bucket["raw_amount_sum"])}
+        for day, bucket in sorted(daily.items())
+    ]
+
     return {
         "record_type": "ATTRIBUTED_WALLET_TRANSFER_ACTIVITY_CANDIDATE",
         "company_name": company.strip(),
@@ -184,6 +245,9 @@ def build_wallet_transfer_activity(
         "token_contract": token.lower(),
         "block_range": {"from": start, "to": end},
         "activity_window": "bounded_block_range_only",
+        "daily_activity_utc": daily_summary,
+        "daily_activity_status": "available_from_verified_block_headers" if daily_summary else "unavailable",
+        "token_metadata": metadata_provenance,
         "observed_transfer_count": len(retained),
         "inbound_transfer_count_relative_to_disclosed_wallet": inbound,
         "outbound_transfer_count_relative_to_disclosed_wallet": outbound,
@@ -214,7 +278,7 @@ def build_wallet_transfer_activity(
             "An official-site wallet mention does not prove exclusive control or beneficial ownership.",
             "ERC-20 transfers do not establish that the token is a stablecoin or payment asset.",
             "Transfer counts and raw amounts are not payment counts, payment volume, revenue, or adoption.",
-            "Block timestamps are not included by the current RPC adapter; no daily activity buckets are inferred.",
+            "Daily UTC buckets are included only when every retained transfer has a block timestamp checked against the block hash; otherwise no daily trend is inferred.",
             "An empty result means no matching transfers were returned in this queried block range, not that no payments occurred.",
             "The supplied payment-use disclosure, if any, is separate and is not linked to these transfers by this function.",
         ],
