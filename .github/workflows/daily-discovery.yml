@@ -24,15 +24,18 @@ jobs:
           python-version: "3.11"
       - name: Install BD Master
         run: python -m pip install -e .
-      - name: Run both discovery pipelines and persist the queue
+      - name: Run autonomous research cycle and persist unreviewed candidates
         run: |
           mkdir -p data
-          python -m bd_master --db data/bd_master.sqlite3
-      - name: Commit updated private discovery database
+          python -m bd_master run-cycle --db data/bd_master.sqlite3 --config config/sources.toml --persist --max-research-companies 10 --max-corroboration-articles 5
+      - name: Generate read-only portfolio readiness report
+        run: |
+          python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json
+      - name: Commit updated private discovery database and readiness report
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/bd_master.sqlite3
+          git add data/bd_master.sqlite3 data/portfolio-readiness.json
           if git diff --cached --quiet; then
             echo "No new discovery signals; database unchanged."
           else
