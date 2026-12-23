@@ -628,6 +628,85 @@ class SQLiteRepository:
         return [dict(row) for row in rows]
 
 
+    def save_hft_market_observation(self, company_id: str, observation: dict,
+                                    actor: str = "market_data_research") -> int:
+        """Persist raw attributed market context outside qualification evidence."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if (not isinstance(observation, dict)
+                or observation.get("record_type") != "ATTRIBUTED_EXCHANGE_MARKET_OBSERVATION"
+                or observation.get("review_status") != "UNREVIEWED"
+                or observation.get("qualification_usable") is not False
+                or observation.get("qualification_effect") != "NONE"):
+            raise ValueError("A non-qualifying attributed exchange observation is required")
+        symbol = observation.get("symbol")
+        attribution = observation.get("symbol_attribution")
+        snapshot = observation.get("market_snapshot")
+        if not isinstance(symbol, str) or not symbol.strip() or not isinstance(attribution, dict):
+            raise ValueError("Exact symbol and attribution provenance are required")
+        source_url = attribution.get("source_url")
+        parsed = urlparse(source_url) if isinstance(source_url, str) else None
+        if (not parsed or parsed.scheme != "https" or not parsed.hostname
+                or parsed.username or parsed.password or parsed.port not in (None, 443)):
+            raise ValueError("Attribution source must be a standard-port HTTPS URL")
+        observed_at = snapshot.get("observed_at") if isinstance(snapshot, dict) else None
+        try:
+            observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Market observation timestamp must be ISO-8601") from exc
+        if observed.tzinfo is None or observed.utcoffset() is None:
+            raise ValueError("Market observation timestamp must include a timezone")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO hft_market_observations(
+                   company_id,symbol,attribution_source_url,observed_at,snapshot_json,
+                   review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (company_id, symbol, source_url, observed.isoformat(),
+                 json.dumps(observation, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                observation_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "hft_market_observation_saved", actor,
+                     json.dumps({"observation_id": observation_id, "symbol": symbol,
+                                 "source_url": source_url, "qualification_usable": False}),
+                     now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT observation_id FROM hft_market_observations
+                       WHERE company_id=? AND symbol=? AND observed_at=?""",
+                    (company_id, symbol, observed.isoformat()),
+                ).fetchone()
+                observation_id = int(row["observation_id"])
+        return observation_id
+
+    def list_hft_market_observations(self, company_id: str) -> list[dict]:
+        """List raw, unreviewed market observations for a company."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT observation_id,symbol,attribution_source_url,observed_at,
+                          snapshot_json,review_status,qualification_usable,created_at
+                   FROM hft_market_observations WHERE company_id=?
+                   ORDER BY observed_at DESC,observation_id DESC""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["snapshot"] = json.loads(item.pop("snapshot_json"))
+            result.append(item)
+        return result
+
     def save_hft_activity_assessment(self, company_id: str, assessment: dict, actor: str = "research_automation") -> int:
         """Persist an immutable, unreviewed HFT language assessment outside qualification evidence."""
         if not isinstance(actor, str) or not actor.strip():
