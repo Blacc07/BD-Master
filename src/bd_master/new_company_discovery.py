@@ -11,11 +11,10 @@ import json
 import re
 import sqlite3
 from datetime import datetime, timezone
-from pathlib import Path
 from urllib.parse import urlparse
 
 _DOMAIN_RE = re.compile(
-    r"(?<![A-Za-z0-9_-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}(?![A-Za-z0-9_-])"
+    r"(?<![A-Za-z0-9_.-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}(?![A-Za-z0-9_-])"
 )
 _IGNORED_SUFFIXES = {
     "png", "jpg", "jpeg", "gif", "svg", "webp", "pdf", "xml", "json",
