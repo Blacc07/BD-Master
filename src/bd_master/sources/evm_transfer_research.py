@@ -93,6 +93,133 @@ class EvmErc20TransferResearch:
             raise ChainResearchUnavailable("RPC response has no result")
         return response["result"]
 
+    @staticmethod
+    def _decode_abi_string(value: str) -> str:
+        """Decode standard ABI dynamic string or bytes32 token metadata."""
+        if not isinstance(value, str) or not re.fullmatch(r"0x(?:[0-9a-fA-F]{2})*", value):
+            raise ChainResearchUnavailable("Token metadata call returned malformed ABI data")
+        raw = bytes.fromhex(value[2:])
+        if not raw:
+            raise ChainResearchUnavailable("Token metadata call returned empty ABI data")
+        if len(raw) == 32:
+            return raw.rstrip(b"\\x00").decode("utf-8", errors="strict")
+        if len(raw) < 64 or len(raw) % 32:
+            raise ChainResearchUnavailable("Token metadata string has an invalid ABI layout")
+        offset = int.from_bytes(raw[:32], "big")
+        if offset + 32 > len(raw) or offset % 32:
+            raise ChainResearchUnavailable("Token metadata string offset is invalid")
+        length = int.from_bytes(raw[offset:offset + 32], "big")
+        start = offset + 32
+        if start + length > len(raw):
+            raise ChainResearchUnavailable("Token metadata string length exceeds ABI data")
+        return raw[start:start + length].decode("utf-8", errors="strict")
+
+    def fetch_token_metadata(self, token_contract: str) -> dict[str, Any]:
+        """Read ERC-20 decimals/name/symbol via eth_call from the exact contract.
+
+        Values are contract-reported metadata, not proof of token legitimacy,
+        stablecoin status, issuer identity, or fiat backing.
+        """
+        if not _ADDRESS.fullmatch(token_contract):
+            raise ValueError("token_contract must be an exact 20-byte EVM address")
+        observed_at = datetime.now(timezone.utc).isoformat()
+        rpc_chain = self._rpc("eth_chainId", [])
+        try:
+            actual_chain_id = int(rpc_chain, 16)
+        except (TypeError, ValueError) as exc:
+            raise ChainResearchUnavailable("RPC returned an invalid chain id") from exc
+        if actual_chain_id != self.chain_id:
+            raise ChainResearchUnavailable(
+                f"RPC chain id mismatch: expected {self.chain_id}, received {actual_chain_id}"
+            )
+
+        def call(selector: str):
+            return self._rpc("eth_call", [{"to": token_contract, "data": selector}, "latest"])
+
+        errors = {}
+        values = {}
+        for field, selector in (("name", "0x06fdde03"), ("symbol", "0x95d89b41")):
+            try:
+                values[field] = self._decode_abi_string(call(selector))
+            except (ChainResearchUnavailable, UnicodeDecodeError) as exc:
+                values[field] = None
+                errors[field] = str(exc)
+        try:
+            decimals_raw = call("0x313ce567")
+            if not isinstance(decimals_raw, str) or not re.fullmatch(r"0x[0-9a-fA-F]{64}", decimals_raw):
+                raise ChainResearchUnavailable("Token decimals call returned malformed ABI data")
+            decimals = int(decimals_raw, 16)
+            if decimals > 36:
+                raise ChainResearchUnavailable("Token decimals value exceeds supported range")
+            values["decimals"] = decimals
+        except ChainResearchUnavailable as exc:
+            values["decimals"] = None
+            errors["decimals"] = str(exc)
+
+        block_timestamps = {}
+        if include_block_timestamps and transfers:
+            expected_hashes = {}
+            for transfer in transfers:
+                number = transfer["block_number"]
+                prior = expected_hashes.setdefault(number, transfer["block_hash"])
+                if prior.lower() != transfer["block_hash"].lower():
+                    raise ChainResearchUnavailable(
+                        f"Conflicting block hashes reported for block {number}"
+                    )
+            if len(expected_hashes) > max_timestamp_blocks:
+                raise ChainResearchUnavailable(
+                    f"Timestamp enrichment needs {len(expected_hashes)} block lookups; "
+                    f"limit is {max_timestamp_blocks}. Split the block range."
+                )
+            for number, expected_hash in expected_hashes.items():
+                block_timestamps[number] = self._fetch_block_timestamp(number, expected_hash)
+            for transfer in transfers:
+                transfer["block_timestamp_utc"] = block_timestamps[transfer["block_number"]]["timestamp_utc"]
+                transfer["block_timestamp_unix"] = block_timestamps[transfer["block_number"]]["timestamp_unix"]
+
+        return {
+            "source_name": self.name,
+            "source_url": self.rpc_url,
+            "observed_at": observed_at,
+            "chain_id": self.chain_id,
+            "token_contract": token_contract.lower(),
+            "metadata_source": "on_chain_eth_call",
+            "metadata_fields": values,
+            "metadata_complete": all(values.get(key) is not None for key in ("name", "symbol", "decimals")),
+            "field_errors": errors,
+            "contract_reported_metadata_only": True,
+            "stablecoin_status_verified": False,
+            "issuer_identity_verified": False,
+            "qualification_usable": False,
+            "warnings": [
+                "Contract-reported name, symbol, and decimals are not independently certified.",
+                "Metadata does not prove token legitimacy, stablecoin status, issuer identity, reserves, redemption, or fiat backing.",
+                "A malicious or non-standard contract can return misleading metadata.",
+            ],
+        }
+
+    def _fetch_block_timestamp(self, block_number: int, expected_hash: str) -> dict[str, Any]:
+        block = self._rpc("eth_getBlockByNumber", [hex(block_number), False])
+        if not isinstance(block, dict):
+            raise ChainResearchUnavailable(f"RPC returned no block header for block {block_number}")
+        block_hash = block.get("hash")
+        if not isinstance(block_hash, str) or not _HASH.fullmatch(block_hash):
+            raise ChainResearchUnavailable(f"Block {block_number} has an invalid hash")
+        if block_hash.lower() != expected_hash.lower():
+            raise ChainResearchUnavailable(
+                f"Block hash mismatch at {block_number}; possible reorg or inconsistent RPC response"
+            )
+        timestamp_hex = block.get("timestamp")
+        if not isinstance(timestamp_hex, str) or not re.fullmatch(r"0x[0-9a-fA-F]+", timestamp_hex):
+            raise ChainResearchUnavailable(f"Block {block_number} has an invalid timestamp")
+        timestamp = int(timestamp_hex, 16)
+        try:
+            iso = datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
+        except (OverflowError, OSError, ValueError) as exc:
+            raise ChainResearchUnavailable(f"Block {block_number} timestamp is out of range") from exc
+        return {"block_number": block_number, "block_hash": block_hash.lower(),
+                "timestamp_unix": timestamp, "timestamp_utc": iso}
+
     def fetch_transfers(
         self,
         token_contract: str,
@@ -101,6 +228,8 @@ class EvmErc20TransferResearch:
         to_block: int,
         token_decimals: int,
         token_label: str | None = None,
+        include_block_timestamps: bool = True,
+        max_timestamp_blocks: int = 200,
     ) -> dict[str, Any]:
         if not _ADDRESS.fullmatch(token_contract):
             raise ValueError("token_contract must be an exact 20-byte EVM address")
@@ -112,6 +241,10 @@ class EvmErc20TransferResearch:
             raise ValueError(f"block range exceeds {self.MAX_BLOCK_SPAN} blocks")
         if not isinstance(token_decimals, int) or isinstance(token_decimals, bool) or not 0 <= token_decimals <= 36:
             raise ValueError("token_decimals must be an integer from 0 to 36")
+        if not isinstance(include_block_timestamps, bool):
+            raise ValueError("include_block_timestamps must be a boolean")
+        if not isinstance(max_timestamp_blocks, int) or isinstance(max_timestamp_blocks, bool) or not 1 <= max_timestamp_blocks <= 2_000:
+            raise ValueError("max_timestamp_blocks must be an integer from 1 to 2000")
 
         observed_at = datetime.now(timezone.utc).isoformat()
         rpc_chain = self._rpc("eth_chainId", [])
@@ -191,6 +324,9 @@ class EvmErc20TransferResearch:
             "block_range": {"from": from_block, "to": to_block},
             "transfer_count": len(transfers),
             "transfers": transfers,
+            "block_timestamps": list(block_timestamps.values()),
+            "timestamp_enrichment": "complete" if include_block_timestamps else "disabled",
+            "token_metadata": None,
             "qualification_usable": False,
             "activity_type": "ERC20_TOKEN_TRANSFER",
             "interpretation": (
