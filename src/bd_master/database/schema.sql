@@ -254,3 +254,22 @@ CREATE TABLE IF NOT EXISTS crypto_payment_metric_claims (
 );
 CREATE INDEX IF NOT EXISTS idx_crypto_payment_metric_claims_company
     ON crypto_payment_metric_claims(company_id, observed_at);
+
+
+-- External article numeric claims are candidate corroboration, not verified evidence.
+CREATE TABLE IF NOT EXISTS crypto_payment_external_corroboration (
+    corroboration_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    source_url TEXT NOT NULL,
+    publisher_domain TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    candidate_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0
+        CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, source_url, retrieved_at)
+);
+CREATE INDEX IF NOT EXISTS idx_crypto_payment_external_corroboration_company
+    ON crypto_payment_external_corroboration(company_id, retrieved_at);
