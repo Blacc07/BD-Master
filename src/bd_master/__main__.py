@@ -120,7 +120,7 @@ def _run_research(args) -> None:
     elif args.research_command == "discover-links":
         result = discover_first_party_research_links(company["website"], args.max_candidates)
     elif args.research_command == "pages":
-        result = repo.list_research_page_observations(args.company_id, args.purpose)
+        result = {"observations": repo.list_research_page_observations(args.company_id, args.purpose)}
     else:
         raise ValueError("Unsupported research command")
     result["company_id"] = args.company_id
