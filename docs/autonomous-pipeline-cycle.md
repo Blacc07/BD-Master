@@ -28,7 +28,7 @@ The command returns a structured JSON report with per-pipeline discovery counts,
 
 1. Loads the explicit RSS/Atom feed allowlist.
 2. Discovers and optionally persists source-attributed signals.
-3. Compares unlinked signals against companies already registered in the database using exact official-domain or full multi-word company-name matching.
+3. Compares newly discovered and previously stored unlinked signals against companies already registered in the database using exact official-domain or full multi-word company-name matching. In dry-run mode, newly discovered signals are matched in memory without being written to the database.
 4. Creates unreviewed identity-match candidates, and activity-language convergence candidates where the text contains a supported activity phrase.
 5. For unambiguous matches to already registered companies, fetches at most one official homepage per company using the existing HTTPS, public-IP, same-site redirect, 1 MB, and 12-second safeguards. It extracts HFT and/or business crypto-payment language into separate unreviewed candidate assessments.
 6. Reports the latest existing internally qualified submissions.
