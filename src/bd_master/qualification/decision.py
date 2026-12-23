@@ -112,7 +112,33 @@ def _number(value: Any, field: str) -> float:
     return result
 
 
-def _validate_evidence(items: Any) -> list[dict[str, Any]]:
+def _parse_aware_timestamp(value: Any, field: str) -> datetime:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be a timezone-aware ISO-8601 timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"{field} must be a timezone-aware ISO-8601 timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"{field} must include a timezone")
+    return parsed.astimezone(timezone.utc)
+
+
+def _standard_https_url(value: Any, field: str):
+    if not isinstance(value, str):
+        raise ValueError(f"{field} must be a standard-port HTTPS URL")
+    parsed = urlparse(value)
+    try:
+        standard_port = parsed.port in (None, 443)
+    except ValueError:
+        standard_port = False
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+            or parsed.password or not standard_port):
+        raise ValueError(f"{field} must be a standard-port HTTPS URL")
+    return parsed
+
+
+def _validate_evidence(items: Any, *, now: datetime) -> list[dict[str, Any]]:
     if not isinstance(items, list):
         raise ValueError("evidence must be a list")
     normalized = []
@@ -122,16 +148,17 @@ def _validate_evidence(items: Any) -> list[dict[str, Any]]:
         for key in ("source_name", "source_url", "observed_at", "excerpt"):
             if not isinstance(item.get(key), str) or not item[key].strip():
                 raise ValueError(f"evidence[{index}].{key} is required")
-        parsed = urlparse(item["source_url"])
-        if parsed.scheme != "https" or not parsed.hostname:
-            raise ValueError(f"evidence[{index}].source_url must be HTTPS")
+        parsed = _standard_https_url(item["source_url"], f"evidence[{index}].source_url")
+        observed = _parse_aware_timestamp(item["observed_at"], f"evidence[{index}].observed_at")
+        claim = str(item.get("claim", "")).strip()
+        if observed > now + FUTURE_CLOCK_SKEW:
+            raise ValueError(f"evidence[{index}].observed_at is in the future")
+        max_age = MAX_EVIDENCE_AGE.get(claim, DEFAULT_EVIDENCE_AGE)
+        if now - observed > max_age:
+            raise ValueError(f"evidence[{index}] exceeds the maximum age for claim {claim or '<unspecified>'}")
         reliability = item.get("source_reliability")
         if isinstance(reliability, bool) or not isinstance(reliability, (int, float)) or not 0 <= reliability <= 1:
             raise ValueError(f"evidence[{index}].source_reliability must be from 0 to 1")
-        try:
-            datetime.fromisoformat(item["observed_at"].replace("Z", "+00:00"))
-        except ValueError as exc:
-            raise ValueError(f"evidence[{index}].observed_at must be ISO-8601") from exc
         normalized.append({
             "source_name": item["source_name"].strip(),
             "source_url": item["source_url"],
@@ -140,7 +167,7 @@ def _validate_evidence(items: Any) -> list[dict[str, Any]]:
             "observed_at": item["observed_at"],
             "excerpt": item["excerpt"].strip(),
             "source_reliability": float(reliability),
-            "claim": str(item.get("claim", "")).strip(),
+            "claim": claim,
         })
     return normalized
 
@@ -161,7 +188,7 @@ def _confidence(evidence: list[dict[str, Any]], passed_checks: int, total_checks
     return round(score, 2), breakdown
 
 
-def evaluate_candidate(payload: dict[str, Any]) -> AutomatedDecision:
+def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None) -> AutomatedDecision:
     if not isinstance(payload, dict):
         raise ValueError("Candidate payload must be a JSON object")
     pipeline = payload.get("pipeline")
@@ -180,8 +207,37 @@ def evaluate_candidate(payload: dict[str, Any]) -> AutomatedDecision:
     if not isinstance(unavailable, list) or any(not isinstance(x, str) for x in unavailable):
         raise ValueError("unavailable_sources must be a list of source labels")
 
-    evidence = _validate_evidence(payload.get("evidence", []))
+    now = as_of or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("as_of must be timezone-aware")
+    now = now.astimezone(timezone.utc)
+    evidence = _validate_evidence(payload.get("evidence", []), now=now)
     required = PIPELINE_CHECKS[pipeline]
+    expected_claims = CHECK_EVIDENCE_CLAIMS[pipeline]
+    claims_present = {item["claim"] for item in evidence}
+    for check_name in required:
+        raw = checks.get(check_name, "UNKNOWN")
+        status = raw.get("status", "UNKNOWN") if isinstance(raw, dict) else raw
+        if status == "PASS" and expected_claims[check_name] not in claims_present:
+            raise ValueError(
+                f"hard_checks.{check_name} cannot PASS without reviewed evidence "
+                f"for claim {expected_claims[check_name]}"
+            )
+    if identity == "VERIFIED":
+        website = payload.get("company_website")
+        official = _standard_https_url(website, "company_website")
+        official_host = official.hostname.lower().removeprefix("www.")
+        identity_claim = "company_identity_and_first_party_presence"
+        identity_sources = [
+            item for item in evidence
+            if item["claim"] == identity_claim
+            and (
+                item["source_domain"] == official_host
+                or item["source_domain"].endswith("." + official_host)
+            )
+        ]
+        if not identity_sources:
+            raise ValueError("VERIFIED identity requires fresh reviewed evidence from the recorded official HTTPS domain")
     reasons: list[str] = []
     normalized_checks: dict[str, str] = {}
     definitive_failure = False
@@ -230,10 +286,13 @@ def evaluate_candidate(payload: dict[str, Any]) -> AutomatedDecision:
             raise ValueError(f"commercial_metrics.{name}.source_url must match a recorded HTTPS evidence source")
         if not isinstance(observed_at, str) or not isinstance(method, str) or not method.strip():
             raise ValueError(f"commercial_metrics.{name} requires observed_at and a non-empty method")
-        try:
-            datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
-        except ValueError as exc:
-            raise ValueError(f"commercial_metrics.{name}.observed_at must be ISO-8601") from exc
+        metric_observed = _parse_aware_timestamp(
+            observed_at, f"commercial_metrics.{name}.observed_at",
+        )
+        if metric_observed > now + FUTURE_CLOCK_SKEW:
+            raise ValueError(f"commercial_metrics.{name}.observed_at is in the future")
+        if now - metric_observed > MAX_METRIC_AGE:
+            raise ValueError(f"commercial_metrics.{name}.observed_at exceeds the 90-day freshness limit")
         weight = weights[name]
         score_parts[name] = score
         metric_provenance[name] = {
