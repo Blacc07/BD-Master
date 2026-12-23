@@ -59,3 +59,34 @@ def test_defillama_rejects_missing_supply_value():
 def test_binance_depth_limit_is_allowlisted():
     with pytest.raises(ValueError):
         BinanceSpotMarketDataAdapter(lambda url: {}).fetch_snapshot("ABCUSDT", depth_limit=37)
+
+
+
+def test_public_api_redirect_handler_allows_only_same_host_https_standard_port():
+    from urllib.request import Request
+    from bd_master.sources.public_market_data import _SameHostHTTPSRedirectHandler
+
+    handler = _SameHostHTTPSRedirectHandler()
+    request = Request("https://data-api.binance.vision/api/v3/ticker")
+    redirected = handler.redirect_request(
+        request, None, 301, "Moved", {}, "https://data-api.binance.vision/v2/ticker",
+    )
+    assert redirected.full_url == "https://data-api.binance.vision/v2/ticker"
+
+
+@pytest.mark.parametrize("target", [
+    "https://attacker.example/collect",
+    "http://data-api.binance.vision/api/v3/ticker",
+    "https://data-api.binance.vision:8443/api/v3/ticker",
+    "https://user:pass@data-api.binance.vision/api/v3/ticker",
+])
+def test_public_api_redirect_handler_rejects_unsafe_redirect_targets(target):
+    from urllib.request import Request
+    from bd_master.sources.public_market_data import (
+        PublicDataUnavailable, _SameHostHTTPSRedirectHandler,
+    )
+
+    handler = _SameHostHTTPSRedirectHandler()
+    request = Request("https://data-api.binance.vision/api/v3/ticker")
+    with pytest.raises(PublicDataUnavailable, match="unsafe"):
+        handler.redirect_request(request, None, 302, "Found", {}, target)
