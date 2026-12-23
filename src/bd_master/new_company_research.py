@@ -166,7 +166,7 @@ def review_identity_candidate(
         _ensure_identity_tables(connection)
         with connection:
             row = connection.execute("""
-                SELECT i.*,c.candidate_domain
+                SELECT i.*,c.candidate_domain,c.signal_id
                 FROM new_company_identity_candidates i
                 JOIN new_company_candidates c ON c.candidate_id=i.candidate_id
                 WHERE i.identity_candidate_id=?
@@ -197,11 +197,33 @@ def review_identity_candidate(
                         raise ValueError(
                             f"Company domain is already registered: {existing_company['company_id']}"
                         )
+                signal = connection.execute(
+                    "SELECT review_state,company_id FROM discovery_signals WHERE signal_id=?",
+                    (row["signal_id"],),
+                ).fetchone()
+                if signal is None:
+                    raise ValueError("The source discovery signal no longer exists")
+                if signal["company_id"] is not None or signal["review_state"] not in {"NEW", "IN_REVIEW"}:
+                    raise ValueError("The source discovery signal is already linked, promoted or dismissed")
                 created_company_id = str(uuid4())
                 connection.execute("""
                     INSERT INTO companies(company_id,name,website,country,created_at)
                     VALUES(?,?,?,NULL,?)
                 """, (created_company_id, row["company_name"], row["official_website"], reviewed_at))
+                connection.execute("""
+                    UPDATE discovery_signals
+                    SET company_id=?,review_state='PROMOTED_TO_COMPANY',
+                        reviewed_by=?,reviewed_at=?,review_notes=?
+                    WHERE signal_id=? AND company_id IS NULL
+                """, (
+                    created_company_id, actor.strip(), reviewed_at,
+                    "Company identity explicitly approved from official-site JSON-LD candidate",
+                    row["signal_id"],
+                ))
+                if connection.execute(
+                    "SELECT changes()"
+                ).fetchone()[0] != 1:
+                    raise ValueError("Source discovery signal could not be linked atomically")
                 connection.execute("""
                     INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
                     VALUES(?,?,?,?,?)
@@ -214,6 +236,7 @@ def review_identity_candidate(
                         "source_type": row["source_type"],
                         "review_decision": decision,
                         "qualification_effect": "NONE",
+                        "source_signal_id": row["signal_id"],
                     }, sort_keys=True), reviewed_at,
                 ))
             cursor = connection.execute("""
