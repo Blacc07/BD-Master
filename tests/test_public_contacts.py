@@ -37,3 +37,70 @@ def test_private_or_unlisted_contact_is_rejected(tmp_path):
     )
     with pytest.raises(ValueError, match="publicly listed"):
         repo.add_contact(company.company_id, contact, actor="analyst")
+
+
+
+def _people_result(source_url="https://example.com/team"):
+    from datetime import datetime, timezone
+
+    candidate = {
+        "full_name": "Alex Example",
+        "role": "Chief Technology Officer",
+        "email": "alex@example.com",
+        "source_url": source_url,
+        "source_type": "SCHEMA_ORG_PERSON_JSON_LD",
+        "review_status": "UNREVIEWED",
+        "qualification_effect": "NONE",
+        "contact_persisted": False,
+    }
+    return {
+        "record_type": "PUBLIC_DECISION_MAKER_CANDIDATES",
+        "official_website": "https://example.com",
+        "source_url": source_url,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "candidates": [candidate],
+        "persisted": False,
+        "qualification_effect": "NONE",
+    }
+
+
+def test_public_people_are_persisted_as_unreviewed_candidates_not_contacts(tmp_path):
+    repo = SQLiteRepository(tmp_path / "people-candidates.sqlite3")
+    company = Company("Example HFT", "https://example.com")
+    repo.save_company(company)
+
+    result = _people_result()
+    assert repo.save_public_contact_candidates(company.company_id, result, actor="research") == 1
+    assert repo.save_public_contact_candidates(company.company_id, result, actor="research") == 0
+
+    candidates = repo.list_public_contact_candidates(company.company_id)
+    assert len(candidates) == 1
+    assert candidates[0]["full_name"] == "Alex Example"
+    assert candidates[0]["email"] == "alex@example.com"
+    assert candidates[0]["review_status"] == "UNREVIEWED"
+    assert candidates[0]["qualification_effect"] == "NONE"
+    assert repo.list_contacts(company.company_id) == []
+    events = repo.list_audit_events(company.company_id)
+    assert sum(event["action"] == "public_contact_candidate_saved" for event in events) == 1
+
+
+def test_public_people_candidate_persistence_rejects_external_source(tmp_path):
+    repo = SQLiteRepository(tmp_path / "people-external.sqlite3")
+    company = Company("Example HFT", "https://example.com")
+    repo.save_company(company)
+
+    with pytest.raises(ValueError, match="recorded official website"):
+        repo.save_public_contact_candidates(
+            company.company_id, _people_result("https://external.example/team")
+        )
+
+
+def test_public_people_candidate_persistence_rejects_qualification_effect(tmp_path):
+    repo = SQLiteRepository(tmp_path / "people-promotion.sqlite3")
+    company = Company("Example HFT", "https://example.com")
+    repo.save_company(company)
+    result = _people_result()
+    result["candidates"][0]["qualification_effect"] = "PASS"
+
+    with pytest.raises(ValueError, match="unreviewed and non-qualifying"):
+        repo.save_public_contact_candidates(company.company_id, result)
