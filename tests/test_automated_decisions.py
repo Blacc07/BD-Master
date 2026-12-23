@@ -155,3 +155,52 @@ def test_definitively_invalid_identity_is_rejected():
         identity_invalid_definitive=True,
     ))
     assert result.status == "REJECTED"
+
+
+
+def _use_metric_source(payload, source_url):
+    for item in payload["commercial_metrics"].values():
+        item["source_url"] = source_url
+    return payload
+
+
+def test_subdomains_of_one_organisation_do_not_count_as_independent_sources():
+    payload = valid_hft(evidence=[
+        evidence("https://www.company.example/about", 0.95),
+        evidence("https://blog.company.example/news", 0.95),
+        evidence("https://research.company.example/report", 0.95),
+    ])
+    payload = _use_metric_source(payload, "https://www.company.example/about")
+    result = evaluate_candidate(payload)
+    assert result.confidence_breakdown["source_independence"] == 50.0
+    assert result.evidence_confidence == 87.25
+
+
+def test_distinct_registrable_domains_count_as_independent_sources():
+    payload = valid_hft(evidence=[
+        evidence("https://www.company.example/about", 0.95),
+        evidence("https://registry.example/company", 0.95),
+    ])
+    payload = _use_metric_source(payload, "https://www.company.example/about")
+    result = evaluate_candidate(payload)
+    assert result.confidence_breakdown["source_independence"] == 100.0
+
+
+def test_compound_public_suffix_subdomains_are_grouped_together():
+    payload = valid_hft(evidence=[
+        evidence("https://news.example.co.uk/about", 0.95),
+        evidence("https://www.example.co.uk/reports", 0.95),
+    ])
+    payload = _use_metric_source(payload, "https://news.example.co.uk/about")
+    result = evaluate_candidate(payload)
+    assert result.confidence_breakdown["source_independence"] == 50.0
+
+
+def test_shared_hosting_platform_tenants_do_not_count_as_independent_sources():
+    payload = valid_hft(evidence=[
+        evidence("https://alpha.github.io/profile", 0.95),
+        evidence("https://beta.github.io/profile", 0.95),
+    ])
+    payload = _use_metric_source(payload, "https://alpha.github.io/profile")
+    result = evaluate_candidate(payload)
+    assert result.confidence_breakdown["source_independence"] == 50.0

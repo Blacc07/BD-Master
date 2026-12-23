@@ -31,6 +31,39 @@ PIPELINE_CHECKS = {
     ),
 }
 
+# Conservative suffix handling for source-independence grouping. This is not a
+# Public Suffix List: uncertain cases intentionally collapse to fewer groups
+# rather than inflating independence through subdomains or shared hosting.
+_MULTI_LABEL_SUFFIXES = {
+    "ac.uk", "co.uk", "gov.uk", "org.uk", "sch.uk",
+    "com.au", "net.au", "org.au", "edu.au", "gov.au",
+    "co.nz", "org.nz", "govt.nz", "ac.nz",
+    "co.jp", "ne.jp", "or.jp", "ac.jp",
+    "com.br", "com.cn", "com.sg", "com.my", "com.hk", "com.tw",
+    "co.in", "firm.in", "net.in", "org.in", "co.za", "com.mx", "com.tr",
+}
+
+
+_SHARED_HOSTING_SUFFIXES = {
+    "github.io", "pages.dev", "vercel.app", "netlify.app",
+    "herokuapp.com", "appspot.com", "cloudfront.net", "azurewebsites.net",
+}
+
+
+def _source_group(hostname: str) -> str:
+    """Collapse subdomains and shared-hosting tenants conservatively."""
+    host = hostname.lower().strip(".").removeprefix("www.")
+    labels = host.split(".")
+    if len(labels) <= 2:
+        return host
+    suffix = ".".join(labels[-2:])
+    if suffix in _SHARED_HOSTING_SUFFIXES:
+        return suffix
+    if suffix in _MULTI_LABEL_SUFFIXES:
+        return ".".join(labels[-3:])
+    return suffix
+
+
 PIPELINE_DIMENSIONS = {
     "market_making_hft": {
         "liquidity_and_trading_activity": 0.25,
@@ -103,6 +136,7 @@ def _validate_evidence(items: Any) -> list[dict[str, Any]]:
             "source_name": item["source_name"].strip(),
             "source_url": item["source_url"],
             "source_domain": parsed.hostname.lower().removeprefix("www."),
+            "source_group": _source_group(parsed.hostname),
             "observed_at": item["observed_at"],
             "excerpt": item["excerpt"].strip(),
             "source_reliability": float(reliability),
@@ -116,7 +150,7 @@ def _confidence(evidence: list[dict[str, Any]], passed_checks: int, total_checks
         return 0.0, {"source_quality": 0.0, "check_completeness": 0.0, "source_independence": 0.0}
     quality = sum(item["source_reliability"] for item in evidence) / len(evidence) * 100
     completeness = passed_checks / total_checks * 100 if total_checks else 0.0
-    independent = min(100.0, len({item["source_domain"] for item in evidence}) / 2 * 100)
+    independent = min(100.0, len({item["source_group"] for item in evidence}) / 2 * 100)
     breakdown = {
         "source_quality": round(quality, 2),
         "check_completeness": round(completeness, 2),
