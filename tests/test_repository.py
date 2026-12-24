@@ -1,5 +1,6 @@
 import json
 import sqlite3
+import pytest
 from bd_master.database.repository import SQLiteRepository
 from bd_master.models import AuditEvent, Company, Contact, Evidence, Opportunity, Pipeline
 from bd_master.qualification.rules import qualify
@@ -237,3 +238,49 @@ def test_automated_decision_rejects_non_boolean_submission_eligibility(tmp_path)
     import pytest
     with pytest.raises(ValueError, match="submission_eligible must be a boolean"):
         repo.save_automated_decision(company.company_id, decision)
+
+
+
+def test_qualification_evidence_and_reviewed_metrics_are_immutable(tmp_path):
+    database = tmp_path / "qualification-records.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="test")
+
+    with sqlite3.connect(database) as connection:
+        evidence_cursor = connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company.company_id, "market_making_hft", "Official site",
+             "https://example.com/markets", "market_making_or_hft_activity",
+             "Official company disclosure", "2026-12-24T08:00:00+00:00", 0.95),
+        )
+        evidence_id = evidence_cursor.lastrowid
+        metric_cursor = connection.execute(
+            """INSERT INTO reviewed_commercial_metrics(
+                   company_id,pipeline,metric_name,value,source_url,observed_at,
+                   method,reviewed_by,reviewed_at,created_at
+               ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (company.company_id, "market_making_hft", "market_activity", 80.0,
+             "https://example.com/markets", "2026-12-24T08:00:00+00:00",
+             "analyst-reviewed source", "analyst", "2026-12-24T08:05:00+00:00",
+             "2026-12-24T08:05:00+00:00"),
+        )
+        metric_id = metric_cursor.lastrowid
+
+        with pytest.raises(sqlite3.IntegrityError, match="qualification evidence is immutable"):
+            connection.execute(
+                "UPDATE evidence SET confidence=0.01 WHERE evidence_id=?", (evidence_id,)
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="qualification evidence is immutable"):
+            connection.execute("DELETE FROM evidence WHERE evidence_id=?", (evidence_id,))
+
+        with pytest.raises(sqlite3.IntegrityError, match="reviewed commercial metrics are immutable"):
+            connection.execute(
+                "UPDATE reviewed_commercial_metrics SET value=0 WHERE metric_id=?", (metric_id,)
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="reviewed commercial metrics are immutable"):
+            connection.execute(
+                "DELETE FROM reviewed_commercial_metrics WHERE metric_id=?", (metric_id,)
+            )
