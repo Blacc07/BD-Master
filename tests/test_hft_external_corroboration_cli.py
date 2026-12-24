@@ -81,3 +81,51 @@ def test_parser_exposes_hft_external_corroboration_commands():
     assert args.persist is True
     args = parser.parse_args(["research", "company-1", "hft-corroboration"])
     assert args.research_command == "hft-corroboration"
+
+
+def test_hft_corroboration_review_cli_passes_explicit_attestations(monkeypatch, capsys):
+    class ReviewRepository(FakeRepository):
+        def review_hft_external_corroboration(self, company_id, candidate_id, decision, reviewer, **kwargs):
+            self.review = (company_id, candidate_id, decision, reviewer, kwargs)
+            return {"review_id": 4, "corroboration_id": candidate_id, "decision": decision}
+
+    repo = ReviewRepository()
+    monkeypatch.setattr(cli, "_repository", lambda args: repo)
+    args = type("Args", (), {
+        "db": "test.sqlite3",
+        "company_id": "company-1",
+        "research_command": "hft-review-corroboration",
+        "corroboration_id": 7,
+        "decision": "APPROVE_AS_EVIDENCE",
+        "reviewer": "analyst-1",
+        "claim_category": "MARKET_MAKING",
+        "metric_name": "liquidity_and_trading_activity",
+        "metric_value": 82,
+        "method": "Analyst scoring rubric",
+        "evidence_confidence": 0.9,
+        "confirm_company_attribution": True,
+        "confirm_independent_publisher": True,
+        "notes": "Publisher and company checked.",
+    })()
+    cli._run_research(args)
+    result = json.loads(capsys.readouterr().out)
+    assert result["decision"] == "APPROVE_AS_EVIDENCE"
+    assert repo.review[1] == 7
+    assert repo.review[4]["company_attribution_confirmed"] is True
+    assert repo.review[4]["independent_publisher_confirmed"] is True
+
+
+def test_parser_exposes_hft_corroboration_review_command():
+    parser = cli.build_parser()
+    args = parser.parse_args([
+        "research", "company-1", "hft-review-corroboration", "7",
+        "--decision", "APPROVE_AS_EVIDENCE", "--reviewer", "analyst-1",
+        "--claim-category", "MARKET_MAKING",
+        "--metric-name", "liquidity_and_trading_activity",
+        "--metric-value", "82", "--method", "Analyst rubric",
+        "--evidence-confidence", "0.9",
+        "--confirm-company-attribution", "--confirm-independent-publisher",
+    ])
+    assert args.research_command == "hft-review-corroboration"
+    assert args.corroboration_id == 7
+    assert args.confirm_independent_publisher is True
