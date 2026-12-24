@@ -6,6 +6,7 @@ commercial scores, or qualification evidence from exchange-wide observations.
 from __future__ import annotations
 
 import math
+from urllib.parse import urlparse
 from datetime import datetime, timedelta, timezone
 
 
@@ -71,6 +72,22 @@ def assess_hft_market_context_trend(
         snapshot = item.get("snapshot")
         if not isinstance(snapshot, dict) or snapshot.get("qualification_usable") is not False:
             rejected.append("SNAPSHOT_NOT_NON_QUALIFYING")
+            continue
+        attribution = snapshot.get("symbol_attribution")
+        if (not isinstance(attribution, dict)
+                or attribution.get("status") != "FRESH_REVIEWED_OFFICIAL_DOMAIN_ATTRIBUTION"):
+            rejected.append("SYMBOL_ATTRIBUTION_NOT_VERIFIED")
+            continue
+        attribution_url = attribution.get("source_url")
+        parsed_attribution = urlparse(attribution_url) if isinstance(attribution_url, str) else None
+        try:
+            valid_attribution_port = parsed_attribution.port in (None, 443) if parsed_attribution else False
+        except ValueError:
+            valid_attribution_port = False
+        if (not parsed_attribution or parsed_attribution.scheme != "https"
+                or not parsed_attribution.hostname or parsed_attribution.username
+                or parsed_attribution.password or not valid_attribution_port):
+            rejected.append("INVALID_SYMBOL_ATTRIBUTION_SOURCE")
             continue
         symbol = item.get("symbol") or snapshot.get("symbol")
         if not isinstance(symbol, str) or not symbol.strip() or snapshot.get("symbol") != symbol:
