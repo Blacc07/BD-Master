@@ -123,8 +123,8 @@ def test_submission_export_neutralizes_spreadsheet_formula_prefixes(tmp_path):
 def test_submission_export_neutralizes_control_character_formula_prefixes(tmp_path):
     destination = tmp_path / "control.csv"
     export_submissions([{
-        "company_id": "co-1", "name": "\\t=1+1", "contacts": [],
+        "company_id": "co-1", "name": "\t=1+1", "contacts": [],
     }], destination)
     with destination.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
-    assert rows[0]["company_name"] == "'\\t=1+1"
+    assert rows[0]["company_name"] == "'\t=1+1"
