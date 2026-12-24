@@ -195,3 +195,54 @@ def restore_database_encrypted(
         "overwrote_existing_destination": bool(overwrite),
         "plaintext_temporary_removed": True,
     }
+
+
+def plan_backup_retention(
+    directory: str | Path,
+    *,
+    prefix: str = "bd-master-",
+    suffix: str = ".sqlite3.gpg",
+    retain_days: int = 30,
+    keep_latest: int = 7,
+    now: float | None = None,
+    apply: bool = False,
+) -> dict:
+    """Preview or apply conservative retention to matching regular backup files."""
+    import time
+
+    root = Path(directory).resolve()
+    if not root.is_dir():
+        raise NotADirectoryError(f"Backup directory does not exist: {root}")
+    if not prefix or Path(prefix).name != prefix or not suffix or Path(suffix).name != suffix:
+        raise ValueError("Backup prefix and suffix must be simple filename fragments")
+    if retain_days < 1 or keep_latest < 1:
+        raise ValueError("retain_days and keep_latest must both be at least 1")
+    current = time.time() if now is None else float(now)
+    cutoff = current - retain_days * 86400
+    candidates = []
+    for item in root.iterdir():
+        if not item.name.startswith(prefix) or not item.name.endswith(suffix):
+            continue
+        if item.is_symlink() or not item.is_file():
+            continue
+        stat = item.stat(follow_symlinks=False)
+        candidates.append((item, stat.st_mtime, stat.st_size))
+    candidates.sort(key=lambda row: (row[1], row[0].name), reverse=True)
+    protected = {row[0] for row in candidates[:keep_latest]}
+    expired = [row for row in candidates if row[1] < cutoff and row[0] not in protected]
+    removed = []
+    if apply:
+        for item, _, _ in expired:
+            item.unlink()
+            removed.append(item.name)
+    return {
+        "directory": str(root),
+        "retain_days": retain_days,
+        "keep_latest": keep_latest,
+        "mode": "APPLY" if apply else "PREVIEW",
+        "candidate_count": len(candidates),
+        "expired_count": len(expired),
+        "removed": removed,
+        "would_remove": [row[0].name for row in expired],
+        "status": "RETENTION_APPLIED" if apply else "RETENTION_PREVIEW",
+    }
