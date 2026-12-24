@@ -304,17 +304,32 @@ class SQLiteRepository:
         claims = result.get("verified_claims")
         if not isinstance(claims, list):
             raise ValueError("Verified claims must be a list")
+        allowed_claims = {
+            "company_identity_and_first_party_presence",
+            *(
+                {"market_making_or_hft_activity", "institutional_or_professional_presence"}
+                if pipeline == Pipeline.MARKET_MAKING_HFT.value else
+                {"crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
+                 "operational_business"}
+            ),
+        }
         for claim in claims:
             if not isinstance(claim, dict) or claim.get("source_url") != source_url:
                 raise ValueError("Every verified claim must retain the exact assessed source URL")
-            if not isinstance(claim.get("claim"), str) or not claim["claim"].strip():
-                raise ValueError("Each verified claim must have a claim identifier")
+            if claim.get("claim") not in allowed_claims:
+                raise ValueError("Claim is not allowed for this pipeline's first-party assessment")
             if not isinstance(claim.get("excerpt"), str) or not claim["excerpt"].strip():
                 raise ValueError("Each verified claim must retain its source excerpt")
             reliability = claim.get("source_reliability")
             if (isinstance(reliability, bool) or not isinstance(reliability, (int, float))
                     or not 0 <= reliability <= 1):
                 raise ValueError("Claim source reliability must be between zero and one")
+        if result["status"] == "SOURCE_AND_IDENTITY_VERIFIED" and not any(
+            item.get("claim") == "company_identity_and_first_party_presence" for item in claims
+        ):
+            raise ValueError("Verified first-party assessment requires its identity claim")
+        if result["status"] != "SOURCE_AND_IDENTITY_VERIFIED" and claims:
+            raise ValueError("Unverified or stale assessments cannot contain verified claims")
 
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as connection:
@@ -324,9 +339,14 @@ class SQLiteRepository:
             if company is None:
                 raise KeyError(f"Unknown company: {company_id}")
             official = urlparse(company["website"])
+            try:
+                official_port_ok = official.port in (None, 443)
+            except ValueError:
+                official_port_ok = False
             official_host = official.hostname.lower().removeprefix("www.") if official.hostname else ""
             source_host = source.hostname.lower().removeprefix("www.")
-            if (official.scheme != "https" or not official_host
+            if (official.scheme != "https" or not official_host or official.username
+                    or official.password or not official_port_ok
                     or (source_host != official_host
                         and not source_host.endswith("." + official_host))):
                 raise ValueError("Verification source must belong to the recorded official domain")
