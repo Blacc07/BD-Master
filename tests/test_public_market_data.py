@@ -90,3 +90,21 @@ def test_public_api_redirect_handler_rejects_unsafe_redirect_targets(target):
     request = Request("https://data-api.binance.vision/api/v3/ticker")
     with pytest.raises(PublicDataUnavailable, match="unsafe"):
         handler.redirect_request(request, None, 302, "Found", {}, target)
+
+
+def test_binance_rejects_boolean_numeric_fields():
+    responses = iter([
+        {"lastPrice": "101", "volume": "12", "quoteVolume": True, "count": 45},
+        {"bids": [["100", "2"]], "asks": [["102", "1"]]},
+    ])
+    with pytest.raises(PublicDataUnavailable, match="numeric field"):
+        BinanceSpotMarketDataAdapter(lambda url: next(responses)).fetch_snapshot("ABCUSDT")
+
+
+def test_binance_rejects_fractional_trade_counts():
+    responses = iter([
+        {"lastPrice": "101", "volume": "12", "quoteVolume": "1200", "count": 45.5},
+        {"bids": [["100", "2"]], "asks": [["102", "1"]]},
+    ])
+    with pytest.raises(PublicDataUnavailable, match="integer field"):
+        BinanceSpotMarketDataAdapter(lambda url: next(responses)).fetch_snapshot("ABCUSDT")
