@@ -35,10 +35,10 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
                 _spreadsheet_safe(item.get("website", "")),
                 _spreadsheet_safe(item.get("pipeline", "")),
                 _spreadsheet_safe(item.get("status", "")),
-                item.get("opportunity_score", ""),
-                item.get("evidence_confidence", ""),
-                item.get("evaluated_at", ""),
-                item.get("decision_maker_count", len(contacts)),
+                _spreadsheet_safe(item.get("opportunity_score", "")),
+                _spreadsheet_safe(item.get("evidence_confidence", "")),
+                _spreadsheet_safe(item.get("evaluated_at", "")),
+                _spreadsheet_safe(item.get("decision_maker_count", len(contacts))),
                 json.dumps(contacts, ensure_ascii=False, sort_keys=True),
             ])
     return path
