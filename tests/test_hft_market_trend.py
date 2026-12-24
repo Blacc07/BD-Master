@@ -231,7 +231,7 @@ def test_conflicting_values_at_same_timestamp_are_excluded():
 
 
 def test_identical_duplicate_timestamp_is_counted_once():
-    repeated = observation(24, quote_volume=1400)
+    repeated = observation(24)
     result = assess_hft_market_context_trend(
         [observation(22), observation(23), repeated, observation(24)],
         as_of=AS_OF,
