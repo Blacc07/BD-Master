@@ -13,6 +13,9 @@ concurrency:
 jobs:
   discover:
     runs-on: ubuntu-latest
+    # This environment must be pre-created and restricted to the main branch.
+    # Keep the matching secret environment-scoped; never create a repository secret with this name.
+    environment: production-state
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,13 +36,13 @@ jobs:
         run: python -m pip install -e .
       - name: Restore encrypted SQLite state
         env:
-          BD_MASTER_STATE_KEY: ${{ secrets.BD_MASTER_STATE_KEY }}
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
         run: |
-          if [ -z "${BD_MASTER_STATE_KEY:-}" ]; then
-            echo "Repository secret BD_MASTER_STATE_KEY is required; refusing to run without encryption."
+          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
+            echo "Repository secret BD_MASTER_PRODUCTION_STATE_KEY is required; refusing to run without encryption."
             exit 1
           fi
-          printf '%s' "$BD_MASTER_STATE_KEY" > "$RUNNER_TEMP/bd-master-state.key"
+          printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$RUNNER_TEMP/bd-master-state.key"
           chmod 600 "$RUNNER_TEMP/bd-master-state.key"
           mkdir -p data
           if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
@@ -81,10 +84,10 @@ jobs:
           overwrite: true
       - name: Encrypt and persist SQLite state on private state branch
         env:
-          BD_MASTER_STATE_KEY: ${{ secrets.BD_MASTER_STATE_KEY }}
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
         run: |
           cp data/bd_master.sqlite3 "$RUNNER_TEMP/bd_master.sqlite3"
-          printf '%s' "$BD_MASTER_STATE_KEY" > "$RUNNER_TEMP/bd-master-state.key"
+          printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$RUNNER_TEMP/bd-master-state.key"
           chmod 600 "$RUNNER_TEMP/bd-master-state.key"
           gpg --batch --yes --pinentry-mode loopback \
             --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
