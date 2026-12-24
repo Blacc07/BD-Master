@@ -77,3 +77,49 @@ def test_backup_rejects_database_with_foreign_key_violations(tmp_path):
         )
     with pytest.raises(DatabaseIntegrityError, match="integrity"):
         backup_database(source, tmp_path / "bad-backup.sqlite3")
+
+
+def test_encrypted_backup_round_trip_verifies_sqlite_and_contains_no_plaintext(tmp_path):
+    import shutil
+    import subprocess
+
+    from bd_master.database.backup import backup_database_encrypted
+
+    if shutil.which("gpg") is None:
+        pytest.skip("GPG is not installed")
+    source = tmp_path / "live.sqlite3"
+    destination = tmp_path / "backups" / "snapshot.sqlite3.gpg"
+    repo = SQLiteRepository(source)
+    company = Company("Encrypted Backup Acceptance", "https://encrypted-backup.example")
+    repo.save_company(company, actor="backup-test")
+
+    result = backup_database_encrypted(source, destination, "test-only-passphrase")
+
+    assert result["status"] == "ENCRYPTED_BACKUP_CREATED"
+    assert result["encryption"] == "GPG AES-256"
+    assert result["integrity"] == "ok"
+    assert result["plaintext_temporary_removed"] is True
+    assert destination.exists()
+    assert destination.read_bytes()[:16] != b"SQLite format 3\\x00"
+
+    restored = tmp_path / "restored.sqlite3"
+    subprocess.run(
+        [
+            shutil.which("gpg"), "--batch", "--yes", "--no-symkey-cache",
+            "--pinentry-mode", "loopback", "--passphrase-fd", "0",
+            "--decrypt", "--output", str(restored), str(destination),
+        ],
+        input=b"test-only-passphrase\\n", check=True,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30,
+    )
+    assert verify_database(restored)["status"] == "HEALTHY"
+    assert SQLiteRepository(restored).list_companies()[0]["company_id"] == company.company_id
+
+
+def test_encrypted_backup_requires_nonempty_passphrase(tmp_path):
+    from bd_master.database.backup import backup_database_encrypted
+
+    source = tmp_path / "live.sqlite3"
+    SQLiteRepository(source)
+    with pytest.raises(ValueError, match="passphrase"):
+        backup_database_encrypted(source, tmp_path / "snapshot.gpg", "")
