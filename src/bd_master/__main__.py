@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.database.backup import backup_database, backup_database_encrypted, restore_database_encrypted, verify_database
+from bd_master.database.backup import backup_database, backup_database_encrypted, restore_database_encrypted, verify_database, plan_backup_retention
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
@@ -832,6 +832,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     db_check.add_argument("--db", default="bd_master.sqlite3")
 
+    db_prune = subparsers.add_parser(
+        "db-backup-prune", help="Preview or apply encrypted backup retention",
+    )
+    db_prune.add_argument("--directory", required=True)
+    db_prune.add_argument("--prefix", default="bd-master-")
+    db_prune.add_argument("--suffix", default=".sqlite3.gpg")
+    db_prune.add_argument("--retain-days", type=int, default=30)
+    db_prune.add_argument("--keep-latest", type=int, default=7)
+    db_prune.add_argument("--apply", action="store_true", help="Actually delete expired matching backup files; default is preview only")
+
     db_restore = subparsers.add_parser(
         "db-restore", help="Decrypt, verify, and restore an encrypted SQLite backup",
     )
@@ -932,6 +942,13 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(result, indent=2))
     elif args.command == "db-check":
         print(json.dumps(verify_database(args.db), indent=2))
+    elif args.command == "db-backup-prune":
+        result = plan_backup_retention(
+            args.directory, prefix=args.prefix, suffix=args.suffix,
+            retain_days=args.retain_days, keep_latest=args.keep_latest,
+            apply=args.apply,
+        )
+        print(json.dumps(result, indent=2))
     elif args.command == "db-restore":
         passphrase = os.environ.get("BD_MASTER_BACKUP_PASSPHRASE")
         if not passphrase:
