@@ -276,6 +276,7 @@ def test_hft_approval_requires_explicit_attribution_and_independence_attestation
             claim_category="MARKET_MAKING",
             metric_name="liquidity_and_trading_activity", metric_value=70,
             method="Reviewed", evidence_confidence=0.8,
+            activity_claim_attribution_confirmed=True,
             independent_publisher_confirmed=True,
         )
     assert repository.list_pipeline_evidence(registered.company_id, "market_making_hft") == []
@@ -287,6 +288,7 @@ def test_hft_approval_requires_explicit_attribution_and_independence_attestation
             metric_name="liquidity_and_trading_activity", metric_value=70,
             method="Reviewed", evidence_confidence=0.8,
             company_attribution_confirmed=True,
+            activity_claim_attribution_confirmed=True,
         )
 
 
