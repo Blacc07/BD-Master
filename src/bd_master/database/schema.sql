@@ -327,3 +327,25 @@ CREATE TABLE IF NOT EXISTS public_contact_candidate_reviews (
     reviewed_at TEXT NOT NULL,
     notes TEXT NOT NULL DEFAULT ''
 );
+
+
+-- Automated first-party source/identity/wording assessments are persisted for
+-- auditability, but remain unreviewed and structurally non-qualifying.
+CREATE TABLE IF NOT EXISTS first_party_verification_assessments (
+    assessment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    pipeline TEXT NOT NULL CHECK(pipeline IN ('market_making_hft','crypto_payments')),
+    source_url TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    assessment_status TEXT NOT NULL CHECK(assessment_status IN (
+        'SOURCE_AND_IDENTITY_VERIFIED','IDENTITY_NOT_ESTABLISHED','STALE'
+    )),
+    verified_claim_count INTEGER NOT NULL CHECK(verified_claim_count >= 0),
+    assessment_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable=0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id,pipeline,source_url,retrieved_at)
+);
+CREATE INDEX IF NOT EXISTS idx_first_party_verification_company
+    ON first_party_verification_assessments(company_id,pipeline,retrieved_at);
