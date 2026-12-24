@@ -102,7 +102,7 @@ def backup_database_encrypted(
         restored = work / "verification.sqlite3"
 
         backup_result = backup_database(source, plaintext)
-        secret_input = passphrase.encode("utf-8") + b"\\n"
+        secret_input = passphrase.encode("utf-8") + b"\n"
         try:
             subprocess.run(
                 [
