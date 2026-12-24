@@ -6,6 +6,13 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
 
     assert "on:\n  workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
+    assert "ref: main" in workflow
+
+    checkout = workflow.index("actions/checkout@v4")
+    branch_guard = workflow.index("Require default branch before accessing production state")
+    setup_python = workflow.index("actions/setup-python@v5")
+    assert checkout < branch_guard < setup_python
+    assert 'if [ "$GITHUB_REF" != "refs/heads/main" ]; then' in workflow
 
     restore_check = workflow.index("Verify restored SQLite state before use")
     discovery = workflow.index("Run autonomous research cycle")
