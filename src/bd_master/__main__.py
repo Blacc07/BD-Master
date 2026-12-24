@@ -255,7 +255,7 @@ def _run_research(args) -> None:
                     "page_title": page["page_title"],
                     "extracted_text": page["text"],
                     "retrieved_at": page["retrieved_at"],
-                    "published_at": signal.get("published_at"),
+                    "published_at": page.get("published_at"),
                 }
                 candidate = assess_hft_external_article(
                     company, company["website"], observation,

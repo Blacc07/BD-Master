@@ -36,6 +36,7 @@ def test_hft_corroboration_cli_fetches_and_persists_nonqualifying_candidates(mon
         "page_title": "Example Markets provides market making",
         "text": "Example Markets provides market making for institutional venues.",
         "retrieved_at": "2026-12-23T10:00:00Z",
+        "published_at": "2026-12-22T09:00:00+00:00",
     })
     args = type("Args", (), {
         "db": "test.sqlite3",
@@ -49,6 +50,7 @@ def test_hft_corroboration_cli_fetches_and_persists_nonqualifying_candidates(mon
     result = json.loads(capsys.readouterr().out)
     assert result["persisted"] is True
     assert result["qualification_usable"] is False
+    assert result["candidates"][0]["candidate"]["freshness"] == "FRESH"
     assert result["candidates"][0]["corroboration_id"] == 7
     assert repo.saved[0][2] == "test-runner"
 
@@ -132,3 +134,30 @@ def test_parser_exposes_hft_corroboration_review_command():
     assert args.research_command == "hft-review-corroboration"
     assert args.corroboration_id == 7
     assert args.confirm_independent_publisher is True
+
+
+
+def test_hft_corroboration_does_not_use_rss_feed_date_as_article_date(monkeypatch, capsys):
+    repo = FakeRepository()
+    monkeypatch.setattr(cli, "_repository", lambda args: repo)
+    monkeypatch.setattr(cli, "inspect_first_party_page", lambda official, url, purpose: {
+        "source_url": url,
+        "page_title": "Example Markets provides market making",
+        "text": "Example Markets provides market making for institutional venues.",
+        "retrieved_at": "2026-12-23T10:00:00Z",
+        "published_at": None,
+    })
+    args = type("Args", (), {
+        "db": "test.sqlite3",
+        "company_id": "company-1",
+        "research_command": "hft-corroborate",
+        "max_articles": 5,
+        "persist": True,
+        "actor": "test-runner",
+    })()
+    cli._run_research(args)
+    result = json.loads(capsys.readouterr().out)
+    candidate = result["candidates"][0]["candidate"]
+    assert candidate["freshness"] == "UNKNOWN"
+    assert candidate["status"] == "PUBLICATION_DATE_UNKNOWN"
+    assert candidate["activity_claims"] == []

@@ -83,3 +83,70 @@ def test_submissions_parser_supports_csv_export():
     ])
     assert args.pipeline == "crypto_payments"
     assert args.export_csv == "out/leads.csv"
+
+
+def test_submission_export_neutralizes_spreadsheet_formula_prefixes(tmp_path):
+    destination = tmp_path / "untrusted.csv"
+    submissions = [{
+        "company_id": "co-1",
+        "name": " =HYPERLINK(\"https://attacker.invalid\",\"click\")",
+        "website": "https://example.com",
+        "pipeline": "market_making_hft",
+        "status": "QUALIFIED_HIGH",
+        "contacts": [],
+    }, {
+        "company_id": "co-2",
+        "name": "+SUM(1,1)",
+        "website": "https://example.org",
+        "pipeline": "crypto_payments",
+        "status": "QUALIFIED_HIGH",
+        "contacts": [],
+    }, {
+        "company_id": "co-3",
+        "name": "@SUM(1,1)",
+        "website": "https://example.net",
+        "pipeline": "crypto_payments",
+        "status": "QUALIFIED_HIGH",
+        "contacts": [],
+    }]
+
+    export_submissions(submissions, destination)
+
+    with destination.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[0]["company_name"].startswith("' =")
+    assert rows[1]["company_name"] == "'+SUM(1,1)"
+    assert rows[2]["company_name"] == "'@SUM(1,1)"
+    assert submissions[0]["name"].startswith(" =")
+
+
+def test_submission_export_neutralizes_control_character_formula_prefixes(tmp_path):
+    destination = tmp_path / "control.csv"
+    export_submissions([{
+        "company_id": "co-1", "name": "\t=1+1", "contacts": [],
+    }], destination)
+    with destination.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[0]["company_name"] == "'\t=1+1"
+
+
+def test_submission_export_neutralizes_formula_prefixes_in_all_textual_columns(tmp_path):
+    destination = tmp_path / "all-fields.csv"
+    export_submissions([{
+        "company_id": "co-1",
+        "name": "Normal Name",
+        "website": "https://example.com",
+        "pipeline": "market_making_hft",
+        "status": "QUALIFIED_HIGH",
+        "opportunity_score": "=1+1",
+        "evidence_confidence": "+1",
+        "evaluated_at": "@NOW()",
+        "decision_maker_count": "-1+1",
+        "contacts": [],
+    }], destination)
+    with destination.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[0]["opportunity_score"] == "'=1+1"
+    assert rows[0]["evidence_confidence"] == "'+1"
+    assert rows[0]["evaluated_at"] == "'@NOW()"
+    assert rows[0]["decision_maker_count"] == "'-1+1"

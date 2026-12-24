@@ -464,7 +464,7 @@ def run_cycle(
                     "page_title": page["page_title"],
                     "extracted_text": page["text"],
                     "retrieved_at": page["retrieved_at"],
-                    "published_at": match.get("published_at"),
+                    "published_at": page.get("published_at"),
                 }
                 candidate = assess_hft_external_article(
                     company, company["website"], observation,
