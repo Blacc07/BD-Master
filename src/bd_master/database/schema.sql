@@ -364,3 +364,35 @@ BEFORE DELETE ON first_party_verification_assessments
 BEGIN
     SELECT RAISE(ABORT, 'first-party verification assessments are immutable');
 END;
+
+
+-- HFT external article claims remain unreviewed corroboration candidates.
+-- They are never inserted into qualification evidence or commercial metrics.
+CREATE TABLE IF NOT EXISTS hft_external_corroboration (
+    corroboration_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    source_url TEXT NOT NULL,
+    publisher_domain TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    candidate_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0
+        CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, source_url, retrieved_at)
+);
+CREATE INDEX IF NOT EXISTS idx_hft_external_corroboration_company
+    ON hft_external_corroboration(company_id, retrieved_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_hft_external_corroboration_no_update
+BEFORE UPDATE ON hft_external_corroboration
+BEGIN
+    SELECT RAISE(ABORT, 'HFT external corroboration records are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_hft_external_corroboration_no_delete
+BEFORE DELETE ON hft_external_corroboration
+BEGIN
+    SELECT RAISE(ABORT, 'HFT external corroboration records are immutable');
+END;
