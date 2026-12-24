@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: bd-master-daily-discovery
@@ -12,6 +12,9 @@ concurrency:
 
 jobs:
   discover:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     # This environment must be pre-created and restricted to the main branch.
     # Keep the matching secret environment-scoped; never create a repository secret with this name.
