@@ -1,12 +1,13 @@
 """Command-line tools for discovery and human review."""
 import argparse
 import json
+import os
 import sqlite3
 import sys
 from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.database.backup import backup_database, verify_database
+from bd_master.database.backup import backup_database, backup_database_encrypted, verify_database
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
@@ -823,6 +824,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     db_backup.add_argument("--db", default="bd_master.sqlite3")
     db_backup.add_argument("--destination", required=True)
+    db_backup.add_argument("--encrypt", action="store_true", help="Encrypt the backup with GPG AES-256; passphrase comes from BD_MASTER_BACKUP_PASSPHRASE")
 
     db_check = subparsers.add_parser(
         "db-check",
@@ -913,7 +915,14 @@ def main(argv: list[str] | None = None) -> None:
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "db-backup":
-        print(json.dumps(backup_database(args.db, args.destination), indent=2))
+        if args.encrypt:
+            passphrase = os.environ.get("BD_MASTER_BACKUP_PASSPHRASE")
+            if not passphrase:
+                parser.error("--encrypt requires BD_MASTER_BACKUP_PASSPHRASE to be set")
+            result = backup_database_encrypted(args.db, args.destination, passphrase)
+        else:
+            result = backup_database(args.db, args.destination)
+        print(json.dumps(result, indent=2))
     elif args.command == "db-check":
         print(json.dumps(verify_database(args.db), indent=2))
     elif args.command == "submissions":
