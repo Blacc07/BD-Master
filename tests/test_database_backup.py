@@ -262,3 +262,103 @@ def test_backup_retention_ignores_symlinks_and_rejects_unsafe_options(tmp_path):
         plan_backup_retention(tmp_path, retain_days=0)
     with pytest.raises(ValueError, match="simple filename"):
         plan_backup_retention(tmp_path, prefix="../")
+
+
+def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import subprocess
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    backup = tmp_path / "bd-master-20261224.sqlite3.gpg"
+    payload = b"encrypted backup bytes"
+    backup.write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[1:3] == ["s3", "cp"]:
+            return subprocess.CompletedProcess(args, 0, "", "")
+        return subprocess.CompletedProcess(
+            args, 0,
+            json.dumps({
+                "ContentLength": len(payload),
+                "Metadata": {"sha256": digest},
+                "ServerSideEncryption": "AES256",
+            }),
+            "",
+        )
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    result = upload_encrypted_backup_to_s3(
+        backup, "s3://bd-master-backups/prod/backup.gpg",
+    )
+
+    assert result["status"] == "OFFSITE_BACKUP_VERIFIED"
+    assert result["sha256"] == digest
+    assert result["server_side_encryption"] == "AES256"
+    assert calls[0][1:3] == ["s3", "cp"]
+    assert "--sse" in calls[0] and "AES256" in calls[0]
+    assert calls[1][1:3] == ["s3api", "head-object"]
+
+
+def test_offsite_upload_supports_explicit_kms_and_rejects_remote_mismatch(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import subprocess
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    backup = tmp_path / "backup.gpg"
+    backup.write_bytes(b"ciphertext")
+    digest = hashlib.sha256(b"ciphertext").hexdigest()
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[1:3] == ["s3", "cp"]:
+            return subprocess.CompletedProcess(args, 0, "", "")
+        return subprocess.CompletedProcess(
+            args, 0,
+            json.dumps({
+                "ContentLength": 999,
+                "Metadata": {"sha256": digest},
+                "ServerSideEncryption": "aws:kms",
+            }),
+            "",
+        )
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="verification failed"):
+        upload_encrypted_backup_to_s3(
+            backup, "s3://bd-master-backups/prod/backup.gpg",
+            kms_key_id="arn:aws:kms:eu-west-1:123456789012:key/example",
+        )
+    assert "--sse-kms-key-id" in calls[0]
+
+
+def test_offsite_upload_rejects_plaintext_and_malformed_destinations(tmp_path):
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    plaintext = tmp_path / "database.sqlite3"
+    plaintext.write_bytes(b"SQLite")
+    with pytest.raises(ValueError, match=".gpg"):
+        upload_encrypted_backup_to_s3(plaintext, "s3://bucket/key.gpg")
+
+    encrypted = tmp_path / "backup.gpg"
+    encrypted.write_bytes(b"ciphertext")
+    for uri in ("https://bucket/key.gpg", "s3://bucket", "s3://bucket/../escape.gpg"):
+        with pytest.raises(ValueError, match="s3://bucket/key"):
+            upload_encrypted_backup_to_s3(encrypted, uri)
+
+
+def test_offsite_upload_requires_aws_cli(tmp_path, monkeypatch):
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    backup = tmp_path / "backup.gpg"
+    backup.write_bytes(b"ciphertext")
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: None)
+    with pytest.raises(RuntimeError, match="AWS CLI"):
+        upload_encrypted_backup_to_s3(backup, "s3://bucket/path/backup.gpg")
