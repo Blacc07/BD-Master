@@ -1,0 +1,167 @@
+import sqlite3
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from bd_master.database.repository import SQLiteRepository
+from bd_master.models import Company
+from bd_master.research.hft_external_corroboration import assess_hft_external_article
+
+
+def company():
+    return Company("Example Markets", "https://company.example.com")
+
+
+def article(**overrides):
+    item = {
+        "source_url": "https://industry.example.net/story/example-markets",
+        "page_title": "Example Markets expands institutional market-making",
+        "extracted_text": (
+            "Example Markets provides market making and liquidity provision "
+            "for institutional digital asset venues."
+        ),
+        "retrieved_at": "2026-12-23T10:00:00+00:00",
+        "published_at": "2026-12-22T09:00:00Z",
+    }
+    item.update(overrides)
+    return item
+
+
+def assess(observation=None, **kwargs):
+    return assess_hft_external_article(
+        {"company_id": "company-1", "name": "Example Markets"},
+        "https://company.example.com",
+        observation or article(),
+        as_of=datetime(2026, 12, 24, tzinfo=timezone.utc),
+        **kwargs,
+    )
+
+
+def test_exact_company_identity_and_explicit_hft_activity_are_candidates():
+    result = assess()
+    assert result["status"] == "EXTERNAL_HFT_ACTIVITY_CANDIDATE"
+    assert result["identity_match"] == "EXACT_COMPANY_NAME"
+    assert result["activity_claims"][0]["claim_category"] == "MARKET_MAKING"
+    assert result["review_status"] == "UNREVIEWED"
+    assert result["qualification_usable"] is False
+
+
+def test_official_domain_mention_can_attribute_article_without_name():
+    result = assess(article(
+        page_title="Institutional liquidity services",
+        extracted_text="The company at company.example.com provides market making.",
+    ))
+    assert result["identity_match"] == "EXACT_OFFICIAL_DOMAIN"
+    assert result["status"] == "EXTERNAL_HFT_ACTIVITY_CANDIDATE"
+
+
+def test_ambiguous_short_or_single_word_company_name_is_not_attributed():
+    with pytest.raises(ValueError, match="explicitly identify"):
+        assess_hft_external_article(
+            {"company_id": "c", "name": "Atlas"},
+            "https://atlas.example.com",
+            article(page_title="Atlas market making", extracted_text="Atlas provides liquidity."),
+        )
+
+
+def test_unrelated_article_is_rejected():
+    with pytest.raises(ValueError, match="explicitly identify"):
+        assess(article(page_title="Market making trends", extracted_text="Several firms provide liquidity."))
+
+
+def test_negated_hft_activity_does_not_create_claim():
+    result = assess(article(
+        page_title="Example Markets strategy update",
+        extracted_text="Example Markets no longer provides market making services.",
+    ))
+    assert result["status"] == "NO_EXPLICIT_HFT_ACTIVITY_MATCH"
+    assert result["activity_claims"] == []
+
+
+def test_stale_article_is_retained_but_has_no_activity_claims():
+    result = assess(article(retrieved_at="2026-08-01T10:00:00Z"))
+    assert result["status"] == "STALE_ARTICLE"
+    assert result["freshness"] == "STALE"
+    assert result["activity_claims"] == []
+
+
+def test_future_timestamp_is_rejected():
+    with pytest.raises(ValueError, match="future"):
+        assess(article(retrieved_at="2027-01-01T00:00:00Z"))
+
+
+def test_same_company_domain_is_rejected():
+    with pytest.raises(ValueError, match="separate"):
+        assess(article(source_url="https://news.company.example.com/story"))
+
+
+def test_known_affiliated_domain_is_not_independent_support():
+    result = assess(known_affiliated_domains=["example.net"])
+    assert result["status"] == "NON_INDEPENDENT_SOURCE"
+    assert result["independence_assessment"] == "KNOWN_AFFILIATED_DOMAIN"
+
+
+def test_prior_publisher_domain_is_not_independent_support():
+    result = assess(prior_source_urls=["https://industry.example.net/older-story"])
+    assert result["status"] == "NON_INDEPENDENT_SOURCE"
+
+
+def test_duplicate_article_content_is_not_independent_support():
+    from bd_master.research.source_independence import content_fingerprint
+    body = article()["extracted_text"]
+    result = assess(prior_content_fingerprints=[content_fingerprint(body)])
+    assert result["status"] == "NON_INDEPENDENT_SOURCE"
+
+
+def test_insecure_article_url_is_rejected():
+    with pytest.raises(ValueError, match="HTTPS"):
+        assess(article(source_url="http://industry.example.net/story"))
+
+
+def test_article_retrieval_timestamp_must_be_timezone_aware():
+    with pytest.raises(ValueError, match="timezone"):
+        assess(article(retrieved_at="2026-12-23T10:00:00"))
+
+
+def test_persist_hft_external_candidate_is_idempotent_and_non_qualifying(tmp_path):
+    repo = SQLiteRepository(tmp_path / "hft-external.sqlite3")
+    item = company()
+    repo.save_company(item)
+    candidate = assess_hft_external_article(
+        {"company_id": item.company_id, "name": item.name},
+        item.website,
+        article(),
+        as_of=datetime(2026, 12, 24, tzinfo=timezone.utc),
+    )
+    first = repo.save_hft_external_corroboration(item.company_id, candidate)
+    second = repo.save_hft_external_corroboration(item.company_id, candidate)
+    assert first == second
+    records = repo.list_hft_external_corroboration(item.company_id)
+    assert len(records) == 1
+    assert records[0]["review_status"] == "UNREVIEWED"
+    assert records[0]["qualification_usable"] == 0
+    with sqlite3.connect(tmp_path / "hft-external.sqlite3") as db:
+        assert db.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM reviewed_commercial_metrics").fetchone()[0] == 0
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            db.execute("DELETE FROM hft_external_corroboration WHERE corroboration_id=?", (first,))
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            db.execute("UPDATE hft_external_corroboration SET review_status='REVIEWED' WHERE corroboration_id=?", (first,))
+
+
+def test_repository_rejects_wrong_company_and_qualifying_candidate(tmp_path):
+    repo = SQLiteRepository(tmp_path / "hft-external.sqlite3")
+    item = company()
+    repo.save_company(item)
+    candidate = assess_hft_external_article(
+        {"company_id": item.company_id, "name": item.name},
+        item.website,
+        article(),
+        as_of=datetime(2026, 12, 24, tzinfo=timezone.utc),
+    )
+    invalid = dict(candidate, company_id="another-company")
+    with pytest.raises(ValueError, match="non-qualifying"):
+        repo.save_hft_external_corroboration(item.company_id, invalid)
+    invalid = dict(candidate, qualification_usable=True)
+    with pytest.raises(ValueError, match="non-qualifying"):
+        repo.save_hft_external_corroboration(item.company_id, invalid)
