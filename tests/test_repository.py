@@ -190,3 +190,29 @@ def test_first_party_research_queue_keeps_pipeline_opportunities_independent(tmp
         (company.company_id, Pipeline.MARKET_MAKING_HFT.value),
         (company.company_id, Pipeline.CRYPTO_PAYMENTS.value),
     }
+
+
+
+def test_list_contacts_excludes_records_not_marked_public(tmp_path):
+    database = tmp_path / "contacts.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Example Company", "https://example.com")
+    repo.save_company(company, actor="test")
+
+    with sqlite3.connect(database) as connection:
+        connection.executemany(
+            """INSERT INTO contacts(
+                   company_id,full_name,role,source_url,publicly_listed,email
+               ) VALUES(?,?,?,?,?,?)""",
+            [
+                (company.company_id, "Public Person", "Director",
+                 "https://example.com/team", 1, "public@example.com"),
+                (company.company_id, "Private Person", "Employee",
+                 "https://example.com/private", 0, "private@example.com"),
+            ],
+        )
+
+    contacts = repo.list_contacts(company.company_id)
+
+    assert [item["full_name"] for item in contacts] == ["Public Person"]
+    assert all(item["publicly_listed"] == 1 for item in contacts)
