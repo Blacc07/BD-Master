@@ -98,7 +98,11 @@ def assess_hft_market_context_trend(
         if not isinstance(market, dict):
             rejected.append("MARKET_DATA_MISSING")
             continue
-        observed = _timestamp(item.get("observed_at") or market.get("observed_at"))
+        try:
+            observed = _timestamp(item.get("observed_at") or market.get("observed_at"))
+        except ValueError:
+            rejected.append("INVALID_SNAPSHOT_TIMESTAMP")
+            continue
         if observed > now + timedelta(minutes=5):
             rejected.append("FUTURE_SNAPSHOT")
             continue
@@ -106,11 +110,20 @@ def assess_hft_market_context_trend(
             rejected.append("OUTSIDE_TREND_LOOKBACK")
             continue
         row = {"symbol": symbol, "observed_at": observed, "values": {}}
+        invalid_metric = False
         for metric, (section, field) in METRICS.items():
             block = market.get(section)
             if not isinstance(block, dict):
-                raise ValueError(f"Snapshot is missing {section}.{field}")
-            row["values"][metric] = _number(block.get(field), f"{section}.{field}")
+                invalid_metric = True
+                break
+            try:
+                row["values"][metric] = _number(block.get(field), f"{section}.{field}")
+            except ValueError:
+                invalid_metric = True
+                break
+        if invalid_metric:
+            rejected.append("INVALID_MARKET_METRIC")
+            continue
         accepted.append(row)
         symbols.add(symbol)
 
