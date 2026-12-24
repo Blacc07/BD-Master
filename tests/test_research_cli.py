@@ -149,6 +149,7 @@ def test_parser_exposes_people_fetch_and_candidate_listing():
 def test_contact_cli_explicitly_reviews_public_people_candidate(monkeypatch, capsys):
     monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
     monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst")
+    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst")
     args = argparse.Namespace(
         db="test.sqlite3", contact_command="review-candidate", company_id="company-123",
         candidate_id=42, decision="APPROVE_AS_CONTACT", actor="analyst",
