@@ -142,3 +142,56 @@ def backup_database_encrypted(
         "plaintext_temporary_removed": True,
         "source_backup_status": backup_result["status"],
     }
+
+
+def restore_database_encrypted(
+    encrypted_path: str | Path,
+    destination_path: str | Path,
+    passphrase: str,
+    *,
+    overwrite: bool = False,
+) -> dict:
+    """Decrypt, validate, and atomically restore an encrypted SQLite backup."""
+    import shutil
+    import subprocess
+
+    if not passphrase or not passphrase.strip():
+        raise ValueError("A non-empty backup encryption passphrase is required")
+    gpg = shutil.which("gpg")
+    if not gpg:
+        raise RuntimeError("GPG is required for encrypted restores but was not found")
+    encrypted = Path(encrypted_path).resolve()
+    destination = Path(destination_path).resolve()
+    if not encrypted.is_file():
+        raise FileNotFoundError(f"Encrypted backup does not exist: {encrypted}")
+    if encrypted == destination:
+        raise ValueError("Restore destination must differ from encrypted backup")
+    if destination.exists() and not overwrite:
+        raise FileExistsError(f"Restore destination already exists: {destination}; pass overwrite=True to replace it")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix=".bd-master-restore-", dir=destination.parent) as workdir:
+        plaintext = Path(workdir) / "restored.sqlite3"
+        try:
+            subprocess.run(
+                [gpg, "--batch", "--yes", "--no-symkey-cache", "--pinentry-mode", "loopback",
+                 "--passphrase-fd", "0", "--decrypt", "--output", str(plaintext), str(encrypted)],
+                input=passphrase.encode("utf-8") + b"\n", stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, check=True, timeout=90,
+            )
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError("Encrypted backup could not be decrypted; destination was not changed") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("Encrypted backup restore timed out; destination was not changed") from exc
+        verification = verify_database(plaintext)
+        os.chmod(plaintext, 0o600)
+        os.replace(plaintext, destination)
+
+    return {
+        "backup": str(encrypted), "database": str(destination),
+        "integrity": verification["integrity"],
+        "foreign_key_violations": verification["foreign_key_violations"],
+        "status": "DATABASE_RESTORED",
+        "overwrote_existing_destination": bool(overwrite),
+        "plaintext_temporary_removed": True,
+    }
