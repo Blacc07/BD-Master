@@ -47,7 +47,8 @@ def upload_encrypted_backup_to_s3(
     aws = shutil.which("aws")
     if not aws:
         raise RuntimeError("AWS CLI v2 is required for off-site backup upload")
-    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    with source.open("rb") as backup_file:
+        digest = hashlib.file_digest(backup_file, "sha256").hexdigest()
     size = source.stat().st_size
     expected_sse = "aws:kms" if kms_key_id else "AES256"
 
