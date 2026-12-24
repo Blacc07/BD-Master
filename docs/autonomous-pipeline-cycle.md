@@ -153,3 +153,16 @@ bd-master db-backup-upload \
 After upload, BD-Master calls `head-object` and checks remote content length, a SHA-256 digest stored as object metadata, and the expected server-side encryption mode. The command does not delete the local copy or any remote object. A failed or mismatched verification is an error, not a successful backup.
 
 This implementation uses the AWS CLI and S3 API; it has not been connected to a real bucket in this project. Before production use, provision a private bucket with public access blocked, versioning, lifecycle/retention policy, encryption policy, audit logging, least-privilege write/read roles, and a separate recovery role. Test a real upload and download/restore using deployment credentials. Keep GPG passphrase recovery separate from AWS access and document key rotation and break-glass recovery. No bucket name, account, credentials, or storage policy is assumed here.
+
+
+To recover a verified off-site object into a new local encrypted file:
+
+```bash
+bd-master db-backup-download \
+  --source s3://YOUR_PRIVATE_BACKUP_BUCKET/bd-master/prod/bd-master-20261224.sqlite3.gpg \
+  --destination recovery/bd-master-20261224.sqlite3.gpg
+```
+
+The downloader reads the remote object metadata, downloads to a same-directory temporary file, verifies the exact byte count and SHA-256 digest, then atomically publishes the local `.gpg` file with restrictive permissions. It refuses to overwrite an existing local file unless `--overwrite` is explicitly supplied. After download, use `db-restore` to decrypt and validate into a separate SQLite destination, then perform application-level reconciliation before any cutover.
+
+A remote SHA-256 value stored in object metadata is an integrity cross-check, not a cryptographic signature against a malicious storage administrator. The GPG authenticated encryption check performed by `db-restore` remains required. The S3 download and restore path has unit coverage only; it still needs a real-bucket disaster-recovery drill.
