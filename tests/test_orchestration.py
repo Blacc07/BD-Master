@@ -1008,3 +1008,79 @@ def test_hft_external_article_candidates_persist_only_with_explicit_opt_in(monke
     assert repo.saved_hft_external[0][2] == "test-runner"
     assert result["safety"]["external_corroboration_candidates_are_qualification_evidence"] is False
     assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
+
+
+def test_persisted_cycle_auto_onboards_strict_identity_as_review_required_company(monkeypatch, tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.discovery.signals import DiscoverySignal
+    import bd_master.new_company_research as new_company_research
+
+    database = tmp_path / "auto-onboard-cycle.sqlite3"
+    repo = SQLiteRepository(database)
+    signal = DiscoverySignal(
+        pipeline=Pipeline.CRYPTO_PAYMENTS,
+        source_name="Test publisher",
+        feed_url="https://news.example.org/rss",
+        article_url="https://news.example.org/story",
+        title="Merchant payments provider announces crypto settlement",
+        summary="Example Pay Services operates at examplepayservices.com.",
+        publisher="news.example.org",
+        published_at=None,
+        matched_terms=("crypto settlement",),
+        observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc),
+    )
+
+    class OneSignalAdapter:
+        def __init__(self, feeds):
+            pass
+
+        def discover(self, pipeline):
+            return [signal] if pipeline == Pipeline.CRYPTO_PAYMENTS else []
+
+    def identity_homepage(official_website, page_url, purpose):
+        return {
+            "purpose": purpose,
+            "source_url": official_website,
+            "page_title": "Example Pay Services",
+            "text": "Example Pay Services operates a crypto payment gateway for merchants.",
+            "retrieved_at": "2026-12-23T10:00:00+00:00",
+            "structured_data": [json.dumps({
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                "name": "Example Pay Services",
+                "legalName": "Example Pay Services Limited",
+                "url": official_website + "/",
+            })],
+        }
+
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", OneSignalAdapter)
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", identity_homepage)
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", persist=True, actor="test-runner",
+    )
+    assert result["totals"]["new_company_identity_candidates_persisted"] == 1
+    assert result["totals"]["new_company_identity_shells_auto_onboarded"] == 1
+    assert result["safety"]["new_company_records_created"] == 1
+    assert result["safety"]["signals_linked_or_promoted"] == 1
+    assert result["new_company_auto_onboarding"][0]["status"] == "AUTO_ONBOARDED_REVIEW_REQUIRED"
+    companies = repo.list_companies()
+    assert len(companies) == 1
+    assert companies[0]["name"] == "Example Pay Services"
+    assert companies[0]["website"] == "https://examplepayservices.com"
+    with sqlite3.connect(database) as connection:
+        opportunity = connection.execute(
+            "SELECT pipeline,status,score FROM opportunities WHERE company_id=?",
+            (companies[0]["company_id"],),
+        ).fetchone()
+        evidence_count = connection.execute("SELECT COUNT(*) FROM evidence").fetchone()[0]
+        submission_count = connection.execute("SELECT COUNT(*) FROM submissions").fetchone()[0]
+        candidate = connection.execute(
+            "SELECT review_status,qualification_usable FROM new_company_identity_candidates"
+        ).fetchone()
+    assert opportunity == ("crypto_payments", "REVIEW_REQUIRED", 0.0)
+    assert evidence_count == 0
+    assert submission_count == 0
+    assert candidate == ("UNREVIEWED", 0)
