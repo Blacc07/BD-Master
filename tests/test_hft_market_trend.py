@@ -106,8 +106,9 @@ def test_mixed_symbols_are_rejected():
 def test_invalid_numeric_market_data_is_rejected():
     item = observation(24)
     item["snapshot"]["market_snapshot"]["ticker_24h"]["quote_volume"] = float("nan")
-    with pytest.raises(ValueError, match="finite non-negative"):
-        assess_hft_market_context_trend([item], as_of=AS_OF)
+    result = assess_hft_market_context_trend([item], as_of=AS_OF)
+    assert result["observation_count"] == 0
+    assert "INVALID_MARKET_METRIC" in result["rejected_observation_reasons"]
 
 
 def test_naive_as_of_timestamp_is_rejected():
