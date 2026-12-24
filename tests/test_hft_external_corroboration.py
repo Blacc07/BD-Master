@@ -214,9 +214,9 @@ def test_repository_rejects_claims_with_unverified_or_inconsistent_provenance(tm
         repo.save_hft_external_corroboration(item.company_id, invalid)
 
 
-def persisted_review_candidate(tmp_path, *, published_at="2026-12-22T09:00:00Z"):
+def persisted_review_candidate(tmp_path, *, published_at="2026-12-22T09:00:00Z", database_name="hft-review"):
     tmp_path.mkdir(parents=True, exist_ok=True)
-    repository = SQLiteRepository(tmp_path / "hft-review.sqlite3")
+    repository = SQLiteRepository(tmp_path / f"{database_name}.sqlite3")
     registered = company()
     repository.save_company(registered)
     candidate = assess_hft_external_article(
@@ -303,7 +303,7 @@ def test_hft_approval_rejects_stale_article_and_metric_claim_mismatch(tmp_path):
             company_attribution_confirmed=True, independent_publisher_confirmed=True,
         )
     repository2, registered2, candidate_id2 = persisted_review_candidate(
-        tmp_path / "mismatch",
+        tmp_path, database_name="hft-review-mismatch",
     )
     with pytest.raises(ValueError, match="not supported"):
         repository2.review_hft_external_corroboration(
