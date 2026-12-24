@@ -152,6 +152,15 @@ def test_persist_hft_external_candidate_is_idempotent_and_non_qualifying(tmp_pat
     assert len(records) == 1
     assert records[0]["review_status"] == "UNREVIEWED"
     assert records[0]["qualification_usable"] == 0
+    from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
+    from bd_master.qualification.decision import evaluate_candidate
+    payload = build_reviewed_evidence_payload(
+        repo, item.company_id, "market_making_hft",
+        {}, as_of=datetime(2026, 12, 24, tzinfo=timezone.utc),
+    )
+    decision = evaluate_candidate(payload, as_of=datetime(2026, 12, 24, tzinfo=timezone.utc))
+    assert decision.submission_eligible is False
+    assert all(value != "PASS" for value in payload["hard_checks"].values())
     with sqlite3.connect(tmp_path / "hft-external.sqlite3") as db:
         assert db.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == 0
         assert db.execute("SELECT COUNT(*) FROM reviewed_commercial_metrics").fetchone()[0] == 0
