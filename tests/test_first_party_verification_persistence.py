@@ -9,21 +9,22 @@ from bd_master.models import Company
 
 def _verification(company_id, **overrides):
     source_url = "https://example.com/markets"
+    observed_at = datetime.now(timezone.utc).isoformat()
     result = {
         "status": "SOURCE_AND_IDENTITY_VERIFIED",
         "company_id": company_id,
         "pipeline": "market_making_hft",
         "source_url": source_url,
-        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "retrieved_at": observed_at,
         "verified_claims": [
             {
                 "claim": "company_identity_and_first_party_presence",
                 "source_name": "Recorded company first-party website",
                 "source_url": source_url,
-                "observed_at": datetime.now(timezone.utc).isoformat(),
+                "observed_at": observed_at,
                 "excerpt": "Example Markets",
                 "source_reliability": 0.75,
-                "verification_basis": "Exact recorded company name on official domain",
+                "verification_basis": "Exact recorded company name on recorded official HTTPS domain",
             },
             {
                 "claim": "market_making_or_hft_activity",
@@ -32,7 +33,7 @@ def _verification(company_id, **overrides):
                 "observed_at": datetime.now(timezone.utc).isoformat(),
                 "excerpt": "Example Markets provides market making services.",
                 "source_reliability": 0.75,
-                "verification_basis": "Explicit company disclosure",
+                "verification_basis": "Explicit non-negated first-party wording; claim remains a company disclosure",
             },
         ],
         "commercial_metrics": {},
@@ -156,3 +157,19 @@ def test_first_party_verification_assessments_are_append_only_at_database_level(
     assert len(records) == 1
     assert records[0]["assessment_status"] == "SOURCE_AND_IDENTITY_VERIFIED"
     assert records[0]["qualification_usable"] is False
+
+
+def test_first_party_verification_rejects_forged_reliability_and_provenance(tmp_path):
+    repo = SQLiteRepository(tmp_path / "first-party-provenance.sqlite3")
+    company = Company("Example Markets", "https://example.com")
+    repo.save_company(company)
+
+    forged_reliability = _verification(company.company_id)
+    forged_reliability["verified_claims"][1]["source_reliability"] = 1.0
+    with pytest.raises(ValueError, match="configured verifier value"):
+        repo.save_first_party_verification(company.company_id, forged_reliability)
+
+    forged_basis = _verification(company.company_id)
+    forged_basis["verified_claims"][1]["verification_basis"] = "Independently verified by third parties"
+    with pytest.raises(ValueError, match="verification basis"):
+        repo.save_first_party_verification(company.company_id, forged_basis)
