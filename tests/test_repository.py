@@ -216,3 +216,24 @@ def test_list_contacts_excludes_records_not_marked_public(tmp_path):
 
     assert [item["full_name"] for item in contacts] == ["Public Person"]
     assert all(item["publicly_listed"] == 1 for item in contacts)
+
+
+
+def test_automated_decision_rejects_non_boolean_submission_eligibility(tmp_path):
+    repo = SQLiteRepository(tmp_path / "strict-eligibility.sqlite3")
+    company = Company("Example Company", "https://example.com")
+    repo.save_company(company, actor="test")
+
+    decision = {
+        "pipeline": "market_making_hft",
+        "status": "QUALIFIED_HIGH",
+        "submission_eligible": "false",
+        "opportunity_score": 80,
+        "evidence_confidence": 90,
+        "evaluated_at": "2026-12-24T10:00:00+00:00",
+        "reasons": [],
+    }
+
+    import pytest
+    with pytest.raises(ValueError, match="submission_eligible must be a boolean"):
+        repo.save_automated_decision(company.company_id, decision)
