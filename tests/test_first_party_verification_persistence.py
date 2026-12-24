@@ -129,3 +129,29 @@ def test_first_party_verification_cli_lists_audit_records_without_qualification(
     assert output["count"] == 1
     assert output["qualification_usable"] is False
     assert output["assessments"][0]["review_status"] == "UNREVIEWED"
+
+
+def test_first_party_verification_assessments_are_append_only_at_database_level(tmp_path):
+    repo = SQLiteRepository(tmp_path / "first-party-immutable.sqlite3")
+    company = Company("Example Markets", "https://example.com")
+    repo.save_company(company)
+    assessment_id = repo.save_first_party_verification(
+        company.company_id, _verification(company.company_id),
+    )
+
+    with repo._connect() as connection:
+        with pytest.raises(Exception, match="assessments are immutable"):
+            connection.execute(
+                "UPDATE first_party_verification_assessments SET assessment_status='STALE' WHERE assessment_id=?",
+                (assessment_id,),
+            )
+        with pytest.raises(Exception, match="assessments are immutable"):
+            connection.execute(
+                "DELETE FROM first_party_verification_assessments WHERE assessment_id=?",
+                (assessment_id,),
+            )
+
+    records = repo.list_first_party_verifications(company.company_id)
+    assert len(records) == 1
+    assert records[0]["assessment_status"] == "SOURCE_AND_IDENTITY_VERIFIED"
+    assert records[0]["qualification_usable"] is False
