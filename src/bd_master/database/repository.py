@@ -1265,13 +1265,39 @@ class SQLiteRepository:
         publisher = source.hostname.lower().removeprefix("www.").rstrip(".")
         if publisher != candidate.get("publisher_domain"):
             raise ValueError("Publisher domain does not match external source URL")
+        allowed_statuses = {
+            "EXTERNAL_HFT_ACTIVITY_CANDIDATE",
+            "NO_EXPLICIT_HFT_ACTIVITY_MATCH",
+            "NON_INDEPENDENT_SOURCE",
+            "STALE_ARTICLE",
+            "PUBLICATION_DATE_UNKNOWN",
+        }
+        if candidate.get("status") not in allowed_statuses:
+            raise ValueError("Unsupported HFT external corroboration status")
+        if candidate.get("freshness") not in {"FRESH", "STALE", "UNKNOWN"}:
+            raise ValueError("HFT external corroboration freshness is required")
+        provenance = candidate.get("source_provenance")
+        if (not isinstance(provenance, dict)
+                or provenance.get("independent_publisher_verified") is not False
+                or provenance.get("qualification_usable") is not False):
+            raise ValueError("Publisher independence must remain unverified and non-qualifying")
         claims = candidate.get("activity_claims")
+        allowed_claims = {
+            "MARKET_MAKING",
+            "HIGH_FREQUENCY_OR_PROPRIETARY_TRADING",
+            "INSTITUTIONAL_MARKET_ACTIVITY",
+        }
         if not isinstance(claims, list) or any(
-            not isinstance(item, dict) or item.get("qualification_usable") is not False
+            not isinstance(item, dict)
+            or item.get("claim_category") not in allowed_claims
+            or not isinstance(item.get("excerpt"), str) or not item["excerpt"].strip()
+            or item.get("qualification_usable") is not False
             or item.get("review_status") != "UNREVIEWED"
             for item in claims
         ):
-            raise ValueError("Every HFT activity claim must remain unreviewed and non-qualifying")
+            raise ValueError("Every HFT activity claim must be allowed, unreviewed and non-qualifying")
+        if candidate["freshness"] != "FRESH" and claims:
+            raise ValueError("Stale or publication-date-unknown articles cannot contain activity claims")
         fingerprint = candidate.get("content_fingerprint")
         if (not isinstance(fingerprint, str) or len(fingerprint) != 64
                 or any(ch not in "0123456789abcdef" for ch in fingerprint)):
