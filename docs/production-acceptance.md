@@ -60,3 +60,8 @@ end-to-end acceptance. Do not lower thresholds to manufacture a passing result.
 ## Analyst identity gate
 
 CLI analyst-review commands now resolve the actor from the authenticated GitHub CLI account via `gh api user`; caller-supplied reviewer/actor strings are only compatibility assertions and must match the verified account. This is a useful fail-closed workstation control, not a complete authorization boundary. Production acceptance still requires a controlled review service or equivalent authenticated principal injection, role-based authorization, protection against direct SQLite access, and independently retained audit records. Do not represent free-form calls to repository methods as authenticated reviews.
+
+
+## Production reviewer authorization architecture
+
+The proposed service-level design and threat boundaries are documented in [reviewer-authorization-architecture.md](reviewer-authorization-architecture.md). This is a design specification only; no OIDC review service, role enforcement, transactional outbox, or independent audit sink is claimed to be implemented. Issue #58 remains a release blocker until the design is implemented, independently reviewed, and operationally tested.
