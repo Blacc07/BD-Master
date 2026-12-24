@@ -100,3 +100,16 @@ original article candidate remains unchanged and unreviewed; its listing shows
 the separate review decision. Each candidate can receive only one decision.
 This is an analyst attestation workflow, not automated certification: the
 reviewer must perform the source and publisher checks outside the software.
+
+
+
+### Publication-date provenance
+
+The HFT article freshness gate uses publication metadata extracted from the
+article page itself (supported article/Open Graph metadata, HTML
+`datePublished` metadata, or JSON-LD `datePublished`). An RSS feed item's
+`published_at` value is discovery metadata only and is never substituted for
+the article's publication date. If the article page does not expose a
+timezone-aware publication date, the candidate is retained as
+`PUBLICATION_DATE_UNKNOWN`, carries no activity claims, and cannot be
+approved into qualification evidence.
