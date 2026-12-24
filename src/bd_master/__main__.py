@@ -102,7 +102,7 @@ def _run_review(args) -> None:
     if args.review_command == "list":
         print(json.dumps(repo.list_signals(args.state, args.pipeline), indent=2, ensure_ascii=False))
     elif args.review_command == "set-state":
-        repo.update_signal_review(args.signal_id, args.target_state, args.actor, args.notes)
+        repo.update_signal_review(args.signal_id, args.target_state, _authenticated_reviewer(args.actor), args.notes)
         print(json.dumps({"updated": args.signal_id, "review_state": args.target_state}))
     elif args.review_command == "export":
         path = export_signals(repo.list_signals(args.state, args.pipeline), args.destination)
@@ -114,7 +114,7 @@ def _run_review(args) -> None:
             website=args.website,
             first_party_evidence_url=args.evidence_url,
             first_party_evidence_excerpt=args.evidence_excerpt,
-            actor=args.actor,
+            actor=_authenticated_reviewer(args.actor),
             country=args.country,
         )
         print(json.dumps({"promoted": args.signal_id, "company_id": company_id,
@@ -680,7 +680,7 @@ def build_parser() -> argparse.ArgumentParser:
     state = review_commands.add_parser("set-state", help="Move a signal through the review workflow")
     state.add_argument("signal_id")
     state.add_argument("target_state", choices=["NEW", "IN_REVIEW", "DISMISSED"])
-    state.add_argument("--actor", required=True)
+    state.add_argument("--actor", default=None)
     state.add_argument("--notes")
 
     promote = review_commands.add_parser("promote", help="Create a REVIEW_REQUIRED company from a reviewed signal")
@@ -689,7 +689,7 @@ def build_parser() -> argparse.ArgumentParser:
     promote.add_argument("--website", required=True)
     promote.add_argument("--evidence-url", required=True)
     promote.add_argument("--evidence-excerpt", required=True)
-    promote.add_argument("--actor", required=True)
+    promote.add_argument("--actor", default=None)
     promote.add_argument("--country")
 
     evidence = subparsers.add_parser("evidence", help="Record source-backed evidence for one pipeline")
