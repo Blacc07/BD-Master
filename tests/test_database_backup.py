@@ -182,3 +182,83 @@ def test_encrypted_restore_wrong_passphrase_does_not_publish_database(tmp_path):
     with pytest.raises(RuntimeError, match="could not be decrypted"):
         restore_database_encrypted(encrypted, destination, "incorrect-secret")
     assert not destination.exists()
+
+
+def test_backup_retention_defaults_to_preview_and_preserves_latest(tmp_path):
+    import os
+    from bd_master.database.backup import plan_backup_retention
+
+    now = 2_000_000_000
+    old_names = [f"bd-master-{index}.sqlite3.gpg" for index in range(5)]
+    for index, name in enumerate(old_names):
+        path = tmp_path / name
+        path.write_bytes(b"encrypted-placeholder")
+        os.utime(path, (now - (60 - index) * 86400, now - (60 - index) * 86400))
+    recent = tmp_path / "bd-master-recent.sqlite3.gpg"
+    recent.write_bytes(b"recent")
+    os.utime(recent, (now - 2 * 86400, now - 2 * 86400))
+    unrelated = tmp_path / "other.sqlite3.gpg"
+    unrelated.write_bytes(b"unrelated")
+
+    result = plan_backup_retention(
+        tmp_path, retain_days=30, keep_latest=2, now=now,
+    )
+
+    assert result["mode"] == "PREVIEW"
+    assert result["candidate_count"] == 6
+    assert result["expired_count"] == 4
+    assert len(result["would_remove"]) == 4
+    assert result["removed"] == []
+    assert all((tmp_path / name).exists() for name in old_names)
+    assert unrelated.exists()
+
+
+def test_backup_retention_apply_removes_only_expired_matching_files(tmp_path):
+    import os
+    from bd_master.database.backup import plan_backup_retention
+
+    now = 2_000_000_000
+    old_paths = []
+    for index in range(4):
+        path = tmp_path / f"bd-master-old-{index}.sqlite3.gpg"
+        path.write_bytes(b"backup")
+        timestamp = now - (50 + index) * 86400
+        os.utime(path, (timestamp, timestamp))
+        old_paths.append(path)
+    recent = tmp_path / "bd-master-new.sqlite3.gpg"
+    recent.write_bytes(b"recent")
+    timestamp = now - 3 * 86400
+    os.utime(recent, (timestamp, timestamp))
+    unrelated = tmp_path / "bd-master-not-a-backup.txt"
+    unrelated.write_bytes(b"keep")
+
+    result = plan_backup_retention(
+        tmp_path, retain_days=30, keep_latest=2, now=now, apply=True,
+    )
+
+    assert result["mode"] == "APPLY"
+    assert len(result["removed"]) == 3
+    assert sum(path.exists() for path in old_paths) == 1
+    assert recent.exists()
+    assert unrelated.exists()
+
+
+def test_backup_retention_ignores_symlinks_and_rejects_unsafe_options(tmp_path):
+    from bd_master.database.backup import plan_backup_retention
+
+    target = tmp_path / "outside.sqlite3.gpg"
+    target.write_bytes(b"do not touch")
+    link = tmp_path / "bd-master-link.sqlite3.gpg"
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable on this platform")
+
+    result = plan_backup_retention(tmp_path, apply=True)
+    assert result["candidate_count"] == 0
+    assert target.exists()
+
+    with pytest.raises(ValueError, match="at least 1"):
+        plan_backup_retention(tmp_path, retain_days=0)
+    with pytest.raises(ValueError, match="simple filename"):
+        plan_backup_retention(tmp_path, prefix="../")
