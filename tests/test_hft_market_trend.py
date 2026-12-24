@@ -212,3 +212,29 @@ def test_saved_repository_observations_feed_the_trend_report(tmp_path):
     assert result["status"] == "MULTI_DAY_MARKET_CONTEXT_CANDIDATE"
     assert result["observation_count"] == 3
     assert result["qualification_usable"] is False
+
+
+def test_conflicting_values_at_same_timestamp_are_excluded():
+    first = observation(22, quote_volume=1000)
+    second = observation(23, quote_volume=1200)
+    third = observation(24, quote_volume=1400)
+    conflicting_duplicate = observation(24, quote_volume=999999)
+
+    result = assess_hft_market_context_trend(
+        [first, second, third, conflicting_duplicate], as_of=AS_OF,
+    )
+
+    assert result["status"] == "INSUFFICIENT_HISTORY"
+    assert result["observation_count"] == 2
+    assert result["metrics"] == {}
+    assert "CONFLICTING_DUPLICATE_TIMESTAMP" in result["rejected_observation_reasons"]
+
+
+def test_identical_duplicate_timestamp_is_counted_once():
+    repeated = observation(24, quote_volume=1400)
+    result = assess_hft_market_context_trend(
+        [observation(22), observation(23), repeated, observation(24)],
+        as_of=AS_OF,
+    )
+    assert result["observation_count"] == 3
+    assert result["status"] == "MULTI_DAY_MARKET_CONTEXT_CANDIDATE"
