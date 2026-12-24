@@ -55,3 +55,8 @@ gates above have passing evidence, a durable database and restore procedure
 are configured, the latest PR #50 changes and required dependency chain are
 integrated and validated on `main`, and both pipelines pass real-prospect
 end-to-end acceptance. Do not lower thresholds to manufacture a passing result.
+
+
+## Analyst identity gate
+
+CLI analyst-review commands now resolve the actor from the authenticated GitHub CLI account via `gh api user`; caller-supplied reviewer/actor strings are only compatibility assertions and must match the verified account. This is a useful fail-closed workstation control, not a complete authorization boundary. Production acceptance still requires a controlled review service or equivalent authenticated principal injection, role-based authorization, protection against direct SQLite access, and independently retained audit records. Do not represent free-form calls to repository methods as authenticated reviews.
