@@ -68,3 +68,34 @@ requires the existing explicit `--persist` opt-in. Article fetch and
 assessment errors are isolated per company/article and included in the cycle
 error report. This stage does not promote article candidates or create
 qualification decisions.
+
+
+
+## Explicit analyst review
+
+A stored article candidate remains unreviewed until a named analyst makes a
+one-time decision. Rejection records an immutable decision without creating
+qualification evidence or metrics. Approval is intentionally stricter than a
+hostname comparison: the analyst must explicitly attest that the exact
+company attribution is correct and that the publisher's ownership/editorial
+control is independent. Candidates already classified as same-company,
+affiliated, same-publisher, or duplicate-content are not approvable through
+this path.
+
+Example approval:
+
+    python -m bd_master research COMPANY_ID hft-review-corroboration CORROBORATION_ID --decision APPROVE_AS_EVIDENCE --reviewer analyst-id --claim-category MARKET_MAKING --metric-name liquidity_and_trading_activity --metric-value 82 --method "Reviewer-authored HFT activity scoring rubric" --evidence-confidence 0.9 --confirm-company-attribution --confirm-independent-publisher --notes "Attribution and publisher ownership checked"
+
+The analyst supplies the commercial score (0–100), confidence (0–1), and
+calculation method. The source publication date is used as the evidence
+observation time; it must be timezone-aware and within the 90-day freshness
+window. Market-making/HFT claims may support liquidity_and_trading_activity
+or market_quality_need. Institutional-market claims may support
+professional_maturity only. Unsupported claim/metric pairings are rejected.
+
+Approval atomically creates pipeline-scoped reviewed evidence, a reviewed
+commercial metric, an immutable review decision and an audit event. The
+original article candidate remains unchanged and unreviewed; its listing shows
+the separate review decision. Each candidate can receive only one decision.
+This is an analyst attestation workflow, not automated certification: the
+reviewer must perform the source and publisher checks outside the software.
