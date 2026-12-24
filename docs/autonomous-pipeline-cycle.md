@@ -34,7 +34,7 @@ Persist those reviewed-evidence decisions and any resulting internal submissions
 python -m bd_master run-cycle --db bd_master.sqlite3 --persist --evaluate-reviewed
 ```
 
-The command returns a structured JSON report with per-pipeline discovery counts, identity-match candidate counts, activity-language convergence counts, bounded first-party homepage research counts, optional reviewed-evidence qualification previews/decisions, existing internal submissions, and source errors. A failure in one pipeline's RSS fetch is reported without suppressing the other pipeline's run.
+The command returns a structured JSON report with per-pipeline discovery counts, identity-match candidate counts, activity-language convergence counts, bounded first-party homepage research counts, separate HFT and crypto-payment external-corroboration stage statuses/counts, optional reviewed-evidence qualification previews/decisions, existing internal submissions, and source errors. A failure in one pipeline's RSS fetch or external article inspection is reported without suppressing the other pipeline's run.
 
 ## What it currently automates
 
