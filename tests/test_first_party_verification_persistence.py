@@ -14,15 +14,26 @@ def _verification(company_id, **overrides):
         "pipeline": "market_making_hft",
         "source_url": source_url,
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
-        "verified_claims": [{
-            "claim": "market_making_or_hft_activity",
-            "source_name": "Recorded company first-party website",
-            "source_url": source_url,
-            "observed_at": datetime.now(timezone.utc).isoformat(),
-            "excerpt": "Example Markets provides market making services.",
-            "source_reliability": 0.75,
-            "verification_basis": "Explicit company disclosure",
-        }],
+        "verified_claims": [
+            {
+                "claim": "company_identity_and_first_party_presence",
+                "source_name": "Recorded company first-party website",
+                "source_url": source_url,
+                "observed_at": datetime.now(timezone.utc).isoformat(),
+                "excerpt": "Example Markets",
+                "source_reliability": 0.75,
+                "verification_basis": "Exact recorded company name on official domain",
+            },
+            {
+                "claim": "market_making_or_hft_activity",
+                "source_name": "Recorded company first-party website",
+                "source_url": source_url,
+                "observed_at": datetime.now(timezone.utc).isoformat(),
+                "excerpt": "Example Markets provides market making services.",
+                "source_reliability": 0.75,
+                "verification_basis": "Explicit company disclosure",
+            },
+        ],
         "commercial_metrics": {},
         "qualification_usable": False,
     }
@@ -44,7 +55,7 @@ def test_first_party_verification_persists_idempotently_as_non_qualifying_audit(
     records = repo.list_first_party_verifications(company.company_id, "market_making_hft")
     assert len(records) == 1
     assert records[0]["assessment_status"] == "SOURCE_AND_IDENTITY_VERIFIED"
-    assert records[0]["verified_claim_count"] == 1
+    assert records[0]["verified_claim_count"] == 2
     assert records[0]["review_status"] == "UNREVIEWED"
     assert records[0]["qualification_usable"] is False
     assert records[0]["assessment"]["commercial_metrics"] == {}
