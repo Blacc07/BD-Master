@@ -287,6 +287,16 @@ def _run_research(args) -> None:
             "candidates": repo.list_hft_external_corroboration(args.company_id),
             "qualification_usable": False,
         }
+    elif args.research_command == "hft-review-corroboration":
+        result = repo.review_hft_external_corroboration(
+            args.company_id, args.corroboration_id, args.decision, args.reviewer,
+            claim_category=args.claim_category, metric_name=args.metric_name,
+            metric_value=args.metric_value, method=args.method,
+            evidence_confidence=args.evidence_confidence,
+            company_attribution_confirmed=args.confirm_company_attribution,
+            independent_publisher_confirmed=args.confirm_independent_publisher,
+            notes=args.notes,
+        )
     elif args.research_command == "payment-corroborate":
         if isinstance(args.max_articles, bool) or not 1 <= args.max_articles <= 20:
             raise ValueError("max_articles must be between 1 and 20")
@@ -853,6 +863,26 @@ def build_parser() -> argparse.ArgumentParser:
         "hft-corroboration",
         help="List stored immutable HFT external corroboration candidates",
     )
+    hft_review = research_commands.add_parser(
+        "hft-review-corroboration",
+        help="Approve or reject one HFT article candidate; approval requires explicit attribution and publisher-independence attestation",
+    )
+    hft_review.add_argument("corroboration_id", type=int)
+    hft_review.add_argument("--decision", choices=["APPROVE_AS_EVIDENCE", "REJECT"], required=True)
+    hft_review.add_argument("--reviewer", required=True)
+    hft_review.add_argument("--claim-category", choices=[
+        "MARKET_MAKING", "HIGH_FREQUENCY_OR_PROPRIETARY_TRADING",
+        "INSTITUTIONAL_MARKET_ACTIVITY",
+    ])
+    hft_review.add_argument("--metric-name", choices=[
+        "liquidity_and_trading_activity", "market_quality_need", "professional_maturity",
+    ])
+    hft_review.add_argument("--metric-value", type=float)
+    hft_review.add_argument("--method")
+    hft_review.add_argument("--evidence-confidence", type=float)
+    hft_review.add_argument("--confirm-company-attribution", action="store_true")
+    hft_review.add_argument("--confirm-independent-publisher", action="store_true")
+    hft_review.add_argument("--notes", default="")
     payment_corroborate = research_commands.add_parser(
         "payment-corroborate",
         help="Fetch linked public articles and compare explicit payment claims against first-party claims",
