@@ -33,7 +33,11 @@ from bd_master.new_company_discovery import (
     scan_database as scan_new_company_domains,
     extract_domain_candidates,
 )
-from bd_master.new_company_research import research_candidate as research_new_company_domain
+from bd_master.new_company_research import (
+    research_candidate as research_new_company_domain,
+    list_identity_candidates,
+    auto_onboard_identity_candidate,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +60,7 @@ def run_cycle(
     max_research_companies: int = 10,
     max_corroboration_articles: int = 5,
     evaluate_reviewed: bool = False,
+    auto_onboard_verified_identity_candidates: bool = True,
 ) -> dict:
     """Run bounded discovery and candidate matching; persist only with explicit opt-in.
 
@@ -67,6 +72,8 @@ def run_cycle(
         raise ValueError("An actor label is required")
     if not isinstance(evaluate_reviewed, bool):
         raise ValueError("evaluate_reviewed must be a boolean")
+    if not isinstance(auto_onboard_verified_identity_candidates, bool):
+        raise ValueError("auto_onboard_verified_identity_candidates must be a boolean")
     if isinstance(max_research_companies, bool) or not isinstance(max_research_companies, int) or not 1 <= max_research_companies <= 50:
         raise ValueError("max_research_companies must be an integer from 1 to 50")
     if isinstance(max_corroboration_articles, bool) or not isinstance(max_corroboration_articles, int) or not 1 <= max_corroboration_articles <= 20:
@@ -488,10 +495,12 @@ def run_cycle(
                 )
 
     # Discover explicit unregistered-domain mentions from stored RSS articles.
-    # In persist mode, fetch a small number of their homepages as unreviewed observations.
-    # This stage never creates company records or promotes identity.
+    # In persist mode, fetch bounded homepages and create a REVIEW_REQUIRED company
+    # shell only when a fresh, same-domain Schema.org Organization identity is
+    # unambiguous. No evidence, metrics, decisions or submissions are created.
     new_company_scan: dict = {"candidate_count": 0, "newly_persisted": 0, "candidates": []}
     new_company_research_results: list[dict] = []
+    new_company_auto_onboarding_results: list[dict] = []
     new_company_errors: list[str] = []
     database_path = getattr(repository, "database_path", None)
     if database_path:
@@ -554,6 +563,25 @@ def run_cycle(
                             new_company_errors.append(
                                 f"new_company_homepage {candidate['candidate_domain']}: {result.get('error')}"
                             )
+                        if auto_onboard_verified_identity_candidates:
+                            identity_rows = list_identity_candidates(
+                                str(database_path), int(row["candidate_id"]),
+                            )
+                            for identity_row in identity_rows:
+                                try:
+                                    onboarding = auto_onboard_identity_candidate(
+                                        str(database_path),
+                                        int(identity_row["identity_candidate_id"]),
+                                        actor="autonomous_identity_onboarding",
+                                        max_age_days=7,
+                                    )
+                                    new_company_auto_onboarding_results.append(onboarding)
+                                except Exception as exc:
+                                    new_company_errors.append(
+                                        f"new_company_auto_onboarding {candidate['candidate_domain']} "
+                                        f"identity={identity_row['identity_candidate_id']}: "
+                                        f"{type(exc).__name__}: {exc}"
+                                    )
         except Exception as exc:
             new_company_errors.append(
                 f"new_company_domain_discovery: {type(exc).__name__}: {exc}"
@@ -615,6 +643,7 @@ def run_cycle(
         "actor": actor,
         "pipelines": [asdict(item) for item in results],
         "first_party_verifications": first_party_verifications,
+        "new_company_auto_onboarding": new_company_auto_onboarding_results,
         "reviewed_qualification_results": qualification_results,
         "reviewed_qualification_errors": qualification_errors,
         "totals": {
@@ -653,6 +682,14 @@ def run_cycle(
             ),
             "new_company_identity_candidates_persisted": sum(
                 item.get("identity_candidates_persisted", 0) for item in new_company_research_results
+            ),
+            "new_company_identity_shells_auto_onboarded": sum(
+                item.get("status") == "AUTO_ONBOARDED_REVIEW_REQUIRED"
+                for item in new_company_auto_onboarding_results
+            ),
+            "new_company_identity_onboarding_blocked": sum(
+                str(item.get("status", "")).startswith("BLOCKED_")
+                for item in new_company_auto_onboarding_results
             ),
             "new_company_homepage_fetch_failures": sum(
                 item.get("status") == "FETCH_FAILED" for item in new_company_research_results
@@ -707,8 +744,16 @@ def run_cycle(
             ),
         },
         "safety": {
-            "new_company_records_created": 0,
-            "signals_linked_or_promoted": 0,
+            "new_company_records_created": sum(
+                item.get("status") == "AUTO_ONBOARDED_REVIEW_REQUIRED"
+                for item in new_company_auto_onboarding_results
+            ),
+            "signals_linked_or_promoted": sum(
+                item.get("status") == "AUTO_ONBOARDED_REVIEW_REQUIRED"
+                for item in new_company_auto_onboarding_results
+            ),
+            "new_company_records_created_as_review_required_only": True,
+            "auto_onboarded_identity_candidates_remain_unreviewed": True,
             "candidate_records_are_qualification_evidence": False,
             "external_corroboration_candidates_are_qualification_evidence": False,
             "first_party_verification_assessments_are_qualification_evidence": False,
