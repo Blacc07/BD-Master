@@ -349,3 +349,18 @@ CREATE TABLE IF NOT EXISTS first_party_verification_assessments (
 );
 CREATE INDEX IF NOT EXISTS idx_first_party_verification_company
     ON first_party_verification_assessments(company_id,pipeline,retrieved_at);
+
+
+-- Verification assessments are append-only: even direct SQL updates/deletes
+-- must not rewrite the audit trail after persistence.
+CREATE TRIGGER IF NOT EXISTS trg_first_party_verification_no_update
+BEFORE UPDATE ON first_party_verification_assessments
+BEGIN
+    SELECT RAISE(ABORT, 'first-party verification assessments are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_first_party_verification_no_delete
+BEFORE DELETE ON first_party_verification_assessments
+BEGIN
+    SELECT RAISE(ABORT, 'first-party verification assessments are immutable');
+END;
