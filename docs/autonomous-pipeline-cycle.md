@@ -166,3 +166,6 @@ bd-master db-backup-download \
 The downloader reads the remote object metadata, downloads to a same-directory temporary file, verifies the exact byte count and SHA-256 digest, then atomically publishes the local `.gpg` file with restrictive permissions. It refuses to overwrite an existing local file unless `--overwrite` is explicitly supplied. After download, use `db-restore` to decrypt and validate into a separate SQLite destination, then perform application-level reconciliation before any cutover.
 
 A remote SHA-256 value stored in object metadata is an integrity cross-check, not a cryptographic signature against a malicious storage administrator. The GPG authenticated encryption check performed by `db-restore` remains required. The S3 download and restore path has unit coverage only; it still needs a real-bucket disaster-recovery drill.
+
+
+Recovery download publication also protects against filesystem races: without `--overwrite`, the verified temporary file is published using an atomic no-replace operation, so a file created concurrently is never silently overwritten. Symbolic-link destinations are rejected rather than followed. With explicit `--overwrite`, the verified file is atomically replaced only after integrity checks complete.
