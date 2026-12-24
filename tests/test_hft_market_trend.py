@@ -90,7 +90,7 @@ def test_stale_future_or_promoted_observations_are_excluded():
     )
     assert result["status"] == "INSUFFICIENT_HISTORY"
     assert result["metrics"] == {}
-    assert "STALE_SNAPSHOT" in result["rejected_observation_reasons"]
+    assert "OUTSIDE_TREND_LOOKBACK" in result["rejected_observation_reasons"]
     assert "FUTURE_SNAPSHOT" in result["rejected_observation_reasons"]
     assert "OBSERVATION_MARKED_QUALIFICATION_USABLE" in result["rejected_observation_reasons"]
 
