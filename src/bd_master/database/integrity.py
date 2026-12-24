@@ -1,6 +1,7 @@
 """Read-only integrity checks for persisted SQLite application state."""
 from __future__ import annotations
 
+import os
 import sqlite3
 from pathlib import Path
 
@@ -8,9 +9,13 @@ from pathlib import Path
 def verify_sqlite_state(database_path: str | Path) -> dict:
     """Check SQLite structural integrity and foreign-key consistency read-only."""
     supplied = Path(database_path)
-    if supplied.is_symlink():
-        raise ValueError("Database path must not be a symbolic link")
-    path = supplied.resolve()
+    absolute = Path(os.path.abspath(supplied))
+    current = Path(absolute.anchor)
+    for component in absolute.parts[1:]:
+        current = current / component
+        if current.is_symlink():
+            raise ValueError("Database path must not contain a symbolic link")
+    path = absolute.resolve(strict=True)
     if not path.is_file():
         raise FileNotFoundError(f"SQLite database does not exist: {path}")
 
