@@ -480,72 +480,132 @@ def review_identity_candidate(
                 raise ValueError("Company identity candidate has already received an analyst decision")
             if row["review_status"] != "UNREVIEWED" or row["qualification_usable"] != 0:
                 raise ValueError("Only unreviewed, non-qualifying identity candidates can be reviewed")
+            onboarding = connection.execute(
+                "SELECT company_id FROM new_company_identity_onboardings WHERE identity_candidate_id=?",
+                (identity_candidate_id,),
+            ).fetchone()
+            company_created_now = False
             if decision == "APPROVE_COMPANY_IDENTITY":
-                website = urlparse(row["official_website"])
-                host = (website.hostname or "").lower().removeprefix("www.").rstrip(".")
-                if (website.scheme != "https" or host != row["candidate_domain"]
-                        or website.username or website.password or website.port not in (None, 443)):
-                    raise ValueError("Identity candidate website does not match the discovered domain")
-                existing_companies = connection.execute(
-                    "SELECT company_id,website FROM companies"
-                ).fetchall()
-                for existing_company in existing_companies:
-                    existing_url = urlparse(existing_company["website"])
-                    existing_host = (existing_url.hostname or "").lower().removeprefix("www.").rstrip(".")
-                    if existing_host == host:
-                        raise ValueError(
-                            f"Company domain is already registered: {existing_company['company_id']}"
-                        )
-                signal = connection.execute(
-                    "SELECT review_state,company_id FROM discovery_signals WHERE signal_id=?",
-                    (row["signal_id"],),
+                if onboarding:
+                    created_company_id = onboarding["company_id"]
+                    signal = connection.execute(
+                        "SELECT review_state,company_id FROM discovery_signals WHERE signal_id=?",
+                        (row["signal_id"],),
+                    ).fetchone()
+                    if (signal is None or signal["company_id"] != created_company_id
+                            or signal["review_state"] != "PROMOTED_TO_COMPANY"):
+                        raise ValueError("Auto-onboarded company shell is no longer linked to its source signal")
+                    connection.execute(
+                        """UPDATE opportunities SET reasons_json=?
+                           WHERE company_id=? AND pipeline=? AND status='REVIEW_REQUIRED'""",
+                        (json.dumps([
+                            "Company identity explicitly confirmed by an analyst after automatic shell creation.",
+                            "Pipeline hard gates, commercial evidence and metrics still require research.",
+                        ]), created_company_id, row["pipeline"]),
+                    )
+                    connection.execute("""
+                        INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                        VALUES(?,?,?,?,?)
+                    """, (
+                        created_company_id, "company_identity_confirmed_after_auto_onboarding", actor.strip(),
+                        json.dumps({
+                            "identity_candidate_id": identity_candidate_id,
+                            "source_url": row["source_url"],
+                            "review_decision": decision,
+                            "qualification_effect": "NONE",
+                        }, sort_keys=True), reviewed_at,
+                    ))
+                else:
+                    website = urlparse(row["official_website"])
+                    host = (website.hostname or "").lower().removeprefix("www.").rstrip(".")
+                    if (website.scheme != "https" or host != row["candidate_domain"]
+                            or website.username or website.password or website.port not in (None, 443)):
+                        raise ValueError("Identity candidate website does not match the discovered domain")
+                    existing_companies = connection.execute(
+                        "SELECT company_id,website FROM companies"
+                    ).fetchall()
+                    for existing_company in existing_companies:
+                        existing_url = urlparse(existing_company["website"])
+                        existing_host = (existing_url.hostname or "").lower().removeprefix("www.").rstrip(".")
+                        if existing_host == host:
+                            raise ValueError(
+                                f"Company domain is already registered: {existing_company['company_id']}"
+                            )
+                    signal = connection.execute(
+                        "SELECT review_state,company_id FROM discovery_signals WHERE signal_id=?",
+                        (row["signal_id"],),
+                    ).fetchone()
+                    if signal is None:
+                        raise ValueError("The source discovery signal no longer exists")
+                    if signal["company_id"] is not None or signal["review_state"] not in {"NEW", "IN_REVIEW"}:
+                        raise ValueError("The source discovery signal is already linked, promoted or dismissed")
+                    created_company_id = str(uuid4())
+                    company_created_now = True
+                    connection.execute("""
+                        INSERT INTO companies(company_id,name,website,country,created_at)
+                        VALUES(?,?,?,NULL,?)
+                    """, (created_company_id, row["company_name"], row["official_website"], reviewed_at))
+                    connection.execute("""
+                        INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
+                        VALUES(?,?,'REVIEW_REQUIRED',0,?)
+                    """, (
+                        created_company_id, row["pipeline"],
+                        json.dumps([
+                            "Company identity explicitly approved from official-site structured data.",
+                            "Pipeline hard gates, commercial evidence and metrics still require research.",
+                        ]),
+                    ))
+                    connection.execute("""
+                        UPDATE discovery_signals
+                        SET company_id=?,review_state='PROMOTED_TO_COMPANY',
+                            reviewed_by=?,reviewed_at=?,review_notes=?
+                        WHERE signal_id=? AND company_id IS NULL
+                    """, (
+                        created_company_id, actor.strip(), reviewed_at,
+                        "Company identity explicitly approved from official-site JSON-LD candidate",
+                        row["signal_id"],
+                    ))
+                    if connection.execute("SELECT changes()").fetchone()[0] != 1:
+                        raise ValueError("Source discovery signal could not be linked atomically")
+                    connection.execute("""
+                        INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                        VALUES(?,?,?,?,?)
+                    """, (
+                        created_company_id, "company_identity_approved_from_jsonld", actor.strip(),
+                        json.dumps({
+                            "identity_candidate_id": identity_candidate_id,
+                            "candidate_id": row["candidate_id"],
+                            "source_url": row["source_url"],
+                            "source_type": row["source_type"],
+                            "review_decision": decision,
+                            "qualification_effect": "NONE",
+                            "source_signal_id": row["signal_id"],
+                        }, sort_keys=True), reviewed_at,
+                    ))
+            elif onboarding:
+                existing_company_id = onboarding["company_id"]
+                opportunity = connection.execute(
+                    "SELECT reasons_json FROM opportunities WHERE company_id=? AND pipeline=?",
+                    (existing_company_id, row["pipeline"]),
                 ).fetchone()
-                if signal is None:
-                    raise ValueError("The source discovery signal no longer exists")
-                if signal["company_id"] is not None or signal["review_state"] not in {"NEW", "IN_REVIEW"}:
-                    raise ValueError("The source discovery signal is already linked, promoted or dismissed")
-                created_company_id = str(uuid4())
-                connection.execute("""
-                    INSERT INTO companies(company_id,name,website,country,created_at)
-                    VALUES(?,?,?,NULL,?)
-                """, (created_company_id, row["company_name"], row["official_website"], reviewed_at))
-                connection.execute("""
-                    INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
-                    VALUES(?,?,'REVIEW_REQUIRED',0,?)
-                """, (
-                    created_company_id, row["pipeline"],
-                    json.dumps([
-                        "Company identity explicitly approved from official-site structured data.",
-                        "Pipeline hard gates, commercial evidence and metrics still require research.",
-                    ]),
-                ))
-                connection.execute("""
-                    UPDATE discovery_signals
-                    SET company_id=?,review_state='PROMOTED_TO_COMPANY',
-                        reviewed_by=?,reviewed_at=?,review_notes=?
-                    WHERE signal_id=? AND company_id IS NULL
-                """, (
-                    created_company_id, actor.strip(), reviewed_at,
-                    "Company identity explicitly approved from official-site JSON-LD candidate",
-                    row["signal_id"],
-                ))
-                if connection.execute(
-                    "SELECT changes()"
-                ).fetchone()[0] != 1:
-                    raise ValueError("Source discovery signal could not be linked atomically")
+                if opportunity:
+                    connection.execute(
+                        """UPDATE opportunities SET status='REJECTED',score=0,reasons_json=?
+                           WHERE company_id=? AND pipeline=?""",
+                        (json.dumps([
+                            "Company identity candidate was explicitly rejected by an analyst.",
+                            "No qualification evidence or submission is permitted for this opportunity.",
+                        ]), existing_company_id, row["pipeline"]),
+                    )
                 connection.execute("""
                     INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
                     VALUES(?,?,?,?,?)
                 """, (
-                    created_company_id, "company_identity_approved_from_jsonld", actor.strip(),
+                    existing_company_id, "company_identity_rejected_after_auto_onboarding", actor.strip(),
                     json.dumps({
                         "identity_candidate_id": identity_candidate_id,
-                        "candidate_id": row["candidate_id"],
-                        "source_url": row["source_url"],
-                        "source_type": row["source_type"],
                         "review_decision": decision,
                         "qualification_effect": "NONE",
-                        "source_signal_id": row["signal_id"],
                     }, sort_keys=True), reviewed_at,
                 ))
             cursor = connection.execute("""
@@ -569,7 +629,8 @@ def review_identity_candidate(
             "identity_candidate_id": identity_candidate_id,
             "decision": decision,
             "created_company_id": created_company_id,
-            "company_created": created_company_id is not None,
+            "company_created": company_created_now,
+            "existing_company_id": onboarding["company_id"] if onboarding else None,
             "qualification_effect": "NONE",
         }
     finally:
