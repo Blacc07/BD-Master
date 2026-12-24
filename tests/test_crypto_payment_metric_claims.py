@@ -131,3 +131,44 @@ def test_metric_claims_are_not_added_to_qualification_evidence(tmp_path):
     repo.save_crypto_payment_metric_claims(company.company_id, result)
     with sqlite3.connect(tmp_path / "metric-claims-isolated.sqlite3") as connection:
         assert connection.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == 0
+
+
+def test_fundraising_and_revenue_figures_are_not_mislabelled_as_payment_volume():
+    result = extract_crypto_payment_metric_claims(
+        observation("We raised USD 25 million to build our merchant payment platform."),
+        official_website="https://example.com",
+    )
+    assert result["claim_count"] == 0
+
+
+def test_payment_context_must_be_in_the_same_sentence_as_the_number():
+    result = extract_crypto_payment_metric_claims(
+        observation("We raised USD 25 million. Our platform supports merchant payments."),
+        official_website="https://example.com",
+    )
+    assert result["claim_count"] == 0
+
+
+def test_explicit_reporting_period_is_preserved_without_inference():
+    explicit = extract_crypto_payment_metric_claims(
+        observation("During Q1 2026, we processed USD 2.5 million in merchant payments."),
+        official_website="https://example.com",
+    )["claims"][0]
+    unstated = extract_crypto_payment_metric_claims(
+        observation("We processed USD 2.5 million in merchant payments."),
+        official_website="https://example.com",
+    )["claims"][0]
+    assert explicit["reporting_period_text"] == "Q1 2026"
+    assert explicit["reporting_period_status"] == "EXPLICIT"
+    assert unstated["reporting_period_text"] is None
+    assert unstated["reporting_period_status"] == "NOT_STATED"
+
+
+def test_claim_excerpt_is_limited_to_its_sentence():
+    result = extract_crypto_payment_metric_claims(
+        observation("We raised USD 25 million. In 2026, we processed USD 2.5 million in merchant payments."),
+        official_website="https://example.com",
+    )
+    claim = result["claims"][0]
+    assert "raised" not in claim["excerpt"].lower()
+    assert "processed USD 2.5 million" in claim["excerpt"]
