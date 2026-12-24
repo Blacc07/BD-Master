@@ -172,3 +172,132 @@ def test_claim_excerpt_is_limited_to_its_sentence():
     claim = result["claims"][0]
     assert "raised" not in claim["excerpt"].lower()
     assert "processed USD 2.5 million" in claim["excerpt"]
+
+
+def _reviewable_payment_claim(repo, tmp_path, *, period="Q4 2026"):
+    company = Company("Reviewable Payments", "https://reviewable.example")
+    repo.save_company(company)
+    period_prefix = f"During {period}, " if period else ""
+    result = extract_crypto_payment_metric_claims(
+        observation(
+            f"{period_prefix}we processed USD 2.5 million in merchant payments.",
+            source="https://reviewable.example/payments",
+        ),
+        official_website=company.website,
+    )
+    claim_id = repo.save_crypto_payment_metric_claims(company.company_id, result, actor="test")[0]
+    return company, claim_id
+
+
+def test_explicit_analyst_approval_atomically_creates_evidence_and_metric(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "payment-claim-review.sqlite3"
+    repo = SQLiteRepository(database)
+    company, claim_id = _reviewable_payment_claim(repo, tmp_path)
+    result = repo.review_crypto_payment_metric_claim(
+        company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
+        metric_name="payment_activity", metric_value=82,
+        evidence_claim="crypto_payment_product_or_infrastructure",
+        observed_at="2026-12-23T10:00:00+00:00",
+        method="Reviewer assessed disclosed Q4 2026 payment volume against the internal payment activity rubric.",
+        evidence_confidence=0.9,
+        notes="Source and reporting period checked.",
+    )
+    assert result["decision"] == "APPROVE_AS_METRIC"
+    assert result["metric_id"] is not None
+    assert result["evidence_id"] is not None
+    metrics = repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments")
+    assert len(metrics) == 1
+    assert metrics[0]["metric_name"] == "payment_activity"
+    assert metrics[0]["value"] == 82
+    evidence = repo.list_pipeline_evidence(company.company_id, "crypto_payments")
+    assert len(evidence) == 1
+    assert evidence[0]["claim"] == "crypto_payment_product_or_infrastructure"
+    claims = repo.list_crypto_payment_metric_claims(company.company_id)
+    assert claims[0]["review_decision"] == "APPROVE_AS_METRIC"
+    assert claims[0]["reviewer"] == "analyst-1"
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM crypto_payment_metric_claim_reviews"
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM audit_events WHERE action='crypto_payment_metric_claim_reviewed'"
+        ).fetchone()[0] == 1
+
+
+def test_claim_without_explicit_period_cannot_be_promoted(tmp_path):
+    import pytest
+
+    repo = SQLiteRepository(tmp_path / "payment-claim-no-period.sqlite3")
+    company, claim_id = _reviewable_payment_claim(repo, tmp_path, period=None)
+    with pytest.raises(ValueError, match="explicit reporting period"):
+        repo.review_crypto_payment_metric_claim(
+            company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
+            metric_name="payment_activity", metric_value=70,
+            evidence_claim="crypto_payment_product_or_infrastructure",
+            observed_at="2026-12-23T10:00:00+00:00",
+            method="Reviewer assessed disclosed payment activity.",
+            evidence_confidence=0.8,
+        )
+    assert repo.list_pipeline_evidence(company.company_id, "crypto_payments") == []
+    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments") == []
+
+
+def test_expansion_metric_requires_a_merchant_or_business_count_claim(tmp_path):
+    import pytest
+
+    repo = SQLiteRepository(tmp_path / "payment-claim-wrong-expansion.sqlite3")
+    company, claim_id = _reviewable_payment_claim(repo, tmp_path)
+    with pytest.raises(ValueError, match="explicit merchant, business"):
+        repo.review_crypto_payment_metric_claim(
+            company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
+            metric_name="expansion_and_adoption", metric_value=70,
+            evidence_claim="business_customer_or_merchant_focus",
+            observed_at="2026-12-23T10:00:00+00:00",
+            method="Reviewer assessed expansion.",
+            evidence_confidence=0.8,
+        )
+    assert repo.list_pipeline_evidence(company.company_id, "crypto_payments") == []
+
+
+def test_rejected_claim_is_recorded_without_creating_metric_or_evidence(tmp_path):
+    repo = SQLiteRepository(tmp_path / "payment-claim-rejected.sqlite3")
+    company, claim_id = _reviewable_payment_claim(repo, tmp_path)
+    result = repo.review_crypto_payment_metric_claim(
+        company.company_id, claim_id, "REJECT", "analyst-2",
+        notes="Claim does not support a reliable commercial metric.",
+    )
+    assert result["decision"] == "REJECT"
+    assert result["metric_id"] is None
+    assert result["evidence_id"] is None
+    assert repo.list_pipeline_evidence(company.company_id, "crypto_payments") == []
+    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments") == []
+    assert repo.list_crypto_payment_metric_claims(company.company_id)[0]["review_decision"] == "REJECT"
+
+
+def test_payment_claim_review_is_single_decision_and_immutable(tmp_path):
+    import sqlite3
+    import pytest
+
+    database = tmp_path / "payment-claim-review-immutable.sqlite3"
+    repo = SQLiteRepository(database)
+    company, claim_id = _reviewable_payment_claim(repo, tmp_path)
+    repo.review_crypto_payment_metric_claim(
+        company.company_id, claim_id, "REJECT", "analyst-1",
+    )
+    with pytest.raises(ValueError, match="already has an immutable review"):
+        repo.review_crypto_payment_metric_claim(
+            company.company_id, claim_id, "REJECT", "analyst-2",
+        )
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            connection.execute(
+                "UPDATE crypto_payment_metric_claim_reviews SET notes='tampered' WHERE claim_id=?",
+                (claim_id,),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            connection.execute(
+                "DELETE FROM crypto_payment_metric_claim_reviews WHERE claim_id=?",
+                (claim_id,),
+            )
