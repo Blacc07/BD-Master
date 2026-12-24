@@ -10,7 +10,8 @@ from urllib.parse import urlparse
 from datetime import datetime, timedelta, timezone
 
 
-MAX_SNAPSHOT_AGE = timedelta(hours=48)
+MAX_LATEST_SNAPSHOT_AGE = timedelta(hours=48)
+MAX_SNAPSHOT_LOOKBACK = timedelta(days=7)
 MIN_DISTINCT_DAYS = 3
 MIN_WINDOW = timedelta(days=2)
 METRICS = {
@@ -101,8 +102,8 @@ def assess_hft_market_context_trend(
         if observed > now + timedelta(minutes=5):
             rejected.append("FUTURE_SNAPSHOT")
             continue
-        if now - observed > MAX_SNAPSHOT_AGE:
-            rejected.append("STALE_SNAPSHOT")
+        if now - observed > MAX_SNAPSHOT_LOOKBACK:
+            rejected.append("OUTSIDE_TREND_LOOKBACK")
             continue
         row = {"symbol": symbol, "observed_at": observed, "values": {}}
         for metric, (section, field) in METRICS.items():
@@ -125,10 +126,16 @@ def assess_hft_market_context_trend(
         accepted[-1]["observed_at"] - accepted[0]["observed_at"]
         if len(accepted) >= 2 else timedelta(0)
     )
+    latest_is_fresh = bool(
+        accepted and now - accepted[-1]["observed_at"] <= MAX_LATEST_SNAPSHOT_AGE
+    )
+    if accepted and not latest_is_fresh:
+        rejected.append("LATEST_SNAPSHOT_STALE")
     sufficient = (
         len(accepted) >= MIN_DISTINCT_DAYS
         and len(days) >= MIN_DISTINCT_DAYS
         and span >= MIN_WINDOW
+        and latest_is_fresh
     )
     metrics = {}
     if sufficient:
