@@ -128,9 +128,15 @@ def download_verified_backup_from_s3(
     destination_input = Path(destination_path)
     if destination_input.suffix.lower() != ".gpg":
         raise ValueError("Downloaded backup destination must use the .gpg suffix")
-    destination = destination_input.resolve()
+    # Resolve the parent only: resolving the final component could silently
+    # redirect publication through a symlink supplied as the destination.
+    destination = destination_input.parent.resolve() / destination_input.name
+    if destination.is_symlink():
+        raise ValueError("Download destination must not be a symbolic link")
     if destination.exists() and not overwrite:
         raise FileExistsError(f"Download destination already exists: {destination}")
+    if destination.exists() and not destination.is_file():
+        raise ValueError("Download destination must be a regular file")
     aws = shutil.which("aws")
     if not aws:
         raise RuntimeError("AWS CLI v2 is required for off-site backup download")
@@ -191,9 +197,19 @@ def download_verified_backup_from_s3(
             raise RuntimeError("Downloaded backup failed remote size or SHA-256 verification")
 
         os.chmod(temporary, 0o600)
-        if destination.exists() and not overwrite:
-            raise FileExistsError(f"Download destination already exists: {destination}")
-        os.replace(temporary, destination)
+        if overwrite:
+            # Atomic replacement is allowed only after explicit operator intent.
+            os.replace(temporary, destination)
+        else:
+            # Hard-link publication is atomic and fails if another process has
+            # created the destination since the initial existence check.
+            try:
+                os.link(temporary, destination)
+            except FileExistsError:
+                raise FileExistsError(
+                    f"Download destination already exists: {destination}"
+                ) from None
+            temporary.unlink()
     finally:
         if temporary.exists():
             temporary.unlink()
