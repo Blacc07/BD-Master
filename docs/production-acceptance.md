@@ -7,7 +7,7 @@ readiness. A green unit-test run alone is not a production release.
 
 | Gate | Status | Evidence / remaining work |
 |---|---|---|
-| Regression suite and state crypto | PASS on current PR #50 head | **440 tests passed** on PR #50 head `da47bf500a91d6bad7dde3c1845db28088b845b5` in pull-request CI; GPG/AES-256 encryption check passed.; GPG/AES-256 encrypt/decrypt round-trip passed. |
+| Regression suite and state crypto | PASS on current PR #50 head | **440 tests passed** on PR #50 head `da47bf500a91d6bad7dde3c1845db28088b845b5` in pull-request CI; GPG/AES-256 encryption check passed; GPG/AES-256 encrypt/decrypt round-trip passed. |
 | Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, JSON-LD identity, and external-corroboration candidates remain unreviewed and non-qualifying. Explicit analyst approval is required to onboard a new company; the resulting pipeline opportunity starts `REVIEW_REQUIRED`. |
 | Stale evidence and metric handling | PASS in automated tests | Stale facts are excluded; a later ineligible decision supersedes an earlier eligible submission. |
