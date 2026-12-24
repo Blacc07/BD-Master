@@ -14,7 +14,7 @@ readiness. A green unit-test run alone is not a production release.
 | Scheduled error visibility | PASS in PR #42 | `evaluate-ready --fail-on-error` exits non-zero when any company/pipeline evaluation fails. |
 | Git data hygiene | PASS on main | Plaintext SQLite is not committed to Git; the workflow stores only GPG/AES-256 ciphertext on a separate private state branch. |
 | SQLite state integrity guards | PASS in CI; operational workflow test pending | Read-only `integrity_check` and `foreign_key_check` run after restore and after qualification; the encrypted artifact is decrypted, byte-compared, and checked again before state-branch publication. A manual end-to-end Actions run is still required. |
-| Persistent encrypted state | IMPLEMENTED; OPERATIONAL TEST PENDING | The manual workflow stores only GPG/AES-256 ciphertext on private branch `bd-master-state`; it checks out `main` explicitly and refuses dispatches from any other ref before installing or executing repository code. CI validates the encryption round-trip. Configure repository secret `BD_MASTER_STATE_KEY`, run the workflow once, verify restore on a second run, confirm the integrity checks pass, and create an independent backup before sustained production. This is an encrypted SQLite pilot, not a managed database. |
+| Persistent encrypted state | IMPLEMENTED; OPERATIONAL TEST PENDING | The manual workflow stores only GPG/AES-256 ciphertext on private branch `bd-master-state`. It requires the `production-state` GitHub Actions environment and an environment-scoped `BD_MASTER_PRODUCTION_STATE_KEY`; the same secret must NOT exist at repository scope. Before any dispatch, a repository administrator must pre-create that environment, restrict deployment branches to `main` only, and configure required reviewers if available. An absent or unconfigured environment secret causes a safe failure. The workflow also checks out `main` and rejects non-main dispatch refs, but that in-file guard is defense-in-depth, not the credential trust boundary. CI validates the encryption round-trip. Run the workflow once, verify restore on a second run, confirm integrity checks pass, and create an independent backup before sustained production. This is an encrypted SQLite pilot, not a managed database.
 | Live public-source smoke test | PENDING | Manual-only `live-smoke` workflow validates configured RSS/Atom feeds and runs both discovery pipelines in dry-run mode. It must be run after the workflow is present on the default branch. |
 | Real-prospect end-to-end trial | PENDING | Test with attributable public sources for actual prospects in both pipelines; verify identity, every hard gate, all required metrics, decision provenance, dedupe, and internal submission behavior. No synthetic company may count as this trial. |
 | Autonomous evidence verification | NOT YET PASS | Research candidates are not automatically promoted to reviewed evidence or metrics. Qualification currently consumes explicit reviewed evidence and metric observations. This must be solved without weakening source attribution or quality gates if fully autonomous qualification is required. |
@@ -32,9 +32,11 @@ After the workflow is integrated into the default branch, manually run
 4. Uploads a short-lived report artifact.
 
 The live smoke test does not persist prospects, create decisions, send
-outreach, trade, or move funds. The scheduled discovery workflow additionally
-requires the `BD_MASTER_STATE_KEY` repository secret before it can run. A successful feed smoke test proves source
-availability, not that real prospects qualify.
+outreach, trade, or move funds. The manual `daily-discovery` workflow additionally
+requires the pre-configured `production-state` environment and its
+`BD_MASTER_PRODUCTION_STATE_KEY` environment secret. Do not create that secret
+at repository scope. A successful feed smoke test proves source availability,
+not that real prospects qualify.
 
 ## Release rule
 
