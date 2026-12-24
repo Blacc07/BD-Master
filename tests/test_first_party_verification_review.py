@@ -161,6 +161,7 @@ def test_review_cli_approves_first_party_assessment_and_lists_separate_decision(
         "market_making_hft", as_of=NOW,
     )
     assessment_id = repository.save_first_party_verification(registered.company_id, assessment)
+    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst-cli")
     cli.main([
         "review-first-party-verification", registered.company_id, str(assessment_id),
         "--decision", "APPROVE_AS_EVIDENCE", "--reviewer", "analyst-cli",
