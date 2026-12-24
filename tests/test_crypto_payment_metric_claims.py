@@ -411,3 +411,11 @@ def test_approval_rejects_existing_evidence_with_conflicting_timestamp(tmp_path)
             evidence_confidence=0.9,
         )
     assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments") == {}
+
+def test_line_break_is_a_claim_boundary_not_payment_context():
+    result = extract_crypto_payment_metric_claims(
+        observation("USD 25 million\nMerchant payments are supported by our platform."),
+        official_website="https://example.com",
+    )
+    assert result["claim_count"] == 0
+

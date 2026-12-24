@@ -130,10 +130,17 @@ def assess_hft_market_context_trend(
     if len(symbols) > 1:
         raise ValueError("A market-context trend must contain exactly one exchange symbol")
     accepted.sort(key=lambda row: row["observed_at"])
-    unique = {}
+    timestamp_groups = {}
     for row in accepted:
-        unique[row["observed_at"].isoformat()] = row
-    accepted = list(unique.values())
+        timestamp_groups.setdefault(row["observed_at"].isoformat(), []).append(row)
+    deduplicated = []
+    for timestamp, rows in timestamp_groups.items():
+        value_sets = {tuple(sorted(row["values"].items())) for row in rows}
+        if len(value_sets) > 1:
+            rejected.append("CONFLICTING_DUPLICATE_TIMESTAMP")
+            continue
+        deduplicated.append(rows[0])
+    accepted = deduplicated
     days = sorted({row["observed_at"].date().isoformat() for row in accepted})
     span = (
         accepted[-1]["observed_at"] - accepted[0]["observed_at"]

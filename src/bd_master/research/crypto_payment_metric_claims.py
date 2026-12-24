@@ -61,8 +61,8 @@ def _number(raw: str, scale: str | None = None) -> str:
 
 def _sentence_bounds(text: str, start: int, end: int) -> tuple[int, int]:
     """Return a conservative sentence span without splitting decimal numbers."""
-    left = max(text.rfind(mark, 0, start) for mark in (".", "!", "?", "\\n")) + 1
-    candidates = [position for mark in (".", "!", "?", "\\n")
+    left = max(text.rfind(mark, 0, start) for mark in (".", "!", "?", "\n")) + 1
+    candidates = [position for mark in (".", "!", "?", "\n")
                   if (position := text.find(mark, end)) >= 0]
     right = min(candidates) if candidates else len(text)
     return left, right

@@ -68,6 +68,8 @@ def _fetch_json(url: str) -> object:
 
 
 def _number(value: object, field: str) -> float:
+    if isinstance(value, bool):
+        raise PublicDataUnavailable(f"Invalid numeric field: {field}")
     try:
         result = float(value)
     except (TypeError, ValueError) as exc:
@@ -121,6 +123,9 @@ class BinanceSpotMarketDataAdapter:
         spread_bps = ((ask - bid) / midpoint) * 10_000
         bid_depth = sum(_number(level[0], "bid_price") * _number(level[1], "bid_quantity") for level in bids)
         ask_depth = sum(_number(level[0], "ask_price") * _number(level[1], "ask_quantity") for level in asks)
+        trade_count = _number(ticker.get("count"), "count")
+        if not trade_count.is_integer():
+            raise PublicDataUnavailable("Invalid integer field: count")
         observed_at = datetime.now(timezone.utc).isoformat()
         return {
             "source_name": self.name,
@@ -131,7 +136,7 @@ class BinanceSpotMarketDataAdapter:
                 "last_price": _number(ticker.get("lastPrice"), "lastPrice"),
                 "base_volume": _number(ticker.get("volume"), "volume"),
                 "quote_volume": _number(ticker.get("quoteVolume"), "quoteVolume"),
-                "trade_count": int(_number(ticker.get("count"), "count")),
+                "trade_count": int(trade_count),
                 "source_url": ticker_url,
                 "method": "Binance 24-hour rolling spot ticker; quote volume is exchange-reported",
             },
