@@ -937,3 +937,65 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
     assert len(submissions) == 2
     assert {item["pipeline"] for item in submissions} == set(decisions)
     assert all(item["company_id"] == company.company_id for item in submissions)
+
+
+class HFTExternalRepository(FakeRepository):
+    def __init__(self):
+        super().__init__()
+        self.saved_hft_external = []
+
+    def list_hft_external_corroboration(self, company_id):
+        return []
+
+    def save_hft_external_corroboration(self, company_id, candidate, actor):
+        self.saved_hft_external.append((company_id, candidate, actor))
+        return len(self.saved_hft_external)
+
+
+def _fake_hft_external_article(official_website, page_url, purpose):
+    if page_url == "https://news.example.org/story":
+        return {
+            "purpose": purpose,
+            "source_url": page_url,
+            "page_title": "Example Market Makers expands market making",
+            "text": "Example Market Makers provides liquidity and market making to venues.",
+            "retrieved_at": "2026-12-23T10:00:00+00:00",
+        }
+    return _fake_homepage(official_website, page_url, purpose)
+
+
+def test_hft_external_article_candidates_are_generated_in_dry_run(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_hft_external_article)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+    repo = HFTExternalRepository()
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml", pipeline="market_making_hft",
+    )
+
+    assert result["totals"]["hft_external_corroboration_candidates"] == 1
+    assert result["totals"]["hft_external_corroboration_persisted"] == 0
+    assert repo.saved_hft_external == []
+    assert result["safety"]["external_corroboration_candidates_are_qualification_evidence"] is False
+    assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
+
+
+def test_hft_external_article_candidates_persist_only_with_explicit_opt_in(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_hft_external_article)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+    repo = HFTExternalRepository()
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml",
+        pipeline="market_making_hft", persist=True, actor="test-runner",
+    )
+
+    assert result["totals"]["hft_external_corroboration_candidates"] == 1
+    assert result["totals"]["hft_external_corroboration_persisted"] == 1
+    assert len(repo.saved_hft_external) == 1
+    assert repo.saved_hft_external[0][1]["qualification_usable"] is False
+    assert repo.saved_hft_external[0][2] == "test-runner"
+    assert result["safety"]["external_corroboration_candidates_are_qualification_evidence"] is False
+    assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
