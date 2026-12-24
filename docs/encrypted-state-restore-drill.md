@@ -2,23 +2,31 @@
 
 The encrypted-state workflow is a controlled SQLite pilot, not a managed
 database. CI tests cryptographic round-trips, but production acceptance also
-requires the repository owner to verify the GitHub Actions secret and a real
-restore from the private state branch.
+requires the repository owner to configure a protected GitHub Actions
+environment and verify a real restore from the private state branch.
 
-## 1. Configure the encryption secret
+## 1. Configure the protected production-state environment
 
 1. Generate a strong, unique passphrase using a password manager or approved
    secret manager.
-2. In the private GitHub repository, open **Settings → Secrets and variables
-   → Actions → New repository secret**.
-3. Set the exact name `BD_MASTER_STATE_KEY` and paste the passphrase into the
+2. In the private GitHub repository, open **Settings → Environments** and
+   create an environment named `production-state`.
+3. Restrict deployment branches/tags for that environment to the `main`
+   branch only. If available, require an independent reviewer for deployments.
+4. In the `production-state` environment's secrets, add the exact name
+   `BD_MASTER_PRODUCTION_STATE_KEY` and paste the passphrase into the
    secret-value field.
-4. Save it. Do not put the passphrase in source files, workflow inputs, issue
-   comments, logs, command-line arguments, or this chat. Do not reuse a personal
-   account password.
+5. Do **not** create a repository-level secret with that name. The workflow
+   must receive the key only from the protected environment.
+6. Save and independently verify the environment's deployment policy and
+   secret scope in GitHub Settings before dispatching the workflow.
 
-The workflow fails closed if the secret is missing. The secret value is never
-printed by the workflow.
+Do not put the passphrase in source files, workflow inputs, issue comments,
+logs, command-line arguments, or this chat. Do not reuse a personal account
+password. The workflow fails closed if the protected environment or its secret
+is missing. The secret value is never printed by the workflow. The in-file
+default-branch check is defense-in-depth; the environment deployment policy is
+the credential trust boundary.
 
 ## 2. First manual state initialization
 
@@ -26,8 +34,9 @@ After the encrypted-state integrity workflow change is integrated into
 `main`:
 
 1. Open **Actions → daily-discovery → Run workflow**.
-2. Select the `main` branch only. The workflow itself checks that it is running
-   from `refs/heads/main` before accessing production state.
+2. Select the `main` branch only. GitHub's pre-configured `production-state`
+   environment must also restrict deployments to `main`; the workflow's
+   in-file branch check is defense-in-depth only.
 3. Confirm the run completes successfully.
 4. Inspect the private `bd-master-state` branch. It must contain only the
    encrypted SQLite artifact `bd_master.sqlite3.gpg`, not a plaintext
@@ -78,7 +87,10 @@ recovery copy.
 
 The operational gate passes only when:
 
-- `BD_MASTER_STATE_KEY` is configured in GitHub Actions secrets.
+- The pre-created `production-state` environment restricts deployments to
+  `main` only.
+- `BD_MASTER_PRODUCTION_STATE_KEY` is configured as an environment secret,
+  with no repository-level secret of the same name.
 - Two consecutive manual `main` workflow runs prove restore and republish.
 - The private state branch contains ciphertext only.
 - A separate-target restore passes integrity and foreign-key checks.
