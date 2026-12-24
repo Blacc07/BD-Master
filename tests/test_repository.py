@@ -284,3 +284,20 @@ def test_qualification_evidence_and_reviewed_metrics_are_immutable(tmp_path):
             connection.execute(
                 "DELETE FROM reviewed_commercial_metrics WHERE metric_id=?", (metric_id,)
             )
+
+
+
+def test_audit_event_history_is_immutable(tmp_path):
+    database = tmp_path / "append-only-audit.sqlite3"
+    repo = SQLiteRepository(database)
+    repo.record_event(AuditEvent(
+        "company-1", "qualification_reviewed", "analyst", {"status": "REVIEW_REQUIRED"}
+    ))
+
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="audit events are immutable"):
+            connection.execute("UPDATE audit_events SET actor='forged' WHERE event_id=1")
+        with pytest.raises(sqlite3.IntegrityError, match="audit events are immutable"):
+            connection.execute("DELETE FROM audit_events WHERE event_id=1")
+
+    assert len(repo.list_audit_events("company-1")) == 1
