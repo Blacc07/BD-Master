@@ -362,3 +362,32 @@ def test_approval_rejects_conflicting_preexisting_reviewed_metric(tmp_path):
             evidence_confidence=0.9,
         )
     assert repo.list_crypto_payment_metric_claims(company.company_id)[0]["review_decision"] is None
+
+
+def test_approval_rejects_existing_evidence_with_conflicting_timestamp(tmp_path):
+    import pytest
+    from bd_master.models import Evidence
+
+    repo = SQLiteRepository(tmp_path / "payment-claim-evidence-conflict.sqlite3")
+    company, claim_id = _reviewable_payment_claim(repo, tmp_path)
+    repo.add_evidence(
+        company.company_id, "crypto_payments",
+        Evidence(
+            "Manual reviewed source", "https://reviewable.example/payments",
+            "crypto_payment_product_or_infrastructure",
+            "During Q4 2026, we processed USD 2.5 million in merchant payments.",
+            observed_at=datetime.fromisoformat("2026-12-22T10:00:00+00:00"),
+            confidence=0.9,
+        ),
+        actor="analyst-existing",
+    )
+    with pytest.raises(ValueError, match="Existing reviewed evidence conflicts"):
+        repo.review_crypto_payment_metric_claim(
+            company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
+            metric_name="payment_activity", metric_value=82,
+            evidence_claim="crypto_payment_product_or_infrastructure",
+            observed_at="2026-12-23T10:00:00+00:00",
+            method="Reviewer scoring method",
+            evidence_confidence=0.9,
+        )
+    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments") == {}
