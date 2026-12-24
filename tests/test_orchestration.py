@@ -1076,11 +1076,10 @@ def test_persisted_cycle_auto_onboards_strict_identity_as_review_required_compan
             (companies[0]["company_id"],),
         ).fetchone()
         evidence_count = connection.execute("SELECT COUNT(*) FROM evidence").fetchone()[0]
-        submission_count = connection.execute("SELECT COUNT(*) FROM submissions").fetchone()[0]
         candidate = connection.execute(
             "SELECT review_status,qualification_usable FROM new_company_identity_candidates"
         ).fetchone()
     assert opportunity == ("crypto_payments", "REVIEW_REQUIRED", 0.0)
     assert evidence_count == 0
-    assert submission_count == 0
+    assert repo.list_submissions() == []
     assert candidate == ("UNREVIEWED", 0)
