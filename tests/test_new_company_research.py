@@ -302,3 +302,164 @@ def test_refresh_cooldown_configuration_is_bounded(tmp_path):
     _database(db)
     with pytest.raises(ValueError, match="refresh_after_days"):
         new_company_research.research_candidate(str(db), 1, refresh_after_days=0)
+
+
+def test_auto_onboards_fresh_same_domain_identity_as_review_required_shell(tmp_path, monkeypatch):
+    db = tmp_path / "auto-onboard.sqlite3"
+    _database(db)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", _identity_page)
+    new_company_research.research_candidate(str(db), 1, persist=True, actor="research")
+
+    result = new_company_research.auto_onboard_identity_candidate(
+        str(db), 1, actor="auto-onboarder",
+    )
+    assert result["status"] == "AUTO_ONBOARDED_REVIEW_REQUIRED"
+    assert result["company_created"] is True
+    assert result["qualification_effect"] == "NONE"
+    candidates = new_company_research.list_identity_candidates(str(db), 1)
+    assert candidates[0]["review_status"] == "UNREVIEWED"
+    assert candidates[0]["qualification_usable"] == 0
+    assert candidates[0]["auto_onboarded_company_id"] == result["company_id"]
+    assert candidates[0]["onboarding_status"] == "REVIEW_REQUIRED"
+
+    connection = sqlite3.connect(db)
+    company = connection.execute(
+        "SELECT name,website FROM companies WHERE company_id=?",
+        (result["company_id"],),
+    ).fetchone()
+    opportunity = connection.execute(
+        "SELECT pipeline,status,score FROM opportunities WHERE company_id=?",
+        (result["company_id"],),
+    ).fetchone()
+    signal = connection.execute(
+        "SELECT company_id,review_state,reviewed_by FROM discovery_signals WHERE signal_id='sig1'"
+    ).fetchone()
+    review_count = connection.execute(
+        "SELECT COUNT(*) FROM new_company_identity_reviews"
+    ).fetchone()[0]
+    onboarding_count = connection.execute(
+        "SELECT COUNT(*) FROM new_company_identity_onboardings"
+    ).fetchone()[0]
+    actions = [row[0] for row in connection.execute("SELECT action FROM audit_events")]
+    connection.close()
+    assert company == ("New Firm Holdings", "https://newfirm.io")
+    assert opportunity == ("market_making_hft", "REVIEW_REQUIRED", 0.0)
+    assert signal == (result["company_id"], "PROMOTED_TO_COMPANY", "auto-onboarder")
+    assert review_count == 0
+    assert onboarding_count == 1
+    assert "company_shell_auto_onboarded_review_required" in actions
+
+
+def test_auto_onboarding_is_idempotent_and_creates_no_second_company(tmp_path, monkeypatch):
+    db = tmp_path / "auto-onboard-idempotent.sqlite3"
+    _database(db)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", _identity_page)
+    new_company_research.research_candidate(str(db), 1, persist=True)
+    first = new_company_research.auto_onboard_identity_candidate(str(db), 1)
+    second = new_company_research.auto_onboard_identity_candidate(str(db), 1)
+    assert first["company_created"] is True
+    assert second["status"] == "ALREADY_AUTO_ONBOARDED"
+    assert second["company_id"] == first["company_id"]
+    connection = sqlite3.connect(db)
+    assert connection.execute("SELECT COUNT(*) FROM companies").fetchone()[0] == 1
+    connection.close()
+
+
+def test_auto_onboarding_blocks_ambiguous_jsonld_identity_candidates(tmp_path, monkeypatch):
+    db = tmp_path / "auto-onboard-ambiguous.sqlite3"
+    _database(db)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", _identity_page)
+    new_company_research.research_candidate(str(db), 1, persist=True)
+    candidate_json = {
+        "company_name": "Other New Firm",
+        "official_website": "https://newfirm.io",
+        "source_url": "https://newfirm.io",
+        "retrieved_at": "2026-12-23T10:00:00+00:00",
+        "source_type": "SCHEMA_ORG_ORGANIZATION_JSON_LD",
+        "organization_types": ["organization"],
+        "review_status": "UNREVIEWED",
+        "qualification_usable": False,
+        "qualification_effect": "NONE",
+    }
+    connection = sqlite3.connect(db)
+    connection.execute(
+        """INSERT INTO new_company_identity_candidates(
+           candidate_id,company_name,legal_name,organization_types_json,
+           official_website,source_url,retrieved_at,source_type,candidate_json,
+           review_status,qualification_usable,created_at
+           ) VALUES(1,'Other New Firm',NULL,'["organization"]','https://newfirm.io',
+                    'https://newfirm.io','2026-12-23T10:00:00+00:00',
+                    'SCHEMA_ORG_ORGANIZATION_JSON_LD',?,'UNREVIEWED',0,
+                    '2026-12-23T10:00:00+00:00')""",
+        (json.dumps(candidate_json),),
+    )
+    connection.commit()
+    connection.close()
+    result = new_company_research.auto_onboard_identity_candidate(str(db), 1)
+    assert result["status"] == "BLOCKED_AMBIGUOUS_IDENTITY"
+    connection = sqlite3.connect(db)
+    assert connection.execute("SELECT COUNT(*) FROM companies").fetchone()[0] == 0
+    connection.close()
+
+
+def test_auto_onboarding_blocks_stale_domains_and_name_collisions(tmp_path, monkeypatch):
+    db = tmp_path / "auto-onboard-stale.sqlite3"
+    _database(db)
+
+    def stale_identity_page(website, page_url, purpose):
+        result = _identity_page(website, page_url, purpose)
+        result["retrieved_at"] = "2026-12-01T10:00:00+00:00"
+        return result
+
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", stale_identity_page)
+    new_company_research.research_candidate(str(db), 1, persist=True)
+    result = new_company_research.auto_onboard_identity_candidate(str(db), 1)
+    assert result["status"] == "BLOCKED_STALE_SOURCE"
+
+    db2 = tmp_path / "auto-onboard-name-collision.sqlite3"
+    _database(db2)
+    connection = sqlite3.connect(db2)
+    connection.execute(
+        "INSERT INTO companies(company_id,name,website,country,created_at) VALUES(?,?,?,?,?)",
+        ("existing", "New Firm Holdings", "https://otherfirm.io", None, "2026-12-23T00:00:00Z"),
+    )
+    connection.commit()
+    connection.close()
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", _identity_page)
+    new_company_research.research_candidate(str(db2), 1, persist=True)
+    result = new_company_research.auto_onboard_identity_candidate(str(db2), 1)
+    assert result["status"] == "BLOCKED_NAME_COLLISION"
+
+
+def test_analyst_can_confirm_or_reject_an_auto_onboarded_shell_without_duplication(tmp_path, monkeypatch):
+    db = tmp_path / "auto-onboard-analyst-review.sqlite3"
+    _database(db)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", _identity_page)
+    new_company_research.research_candidate(str(db), 1, persist=True)
+    onboarding = new_company_research.auto_onboard_identity_candidate(str(db), 1)
+    confirmed = new_company_research.review_identity_candidate(
+        str(db), 1, "APPROVE_COMPANY_IDENTITY", "analyst", "Confirmed official entity.",
+    )
+    assert confirmed["company_created"] is False
+    assert confirmed["existing_company_id"] == onboarding["company_id"]
+    assert confirmed["created_company_id"] == onboarding["company_id"]
+    connection = sqlite3.connect(db)
+    assert connection.execute("SELECT COUNT(*) FROM companies").fetchone()[0] == 1
+    connection.close()
+    assert new_company_research.list_identity_candidates(str(db), 1)[0]["review_decision"] == "APPROVE_COMPANY_IDENTITY"
+
+    db2 = tmp_path / "auto-onboard-analyst-reject.sqlite3"
+    _database(db2)
+    new_company_research.research_candidate(str(db2), 1, persist=True)
+    onboarding2 = new_company_research.auto_onboard_identity_candidate(str(db2), 1)
+    rejected = new_company_research.review_identity_candidate(
+        str(db2), 1, "REJECT", "analyst", "Identity not accepted.",
+    )
+    assert rejected["company_created"] is False
+    connection = sqlite3.connect(db2)
+    opportunity = connection.execute(
+        "SELECT status FROM opportunities WHERE company_id=?",
+        (onboarding2["company_id"],),
+    ).fetchone()[0]
+    connection.close()
+    assert opportunity == "REJECTED"
