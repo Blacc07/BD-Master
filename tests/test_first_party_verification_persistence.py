@@ -30,7 +30,7 @@ def _verification(company_id, **overrides):
                 "claim": "market_making_or_hft_activity",
                 "source_name": "Recorded company first-party website",
                 "source_url": source_url,
-                "observed_at": datetime.now(timezone.utc).isoformat(),
+                "observed_at": observed_at,
                 "excerpt": "Example Markets provides market making services.",
                 "source_reliability": 0.75,
                 "verification_basis": "Explicit non-negated first-party wording; claim remains a company disclosure",
