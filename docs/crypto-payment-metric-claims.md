@@ -23,7 +23,11 @@ runway, profit, and market-cap figures. If a reporting period is explicitly
 stated (for example, `Q1 2026`, `FY2025`, or `per month`), its exact text is
 retained; otherwise the period is recorded as `NOT_STATED` rather than inferred.
 Candidates are stored separately, idempotently, and with audit events. They
-remain `UNREVIEWED` and `qualification_usable=false`.
+remain `UNREVIEWED` and `qualification_usable=false`. External article matching
+requires the same claim type, normalized amount, unit, and exact reporting-period
+status/text. If both periods are unstated, the amount match is explicitly marked
+`AMOUNT_MATCH_PERIOD_UNRESOLVED`; it is not represented as a full corroboration.
+Persisted first-party links are revalidated against the stored claim JSON.
 
 ## Important limitations
 
