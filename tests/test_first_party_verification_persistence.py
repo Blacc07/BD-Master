@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import sqlite3
 
 import pytest
 
@@ -140,7 +141,7 @@ def test_first_party_verification_assessments_are_append_only_at_database_level(
     )
 
     with repo._connect() as connection:
-        with pytest.raises(Exception, match="assessments are immutable"):
+        with pytest.raises(sqlite3.IntegrityError, match="assessments are immutable"):
             connection.execute(
                 "UPDATE first_party_verification_assessments SET assessment_status='STALE' WHERE assessment_id=?",
                 (assessment_id,),
