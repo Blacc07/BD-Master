@@ -22,6 +22,7 @@ from bd_master.research.first_party import (
 )
 from bd_master.research.people_discovery import extract_public_people_candidates
 from bd_master.research.hft_activity import assess_hft_first_party_observation
+from bd_master.research.hft_external_corroboration import assess_hft_external_article
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.qualification.first_party_verification import verify_first_party_page
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
@@ -415,6 +416,76 @@ def run_cycle(
                     f"{type(exc).__name__}: {exc}"
                 )
 
+    # Independently inspect a bounded number of matched HFT articles. These
+    # remain unreviewed corroboration candidates and never enter qualification.
+    hft_external_corroboration_candidates = 0
+    hft_external_corroboration_persisted = 0
+    hft_external_corroboration_errors: list[str] = []
+    hft_article_targets: dict[str, list[str]] = {}
+    for match in identity_matches:
+        if (match.get("pipeline") == Pipeline.MARKET_MAKING_HFT.value
+                and match.get("status") == "IDENTITY_MATCH_CANDIDATE"):
+            article_url = match.get("source_url")
+            if isinstance(article_url, str):
+                targets = hft_article_targets.setdefault(match["company_id"], [])
+                if article_url not in targets and len(targets) < max_corroboration_articles:
+                    targets.append(article_url)
+    for company_id, article_urls in hft_article_targets.items():
+        company = company_by_id.get(company_id)
+        if not company:
+            continue
+        try:
+            prior_hft_candidates = (
+                repository.list_hft_external_corroboration(company_id)
+                if hasattr(repository, "list_hft_external_corroboration") else []
+            )
+        except Exception as exc:
+            hft_external_corroboration_errors.append(
+                f"hft_corroboration {company_id}: prior_candidates {type(exc).__name__}: {exc}"
+            )
+            prior_hft_candidates = []
+        prior_publisher_domains = [
+            item.get("publisher_domain") for item in prior_hft_candidates
+            if isinstance(item.get("publisher_domain"), str) and item.get("publisher_domain")
+        ]
+        prior_fingerprints = [
+            item.get("candidate", {}).get("content_fingerprint")
+            for item in prior_hft_candidates
+            if isinstance(item.get("candidate"), dict)
+            and item.get("candidate", {}).get("content_fingerprint")
+        ]
+        for article_url in article_urls:
+            try:
+                page = inspect_first_party_page(
+                    article_url, article_url, purpose="company",
+                )
+                observation = {
+                    "source_url": page["source_url"],
+                    "page_title": page["page_title"],
+                    "extracted_text": page["text"],
+                    "retrieved_at": page["retrieved_at"],
+                }
+                candidate = assess_hft_external_article(
+                    company, company["website"], observation,
+                    prior_source_urls=prior_publisher_domains,
+                    prior_content_fingerprints=prior_fingerprints,
+                )
+                hft_external_corroboration_candidates += 1
+                if persist:
+                    if not hasattr(repository, "save_hft_external_corroboration"):
+                        raise RuntimeError("Repository does not support HFT external corroboration persistence")
+                    repository.save_hft_external_corroboration(
+                        company_id, candidate, actor=actor,
+                    )
+                    hft_external_corroboration_persisted += 1
+                prior_publisher_domains.append(candidate["publisher_domain"])
+                prior_fingerprints.append(candidate["content_fingerprint"])
+            except Exception as exc:
+                hft_external_corroboration_errors.append(
+                    f"hft_corroboration {company_id} {article_url}: "
+                    f"{type(exc).__name__}: {exc}"
+                )
+
     # Discover explicit unregistered-domain mentions from stored RSS articles.
     # In persist mode, fetch a small number of their homepages as unreviewed observations.
     # This stage never creates company records or promotes identity.
@@ -566,6 +637,8 @@ def run_cycle(
             ),
             "crypto_payment_external_corroboration_candidates": external_corroboration_candidates,
             "crypto_payment_external_corroboration_persisted": external_corroboration_persisted,
+            "hft_external_corroboration_candidates": hft_external_corroboration_candidates,
+            "hft_external_corroboration_persisted": hft_external_corroboration_persisted,
             "new_company_domain_candidates": new_company_scan.get("candidate_count", 0),
             "new_company_domain_candidates_persisted": new_company_scan.get("newly_persisted", 0),
             "new_company_homepages_researched": sum(
@@ -626,6 +699,7 @@ def run_cycle(
             "new_company_records_created": 0,
             "signals_linked_or_promoted": 0,
             "candidate_records_are_qualification_evidence": False,
+            "external_corroboration_candidates_are_qualification_evidence": False,
             "first_party_verification_assessments_are_qualification_evidence": False,
             "qualification_inputs_reviewed_only": True,
             "unreviewed_candidates_used_for_qualification": False,
@@ -633,5 +707,5 @@ def run_cycle(
             "automated_outreach": False,
             "trading_or_payments": False,
         },
-        "errors": discovery_errors + matching_errors + research_errors + external_corroboration_errors + new_company_errors + qualification_errors,
+        "errors": discovery_errors + matching_errors + research_errors + external_corroboration_errors + hft_external_corroboration_errors + new_company_errors + qualification_errors,
     }
