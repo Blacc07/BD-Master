@@ -31,3 +31,11 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
 
     assert restore_check < discovery < post_run_check < readiness < encrypt
     assert encrypt < decrypt_verify < byte_compare < snapshot_check < publish
+
+
+def test_state_branch_lookup_errors_do_not_fall_back_to_empty_database():
+    workflow = Path(".github/workflows/daily-discovery.yml").read_text(encoding="utf-8")
+    assert workflow.count("lookup_status=$?") == 2
+    assert workflow.count('[ "$lookup_status" -ne 2 ]') == 2
+    assert workflow.count("refusing fresh-state initialization") == 1
+    assert workflow.count("refusing to initialize a new state branch") == 1
