@@ -54,3 +54,15 @@ before any fact can enter qualification.
 
 The command only fetches already-linked discovery articles; it does not crawl
 the web, create companies, contact prospects, trade, or move funds.
+
+
+## Autonomous cycle integration
+
+The bounded `run-cycle` orchestrator now inspects up to its configured
+`max_corroboration_articles` already-linked HFT discovery articles for
+registered companies with an unambiguous identity match. It reports candidate
+and persistence counts separately. Dry-run remains the default; persistence
+requires the existing explicit `--persist` opt-in. Article fetch and
+assessment errors are isolated per company/article and included in the cycle
+error report. This stage does not promote article candidates or create
+qualification decisions.
