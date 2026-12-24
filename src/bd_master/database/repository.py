@@ -1428,15 +1428,22 @@ class SQLiteRepository:
                     if not isinstance(matching_id, int) or isinstance(matching_id, bool):
                         raise ValueError("Matching first-party claim ID must be an integer")
                     first_party = connection.execute(
-                        """SELECT claim_type,normalized_numeric_value,unit
+                        """SELECT claim_type,normalized_numeric_value,unit,claim_json
                            FROM crypto_payment_metric_claims
                            WHERE claim_id=? AND company_id=?""",
                         (matching_id, company_id),
                     ).fetchone()
+                    stored_claim = json.loads(first_party["claim_json"]) if first_party else {}
+                    same_period = (
+                        stored_claim.get("reporting_period_status", "NOT_STATED")
+                        == claim.get("reporting_period_status", "NOT_STATED")
+                        and stored_claim.get("reporting_period_text") == claim.get("reporting_period_text")
+                    )
                     if (first_party is None
                             or first_party["claim_type"] != claim.get("claim_type")
                             or first_party["normalized_numeric_value"] != claim.get("normalized_numeric_value")
-                            or first_party["unit"] != claim.get("unit")):
+                            or first_party["unit"] != claim.get("unit")
+                            or not same_period):
                         raise ValueError("External corroboration references a missing or mismatched first-party claim")
             existing_rows = connection.execute(
                 """SELECT corroboration_id,source_url,publisher_domain,retrieved_at,candidate_json
