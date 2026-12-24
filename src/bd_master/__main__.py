@@ -21,6 +21,7 @@ from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_pa
 from bd_master.qualification.readiness import qualification_readiness
 from bd_master.qualification.portfolio import portfolio_readiness
 from bd_master.research.hft_activity import assess_hft_first_party_observation
+from bd_master.research.hft_external_corroboration import assess_hft_external_article
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
@@ -221,6 +222,65 @@ def _run_research(args) -> None:
     elif args.research_command == "payment-metric-claims":
         result = {
             "claims": repo.list_crypto_payment_metric_claims(args.company_id),
+            "qualification_usable": False,
+        }
+    elif args.research_command == "hft-corroborate":
+        if isinstance(args.max_articles, bool) or not 1 <= args.max_articles <= 20:
+            raise ValueError("max_articles must be between 1 and 20")
+        prior = repo.list_hft_external_corroboration(args.company_id)
+        signals = repo.list_company_discovery_signals(args.company_id)
+        candidates = []
+        errors = []
+        seen_urls = set()
+        prior_sources = [item.get("publisher_domain", "") for item in prior if item.get("publisher_domain")]
+        prior_fingerprints = [
+            item.get("candidate", {}).get("content_fingerprint")
+            for item in prior if item.get("candidate", {}).get("content_fingerprint")
+        ]
+        for signal in signals:
+            article_url = signal.get("article_url") or signal.get("source_url")
+            if not isinstance(article_url, str) or article_url in seen_urls:
+                continue
+            seen_urls.add(article_url)
+            if len(candidates) + len(errors) >= args.max_articles:
+                break
+            try:
+                page = inspect_first_party_page(article_url, article_url, purpose="company")
+                observation = {
+                    "source_url": page["source_url"],
+                    "page_title": page["page_title"],
+                    "extracted_text": page["text"],
+                    "retrieved_at": page["retrieved_at"],
+                    "published_at": signal.get("published_at"),
+                }
+                candidate = assess_hft_external_article(
+                    company, company["website"], observation,
+                    prior_source_urls=prior_sources,
+                    prior_content_fingerprints=prior_fingerprints,
+                )
+                candidate_id = None
+                if args.persist:
+                    candidate_id = repo.save_hft_external_corroboration(
+                        args.company_id, candidate, actor=args.actor,
+                    )
+                candidates.append({"corroboration_id": candidate_id, "candidate": candidate})
+                prior_sources.append(candidate["publisher_domain"])
+                prior_fingerprints.append(candidate["content_fingerprint"])
+            except Exception as exc:
+                errors.append({
+                    "article_url": article_url,
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
+        result = {
+            "candidates": candidates,
+            "errors": errors,
+            "articles_attempted": len(seen_urls),
+            "persisted": bool(args.persist),
+            "qualification_usable": False,
+        }
+    elif args.research_command == "hft-corroboration":
+        result = {
+            "candidates": repo.list_hft_external_corroboration(args.company_id),
             "qualification_usable": False,
         }
     elif args.research_command == "payment-corroborate":
@@ -773,6 +833,17 @@ def build_parser() -> argparse.ArgumentParser:
     research_commands.add_parser(
         "payment-metric-claims",
         help="List stored unreviewed, non-qualifying payment metric claims",
+    )
+    hft_corroborate = research_commands.add_parser(
+        "hft-corroborate",
+        help="Fetch linked public articles and assess HFT activity attribution and source independence",
+    )
+    hft_corroborate.add_argument("--max-articles", type=int, default=5, help="Maximum linked articles to inspect (1–20)")
+    hft_corroborate.add_argument("--persist", action="store_true", help="Persist immutable unreviewed external candidates")
+    hft_corroborate.add_argument("--actor", default="research_automation")
+    research_commands.add_parser(
+        "hft-corroboration",
+        help="List stored immutable HFT external corroboration candidates",
     )
     payment_corroborate = research_commands.add_parser(
         "payment-corroborate",
