@@ -113,6 +113,26 @@ def _ensure_identity_tables(connection) -> None:
             notes TEXT NOT NULL DEFAULT '',
             created_company_id TEXT UNIQUE
         );
+        CREATE TABLE IF NOT EXISTS new_company_identity_onboardings (
+            onboarding_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            identity_candidate_id INTEGER NOT NULL UNIQUE
+                REFERENCES new_company_identity_candidates(identity_candidate_id),
+            company_id TEXT NOT NULL UNIQUE REFERENCES companies(company_id),
+            status TEXT NOT NULL CHECK(status='REVIEW_REQUIRED'),
+            onboarded_by TEXT NOT NULL,
+            onboarded_at TEXT NOT NULL,
+            details_json TEXT NOT NULL
+        );
+        CREATE TRIGGER IF NOT EXISTS trg_new_company_identity_onboarding_no_update
+        BEFORE UPDATE ON new_company_identity_onboardings
+        BEGIN
+            SELECT RAISE(ABORT, 'automatic identity onboarding records are immutable');
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_new_company_identity_onboarding_no_delete
+        BEFORE DELETE ON new_company_identity_onboardings
+        BEGIN
+            SELECT RAISE(ABORT, 'automatic identity onboarding records are immutable');
+        END;
         CREATE INDEX IF NOT EXISTS idx_new_company_identity_candidate
             ON new_company_identity_candidates(candidate_id,identity_candidate_id);
     """)
@@ -127,10 +147,14 @@ def list_identity_candidates(database_path: str, candidate_id: int | None = None
             SELECT i.identity_candidate_id,i.candidate_id,i.company_name,i.legal_name,
                    i.organization_types_json,i.official_website,i.source_url,i.retrieved_at,
                    i.review_status,i.qualification_usable,r.decision AS review_decision,
-                   r.reviewed_by,r.reviewed_at,r.notes,r.created_company_id
+                   r.reviewed_by,r.reviewed_at,r.notes,r.created_company_id,
+                   o.company_id AS auto_onboarded_company_id,o.status AS onboarding_status,
+                   o.onboarded_by,o.onboarded_at
             FROM new_company_identity_candidates i
             LEFT JOIN new_company_identity_reviews r
               ON r.identity_candidate_id=i.identity_candidate_id
+            LEFT JOIN new_company_identity_onboardings o
+              ON o.identity_candidate_id=i.identity_candidate_id
         """
         params = ()
         if candidate_id is not None:
@@ -141,6 +165,281 @@ def list_identity_candidates(database_path: str, candidate_id: int | None = None
             {**dict(row), "organization_types": json.loads(row["organization_types_json"])}
             for row in connection.execute(query, params).fetchall()
         ]
+    finally:
+        connection.close()
+
+
+def auto_onboard_identity_candidate(
+    database_path: str,
+    identity_candidate_id: int,
+    actor: str = "autonomous_identity_onboarding",
+    *,
+    max_age_days: int = 7,
+) -> dict:
+    """Create a REVIEW_REQUIRED company shell from an exact, fresh same-domain Organization record.
+
+    This is discovery/onboarding only: it creates no evidence, metrics, decisions,
+    contacts or submissions. The identity candidate itself remains unreviewed.
+    """
+    if isinstance(identity_candidate_id, bool) or not isinstance(identity_candidate_id, int) or identity_candidate_id < 1:
+        raise ValueError("identity_candidate_id must be a positive integer")
+    if not isinstance(actor, str) or not actor.strip():
+        raise ValueError("An actor label is required")
+    if isinstance(max_age_days, bool) or not isinstance(max_age_days, int) or not 1 <= max_age_days <= 30:
+        raise ValueError("max_age_days must be an integer from 1 to 30")
+
+    connection = sqlite3.connect(database_path)
+    connection.row_factory = sqlite3.Row
+    onboarded_at = datetime.now(timezone.utc).isoformat()
+    try:
+        _ensure_identity_tables(connection)
+        with connection:
+            row = connection.execute(
+                """SELECT i.*,c.candidate_domain,c.signal_id,c.pipeline
+                   FROM new_company_identity_candidates i
+                   JOIN new_company_candidates c ON c.candidate_id=i.candidate_id
+                   WHERE i.identity_candidate_id=?""",
+                (identity_candidate_id,),
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Unknown company identity candidate: {identity_candidate_id}")
+            existing_onboarding = connection.execute(
+                "SELECT company_id FROM new_company_identity_onboardings WHERE identity_candidate_id=?",
+                (identity_candidate_id,),
+            ).fetchone()
+            if existing_onboarding:
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "ALREADY_AUTO_ONBOARDED",
+                    "company_id": existing_onboarding["company_id"],
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+            existing_review = connection.execute(
+                "SELECT decision FROM new_company_identity_reviews WHERE identity_candidate_id=?",
+                (identity_candidate_id,),
+            ).fetchone()
+            if existing_review:
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_ALREADY_REVIEWED",
+                    "review_decision": existing_review["decision"],
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+            if row["review_status"] != "UNREVIEWED" or row["qualification_usable"] != 0:
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_NOT_UNREVIEWED",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+
+            candidate = json.loads(row["candidate_json"])
+            if (candidate.get("source_type") != "SCHEMA_ORG_ORGANIZATION_JSON_LD"
+                    or candidate.get("review_status") != "UNREVIEWED"
+                    or candidate.get("qualification_usable") is not False
+                    or candidate.get("qualification_effect") != "NONE"
+                    or candidate.get("company_name") != row["company_name"]
+                    or candidate.get("official_website") != row["official_website"]
+                    or candidate.get("source_url") != row["source_url"]
+                    or candidate.get("retrieved_at") != row["retrieved_at"]):
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_INVALID_CANDIDATE",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+            organization_types = json.loads(row["organization_types_json"])
+            if not isinstance(organization_types, list) or not organization_types:
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_NO_ORGANIZATION_TYPE",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+            if candidate.get("organization_types") != organization_types:
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_INVALID_ORGANIZATION_TYPE",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+            if len(organization_types) != len(set(organization_types)):
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_INVALID_ORGANIZATION_TYPE",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+
+            website = urlparse(row["official_website"])
+            source = urlparse(row["source_url"])
+            try:
+                valid_ports = website.port in (None, 443) and source.port in (None, 443)
+            except ValueError:
+                valid_ports = False
+            host = (website.hostname or "").lower().removeprefix("www.").rstrip(".")
+            source_host = (source.hostname or "").lower().removeprefix("www.").rstrip(".")
+            if (website.scheme != "https" or source.scheme != "https" or not valid_ports
+                    or website.username or website.password or source.username or source.password
+                    or host != row["candidate_domain"] or source_host != host):
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_DOMAIN_MISMATCH",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+            try:
+                retrieved = datetime.fromisoformat(row["retrieved_at"].replace("Z", "+00:00"))
+            except (AttributeError, TypeError, ValueError):
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_INVALID_TIMESTAMP",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+            if retrieved.tzinfo is None or retrieved.utcoffset() is None:
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_INVALID_TIMESTAMP",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+            retrieved = retrieved.astimezone(timezone.utc)
+            age = datetime.now(timezone.utc) - retrieved
+            if age < timedelta(minutes=-5) or age > timedelta(days=max_age_days):
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_STALE_SOURCE",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+
+            alternatives = connection.execute(
+                """SELECT DISTINCT company_name,official_website
+                   FROM new_company_identity_candidates WHERE candidate_id=?""",
+                (row["candidate_id"],),
+            ).fetchall()
+            if len(alternatives) != 1:
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_AMBIGUOUS_IDENTITY",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+            company_name = " ".join(row["company_name"].split())
+            if len(company_name) < 3 or not any(char.isalnum() for char in company_name):
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_INVALID_COMPANY_NAME",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+            if row["pipeline"] not in {"market_making_hft", "crypto_payments"}:
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_UNSUPPORTED_PIPELINE",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+
+            existing_companies = connection.execute(
+                "SELECT company_id,name,website FROM companies"
+            ).fetchall()
+            for existing in existing_companies:
+                existing_url = urlparse(existing["website"])
+                existing_host = (existing_url.hostname or "").lower().removeprefix("www.").rstrip(".")
+                if (existing_host and (
+                    host == existing_host or host.endswith("." + existing_host)
+                    or existing_host.endswith("." + host)
+                )):
+                    return {
+                        "identity_candidate_id": identity_candidate_id,
+                        "status": "BLOCKED_DOMAIN_ALREADY_REGISTERED",
+                        "existing_company_id": existing["company_id"],
+                        "company_created": False,
+                        "qualification_effect": "NONE",
+                    }
+                if " ".join(existing["name"].split()).casefold() == company_name.casefold():
+                    return {
+                        "identity_candidate_id": identity_candidate_id,
+                        "status": "BLOCKED_NAME_COLLISION",
+                        "existing_company_id": existing["company_id"],
+                        "company_created": False,
+                        "qualification_effect": "NONE",
+                    }
+
+            signal = connection.execute(
+                "SELECT review_state,company_id FROM discovery_signals WHERE signal_id=?",
+                (row["signal_id"],),
+            ).fetchone()
+            if signal is None or signal["company_id"] is not None or signal["review_state"] not in {"NEW", "IN_REVIEW"}:
+                return {
+                    "identity_candidate_id": identity_candidate_id,
+                    "status": "BLOCKED_SIGNAL_NOT_ELIGIBLE",
+                    "company_created": False,
+                    "qualification_effect": "NONE",
+                }
+
+            company_id = str(uuid4())
+            details = {
+                "identity_candidate_id": identity_candidate_id,
+                "candidate_id": row["candidate_id"],
+                "signal_id": row["signal_id"],
+                "company_name": company_name,
+                "official_website": row["official_website"],
+                "pipeline": row["pipeline"],
+                "source_url": row["source_url"],
+                "retrieved_at": retrieved.isoformat(),
+                "status": "REVIEW_REQUIRED",
+                "qualification_effect": "NONE",
+            }
+            connection.execute(
+                """INSERT INTO companies(company_id,name,website,country,created_at)
+                   VALUES(?,?,?,NULL,?)""",
+                (company_id, company_name, row["official_website"], onboarded_at),
+            )
+            connection.execute(
+                """INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
+                   VALUES(?,?,'REVIEW_REQUIRED',0,?)""",
+                (company_id, row["pipeline"], json.dumps([
+                    "Company shell autonomously created from exact same-domain Schema.org Organization data.",
+                    "Identity candidate remains unreviewed; first-party claims and pipeline hard gates require verification.",
+                    "No commercial metrics, qualification decision or submission has been created.",
+                ])),
+            )
+            connection.execute(
+                """UPDATE discovery_signals
+                   SET company_id=?,review_state='PROMOTED_TO_COMPANY',
+                       reviewed_by=?,reviewed_at=?,review_notes=?
+                   WHERE signal_id=? AND company_id IS NULL""",
+                (company_id, actor.strip(), onboarded_at,
+                 "System-created REVIEW_REQUIRED shell; identity and qualification evidence remain unreviewed.",
+                 row["signal_id"]),
+            )
+            if connection.execute("SELECT changes()").fetchone()[0] != 1:
+                raise ValueError("Source discovery signal could not be linked atomically")
+            connection.execute(
+                """INSERT INTO new_company_identity_onboardings(
+                   identity_candidate_id,company_id,status,onboarded_by,onboarded_at,details_json
+                   ) VALUES(?,?,'REVIEW_REQUIRED',?,?,?)""",
+                (identity_candidate_id, company_id, actor.strip(), onboarded_at,
+                 json.dumps(details, sort_keys=True)),
+            )
+            connection.execute(
+                """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                   VALUES(?,?,?,?,?)""",
+                (company_id, "company_shell_auto_onboarded_review_required", actor.strip(),
+                 json.dumps(details, sort_keys=True), onboarded_at),
+            )
+        return {
+            "identity_candidate_id": identity_candidate_id,
+            "status": "AUTO_ONBOARDED_REVIEW_REQUIRED",
+            "company_id": company_id,
+            "company_created": True,
+            "qualification_effect": "NONE",
+        }
     finally:
         connection.close()
 
