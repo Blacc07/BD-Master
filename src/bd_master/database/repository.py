@@ -1632,6 +1632,159 @@ class SQLiteRepository:
                 ids.append(claim_id)
         return ids
 
+    def review_crypto_payment_metric_claim(
+        self,
+        company_id: str,
+        claim_id: int,
+        decision: str,
+        reviewer: str,
+        *,
+        metric_name: str | None = None,
+        metric_value: float | None = None,
+        evidence_claim: str | None = None,
+        observed_at: str | None = None,
+        method: str | None = None,
+        evidence_confidence: float | None = None,
+        notes: str = "",
+    ) -> dict:
+        """Record an explicit analyst decision; approval atomically creates reviewed evidence and a metric."""
+        if not isinstance(reviewer, str) or not reviewer.strip():
+            raise ValueError("A reviewer identity is required")
+        if decision not in {"APPROVE_AS_METRIC", "REJECT"}:
+            raise ValueError("Decision must be APPROVE_AS_METRIC or REJECT")
+        if not isinstance(notes, str):
+            raise ValueError("Review notes must be text")
+        reviewed_at = datetime.now(timezone.utc).isoformat()
+
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT c.claim_id,c.company_id,c.source_url,c.claim_type,
+                          c.normalized_numeric_value,c.unit,c.observed_at,c.claim_json,
+                          c.review_status,c.qualification_usable,co.name,co.website
+                   FROM crypto_payment_metric_claims c
+                   JOIN companies co ON co.company_id=c.company_id
+                   WHERE c.claim_id=? AND c.company_id=?""",
+                (claim_id, company_id),
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Unknown payment metric claim: {claim_id}")
+            if row["review_status"] != "UNREVIEWED" or row["qualification_usable"] != 0:
+                raise ValueError("Only unreviewed, non-qualifying payment claims can be reviewed")
+            if connection.execute(
+                "SELECT 1 FROM crypto_payment_metric_claim_reviews WHERE claim_id=?",
+                (claim_id,),
+            ).fetchone():
+                raise ValueError("Payment metric claim already has an immutable review decision")
+            claim = json.loads(row["claim_json"])
+            metric_id = evidence_id = None
+            review_payload = {
+                "claim_id": claim_id, "decision": decision, "reviewer": reviewer.strip(),
+                "reviewed_at": reviewed_at, "notes": notes.strip(),
+            }
+
+            if decision == "APPROVE_AS_METRIC":
+                if metric_name not in {
+                    "payment_activity", "crypto_payment_fit", "expansion_and_adoption",
+                }:
+                    raise ValueError("Only payment_activity, crypto_payment_fit, or expansion_and_adoption can be reviewed from a payment claim")
+                if evidence_claim not in {
+                    "crypto_payment_product_or_infrastructure",
+                    "business_customer_or_merchant_focus",
+                }:
+                    raise ValueError("Unsupported payment evidence claim")
+                if metric_name in {"payment_activity", "crypto_payment_fit"}:
+                    if evidence_claim != "crypto_payment_product_or_infrastructure":
+                        raise ValueError("Payment activity and fit metrics require crypto_payment_product_or_infrastructure evidence")
+                elif (evidence_claim != "business_customer_or_merchant_focus"
+                      or row["claim_type"] != "PAYMENT_ACTIVITY_COUNT_CLAIM"
+                      or row["unit"] not in {"merchants", "businesses", "countries", "markets"}):
+                    raise ValueError("Expansion/adoption requires an explicit merchant, business, country, or market count claim")
+                if claim.get("reporting_period_status") != "EXPLICIT" or not claim.get("reporting_period_text"):
+                    raise ValueError("A claim without an explicit reporting period cannot be promoted into a reviewed metric")
+                if isinstance(metric_value, bool) or not isinstance(metric_value, (int, float)) or not 0 <= metric_value <= 100:
+                    raise ValueError("Reviewed metric value must be a number from 0 to 100")
+                if not isinstance(method, str) or not method.strip():
+                    raise ValueError("A reviewer-authored metric calculation method is required")
+                if isinstance(evidence_confidence, bool) or not isinstance(evidence_confidence, (int, float)) or not 0 <= evidence_confidence <= 1:
+                    raise ValueError("Evidence confidence must be a number from 0 to 1")
+                try:
+                    observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+                except (AttributeError, TypeError, ValueError) as exc:
+                    raise ValueError("Reviewed observation time must be ISO-8601") from exc
+                if observed.tzinfo is None or observed.utcoffset() is None:
+                    raise ValueError("Reviewed observation time must include a timezone")
+                now_dt = datetime.now(timezone.utc)
+                if observed > now_dt + timedelta(minutes=5) or now_dt - observed > timedelta(days=90):
+                    raise ValueError("Reviewed observation time must be within the last 90 days and not in the future")
+                metric_source = urlparse(row["source_url"])
+                official = urlparse(row["website"])
+                source_host = (metric_source.hostname or "").lower().removeprefix("www.")
+                official_host = (official.hostname or "").lower().removeprefix("www.")
+                if (metric_source.scheme != "https" or official.scheme != "https"
+                        or not official_host
+                        or (source_host != official_host and not source_host.endswith("." + official_host))):
+                    raise ValueError("Reviewed payment metric source must remain on the company's official HTTPS domain")
+
+                cursor = connection.execute(
+                    """INSERT OR IGNORE INTO evidence(
+                       company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+                       ) VALUES(?,?,?,?,?,?,?,?)""",
+                    (company_id, "crypto_payments", "Reviewed first-party payment metric claim",
+                     row["source_url"], evidence_claim, claim["excerpt"],
+                     observed.astimezone(timezone.utc).isoformat(), float(evidence_confidence)),
+                )
+                evidence_row = connection.execute(
+                    """SELECT evidence_id FROM evidence
+                       WHERE company_id=? AND pipeline=? AND source_url=? AND claim=? AND excerpt=?""",
+                    (company_id, "crypto_payments", row["source_url"], evidence_claim, claim["excerpt"]),
+                ).fetchone()
+                evidence_id = int(evidence_row["evidence_id"])
+                metric_cursor = connection.execute(
+                    """INSERT OR IGNORE INTO reviewed_commercial_metrics(
+                       company_id,pipeline,metric_name,value,source_url,observed_at,
+                       method,reviewed_by,reviewed_at,created_at
+                       ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (company_id, "crypto_payments", metric_name, float(metric_value),
+                     row["source_url"], observed.astimezone(timezone.utc).isoformat(),
+                     method.strip(), reviewer.strip(), reviewed_at, reviewed_at),
+                )
+                metric_row = connection.execute(
+                    """SELECT metric_id FROM reviewed_commercial_metrics
+                       WHERE company_id=? AND pipeline='crypto_payments' AND metric_name=?
+                         AND source_url=? AND observed_at=?""",
+                    (company_id, metric_name, row["source_url"], observed.astimezone(timezone.utc).isoformat()),
+                ).fetchone()
+                metric_id = int(metric_row["metric_id"])
+                review_payload.update({
+                    "metric_name": metric_name, "metric_value": float(metric_value),
+                    "evidence_claim": evidence_claim, "evidence_id": evidence_id,
+                    "metric_id": metric_id, "source_url": row["source_url"],
+                    "observed_at": observed.astimezone(timezone.utc).isoformat(),
+                    "method": method.strip(), "evidence_confidence": float(evidence_confidence),
+                    "reporting_period_text": claim["reporting_period_text"],
+                })
+
+            cursor = connection.execute(
+                """INSERT INTO crypto_payment_metric_claim_reviews(
+                   claim_id,company_id,decision,metric_id,evidence_id,reviewer,
+                   reviewed_at,notes,review_json) VALUES(?,?,?,?,?,?,?,?,?)""",
+                (claim_id, company_id, decision, metric_id, evidence_id,
+                 reviewer.strip(), reviewed_at, notes.strip(),
+                 json.dumps(review_payload, sort_keys=True)),
+            )
+            review_id = int(cursor.lastrowid)
+            connection.execute(
+                """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                   VALUES(?,?,?,?,?)""",
+                (company_id, "crypto_payment_metric_claim_reviewed", reviewer.strip(),
+                 json.dumps(review_payload, sort_keys=True), reviewed_at),
+            )
+        return {
+            "review_id": review_id, "claim_id": claim_id, "decision": decision,
+            "metric_id": metric_id, "evidence_id": evidence_id,
+            "reviewed_by": reviewer.strip(), "reviewed_at": reviewed_at,
+        }
+
     def list_crypto_payment_metric_claims(self, company_id: str) -> list[dict]:
         """List stored first-party payment metric claims without promoting them."""
         with self._connect() as connection:
