@@ -73,3 +73,57 @@ def test_text_extractor_reads_article_publication_date_metadata():
     assert parser.publication_dates == [
         "2026-12-22T09:00:00Z", "2026-12-21T08:00:00+00:00",
     ]
+
+
+
+def test_pinned_https_handler_connects_to_validated_ip_and_keeps_tls_hostname():
+    from bd_master.research.first_party import _PinnedHTTPSHandler
+
+    observed = {}
+
+    class FakeTLSContext:
+        def wrap_socket(self, raw_socket, server_hostname):
+            observed["raw_socket"] = raw_socket
+            observed["server_hostname"] = server_hostname
+            return "wrapped-socket"
+
+    handler = _PinnedHTTPSHandler()
+    handler._context = FakeTLSContext()
+    request = __import__("urllib.request", fromlist=["Request"]).Request(
+        "https://issuer.example/research"
+    )
+
+    def fake_do_open(connection_factory, req):
+        connection = connection_factory(
+            "issuer.example", timeout=5, context=handler._context
+        )
+        observed["pinned_ip"] = connection._pinned_ip
+        connection.connect()
+        return "response"
+
+    with patch("bd_master.research.first_party.socket.getaddrinfo", return_value=[
+        (2, 1, 6, "", ("93.184.216.34", 443)),
+    ]), patch("bd_master.research.first_party.socket.create_connection", return_value="raw-socket") as connect, patch.object(
+        handler, "do_open", side_effect=fake_do_open
+    ):
+        assert handler.https_open(request) == "response"
+
+    assert observed["pinned_ip"] == "93.184.216.34"
+    assert connect.call_args.args[0] == ("93.184.216.34", 443)
+    assert observed["server_hostname"] == "issuer.example"
+    assert observed["raw_socket"] == "raw-socket"
+
+
+def test_pinned_https_handler_rejects_mixed_public_and_private_dns_answers():
+    from bd_master.research.first_party import _PinnedHTTPSHandler
+
+    request = __import__("urllib.request", fromlist=["Request"]).Request(
+        "https://issuer.example/research"
+    )
+    handler = _PinnedHTTPSHandler()
+    with patch("bd_master.research.first_party.socket.getaddrinfo", return_value=[
+        (2, 1, 6, "", ("93.184.216.34", 443)),
+        (2, 1, 6, "", ("10.0.0.8", 443)),
+    ]):
+        with pytest.raises(ValueError, match="non-public"):
+            handler.https_open(request)
