@@ -11,6 +11,7 @@ from uuid import uuid4
 from bd_master.discovery.review import SignalReviewState, validate_transition
 from bd_master.models import AuditEvent, Company, Contact, DecisionStatus, Evidence, Opportunity, Pipeline
 from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS
+from bd_master.qualification.first_party_verification import SOURCE_RELIABILITY
 from bd_master.qualification.rules import qualify
 from bd_master.scoring.score import score_opportunity
 
@@ -322,8 +323,23 @@ class SQLiteRepository:
                 raise ValueError("Each verified claim must retain its source excerpt")
             reliability = claim.get("source_reliability")
             if (isinstance(reliability, bool) or not isinstance(reliability, (int, float))
-                    or not 0 <= reliability <= 1):
-                raise ValueError("Claim source reliability must be between zero and one")
+                    or abs(float(reliability) - SOURCE_RELIABILITY) > 1e-9):
+                raise ValueError("First-party verification source reliability must match the configured verifier value")
+            expected_basis = (
+                "Exact recorded company name on recorded official HTTPS domain"
+                if claim["claim"] == "company_identity_and_first_party_presence"
+                else "Explicit non-negated first-party wording; claim remains a company disclosure"
+            )
+            if (claim.get("source_name") != "Recorded company first-party website"
+                    or claim.get("verification_basis") != expected_basis):
+                raise ValueError("Claim source name or verification basis does not match the first-party verifier")
+            try:
+                claim_observed = datetime.fromisoformat(claim.get("observed_at", "").replace("Z", "+00:00"))
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("Claim observation timestamp must be timezone-aware ISO-8601") from exc
+            if (claim_observed.tzinfo is None or claim_observed.utcoffset() is None
+                    or claim_observed.astimezone(timezone.utc) != parsed_time.astimezone(timezone.utc)):
+                raise ValueError("Claim observation timestamp must match the assessment retrieval time")
         if result["status"] == "SOURCE_AND_IDENTITY_VERIFIED" and not any(
             item.get("claim") == "company_identity_and_first_party_presence" for item in claims
         ):
