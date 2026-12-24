@@ -1,0 +1,107 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from bd_master.research.hft_market_trend import assess_hft_market_context_trend
+
+
+AS_OF = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
+
+
+def observation(day, *, symbol="ABCUSDT", quote_volume=1000, spread=12.0):
+    observed_at = f"2026-12-{day:02d}T10:00:00+00:00"
+    market = {
+        "symbol": symbol,
+        "observed_at": observed_at,
+        "ticker_24h": {"quote_volume": quote_volume, "trade_count": 120},
+        "order_book": {
+            "spread_bps": spread,
+            "bid_depth_quote_notional": 50000,
+            "ask_depth_quote_notional": 45000,
+        },
+        "qualification_usable": False,
+    }
+    snapshot = {
+        "record_type": "ATTRIBUTED_EXCHANGE_MARKET_OBSERVATION",
+        "symbol": symbol,
+        "market_snapshot": market,
+        "review_status": "UNREVIEWED",
+        "qualification_usable": False,
+        "qualification_effect": "NONE",
+    }
+    return {
+        "symbol": symbol,
+        "observed_at": observed_at,
+        "snapshot": snapshot,
+        "review_status": "UNREVIEWED",
+        "qualification_usable": 0,
+    }
+
+
+def test_three_distinct_days_produce_only_non_qualifying_market_context():
+    result = assess_hft_market_context_trend(
+        [observation(21, quote_volume=1000), observation(22, quote_volume=1200),
+         observation(24, quote_volume=1400)],
+        as_of=AS_OF,
+    )
+    assert result["status"] == "MULTI_DAY_MARKET_CONTEXT_CANDIDATE"
+    assert result["observation_count"] == 3
+    assert result["distinct_utc_days"] == ["2026-12-21", "2026-12-22", "2026-12-24"]
+    assert result["metrics"]["quote_volume_24h"]["median"] == 1200
+    assert result["metrics"]["quote_volume_24h"]["first_observation"] == 1000
+    assert result["metrics"]["quote_volume_24h"]["last_observation"] == 1400
+    assert result["review_status"] == "UNREVIEWED"
+    assert result["qualification_usable"] is False
+    assert result["qualification_effect"] == "NONE"
+    assert any("must not be summed" in item for item in result["limitations"])
+
+
+def test_insufficient_days_do_not_generate_metrics():
+    result = assess_hft_market_context_trend(
+        [observation(22), observation(24)], as_of=AS_OF,
+    )
+    assert result["status"] == "INSUFFICIENT_HISTORY"
+    assert result["metrics"] == {}
+
+
+def test_repeated_snapshots_on_same_day_do_not_count_as_distinct_days():
+    result = assess_hft_market_context_trend(
+        [observation(22), observation(22), observation(24)], as_of=AS_OF,
+    )
+    assert result["status"] == "INSUFFICIENT_HISTORY"
+    assert result["observation_count"] == 2
+
+
+def test_stale_future_or_promoted_observations_are_excluded():
+    stale = observation(1)
+    future = observation(25)
+    promoted = observation(23)
+    promoted["qualification_usable"] = 1
+    result = assess_hft_market_context_trend(
+        [stale, future, promoted], as_of=AS_OF,
+    )
+    assert result["status"] == "INSUFFICIENT_HISTORY"
+    assert result["metrics"] == {}
+    assert "STALE_SNAPSHOT" in result["rejected_observation_reasons"]
+    assert "FUTURE_SNAPSHOT" in result["rejected_observation_reasons"]
+    assert "OBSERVATION_MARKED_QUALIFICATION_USABLE" in result["rejected_observation_reasons"]
+
+
+def test_mixed_symbols_are_rejected():
+    with pytest.raises(ValueError, match="exactly one exchange symbol"):
+        assess_hft_market_context_trend(
+            [observation(21), observation(22), observation(24, symbol="XYZUSDT")],
+            as_of=AS_OF,
+        )
+
+
+def test_invalid_numeric_market_data_is_rejected():
+    item = observation(22)
+    item["snapshot"]["market_snapshot"]["ticker_24h"]["quote_volume"] = float("nan")
+    with pytest.raises(ValueError, match="finite non-negative"):
+        assess_hft_market_context_trend([item], as_of=AS_OF)
+
+
+def test_naive_as_of_timestamp_is_rejected():
+    with pytest.raises(ValueError, match="as_of must be timezone-aware"):
+        assess_hft_market_context_trend([], as_of=datetime(2026, 12, 24, 12, 0))
