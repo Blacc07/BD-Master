@@ -39,7 +39,7 @@ jobs:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
         run: |
           if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
-            echo "Repository secret BD_MASTER_PRODUCTION_STATE_KEY is required; refusing to run without encryption."
+            echo "Environment secret BD_MASTER_PRODUCTION_STATE_KEY is required; refusing to run without encryption."
             exit 1
           fi
           printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$RUNNER_TEMP/bd-master-state.key"
