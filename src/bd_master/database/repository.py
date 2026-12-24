@@ -342,13 +342,14 @@ class SQLiteRepository:
                 ),
             )
             if cursor.rowcount:
+                assessment_id = int(cursor.lastrowid)
                 connection.execute(
                     """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
                        VALUES(?,?,?,?,?)""",
                     (
                         company_id, "first_party_verification_saved", actor.strip(),
                         json.dumps({
-                            "assessment_id": cursor.lastrowid,
+                            "assessment_id": assessment_id,
                             "pipeline": pipeline,
                             "source_url": source_url,
                             "assessment_status": result["status"],
@@ -359,7 +360,17 @@ class SQLiteRepository:
                         now,
                     ),
                 )
-            return int(cursor.lastrowid or 0)
+            else:
+                existing = connection.execute(
+                    """SELECT assessment_id FROM first_party_verification_assessments
+                       WHERE company_id=? AND pipeline=? AND source_url=? AND retrieved_at=?""",
+                    (
+                        company_id, pipeline, source_url,
+                        parsed_time.astimezone(timezone.utc).isoformat(),
+                    ),
+                ).fetchone()
+                assessment_id = int(existing["assessment_id"]) if existing else 0
+            return assessment_id
 
     def list_first_party_verifications(
         self, company_id: str, pipeline: str | None = None
