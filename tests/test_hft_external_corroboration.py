@@ -215,6 +215,7 @@ def test_repository_rejects_claims_with_unverified_or_inconsistent_provenance(tm
 
 
 def persisted_review_candidate(tmp_path, *, published_at="2026-12-22T09:00:00Z"):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     repository = SQLiteRepository(tmp_path / "hft-review.sqlite3")
     registered = company()
     repository.save_company(registered)
