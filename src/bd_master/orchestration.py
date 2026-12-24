@@ -732,6 +732,16 @@ def run_cycle(
                 "COMPLETED_UNREVIEWED_OBSERVATIONS" if new_company_research_results else
                 "CANDIDATES_ONLY_OR_DRY_RUN"
             ),
+            "new_company_identity_onboarding": (
+                "COMPLETED_WITH_ERRORS" if new_company_errors else
+                "AUTO_ONBOARDED_REVIEW_REQUIRED" if any(
+                    item.get("status") == "AUTO_ONBOARDED_REVIEW_REQUIRED"
+                    for item in new_company_auto_onboarding_results
+                ) else
+                "BLOCKED_OR_RETAINED_UNREVIEWED" if new_company_auto_onboarding_results else
+                "SKIPPED_NO_IDENTITY_CANDIDATES" if persist else
+                "DRY_RUN_NO_COMPANY_SHELLS"
+            ),
             "qualification": (
                 "COMPLETED_WITH_ERRORS" if qualification_errors else
                 "COMPLETED_REVIEWED_EVIDENCE_ONLY" if evaluate_reviewed else
@@ -754,6 +764,8 @@ def run_cycle(
             ),
             "new_company_records_created_as_review_required_only": True,
             "auto_onboarded_identity_candidates_remain_unreviewed": True,
+            "auto_onboard_verified_identity_candidates_enabled": auto_onboard_verified_identity_candidates,
+            "auto_onboarding_qualification_effect": "NONE",
             "candidate_records_are_qualification_evidence": False,
             "external_corroboration_candidates_are_qualification_evidence": False,
             "first_party_verification_assessments_are_qualification_evidence": False,
