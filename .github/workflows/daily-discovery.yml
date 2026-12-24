@@ -13,16 +13,26 @@ concurrency:
 jobs:
   discover:
     if: github.ref == 'refs/heads/main'
-    environment:
-      name: production-state
     permissions:
       contents: write
     runs-on: ubuntu-latest
+    # This environment must be pre-created and restricted to the main branch.
+    # Keep the matching secret environment-scoped; never create a repository secret with this name.
+    environment:
+      name: production-state
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
+      - name: Require default branch before accessing production state
+        env:
+          GITHUB_REF: ${{ github.ref }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Production state access is restricted to refs/heads/main."
+            exit 1
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -33,7 +43,7 @@ jobs:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
         run: |
           if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
-            echo "Environment secret BD_MASTER_PRODUCTION_STATE_KEY is required in the protected production-state environment; refusing to run without encryption."
+            echo "Environment secret BD_MASTER_PRODUCTION_STATE_KEY is required; refusing to run without encryption."
             exit 1
           fi
           printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$RUNNER_TEMP/bd-master-state.key"
@@ -49,6 +59,13 @@ jobs:
           else
             echo "No encrypted state branch exists; initializing the first SQLite database."
           fi
+      - name: Verify restored SQLite state before use
+        run: |
+          if [ -f data/bd_master.sqlite3 ]; then
+            python scripts/verify_sqlite_state.py data/bd_master.sqlite3
+          else
+            echo "No prior state exists; the first run will initialize a new database."
+          fi
       - name: Run autonomous research cycle and persist unreviewed candidates
         run: |
           mkdir -p data
@@ -56,6 +73,8 @@ jobs:
       - name: Re-evaluate companies from reviewed evidence and metrics
         run: |
           python -m bd_master evaluate-ready --db data/bd_master.sqlite3 --actor scheduled_qualification --fail-on-error
+      - name: Verify SQLite state after discovery and qualification
+        run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
       - name: Generate read-only portfolio readiness report
         run: |
           python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json
@@ -79,6 +98,12 @@ jobs:
             --symmetric --cipher-algo AES256 \
             --output "$RUNNER_TEMP/bd_master.sqlite3.gpg" \
             "$RUNNER_TEMP/bd_master.sqlite3"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
+            --decrypt --output "$RUNNER_TEMP/bd_master.sqlite3.verify" \
+            "$RUNNER_TEMP/bd_master.sqlite3.gpg"
+          cmp "$RUNNER_TEMP/bd_master.sqlite3" "$RUNNER_TEMP/bd_master.sqlite3.verify"
+          python scripts/verify_sqlite_state.py "$RUNNER_TEMP/bd_master.sqlite3.verify"
           if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
             git fetch origin bd-master-state
             git checkout -B bd-master-state origin/bd-master-state
