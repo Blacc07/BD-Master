@@ -133,3 +133,14 @@ def test_missing_or_unverified_symbol_attribution_is_excluded():
     result = assess_hft_market_context_trend([item], as_of=AS_OF)
     assert result["observation_count"] == 0
     assert "SYMBOL_ATTRIBUTION_NOT_VERIFIED" in result["rejected_observation_reasons"]
+
+
+def test_latest_snapshot_must_be_fresh_even_when_history_is_sufficient():
+    later = datetime(2026, 12, 26, 12, 0, tzinfo=timezone.utc)
+    result = assess_hft_market_context_trend(
+        [observation(21), observation(22), observation(23)],
+        as_of=later,
+    )
+    assert result["status"] == "INSUFFICIENT_HISTORY"
+    assert result["metrics"] == {}
+    assert "LATEST_SNAPSHOT_STALE" in result["rejected_observation_reasons"]
