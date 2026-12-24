@@ -158,8 +158,8 @@ def test_hft_market_trend_cli_returns_insufficient_history_for_empty_company(tmp
     company = Company("Trend Example Ltd", "https://trend.example")
     repo.save_company(company)
     cli.main([
-        "research", company.company_id, "hft-market-trend",
-        "--db", str(database),
+        "research", company.company_id, "--db", str(database),
+        "hft-market-trend",
     ])
     result = json.loads(capsys.readouterr().out)
     assert result["trend"]["status"] == "INSUFFICIENT_HISTORY"
