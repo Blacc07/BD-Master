@@ -362,3 +362,99 @@ def test_offsite_upload_requires_aws_cli(tmp_path, monkeypatch):
     monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: None)
     with pytest.raises(RuntimeError, match="AWS CLI"):
         upload_encrypted_backup_to_s3(backup, "s3://bucket/path/backup.gpg")
+
+
+def test_offsite_download_verifies_digest_and_publishes_encrypted_file(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import subprocess
+    from bd_master.database.offsite import download_verified_backup_from_s3
+
+    payload = b"verified ciphertext"
+    digest = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[1:3] == ["s3api", "head-object"]:
+            return subprocess.CompletedProcess(
+                args, 0,
+                json.dumps({
+                    "ContentLength": len(payload),
+                    "Metadata": {"sha256": digest},
+                    "ServerSideEncryption": "aws:kms",
+                }),
+                "",
+            )
+        Path(args[-1]).write_bytes(payload)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    from pathlib import Path
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    destination = tmp_path / "recovered.gpg"
+    result = download_verified_backup_from_s3(
+        "s3://private-bucket/backups/snapshot.gpg", destination,
+    )
+
+    assert result["status"] == "OFFSITE_BACKUP_DOWNLOADED_AND_VERIFIED"
+    assert result["sha256"] == digest
+    assert destination.read_bytes() == payload
+    assert destination.stat().st_mode & 0o777 == 0o600
+    assert calls[0][1:3] == ["s3api", "head-object"]
+    assert calls[1][1:3] == ["s3", "cp"]
+
+
+def test_offsite_download_rejects_digest_mismatch_and_keeps_existing_target(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import subprocess
+    from pathlib import Path
+    from bd_master.database.offsite import download_verified_backup_from_s3
+
+    payload = b"tampered ciphertext"
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+
+    def fake_run(args, **kwargs):
+        if args[1:3] == ["s3api", "head-object"]:
+            return subprocess.CompletedProcess(
+                args, 0,
+                json.dumps({
+                    "ContentLength": len(payload),
+                    "Metadata": {"sha256": hashlib.sha256(b"different").hexdigest()},
+                    "ServerSideEncryption": "AES256",
+                }),
+                "",
+            )
+        Path(args[-1]).write_bytes(payload)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    destination = tmp_path / "existing.gpg"
+    destination.write_bytes(b"preserve me")
+    with pytest.raises(FileExistsError):
+        download_verified_backup_from_s3(
+            "s3://private-bucket/backups/snapshot.gpg", destination,
+        )
+    assert destination.read_bytes() == b"preserve me"
+
+    destination.unlink()
+    with pytest.raises(RuntimeError, match="SHA-256 verification"):
+        download_verified_backup_from_s3(
+            "s3://private-bucket/backups/snapshot.gpg", destination,
+        )
+    assert not destination.exists()
+    assert not list(tmp_path.glob("*.download"))
+
+
+def test_offsite_download_rejects_non_encrypted_destination_and_invalid_uri(tmp_path):
+    from bd_master.database.offsite import download_verified_backup_from_s3
+
+    with pytest.raises(ValueError, match=".gpg"):
+        download_verified_backup_from_s3(
+            "s3://private-bucket/backups/snapshot.gpg", tmp_path / "snapshot.sqlite3",
+        )
+    with pytest.raises(ValueError, match="s3://bucket/key"):
+        download_verified_backup_from_s3(
+            "https://example.com/backup.gpg", tmp_path / "snapshot.gpg",
+        )
