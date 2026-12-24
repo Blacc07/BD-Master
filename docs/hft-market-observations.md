@@ -47,7 +47,8 @@ After collecting and persisting repeated snapshots, run:
     python -m bd_master research COMPANY_ID hft-market-trend
 
 The report requires at least three distinct UTC observation days spanning at
-least 48 hours, with the newest snapshot no older than 48 hours. It summarizes
+least 48 hours, drawn from a maximum seven-day lookback, with the newest
+snapshot no older than 48 hours. It summarizes
 the median, minimum, maximum, first and last observations for exchange-reported
 24-hour quote volume/trade count and instantaneous spread/depth. Stale,
 future-dated, duplicate-timestamp, promoted, or mixed-symbol records cannot
