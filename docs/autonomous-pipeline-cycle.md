@@ -110,3 +110,20 @@ unset BD_MASTER_BACKUP_PASSPHRASE
 ```
 
 The command decrypts into a private temporary directory, verifies SQLite integrity and foreign-key relationships, then atomically publishes the restored file. It refuses to overwrite an existing destination by default. Use `--overwrite` only after confirming the destination is not the live database and that replacement is intended. After restore, run `bd-master db-check --db restore/bd-master.sqlite3` and perform application-level count/reconciliation checks before cutover. A restore should be rehearsed against a separate destination; never test recovery by overwriting the active database.
+
+
+### Encrypted backup retention
+
+Preview retention before deleting anything:
+
+```bash
+bd-master db-backup-prune --directory backups --prefix bd-master- --suffix .sqlite3.gpg --retain-days 30 --keep-latest 7
+```
+
+The default is preview-only. It considers only regular, non-symlink files whose names match the exact prefix and suffix; it preserves at least the newest configured number of matching backups even when those files are older than the age threshold. Apply the deletion plan only after reviewing its JSON output:
+
+```bash
+bd-master db-backup-prune --directory backups --prefix bd-master- --suffix .sqlite3.gpg --retain-days 30 --keep-latest 7 --apply
+```
+
+Retention is a local filesystem operation, not an off-site backup policy. Production must keep an independently protected copy and should not run retention against the only backup location. The command is intentionally not wired into a scheduled workflow until deployment storage, secret injection, monitoring and recovery drills have been accepted.
