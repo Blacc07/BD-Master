@@ -10,7 +10,7 @@ Run a non-persisting preview:
 python -m bd_master run-cycle --db bd_master.sqlite3
 ```
 
-Persist discovery signals and unreviewed candidate records explicitly:
+Persist discovery signals and unreviewed candidate records explicitly. In persist mode, the cycle also creates a `REVIEW_REQUIRED` company shell only for a fresh, unambiguous, exact same-domain Schema.org Organization identity:
 
 ```bash
 python -m bd_master run-cycle --db bd_master.sqlite3 --persist --actor pipeline_automation --max-research-companies 10
@@ -45,8 +45,8 @@ The command returns a structured JSON report with per-pipeline discovery counts,
 5. For unambiguous matches to already registered companies, fetches at most one official homepage per company using the existing HTTPS, public-IP, same-site redirect, 1 MB, and 12-second safeguards. It extracts HFT and/or business crypto-payment language into separate unreviewed candidate assessments.
 6. For HFT and crypto-payment identity matches, inspects a bounded number of already-linked external articles. The HFT path checks exact company attribution, explicit market-making/HFT wording, article freshness, publisher relationships and exact duplicate content; both pipelines' article candidates remain unreviewed and non-qualifying. Per-article errors are isolated and reported.
 7. Discovers explicit unregistered domains mentioned in stored article text and safely fetches a bounded number of candidate homepages. These are research observations, not registered companies.
-8. Extracts same-domain Schema.org Organization JSON-LD as identity candidates. Candidates remain unreviewed and non-qualifying. An explicit analyst approval command can create a company shell, initialize its pipeline opportunity as `REVIEW_REQUIRED`, and link the original discovery signal atomically. Rejection creates no company.
-9. Places analyst-approved company opportunities in `REVIEW_REQUIRED` into a pipeline-specific first-party research queue. The next cycle researches these companies even if no new RSS article mentions them; a completed pipeline assessment removes that opportunity from the initial-research queue. HFT and crypto-payment queues remain independent.
+8. Extracts same-domain Schema.org Organization JSON-LD as identity candidates. In persist mode, one fresh, unambiguous candidate can automatically create a company shell with a pipeline opportunity in `REVIEW_REQUIRED` and link the source signal atomically. The identity candidate itself remains `UNREVIEWED`; no evidence, metrics, decision, contact or submission is created. Stale, ambiguous, duplicate-domain, name-collision or malformed candidates remain candidates only. The explicit analyst approve/reject path remains available for exceptions; rejection of an auto-onboarded shell marks its opportunity `REJECTED` without deleting history.
+9. Places both auto-onboarded and analyst-approved `REVIEW_REQUIRED` company opportunities into a pipeline-specific first-party research queue. The next cycle researches these companies even if no new RSS article mentions them; a completed pipeline assessment removes that opportunity from the initial-research queue. HFT and crypto-payment queues remain independent.
 10. Skips successful homepage observations younger than seven days to avoid repeatedly fetching the same candidate domain; the standalone research command supports a bounded refresh interval and `--force-refresh` override.
 11. Optionally evaluates companies using only pipeline-scoped reviewed evidence and reviewed commercial metrics already stored in the database. `--evaluate-reviewed` previews decisions without writing them; `--persist --evaluate-reviewed` stores immutable decisions and exposes eligible leads as internal submissions.
 12. Reports the latest internally qualified submissions.
@@ -55,14 +55,14 @@ The command returns a structured JSON report with per-pipeline discovery counts,
 
 This is an integration milestone, not yet full autonomous prospect qualification.
 
-- It does not automatically create or approve company records from article links. New-domain mentions and JSON-LD identity are candidates only; company creation requires an explicit analyst approval.
+- It does not automatically approve company identity or qualification. It can create a minimal `REVIEW_REQUIRED` company shell only after a fresh, unambiguous same-domain Schema.org Organization record is extracted from the candidate homepage. The identity candidate remains unreviewed and non-qualifying; no evidence or decision is created.
 - It does not recursively crawl arbitrary websites. For registered companies, it fetches the recorded official homepage after an unambiguous match. For new-domain candidates, it fetches only the candidate homepage under the same HTTPS, public-IP, same-site redirect, 1 MB and 12-second safeguards. Per-cycle caps apply (10 companies by default, configurable from 1 to 50).
 - Identity matches and first-party activity assessments remain candidate-only and cannot satisfy qualification gates. Research assessments are stored only when `--persist` is supplied.
 - It does not construct decision JSON from raw market/payment data. The qualification engine still requires complete, provenance-checked inputs from trusted adapters.
-- It never promotes discovery signals, identity matches, first-party activity assessments, or other unreviewed candidates into qualification evidence. The optional qualification stage reads only the reviewed evidence and reviewed metric tables. It can persist decisions only when both `--persist` and `--evaluate-reviewed` are explicitly supplied.
+- It may link a source discovery signal to an automatically created `REVIEW_REQUIRED` shell, but never promotes discovery signals, identity matches, first-party activity assessments, or other unreviewed candidates into qualification evidence. The optional qualification stage reads only the reviewed evidence and reviewed metric tables. It can persist decisions only when both `--persist` and `--evaluate-reviewed` are explicitly supplied.
 - It never sends outreach, trades, or moves funds.
 
-The JSON report makes skipped qualification explicit and records whether qualification used reviewed inputs only, whether decisions were persisted, and any per-company evaluation errors.
+The `--disable-auto-onboard-verified-identities` flag keeps identity candidates unreviewed without creating shells for an exceptional run. Dry-run mode never auto-onboards. The JSON report records shell counts, blocked identities, whether qualification used reviewed inputs only, whether decisions were persisted, and any per-company evaluation errors.
 
 ## End-to-end acceptance coverage
 
