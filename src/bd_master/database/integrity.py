@@ -20,8 +20,9 @@ def verify_sqlite_state(database_path: str | Path) -> dict:
         raise FileNotFoundError(f"SQLite database does not exist: {path}")
 
     uri = f"{path.as_uri()}?mode=ro"
-    connection = sqlite3.connect(uri, uri=True, timeout=10)
+    connection = None
     try:
+        connection = sqlite3.connect(uri, uri=True, timeout=10)
         integrity_rows = connection.execute("PRAGMA integrity_check").fetchall()
         foreign_key_rows = connection.execute("PRAGMA foreign_key_check").fetchall()
         integrity = [row[0] for row in integrity_rows]
@@ -44,7 +45,8 @@ def verify_sqlite_state(database_path: str | Path) -> dict:
             "read_only": True,
         }
     finally:
-        connection.close()
+        if connection is not None:
+            connection.close()
 
     healthy = integrity == ["ok"] and not violations
     return {
