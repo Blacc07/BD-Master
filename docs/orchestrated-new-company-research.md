@@ -16,21 +16,27 @@ In persist mode:
 3. At most `--max-research-companies` candidate homepages are fetched during
    the cycle, using the existing HTTPS/public-IP/same-site/size/timeout guards.
 4. Homepage text is stored only as an unreviewed observation.
+5. Exact same-domain Schema.org Organization records are persisted as identity candidates. In persist mode, a single fresh, unambiguous identity candidate may create a minimal company shell in `REVIEW_REQUIRED` and link the source signal. The identity candidate remains unreviewed and non-qualifying.
 
 Example:
 
     python -m bd_master run-cycle --persist --max-research-companies 10
 
-This stage does not create company records, link or promote RSS signals, infer
-company names from domains, treat homepage reachability as identity proof,
-qualify leads, or send outreach. Domain mentions can refer to vendors, sources,
-or unrelated entities; they are research candidates only. Human review and
-verified company identity evidence remain necessary before a company record
-can enter the qualification pipeline.
+This stage does not qualify leads, promote candidates into evidence, or send
+outreach. Domain mentions can refer to vendors, sources, or unrelated entities;
+they remain research candidates until a same-domain Organization identity is
+found. Automatic shell creation is deliberately limited to one fresh,
+unambiguous structured identity candidate with no existing domain/name
+collision. A shell starts `REVIEW_REQUIRED` with score zero; it has no evidence,
+metrics, decision, contacts or submission. All qualification gates remain
+unmet until the normal pipeline research and evidence workflow completes.
 
-The cycle report includes candidate counts, persistence counts, homepage
-fetch success/failure counts, and stage errors. Qualification remains explicitly
-NOT_RUN until verified source-backed decision inputs are available.
+The cycle report includes candidate counts, persistence counts, auto-onboarded
+shell counts, blocked-identity counts, homepage fetch success/failure counts,
+and stage errors. Qualification remains explicitly NOT_RUN until reviewed,
+source-backed decision inputs are available. Use
+`--disable-auto-onboard-verified-identities` to keep all identity candidates
+unreviewed without creating shells for an exceptional run.
 
 
 ## Structured company identity candidates
@@ -43,8 +49,12 @@ external URLs, missing URLs, and malformed JSON are ignored.
 
 These are first-party assertions, not independent proof. Persisted records live
 in `new_company_identity_candidates` with immutable `UNREVIEWED` and
-`qualification_usable=0` safeguards. The cycle reports candidate and persistence
-counts but does not create company records automatically.
+`qualification_usable=0` safeguards. In persist mode, the cycle can create a
+separate immutable `new_company_identity_onboardings` record when exactly one
+fresh identity candidate passes the same-domain, standard-HTTPS, source-age,
+organization-type, signal-state, domain-deduplication and name-collision checks.
+The company shell is created as `REVIEW_REQUIRED`; the identity candidate itself
+remains unreviewed.
 
 List candidates:
 
@@ -60,14 +70,14 @@ An analyst can explicitly approve or reject one identity candidate:
       --review-identity 7 --decision APPROVE_COMPANY_IDENTITY \
       --actor analyst --notes "Confirmed legal entity and official domain"
 
-Approval creates a company shell, initializes its source pipeline opportunity as
-`REVIEW_REQUIRED`, and links the source discovery signal to that company with
-`PROMOTED_TO_COMPANY` state in one database transaction. The shell has no
-qualification evidence, no qualification decision, and no submission. Rejection
-creates no company and leaves the source signal unlinked. Each candidate receives
-one append-only review decision; already-linked/dismissed signals and duplicate
-domains are blocked. The company must still pass normal pipeline-specific
-research, evidence, commercial metric and qualification gates.
+Manual approval remains available for exceptions and confirms an already
+auto-onboarded shell without creating a duplicate. If the candidate was not
+auto-onboarded, manual approval creates the shell and links the source signal in
+one database transaction. Manual rejection of an auto-onboarded shell marks its
+pipeline opportunity `REJECTED`; it does not delete the company or audit history.
+Each candidate receives at most one append-only analyst decision. The company
+must still pass normal pipeline-specific research, evidence, commercial metric
+and qualification gates.
 
 
 ## Homepage refresh policy
