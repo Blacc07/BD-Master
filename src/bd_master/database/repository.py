@@ -521,6 +521,13 @@ class SQLiteRepository:
                             or not isinstance(item.get("excerpt"), str) or not item["excerpt"].strip()
                             or item.get("source_name") != "Recorded company first-party website"):
                         raise ValueError("Every verified claim must retain its exact official source and excerpt")
+                    expected_basis = (
+                        "Exact recorded company name on recorded official HTTPS domain"
+                        if item["claim"] == "company_identity_and_first_party_presence"
+                        else "Explicit non-negated first-party wording; claim remains a company disclosure"
+                    )
+                    if item.get("verification_basis") != expected_basis:
+                        raise ValueError("Verified claim has a forged or unsupported verification basis")
                     try:
                         observed = datetime.fromisoformat(item.get("observed_at", "").replace("Z", "+00:00"))
                     except (AttributeError, TypeError, ValueError) as exc:
@@ -532,8 +539,8 @@ class SQLiteRepository:
                         raise ValueError("Verified claim timestamp must match the page retrieval time")
                     reliability = item.get("source_reliability")
                     if (isinstance(reliability, bool) or not isinstance(reliability, (int, float))
-                            or not 0 <= reliability <= 1):
-                        raise ValueError("Verified claim source reliability must be between zero and one")
+                            or abs(float(reliability) - SOURCE_RELIABILITY) > 1e-9):
+                        raise ValueError("Verified claim source reliability must match the configured verifier value")
                     evidence_claim = item["claim"]
                     existing = connection.execute(
                         """SELECT evidence_id,confidence,observed_at FROM evidence
