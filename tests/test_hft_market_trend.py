@@ -40,13 +40,13 @@ def observation(day, *, symbol="ABCUSDT", quote_volume=1000, spread=12.0):
 
 def test_three_distinct_days_produce_only_non_qualifying_market_context():
     result = assess_hft_market_context_trend(
-        [observation(21, quote_volume=1000), observation(22, quote_volume=1200),
+        [observation(22, quote_volume=1000), observation(23, quote_volume=1200),
          observation(24, quote_volume=1400)],
         as_of=AS_OF,
     )
     assert result["status"] == "MULTI_DAY_MARKET_CONTEXT_CANDIDATE"
     assert result["observation_count"] == 3
-    assert result["distinct_utc_days"] == ["2026-12-21", "2026-12-22", "2026-12-24"]
+    assert result["distinct_utc_days"] == ["2026-12-22", "2026-12-23", "2026-12-24"]
     assert result["metrics"]["quote_volume_24h"]["median"] == 1200
     assert result["metrics"]["quote_volume_24h"]["first_observation"] == 1000
     assert result["metrics"]["quote_volume_24h"]["last_observation"] == 1400
@@ -58,7 +58,7 @@ def test_three_distinct_days_produce_only_non_qualifying_market_context():
 
 def test_insufficient_days_do_not_generate_metrics():
     result = assess_hft_market_context_trend(
-        [observation(22), observation(24)], as_of=AS_OF,
+        [observation(23), observation(24)], as_of=AS_OF,
     )
     assert result["status"] == "INSUFFICIENT_HISTORY"
     assert result["metrics"] == {}
@@ -66,10 +66,10 @@ def test_insufficient_days_do_not_generate_metrics():
 
 def test_repeated_snapshots_on_same_day_do_not_count_as_distinct_days():
     result = assess_hft_market_context_trend(
-        [observation(22), observation(22), observation(24)], as_of=AS_OF,
+        [observation(23), observation(23), observation(23)], as_of=AS_OF,
     )
     assert result["status"] == "INSUFFICIENT_HISTORY"
-    assert result["observation_count"] == 2
+    assert result["observation_count"] == 1
 
 
 def test_stale_future_or_promoted_observations_are_excluded():
@@ -90,13 +90,13 @@ def test_stale_future_or_promoted_observations_are_excluded():
 def test_mixed_symbols_are_rejected():
     with pytest.raises(ValueError, match="exactly one exchange symbol"):
         assess_hft_market_context_trend(
-            [observation(21), observation(22), observation(24, symbol="XYZUSDT")],
+            [observation(23), observation(24), observation(24, symbol="XYZUSDT")],
             as_of=AS_OF,
         )
 
 
 def test_invalid_numeric_market_data_is_rejected():
-    item = observation(22)
+    item = observation(24)
     item["snapshot"]["market_snapshot"]["ticker_24h"]["quote_volume"] = float("nan")
     with pytest.raises(ValueError, match="finite non-negative"):
         assess_hft_market_context_trend([item], as_of=AS_OF)
