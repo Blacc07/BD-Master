@@ -170,7 +170,8 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
     assert len(repo.list_submissions()) == 1
 
 
-def test_metric_cli_add_and_list_use_reviewed_repository_records(tmp_path, capsys):
+def test_metric_cli_add_and_list_use_reviewed_repository_records(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst")
     database = tmp_path / "metric-cli.sqlite3"
     repo = SQLiteRepository(database)
     company = Company("Metric Maker Ltd", "https://maker.example")
