@@ -366,6 +366,32 @@ BEGIN
 END;
 
 
+-- Explicit analyst decisions promote only the claims in a verified first-party
+-- assessment into pipeline-scoped evidence; the source assessment stays immutable.
+CREATE TABLE IF NOT EXISTS first_party_verification_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    assessment_id INTEGER NOT NULL UNIQUE
+        REFERENCES first_party_verification_assessments(assessment_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    decision TEXT NOT NULL CHECK(decision IN ('APPROVE_AS_EVIDENCE','REJECT')),
+    evidence_count INTEGER NOT NULL DEFAULT 0 CHECK(evidence_count >= 0),
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    review_json TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS trg_first_party_verification_review_no_update
+BEFORE UPDATE ON first_party_verification_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'first-party verification review decisions are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_first_party_verification_review_no_delete
+BEFORE DELETE ON first_party_verification_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'first-party verification review decisions are immutable');
+END;
+
+
 -- HFT external article claims remain unreviewed corroboration candidates.
 -- They are never inserted into qualification evidence or commercial metrics.
 CREATE TABLE IF NOT EXISTS hft_external_corroboration (
