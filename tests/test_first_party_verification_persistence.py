@@ -57,11 +57,12 @@ def test_first_party_verification_rejects_external_domain_and_unreviewed_promoti
     company = Company("Example Markets", "https://example.com")
     repo.save_company(company)
 
+    external = _verification(
+        company.company_id, source_url="https://not-example.net/page",
+    )
+    external["verified_claims"][0]["source_url"] = external["source_url"]
     with pytest.raises(ValueError, match="recorded official domain"):
-        repo.save_first_party_verification(
-            company.company_id,
-            _verification(company.company_id, source_url="https://not-example.net/page"),
-        )
+        repo.save_first_party_verification(company.company_id, external)
 
     with pytest.raises(ValueError, match="non-qualifying"):
         repo.save_first_party_verification(
