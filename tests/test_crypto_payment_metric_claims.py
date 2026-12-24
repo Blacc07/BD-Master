@@ -229,6 +229,25 @@ def test_explicit_analyst_approval_atomically_creates_evidence_and_metric(tmp_pa
         ).fetchone()[0] == 1
 
 
+def test_reviewed_observation_time_must_match_source_claim(tmp_path):
+    import pytest
+
+    repo = SQLiteRepository(tmp_path / "payment-claim-observation-time.sqlite3")
+    company, claim_id = _reviewable_payment_claim(repo, tmp_path)
+    with pytest.raises(ValueError, match="match the original first-party claim observation"):
+        repo.review_crypto_payment_metric_claim(
+            company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
+            metric_name="payment_activity", metric_value=70,
+            evidence_claim="crypto_payment_product_or_infrastructure",
+            observed_at="2026-12-24T10:00:00+00:00",
+            method="Reviewer assessed disclosed Q4 2026 payment activity.",
+            evidence_confidence=0.8,
+        )
+    assert repo.list_pipeline_evidence(company.company_id, "crypto_payments") == []
+    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments") == {}
+    assert repo.list_crypto_payment_metric_claims(company.company_id)[0]["review_decision"] is None
+
+
 def test_claim_without_explicit_period_cannot_be_promoted(tmp_path):
     import pytest
 
