@@ -1,8 +1,12 @@
 from datetime import datetime, timezone
+import json
 
 import pytest
 
 from bd_master.research.hft_market_trend import assess_hft_market_context_trend
+from bd_master import __main__ as cli
+from bd_master.database.repository import SQLiteRepository
+from bd_master.models import Company
 
 
 AS_OF = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
@@ -144,3 +148,17 @@ def test_latest_snapshot_must_be_fresh_even_when_history_is_sufficient():
     assert result["status"] == "INSUFFICIENT_HISTORY"
     assert result["metrics"] == {}
     assert "LATEST_SNAPSHOT_STALE" in result["rejected_observation_reasons"]
+
+
+def test_hft_market_trend_cli_returns_insufficient_history_for_empty_company(tmp_path, capsys):
+    database = tmp_path / "hft-market-trend-cli.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Trend Example Ltd", "https://trend.example")
+    repo.save_company(company)
+    cli.main([
+        "research", company.company_id, "hft-market-trend",
+        "--db", str(database),
+    ])
+    result = json.loads(capsys.readouterr().out)
+    assert result["trend"]["status"] == "INSUFFICIENT_HISTORY"
+    assert result["trend"]["qualification_usable"] is False
