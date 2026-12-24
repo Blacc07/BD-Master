@@ -169,3 +169,30 @@ A remote SHA-256 value stored in object metadata is an integrity cross-check, no
 
 
 Recovery download publication also protects against filesystem races: without `--overwrite`, the verified temporary file is published using an atomic no-replace operation, so a file created concurrently is never silently overwritten. Symbolic-link destinations are rejected rather than followed. With explicit `--overwrite`, the verified file is atomically replaced only after integrity checks complete.
+
+
+### Persisted first-party verification audit
+
+When `run-cycle --persist` researches a registered company, the deterministic
+first-party verifier records the assessment in
+`first_party_verification_assessments`. It records the pipeline, exact HTTPS
+source URL, retrieval timestamp, source/identity result, attributed claim
+excerpts, and an audit event. Writes are idempotent for the same company,
+pipeline, source URL, and retrieval timestamp.
+
+These are explicitly **UNREVIEWED, qualification_usable=0** records. The
+verifier checks recorded-domain attribution, exact company-name presence,
+freshness, and bounded explicit pipeline wording; it does not establish that a
+company's claims are true, does not calculate commercial metrics, and does not
+satisfy qualification hard gates. The qualification adapter continues to read
+only the separate reviewed-evidence and reviewed-metric tables.
+
+Inspect the audit trail for one company:
+
+```bash
+python -m bd_master first-party-verifications COMPANY_ID \
+  --pipeline market_making_hft --db bd_master.sqlite3
+```
+
+Omit `--pipeline` to inspect both pipeline assessments. A dry-run cycle does
+not write these records.
