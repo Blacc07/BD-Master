@@ -32,6 +32,7 @@ class FakeRepository:
         self.saved_hft = []
         self.saved_payments = []
         self.saved_public_contacts = []
+        self.saved_first_party_verifications = []
         self.extra_companies = []
         self.research_queue = []
 
@@ -84,6 +85,10 @@ class FakeRepository:
     def save_public_contact_candidates(self, company_id, result, actor):
         self.saved_public_contacts.append((company_id, result, actor))
         return len(result["candidates"])
+
+    def save_first_party_verification(self, company_id, result, actor):
+        self.saved_first_party_verifications.append((company_id, result, actor))
+        return len(self.saved_first_party_verifications)
 
     def list_submissions(self, pipeline=None):
         return []
@@ -143,6 +148,10 @@ def test_persist_mode_saves_candidates_but_never_qualifies(monkeypatch, tmp_path
     assert repo.saved_activity[0][1]["qualification_usable"] is False
     assert len(repo.saved_hft) == 1
     assert result["totals"]["first_party_source_verifications"] == 1
+    assert result["totals"]["first_party_source_verifications_persisted"] == 1
+    assert len(repo.saved_first_party_verifications) == 1
+    assert repo.saved_first_party_verifications[0][1]["qualification_usable"] is False
+    assert result["safety"]["first_party_verification_assessments_are_qualification_evidence"] is False
     assert result["first_party_verifications"][0]["status"] == "SOURCE_AND_IDENTITY_VERIFIED"
     assert repo.saved_hft[0][1]["qualification_usable"] is False
     assert result["totals"]["companies_researched"] == 1
