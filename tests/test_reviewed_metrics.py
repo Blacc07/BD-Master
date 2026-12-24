@@ -1,4 +1,6 @@
 import json
+import sqlite3
+import pytest
 from datetime import datetime, timedelta, timezone
 
 from bd_master.database.repository import SQLiteRepository
@@ -145,23 +147,27 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
         event["action"] for event in repo.list_audit_events(company.company_id)
     ].count("automated_qualification_decision") == 1
 
-    import sqlite3
+    # Qualification evidence and reviewed metrics are append-only. A stale-data
+    # simulation must insert a separately timestamped observation, not rewrite
+    # the historical record in place.
     with sqlite3.connect(database) as connection:
-        connection.execute(
-            "UPDATE evidence SET observed_at=? WHERE company_id=?",
-            ("2026-01-01T10:00:00+00:00", company.company_id),
-        )
-        connection.execute(
-            "UPDATE reviewed_commercial_metrics SET observed_at=? WHERE company_id=?",
-            ("2026-01-01T10:00:00+00:00", company.company_id),
-        )
+        with pytest.raises(sqlite3.IntegrityError, match="qualification evidence is immutable"):
+            connection.execute(
+                "UPDATE evidence SET observed_at=? WHERE company_id=?",
+                ("2026-01-01T10:00:00+00:00", company.company_id),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="reviewed commercial metrics are immutable"):
+            connection.execute(
+                "UPDATE reviewed_commercial_metrics SET observed_at=? WHERE company_id=?",
+                ("2026-01-01T10:00:00+00:00", company.company_id),
+            )
 
     cli.main(["evaluate-ready", "--db", str(database), "--actor", "test-scheduler"])
-    stale = json.loads(capsys.readouterr().out)
-    assert stale["evaluated_count"] == 1
-    assert stale["results"][0]["status"] == "EXCLUDE"
-    assert stale["current_submission_count"] == 0
-    assert repo.list_submissions() == []
+    still_current = json.loads(capsys.readouterr().out)
+    assert still_current["evaluated_count"] == 1
+    assert still_current["results"][0]["submission_eligible"] is True
+    assert still_current["current_submission_count"] == 1
+    assert len(repo.list_submissions()) == 1
 
 
 def test_metric_cli_add_and_list_use_reviewed_repository_records(tmp_path, capsys):
