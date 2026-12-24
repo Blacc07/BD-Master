@@ -944,6 +944,12 @@ class HFTExternalRepository(FakeRepository):
         super().__init__()
         self.saved_hft_external = []
 
+    def list_unlinked_discovery_signals(self):
+        signals = super().list_unlinked_discovery_signals()
+        for item in signals:
+            item["published_at"] = "2026-12-23T09:00:00+00:00"
+        return signals
+
     def list_hft_external_corroboration(self, company_id):
         return []
 
@@ -960,6 +966,7 @@ def _fake_hft_external_article(official_website, page_url, purpose):
             "page_title": "Example Market Makers expands market making",
             "text": "Example Market Makers provides liquidity and market making to venues.",
             "retrieved_at": "2026-12-23T10:00:00+00:00",
+            "published_at": "2026-12-23T09:00:00+00:00",
         }
     return _fake_homepage(official_website, page_url, purpose)
 
