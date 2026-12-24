@@ -1086,7 +1086,9 @@ class SQLiteRepository:
         status = decision["status"]
         if status not in {"QUALIFIED_HIGH", "QUALIFIED_MEDIUM", "MONITOR", "REJECTED", "EXCLUDE", "RETRY"}:
             raise ValueError(f"Unsupported automated decision status: {status}")
-        eligible = bool(decision["submission_eligible"])
+        eligible = decision.get("submission_eligible")
+        if not isinstance(eligible, bool):
+            raise ValueError("submission_eligible must be a boolean")
         if eligible != (status in {"QUALIFIED_HIGH", "QUALIFIED_MEDIUM"}):
             raise ValueError("Only qualified high/medium decisions may be submission eligible")
         now = decision["evaluated_at"]
