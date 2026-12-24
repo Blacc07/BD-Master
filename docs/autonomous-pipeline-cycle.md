@@ -127,3 +127,29 @@ bd-master db-backup-prune --directory backups --prefix bd-master- --suffix .sqli
 ```
 
 Retention is a local filesystem operation, not an off-site backup policy. Production must keep an independently protected copy and should not run retention against the only backup location. The command is intentionally not wired into a scheduled workflow until deployment storage, secret injection, monitoring and recovery drills have been accepted.
+
+
+### Verified off-site S3 backup copy
+
+The off-site upload command accepts only an existing GPG-encrypted `.gpg` backup. Configure AWS access through the standard AWS CLI credential chain (prefer a short-lived workload role or instance/task role with least-privilege access to one dedicated backup prefix). Do not put access keys in command arguments, source control, or workflow files.
+
+Upload with server-side encryption (SSE-S3 by default):
+
+```bash
+bd-master db-backup-upload \
+  --backup backups/bd-master-20261224.sqlite3.gpg \
+  --destination s3://YOUR_PRIVATE_BACKUP_BUCKET/bd-master/prod/bd-master-20261224.sqlite3.gpg
+```
+
+Where the deployment has an approved KMS key, request SSE-KMS:
+
+```bash
+bd-master db-backup-upload \
+  --backup backups/bd-master-20261224.sqlite3.gpg \
+  --destination s3://YOUR_PRIVATE_BACKUP_BUCKET/bd-master/prod/bd-master-20261224.sqlite3.gpg \
+  --kms-key-id YOUR_KMS_KEY_ARN
+```
+
+After upload, BD-Master calls `head-object` and checks remote content length, a SHA-256 digest stored as object metadata, and the expected server-side encryption mode. The command does not delete the local copy or any remote object. A failed or mismatched verification is an error, not a successful backup.
+
+This implementation uses the AWS CLI and S3 API; it has not been connected to a real bucket in this project. Before production use, provision a private bucket with public access blocked, versioning, lifecycle/retention policy, encryption policy, audit logging, least-privilege write/read roles, and a separate recovery role. Test a real upload and download/restore using deployment credentials. Keep GPG passphrase recovery separate from AWS access and document key rotation and break-glass recovery. No bucket name, account, credentials, or storage policy is assumed here.
