@@ -29,6 +29,15 @@ def verify_sqlite_state(database_path: str | Path) -> dict:
             }
             for row in foreign_key_rows
         ]
+    except sqlite3.DatabaseError as exc:
+        return {
+            "database": str(path),
+            "status": "FAIL",
+            "error": str(exc),
+            "integrity_check": [],
+            "foreign_key_violations": [],
+            "read_only": True,
+        }
     finally:
         connection.close()
 
