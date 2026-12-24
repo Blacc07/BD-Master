@@ -241,6 +241,7 @@ def test_analyst_approval_atomically_creates_reviewed_hft_evidence_and_metric(tm
         method="Analyst reviewed the article, attribution and HFT activity against the internal rubric.",
         evidence_confidence=0.88,
         company_attribution_confirmed=True,
+        activity_claim_attribution_confirmed=True,
         independent_publisher_confirmed=True,
         notes="Publisher ownership and company attribution checked.",
     )
@@ -302,7 +303,7 @@ def test_hft_approval_rejects_stale_article_and_metric_claim_mismatch(tmp_path):
             claim_category="MARKET_MAKING",
             metric_name="liquidity_and_trading_activity", metric_value=70,
             method="Reviewed", evidence_confidence=0.8,
-            company_attribution_confirmed=True, independent_publisher_confirmed=True,
+            company_attribution_confirmed=True, activity_claim_attribution_confirmed=True, independent_publisher_confirmed=True,
         )
     repository2, registered2, candidate_id2 = persisted_review_candidate(
         tmp_path, database_name="hft-review-mismatch",
@@ -313,7 +314,7 @@ def test_hft_approval_rejects_stale_article_and_metric_claim_mismatch(tmp_path):
             claim_category="INSTITUTIONAL_MARKET_ACTIVITY",
             metric_name="liquidity_and_trading_activity", metric_value=70,
             method="Reviewed", evidence_confidence=0.8,
-            company_attribution_confirmed=True, independent_publisher_confirmed=True,
+            company_attribution_confirmed=True, activity_claim_attribution_confirmed=True, independent_publisher_confirmed=True,
         )
 
 
