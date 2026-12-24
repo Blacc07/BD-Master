@@ -56,3 +56,20 @@ def test_text_extractor_preserves_bounded_jsonld_but_not_script_text():
     assert parser.text_parts == ["Institutional market-making services"]
     assert len(parser.structured_data) == 1
     assert '"New Firm"' in parser.structured_data[0]
+
+
+
+def test_text_extractor_reads_article_publication_date_metadata():
+    from bd_master.research.first_party import _TextExtractor
+
+    parser = _TextExtractor()
+    parser.feed("""
+        <html><head>
+        <meta property="article:published_time" content="2026-12-22T09:00:00Z">
+        <script type="application/ld+json">
+        {"@type":"NewsArticle","datePublished":"2026-12-21T08:00:00+00:00"}
+        </script></head><body><p>Article body</p></body></html>
+    """)
+    assert parser.publication_dates == [
+        "2026-12-22T09:00:00Z", "2026-12-21T08:00:00+00:00",
+    ]
