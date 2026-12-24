@@ -29,6 +29,7 @@ from bd_master.research.corroboration import assess_discovery_signal
 from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.identity_activity import assess_identity_activity_candidate
 from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
+from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import scan_database as scan_new_company_domains
 from bd_master.new_company_research import research_candidate as research_new_company_domain
@@ -178,6 +179,9 @@ def _run_research(args) -> None:
         }
     elif args.research_command == "hft-market-observations":
         result = {"observations": repo.list_hft_market_observations(args.company_id)}
+    elif args.research_command == "hft-market-trend":
+        observations = repo.list_hft_market_observations(args.company_id)
+        result = {"trend": assess_hft_market_context_trend(observations)}
     elif args.research_command == "payments-fetch":
         page = inspect_first_party_page(company["website"], args.url, args.purpose)
         observation = {
@@ -816,6 +820,10 @@ def build_parser() -> argparse.ArgumentParser:
     research_commands.add_parser(
         "hft-market-observations",
         help="List saved non-qualifying HFT market snapshots",
+    )
+    research_commands.add_parser(
+        "hft-market-trend",
+        help="Summarize sufficient multi-day HFT exchange context without generating qualification metrics",
     )
     payments_fetch = research_commands.add_parser("payments-fetch", help="Fetch one official company page, extract crypto-payment language, and persist a non-qualifying assessment")
     payments_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
