@@ -177,3 +177,29 @@ def test_repository_rejects_wrong_company_and_qualifying_candidate(tmp_path):
     invalid = dict(candidate, qualification_usable=True)
     with pytest.raises(ValueError, match="non-qualifying"):
         repo.save_hft_external_corroboration(item.company_id, invalid)
+
+
+def test_repository_rejects_claims_with_unverified_or_inconsistent_provenance(tmp_path):
+    repo = SQLiteRepository(tmp_path / "hft-external.sqlite3")
+    item = company()
+    repo.save_company(item)
+    candidate = assess_hft_external_article(
+        {"company_id": item.company_id, "name": item.name},
+        item.website,
+        article(),
+        as_of=datetime(2026, 12, 24, tzinfo=timezone.utc),
+    )
+    invalid = dict(candidate)
+    invalid["source_provenance"] = dict(candidate["source_provenance"])
+    invalid["source_provenance"]["independent_publisher_verified"] = True
+    with pytest.raises(ValueError, match="independence must remain unverified"):
+        repo.save_hft_external_corroboration(item.company_id, invalid)
+
+    invalid = dict(candidate, freshness="STALE")
+    with pytest.raises(ValueError, match="cannot contain activity claims"):
+        repo.save_hft_external_corroboration(item.company_id, invalid)
+
+    invalid = dict(candidate)
+    invalid["activity_claims"] = [dict(candidate["activity_claims"][0], claim_category="BUYING_SIGNAL")]
+    with pytest.raises(ValueError, match="allowed, unreviewed"):
+        repo.save_hft_external_corroboration(item.company_id, invalid)
