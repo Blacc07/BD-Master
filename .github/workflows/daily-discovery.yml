@@ -44,6 +44,13 @@ jobs:
           else
             echo "No encrypted state branch exists; initializing the first SQLite database."
           fi
+      - name: Verify restored SQLite state before use
+        run: |
+          if [ -f data/bd_master.sqlite3 ]; then
+            python scripts/verify_sqlite_state.py data/bd_master.sqlite3
+          else
+            echo "No prior state exists; the first run will initialize a new database."
+          fi
       - name: Run autonomous research cycle and persist unreviewed candidates
         run: |
           mkdir -p data
@@ -51,6 +58,8 @@ jobs:
       - name: Re-evaluate companies from reviewed evidence and metrics
         run: |
           python -m bd_master evaluate-ready --db data/bd_master.sqlite3 --actor scheduled_qualification --fail-on-error
+      - name: Verify SQLite state after discovery and qualification
+        run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
       - name: Generate read-only portfolio readiness report
         run: |
           python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json
@@ -74,6 +83,12 @@ jobs:
             --symmetric --cipher-algo AES256 \
             --output "$RUNNER_TEMP/bd_master.sqlite3.gpg" \
             "$RUNNER_TEMP/bd_master.sqlite3"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
+            --decrypt --output "$RUNNER_TEMP/bd_master.sqlite3.verify" \
+            "$RUNNER_TEMP/bd_master.sqlite3.gpg"
+          cmp "$RUNNER_TEMP/bd_master.sqlite3" "$RUNNER_TEMP/bd_master.sqlite3.verify"
+          python scripts/verify_sqlite_state.py "$RUNNER_TEMP/bd_master.sqlite3.verify"
           if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
             git fetch origin bd-master-state
             git checkout -B bd-master-state origin/bd-master-state
