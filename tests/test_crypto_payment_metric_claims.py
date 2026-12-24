@@ -370,12 +370,13 @@ def test_approval_rejects_existing_evidence_with_conflicting_timestamp(tmp_path)
 
     repo = SQLiteRepository(tmp_path / "payment-claim-evidence-conflict.sqlite3")
     company, claim_id = _reviewable_payment_claim(repo, tmp_path)
+    claim_record = repo.list_crypto_payment_metric_claims(company.company_id)[0]["claim"]
     repo.add_evidence(
         company.company_id, "crypto_payments",
         Evidence(
             "Manual reviewed source", "https://reviewable.example/payments",
             "crypto_payment_product_or_infrastructure",
-            "During Q4 2026, we processed USD 2.5 million in merchant payments.",
+            claim_record["excerpt"],
             observed_at=datetime.fromisoformat("2026-12-22T10:00:00+00:00"),
             confidence=0.9,
         ),
