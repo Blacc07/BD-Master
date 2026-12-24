@@ -1713,6 +1713,11 @@ class SQLiteRepository:
                     raise ValueError("Reviewed observation time must be ISO-8601") from exc
                 if observed.tzinfo is None or observed.utcoffset() is None:
                     raise ValueError("Reviewed observation time must include a timezone")
+                normalized_observed = observed.astimezone(timezone.utc).isoformat()
+                stored_observed = datetime.fromisoformat(row["observed_at"].replace("Z", "+00:00"))
+                if (stored_observed.tzinfo is None or stored_observed.utcoffset() is None
+                        or normalized_observed != stored_observed.astimezone(timezone.utc).isoformat()):
+                    raise ValueError("Reviewed observation time must match the original first-party claim observation")
                 now_dt = datetime.now(timezone.utc)
                 if observed > now_dt + timedelta(minutes=5) or now_dt - observed > timedelta(days=90):
                     raise ValueError("Reviewed observation time must be within the last 90 days and not in the future")
