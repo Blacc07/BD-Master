@@ -109,7 +109,7 @@ def test_encrypted_backup_round_trip_verifies_sqlite_and_contains_no_plaintext(t
             "--pinentry-mode", "loopback", "--passphrase-fd", "0",
             "--decrypt", "--output", str(restored), str(destination),
         ],
-        input=b"test-only-passphrase\\n", check=False,
+        input=b"test-only-passphrase\n", check=False,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30,
     )
     assert decrypt_result.returncode == 0, decrypt_result.stderr.decode("utf-8", errors="replace")
