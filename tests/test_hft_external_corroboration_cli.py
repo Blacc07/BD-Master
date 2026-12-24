@@ -104,6 +104,7 @@ def test_hft_corroboration_review_cli_passes_explicit_attestations(monkeypatch, 
         "method": "Analyst scoring rubric",
         "evidence_confidence": 0.9,
         "confirm_company_attribution": True,
+        "confirm_activity_claim_attribution": True,
         "confirm_independent_publisher": True,
         "notes": "Publisher and company checked.",
     })()
@@ -112,6 +113,7 @@ def test_hft_corroboration_review_cli_passes_explicit_attestations(monkeypatch, 
     assert result["decision"] == "APPROVE_AS_EVIDENCE"
     assert repo.review[1] == 7
     assert repo.review[4]["company_attribution_confirmed"] is True
+    assert repo.review[4]["activity_claim_attribution_confirmed"] is True
     assert repo.review[4]["independent_publisher_confirmed"] is True
 
 
@@ -124,7 +126,8 @@ def test_parser_exposes_hft_corroboration_review_command():
         "--metric-name", "liquidity_and_trading_activity",
         "--metric-value", "82", "--method", "Analyst rubric",
         "--evidence-confidence", "0.9",
-        "--confirm-company-attribution", "--confirm-independent-publisher",
+        "--confirm-company-attribution", "--confirm-activity-claim-attribution",
+        "--confirm-independent-publisher",
     ])
     assert args.research_command == "hft-review-corroboration"
     assert args.corroboration_id == 7
