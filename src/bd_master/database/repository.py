@@ -1789,11 +1789,15 @@ class SQLiteRepository:
         """List stored first-party payment metric claims without promoting them."""
         with self._connect() as connection:
             rows = connection.execute(
-                """SELECT claim_id,source_url,claim_type,raw_value_text,
-                          normalized_numeric_value,unit,observed_at,claim_json,
-                          review_status,qualification_usable,created_at
-                   FROM crypto_payment_metric_claims WHERE company_id=?
-                   ORDER BY observed_at DESC,claim_id DESC""",
+                """SELECT c.claim_id,c.source_url,c.claim_type,c.raw_value_text,
+                          c.normalized_numeric_value,c.unit,c.observed_at,c.claim_json,
+                          c.review_status,c.qualification_usable,c.created_at,
+                          r.review_id,r.decision AS review_decision,r.metric_id,
+                          r.evidence_id,r.reviewer,r.reviewed_at,r.notes AS review_notes
+                   FROM crypto_payment_metric_claims c
+                   LEFT JOIN crypto_payment_metric_claim_reviews r ON r.claim_id=c.claim_id
+                   WHERE c.company_id=?
+                   ORDER BY c.observed_at DESC,c.claim_id DESC""",
                 (company_id,),
             ).fetchall()
         result = []
