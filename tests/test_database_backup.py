@@ -124,3 +124,61 @@ def test_encrypted_backup_requires_nonempty_passphrase(tmp_path):
     SQLiteRepository(source)
     with pytest.raises(ValueError, match="passphrase"):
         backup_database_encrypted(source, tmp_path / "snapshot.gpg", "")
+
+
+def test_encrypted_restore_verifies_and_recovers_database(tmp_path):
+    import shutil
+    from bd_master.database.backup import backup_database_encrypted, restore_database_encrypted
+
+    if shutil.which("gpg") is None:
+        pytest.skip("GPG is not installed")
+    source = tmp_path / "source.sqlite3"
+    encrypted = tmp_path / "backup.sqlite3.gpg"
+    destination = tmp_path / "restore" / "restored.sqlite3"
+    repo = SQLiteRepository(source)
+    company = Company("Restore Acceptance Company", "https://restore.example")
+    repo.save_company(company, actor="restore-test")
+    backup_database_encrypted(source, encrypted, "restore-test-secret")
+
+    result = restore_database_encrypted(encrypted, destination, "restore-test-secret")
+
+    assert result["status"] == "DATABASE_RESTORED"
+    assert result["integrity"] == "ok"
+    assert result["overwrote_existing_destination"] is False
+    restored = SQLiteRepository(destination)
+    assert restored.list_companies()[0]["company_id"] == company.company_id
+
+
+def test_encrypted_restore_refuses_to_overwrite_existing_database(tmp_path):
+    import shutil
+    from bd_master.database.backup import backup_database_encrypted, restore_database_encrypted
+
+    if shutil.which("gpg") is None:
+        pytest.skip("GPG is not installed")
+    source = tmp_path / "source.sqlite3"
+    encrypted = tmp_path / "backup.gpg"
+    destination = tmp_path / "existing.sqlite3"
+    SQLiteRepository(source)
+    backup_database_encrypted(source, encrypted, "restore-test-secret")
+    destination.write_bytes(b"keep this existing file")
+
+    with pytest.raises(FileExistsError, match="overwrite=True"):
+        restore_database_encrypted(encrypted, destination, "restore-test-secret")
+    assert destination.read_bytes() == b"keep this existing file"
+
+
+def test_encrypted_restore_wrong_passphrase_does_not_publish_database(tmp_path):
+    import shutil
+    from bd_master.database.backup import backup_database_encrypted, restore_database_encrypted
+
+    if shutil.which("gpg") is None:
+        pytest.skip("GPG is not installed")
+    source = tmp_path / "source.sqlite3"
+    encrypted = tmp_path / "backup.gpg"
+    destination = tmp_path / "restored.sqlite3"
+    SQLiteRepository(source)
+    backup_database_encrypted(source, encrypted, "correct-secret")
+
+    with pytest.raises(RuntimeError, match="could not be decrypted"):
+        restore_database_encrypted(encrypted, destination, "incorrect-secret")
+    assert not destination.exists()
