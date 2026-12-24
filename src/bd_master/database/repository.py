@@ -840,7 +840,9 @@ class SQLiteRepository:
         with self._connect() as connection:
             rows = connection.execute(
                 """SELECT full_name,role,source_url,publicly_listed,email
-                   FROM contacts WHERE company_id=? ORDER BY full_name,role""",
+                   FROM contacts
+                   WHERE company_id=? AND publicly_listed=1
+                   ORDER BY full_name,role""",
                 (company_id,),
             ).fetchall()
         return [dict(row) for row in rows]
