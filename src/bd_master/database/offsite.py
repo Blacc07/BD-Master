@@ -101,3 +101,109 @@ def upload_encrypted_backup_to_s3(
         "status": "OFFSITE_BACKUP_VERIFIED",
         "remote_verified": True,
     }
+
+
+
+def download_verified_backup_from_s3(
+    source_uri: str,
+    destination_path: str | Path,
+    *,
+    timeout_seconds: int = 180,
+    overwrite: bool = False,
+) -> dict:
+    """Download an S3 backup to a temporary file, verify it, then publish atomically."""
+    import os
+    import tempfile
+
+    parsed = urlsplit(source_uri)
+    if (
+        parsed.scheme != "s3" or not parsed.netloc or not parsed.path.strip("/")
+        or parsed.username or parsed.password or parsed.query or parsed.fragment
+        or any(part in {".", ".."} for part in parsed.path.split("/"))
+    ):
+        raise ValueError("Source must be an exact s3://bucket/key URI")
+    if timeout_seconds < 1 or timeout_seconds > 900:
+        raise ValueError("timeout_seconds must be between 1 and 900")
+
+    destination_input = Path(destination_path)
+    if destination_input.suffix.lower() != ".gpg":
+        raise ValueError("Downloaded backup destination must use the .gpg suffix")
+    destination = destination_input.resolve()
+    if destination.exists() and not overwrite:
+        raise FileExistsError(f"Download destination already exists: {destination}")
+    aws = shutil.which("aws")
+    if not aws:
+        raise RuntimeError("AWS CLI v2 is required for off-site backup download")
+
+    head_args = [
+        aws, "s3api", "head-object", "--bucket", parsed.netloc,
+        "--key", parsed.path.lstrip("/"),
+    ]
+    try:
+        head = subprocess.run(
+            head_args, check=True, capture_output=True, text=True,
+            timeout=timeout_seconds,
+        )
+        remote = json.loads(head.stdout)
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError("Could not inspect remote backup object") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Remote backup inspection timed out") from exc
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Object storage returned an invalid metadata response") from exc
+
+    expected_digest = (remote.get("Metadata") or {}).get("sha256")
+    expected_size = remote.get("ContentLength")
+    if (
+        not isinstance(expected_digest, str)
+        or len(expected_digest) != 64
+        or any(char not in "0123456789abcdef" for char in expected_digest.lower())
+        or not isinstance(expected_size, int)
+        or expected_size < 1
+        or remote.get("ServerSideEncryption") not in {"AES256", "aws:kms"}
+    ):
+        raise RuntimeError("Remote object is missing valid backup digest, size, or encryption metadata")
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=f".{destination.name}.", suffix=".download",
+        dir=destination.parent,
+    )
+    os.close(fd)
+    temporary = Path(temporary_name)
+    try:
+        try:
+            subprocess.run(
+                [aws, "s3", "cp", source_uri, str(temporary),
+                 "--only-show-errors", "--no-progress"],
+                check=True, capture_output=True, text=True,
+                timeout=timeout_seconds,
+            )
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError("Off-site backup download failed") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("Off-site backup download timed out") from exc
+
+        with temporary.open("rb") as backup_file:
+            actual_digest = hashlib.file_digest(backup_file, "sha256").hexdigest()
+        actual_size = temporary.stat().st_size
+        if actual_size != expected_size or actual_digest != expected_digest.lower():
+            raise RuntimeError("Downloaded backup failed remote size or SHA-256 verification")
+
+        os.chmod(temporary, 0o600)
+        if destination.exists() and not overwrite:
+            raise FileExistsError(f"Download destination already exists: {destination}")
+        os.replace(temporary, destination)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
+    return {
+        "remote_uri": source_uri,
+        "local_backup": str(destination),
+        "size_bytes": actual_size,
+        "sha256": actual_digest,
+        "server_side_encryption": remote["ServerSideEncryption"],
+        "status": "OFFSITE_BACKUP_DOWNLOADED_AND_VERIFIED",
+        "remote_verified": True,
+    }
