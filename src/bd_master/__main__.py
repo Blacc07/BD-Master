@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
@@ -34,6 +35,31 @@ from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import scan_database as scan_new_company_domains
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 
+
+
+def _authenticated_reviewer(requested: str | None = None) -> str:
+    """Resolve the active GitHub CLI account; never trust a caller-supplied label."""
+    try:
+        result = subprocess.run(
+            ["gh", "api", "user", "--jq", ".login"],
+            check=False, capture_output=True, text=True, timeout=10,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(
+            "Analyst review requires GitHub CLI (gh) installed and authenticated; "
+            "run 'gh auth login' and retry"
+        ) from exc
+    login = result.stdout.strip()
+    if result.returncode != 0 or not login:
+        raise ValueError(
+            "Unable to verify analyst identity with GitHub; run 'gh auth status' and 'gh auth login'"
+        )
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", login):
+        raise ValueError("GitHub returned an invalid reviewer login")
+    if requested and requested.strip().casefold() != login.casefold():
+        raise ValueError(f"Reviewer label does not match authenticated GitHub account ({login})")
+    return login
 
 def _repository(args) -> SQLiteRepository:
     return SQLiteRepository(args.db)
@@ -130,7 +156,7 @@ def _run_contacts(args) -> None:
         print(json.dumps(repo.list_contacts(args.company_id), indent=2, ensure_ascii=False))
     elif args.contact_command == "review-candidate":
         result = repo.review_public_contact_candidate(
-            args.company_id, args.candidate_id, args.decision, args.actor, args.notes,
+            args.company_id, args.candidate_id, args.decision, _authenticated_reviewer(args.actor), args.notes,
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
 
@@ -289,7 +315,7 @@ def _run_research(args) -> None:
         }
     elif args.research_command == "hft-review-corroboration":
         result = repo.review_hft_external_corroboration(
-            args.company_id, args.corroboration_id, args.decision, args.reviewer,
+            args.company_id, args.corroboration_id, args.decision, _authenticated_reviewer(args.reviewer),
             claim_category=args.claim_category, metric_name=args.metric_name,
             metric_value=args.metric_value, method=args.method,
             evidence_confidence=args.evidence_confidence,
@@ -454,14 +480,14 @@ def _run_metric_command(args) -> None:
     if args.metric_command == "add":
         metric_id = repo.save_reviewed_commercial_metric(
             args.company_id, args.pipeline, args.name, args.value,
-            args.source_url, args.observed_at, args.method, args.reviewer,
+            args.source_url, args.observed_at, args.method, _authenticated_reviewer(args.reviewer),
         )
         result = {"metric_id": metric_id, "company_id": args.company_id,
                   "pipeline": args.pipeline, "metric_name": args.name,
                   "saved": True}
     elif args.metric_command == "review-payment-claim":
         result = repo.review_crypto_payment_metric_claim(
-            args.company_id, args.claim_id, args.decision, args.reviewer,
+            args.company_id, args.claim_id, args.decision, _authenticated_reviewer(args.reviewer),
             metric_name=args.name, metric_value=args.value,
             evidence_claim=args.evidence_claim, observed_at=args.observed_at,
             method=args.method, evidence_confidence=args.evidence_confidence,
@@ -715,7 +741,7 @@ def build_parser() -> argparse.ArgumentParser:
     metric_add.add_argument("--source-url", required=True)
     metric_add.add_argument("--observed-at", required=True)
     metric_add.add_argument("--method", required=True)
-    metric_add.add_argument("--reviewer", required=True)
+    metric_add.add_argument("--reviewer", default=None)
     metric_add.add_argument("--db", default="bd_master.sqlite3")
     metric_list = metric_commands.add_parser("list", help="List latest reviewed metrics for one pipeline")
     metric_list.add_argument("company_id")
@@ -728,7 +754,7 @@ def build_parser() -> argparse.ArgumentParser:
     metric_review.add_argument("company_id")
     metric_review.add_argument("claim_id", type=int)
     metric_review.add_argument("--decision", choices=["APPROVE_AS_METRIC", "REJECT"], required=True)
-    metric_review.add_argument("--reviewer", required=True)
+    metric_review.add_argument("--reviewer", default=None)
     metric_review.add_argument("--name", choices=["payment_activity", "crypto_payment_fit", "expansion_and_adoption"])
     metric_review.add_argument("--value", type=float)
     metric_review.add_argument("--evidence-claim", choices=[
@@ -839,7 +865,7 @@ def build_parser() -> argparse.ArgumentParser:
     verification_review.add_argument("company_id")
     verification_review.add_argument("assessment_id", type=int)
     verification_review.add_argument("--decision", choices=["APPROVE_AS_EVIDENCE", "REJECT"], required=True)
-    verification_review.add_argument("--reviewer", required=True)
+    verification_review.add_argument("--reviewer", default=None)
     verification_review.add_argument("--confirm-source-identity", action="store_true")
     verification_review.add_argument("--confirm-claim-attribution", action="store_true")
     verification_review.add_argument("--notes", default="")
@@ -909,7 +935,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     hft_review.add_argument("corroboration_id", type=int)
     hft_review.add_argument("--decision", choices=["APPROVE_AS_EVIDENCE", "REJECT"], required=True)
-    hft_review.add_argument("--reviewer", required=True)
+    hft_review.add_argument("--reviewer", default=None)
     hft_review.add_argument("--claim-category", choices=[
         "MARKET_MAKING", "HIGH_FREQUENCY_OR_PROPRIETARY_TRADING",
         "INSTITUTIONAL_MARKET_ACTIVITY",
@@ -974,7 +1000,7 @@ def build_parser() -> argparse.ArgumentParser:
     contact_review.add_argument("company_id")
     contact_review.add_argument("candidate_id", type=int)
     contact_review.add_argument("--decision", choices=["APPROVE_AS_CONTACT", "REJECT"], required=True)
-    contact_review.add_argument("--actor", required=True)
+    contact_review.add_argument("--actor", default=None)
     contact_review.add_argument("--notes", default="")
 
     db_backup = subparsers.add_parser(
@@ -1142,7 +1168,7 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(result, indent=2))
     elif args.command == "review-first-party-verification":
         result = _repository(args).review_first_party_verification(
-            args.company_id, args.assessment_id, args.decision, args.reviewer,
+            args.company_id, args.assessment_id, args.decision, _authenticated_reviewer(args.reviewer),
             source_identity_confirmed=args.confirm_source_identity,
             claim_attribution_confirmed=args.confirm_claim_attribution,
             notes=args.notes,
