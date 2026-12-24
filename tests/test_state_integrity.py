@@ -64,3 +64,12 @@ def test_sqlite_state_integrity_rejects_missing_and_symlink_paths(tmp_path):
 
     with pytest.raises(ValueError, match="symbolic link"):
         verify_sqlite_state(link)
+
+    directory_link = tmp_path / "directory-link"
+    try:
+        directory_link.symlink_to(tmp_path, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Directory symlinks are unavailable on this platform")
+
+    with pytest.raises(ValueError, match="symbolic link"):
+        verify_sqlite_state(directory_link / "target.sqlite3")
