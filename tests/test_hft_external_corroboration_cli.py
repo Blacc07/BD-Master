@@ -31,6 +31,7 @@ class FakeRepository:
 def test_hft_corroboration_cli_fetches_and_persists_nonqualifying_candidates(monkeypatch, capsys):
     repo = FakeRepository()
     monkeypatch.setattr(cli, "_repository", lambda args: repo)
+    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst-1")
     monkeypatch.setattr(cli, "inspect_first_party_page", lambda official, url, purpose: {
         "source_url": url,
         "page_title": "Example Markets provides market making",
