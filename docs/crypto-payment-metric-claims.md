@@ -16,7 +16,12 @@ Example:
     python -m bd_master research COMPANY_ID payment-metric-claims
      
 Every candidate retains the exact source URL, retrieval timestamp, raw numeric
-phrase, normalized numeric value, unit/currency, and surrounding excerpt.
+phrase, normalized numeric value, unit/currency, and sentence-bounded excerpt.
+The extractor requires payment context in the same sentence as the number and
+conservatively excludes nearby fundraising, valuation, investment, revenue,
+runway, profit, and market-cap figures. If a reporting period is explicitly
+stated (for example, `Q1 2026`, `FY2025`, or `per month`), its exact text is
+retained; otherwise the period is recorded as `NOT_STATED` rather than inferred.
 Candidates are stored separately, idempotently, and with audit events. They
 remain `UNREVIEWED` and `qualification_usable=false`.
 
@@ -24,7 +29,11 @@ remain `UNREVIEWED` and `qualification_usable=false`.
 
 - These are claims published by the company, not independent verification.
 - A figure may be cumulative, historical, projected, third-party, or unrelated
-  to current operating activity.
+  to current operating activity. Explicit period text is a source claim, not
+  independent confirmation that the period or scope is accurate.
+- Conservative sentence and financial-context filters can omit ambiguous
+  figures; an analyst should inspect the source page rather than weakening the
+  extraction rules.
 - The extractor does not infer reporting periods, annualize amounts, convert
   currencies, or infer a current run-rate.
 - It does not treat wallet transfers, stablecoin supply, TVL, fundraising, or
