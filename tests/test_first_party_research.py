@@ -82,6 +82,13 @@ def test_pinned_https_handler_connects_to_validated_ip_and_keeps_tls_hostname():
     observed = {}
 
     class FakeTLSContext:
+        verify_mode = 2  # ssl.CERT_REQUIRED
+        check_hostname = True
+        post_handshake_auth = False
+
+        def set_alpn_protocols(self, protocols):
+            observed["alpn_protocols"] = protocols
+
         def wrap_socket(self, raw_socket, server_hostname):
             observed["raw_socket"] = raw_socket
             observed["server_hostname"] = server_hostname
