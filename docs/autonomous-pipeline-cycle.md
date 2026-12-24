@@ -72,3 +72,13 @@ The test suite runs the reviewed-evidence qualification stage against a real tem
 `run-cycle` defaults to dry-run. Use `--persist` only when intentionally writing to the selected database. GitHub Actions schedules remain inactive until their workflows are merged into the repository's default branch. This command does not activate or deploy scheduled workflows.
 
 The next integration milestones are a safe multi-page first-party research queue, independently corroborated commercial metric extraction, durable state restore testing, live source smoke tests, and real-prospect end-to-end acceptance tests proving that only fully verified prospects can become submissions.
+
+## Database integrity and backups
+
+Use the database maintenance commands before production rollout and after restoring a copy:
+
+- `bd-master db-check --db bd_master.sqlite3` runs SQLite `integrity_check` and `foreign_key_check` in read-only mode. A healthy result reports `HEALTHY`; an integrity or foreign-key violation exits with an error.
+- `bd-master db-backup --db bd_master.sqlite3 --destination backups/bd_master-YYYYMMDD.sqlite3` uses SQLite's online backup API to capture a transactionally consistent snapshot while the source database is in use. The temporary backup is integrity-checked before it atomically replaces the destination.
+- To validate a backup, run `bd-master db-check --db backups/bd_master-YYYYMMDD.sqlite3`. A restore drill should copy the backup to a separate path, open it with BD-Master, and verify expected company, evidence, decision, submission, and audit counts before any production cutover.
+
+These commands do not schedule backups, encrypt backup files, upload them off-host, or prove that a production restore procedure is operational. Production deployment still needs protected backup storage, retention, encryption/access controls, scheduled backup execution, monitoring, and periodic restore drills.
