@@ -13,3 +13,8 @@ def test_daily_discovery_is_bound_to_protected_main_environment():
     assert "github.ref_name" not in workflow
     assert "workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
+
+
+def test_daily_discovery_removes_temporary_encryption_key_files():
+    workflow = Path(".github/workflows/daily-discovery.yml").read_text()
+    assert workflow.count('trap \'rm -f "$RUNNER_TEMP/bd-master-state.key"\' EXIT') == 2
