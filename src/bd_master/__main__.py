@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
+from bd_master.database.offsite import upload_encrypted_backup_to_s3
 from bd_master.database.backup import backup_database, backup_database_encrypted, restore_database_encrypted, verify_database, plan_backup_retention
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
@@ -826,6 +827,13 @@ def build_parser() -> argparse.ArgumentParser:
     db_backup.add_argument("--destination", required=True)
     db_backup.add_argument("--encrypt", action="store_true", help="Encrypt the backup with GPG AES-256; passphrase comes from BD_MASTER_BACKUP_PASSPHRASE")
 
+    db_upload = subparsers.add_parser(
+        "db-backup-upload", help="Upload a GPG-encrypted backup to S3 and verify the remote object",
+    )
+    db_upload.add_argument("--backup", required=True)
+    db_upload.add_argument("--destination", required=True, help="Exact s3://bucket/key destination")
+    db_upload.add_argument("--kms-key-id", default=None, help="Optional AWS KMS key ID or ARN; otherwise use SSE-S3")
+
     db_check = subparsers.add_parser(
         "db-check",
         help="Verify SQLite integrity and foreign-key consistency",
@@ -939,6 +947,11 @@ def main(argv: list[str] | None = None) -> None:
             result = backup_database_encrypted(args.db, args.destination, passphrase)
         else:
             result = backup_database(args.db, args.destination)
+        print(json.dumps(result, indent=2))
+    elif args.command == "db-backup-upload":
+        result = upload_encrypted_backup_to_s3(
+            args.backup, args.destination, kms_key_id=args.kms_key_id,
+        )
         print(json.dumps(result, indent=2))
     elif args.command == "db-check":
         print(json.dumps(verify_database(args.db), indent=2))
