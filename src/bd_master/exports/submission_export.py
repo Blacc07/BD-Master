@@ -10,8 +10,8 @@ def _spreadsheet_safe(value):
     """Prefix untrusted text that spreadsheet applications may execute as a formula."""
     if not isinstance(value, str):
         return value
-    candidate = value.lstrip("\\ufeff\\x00\\t\\r\\n ")
-    if candidate.startswith(("=", "+", "-", "@")) or value.startswith(("\\t", "\\r", "\\n")):
+    candidate = value.lstrip("\ufeff\x00\t\r\n ")
+    if candidate.startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
         return "'" + value
     return value
 
