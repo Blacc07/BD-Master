@@ -3,8 +3,8 @@ from pathlib import Path
 
 def test_daily_discovery_is_bound_to_protected_main_environment():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
-    assert "permissions:\\n  contents: read" in workflow
-    assert "    permissions:\\n      contents: write" in workflow
+    assert "permissions:\n  contents: read" in workflow
+    assert "    permissions:\n      contents: write" in workflow
     assert "if: github.ref == 'refs/heads/main'" in workflow
     assert "name: production-state" in workflow
     assert "ref: main" in workflow
