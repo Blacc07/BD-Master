@@ -426,7 +426,7 @@ def test_offsite_download_rejects_digest_mismatch_and_keeps_existing_target(tmp_
                 }),
                 "",
             )
-        Path(args[-1]).write_bytes(payload)
+        Path(args[4]).write_bytes(payload)
         return subprocess.CompletedProcess(args, 0, "", "")
 
     monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
@@ -458,3 +458,56 @@ def test_offsite_download_rejects_non_encrypted_destination_and_invalid_uri(tmp_
         download_verified_backup_from_s3(
             "https://example.com/backup.gpg", tmp_path / "snapshot.gpg",
         )
+
+
+def test_offsite_download_rejects_symlink_destination(tmp_path, monkeypatch):
+    from bd_master.database.offsite import download_verified_backup_from_s3
+
+    target = tmp_path / "important.gpg"
+    target.write_bytes(b"preserve target")
+    link = tmp_path / "recovered.gpg"
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable on this platform")
+
+    with pytest.raises(ValueError, match="symbolic link"):
+        download_verified_backup_from_s3(
+            "s3://private-bucket/backups/snapshot.gpg", link,
+        )
+    assert target.read_bytes() == b"preserve target"
+    assert link.is_symlink()
+
+
+def test_offsite_download_no_overwrite_publication_uses_atomic_link(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import subprocess
+    from pathlib import Path
+    from bd_master.database.offsite import download_verified_backup_from_s3
+
+    payload = b"verified backup"
+    digest = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+
+    def fake_run(args, **kwargs):
+        if args[1:3] == ["s3api", "head-object"]:
+            return subprocess.CompletedProcess(
+                args, 0,
+                json.dumps({
+                    "ContentLength": len(payload),
+                    "Metadata": {"sha256": digest},
+                    "ServerSideEncryption": "AES256",
+                }),
+                "",
+            )
+        Path(args[4]).write_bytes(payload)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    destination = tmp_path / "new.gpg"
+    result = download_verified_backup_from_s3(
+        "s3://private-bucket/backups/snapshot.gpg", destination,
+    )
+    assert result["status"] == "OFFSITE_BACKUP_DOWNLOADED_AND_VERIFIED"
+    assert destination.read_bytes() == payload
