@@ -6,7 +6,8 @@ import pytest
 from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master import __main__ as cli
 from bd_master.database.repository import SQLiteRepository
-from bd_master.models import Company
+from bd_master.models import Company, Evidence
+from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
 
 
 AS_OF = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
@@ -163,3 +164,51 @@ def test_hft_market_trend_cli_returns_insufficient_history_for_empty_company(tmp
     result = json.loads(capsys.readouterr().out)
     assert result["trend"]["status"] == "INSUFFICIENT_HISTORY"
     assert result["trend"]["qualification_usable"] is False
+
+
+def test_saved_repository_observations_feed_the_trend_report(tmp_path):
+    database = tmp_path / "hft-market-trend-integration.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Trend Example Ltd", "https://trend.example")
+    repo.save_company(company)
+    repo.add_evidence(
+        company.company_id, "market_making_hft",
+        Evidence(
+            "Official markets page", "https://trend.example/markets",
+            "company_exchange_symbol_attribution",
+            "Our company publishes ABCUSDT as its exchange symbol.",
+            observed_at=AS_OF, confidence=0.95,
+        ),
+        actor="reviewer",
+    )
+
+    class Adapter:
+        def __init__(self, timestamp):
+            self.timestamp = timestamp
+
+        def fetch_snapshot(self, symbol):
+            return {
+                "symbol": symbol,
+                "observed_at": self.timestamp,
+                "ticker_24h": {"quote_volume": 1000, "trade_count": 100},
+                "order_book": {
+                    "spread_bps": 10,
+                    "bid_depth_quote_notional": 20000,
+                    "ask_depth_quote_notional": 18000,
+                },
+                "qualification_warning": "Exchange context is not company activity.",
+            }
+
+    for day in (22, 23, 24):
+        timestamp = f"2026-12-{day:02d}T10:00:00+00:00"
+        item = collect_attributed_hft_snapshot(
+            repo, company.company_id, "ABCUSDT",
+            adapter=Adapter(timestamp), as_of=AS_OF,
+        )
+        repo.save_hft_market_observation(company.company_id, item, actor="test")
+
+    saved = repo.list_hft_market_observations(company.company_id)
+    result = assess_hft_market_context_trend(saved, as_of=AS_OF)
+    assert result["status"] == "MULTI_DAY_MARKET_CONTEXT_CANDIDATE"
+    assert result["observation_count"] == 3
+    assert result["qualification_usable"] is False
