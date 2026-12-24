@@ -29,14 +29,14 @@ _COUNT = re.compile(
 )
 _NON_PAYMENT_FINANCIAL_CONTEXT = re.compile(
     r"\b(?:raised|fundrais(?:e|ing)|series\s+[a-z]|valuation|investment|invested|"
-    r"revenue|annual\s+recurring\s+revenue|arr|runway|profit|market\s+cap)\\b",
+    r"revenue|annual\s+recurring\s+revenue|arr|runway|profit|market\s+cap)\b",
     re.IGNORECASE,
 )
 _PERIOD = re.compile(
     r"\b(?:Q[1-4]\s+20\d{2}|FY\s?20\d{2}|20\d{2}|"
     r"last\s+(?:month|quarter|year)|this\s+(?:month|quarter|year)|"
     r"per\s+(?:day|week|month|quarter|year)|monthly|quarterly|annually|"
-    r"since\s+(?:launch|inception))\\b", re.IGNORECASE,
+    r"since\s+(?:launch|inception))\b", re.IGNORECASE,
 )
 _SCALE = {
     None: Decimal("1"), "k": Decimal("1000"), "thousand": Decimal("1000"),
