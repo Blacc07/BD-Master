@@ -387,7 +387,7 @@ def test_offsite_download_verifies_digest_and_publishes_encrypted_file(tmp_path,
                 }),
                 "",
             )
-        Path(args[-1]).write_bytes(payload)
+        Path(args[4]).write_bytes(payload)
         return subprocess.CompletedProcess(args, 0, "", "")
 
     from pathlib import Path
