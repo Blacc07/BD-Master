@@ -73,3 +73,19 @@ def test_sqlite_state_integrity_rejects_missing_and_symlink_paths(tmp_path):
 
     with pytest.raises(ValueError, match="symbolic link"):
         verify_sqlite_state(directory_link / "target.sqlite3")
+
+
+def test_sqlite_state_integrity_reports_database_open_errors(tmp_path, monkeypatch):
+    database = tmp_path / "state.sqlite3"
+    database.write_bytes(b"placeholder")
+
+    def fail_to_open(*args, **kwargs):
+        raise sqlite3.OperationalError("unable to open database file")
+
+    monkeypatch.setattr(sqlite3, "connect", fail_to_open)
+
+    result = verify_sqlite_state(database)
+
+    assert result["status"] == "FAIL"
+    assert "unable to open database file" in result["error"]
+    assert result["read_only"] is True
