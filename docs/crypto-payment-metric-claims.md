@@ -47,3 +47,32 @@ Persisted first-party links are revalidated against the stored claim JSON.
 
 The purpose is to make potentially useful quantitative claims easy to inspect
 without laundering marketing copy into verified commercial metrics.
+
+
+## Explicit analyst review and metric promotion
+
+A claim remains unreviewed until a named analyst makes a one-time decision.
+To approve an eligible, explicitly period-labelled claim as a reviewed metric:
+
+    python -m bd_master metric review-payment-claim COMPANY_ID CLAIM_ID --decision APPROVE_AS_METRIC --reviewer analyst-id --name payment_activity --value 78 --evidence-claim crypto_payment_product_or_infrastructure --observed-at 2026-12-23T10:00:00+00:00 --method "Reviewer-authored explanation of the scoring rubric" --evidence-confidence 0.85 --notes "Source and period checked"
+
+The analyst supplies the 0–100 metric score, evidence confidence, observation
+timestamp and calculation method; the system never derives a commercial score
+from a raw amount. Approval is restricted to payment_activity,
+crypto_payment_fit, or an eligible merchant/business/country/market count
+for expansion_and_adoption. Expansion/adoption requires a count claim and
+the business_customer_or_merchant_focus evidence type. All approvals require
+an explicit reporting period and a reviewer timestamp within the current
+90-day evidence window.
+
+The approval transaction atomically creates pipeline-scoped reviewed evidence,
+a reviewed commercial metric, an immutable review record and an audit event.
+A rejection creates only the immutable review/audit record. A claim can receive
+only one review decision; corrections require a new source observation rather
+than rewriting history. The original extracted claim remains unchanged and
+retains its original UNREVIEWED candidate status; payment-metric-claims
+shows the separate review decision.
+
+This is an explicit analyst-controlled approval path, not automatic promotion.
+Scheduled qualification continues to consume only reviewed evidence and
+metrics created by this process or the existing reviewed-metric workflow.
