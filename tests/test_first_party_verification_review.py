@@ -145,7 +145,7 @@ def test_rejection_is_audited_immutable_and_creates_no_evidence(tmp_path):
             )
 
 
-def test_review_cli_approves_first_party_assessment_and_lists_separate_decision(tmp_path, capsys):
+def test_review_cli_approves_first_party_assessment_and_lists_separate_decision(tmp_path, capsys, monkeypatch):
     database = tmp_path / "cli.sqlite3"
     repository = SQLiteRepository(database)
     registered = Company("Example Market Makers", "https://example.com")
