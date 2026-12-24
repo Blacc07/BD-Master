@@ -44,6 +44,18 @@ CREATE TABLE IF NOT EXISTS evidence (
     UNIQUE(company_id, pipeline, source_url, claim, excerpt)
 );
 
+CREATE TRIGGER IF NOT EXISTS trg_evidence_no_update
+BEFORE UPDATE ON evidence
+BEGIN
+    SELECT RAISE(ABORT, 'qualification evidence is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_evidence_no_delete
+BEFORE DELETE ON evidence
+BEGIN
+    SELECT RAISE(ABORT, 'qualification evidence is immutable');
+END;
+
 CREATE TABLE IF NOT EXISTS opportunities (
     opportunity_id INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id TEXT NOT NULL REFERENCES companies(company_id),
@@ -108,6 +120,18 @@ CREATE TABLE IF NOT EXISTS reviewed_commercial_metrics (
 );
 CREATE INDEX IF NOT EXISTS idx_reviewed_metrics_company_pipeline
     ON reviewed_commercial_metrics(company_id,pipeline,metric_name,observed_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_reviewed_commercial_metrics_no_update
+BEFORE UPDATE ON reviewed_commercial_metrics
+BEGIN
+    SELECT RAISE(ABORT, 'reviewed commercial metrics are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_reviewed_commercial_metrics_no_delete
+BEFORE DELETE ON reviewed_commercial_metrics
+BEGIN
+    SELECT RAISE(ABORT, 'reviewed commercial metrics are immutable');
+END;
 
 
 -- Raw first-party research observations are retained separately from qualification evidence.
