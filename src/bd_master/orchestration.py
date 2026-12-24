@@ -213,6 +213,7 @@ def run_cycle(
     public_decision_maker_candidates = 0
     public_decision_maker_candidates_persisted = 0
     first_party_verifications: list[dict] = []
+    first_party_verifications_persisted = 0
     for company_id, target_pipelines in list(research_targets.items())[:max_research_companies]:
         company = company_by_id.get(company_id)
         if not company:
@@ -236,6 +237,12 @@ def run_cycle(
                     company, page, target_pipeline,
                 )
                 first_party_verifications.append(verification)
+                if persist:
+                    assessment_id = repository.save_first_party_verification(
+                        company_id, verification, actor=actor,
+                    )
+                    if assessment_id:
+                        first_party_verifications_persisted += 1
             if Pipeline.MARKET_MAKING_HFT.value in target_pipelines:
                 assessment = assess_hft_first_party_observation(
                     observation, official_website=company["website"],
@@ -553,6 +560,7 @@ def run_cycle(
             "crypto_payment_metric_claims": payment_metric_claims,
             "crypto_payment_metric_claims_persisted": payment_metric_claims_persisted,
             "first_party_source_verifications": len(first_party_verifications),
+            "first_party_source_verifications_persisted": first_party_verifications_persisted,
             "first_party_claims_attributed": sum(
                 len(item.get("verified_claims", [])) for item in first_party_verifications
             ),
@@ -618,6 +626,7 @@ def run_cycle(
             "new_company_records_created": 0,
             "signals_linked_or_promoted": 0,
             "candidate_records_are_qualification_evidence": False,
+            "first_party_verification_assessments_are_qualification_evidence": False,
             "qualification_inputs_reviewed_only": True,
             "unreviewed_candidates_used_for_qualification": False,
             "qualification_decisions_persisted": bool(evaluate_reviewed and persist),
