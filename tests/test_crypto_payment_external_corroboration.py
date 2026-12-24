@@ -186,7 +186,7 @@ def test_identical_article_body_on_another_publisher_is_not_independent_corrobor
     assert second["content_fingerprint"] == first["content_fingerprint"]
     assert second["content_duplicate_status"] == "EXACT_CROSS_PUBLISHER_DUPLICATE"
     assert second["duplicate_corroboration_ids"] == [41]
-    assert second["claims"][0]["first_party_claim_match_status"] == "NO_EXACT_AMOUNT_AND_UNIT_MATCH"
+    assert second["claims"][0]["first_party_claim_match_status"] == "NO_EXACT_AMOUNT_UNIT_AND_PERIOD_MATCH"
     assert second["claims"][0]["corroboration_status"] == "DUPLICATE_CONTENT_NOT_INDEPENDENT"
     assert second["qualification_usable"] is False
 
