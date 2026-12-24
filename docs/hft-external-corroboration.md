@@ -31,9 +31,11 @@ bd-master research COMPANY_ID hft-corroboration
   exact official domain. Short/single-word names are not sufficient.
 - Activity phrases are extracted only from fetched article title/body text.
   Negated activity phrases are not accepted as positive activity candidates.
-- Retrieval timestamps must be timezone-aware. Articles older than 90 days are
-  retained as stale candidates with no extracted activity claims; future
-  timestamps beyond the allowed clock skew are rejected.
+- Retrieval and publication timestamps must be timezone-aware. Freshness is
+  determined from the article publication date, never the time it was fetched.
+  Articles older than 90 days are retained as stale candidates with no extracted
+  activity claims. Missing publication dates remain UNKNOWN with no positive
+  activity claims; future timestamps beyond the allowed clock skew are rejected.
 - Known affiliated domains, known prior publisher domains and exact duplicate
   article bodies are classified as non-independent. A different domain without
   these warnings remains independence-unverified, not certified independent.
