@@ -294,6 +294,7 @@ def _run_research(args) -> None:
             metric_value=args.metric_value, method=args.method,
             evidence_confidence=args.evidence_confidence,
             company_attribution_confirmed=args.confirm_company_attribution,
+            activity_claim_attribution_confirmed=args.confirm_activity_claim_attribution,
             independent_publisher_confirmed=args.confirm_independent_publisher,
             notes=args.notes,
         )
@@ -881,6 +882,7 @@ def build_parser() -> argparse.ArgumentParser:
     hft_review.add_argument("--method")
     hft_review.add_argument("--evidence-confidence", type=float)
     hft_review.add_argument("--confirm-company-attribution", action="store_true")
+    hft_review.add_argument("--confirm-activity-claim-attribution", action="store_true")
     hft_review.add_argument("--confirm-independent-publisher", action="store_true")
     hft_review.add_argument("--notes", default="")
     payment_corroborate = research_commands.add_parser(
