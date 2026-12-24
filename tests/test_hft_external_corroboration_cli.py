@@ -36,6 +36,7 @@ def test_hft_corroboration_cli_fetches_and_persists_nonqualifying_candidates(mon
         "page_title": "Example Markets provides market making",
         "text": "Example Markets provides market making for institutional venues.",
         "retrieved_at": "2026-12-23T10:00:00Z",
+        "published_at": "2026-12-22T09:00:00+00:00",
     })
     args = type("Args", (), {
         "db": "test.sqlite3",
@@ -49,6 +50,7 @@ def test_hft_corroboration_cli_fetches_and_persists_nonqualifying_candidates(mon
     result = json.loads(capsys.readouterr().out)
     assert result["persisted"] is True
     assert result["qualification_usable"] is False
+    assert result["candidates"][0]["candidate"]["freshness"] == "FRESH"
     assert result["candidates"][0]["corroboration_id"] == 7
     assert repo.saved[0][2] == "test-runner"
 
