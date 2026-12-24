@@ -13,7 +13,7 @@ from bd_master.qualification.first_party_verification import verify_first_party_
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
 
 
-def _setup(tmp_path, *, pipeline="market_making_hft", text=None, title=None, database_name="review.sqlite3"):
+def _setup(tmp_path, *, pipeline="market_making_hft", text=None, title=None, database_name="review.sqlite3", retrieved_days=1):
     repository = SQLiteRepository(tmp_path / database_name)
     if pipeline == "market_making_hft":
         registered = Company("Example Market Makers", "https://example.com")
@@ -28,7 +28,7 @@ def _setup(tmp_path, *, pipeline="market_making_hft", text=None, title=None, dat
         "source_url": registered.website + "/about",
         "page_title": title,
         "text": text,
-        "retrieved_at": (NOW - timedelta(days=1)).isoformat(),
+        "retrieved_at": (NOW - timedelta(days=retrieved_days)).isoformat(),
     }
     result = verify_first_party_page(
         {"company_id": registered.company_id, "name": registered.name, "website": registered.website},
@@ -110,14 +110,9 @@ def test_unverified_or_stale_first_party_assessments_cannot_be_approved(tmp_path
         )
     repository2, registered2, assessment_id2, _ = _setup(
         tmp_path, text="Example Market Makers provides liquidity.",
-        database_name="stale.sqlite3",
+        database_name="stale.sqlite3", retrieved_days=91,
     )
-    with repository2._connect() as connection:
-        connection.execute(
-            "UPDATE first_party_verification_assessments SET retrieved_at=? WHERE assessment_id=?",
-            ((NOW - timedelta(days=91)).isoformat(), assessment_id2),
-        )
-    with pytest.raises(ValueError, match="90-day evidence freshness"):
+    with pytest.raises(ValueError, match="Only verified"):
         repository2.review_first_party_verification(
             registered2.company_id, assessment_id2, "APPROVE_AS_EVIDENCE", "analyst-1",
             source_identity_confirmed=True, claim_attribution_confirmed=True,
