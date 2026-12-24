@@ -1241,6 +1241,104 @@ class SQLiteRepository:
         return result
 
 
+    def save_hft_external_corroboration(
+        self, company_id: str, candidate: dict, actor: str = "research_automation"
+    ) -> int:
+        """Persist immutable, unreviewed HFT article candidates outside qualification."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if (not isinstance(candidate, dict)
+                or candidate.get("record_type") != "HFT_EXTERNAL_CORROBORATION_CANDIDATE"
+                or candidate.get("company_id") != company_id
+                or candidate.get("review_status") != "UNREVIEWED"
+                or candidate.get("qualification_usable") is not False):
+            raise ValueError("An unreviewed, non-qualifying HFT corroboration candidate is required")
+        source_url = candidate.get("source_url")
+        source = urlparse(source_url) if isinstance(source_url, str) else None
+        try:
+            valid_port = source.port in (None, 443) if source else False
+        except ValueError:
+            valid_port = False
+        if (not source or source.scheme != "https" or not source.hostname
+                or source.username or source.password or not valid_port):
+            raise ValueError("External article source must be standard-port HTTPS")
+        publisher = source.hostname.lower().removeprefix("www.").rstrip(".")
+        if publisher != candidate.get("publisher_domain"):
+            raise ValueError("Publisher domain does not match external source URL")
+        claims = candidate.get("activity_claims")
+        if not isinstance(claims, list) or any(
+            not isinstance(item, dict) or item.get("qualification_usable") is not False
+            or item.get("review_status") != "UNREVIEWED"
+            for item in claims
+        ):
+            raise ValueError("Every HFT activity claim must remain unreviewed and non-qualifying")
+        fingerprint = candidate.get("content_fingerprint")
+        if (not isinstance(fingerprint, str) or len(fingerprint) != 64
+                or any(ch not in "0123456789abcdef" for ch in fingerprint)):
+            raise ValueError("Article requires a SHA-256 content fingerprint")
+        try:
+            retrieved = datetime.fromisoformat(candidate.get("retrieved_at").replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Article retrieval timestamp must be ISO-8601") from exc
+        if retrieved.tzinfo is None or retrieved.utcoffset() is None:
+            raise ValueError("Article retrieval timestamp must include a timezone")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            official_host = (official.hostname or "").lower().removeprefix("www.")
+            if official.scheme != "https" or not official_host:
+                raise ValueError("Company must have a recorded official HTTPS website")
+            if (publisher == official_host or publisher.endswith("." + official_host)
+                    or official_host.endswith("." + publisher)):
+                raise ValueError("External publisher must be on a different domain from the company")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO hft_external_corroboration(
+                   company_id,source_url,publisher_domain,retrieved_at,candidate_json,
+                   review_status,qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (company_id, source_url, publisher, retrieved.astimezone(timezone.utc).isoformat(),
+                 json.dumps(candidate, sort_keys=True), now),
+            )
+            if cursor.rowcount:
+                candidate_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "hft_external_corroboration_saved", actor.strip(),
+                     json.dumps({"corroboration_id": candidate_id, "source_url": source_url,
+                                 "claim_count": len(claims), "qualification_usable": False}), now),
+                )
+            else:
+                row = connection.execute(
+                    """SELECT corroboration_id FROM hft_external_corroboration
+                       WHERE company_id=? AND source_url=? AND retrieved_at=?""",
+                    (company_id, source_url, retrieved.astimezone(timezone.utc).isoformat()),
+                ).fetchone()
+                candidate_id = int(row["corroboration_id"])
+        return candidate_id
+
+    def list_hft_external_corroboration(self, company_id: str) -> list[dict]:
+        """List immutable HFT article candidates without changing qualification state."""
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT corroboration_id,company_id,source_url,publisher_domain,
+                          retrieved_at,candidate_json,review_status,qualification_usable,created_at
+                   FROM hft_external_corroboration WHERE company_id=?
+                   ORDER BY corroboration_id""",
+                (company_id,),
+            ).fetchall()
+        output = []
+        for row in rows:
+            item = dict(row)
+            item["candidate"] = json.loads(item.pop("candidate_json"))
+            output.append(item)
+        return output
+
     def save_crypto_payment_external_corroboration(self, company_id: str,
                                                     candidate: dict,
                                                     actor: str = "research_automation") -> int:
