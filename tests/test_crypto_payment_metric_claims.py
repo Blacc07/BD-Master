@@ -1,6 +1,7 @@
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.database.repository import SQLiteRepository
 from bd_master.models import Company
+from bd_master import __main__ as cli
 
 
 def observation(text, *, source="https://www.example.com/payments"):
