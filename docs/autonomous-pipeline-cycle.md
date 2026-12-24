@@ -97,3 +97,16 @@ unset BD_MASTER_BACKUP_PASSPHRASE
 The encrypted path uses GPG symmetric AES-256. Before publishing the artifact, BD-Master decrypts it into a private temporary directory and runs SQLite integrity and foreign-key checks. The plaintext working copy is removed when the operation exits; the final encrypted file is created with restrictive permissions and atomically replaces the destination. Do not place the passphrase in shell history, workflow YAML, logs, source control, or a process argument. For unattended deployments, inject it from a dedicated secret manager and restrict backup-directory access.
 
 A successful local encryption/verification round-trip does not replace an independent restore drill or off-host retention policy. The CI GPG passphrase is synthetic and used only for a smoke test.
+
+
+### Verified encrypted restore
+
+To restore an encrypted backup into a new database file, inject the same secret through the environment and run:
+
+```bash
+export BD_MASTER_BACKUP_PASSPHRASE='retrieve-this-from-your-secret-manager'
+bd-master db-restore --backup backups/bd-master.sqlite3.gpg --destination restore/bd-master.sqlite3
+unset BD_MASTER_BACKUP_PASSPHRASE
+```
+
+The command decrypts into a private temporary directory, verifies SQLite integrity and foreign-key relationships, then atomically publishes the restored file. It refuses to overwrite an existing destination by default. Use `--overwrite` only after confirming the destination is not the live database and that replacement is intended. After restore, run `bd-master db-check --db restore/bd-master.sqlite3` and perform application-level count/reconciliation checks before cutover. A restore should be rehearsed against a separate destination; never test recovery by overwriting the active database.
