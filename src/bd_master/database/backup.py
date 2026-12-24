@@ -70,3 +70,75 @@ def backup_database(source_path: str | Path, destination_path: str | Path) -> di
     finally:
         if temporary.exists():
             temporary.unlink()
+
+
+def backup_database_encrypted(
+    source_path: str | Path,
+    destination_path: str | Path,
+    passphrase: str,
+) -> dict:
+    """Create an AES-256 GPG-encrypted backup and verify it before publication."""
+    import shutil
+    import subprocess
+
+    if not passphrase or not passphrase.strip():
+        raise ValueError("A non-empty backup encryption passphrase is required")
+    gpg = shutil.which("gpg")
+    if not gpg:
+        raise RuntimeError("GPG is required for encrypted backups but was not found")
+
+    source = Path(source_path).resolve()
+    destination = Path(destination_path).resolve()
+    if source == destination:
+        raise ValueError("Backup destination must differ from the source database")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(
+        prefix=".bd-master-backup-", dir=destination.parent,
+    ) as workdir:
+        work = Path(workdir)
+        plaintext = work / "database.sqlite3"
+        encrypted = work / "database.sqlite3.gpg"
+        restored = work / "verification.sqlite3"
+
+        backup_result = backup_database(source, plaintext)
+        secret_input = passphrase.encode("utf-8") + b"\\n"
+        try:
+            subprocess.run(
+                [
+                    gpg, "--batch", "--yes", "--no-symkey-cache",
+                    "--pinentry-mode", "loopback", "--passphrase-fd", "0",
+                    "--symmetric", "--cipher-algo", "AES256",
+                    "--output", str(encrypted), str(plaintext),
+                ],
+                input=secret_input, stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, check=True, timeout=90,
+            )
+            subprocess.run(
+                [
+                    gpg, "--batch", "--yes", "--no-symkey-cache",
+                    "--pinentry-mode", "loopback", "--passphrase-fd", "0",
+                    "--decrypt", "--output", str(restored), str(encrypted),
+                ],
+                input=secret_input, stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, check=True, timeout=90,
+            )
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError("GPG encryption or verification failed") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("GPG encryption or verification timed out") from exc
+
+        verification = verify_database(restored)
+        os.chmod(encrypted, 0o600)
+        os.replace(encrypted, destination)
+
+    return {
+        "source": str(source),
+        "backup": str(destination),
+        "encryption": "GPG AES-256",
+        "integrity": verification["integrity"],
+        "foreign_key_violations": verification["foreign_key_violations"],
+        "status": "ENCRYPTED_BACKUP_CREATED",
+        "plaintext_temporary_removed": True,
+        "source_backup_status": backup_result["status"],
+    }
