@@ -209,8 +209,7 @@ def test_explicit_analyst_approval_atomically_creates_evidence_and_metric(tmp_pa
     assert result["evidence_id"] is not None
     metrics = repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments")
     assert len(metrics) == 1
-    assert metrics[0]["metric_name"] == "payment_activity"
-    assert metrics[0]["value"] == 82
+    assert metrics["payment_activity"]["value"] == 82
     evidence = repo.list_pipeline_evidence(company.company_id, "crypto_payments")
     assert len(evidence) == 1
     assert evidence[0]["claim"] == "crypto_payment_product_or_infrastructure"
@@ -241,7 +240,7 @@ def test_claim_without_explicit_period_cannot_be_promoted(tmp_path):
             evidence_confidence=0.8,
         )
     assert repo.list_pipeline_evidence(company.company_id, "crypto_payments") == []
-    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments") == []
+    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments") == {}
 
 
 def test_expansion_metric_requires_a_merchant_or_business_count_claim(tmp_path):
@@ -323,4 +322,4 @@ def test_payment_claim_review_cli_creates_audited_metric(tmp_path, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["decision"] == "APPROVE_AS_METRIC"
     assert result["metric_id"] is not None
-    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments")[0]["value"] == 78
+    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments")["payment_activity"]["value"] == 78
