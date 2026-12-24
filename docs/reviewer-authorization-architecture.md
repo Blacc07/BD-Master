@@ -1,0 +1,112 @@
+# Production reviewer authorization architecture
+
+**Status:** proposed architecture; not implemented or approved for production.  
+**Related:** issue #58; umbrella integration PR #56.
+
+## Decision
+
+Keep the GitHub CLI identity lookup as a workstation-only interim control. Production review decisions must pass through a dedicated review service. The service authenticates a human with an organization-managed OIDC identity provider, authorizes the verified principal for a specific decision type, and is the only process permitted to write review decisions to the production SQLite database.
+
+Do not expose the SQLite file, repository Python API, or a caller-supplied `reviewer` / `actor` field to analysts or network clients. Do not treat a GitHub username, email address, request header, workflow input, or unsigned JWT payload as proof of identity.
+
+## Trust boundaries
+
+1. **Identity provider:** the organization-managed OIDC issuer authenticates the human and issues a short-lived signed access token.
+2. **Review service:** validates token signature against issuer-published keys, issuer, audience, expiry, not-before, subject, authorized client, and required authentication context. It maps the stable issuer + subject pair to an internal principal and checks current account status.
+3. **Authorization policy:** evaluates an explicit role and decision-type policy on every request. Roles are assigned out-of-band by an administrator; a client cannot self-assert roles.
+4. **Database writer:** the service's least-privilege runtime identity is the only principal with write access to the production database. Analyst clients have no filesystem or database credentials.
+5. **Independent audit sink:** every accepted and rejected review attempt is written to a separately administered append-only store. A review is not acknowledged as committed unless both the authoritative decision and its audit/outbox record are durable. Export delivery is retried from a transactional outbox.
+
+## Authentication contract
+
+The future HTTP API accepts a bearer access token from the approved issuer. Token validation must use a maintained OIDC/JWT library and issuer JWKS; do not implement cryptographic JWT verification manually.
+
+Required checks:
+- Exact allow-listed issuer and API audience.
+- Valid signature and permitted signing algorithm from trusted issuer metadata.
+- `exp`, `nbf`, and bounded clock skew.
+- Non-empty stable `sub`; do not use mutable display name or email as the primary key.
+- Approved authentication context / MFA claim for privileged review actions.
+- Current user active status and no revocation / disablement according to the configured identity lifecycle policy.
+- Strict maximum token age and TLS-only transport.
+
+The service derives identity from validated claims. Request-body reviewer strings are rejected or ignored; they can never establish identity. Record issuer, subject, client identifier, authentication context, and token identifier (or a privacy-preserving token hash) for audit correlation. Never store bearer tokens.
+
+## Authorization policy
+
+Use deny-by-default role-based authorization. Define separate capabilities, at minimum:
+- `signal.review`
+- `signal.promote`
+- `first_party_verification.review`
+- `hft_corroboration.review`
+- `crypto_payment_claim.review`
+- `commercial_metric.create`
+- `public_contact.review`
+
+A role grants an explicit set of capabilities. Promotion and qualification-affecting approvals should require a distinct elevated capability and, where operationally appropriate, a second reviewer. Enforce separation of duties: the principal who submitted or generated an item must not approve it when that conflict rule applies. Check authorization against current server-side assignments on every request; do not rely on roles cached in a long-lived client token.
+
+## Review request and replay controls
+
+Every state-changing request must carry a client-generated idempotency key. Persist a unique constraint over the idempotency key and authenticated principal, together with a canonical request digest and the resulting review ID. Repeating the same key and same payload returns the original result; reusing it with a different payload is rejected and audited.
+
+Use optimistic concurrency (expected candidate/review version) so two reviewers cannot silently overwrite each other. Review decisions remain append-only. Rejections, authorization failures, replay conflicts, and revoked-principal attempts are recorded in the independent audit stream without storing secrets or unnecessary personal data.
+
+## Data and audit model
+
+Add a new principal reference to new review records:
+- `principal_issuer`
+- `principal_subject`
+- `principal_display` (optional, non-authoritative)
+- `authn_context`
+- `authorization_policy_version`
+- `request_id` and `idempotency_key`
+- `reviewed_at`
+
+The stable identity key is `(principal_issuer, principal_subject)`. Existing `reviewer` / `actor` text values are historical labels, not verified principals. Preserve them as historical metadata; do not backfill guessed subjects or rewrite past audit records.
+
+Use a transactional outbox written in the same DB transaction as the review decision. A separate worker delivers signed audit events to an independently administered append-only destination (for example, a cloud audit/logging account with retention lock / WORM policy). The sink must have separate credentials, administration, retention, and restore procedures from the application host. Alert on delivery lag and failures. Define whether a decision remains pending until sink acknowledgement; the recommended policy is to persist as pending and withhold qualification effect until audit delivery is confirmed.
+
+## Operational controls
+
+- Run the service under a dedicated non-interactive service identity.
+- Restrict database file, backups, and encryption keys to the service and backup identities.
+- Analysts have no shell, filesystem, DB, or Python process access on the production host.
+- Keep secrets in a managed secret store; rotate OIDC client credentials and audit sink credentials.
+- Restrict network ingress to approved clients; enforce TLS and rate limits.
+- Keep service, identity provider, database, and audit sink clocks synchronized.
+- Alert on authorization denials, repeated failures, disabled-user activity, outbox backlog, audit sink errors, and schema / file integrity changes.
+- Back up the DB and audit sink independently; regularly restore both into isolated targets and verify event continuity.
+- Do not enable scheduled discovery, qualification promotion, outreach, or submission as part of this authorization rollout.
+
+## Required test matrix
+
+| Scenario | Expected result |
+|---|---|
+| Missing, malformed, unsigned, or invalid-signature token | Deny; security event recorded |
+| Wrong issuer or audience | Deny |
+| Expired / not-yet-valid token | Deny |
+| Unknown or disabled subject | Deny |
+| Revoked user or stale role assignment | Deny on next request |
+| Valid identity, insufficient capability | Deny; no state mutation |
+| Forged body `reviewer` / `actor` | Reject or ignore; identity remains token-derived |
+| Replay same idempotency key and payload | Return original result; no duplicate review |
+| Replay same key with altered payload | Conflict; audit event |
+| Concurrent conflicting reviews | One succeeds; other gets conflict |
+| Audit sink temporarily unavailable | Durable outbox; qualification effect remains pending per policy |
+| Database host replaced | Restore DB and independently retained audit trail; verify continuity |
+| Direct analyst DB/API attempt | No credentials / network route; denied |
+| Separation-of-duties violation | Deny and audit |
+
+## Delivery plan and gates
+
+1. **Provider and threat-model selection:** administrator selects the approved IdP, application registration, audience, MFA/authentication-context requirement, user lifecycle/revocation source, and audit sink. Security reviewer approves the threat model.
+2. **Service skeleton:** implement the API and token-verification adapter using maintained libraries; keep all review routes disabled until configuration is validated.
+3. **Authorization and persistence:** implement capability policy, principal schema, idempotency, concurrency checks, and transactional outbox. Keep existing CLI route non-production.
+4. **Independent audit:** implement sink delivery, retention lock, monitoring, export verification, and isolated restore drills.
+5. **Adversarial testing:** execute the full test matrix, penetration review, secret-rotation test, user-revocation test, and host-replacement recovery drill.
+6. **Shadow mode:** run with real authenticated reviewers but no qualification effect; compare service decisions and audit records against controlled manual review.
+7. **Release approval:** require independent security approval, operational owner sign-off, and explicit release acceptance before enabling production review actions.
+
+## Current implementation boundary
+
+PR #56 currently contains CLI-level `gh api user` identity resolution. It is not the service described here: it does not provide OIDC token verification, role-based authorization, trusted service-only DB access, idempotency, or an independent audit sink. Until the delivery plan is complete, treat every existing reviewer label as non-authoritative historical metadata and keep production review actions disabled.
