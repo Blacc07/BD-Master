@@ -806,6 +806,19 @@ def build_parser() -> argparse.ArgumentParser:
     verification_list.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     verification_list.add_argument("--db", default="bd_master.sqlite3")
 
+    verification_review = subparsers.add_parser(
+        "review-first-party-verification",
+        help="Approve or reject a verified first-party assessment; approval creates pipeline-scoped evidence only",
+    )
+    verification_review.add_argument("company_id")
+    verification_review.add_argument("assessment_id", type=int)
+    verification_review.add_argument("--decision", choices=["APPROVE_AS_EVIDENCE", "REJECT"], required=True)
+    verification_review.add_argument("--reviewer", required=True)
+    verification_review.add_argument("--confirm-source-identity", action="store_true")
+    verification_review.add_argument("--confirm-claim-attribution", action="store_true")
+    verification_review.add_argument("--notes", default="")
+    verification_review.add_argument("--db", default="bd_master.sqlite3")
+
     submissions = subparsers.add_parser("submissions", help="List latest automatically qualified leads")
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
@@ -1101,6 +1114,14 @@ def main(argv: list[str] | None = None) -> None:
             args.backup, args.destination, passphrase, overwrite=args.overwrite,
         )
         print(json.dumps(result, indent=2))
+    elif args.command == "review-first-party-verification":
+        result = _repository(args).review_first_party_verification(
+            args.company_id, args.assessment_id, args.decision, args.reviewer,
+            source_identity_confirmed=args.confirm_source_identity,
+            claim_attribution_confirmed=args.confirm_claim_attribution,
+            notes=args.notes,
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "first-party-verifications":
         records = _repository(args).list_first_party_verifications(args.company_id, args.pipeline)
         print(json.dumps({
