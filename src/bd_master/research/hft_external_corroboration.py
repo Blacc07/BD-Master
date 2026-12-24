@@ -18,22 +18,22 @@ FUTURE_CLOCK_SKEW = timedelta(minutes=5)
 
 _PATTERNS = {
     "MARKET_MAKING": (
-        r"\\bmarket[ -]making\\b", r"\\bmarket maker\\b",
-        r"\\bliquidity provider\\b", r"\\bprovide\\w* liquidity\\b",
-        r"\\bliquidity provision\\b",
+        r"\bmarket[ -]making\b", r"\bmarket maker\b",
+        r"\bliquidity provider\b", r"\bprovide\w* liquidity\b",
+        r"\bliquidity provision\b",
     ),
     "HIGH_FREQUENCY_OR_PROPRIETARY_TRADING": (
-        r"\\bhigh[ -]frequency trading\\b", r"\\bHFT\\b",
-        r"\\bproprietary trading\\b", r"\\balgorithmic trading\\b",
+        r"\bhigh[ -]frequency trading\b", r"\bHFT\b",
+        r"\bproprietary trading\b", r"\balgorithmic trading\b",
     ),
     "INSTITUTIONAL_MARKET_ACTIVITY": (
-        r"\\binstitutional (?:trading|liquidity|clients?)\\b",
-        r"\\bprofessional (?:trading|market participants|counterparties)\\b",
+        r"\binstitutional (?:trading|liquidity|clients?)\b",
+        r"\bprofessional (?:trading|market participants|counterparties)\b",
     ),
 }
 _NEGATION = re.compile(
-    r"\\b(?:not|never|no longer|ceased|stopped|does not|doesn't|do not|don't)\\b"
-    r"(?:\\W+\\w+){0,5}\\W*$", re.IGNORECASE,
+    r"\b(?:not|never|no longer|ceased|stopped|does not|doesn't|do not|don't)\b"
+    r"(?:\W+\w+){0,5}\W*$", re.IGNORECASE,
 )
 
 
@@ -65,7 +65,7 @@ def _company_mentioned(name: str, text: str) -> bool:
     normalized = " ".join(name.casefold().split())
     return bool(
         len(normalized) >= 6 and len(normalized.split()) >= 2
-        and re.search(r"(?<![\\w])" + re.escape(normalized) + r"(?![\\w])",
+        and re.search(r"(?<![\w])" + re.escape(normalized) + r"(?![\w])",
                       " ".join(text.casefold().split()))
     )
 
@@ -149,7 +149,7 @@ def assess_hft_external_article(
         "EXTERNAL_HFT_ACTIVITY_CANDIDATE" if claims else
         "NO_EXPLICIT_HFT_ACTIVITY_MATCH"
     )
-    fingerprint = hashlib.sha256(re.sub(r"\\s+", " ", body).strip().casefold().encode("utf-8")).hexdigest()
+    fingerprint = hashlib.sha256(re.sub(r"\s+", " ", body).strip().casefold().encode("utf-8")).hexdigest()
     return {
         "record_type": "HFT_EXTERNAL_CORROBORATION_CANDIDATE",
         "company_id": company.get("company_id"),
