@@ -771,7 +771,8 @@ def build_parser() -> argparse.ArgumentParser:
     cycle.add_argument("--db", default="bd_master.sqlite3")
     cycle.add_argument("--config", default="config/sources.toml")
     cycle.add_argument("--pipeline", choices=[p.value for p in Pipeline])
-    cycle.add_argument("--persist", action="store_true", help="Persist discovery and unreviewed candidate records; also persist reviewed-evidence decisions when --evaluate-reviewed is set")
+    cycle.add_argument("--persist", action="store_true", help="Persist discovery and candidates; in persist mode, strict fresh same-domain Organization identities are auto-onboarded as REVIEW_REQUIRED company shells")
+    cycle.add_argument("--disable-auto-onboard-verified-identities", action="store_true", help="Keep verified identity candidates unreviewed without creating company shells")
     cycle.add_argument("--evaluate-reviewed", action="store_true", help="Evaluate companies using only previously reviewed evidence and reviewed commercial metrics; dry-run previews unless --persist is also set")
     cycle.add_argument("--max-research-companies", type=int, default=10, help="Maximum matched registered companies to research per cycle (1–50)")
     cycle.add_argument("--max-corroboration-articles", type=int, default=5, help="Maximum linked Crypto Payments articles to inspect per company (1–20)")
@@ -1049,6 +1050,7 @@ def main(argv: list[str] | None = None) -> None:
             max_research_companies=args.max_research_companies,
             max_corroboration_articles=args.max_corroboration_articles,
             evaluate_reviewed=args.evaluate_reviewed,
+            auto_onboard_verified_identity_candidates=not args.disable_auto_onboard_verified_identities,
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "new-company-domains":
