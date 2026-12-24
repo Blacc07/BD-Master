@@ -592,7 +592,7 @@ class SQLiteRepository:
         if pipeline is not None:
             query += " AND pipeline=?"
             params.append(Pipeline(pipeline).value)
-        query += " ORDER BY assessment_id"
+        query += " ORDER BY a.assessment_id"
         with self._connect() as connection:
             rows = connection.execute(query, params).fetchall()
         output = []
