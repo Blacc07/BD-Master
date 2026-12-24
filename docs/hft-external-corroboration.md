@@ -1,0 +1,56 @@
+# HFT external article corroboration
+
+This research layer inspects already-linked public discovery articles for the
+market-making/HFT pipeline. It is deliberately separate from qualification.
+
+## CLI
+
+Preview up to five linked articles without saving:
+
+```bash
+bd-master research COMPANY_ID hft-corroborate --max-articles 5
+```
+
+Persist immutable, unreviewed candidates:
+
+```bash
+bd-master research COMPANY_ID hft-corroborate --max-articles 5 --persist
+```
+
+List saved candidates:
+
+```bash
+bd-master research COMPANY_ID hft-corroboration
+```
+
+## Assessment rules
+
+- The article must be a credential-free standard-port HTTPS URL on a domain
+  separate from the company's recorded official domain.
+- The article must explicitly mention the exact multi-word company name or
+  exact official domain. Short/single-word names are not sufficient.
+- Activity phrases are extracted only from fetched article title/body text.
+  Negated activity phrases are not accepted as positive activity candidates.
+- Retrieval timestamps must be timezone-aware. Articles older than 90 days are
+  retained as stale candidates with no extracted activity claims; future
+  timestamps beyond the allowed clock skew are rejected.
+- Known affiliated domains, known prior publisher domains and exact duplicate
+  article bodies are classified as non-independent. A different domain without
+  these warnings remains independence-unverified, not certified independent.
+- Every record is stored as `UNREVIEWED` and `qualification_usable=false`.
+  Database constraints and immutable update/delete triggers protect the audit.
+- No candidate is inserted into the qualification evidence table or reviewed
+  commercial metrics. No hard gate, score, decision or submission is changed.
+
+## Limitations
+
+Exact name/domain mention is only a candidate entity attribution. The article
+may refer to another entity with a similar name or quote a third party.
+Activity language is not proof of current trading operations, actual liquidity,
+volume, counterparties, commercial capacity, or buying intent. Editorial
+independence and corporate ownership cannot be established from hostname
+differences alone. Human review and independent evidence remain necessary
+before any fact can enter qualification.
+
+The command only fetches already-linked discovery articles; it does not crawl
+the web, create companies, contact prospects, trade, or move funds.
