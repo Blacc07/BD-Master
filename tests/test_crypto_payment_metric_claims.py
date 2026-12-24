@@ -301,3 +301,26 @@ def test_payment_claim_review_is_single_decision_and_immutable(tmp_path):
                 "DELETE FROM crypto_payment_metric_claim_reviews WHERE claim_id=?",
                 (claim_id,),
             )
+
+
+def test_payment_claim_review_cli_creates_audited_metric(tmp_path, capsys):
+    database = tmp_path / "payment-claim-review-cli.sqlite3"
+    repo = SQLiteRepository(database)
+    company, claim_id = _reviewable_payment_claim(repo, tmp_path)
+    cli.main([
+        "metric", "review-payment-claim", company.company_id, str(claim_id),
+        "--decision", "APPROVE_AS_METRIC",
+        "--reviewer", "analyst-cli",
+        "--name", "payment_activity",
+        "--value", "78",
+        "--evidence-claim", "crypto_payment_product_or_infrastructure",
+        "--observed-at", "2026-12-23T10:00:00+00:00",
+        "--method", "Reviewed against the payment activity rubric.",
+        "--evidence-confidence", "0.85",
+        "--notes", "Period and source checked.",
+        "--db", str(database),
+    ])
+    result = json.loads(capsys.readouterr().out)
+    assert result["decision"] == "APPROVE_AS_METRIC"
+    assert result["metric_id"] is not None
+    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments")[0]["value"] == 78
