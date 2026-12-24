@@ -1725,35 +1725,56 @@ class SQLiteRepository:
                         or (source_host != official_host and not source_host.endswith("." + official_host))):
                     raise ValueError("Reviewed payment metric source must remain on the company's official HTTPS domain")
 
-                cursor = connection.execute(
-                    """INSERT OR IGNORE INTO evidence(
-                       company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
-                       ) VALUES(?,?,?,?,?,?,?,?)""",
-                    (company_id, "crypto_payments", "Reviewed first-party payment metric claim",
-                     row["source_url"], evidence_claim, claim["excerpt"],
-                     observed.astimezone(timezone.utc).isoformat(), float(evidence_confidence)),
-                )
+                normalized_observed = observed.astimezone(timezone.utc).isoformat()
                 evidence_row = connection.execute(
-                    """SELECT evidence_id FROM evidence
+                    """SELECT evidence_id,confidence FROM evidence
                        WHERE company_id=? AND pipeline=? AND source_url=? AND claim=? AND excerpt=?""",
                     (company_id, "crypto_payments", row["source_url"], evidence_claim, claim["excerpt"]),
                 ).fetchone()
+                if evidence_row is not None and abs(float(evidence_row["confidence"]) - float(evidence_confidence)) > 1e-9:
+                    raise ValueError("Existing reviewed evidence has a conflicting confidence value")
+                if evidence_row is None:
+                    connection.execute(
+                        """INSERT INTO evidence(
+                           company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+                           ) VALUES(?,?,?,?,?,?,?,?)""",
+                        (company_id, "crypto_payments", "Reviewed first-party payment metric claim",
+                         row["source_url"], evidence_claim, claim["excerpt"],
+                         normalized_observed, float(evidence_confidence)),
+                    )
+                    evidence_row = connection.execute(
+                        """SELECT evidence_id,confidence FROM evidence
+                           WHERE company_id=? AND pipeline=? AND source_url=? AND claim=? AND excerpt=?""",
+                        (company_id, "crypto_payments", row["source_url"], evidence_claim, claim["excerpt"]),
+                    ).fetchone()
                 evidence_id = int(evidence_row["evidence_id"])
-                metric_cursor = connection.execute(
-                    """INSERT OR IGNORE INTO reviewed_commercial_metrics(
-                       company_id,pipeline,metric_name,value,source_url,observed_at,
-                       method,reviewed_by,reviewed_at,created_at
-                       ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                    (company_id, "crypto_payments", metric_name, float(metric_value),
-                     row["source_url"], observed.astimezone(timezone.utc).isoformat(),
-                     method.strip(), reviewer.strip(), reviewed_at, reviewed_at),
-                )
                 metric_row = connection.execute(
-                    """SELECT metric_id FROM reviewed_commercial_metrics
+                    """SELECT metric_id,value,method,reviewed_by FROM reviewed_commercial_metrics
                        WHERE company_id=? AND pipeline='crypto_payments' AND metric_name=?
                          AND source_url=? AND observed_at=?""",
-                    (company_id, metric_name, row["source_url"], observed.astimezone(timezone.utc).isoformat()),
+                    (company_id, metric_name, row["source_url"], normalized_observed),
                 ).fetchone()
+                if metric_row is not None:
+                    if (abs(float(metric_row["value"]) - float(metric_value)) > 1e-9
+                            or metric_row["method"] != method.strip()
+                            or metric_row["reviewed_by"] != reviewer.strip()):
+                        raise ValueError("Existing reviewed metric conflicts with this claim review")
+                else:
+                    connection.execute(
+                        """INSERT INTO reviewed_commercial_metrics(
+                           company_id,pipeline,metric_name,value,source_url,observed_at,
+                           method,reviewed_by,reviewed_at,created_at
+                           ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                        (company_id, "crypto_payments", metric_name, float(metric_value),
+                         row["source_url"], normalized_observed, method.strip(),
+                         reviewer.strip(), reviewed_at, reviewed_at),
+                    )
+                    metric_row = connection.execute(
+                        """SELECT metric_id,value,method,reviewed_by FROM reviewed_commercial_metrics
+                           WHERE company_id=? AND pipeline='crypto_payments' AND metric_name=?
+                             AND source_url=? AND observed_at=?""",
+                        (company_id, metric_name, row["source_url"], normalized_observed),
+                    ).fetchone()
                 metric_id = int(metric_row["metric_id"])
                 review_payload.update({
                     "metric_name": metric_name, "metric_value": float(metric_value),
