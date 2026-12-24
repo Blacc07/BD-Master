@@ -324,3 +324,38 @@ def test_payment_claim_review_cli_creates_audited_metric(tmp_path, capsys):
     assert result["decision"] == "APPROVE_AS_METRIC"
     assert result["metric_id"] is not None
     assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments")["payment_activity"]["value"] == 78
+
+
+def test_approval_rejects_conflicting_preexisting_reviewed_metric(tmp_path):
+    import pytest
+    from bd_master.models import Evidence
+
+    repo = SQLiteRepository(tmp_path / "payment-claim-metric-conflict.sqlite3")
+    company, claim_id = _reviewable_payment_claim(repo, tmp_path)
+    source_url = "https://reviewable.example/payments"
+    observed_at = "2026-12-23T10:00:00+00:00"
+    repo.add_evidence(
+        company.company_id, "crypto_payments",
+        Evidence(
+            "Manual reviewed source", source_url,
+            "crypto_payment_product_or_infrastructure",
+            "During Q4 2026, we processed USD 2.5 million in merchant payments.",
+            observed_at=datetime.fromisoformat(observed_at),
+            confidence=0.9,
+        ),
+        actor="analyst-existing",
+    )
+    repo.save_reviewed_commercial_metric(
+        company.company_id, "crypto_payments", "payment_activity", 10,
+        source_url, observed_at, "Existing different scoring method", "analyst-existing",
+    )
+    with pytest.raises(ValueError, match="Existing reviewed metric conflicts"):
+        repo.review_crypto_payment_metric_claim(
+            company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
+            metric_name="payment_activity", metric_value=82,
+            evidence_claim="crypto_payment_product_or_infrastructure",
+            observed_at=observed_at,
+            method="New reviewer scoring method",
+            evidence_confidence=0.9,
+        )
+    assert repo.list_crypto_payment_metric_claims(company.company_id)[0]["review_decision"] is None
