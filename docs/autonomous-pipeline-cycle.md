@@ -82,3 +82,18 @@ Use the database maintenance commands before production rollout and after restor
 - To validate a backup, run `bd-master db-check --db backups/bd_master-YYYYMMDD.sqlite3`. A restore drill should copy the backup to a separate path, open it with BD-Master, and verify expected company, evidence, decision, submission, and audit counts before any production cutover.
 
 These commands do not schedule backups, encrypt backup files, upload them off-host, or prove that a production restore procedure is operational. Production deployment still needs protected backup storage, retention, encryption/access controls, scheduled backup execution, monitoring, and periodic restore drills.
+
+
+### Encrypted backup
+
+For a protected backup artifact, install GnuPG and provide the encryption passphrase through the process environment (never a command-line argument or committed file):
+
+```bash
+export BD_MASTER_BACKUP_PASSPHRASE='retrieve-this-from-your-secret-manager'
+bd-master db-backup --db bd_master.sqlite3 --destination backups/bd-master.sqlite3.gpg --encrypt
+unset BD_MASTER_BACKUP_PASSPHRASE
+```
+
+The encrypted path uses GPG symmetric AES-256. Before publishing the artifact, BD-Master decrypts it into a private temporary directory and runs SQLite integrity and foreign-key checks. The plaintext working copy is removed when the operation exits; the final encrypted file is created with restrictive permissions and atomically replaces the destination. Do not place the passphrase in shell history, workflow YAML, logs, source control, or a process argument. For unattended deployments, inject it from a dedicated secret manager and restrict backup-directory access.
+
+A successful local encryption/verification round-trip does not replace an independent restore drill or off-host retention policy. The CI GPG passphrase is synthetic and used only for a smoke test.
