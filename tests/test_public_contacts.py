@@ -155,3 +155,33 @@ def test_candidate_cannot_be_reviewed_twice(tmp_path):
         repo.review_public_contact_candidate(
             company.company_id, 1, "APPROVE_AS_CONTACT", "analyst",
         )
+
+
+
+def test_public_contact_candidate_review_is_immutable_at_database_level(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "people-review-immutable.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Example HFT", "https://example.com")
+    repo.save_company(company)
+    repo.save_public_contact_candidates(company.company_id, _people_result(), actor="research")
+    repo.review_public_contact_candidate(
+        company.company_id, 1, "REJECT", "analyst", "Not sufficiently attributable",
+    )
+
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            connection.execute(
+                "UPDATE public_contact_candidate_reviews SET decision='APPROVE_AS_CONTACT' WHERE candidate_id=1"
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            connection.execute(
+                "DELETE FROM public_contact_candidate_reviews WHERE candidate_id=1"
+            )
+
+    with pytest.raises(ValueError, match="already received"):
+        repo.review_public_contact_candidate(
+            company.company_id, 1, "APPROVE_AS_CONTACT", "analyst-2",
+        )
+    assert repo.list_contacts(company.company_id) == []
