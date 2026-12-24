@@ -79,10 +79,22 @@ def test_negated_hft_activity_does_not_create_claim():
 
 
 def test_stale_article_is_retained_but_has_no_activity_claims():
-    result = assess(article(retrieved_at="2026-08-01T10:00:00Z"))
+    result = assess(article(published_at="2026-08-01T10:00:00Z"))
     assert result["status"] == "STALE_ARTICLE"
     assert result["freshness"] == "STALE"
     assert result["activity_claims"] == []
+
+
+def test_missing_publication_date_is_unknown_not_current_activity():
+    result = assess(article(published_at=None))
+    assert result["status"] == "PUBLICATION_DATE_UNKNOWN"
+    assert result["freshness"] == "UNKNOWN"
+    assert result["activity_claims"] == []
+
+
+def test_future_publication_date_is_rejected():
+    with pytest.raises(ValueError, match="publication timestamp"):
+        assess(article(published_at="2027-01-01T00:00:00Z"))
 
 
 def test_future_timestamp_is_rejected():
