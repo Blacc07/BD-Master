@@ -12,7 +12,7 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     post_run_check = workflow.index("Verify SQLite state after discovery and qualification")
     readiness = workflow.index("Generate read-only portfolio readiness report")
     encrypt = workflow.index("Encrypt and persist SQLite state")
-    decrypt_verify = workflow.index("gpg --batch --yes --pinentry-mode loopback", encrypt)
+    decrypt_verify = workflow.index("--decrypt --output \"$RUNNER_TEMP/bd_master.sqlite3.verify\"", encrypt)
     byte_compare = workflow.index("cmp \"$RUNNER_TEMP/bd_master.sqlite3\" \"$RUNNER_TEMP/bd_master.sqlite3.verify\"", encrypt)
     snapshot_check = workflow.index(
         "python scripts/verify_sqlite_state.py \"$RUNNER_TEMP/bd_master.sqlite3.verify\"", encrypt,
