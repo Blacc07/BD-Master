@@ -1,3 +1,6 @@
+import json
+from datetime import datetime, timezone
+
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.database.repository import SQLiteRepository
 from bd_master.models import Company
@@ -272,7 +275,7 @@ def test_rejected_claim_is_recorded_without_creating_metric_or_evidence(tmp_path
     assert result["metric_id"] is None
     assert result["evidence_id"] is None
     assert repo.list_pipeline_evidence(company.company_id, "crypto_payments") == []
-    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments") == []
+    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments") == {}
     assert repo.list_crypto_payment_metric_claims(company.company_id)[0]["review_decision"] == "REJECT"
 
 
