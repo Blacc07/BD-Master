@@ -14,7 +14,7 @@ readiness. A green unit-test run alone is not a production release.
 | Scheduled error visibility | PASS in PR #42 | `evaluate-ready --fail-on-error` exits non-zero when any company/pipeline evaluation fails. |
 | Git data hygiene | PASS on main | Plaintext SQLite is not committed to Git; the workflow stores only GPG/AES-256 ciphertext on a separate private state branch. |
 | SQLite state integrity guards | PASS IN CI; OPERATIONAL WORKFLOW TEST PENDING | PR #51 verifies restored state before use, checks integrity after discovery/qualification, and decrypts/byte-compares/rechecks the artifact before publication. A manual `main` workflow run and second-run restore are still required. |
-| Persistent encrypted state | IMPLEMENTED; OPERATIONAL TEST PENDING | The manual workflow stores only GPG/AES-256 ciphertext on private branch `bd-master-state`; CI validates the encryption round-trip. Follow [`docs/encrypted-state-restore-drill.md`](encrypted-state-restore-drill.md) to configure `BD_MASTER_STATE_KEY`, verify two consecutive runs, perform a separate-target restore and establish an independent off-site backup. This is an encrypted SQLite pilot, not a managed database. |
+| Persistent encrypted state | IMPLEMENTED; ADMIN CONFIGURATION AND OPERATIONAL TEST PENDING | PR #51 binds `daily-discovery` to the `production-state` GitHub Actions environment and reads only the environment secret `BD_MASTER_PRODUCTION_STATE_KEY`. Before any production-state dispatch, pre-create that environment, restrict deployment branches to `main` only, configure the key as an environment secret, and ensure no repository-level secret with that name exists. The in-file branch guard is defense-in-depth, not the credential trust boundary. Follow [`docs/encrypted-state-restore-drill.md`](encrypted-state-restore-drill.md), verify two consecutive runs, perform a separate-target restore and establish an independent off-site backup. This is an encrypted SQLite pilot, not a managed database. |
 | Live public-source smoke test | PENDING | Manual-only `live-smoke` workflow validates configured RSS/Atom feeds and runs both discovery pipelines in dry-run mode. It must be run after the workflow is present on the default branch. |
 | Real-prospect end-to-end trial | PENDING | Follow [`docs/real-prospect-shadow-trial.md`](real-prospect-shadow-trial.md) using one genuine prospect per pipeline in an isolated database. Verify identity, every hard gate, all required metrics, decision provenance, dedupe and internal submission behavior. No synthetic company may count as this trial. |
 | Approved-company research queue | PASS in automated tests | Analyst-approved `REVIEW_REQUIRED` opportunities are automatically queued for their first pipeline-specific homepage assessment on the next cycle, even without a fresh RSS mention. HFT and crypto-payment queues are isolated; already assessed opportunities leave the initial-research queue. |
@@ -42,9 +42,11 @@ After the workflow is integrated into the default branch, manually run
 4. Uploads a short-lived report artifact.
 
 The live smoke test does not persist prospects, create decisions, send
-outreach, trade, or move funds. The scheduled discovery workflow additionally
-requires the `BD_MASTER_STATE_KEY` repository secret before it can run. A successful feed smoke test proves source
-availability, not that real prospects qualify.
+outreach, trade, or move funds. The manual `daily-discovery` workflow additionally
+requires the pre-configured `production-state` environment and its
+`BD_MASTER_PRODUCTION_STATE_KEY` environment secret; do not create a
+repository-level secret with that name. A successful feed smoke test proves
+source availability, not that real prospects qualify.
 
 ## Release rule
 
