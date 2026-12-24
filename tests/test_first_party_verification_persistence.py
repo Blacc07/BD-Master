@@ -89,3 +89,31 @@ def test_first_party_verification_rejects_claim_source_mismatch_and_unknown_comp
 
     with pytest.raises(KeyError, match="Unknown company"):
         repo.save_first_party_verification("missing-company", _verification("missing-company"))
+
+
+def test_first_party_verification_cli_lists_audit_records_without_qualification(monkeypatch, capsys):
+    import argparse
+    from bd_master import __main__ as cli
+
+    class FakeRepository:
+        def list_first_party_verifications(self, company_id, pipeline):
+            assert company_id == "company-1"
+            assert pipeline == "market_making_hft"
+            return [{
+                "assessment_id": 1,
+                "company_id": company_id,
+                "pipeline": pipeline,
+                "review_status": "UNREVIEWED",
+                "qualification_usable": False,
+            }]
+
+    monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
+    cli.main([
+        "first-party-verifications", "company-1",
+        "--pipeline", "market_making_hft", "--db", "test.sqlite3",
+    ])
+    import json
+    output = json.loads(capsys.readouterr().out)
+    assert output["count"] == 1
+    assert output["qualification_usable"] is False
+    assert output["assessments"][0]["review_status"] == "UNREVIEWED"
