@@ -266,6 +266,123 @@ class SQLiteRepository:
             return bool(cursor.rowcount)
 
 
+    def save_first_party_verification(
+        self, company_id: str, result: dict, actor: str = "first_party_verifier"
+    ) -> int:
+        """Persist an auditable first-party assessment without qualifying its claims."""
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        if not isinstance(result, dict):
+            raise ValueError("Verification result must be an object")
+        if result.get("company_id") != company_id:
+            raise ValueError("Verification company ID does not match the requested company")
+        pipeline = Pipeline(result.get("pipeline")).value
+        if result.get("status") not in {
+            "SOURCE_AND_IDENTITY_VERIFIED", "IDENTITY_NOT_ESTABLISHED", "STALE",
+        }:
+            raise ValueError("Unsupported first-party verification status")
+        if result.get("qualification_usable") is not False:
+            raise ValueError("First-party verification must remain non-qualifying")
+        if result.get("commercial_metrics") != {}:
+            raise ValueError("First-party verification cannot supply commercial metrics")
+        source_url = result.get("source_url")
+        source = urlparse(source_url) if isinstance(source_url, str) else None
+        try:
+            source_port_ok = source.port in (None, 443) if source else False
+        except ValueError:
+            source_port_ok = False
+        if (not source or source.scheme != "https" or not source.hostname
+                or source.username or source.password or not source_port_ok):
+            raise ValueError("Verification source must be standard-port HTTPS")
+        retrieved_at = result.get("retrieved_at")
+        try:
+            parsed_time = datetime.fromisoformat(retrieved_at.replace("Z", "+00:00"))
+        except (AttributeError, ValueError):
+            raise ValueError("Verification requires a valid retrieval timestamp")
+        if parsed_time.tzinfo is None or parsed_time.utcoffset() is None:
+            raise ValueError("Verification retrieval timestamp must include a timezone")
+        claims = result.get("verified_claims")
+        if not isinstance(claims, list):
+            raise ValueError("Verified claims must be a list")
+        for claim in claims:
+            if not isinstance(claim, dict) or claim.get("source_url") != source_url:
+                raise ValueError("Every verified claim must retain the exact assessed source URL")
+            if not isinstance(claim.get("claim"), str) or not claim["claim"].strip():
+                raise ValueError("Each verified claim must have a claim identifier")
+            if not isinstance(claim.get("excerpt"), str) or not claim["excerpt"].strip():
+                raise ValueError("Each verified claim must retain its source excerpt")
+            reliability = claim.get("source_reliability")
+            if (isinstance(reliability, bool) or not isinstance(reliability, (int, float))
+                    or not 0 <= reliability <= 1):
+                raise ValueError("Claim source reliability must be between zero and one")
+
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            official_host = official.hostname.lower().removeprefix("www.") if official.hostname else ""
+            source_host = source.hostname.lower().removeprefix("www.")
+            if (official.scheme != "https" or not official_host
+                    or (source_host != official_host
+                        and not source_host.endswith("." + official_host))):
+                raise ValueError("Verification source must belong to the recorded official domain")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO first_party_verification_assessments(
+                   company_id,pipeline,source_url,retrieved_at,assessment_status,
+                   verified_claim_count,assessment_json,review_status,
+                   qualification_usable,created_at
+                   ) VALUES(?,?,?,?,?,?,?,'UNREVIEWED',0,?)""",
+                (
+                    company_id, pipeline, source_url, parsed_time.astimezone(timezone.utc).isoformat(),
+                    result["status"], len(claims), json.dumps(result, sort_keys=True), now,
+                ),
+            )
+            if cursor.rowcount:
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (
+                        company_id, "first_party_verification_saved", actor.strip(),
+                        json.dumps({
+                            "assessment_id": cursor.lastrowid,
+                            "pipeline": pipeline,
+                            "source_url": source_url,
+                            "assessment_status": result["status"],
+                            "verified_claim_count": len(claims),
+                            "review_status": "UNREVIEWED",
+                            "qualification_usable": False,
+                        }),
+                        now,
+                    ),
+                )
+            return int(cursor.lastrowid or 0)
+
+    def list_first_party_verifications(
+        self, company_id: str, pipeline: str | None = None
+    ) -> list[dict]:
+        query = """SELECT assessment_id,company_id,pipeline,source_url,retrieved_at,
+                          assessment_status,verified_claim_count,assessment_json,
+                          review_status,qualification_usable,created_at
+                   FROM first_party_verification_assessments WHERE company_id=?"""
+        params: list[str] = [company_id]
+        if pipeline is not None:
+            query += " AND pipeline=?"
+            params.append(Pipeline(pipeline).value)
+        query += " ORDER BY assessment_id"
+        with self._connect() as connection:
+            rows = connection.execute(query, params).fetchall()
+        output = []
+        for row in rows:
+            item = dict(row)
+            item["qualification_usable"] = bool(item["qualification_usable"])
+            item["assessment"] = json.loads(item.pop("assessment_json"))
+            output.append(item)
+        return output
+
     def save_public_contact_candidates(
         self, company_id: str, result: dict, actor: str = "research_automation"
     ) -> int:
