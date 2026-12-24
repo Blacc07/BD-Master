@@ -976,6 +976,7 @@ def test_hft_external_article_candidates_are_generated_in_dry_run(monkeypatch, t
 
     assert result["totals"]["hft_external_corroboration_candidates"] == 1
     assert result["totals"]["hft_external_corroboration_persisted"] == 0
+    assert result["stages"]["hft_external_article_corroboration"] == "COMPLETED"
     assert repo.saved_hft_external == []
     assert result["safety"]["external_corroboration_candidates_are_qualification_evidence"] is False
     assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
@@ -994,6 +995,7 @@ def test_hft_external_article_candidates_persist_only_with_explicit_opt_in(monke
 
     assert result["totals"]["hft_external_corroboration_candidates"] == 1
     assert result["totals"]["hft_external_corroboration_persisted"] == 1
+    assert result["stages"]["hft_external_article_corroboration"] == "COMPLETED"
     assert len(repo.saved_hft_external) == 1
     assert repo.saved_hft_external[0][1]["qualification_usable"] is False
     assert repo.saved_hft_external[0][2] == "test-runner"
