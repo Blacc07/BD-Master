@@ -671,6 +671,16 @@ def run_cycle(
                 "COMPLETED_FOR_MATCHED_AND_REVIEW_REQUIRED_COMPANIES" if researched_companies else
                 "SKIPPED_NO_RESEARCH_TARGETS"
             ),
+            "hft_external_article_corroboration": (
+                "COMPLETED_WITH_ERRORS" if hft_external_corroboration_errors else
+                "COMPLETED" if hft_external_corroboration_candidates else
+                "SKIPPED_NO_UNAMBIGUOUS_HFT_ARTICLE_MATCHES"
+            ),
+            "crypto_payment_external_article_corroboration": (
+                "COMPLETED_WITH_ERRORS" if external_corroboration_errors else
+                "COMPLETED" if external_corroboration_candidates else
+                "SKIPPED_NO_UNAMBIGUOUS_PAYMENT_ARTICLE_MATCHES"
+            ),
             "new_company_domain_discovery": (
                 "COMPLETED_WITH_ERRORS" if new_company_errors else
                 "COMPLETED" if database_path else "SKIPPED_REPOSITORY_HAS_NO_DATABASE_PATH"
