@@ -1727,12 +1727,15 @@ class SQLiteRepository:
 
                 normalized_observed = observed.astimezone(timezone.utc).isoformat()
                 evidence_row = connection.execute(
-                    """SELECT evidence_id,confidence FROM evidence
+                    """SELECT evidence_id,confidence,observed_at FROM evidence
                        WHERE company_id=? AND pipeline=? AND source_url=? AND claim=? AND excerpt=?""",
                     (company_id, "crypto_payments", row["source_url"], evidence_claim, claim["excerpt"]),
                 ).fetchone()
-                if evidence_row is not None and abs(float(evidence_row["confidence"]) - float(evidence_confidence)) > 1e-9:
-                    raise ValueError("Existing reviewed evidence has a conflicting confidence value")
+                if evidence_row is not None and (
+                    abs(float(evidence_row["confidence"]) - float(evidence_confidence)) > 1e-9
+                    or evidence_row["observed_at"] != normalized_observed
+                ):
+                    raise ValueError("Existing reviewed evidence conflicts with this claim review")
                 if evidence_row is None:
                     connection.execute(
                         """INSERT INTO evidence(
@@ -1743,7 +1746,7 @@ class SQLiteRepository:
                          normalized_observed, float(evidence_confidence)),
                     )
                     evidence_row = connection.execute(
-                        """SELECT evidence_id,confidence FROM evidence
+                        """SELECT evidence_id,confidence,observed_at FROM evidence
                            WHERE company_id=? AND pipeline=? AND source_url=? AND claim=? AND excerpt=?""",
                         (company_id, "crypto_payments", row["source_url"], evidence_claim, claim["excerpt"]),
                     ).fetchone()
