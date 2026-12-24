@@ -396,3 +396,31 @@ BEFORE DELETE ON hft_external_corroboration
 BEGIN
     SELECT RAISE(ABORT, 'HFT external corroboration records are immutable');
 END;
+
+
+-- Explicit analyst decisions are separate from immutable HFT article candidates.
+-- Approval can create reviewed evidence and a commercial metric only after the
+-- analyst attests to exact company attribution and independent publication.
+CREATE TABLE IF NOT EXISTS hft_external_corroboration_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    corroboration_id INTEGER NOT NULL UNIQUE
+        REFERENCES hft_external_corroboration(corroboration_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    decision TEXT NOT NULL CHECK(decision IN ('APPROVE_AS_EVIDENCE','REJECT')),
+    metric_id INTEGER REFERENCES reviewed_commercial_metrics(metric_id),
+    evidence_id INTEGER REFERENCES evidence(evidence_id),
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    review_json TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS trg_hft_corroboration_review_no_update
+BEFORE UPDATE ON hft_external_corroboration_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'HFT corroboration review decisions are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_hft_corroboration_review_no_delete
+BEFORE DELETE ON hft_external_corroboration_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'HFT corroboration review decisions are immutable');
+END;
