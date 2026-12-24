@@ -251,7 +251,8 @@ def auto_onboard_identity_candidate(
                     "qualification_effect": "NONE",
                 }
             organization_types = json.loads(row["organization_types_json"])
-            if not isinstance(organization_types, list) or not organization_types:
+            if (not isinstance(organization_types, list) or not organization_types
+                    or any(item not in _ORGANIZATION_TYPES for item in organization_types)):
                 return {
                     "identity_candidate_id": identity_candidate_id,
                     "status": "BLOCKED_NO_ORGANIZATION_TYPE",
