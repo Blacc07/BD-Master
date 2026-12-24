@@ -183,3 +183,32 @@ def test_parser_exposes_first_party_verification_review_command():
     assert args.command == "review-first-party-verification"
     assert args.assessment_id == 4
     assert args.confirm_claim_attribution is True
+
+
+def test_review_rejects_forged_old_timestamp_even_when_assessment_status_claims_verified(tmp_path):
+    repository = SQLiteRepository(tmp_path / "forged-stale.sqlite3")
+    registered = Company("Example Market Makers", "https://example.com")
+    repository.save_company(registered)
+    assessment = verify_first_party_page(
+        {"company_id": registered.company_id, "name": registered.name, "website": registered.website},
+        {
+            "source_url": "https://example.com/about",
+            "page_title": registered.name,
+            "text": "Example Market Makers provides liquidity.",
+            "retrieved_at": (NOW - timedelta(days=1)).isoformat(),
+        },
+        "market_making_hft", as_of=NOW,
+    )
+    old_timestamp = (NOW - timedelta(days=91)).isoformat()
+    assessment["retrieved_at"] = old_timestamp
+    for claim in assessment["verified_claims"]:
+        claim["observed_at"] = old_timestamp
+    assessment_id = repository.save_first_party_verification(
+        registered.company_id, assessment, actor="test-forged-assessment",
+    )
+    with pytest.raises(ValueError, match="90-day evidence freshness"):
+        repository.review_first_party_verification(
+            registered.company_id, assessment_id, "APPROVE_AS_EVIDENCE", "analyst-1",
+            source_identity_confirmed=True, claim_attribution_confirmed=True,
+        )
+    assert repository.list_pipeline_evidence(registered.company_id, "market_making_hft") == []
