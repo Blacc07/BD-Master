@@ -362,6 +362,18 @@ CREATE TABLE IF NOT EXISTS public_contact_candidate_reviews (
     notes TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TRIGGER IF NOT EXISTS trg_public_contact_candidate_reviews_no_update
+BEFORE UPDATE ON public_contact_candidate_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'public contact candidate reviews are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_public_contact_candidate_reviews_no_delete
+BEFORE DELETE ON public_contact_candidate_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'public contact candidate reviews are immutable');
+END;
+
 
 -- Automated first-party source/identity/wording assessments are persisted for
 -- auditability, but remain unreviewed and structurally non-qualifying.
