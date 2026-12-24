@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
+from bd_master.database.backup import backup_database, verify_database
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
@@ -816,6 +817,19 @@ def build_parser() -> argparse.ArgumentParser:
     contact_review.add_argument("--actor", required=True)
     contact_review.add_argument("--notes", default="")
 
+    db_backup = subparsers.add_parser(
+        "db-backup",
+        help="Create and verify a consistent SQLite online backup",
+    )
+    db_backup.add_argument("--db", default="bd_master.sqlite3")
+    db_backup.add_argument("--destination", required=True)
+
+    db_check = subparsers.add_parser(
+        "db-check",
+        help="Verify SQLite integrity and foreign-key consistency",
+    )
+    db_check.add_argument("--db", default="bd_master.sqlite3")
+
     return parser
 
 
@@ -898,6 +912,10 @@ def main(argv: list[str] | None = None) -> None:
             args.db, args.candidate_id, persist=args.persist, actor=args.actor,
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.command == "db-backup":
+        print(json.dumps(backup_database(args.db, args.destination), indent=2))
+    elif args.command == "db-check":
+        print(json.dumps(verify_database(args.db), indent=2))
     elif args.command == "submissions":
         _run_submissions(args)
 
