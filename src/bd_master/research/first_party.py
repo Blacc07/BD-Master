@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ipaddress
+import json
 import socket
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
@@ -67,10 +68,28 @@ class _TextExtractor(HTMLParser):
         self._capture_jsonld = False
         self._jsonld_parts: list[str] = []
         self.structured_data: list[str] = []
+        self.publication_dates: list[str] = []
 
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
         attributes = dict(attrs)
+        if tag == "meta":
+            metadata_name = (
+                attributes.get("property") or attributes.get("name")
+                or attributes.get("itemprop") or ""
+            ).strip().lower()
+            if metadata_name in {
+                "article:published_time", "og:article:published_time",
+                "datepublished", "date_published", "pubdate",
+            }:
+                content = attributes.get("content")
+                if isinstance(content, str) and content.strip():
+                    self.publication_dates.append(content.strip())
+        if tag == "time":
+            metadata_name = (attributes.get("itemprop") or "").strip().lower()
+            content = attributes.get("datetime")
+            if (metadata_name == "datepublished" or "pubdate" in attributes) and isinstance(content, str) and content.strip():
+                self.publication_dates.append(content.strip())
         if tag == "title":
             self._in_title = True
         if tag == "script":
@@ -87,6 +106,21 @@ class _TextExtractor(HTMLParser):
             raw = "".join(self._jsonld_parts).strip()
             if raw:
                 self.structured_data.append(raw[:200_000])
+                try:
+                    structured = json.loads(raw)
+                except (TypeError, ValueError):
+                    structured = None
+                def collect_published_dates(value):
+                    if isinstance(value, dict):
+                        for key, item in value.items():
+                            if key.casefold() == "datepublished" and isinstance(item, str):
+                                self.publication_dates.append(item.strip())
+                            else:
+                                collect_published_dates(item)
+                    elif isinstance(value, list):
+                        for item in value:
+                            collect_published_dates(item)
+                collect_published_dates(structured)
             self._capture_jsonld = False
             self._jsonld_parts = []
         if tag in {"script", "style", "noscript", "svg"} and self._skip_depth:
@@ -148,6 +182,15 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
     parser = _TextExtractor()
     parser.feed(raw.decode(charset, errors="replace"))
     text = " ".join(parser.text_parts)
+    published_at = None
+    for candidate_date in parser.publication_dates:
+        try:
+            parsed_date = datetime.fromisoformat(candidate_date.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if parsed_date.tzinfo is not None and parsed_date.utcoffset() is not None:
+            published_at = parsed_date.astimezone(timezone.utc).isoformat()
+            break
     return {
         "purpose": purpose,
         "source_url": final_url,
@@ -156,6 +199,7 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
         "truncated": len(text) > 20000,
         "structured_data": parser.structured_data[:20],
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "published_at": published_at,
         "review_status": "UNREVIEWED",
         "qualification_effect": "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE",
     }
