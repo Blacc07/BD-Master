@@ -123,22 +123,33 @@ def assess_external_payment_claims(
         matches = []
         for record in prior:
             stored = record.get("claim", {}) if isinstance(record, dict) else {}
+            same_period = (
+                stored.get("reporting_period_status", "NOT_STATED")
+                == claim.get("reporting_period_status", "NOT_STATED")
+                and stored.get("reporting_period_text") == claim.get("reporting_period_text")
+            )
             if (
                 stored.get("claim_type") == claim["claim_type"]
                 and stored.get("normalized_numeric_value") == claim["normalized_numeric_value"]
                 and stored.get("unit") == claim["unit"]
+                and same_period
             ):
                 matches.append(record.get("claim_id"))
+        explicit_period = claim.get("reporting_period_status") == "EXPLICIT"
         candidates.append({
             **claim,
             "first_party_claim_match_status": (
-                "EXACT_AMOUNT_AND_UNIT_MATCH_CANDIDATE"
-                if matches else "NO_EXACT_AMOUNT_AND_UNIT_MATCH"
+                "EXACT_AMOUNT_UNIT_AND_EXPLICIT_PERIOD_MATCH_CANDIDATE"
+                if matches and explicit_period else
+                "EXACT_AMOUNT_AND_UNIT_MATCH_PERIOD_UNRESOLVED"
+                if matches else "NO_EXACT_AMOUNT_UNIT_AND_PERIOD_MATCH"
             ),
             "corroboration_status": (
                 "DUPLICATE_CONTENT_NOT_INDEPENDENT"
                 if duplicate_records else
                 "EXTERNAL_CLAIM_MATCHES_FIRST_PARTY_CLAIM"
+                if matches and explicit_period else
+                "AMOUNT_MATCH_PERIOD_UNRESOLVED"
                 if matches else "EXTERNAL_CLAIM_NO_EXACT_FIRST_PARTY_MATCH"
             ),
             "matching_first_party_claim_ids": [item for item in matches if item is not None],
@@ -188,7 +199,8 @@ def assess_external_payment_claims(
             "Exact normalized article-body matches across publishers are treated as duplicate/syndicated content, not independent corroboration.",
             "No exact duplicate found does not establish independence; paraphrased syndication and shared ownership remain possible.",
             "Exact company-name/domain mention is candidate identity attribution, not proof the article's claims are accurate.",
-            "An exact numeric match is corroboration candidate only; reporting period, scope, currency and methodology still require review.",
+            "An exact amount/unit match is not a period match unless both sources explicitly state the same reporting period; unstated periods remain unresolved.",
+            "Even an exact amount/unit/period match is a candidate only; scope, currency, methodology and source accuracy still require review.",
             "No numeric claim becomes a verified commercial metric or qualification evidence.",
         ],
     }
