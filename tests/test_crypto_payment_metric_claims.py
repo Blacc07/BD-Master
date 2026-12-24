@@ -176,7 +176,7 @@ def test_claim_excerpt_is_limited_to_its_sentence():
 
 def test_line_break_is_a_claim_boundary_not_payment_context():
     result = extract_crypto_payment_metric_claims(
-        observation("USD 25 million\\nMerchant payments are supported by our platform."),
+        observation("USD 25 million\nMerchant payments are supported by our platform."),
         official_website="https://example.com",
     )
     assert result["claim_count"] == 0
