@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.database.backup import backup_database, backup_database_encrypted, verify_database
+from bd_master.database.backup import backup_database, backup_database_encrypted, restore_database_encrypted, verify_database
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
@@ -832,6 +832,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     db_check.add_argument("--db", default="bd_master.sqlite3")
 
+    db_restore = subparsers.add_parser(
+        "db-restore", help="Decrypt, verify, and restore an encrypted SQLite backup",
+    )
+    db_restore.add_argument("--backup", required=True)
+    db_restore.add_argument("--destination", required=True)
+    db_restore.add_argument("--overwrite", action="store_true", help="Explicitly replace an existing destination database")
+
     return parser
 
 
@@ -925,6 +932,14 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(result, indent=2))
     elif args.command == "db-check":
         print(json.dumps(verify_database(args.db), indent=2))
+    elif args.command == "db-restore":
+        passphrase = os.environ.get("BD_MASTER_BACKUP_PASSPHRASE")
+        if not passphrase:
+            parser.error("db-restore requires BD_MASTER_BACKUP_PASSPHRASE to be set")
+        result = restore_database_encrypted(
+            args.backup, args.destination, passphrase, overwrite=args.overwrite,
+        )
+        print(json.dumps(result, indent=2))
     elif args.command == "submissions":
         _run_submissions(args)
 
