@@ -199,7 +199,6 @@ def test_explicit_analyst_approval_atomically_creates_evidence_and_metric(tmp_pa
     database = tmp_path / "payment-claim-review.sqlite3"
     repo = SQLiteRepository(database)
     company, claim_id = _reviewable_payment_claim(repo, tmp_path)
-    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst-cli")
     result = repo.review_crypto_payment_metric_claim(
         company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
         metric_name="payment_activity", metric_value=82,
@@ -328,6 +327,7 @@ def test_payment_claim_review_is_single_decision_and_immutable(tmp_path):
 
 def test_payment_claim_review_cli_creates_audited_metric(tmp_path, capsys, monkeypatch):
     database = tmp_path / "payment-claim-review-cli.sqlite3"
+    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst-cli")
     repo = SQLiteRepository(database)
     company, claim_id = _reviewable_payment_claim(repo, tmp_path)
     cli.main([
