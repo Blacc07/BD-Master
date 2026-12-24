@@ -723,6 +723,14 @@ def build_parser() -> argparse.ArgumentParser:
                                      help="Save the page as a non-qualifying observation")
     new_domain_research.add_argument("--actor", default="new_company_research")
 
+    verification_list = subparsers.add_parser(
+        "first-party-verifications",
+        help="List persisted first-party source/identity assessments (always non-qualifying)",
+    )
+    verification_list.add_argument("company_id")
+    verification_list.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    verification_list.add_argument("--db", default="bd_master.sqlite3")
+
     submissions = subparsers.add_parser("submissions", help="List latest automatically qualified leads")
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
@@ -982,6 +990,14 @@ def main(argv: list[str] | None = None) -> None:
             args.backup, args.destination, passphrase, overwrite=args.overwrite,
         )
         print(json.dumps(result, indent=2))
+    elif args.command == "first-party-verifications":
+        records = _repository(args).list_first_party_verifications(args.company_id, args.pipeline)
+        print(json.dumps({
+            "company_id": args.company_id,
+            "count": len(records),
+            "assessments": records,
+            "qualification_usable": False,
+        }, indent=2, ensure_ascii=False))
     elif args.command == "submissions":
         _run_submissions(args)
 
