@@ -105,3 +105,19 @@ def test_invalid_numeric_market_data_is_rejected():
 def test_naive_as_of_timestamp_is_rejected():
     with pytest.raises(ValueError, match="as_of must be timezone-aware"):
         assess_hft_market_context_trend([], as_of=datetime(2026, 12, 24, 12, 0))
+
+
+def test_missing_market_payload_is_reported_without_crashing():
+    item = observation(22)
+    item["snapshot"].pop("market_snapshot")
+    result = assess_hft_market_context_trend([item], as_of=AS_OF)
+    assert result["status"] == "INSUFFICIENT_HISTORY"
+    assert "MARKET_DATA_MISSING" in result["rejected_observation_reasons"]
+
+
+def test_non_unreviewed_record_is_not_counted():
+    item = observation(22)
+    item["review_status"] = "APPROVED"
+    result = assess_hft_market_context_trend([item], as_of=AS_OF)
+    assert result["observation_count"] == 0
+    assert "REVIEW_STATUS_NOT_CANDIDATE" in result["rejected_observation_reasons"]
