@@ -122,7 +122,15 @@ def assess_hft_external_article(
     now = now.astimezone(timezone.utc)
     if retrieved > now + FUTURE_CLOCK_SKEW:
         raise ValueError("Article retrieval timestamp is materially in the future")
-    freshness = "FRESH" if now - retrieved <= MAX_ARTICLE_AGE else "STALE"
+    published_value = article_observation.get("published_at")
+    if published_value is None or published_value == "":
+        published = None
+        freshness = "UNKNOWN"
+    else:
+        published = _timestamp(published_value)
+        if published > now + FUTURE_CLOCK_SKEW:
+            raise ValueError("Article publication timestamp is materially in the future")
+        freshness = "FRESH" if now - published <= MAX_ARTICLE_AGE else "STALE"
     combined = title + " " + body
     name_match = _company_mentioned(company["name"], combined)
     official_domain_match = bool(re.search(
@@ -145,6 +153,7 @@ def assess_hft_external_article(
     }
     status = (
         "STALE_ARTICLE" if freshness == "STALE" else
+        "PUBLICATION_DATE_UNKNOWN" if freshness == "UNKNOWN" else
         "NON_INDEPENDENT_SOURCE" if non_independent else
         "EXTERNAL_HFT_ACTIVITY_CANDIDATE" if claims else
         "NO_EXPLICIT_HFT_ACTIVITY_MATCH"
@@ -158,7 +167,7 @@ def assess_hft_external_article(
         "source_url": source_url,
         "publisher_domain": publisher,
         "retrieved_at": retrieved.isoformat(),
-        "published_at": article_observation.get("published_at"),
+        "published_at": published.isoformat() if published else None,
         "freshness": freshness,
         "identity_match": "EXACT_COMPANY_NAME_AND_DOMAIN" if name_match and official_domain_match else
                           "EXACT_COMPANY_NAME" if name_match else "EXACT_OFFICIAL_DOMAIN",
