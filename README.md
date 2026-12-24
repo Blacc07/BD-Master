@@ -334,3 +334,17 @@ python -m bd_master.research.stablecoin_assessment candidate.json --db bd_master
 ```
 
 The input JSON identifies the company, exact asset name, chain ID, token contract, and stored issuer page ID (optionally a redemption page ID). The tool checks the source excerpts for the exact references and outputs an assessment candidate only. It does not authenticate the issuer, prove stablecoin backing, or affect qualification scores. Independent reserve reports are deliberately excluded from this same-site workflow. See `docs/official-page-discovery.md`.
+
+
+## Analyst reviewer identity
+
+Commands that record an analyst decision (signal review/promotion, first-party verification review, HFT article review, payment-claim review, reviewed-metric entry, and public-contact candidate review) resolve the reviewer from the authenticated GitHub CLI session using `gh api user`. A supplied `--reviewer` or `--actor` value, where accepted for compatibility, is only checked against that verified GitHub login; it is never used as the identity source.
+
+Before making an analyst decision, install GitHub CLI and authenticate the intended human account:
+
+```bash
+gh auth login
+gh auth status
+```
+
+If GitHub CLI is missing, unauthenticated, or the supplied label differs from the verified login, the review command fails closed. This is a CLI-level identity binding, not a complete multi-user authorization service: repository methods can still be called directly by trusted Python code, and anyone with unrestricted database-file access can bypass application-level controls. Production deployment must run reviews through a controlled service identity boundary, restrict direct database access, enforce reviewer roles, and retain independently protected audit backups.
