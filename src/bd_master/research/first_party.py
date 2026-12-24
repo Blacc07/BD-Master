@@ -1,13 +1,14 @@
 """Bounded first-party page inspection; never crawls or qualifies automatically."""
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import socket
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse, urljoin, urldefrag
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, URLError, build_opener
 from datetime import datetime, timezone
 
 
@@ -29,7 +30,8 @@ def _same_site(host: str, official_host: str) -> bool:
     return host == official_host or host.endswith("." + official_host)
 
 
-def _assert_public_host(host: str) -> None:
+def _resolve_public_addresses(host: str) -> list[str]:
+    """Resolve once and return only public addresses for the actual TCP connection."""
     if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
         raise ValueError("Local and private network hosts are not permitted")
     try:
@@ -39,9 +41,51 @@ def _assert_public_host(host: str) -> None:
     if not addresses:
         raise ValueError(f"Research host did not resolve: {host}")
     for address in addresses:
-        ip = ipaddress.ip_address(address)
-        if not ip.is_global:
+        if not ipaddress.ip_address(address).is_global:
             raise ValueError("Research host resolves to a non-public IP address")
+    return sorted(addresses, key=lambda value: (ipaddress.ip_address(value).version, value))
+
+
+def _assert_public_host(host: str) -> None:
+    # Retained for early validation; the transport independently resolves and pins
+    # the exact validated address it connects to, closing the DNS-rebinding gap.
+    _resolve_public_addresses(host)
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS connection pinned to a validated IP while preserving host TLS identity."""
+
+    def __init__(self, host: str, pinned_ip: str, **kwargs):
+        self._pinned_ip = pinned_ip
+        super().__init__(host, **kwargs)
+
+    def connect(self):
+        if self._tunnel_host:
+            raise OSError("HTTPS proxy tunnels are disabled for pinned research requests")
+        raw_socket = socket.create_connection(
+            (self._pinned_ip, self.port), self.timeout, self.source_address
+        )
+        self.sock = self._context.wrap_socket(raw_socket, server_hostname=self.host)
+
+
+class _PinnedHTTPSHandler(HTTPSHandler):
+    """Resolve, validate, and connect to the same IP for every HTTPS request."""
+
+    def https_open(self, req):
+        host = _host(req.full_url)
+        addresses = _resolve_public_addresses(host)
+        last_error = None
+        for address in addresses:
+            try:
+                return self.do_open(
+                    lambda connection_host, **kwargs: _PinnedHTTPSConnection(
+                        connection_host, address, **kwargs
+                    ),
+                    req,
+                )
+            except (OSError, TimeoutError) as exc:
+                last_error = exc
+        raise URLError(f"Could not connect to any validated public address for {host}: {last_error}")
 
 
 class _SameSiteRedirect(HTTPRedirectHandler):
@@ -161,7 +205,7 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
         "User-Agent": USER_AGENT,
         "Accept": "text/html,application/xhtml+xml;q=0.9",
     })
-    opener = build_opener(_SameSiteRedirect(official_host))
+    opener = build_opener(ProxyHandler({}), _PinnedHTTPSHandler(), _SameSiteRedirect(official_host))
     try:
         with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             final_url = response.geturl()
@@ -286,7 +330,7 @@ def discover_first_party_research_links(official_website: str, max_candidates: i
         "User-Agent": USER_AGENT,
         "Accept": "text/html,application/xhtml+xml;q=0.9",
     })
-    opener = build_opener(_SameSiteRedirect(official_host))
+    opener = build_opener(ProxyHandler({}), _PinnedHTTPSHandler(), _SameSiteRedirect(official_host))
     try:
         with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             final_url = response.geturl()
