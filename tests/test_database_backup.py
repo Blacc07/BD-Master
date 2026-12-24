@@ -103,15 +103,16 @@ def test_encrypted_backup_round_trip_verifies_sqlite_and_contains_no_plaintext(t
     assert destination.read_bytes()[:16] != b"SQLite format 3\x00"
 
     restored = tmp_path / "restored.sqlite3"
-    subprocess.run(
+    decrypt_result = subprocess.run(
         [
             shutil.which("gpg"), "--batch", "--yes", "--no-symkey-cache",
             "--pinentry-mode", "loopback", "--passphrase-fd", "0",
             "--decrypt", "--output", str(restored), str(destination),
         ],
-        input=b"test-only-passphrase\n", check=True,
+        input=b"test-only-passphrase\\n", check=False,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30,
     )
+    assert decrypt_result.returncode == 0, decrypt_result.stderr.decode("utf-8", errors="replace")
     assert verify_database(restored)["status"] == "HEALTHY"
     assert SQLiteRepository(restored).list_companies()[0]["company_id"] == company.company_id
 
