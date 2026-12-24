@@ -1382,6 +1382,7 @@ class SQLiteRepository:
         method: str | None = None,
         evidence_confidence: float | None = None,
         company_attribution_confirmed: bool = False,
+        activity_claim_attribution_confirmed: bool = False,
         independent_publisher_confirmed: bool = False,
         notes: str = "",
     ) -> dict:
@@ -1437,6 +1438,8 @@ class SQLiteRepository:
             if decision == "APPROVE_AS_EVIDENCE":
                 if company_attribution_confirmed is not True:
                     raise ValueError("Analyst must explicitly confirm exact company attribution")
+                if activity_claim_attribution_confirmed is not True:
+                    raise ValueError("Analyst must explicitly confirm the selected activity excerpt refers to this company")
                 if independent_publisher_confirmed is not True:
                     raise ValueError("Analyst must explicitly confirm independent publisher ownership/editorial control")
                 if candidate.get("record_type") != "HFT_EXTERNAL_CORROBORATION_CANDIDATE":
@@ -1563,6 +1566,7 @@ class SQLiteRepository:
                     "evidence_id": evidence_id, "metric_id": metric_id,
                     "source_url": row["source_url"], "published_at": normalized_observed,
                     "company_attribution_confirmed": True,
+                    "activity_claim_attribution_confirmed": True,
                     "independent_publisher_confirmed": True,
                     "method": method.strip(),
                 })
