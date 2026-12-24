@@ -24,6 +24,10 @@ def observation(day, *, symbol="ABCUSDT", quote_volume=1000, spread=12.0):
     snapshot = {
         "record_type": "ATTRIBUTED_EXCHANGE_MARKET_OBSERVATION",
         "symbol": symbol,
+        "symbol_attribution": {
+            "status": "FRESH_REVIEWED_OFFICIAL_DOMAIN_ATTRIBUTION",
+            "source_url": "https://company.example/markets",
+        },
         "market_snapshot": market,
         "review_status": "UNREVIEWED",
         "qualification_usable": False,
@@ -121,3 +125,11 @@ def test_non_unreviewed_record_is_not_counted():
     result = assess_hft_market_context_trend([item], as_of=AS_OF)
     assert result["observation_count"] == 0
     assert "REVIEW_STATUS_NOT_CANDIDATE" in result["rejected_observation_reasons"]
+
+
+def test_missing_or_unverified_symbol_attribution_is_excluded():
+    item = observation(23)
+    item["snapshot"]["symbol_attribution"]["status"] = "UNREVIEWED"
+    result = assess_hft_market_context_trend([item], as_of=AS_OF)
+    assert result["observation_count"] == 0
+    assert "SYMBOL_ATTRIBUTION_NOT_VERIFIED" in result["rejected_observation_reasons"]
