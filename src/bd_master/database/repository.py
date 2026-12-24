@@ -1352,10 +1352,14 @@ class SQLiteRepository:
         """List immutable HFT article candidates without changing qualification state."""
         with self._connect() as connection:
             rows = connection.execute(
-                """SELECT corroboration_id,company_id,source_url,publisher_domain,
-                          retrieved_at,candidate_json,review_status,qualification_usable,created_at
-                   FROM hft_external_corroboration WHERE company_id=?
-                   ORDER BY corroboration_id""",
+                """SELECT c.corroboration_id,c.company_id,c.source_url,c.publisher_domain,
+                          c.retrieved_at,c.candidate_json,c.review_status,c.qualification_usable,c.created_at,
+                          r.review_id,r.decision AS review_decision,r.metric_id,r.evidence_id,
+                          r.reviewer,r.reviewed_at,r.notes AS review_notes
+                   FROM hft_external_corroboration c
+                   LEFT JOIN hft_external_corroboration_reviews r
+                     ON r.corroboration_id=c.corroboration_id
+                   WHERE c.company_id=? ORDER BY c.corroboration_id""",
                 (company_id,),
             ).fetchall()
         output = []
@@ -1364,6 +1368,226 @@ class SQLiteRepository:
             item["candidate"] = json.loads(item.pop("candidate_json"))
             output.append(item)
         return output
+
+    def review_hft_external_corroboration(
+        self,
+        company_id: str,
+        corroboration_id: int,
+        decision: str,
+        reviewer: str,
+        *,
+        claim_category: str | None = None,
+        metric_name: str | None = None,
+        metric_value: float | None = None,
+        method: str | None = None,
+        evidence_confidence: float | None = None,
+        company_attribution_confirmed: bool = False,
+        independent_publisher_confirmed: bool = False,
+        notes: str = "",
+    ) -> dict:
+        """Record a one-time analyst decision; approval atomically creates reviewed HFT evidence and metric."""
+        if not isinstance(reviewer, str) or not reviewer.strip():
+            raise ValueError("A reviewer identity is required")
+        if decision not in {"APPROVE_AS_EVIDENCE", "REJECT"}:
+            raise ValueError("Decision must be APPROVE_AS_EVIDENCE or REJECT")
+        if not isinstance(notes, str):
+            raise ValueError("Review notes must be text")
+        reviewed_at = datetime.now(timezone.utc).isoformat()
+        category_map = {
+            "MARKET_MAKING": ("market_making_or_hft_activity", {
+                "liquidity_and_trading_activity", "market_quality_need",
+            }),
+            "HIGH_FREQUENCY_OR_PROPRIETARY_TRADING": ("market_making_or_hft_activity", {
+                "liquidity_and_trading_activity", "market_quality_need",
+            }),
+            "INSTITUTIONAL_MARKET_ACTIVITY": ("institutional_or_professional_presence", {
+                "professional_maturity",
+            }),
+        }
+
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT c.corroboration_id,c.company_id,c.source_url,c.publisher_domain,
+                          c.retrieved_at,c.candidate_json,c.review_status,c.qualification_usable,
+                          co.name,co.website
+                   FROM hft_external_corroboration c
+                   JOIN companies co ON co.company_id=c.company_id
+                   WHERE c.corroboration_id=? AND c.company_id=?""",
+                (corroboration_id, company_id),
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Unknown HFT corroboration candidate: {corroboration_id}")
+            if row["review_status"] != "UNREVIEWED" or row["qualification_usable"] != 0:
+                raise ValueError("Only unreviewed, non-qualifying HFT candidates can be reviewed")
+            if connection.execute(
+                "SELECT 1 FROM hft_external_corroboration_reviews WHERE corroboration_id=?",
+                (corroboration_id,),
+            ).fetchone():
+                raise ValueError("HFT corroboration candidate already has an immutable review decision")
+            candidate = json.loads(row["candidate_json"])
+            review_payload = {
+                "corroboration_id": corroboration_id,
+                "decision": decision,
+                "reviewer": reviewer.strip(),
+                "reviewed_at": reviewed_at,
+                "notes": notes.strip(),
+            }
+            metric_id = evidence_id = None
+
+            if decision == "APPROVE_AS_EVIDENCE":
+                if company_attribution_confirmed is not True:
+                    raise ValueError("Analyst must explicitly confirm exact company attribution")
+                if independent_publisher_confirmed is not True:
+                    raise ValueError("Analyst must explicitly confirm independent publisher ownership/editorial control")
+                if candidate.get("record_type") != "HFT_EXTERNAL_CORROBORATION_CANDIDATE":
+                    raise ValueError("Stored HFT corroboration candidate is invalid")
+                if candidate.get("status") != "EXTERNAL_HFT_ACTIVITY_CANDIDATE" or candidate.get("freshness") != "FRESH":
+                    raise ValueError("Only fresh, explicit HFT activity candidates can be approved")
+                if candidate.get("review_status") != "UNREVIEWED" or candidate.get("qualification_usable") is not False:
+                    raise ValueError("Candidate must remain unreviewed and non-qualifying before analyst approval")
+                if candidate.get("company_id") != company_id or candidate.get("company_name") != row["name"]:
+                    raise ValueError("Candidate company identity does not match the registered company")
+                if candidate.get("company_official_website") != row["website"]:
+                    raise ValueError("Candidate official website does not match the registered company")
+                provenance = candidate.get("source_provenance")
+                if (not isinstance(provenance, dict)
+                        or provenance.get("relationship_status") != "DIFFERENT_DOMAIN_INDEPENDENCE_UNVERIFIED"
+                        or provenance.get("independent_publisher_verified") is not False):
+                    raise ValueError("Candidate has a known non-independent or invalid source relationship")
+                parsed = urlparse(row["source_url"])
+                official = urlparse(row["website"])
+                try:
+                    valid_ports = parsed.port in (None, 443) and official.port in (None, 443)
+                except ValueError:
+                    valid_ports = False
+                publisher = (parsed.hostname or "").lower().removeprefix("www.")
+                official_host = (official.hostname or "").lower().removeprefix("www.")
+                if (parsed.scheme != "https" or official.scheme != "https" or not valid_ports
+                        or not publisher or not official_host
+                        or publisher == official_host or publisher.endswith("." + official_host)
+                        or official_host.endswith("." + publisher)):
+                    raise ValueError("Article and official company sources must be separate standard-port HTTPS domains")
+                if publisher != row["publisher_domain"] or candidate.get("publisher_domain") != publisher:
+                    raise ValueError("Publisher domain does not match the stored article URL")
+                try:
+                    published = datetime.fromisoformat(candidate["published_at"].replace("Z", "+00:00"))
+                except (KeyError, AttributeError, TypeError, ValueError) as exc:
+                    raise ValueError("A published article timestamp is required for HFT evidence") from exc
+                if published.tzinfo is None or published.utcoffset() is None:
+                    raise ValueError("Published article timestamp must include a timezone")
+                published = published.astimezone(timezone.utc)
+                now_dt = datetime.now(timezone.utc)
+                if published > now_dt + timedelta(minutes=5) or now_dt - published > timedelta(days=90):
+                    raise ValueError("HFT article must be published within the last 90 days")
+                if claim_category not in category_map:
+                    raise ValueError("Unsupported HFT activity claim category")
+                evidence_claim, allowed_metrics = category_map[claim_category]
+                if metric_name not in allowed_metrics:
+                    raise ValueError("Commercial metric is not supported by the selected HFT activity claim")
+                claims = candidate.get("activity_claims")
+                selected = next((
+                    item for item in claims if isinstance(item, dict)
+                    and item.get("claim_category") == claim_category
+                    and item.get("review_status") == "UNREVIEWED"
+                    and item.get("qualification_usable") is False
+                    and isinstance(item.get("excerpt"), str) and item["excerpt"].strip()
+                ), None) if isinstance(claims, list) else None
+                if selected is None:
+                    raise ValueError("Selected activity claim is not present in the stored candidate")
+                if isinstance(metric_value, bool) or not isinstance(metric_value, (int, float)) or not 0 <= metric_value <= 100:
+                    raise ValueError("Reviewed metric value must be a number from 0 to 100")
+                if not isinstance(method, str) or not method.strip():
+                    raise ValueError("A reviewer-authored metric calculation method is required")
+                if isinstance(evidence_confidence, bool) or not isinstance(evidence_confidence, (int, float)) or not 0 <= evidence_confidence <= 1:
+                    raise ValueError("Evidence confidence must be a number from 0 to 1")
+                normalized_observed = published.isoformat()
+                evidence_row = connection.execute(
+                    """SELECT evidence_id,confidence,observed_at FROM evidence
+                       WHERE company_id=? AND pipeline='market_making_hft'
+                         AND source_url=? AND claim=? AND excerpt=?""",
+                    (company_id, row["source_url"], evidence_claim, selected["excerpt"]),
+                ).fetchone()
+                if evidence_row is not None and (
+                    abs(float(evidence_row["confidence"]) - float(evidence_confidence)) > 1e-9
+                    or evidence_row["observed_at"] != normalized_observed
+                ):
+                    raise ValueError("Existing reviewed HFT evidence conflicts with this claim review")
+                if evidence_row is None:
+                    connection.execute(
+                        """INSERT INTO evidence(
+                           company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+                           ) VALUES(?,?,?,?,?,?,?,?)""",
+                        (company_id, "market_making_hft", "Analyst-reviewed external HFT article",
+                         row["source_url"], evidence_claim, selected["excerpt"],
+                         normalized_observed, float(evidence_confidence)),
+                    )
+                    evidence_row = connection.execute(
+                        """SELECT evidence_id FROM evidence
+                           WHERE company_id=? AND pipeline='market_making_hft'
+                             AND source_url=? AND claim=? AND excerpt=?""",
+                        (company_id, row["source_url"], evidence_claim, selected["excerpt"]),
+                    ).fetchone()
+                evidence_id = int(evidence_row["evidence_id"])
+                metric_row = connection.execute(
+                    """SELECT metric_id,value,method,reviewed_by FROM reviewed_commercial_metrics
+                       WHERE company_id=? AND pipeline='market_making_hft' AND metric_name=?
+                         AND source_url=? AND observed_at=?""",
+                    (company_id, metric_name, row["source_url"], normalized_observed),
+                ).fetchone()
+                if metric_row is not None:
+                    if (abs(float(metric_row["value"]) - float(metric_value)) > 1e-9
+                            or metric_row["method"] != method.strip()
+                            or metric_row["reviewed_by"] != reviewer.strip()):
+                        raise ValueError("Existing reviewed HFT metric conflicts with this claim review")
+                else:
+                    connection.execute(
+                        """INSERT INTO reviewed_commercial_metrics(
+                           company_id,pipeline,metric_name,value,source_url,observed_at,
+                           method,reviewed_by,reviewed_at,created_at
+                           ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                        (company_id, "market_making_hft", metric_name, float(metric_value),
+                         row["source_url"], normalized_observed, method.strip(),
+                         reviewer.strip(), reviewed_at, reviewed_at),
+                    )
+                    metric_row = connection.execute(
+                        """SELECT metric_id,value,method,reviewed_by FROM reviewed_commercial_metrics
+                           WHERE company_id=? AND pipeline='market_making_hft' AND metric_name=?
+                             AND source_url=? AND observed_at=?""",
+                        (company_id, metric_name, row["source_url"], normalized_observed),
+                    ).fetchone()
+                metric_id = int(metric_row["metric_id"])
+                review_payload.update({
+                    "claim_category": claim_category, "evidence_claim": evidence_claim,
+                    "metric_name": metric_name, "metric_value": float(metric_value),
+                    "evidence_confidence": float(evidence_confidence),
+                    "evidence_id": evidence_id, "metric_id": metric_id,
+                    "source_url": row["source_url"], "published_at": normalized_observed,
+                    "company_attribution_confirmed": True,
+                    "independent_publisher_confirmed": True,
+                    "method": method.strip(),
+                })
+
+            cursor = connection.execute(
+                """INSERT INTO hft_external_corroboration_reviews(
+                   corroboration_id,company_id,decision,metric_id,evidence_id,
+                   reviewer,reviewed_at,notes,review_json
+                   ) VALUES(?,?,?,?,?,?,?,?,?)""",
+                (corroboration_id, company_id, decision, metric_id, evidence_id,
+                 reviewer.strip(), reviewed_at, notes.strip(),
+                 json.dumps(review_payload, sort_keys=True)),
+            )
+            review_id = int(cursor.lastrowid)
+            connection.execute(
+                """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                   VALUES(?,?,?,?,?)""",
+                (company_id, "hft_external_corroboration_reviewed", reviewer.strip(),
+                 json.dumps(review_payload, sort_keys=True), reviewed_at),
+            )
+        return {
+            "review_id": review_id, "corroboration_id": corroboration_id,
+            "decision": decision, "metric_id": metric_id, "evidence_id": evidence_id,
+            "reviewed_by": reviewer.strip(), "reviewed_at": reviewed_at,
+        }
 
     def save_crypto_payment_external_corroboration(self, company_id: str,
                                                     candidate: dict,
