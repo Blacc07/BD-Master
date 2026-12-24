@@ -260,6 +260,10 @@ def test_analyst_approval_atomically_creates_reviewed_hft_evidence_and_metric(tm
     candidates = repository.list_hft_external_corroboration(registered.company_id)
     assert candidates[0]["review_decision"] == "APPROVE_AS_EVIDENCE"
     assert candidates[0]["reviewer"] == "analyst-1"
+    assert candidates[0]["review_status"] == "UNREVIEWED"
+    assert candidates[0]["qualification_usable"] == 0
+    assert candidates[0]["candidate"]["review_status"] == "UNREVIEWED"
+    assert candidates[0]["candidate"]["qualification_usable"] is False
     with sqlite3.connect(repository.database_path) as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM hft_external_corroboration_reviews"
@@ -290,6 +294,15 @@ def test_hft_approval_requires_explicit_attribution_and_independence_attestation
             method="Reviewed", evidence_confidence=0.8,
             company_attribution_confirmed=True,
             activity_claim_attribution_confirmed=True,
+        )
+    with pytest.raises(ValueError, match="selected activity excerpt"):
+        repository.review_hft_external_corroboration(
+            registered.company_id, candidate_id, "APPROVE_AS_EVIDENCE", "analyst-1",
+            claim_category="MARKET_MAKING",
+            metric_name="liquidity_and_trading_activity", metric_value=70,
+            method="Reviewed", evidence_confidence=0.8,
+            company_attribution_confirmed=True,
+            independent_publisher_confirmed=True,
         )
 
 
