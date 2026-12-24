@@ -65,3 +65,8 @@ CLI analyst-review commands now resolve the actor from the authenticated GitHub 
 ## Production reviewer authorization architecture
 
 The proposed service-level design and threat boundaries are documented in [reviewer-authorization-architecture.md](reviewer-authorization-architecture.md). This is a design specification only; no OIDC review service, role enforcement, transactional outbox, or independent audit sink is claimed to be implemented. Issue #58 remains a release blocker until the design is implemented, independently reviewed, and operationally tested.
+
+
+## Encrypted-state PR reconciliation
+
+The integrity implementation from PR #51 has been integrated into the umbrella branch: `src/bd_master/database/integrity.py`, `scripts/verify_sqlite_state.py`, and regression tests for structural integrity, foreign-key violations, corruption, symlink rejection, connection failures, and workflow ordering. The integrated `daily-discovery` workflow now checks restored state before discovery, checks state after qualification, then decrypts the new ciphertext, compares it byte-for-byte with the source snapshot, checks the decrypted copy, and only then publishes the state branch. Workflow-level permissions remain read-only by default; write access is job-scoped; the job is main-gated and uses the `production-state` environment secret. These checks are CI-validated only; live restore drills, environment configuration and independent backup remain pending.
