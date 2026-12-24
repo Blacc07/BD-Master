@@ -58,6 +58,11 @@ jobs:
               --decrypt --output data/bd_master.sqlite3 \
               "$RUNNER_TEMP/bd-master-state.gpg"
           else
+            lookup_status=$?
+            if [ "$lookup_status" -ne 2 ]; then
+              echo "Unable to determine whether the encrypted state branch exists; refusing fresh-state initialization."
+              exit "$lookup_status"
+            fi
             echo "No encrypted state branch exists; initializing the first SQLite database."
           fi
       - name: Verify restored SQLite state before use
@@ -111,6 +116,11 @@ jobs:
             git checkout -B bd-master-state origin/bd-master-state
             git rm -rf . >/dev/null 2>&1 || true
           else
+            lookup_status=$?
+            if [ "$lookup_status" -ne 2 ]; then
+              echo "Unable to determine whether the encrypted state branch exists; refusing to initialize a new state branch."
+              exit "$lookup_status"
+            fi
             git checkout --orphan bd-master-state
             git rm -rf . >/dev/null 2>&1 || true
           fi
