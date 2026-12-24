@@ -62,7 +62,7 @@ def assess_hft_market_context_trend(
         if not isinstance(item, dict):
             rejected.append("INVALID_OBSERVATION_RECORD")
             continue
-        if item.get("review_status") not in {"UNREVIEWED", "UNREVIEWED"}:
+        if item.get("review_status") != "UNREVIEWED":
             rejected.append("REVIEW_STATUS_NOT_CANDIDATE")
             continue
         if item.get("qualification_usable") not in (False, 0):
@@ -76,16 +76,16 @@ def assess_hft_market_context_trend(
         if not isinstance(symbol, str) or not symbol.strip() or snapshot.get("symbol") != symbol:
             rejected.append("SYMBOL_MISMATCH_OR_MISSING")
             continue
-        observed = _timestamp(item.get("observed_at") or snapshot.get("market_snapshot", {}).get("observed_at"))
+        market = snapshot.get("market_snapshot")
+        if not isinstance(market, dict):
+            rejected.append("MARKET_DATA_MISSING")
+            continue
+        observed = _timestamp(item.get("observed_at") or market.get("observed_at"))
         if observed > now + timedelta(minutes=5):
             rejected.append("FUTURE_SNAPSHOT")
             continue
         if now - observed > MAX_SNAPSHOT_AGE:
             rejected.append("STALE_SNAPSHOT")
-            continue
-        market = snapshot.get("market_snapshot")
-        if not isinstance(market, dict):
-            rejected.append("MARKET_DATA_MISSING")
             continue
         row = {"symbol": symbol, "observed_at": observed, "values": {}}
         for metric, (section, field) in METRICS.items():
