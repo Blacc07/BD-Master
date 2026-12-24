@@ -27,6 +27,17 @@ _COUNT = re.compile(
     r"(?P<unit>merchants?|businesses|transactions?|payments?|countries|markets)",
     re.IGNORECASE,
 )
+_NON_PAYMENT_FINANCIAL_CONTEXT = re.compile(
+    r"\b(?:raised|fundrais(?:e|ing)|series\s+[a-z]|valuation|investment|invested|"
+    r"revenue|annual\s+recurring\s+revenue|arr|runway|profit|market\s+cap)\b",
+    re.IGNORECASE,
+)
+_PERIOD = re.compile(
+    r"\b(?:Q[1-4]\s+20\d{2}|FY\s?20\d{2}|20\d{2}|"
+    r"last\s+(?:month|quarter|year)|this\s+(?:month|quarter|year)|"
+    r"per\s+(?:day|week|month|quarter|year)|monthly|quarterly|annually|"
+    r"since\s+(?:launch|inception))\b", re.IGNORECASE,
+)
 _SCALE = {
     None: Decimal("1"), "k": Decimal("1000"), "thousand": Decimal("1000"),
     "m": Decimal("1000000"), "mm": Decimal("1000000"),
@@ -48,8 +59,18 @@ def _number(raw: str, scale: str | None = None) -> str:
     return format(value.normalize(), "f")
 
 
+def _sentence_bounds(text: str, start: int, end: int) -> tuple[int, int]:
+    """Return a conservative sentence span without splitting decimal numbers."""
+    left = max(text.rfind(mark, 0, start) for mark in (".", "!", "?", "\n")) + 1
+    candidates = [position for mark in (".", "!", "?", "\n")
+                  if (position := text.find(mark, end)) >= 0]
+    right = min(candidates) if candidates else len(text)
+    return left, right
+
+
 def _excerpt(text: str, start: int, end: int) -> str:
-    return " ".join(text[max(0, start - 150):min(len(text), end + 150)].split())
+    left, right = _sentence_bounds(text, start, end)
+    return " ".join(text[left:right].split())
 
 
 def extract_crypto_payment_metric_claims(observation: dict, *,
@@ -100,8 +121,13 @@ def extract_crypto_payment_metric_claims(observation: dict, *,
     for pattern, kind in ((_MONEY, "PAYMENT_VALUE_CLAIM"), (_COUNT, "PAYMENT_ACTIVITY_COUNT_CLAIM")):
         for match in pattern.finditer(text):
             start, end = match.span()
-            context = text[max(0, start - 30):min(len(text), end + 30)]
+            sentence_start, sentence_end = _sentence_bounds(text, start, end)
+            context = text[sentence_start:sentence_end]
             if not _CONTEXT.search(context):
+                continue
+            # A nearby fundraising/revenue figure is not a payment-volume metric.
+            nearby = text[max(sentence_start, start - 65):min(sentence_end, end + 65)]
+            if _NON_PAYMENT_FINANCIAL_CONTEXT.search(nearby):
                 continue
             if kind == "PAYMENT_VALUE_CLAIM":
                 currency = _CURRENCY[match.group("currency").upper() if match.group("currency").isalpha()
@@ -127,6 +153,8 @@ def extract_crypto_payment_metric_claims(observation: dict, *,
                 "character_end": end,
                 "source_url": source,
                 "observed_at": observed.isoformat(),
+                "reporting_period_text": next((item.group(0) for item in _PERIOD.finditer(context)), None),
+                "reporting_period_status": "EXPLICIT" if _PERIOD.search(context) else "NOT_STATED",
                 "claim_status": "UNREVIEWED_FIRST_PARTY_CLAIM",
                 "qualification_usable": False,
                 "interpretation": "Company-published claim; period, scope, customer attribution and independent verification require review.",

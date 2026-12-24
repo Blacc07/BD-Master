@@ -459,6 +459,14 @@ def _run_metric_command(args) -> None:
         result = {"metric_id": metric_id, "company_id": args.company_id,
                   "pipeline": args.pipeline, "metric_name": args.name,
                   "saved": True}
+    elif args.metric_command == "review-payment-claim":
+        result = repo.review_crypto_payment_metric_claim(
+            args.company_id, args.claim_id, args.decision, args.reviewer,
+            metric_name=args.name, metric_value=args.value,
+            evidence_claim=args.evidence_claim, observed_at=args.observed_at,
+            method=args.method, evidence_confidence=args.evidence_confidence,
+            notes=args.notes,
+        )
     elif args.metric_command == "list":
         result = {
             "company_id": args.company_id,
@@ -713,6 +721,24 @@ def build_parser() -> argparse.ArgumentParser:
     metric_list.add_argument("company_id")
     metric_list.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
     metric_list.add_argument("--db", default="bd_master.sqlite3")
+    metric_review = metric_commands.add_parser(
+        "review-payment-claim",
+        help="Approve or reject one extracted first-party payment claim; approval requires explicit reviewer scoring",
+    )
+    metric_review.add_argument("company_id")
+    metric_review.add_argument("claim_id", type=int)
+    metric_review.add_argument("--decision", choices=["APPROVE_AS_METRIC", "REJECT"], required=True)
+    metric_review.add_argument("--reviewer", required=True)
+    metric_review.add_argument("--name", choices=["payment_activity", "crypto_payment_fit", "expansion_and_adoption"])
+    metric_review.add_argument("--value", type=float)
+    metric_review.add_argument("--evidence-claim", choices=[
+        "crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
+    ])
+    metric_review.add_argument("--observed-at")
+    metric_review.add_argument("--method")
+    metric_review.add_argument("--evidence-confidence", type=float)
+    metric_review.add_argument("--notes", default="")
+    metric_review.add_argument("--db", default="bd_master.sqlite3")
 
     evaluate = subparsers.add_parser(
         "evaluate-ready",

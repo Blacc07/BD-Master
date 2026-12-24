@@ -276,6 +276,40 @@ CREATE INDEX IF NOT EXISTS idx_crypto_payment_metric_claims_company
     ON crypto_payment_metric_claims(company_id, observed_at);
 
 
+-- Analyst decisions on extracted first-party payment claims are append-only.
+-- Only an explicit approval creates reviewed evidence and a reviewed metric.
+CREATE TABLE IF NOT EXISTS crypto_payment_metric_claim_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    claim_id INTEGER NOT NULL UNIQUE REFERENCES crypto_payment_metric_claims(claim_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    decision TEXT NOT NULL CHECK(decision IN ('APPROVE_AS_METRIC','REJECT')),
+    metric_id INTEGER REFERENCES reviewed_commercial_metrics(metric_id),
+    evidence_id INTEGER REFERENCES evidence(evidence_id),
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    review_json TEXT NOT NULL,
+    CHECK(
+        (decision='APPROVE_AS_METRIC' AND metric_id IS NOT NULL AND evidence_id IS NOT NULL)
+        OR (decision='REJECT' AND metric_id IS NULL AND evidence_id IS NULL)
+    )
+);
+CREATE INDEX IF NOT EXISTS idx_payment_metric_claim_reviews_company
+    ON crypto_payment_metric_claim_reviews(company_id, reviewed_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_payment_metric_claim_reviews_no_update
+BEFORE UPDATE ON crypto_payment_metric_claim_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'payment metric claim reviews are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_payment_metric_claim_reviews_no_delete
+BEFORE DELETE ON crypto_payment_metric_claim_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'payment metric claim reviews are immutable');
+END;
+
+
 -- External article numeric claims are candidate corroboration, not verified evidence.
 CREATE TABLE IF NOT EXISTS crypto_payment_external_corroboration (
     corroboration_id INTEGER PRIMARY KEY AUTOINCREMENT,
