@@ -114,3 +114,10 @@ The upload command also verifies the individual object's retention metadata afte
 Downloads are subject to the same 30-day minimum Object Lock COMPLIANCE check: the downloader verifies the object's mode and retention duration from S3's LastModified timestamp before downloading any bytes. Increase the minimum with `--minimum-retention-days` when policy requires a longer retention period.
 
 The downloader pins the retrieval to the exact non-null S3 VersionId returned by the metadata check, then verifies that GetObject returned that same version before publishing. This avoids a key being overwritten between HEAD and GET and causing the restore to consume a different object.
+
+
+### Version-pinned S3 upload verification
+
+The uploader uses the S3 `PutObject` API and records the concrete non-null `VersionId` returned by that exact write. It then calls `HeadObject` with that version ID and verifies the returned version, byte count, SHA-256 metadata, server-side encryption, and COMPLIANCE retention. It no longer verifies whichever version happens to be current at the key after a generic `aws s3 cp`; a concurrent later write therefore cannot substitute its object for the upload being verified.
+
+The current single-request uploader is intentionally limited to S3's 5 GB `PutObject` maximum. Larger backup files fail before any S3 request; multipart upload is not implemented. Do not bypass this limit with a generic copy command, because doing so would lose the upload-response version pinning guarantee. A separately reviewed multipart implementation is required if the encrypted database grows beyond the limit.
