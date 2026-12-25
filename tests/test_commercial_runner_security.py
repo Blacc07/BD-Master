@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from bd_master.models import Pipeline
 from bd_master.sources.commercial import CommercialObservation
 from bd_master.sources.commercial_runner import collect_commercial_research
