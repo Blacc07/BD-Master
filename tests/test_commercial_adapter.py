@@ -201,6 +201,7 @@ def test_commercial_observation_rejects_non_json_or_non_finite_payloads(payload)
     "payload",
     [
         {"access_token": "secret-token-value"},
+        {"nested": {"private-key": "secret-key-material"}},
         {"nested": {"api-key": "secret-key-value"}},
         {"description": "Provider returned Bearer abcdefghijklmnop"},
     ],
