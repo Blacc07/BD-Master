@@ -134,3 +134,34 @@ def test_pinned_https_handler_rejects_mixed_public_and_private_dns_answers():
     ]):
         with pytest.raises(ValueError, match="non-public"):
             handler.https_open(request)
+
+
+
+def test_text_extractor_handles_deep_untrusted_jsonld_without_recursion_error():
+    from bd_master.research.first_party import _TextExtractor
+
+    raw = '{"datePublished":"2026-12-22T09:00:00Z"}'
+    raw = '{"nested":' * 1200 + raw + '}' * 1200
+    parser = _TextExtractor()
+    parser.feed(
+        '<script type="application/ld+json">' + raw + '</script>'
+    )
+
+    assert len(parser.structured_data) == 1
+    assert parser.publication_dates == []
+
+
+def test_text_extractor_caps_jsonld_publication_date_extraction():
+    import json
+    from bd_master.research.first_party import _TextExtractor
+
+    raw = json.dumps([
+        {"datePublished": f"2026-12-{(index % 28) + 1:02d}T09:00:00Z"}
+        for index in range(150)
+    ])
+    parser = _TextExtractor()
+    parser.feed(
+        '<script type="application/ld+json">' + raw + '</script>'
+    )
+
+    assert len(parser.publication_dates) == 100
