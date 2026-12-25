@@ -124,3 +124,12 @@ PR #56 remains open, draft and unmerged. Exact head `5af90bcf62bfaa9e49f5a5ab7f1
 The current backup implementation includes anchored no-follow paths for SQLite backup/restore, off-site S3 upload/download and retention pruning; artifact and directory fsync before/after publication; per-object S3 COMPLIANCE retention verification; and a read-only bucket versioning/Object Lock preflight CLI. The retention race test confirms changed file identities are skipped before deletion.
 
 These are automated code checks and mocked AWS CLI responses. Operational acceptance remains pending: protected GitHub Actions environment/secret configuration; two consecutive manual state-workflow runs; a separate-target and wrong-key restore drill; a real private S3 bucket with versioning, COMPLIANCE retention, workload identity and audit controls; a real upload/download/decrypt/restore and application-level reconciliation drill; live-source smoke testing; real-prospect shadow trials; monitoring/runbook verification; and the production reviewer authorization service in issue #58. No schedule or production activation was enabled.
+
+
+## Protected S3 object recovery checks — 2026-12-25
+
+Exact current PR #56 head `44a6f822a8543c151c2f7a6468ebe625528ad90f` passed push run #1786 (**693 tests**) and PR run #1787 (**697 tests**); both passed the GPG AES-256 state-encryption round-trip.
+
+The S3 path now checks bucket versioning and default COMPLIANCE retention before upload, verifies each uploaded object's COMPLIANCE mode and retention interval against S3 LastModified, and applies the same per-object retention checks before download. Download publication is anchored, integrity-verified and fsynced. The CLI exposes a minimum-retention parameter but enforces a hard floor of 30 days.
+
+All S3 checks in CI use mocked AWS CLI responses. Actual bucket setup, workload identity, bucket versioning/Object Lock policy, object upload/download, decryption, separate-target restore, and application reconciliation remain unverified and must be completed by the repository owner before Gate 3. Production reviewer authorization (issue #58), real-prospect shadow trials, live-source smoke testing, monitoring and protected runtime configuration also remain open. PR #56 remains draft/unmerged; no production workflow or schedule was activated.
