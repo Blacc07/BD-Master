@@ -10,6 +10,38 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
+def _verified_object_compliance_retention(
+    remote: dict, minimum_retention_days: int,
+) -> datetime:
+    """Require per-object COMPLIANCE retention measured from S3 server time."""
+    retain_until_value = remote.get("ObjectLockRetainUntilDate")
+    last_modified_value = remote.get("LastModified")
+    try:
+        retain_until = datetime.fromisoformat(
+            retain_until_value.replace("Z", "+00:00")
+        ) if isinstance(retain_until_value, str) else None
+        last_modified = datetime.fromisoformat(
+            last_modified_value.replace("Z", "+00:00")
+        ) if isinstance(last_modified_value, str) else None
+    except ValueError:
+        retain_until = None
+        last_modified = None
+    minimum_retain_until = (
+        last_modified + timedelta(days=minimum_retention_days)
+        if last_modified is not None and last_modified.tzinfo is not None
+        else None
+    )
+    if (
+        remote.get("ObjectLockMode") != "COMPLIANCE"
+        or retain_until is None
+        or retain_until.tzinfo is None
+        or minimum_retain_until is None
+        or retain_until < minimum_retain_until
+    ):
+        raise RuntimeError("Remote backup object is not protected by the required COMPLIANCE retention period")
+    return retain_until
+
+
 def upload_encrypted_backup_to_s3(
     backup_path: str | Path,
     destination_uri: str,
@@ -94,38 +126,13 @@ def upload_encrypted_backup_to_s3(
             raise RuntimeError("Object storage returned an invalid verification response") from exc
 
         metadata = remote.get("Metadata") or {}
-        retain_until_value = remote.get("ObjectLockRetainUntilDate")
-        last_modified_value = remote.get("LastModified")
-        try:
-            retain_until = datetime.fromisoformat(
-                retain_until_value.replace("Z", "+00:00")
-            ) if isinstance(retain_until_value, str) else None
-            last_modified = datetime.fromisoformat(
-                last_modified_value.replace("Z", "+00:00")
-            ) if isinstance(last_modified_value, str) else None
-        except ValueError:
-            retain_until = None
-            last_modified = None
-        minimum_retain_until = (
-            last_modified + timedelta(days=minimum_retention_days)
-            if last_modified is not None and last_modified.tzinfo is not None
-            else None
-        )
+        retain_until = _verified_object_compliance_retention(remote, minimum_retention_days)
         if (
             remote.get("ContentLength") != size
             or metadata.get("sha256") != digest
             or remote.get("ServerSideEncryption") != expected_sse
         ):
             raise RuntimeError("Remote backup verification failed: size, SHA-256 metadata, or server-side encryption mismatch")
-        if (
-            remote.get("ObjectLockMode") != "COMPLIANCE"
-            or retain_until is None
-            or retain_until.tzinfo is None
-            or minimum_retain_until is None
-            or retain_until < minimum_retain_until
-        ):
-            raise RuntimeError("Remote backup object is not protected by the required COMPLIANCE retention period")
-
         return {
             "local_backup": str(source),
             "remote_uri": destination_uri,
@@ -150,8 +157,9 @@ def download_verified_backup_from_s3(
     *,
     timeout_seconds: int = 180,
     overwrite: bool = False,
+    minimum_retention_days: int = 30,
 ) -> dict:
-    """Download, verify and atomically publish an S3 backup without following path symlinks."""
+    """Download, verify and atomically publish a protected S3 backup without following path symlinks."""
     import os
     import stat
     import tempfile
@@ -172,6 +180,8 @@ def download_verified_backup_from_s3(
         raise ValueError("Source must be an exact s3://bucket/key URI")
     if timeout_seconds < 1 or timeout_seconds > 900:
         raise ValueError("timeout_seconds must be between 1 and 900")
+    if not isinstance(minimum_retention_days, int) or isinstance(minimum_retention_days, bool) or minimum_retention_days < 30:
+        raise ValueError("minimum_retention_days must be an integer of at least 30")
 
     if Path(destination_path).suffix.lower() != ".gpg":
         raise ValueError("Downloaded backup destination must use the .gpg suffix")
@@ -223,6 +233,7 @@ def download_verified_backup_from_s3(
             or remote.get("ServerSideEncryption") not in {"AES256", "aws:kms"}
         ):
             raise RuntimeError("Remote object is missing valid backup digest, size, or encryption metadata")
+        retain_until = _verified_object_compliance_retention(remote, minimum_retention_days)
 
         with tempfile.TemporaryDirectory(
             prefix=".bd-master-download-", dir=f"/proc/self/fd/{destination_parent_fd}",
@@ -286,6 +297,9 @@ def download_verified_backup_from_s3(
             "size_bytes": actual_size,
             "sha256": actual_digest,
             "server_side_encryption": remote["ServerSideEncryption"],
+            "object_lock_mode": "COMPLIANCE",
+            "retained_until": retain_until.isoformat(),
+            "minimum_retention_days": minimum_retention_days,
             "status": "OFFSITE_BACKUP_DOWNLOADED_AND_VERIFIED",
             "remote_verified": True,
         }
