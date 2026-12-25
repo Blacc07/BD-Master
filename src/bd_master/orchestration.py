@@ -28,6 +28,7 @@ from bd_master.qualification.first_party_verification import verify_first_party_
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import sign_automated_decision
+from bd_master.qualification.automated_metrics import build_automated_commercial_metrics
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
 from bd_master.new_company_discovery import (
@@ -602,8 +603,18 @@ def run_cycle(
                     )
                     if not evidence_rows and not metrics:
                         continue
-                    payload = build_reviewed_evidence_payload(
+                    base_payload = build_reviewed_evidence_payload(
                         repository, company["company_id"], selected_pipeline, metrics,
+                    )
+                    automated_metrics = build_automated_commercial_metrics(
+                        selected_pipeline, base_payload.get("evidence", []),
+                    )
+                    combined_metrics = {**automated_metrics, **metrics}
+                    payload = (
+                        build_reviewed_evidence_payload(
+                            repository, company["company_id"], selected_pipeline, combined_metrics,
+                        )
+                        if combined_metrics != metrics else base_payload
                     )
                     decision = evaluate_candidate(payload).to_dict()
                     if persist:
@@ -631,6 +642,7 @@ def run_cycle(
                         "analyst_attribution": decision.get("analyst_attribution"),
                         "reviewed_evidence_count": len(payload["evidence"]),
                         "fresh_metric_names": sorted(payload["commercial_metrics"]),
+                        "automated_metric_names": sorted(set(automated_metrics) - set(metrics)),
                         "missing_hard_checks": [
                             name for name, status in payload["hard_checks"].items()
                             if status != "PASS"
