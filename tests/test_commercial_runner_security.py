@@ -133,3 +133,25 @@ def test_runner_rejects_duplicate_pipeline_values_before_provider_call():
             [Pipeline.CRYPTO_PAYMENTS, Pipeline.CRYPTO_PAYMENTS],
         )
     assert adapter.company is None
+
+
+
+class OversizedResultAdapter:
+    name = "oversized-provider"
+
+    def fetch_company_observations(self, company, pipeline):
+        return [object() for _ in range(101)]
+
+
+def test_runner_rejects_oversized_provider_observation_batch():
+    result = collect_commercial_research(
+        [OversizedResultAdapter()],
+        [{"company_id": "company-1"}],
+        [Pipeline.CRYPTO_PAYMENTS],
+    )
+
+    assert result["status"] == "COMPLETED_WITH_ERRORS"
+    assert result["observation_count"] == 0
+    assert result["errors"][0]["status"] == "UNAVAILABLE"
+    assert "more than 100 observations" in result["errors"][0]["error"]
+    assert result["qualification_effect"] == "NONE"
