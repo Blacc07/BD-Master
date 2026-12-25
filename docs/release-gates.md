@@ -281,3 +281,14 @@ tests, and real-prospect shadow validation remain outstanding.
 - Added a regression proving that an explicitly requested overwrite restore with a wrong GPG passphrase leaves a pre-existing destination byte-for-byte unchanged.
 - Exact test commit `7a7250f4e8157342cd86a2c724f4b11fe0de1227` passed push workflow #1850 (**703 tests**) and PR workflow #1851 (**707 tests**); both also passed the GPG AES-256 state-encryption round-trip.
 - This strengthens local restore failure coverage only. It does not replace the required real off-host restore, application-level reconciliation, or independent operational acceptance.
+
+
+## GPG passphrase input hardening — 2026-12-25
+
+Encrypted backup and restore now reject non-string, empty/whitespace-only, multiline (LF/CR), and NUL-containing passphrases before opening source or destination files. This prevents line-oriented `--passphrase-fd` input from silently changing the supplied secret.
+
+Exact code/test head `3b5ce9f4b45d1eab3c3fff2020a888b2e94dd565` passed:
+- Push run #1861: **711 tests passed**; GPG AES-256 state-encryption round-trip passed.
+- PR run #1862: **715 tests passed**; GPG AES-256 state-encryption round-trip passed.
+
+The earlier intermediate test head exposed an escaping error in the new validator and failed its six new cases; the validator was corrected and both fresh exact-head runs above passed. This is local input-validation evidence only and does not close operational restore or production acceptance gates.
