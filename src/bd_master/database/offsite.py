@@ -258,3 +258,82 @@ def download_verified_backup_from_s3(
         if work_fd is not None:
             os.close(work_fd)
         os.close(destination_parent_fd)
+
+
+def verify_s3_backup_bucket_protection(
+    bucket: str,
+    *,
+    minimum_retention_days: int = 30,
+    timeout_seconds: int = 30,
+) -> dict:
+    """Read-only preflight for S3 versioning and default COMPLIANCE object retention."""
+    if (
+        not isinstance(bucket, str)
+        or not bucket
+        or "/" in bucket
+        or ":" in bucket
+        or bucket.startswith(".")
+        or bucket.endswith(".")
+        or ".." in bucket
+    ):
+        raise ValueError("A valid S3 bucket name is required")
+    if minimum_retention_days < 1:
+        raise ValueError("minimum_retention_days must be at least 1")
+    if timeout_seconds < 1 or timeout_seconds > 300:
+        raise ValueError("timeout_seconds must be between 1 and 300")
+
+    aws = shutil.which("aws")
+    if not aws:
+        raise RuntimeError("AWS CLI v2 is required for S3 backup protection checks")
+
+    try:
+        versioning_result = subprocess.run(
+            [aws, "s3api", "get-bucket-versioning", "--bucket", bucket],
+            check=True, capture_output=True, text=True, timeout=timeout_seconds,
+        )
+        lock_result = subprocess.run(
+            [aws, "s3api", "get-object-lock-configuration", "--bucket", bucket],
+            check=True, capture_output=True, text=True, timeout=timeout_seconds,
+        )
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError("Could not verify S3 backup bucket protection configuration") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("S3 backup bucket protection check timed out") from exc
+
+    try:
+        versioning = json.loads(versioning_result.stdout)
+        lock = json.loads(lock_result.stdout)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("S3 returned invalid bucket-protection metadata") from exc
+
+    if versioning.get("Status") != "Enabled":
+        raise RuntimeError("S3 backup bucket versioning is not enabled")
+
+    configuration = lock.get("ObjectLockConfiguration") or {}
+    if configuration.get("ObjectLockEnabled") != "Enabled":
+        raise RuntimeError("S3 Object Lock is not enabled for the backup bucket")
+    rule = configuration.get("Rule") or {}
+    retention = rule.get("DefaultRetention") or {}
+    mode = retention.get("Mode")
+    days = retention.get("Days")
+    years = retention.get("Years")
+    if mode != "COMPLIANCE":
+        raise RuntimeError("S3 default object retention must use COMPLIANCE mode")
+    if years is not None:
+        if not isinstance(years, int) or years < 1:
+            raise RuntimeError("S3 COMPLIANCE retention period is invalid")
+        effective_days = years * 365
+    elif isinstance(days, int) and days >= minimum_retention_days:
+        effective_days = days
+    else:
+        raise RuntimeError("S3 COMPLIANCE retention is shorter than the configured minimum")
+
+    return {
+        "bucket": bucket,
+        "versioning": "ENABLED",
+        "object_lock": "ENABLED",
+        "retention_mode": "COMPLIANCE",
+        "minimum_retention_days": minimum_retention_days,
+        "configured_retention_days": effective_days,
+        "status": "OFFSITE_BUCKET_PROTECTION_VERIFIED",
+    }
