@@ -14,6 +14,8 @@ class DatabaseIntegrityError(RuntimeError):
 def verify_database(database_path: str | Path) -> dict:
     """Run SQLite integrity and foreign-key checks without modifying the database."""
     path = Path(database_path)
+    if path.is_symlink():
+        raise ValueError("Database verification path must not be a symbolic link")
     if not path.is_file():
         raise FileNotFoundError(f"Database file does not exist: {path}")
     uri = path.resolve().as_uri() + "?mode=ro"
@@ -35,8 +37,14 @@ def verify_database(database_path: str | Path) -> dict:
 
 def backup_database(source_path: str | Path, destination_path: str | Path) -> dict:
     """Create a transactionally consistent SQLite backup and atomically publish it."""
-    source = Path(source_path).resolve()
-    destination = Path(destination_path).resolve()
+    source_input = Path(source_path)
+    destination_input = Path(destination_path)
+    if source_input.is_symlink():
+        raise ValueError("Backup source must not be a symbolic link")
+    if destination_input.is_symlink():
+        raise ValueError("Backup destination must not be a symbolic link")
+    source = source_input.resolve()
+    destination = destination_input.parent.resolve() / destination_input.name
     if source == destination:
         raise ValueError("Backup destination must differ from the source database")
     if not source.is_file():
@@ -87,8 +95,14 @@ def backup_database_encrypted(
     if not gpg:
         raise RuntimeError("GPG is required for encrypted backups but was not found")
 
-    source = Path(source_path).resolve()
-    destination = Path(destination_path).resolve()
+    source_input = Path(source_path)
+    destination_input = Path(destination_path)
+    if source_input.is_symlink():
+        raise ValueError("Backup source must not be a symbolic link")
+    if destination_input.is_symlink():
+        raise ValueError("Backup destination must not be a symbolic link")
+    source = source_input.resolve()
+    destination = destination_input.parent.resolve() / destination_input.name
     if source == destination:
         raise ValueError("Backup destination must differ from the source database")
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -160,8 +174,14 @@ def restore_database_encrypted(
     gpg = shutil.which("gpg")
     if not gpg:
         raise RuntimeError("GPG is required for encrypted restores but was not found")
-    encrypted = Path(encrypted_path).resolve()
-    destination = Path(destination_path).resolve()
+    encrypted_input = Path(encrypted_path)
+    destination_input = Path(destination_path)
+    if encrypted_input.is_symlink():
+        raise ValueError("Encrypted backup source must not be a symbolic link")
+    if destination_input.is_symlink():
+        raise ValueError("Restore destination must not be a symbolic link")
+    encrypted = encrypted_input.resolve()
+    destination = destination_input.parent.resolve() / destination_input.name
     if not encrypted.is_file():
         raise FileNotFoundError(f"Encrypted backup does not exist: {encrypted}")
     if encrypted == destination:
