@@ -106,6 +106,58 @@ def _fake_homepage(official_website, page_url, purpose):
     }
 
 
+def test_cycle_reports_commercial_adapter_observations_without_qualification_effect(monkeypatch, tmp_path):
+    from bd_master.sources.commercial import CommercialObservation
+
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+
+    class ReportOnlyAdapter:
+        name = "acceptance-provider"
+
+        def __init__(self):
+            self.calls = []
+
+        def fetch_company_observations(self, company, pipeline):
+            self.calls.append((dict(company), pipeline))
+            return [CommercialObservation(
+                company_id=company["company_id"],
+                pipeline=pipeline,
+                dimension="liquidity_and_trading_activity",
+                value={"window_days": 30, "trade_count": 42},
+                source_name="Authorized research provider",
+                source_url="https://provider.example/report",
+                excerpt="A bounded report-only commercial activity observation.",
+                observed_at=datetime.now(timezone.utc),
+                source_group="provider.example",
+            )]
+
+    provider = ReportOnlyAdapter()
+    repo = FakeRepository()
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml",
+        pipeline=Pipeline.MARKET_MAKING_HFT.value,
+        commercial_adapters=(provider,),
+        max_research_companies=1,
+    )
+
+    assert len(provider.calls) == 1
+    assert provider.calls[0][0] == {
+        "company_id": "co-1",
+        "name": "Example Market Makers",
+        "website": "https://examplemarketmakers.com",
+    }
+    assert provider.calls[0][1] is Pipeline.MARKET_MAKING_HFT
+    assert result["commercial_research"]["status"] == "COMPLETED"
+    assert result["commercial_research"]["observation_count"] == 1
+    assert result["commercial_research"]["qualification_usable"] is False
+    assert result["commercial_research"]["persisted"] is False
+    assert result["commercial_research"]["qualification_effect"] == "NONE"
+    assert result["reviewed_qualification_results"] == []
+    assert result["safety"]["qualification_decisions_persisted"] is False
+
+
 def test_cycle_defaults_to_dry_run_and_does_not_persist(monkeypatch, tmp_path):
     monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
     monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
