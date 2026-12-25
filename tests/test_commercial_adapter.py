@@ -1,0 +1,101 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from bd_master.models import Pipeline
+from bd_master.sources.commercial import (
+    CommercialAdapterError,
+    CommercialObservation,
+    validate_company_observations,
+)
+
+
+def observation(**overrides):
+    values = {
+        "company_id": "company-1",
+        "pipeline": Pipeline.CRYPTO_PAYMENTS,
+        "dimension": "payment_activity",
+        "value": {"transfer_count": 12, "window_days": 30},
+        "source_name": "Public company report",
+        "source_url": "https://research.example/report",
+        "excerpt": "Exact source excerpt describing the reported activity.",
+        "observed_at": datetime(2026, 12, 25, tzinfo=timezone.utc),
+        "source_group": "research.example",
+    }
+    values.update(overrides)
+    return CommercialObservation(**values)
+
+
+def test_commercial_observation_is_explicitly_non_qualifying():
+    item = observation()
+    record = item.to_record()
+
+    assert record["record_type"] == "COMMERCIAL_RESEARCH_OBSERVATION"
+    assert record["qualification_usable"] is False
+    assert record["qualification_effect"] == "NONE"
+    assert record["attribution_status"] == "UNVERIFIED"
+
+
+@pytest.mark.parametrize("url", [
+    "http://research.example/report",
+    "https://user:pass@research.example/report",
+    "https://research.example:8443/report",
+    "https://",
+])
+def test_commercial_observation_rejects_unsafe_source_urls(url):
+    with pytest.raises(CommercialAdapterError):
+        observation(source_url=url)
+
+
+def test_commercial_observation_requires_timezone_aware_timestamp():
+    with pytest.raises(CommercialAdapterError, match="timezone-aware"):
+        observation(observed_at=datetime(2026, 12, 25))
+
+
+def test_commercial_observation_rejects_attempt_to_enable_qualification():
+    with pytest.raises(CommercialAdapterError, match="never be qualification-usable"):
+        observation(qualification_usable=True)
+
+
+def test_commercial_observation_rejects_non_finite_payload_numbers():
+    with pytest.raises(CommercialAdapterError, match="finite"):
+        observation(value={"reported_ratio": float("nan")})
+
+
+def test_company_observation_validation_rejects_cross_company_and_pipeline_data():
+    with pytest.raises(CommercialAdapterError, match="different company"):
+        validate_company_observations(
+            [observation(company_id="other-company")],
+            company_id="company-1",
+            pipeline=Pipeline.CRYPTO_PAYMENTS,
+        )
+    with pytest.raises(CommercialAdapterError, match="different pipeline"):
+        validate_company_observations(
+            [observation(pipeline=Pipeline.MARKET_MAKING_HFT)],
+            company_id="company-1",
+            pipeline=Pipeline.CRYPTO_PAYMENTS,
+        )
+
+
+def test_company_observation_validation_rejects_duplicate_dimension_source():
+    item = observation()
+    with pytest.raises(CommercialAdapterError, match="duplicate"):
+        validate_company_observations(
+            [item, item],
+            company_id="company-1",
+            pipeline=Pipeline.CRYPTO_PAYMENTS,
+        )
+
+
+def test_company_observation_validation_accepts_empty_result_and_valid_records():
+    item = observation()
+    assert validate_company_observations(
+        [item],
+        company_id="company-1",
+        pipeline=Pipeline.CRYPTO_PAYMENTS,
+    ) == [item]
+    assert validate_company_observations(
+        [],
+        company_id="company-1",
+        pipeline=Pipeline.CRYPTO_PAYMENTS,
+    ) == []
