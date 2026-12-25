@@ -244,7 +244,7 @@ def download_verified_backup_from_s3(
             or expected_size < 1
             or remote.get("ServerSideEncryption") not in {"AES256", "aws:kms"}
         ):
-            raise RuntimeError("Remote object is missing valid backup digest, size, or encryption metadata")
+            raise RuntimeError("Remote object is missing a valid version ID, backup digest, size, or encryption metadata")
         retain_until = _verified_object_compliance_retention(remote, minimum_retention_days)
 
         with tempfile.TemporaryDirectory(
