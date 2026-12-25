@@ -262,3 +262,5 @@ tests, and real-prospect shadow validation remain outstanding.
 - S3 downloads now require a non-null VersionId from the verified HEAD response and use GetObject with that exact version ID; the returned version ID is checked again before publishing. This prevents a key overwrite between metadata inspection and download from silently switching the object being restored. Version-pinned download behavior is covered by tests.
 
 - S3 upload verification also now requires a non-null VersionId from HEAD and returns that exact object version in its result, so the operator can record the immutable version that passed integrity and retention checks. Unversioned/null-version objects fail closed.
+
+- Added a race regression test where the GET response reports a different VersionId than HEAD; the download must fail and leave no published destination file.
