@@ -471,6 +471,7 @@ def test_reviewed_qualification_dry_run_previews_without_persisting(monkeypatch,
             return 77
 
     repo = ReviewedRepository()
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     monkeypatch.setattr(
         orchestration,
         "build_reviewed_evidence_payload",
@@ -561,7 +562,8 @@ def test_reviewed_qualification_persists_only_reviewed_decisions_when_opted_in(m
     assert result["stages"]["qualification"] == "COMPLETED_REVIEWED_EVIDENCE_ONLY"
     assert result["stages"]["internal_submission"] == "DECISIONS_PERSISTED_FROM_REVIEWED_EVIDENCE"
     assert len(repo.saved_decisions) == 1
-    assert repo.saved_decisions[0][2] == "scheduled-qualification"
+    assert repo.saved_decisions[0][2] == "bd-master-automated-analyst"
+    assert repo.saved_decisions[0][1]["analyst_attribution"]["principal_type"] == "AUTOMATED_SERVICE"
     assert result["reviewed_qualification_results"][0]["decision_id"] == 88
 
 
@@ -801,6 +803,7 @@ def test_discovery_persistence_failure_isolated_between_pipelines(monkeypatch, t
 
 
 def test_real_sqlite_cycle_evaluates_pipelines_independently_and_fails_closed(monkeypatch, tmp_path):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     from bd_master.database.repository import SQLiteRepository
     from bd_master.models import Company, Evidence
 
@@ -854,6 +857,7 @@ def test_real_sqlite_cycle_evaluates_pipelines_independently_and_fails_closed(mo
 
 
 def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypatch, tmp_path):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     from datetime import datetime, timezone
     from bd_master.database.repository import SQLiteRepository
     from bd_master.models import Company, Evidence
@@ -931,6 +935,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
     }
     assert all(item["status"] == "QUALIFIED_HIGH" for item in decisions.values())
     assert all(item["submission_eligible"] is True for item in decisions.values())
+    assert all(item["analyst_attribution"]["principal"] == "bd-master-automated-analyst" for item in decisions.values())
     assert all(item["missing_hard_checks"] == [] for item in decisions.values())
     assert all(len(item["fresh_metric_names"]) == 3 for item in decisions.values())
     submissions = repo.list_submissions()
