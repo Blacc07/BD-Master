@@ -303,3 +303,24 @@ def test_audit_event_history_is_immutable(tmp_path):
             connection.execute("DELETE FROM audit_events WHERE event_id=1")
 
     assert len(repo.list_audit_events("company-1")) == 1
+
+
+
+def test_repository_rejects_unsigned_or_forged_automated_decision(tmp_path):
+    import pytest
+
+    repo = SQLiteRepository(tmp_path / "unsigned-decision.sqlite3")
+    company = Company("Unsigned Example", "https://unsigned.example")
+    repo.save_company(company, actor="test")
+    decision = {
+        "pipeline": "crypto_payments",
+        "status": "EXCLUDE",
+        "submission_eligible": False,
+        "opportunity_score": 0.0,
+        "evidence_confidence": 0.0,
+        "evaluated_at": "2026-12-25T10:00:00+00:00",
+        "reasons": ["No verified evidence"],
+    }
+
+    with pytest.raises(ValueError, match="authenticated automated analyst"):
+        repo.save_automated_decision(company.company_id, decision, actor="automation")
