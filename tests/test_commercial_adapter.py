@@ -237,6 +237,11 @@ def test_commercial_observation_rejects_oversized_provenance_excerpt():
         observation(excerpt="x" * 4097)
 
 
+def test_commercial_observation_rejects_oversized_source_url_before_parsing():
+    with pytest.raises(CommercialAdapterError, match="source_url exceeds the provenance text limit"):
+        observation(source_url="https://research.example/" + "x" * 5000)
+
+
 
 def test_commercial_observation_rejects_oversized_scalar_before_serialization():
     with pytest.raises(CommercialAdapterError, match="string exceeds"):
