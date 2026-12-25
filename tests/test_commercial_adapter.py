@@ -197,6 +197,19 @@ def test_commercial_observation_rejects_non_json_or_non_finite_payloads(payload)
         observation(value=payload)
 
 
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"access_token": "secret-token-value"},
+        {"nested": {"api-key": "secret-key-value"}},
+        {"description": "Provider returned Bearer abcdefghijklmnop"},
+    ],
+)
+def test_commercial_observation_rejects_credentials_in_structured_payload(payload):
+    with pytest.raises(CommercialAdapterError, match="credential"):
+        observation(value=payload)
+
+
 
 def test_commercial_observation_rejects_oversized_payload():
     with pytest.raises(CommercialAdapterError, match="64 KiB"):
