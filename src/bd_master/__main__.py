@@ -1100,6 +1100,7 @@ def build_parser() -> argparse.ArgumentParser:
     db_download.add_argument("--source", required=True, help="Exact s3://bucket/key source")
     db_download.add_argument("--destination", required=True, help="Local .gpg destination")
     db_download.add_argument("--overwrite", action="store_true", help="Explicitly replace an existing local file")
+    db_download.add_argument("--minimum-retention-days", type=int, default=30)
 
     db_protection = subparsers.add_parser(
         "db-backup-protection-check",
@@ -1234,6 +1235,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "db-backup-download":
         result = download_verified_backup_from_s3(
             args.source, args.destination, overwrite=args.overwrite,
+            minimum_retention_days=args.minimum_retention_days,
         )
         print(json.dumps(result, indent=2))
     elif args.command == "db-backup-upload":
