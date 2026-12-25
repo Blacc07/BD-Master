@@ -15,6 +15,9 @@ from bd_master.qualification.automated_analyst import (
     ANALYST_PRINCIPAL, sign_automated_decision, verify_automated_decision_signature,
 )
 from bd_master.qualification.opportunities import build_business_opportunities
+from bd_master.qualification.service_matching import (
+    load_service_catalogue, match_services_to_qualified_decision,
+)
 from bd_master.qualification.first_party_verification import SOURCE_RELIABILITY
 from bd_master.qualification.rules import qualify
 from bd_master.scoring.score import score_opportunity
@@ -1341,6 +1344,9 @@ class SQLiteRepository:
             item = dict(row)
             item["decision"] = json.loads(item.pop("decision_json"))
             item["business_opportunities"] = build_business_opportunities(item["decision"])
+            item["service_recommendations"] = match_services_to_qualified_decision(
+                item["decision"], load_service_catalogue(),
+            )
             item["contacts"] = self.list_contacts(item["company_id"])
             item["decision_maker_count"] = len(item["contacts"])
             result.append(item)
