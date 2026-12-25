@@ -209,3 +209,5 @@ Security regressions cover provider data minimization, immutable adapter inputs,
 Provider exception messages are treated as untrusted input. The dispatcher redacts the message for every exception raised by an adapter, including one raised using the public `CommercialAdapterError` class; only dispatcher-generated validation failures may include their fixed contract reason. This prevents a provider from bypassing log redaction by choosing a particular exception type.
 
 Adapter labels are constrained to short alphanumeric identifiers with only `_`, `-`, and `.` separators. Free-form labels are rejected before any provider call so configuration text cannot be used as a secondary secret-disclosure channel in reports.
+
+The validated adapter label is snapshotted before any provider call and reused in every report record. The dispatcher does not re-read a mutable adapter `name` property after validation. A regression exercises a changing property and confirms the safe validated label is the only value reported.
