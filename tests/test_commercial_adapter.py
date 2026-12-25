@@ -92,7 +92,10 @@ def test_company_observation_validation_rejects_cross_company_and_pipeline_data(
         )
     with pytest.raises(CommercialAdapterError, match="different pipeline"):
         validate_company_observations(
-            [observation(pipeline=Pipeline.MARKET_MAKING_HFT)],
+            [observation(
+                pipeline=Pipeline.MARKET_MAKING_HFT,
+                dimension="liquidity_and_trading_activity",
+            )],
             company_id="company-1",
             pipeline=Pipeline.CRYPTO_PAYMENTS,
         )
