@@ -1349,7 +1349,8 @@ class SQLiteRepository:
                 activity_groups = independent_groups["verified_company_trading_activity"]
                 if (not account_groups or not activity_groups
                         or not account_groups.isdisjoint(activity_groups)):
-                    opportunity.status = DecisionStatus.REVIEW_REQUIRED
+                    if opportunity.status != DecisionStatus.REJECTED:
+                        opportunity.status = DecisionStatus.REVIEW_REQUIRED
                     opportunity.reasons.append(
                         "HFT qualification requires separately reviewed, fresh external evidence "
                         "for exchange-account control and company trading activity from distinct publishers"
