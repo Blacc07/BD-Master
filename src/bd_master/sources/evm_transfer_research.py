@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.error
 from datetime import datetime, timezone
 from typing import Any, Callable
@@ -46,18 +47,26 @@ def _default_transport(url: str, *, payload: dict[str, Any], timeout: float, max
         headers={"Content-Type": "application/json", "User-Agent": "BD-Master/0.1 (+read-only research)"},
         method="POST",
     )
-    try:
-        with build_opener(_SameHostHTTPSRedirectHandler()).open(request, timeout=timeout) as response:
-            content_type = response.headers.get_content_type()
-            if content_type not in {"application/json", "application/json-rpc"}:
-                raise ChainResearchUnavailable(
-                    f"RPC returned unsupported content type: {content_type}"
-                )
-            raw = response.read(max_bytes + 1)
-    except ChainResearchUnavailable:
-        raise
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise ChainResearchUnavailable(f"RPC request failed: {exc}") from exc
+    retryable_http_statuses = {408, 425, 429, 500, 502, 503, 504}
+    for attempt in range(3):
+        try:
+            with build_opener(_SameHostHTTPSRedirectHandler()).open(request, timeout=timeout) as response:
+                content_type = response.headers.get_content_type()
+                if content_type not in {"application/json", "application/json-rpc"}:
+                    raise ChainResearchUnavailable(
+                        f"RPC returned unsupported content type: {content_type}"
+                    )
+                raw = response.read(max_bytes + 1)
+            break
+        except ChainResearchUnavailable:
+            raise
+        except urllib.error.HTTPError as exc:
+            if exc.code not in retryable_http_statuses or attempt == 2:
+                raise ChainResearchUnavailable(f"RPC request failed: HTTP {exc.code}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if attempt == 2:
+                raise ChainResearchUnavailable(f"RPC request failed: {exc}") from exc
+        time.sleep(min(0.5 * (2 ** attempt), 5.0))
     if len(raw) > max_bytes:
         raise ChainResearchUnavailable("RPC response exceeded the configured size limit")
     try:
