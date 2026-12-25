@@ -75,7 +75,8 @@ def test_portfolio_report_covers_both_pipelines_by_default(tmp_path):
 
 
 
-def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(tmp_path):
+def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(tmp_path, monkeypatch):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     repo = SQLiteRepository(tmp_path / "portfolio-submission.sqlite3")
     company = Company("Qualified Evidence Ltd", "https://ready.example")
     repo.save_company(company, actor="reviewer")
@@ -107,9 +108,9 @@ def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(
     payload = build_reviewed_evidence_payload(
         repo, company.company_id, "market_making_hft", metrics,
     )
-    decision = evaluate_candidate(payload).to_dict()
+    decision = sign_automated_decision(evaluate_candidate(payload).to_dict())
     assert decision["submission_eligible"] is True
-    repo.save_automated_decision(company.company_id, decision, actor="test")
+    repo.save_automated_decision(company.company_id, decision, actor=ANALYST_PRINCIPAL)
 
     report = portfolio_readiness(repo, "market_making_hft")
     row = report["company_pipeline_rows"][0]
