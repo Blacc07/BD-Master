@@ -1007,6 +1007,7 @@ def test_s3_backup_retention_policy_cannot_be_lowered_below_30_days(tmp_path):
 
 
 def test_offsite_upload_refuses_unprotected_bucket_before_transfer(tmp_path, monkeypatch):
+    import json
     import subprocess
     from bd_master.database.offsite import upload_encrypted_backup_to_s3
 
