@@ -161,3 +161,10 @@ This remains mocked S3 verification. Actual bucket versioning/Object Lock, workl
 Current PR #56 head `484be2fdc9da4413a517075159566a90ee9ec92a` passed push run #1828 (**696 tests**) and PR run #1829 (**700 tests**), both with GPG AES-256 state-encryption round-trip. Upload now requires and reports a non-null VersionId; download pins retrieval to the exact HEAD-verified VersionId and verifies the GET response before publication.
 
 Operational Gate 3 remains open: mocked AWS tests do not prove a real protected bucket, credentials, object retention, off-host restore or application reconciliation. The production reviewer service (issue #58), real-prospect shadow trials, broader negative/stale/conflicting end-to-end acceptance, monitoring and protected production-state configuration remain blockers. PR #56 remains draft and unmerged; no production activation or schedule was enabled.
+
+
+## S3 version-race and manual workflow safeguards — 2026-12-25
+
+The S3 downloader now has a regression test proving that a changed VersionId between HEAD and GET is rejected without publishing a file. Live-smoke and feed-health workflow-security tests ensure both remain manual-only; live-smoke remains dry-run and uses a runner-temporary database. Exact head `be8daef65f06f5bc786ac186a1db91091ba941a6` passed push run #1836 (**699 tests**) and PR run #1837 (**703 tests**), both with GPG AES-256 state-encryption round-trip.
+
+These safeguards do not close operational Gate 3: no live smoke workflow was dispatched, no S3 bucket was configured or used, and no real recovery drill or reviewer authorization service was performed.
