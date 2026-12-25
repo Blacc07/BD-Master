@@ -119,6 +119,8 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
     }
     for claim, url in evidence_urls.items():
         add_evidence(repo, company.company_id, claim, url)
+    add_evidence(repo, company.company_id, "company_exchange_account_control", "https://exchange-registry.example/account")
+    add_evidence(repo, company.company_id, "verified_company_trading_activity", "https://regulator.example/trading")
 
     metric_sources = {
         "liquidity_and_trading_activity": evidence_urls["market_making_or_hft_activity"],
