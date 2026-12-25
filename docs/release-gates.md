@@ -340,3 +340,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - The dispatcher now separates provider invocation from internal observation validation. Every exception raised by the provider is redacted to its type with details withheld, regardless of exception class; only fixed dispatcher-generated validation errors may include their contract reason.
 - Added a regression in which a provider raises `CommercialAdapterError` containing a bearer-token-like secret and authorization label; neither appears in the returned report.
 - This closes a provider-controlled error-message disclosure path in the report-only adapter. Latest CI remains blocked by runner allocation; no pass is claimed for these new commits.
+
+- Adapter labels are now constrained to short safe identifiers; free-form labels containing spaces, authorization text, or token-like values are rejected before provider execution. A regression verifies the provider is not called for an unsafe label.
