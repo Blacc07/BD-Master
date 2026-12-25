@@ -99,7 +99,13 @@ def collect_commercial_research(
                 if not isinstance(value, str) or not value.strip() or len(value) > 4096:
                     raise ValueError(f"company {field} must be a non-empty string of at most 4096 characters")
                 if field == "website":
-                    if _COMPANY_WEBSITE_SECRET_PATTERN.search(unquote_plus(value)):
+                    decoded_website = unquote_plus(value)
+                    if any(
+                        ord(character) < 32 or ord(character) == 127 or character == "\\\\"
+                        for character in decoded_website
+                    ):
+                        raise ValueError("company website must not contain encoded controls or backslashes")
+                    if _COMPANY_WEBSITE_SECRET_PATTERN.search(decoded_website):
                         raise ValueError("company website appears to contain credential material")
                     if any(character.isspace() or ord(character) <= 32 or ord(character) == 127 or character == "\\" for character in value):
                         raise ValueError("company website must not contain whitespace or backslashes")
