@@ -399,3 +399,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Added tests for exact-version HEAD pinning, a mismatched HEAD VersionId, missing upload VersionId, and the 5 GB limit. CI has not yet executed these changes because GitHub-hosted runner allocation remains unavailable.
 
 - Expanded the orchestration integration fixture to include multiple registered companies while setting `max_research_companies=1`; it asserts only the bounded company is sent to the commercial provider.
+
+- The provider-outage orchestration test now also asserts that first-party research continues after the commercial provider fails, not merely that RSS discovery remains in the report.
