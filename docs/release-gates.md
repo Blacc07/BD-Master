@@ -373,3 +373,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Added an orchestration failure-isolation regression: a provider outage is reported as `UNAVAILABLE` with exception details redacted, while RSS discovery and the remainder of the dry-run cycle continue.
 
 - Source URL length is now bounded before parsing and query/fragment scanning, closing a provider-controlled oversized-URL parser-work path; added a regression for over-limit URLs.
+
+- The default orchestration regression now explicitly asserts commercial adapters remain `NOT_CONFIGURED`, make zero provider calls, and have no qualification effect unless an adapter is explicitly supplied.
