@@ -369,3 +369,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 
 - Added a full dry-run orchestration regression with a stub commercial provider. It verifies the adapter receives the exact selected pipeline and minimal company identity, the observation appears in the cycle report, and the cycle produces no qualification decision, persistence, or submission effect from that observation.
 - This proves the provider-neutral adapter hook is wired into the cycle under its report-only boundary. It does not prove any live provider is configured or company-specific claims are independently verified.
+
+- Added an orchestration failure-isolation regression: a provider outage is reported as `UNAVAILABLE` with exception details redacted, while RSS discovery and the remainder of the dry-run cycle continue.
