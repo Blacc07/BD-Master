@@ -834,6 +834,7 @@ def test_s3_bucket_protection_requires_versioning_and_compliance_retention(monke
         ({"Status": "Enabled"}, {"ObjectLockConfiguration": {"ObjectLockEnabled": "Enabled", "Rule": {"DefaultRetention": {"Mode": "GOVERNANCE", "Days": 45}}}}, "COMPLIANCE"),
         ({"Status": "Enabled"}, {"ObjectLockConfiguration": {"ObjectLockEnabled": "Enabled", "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 7}}}}, "shorter"),
         (["Enabled"], {}, "invalid bucket-versioning"),
+        ({"Status": "Enabled"}, {"ObjectLockConfiguration": {"ObjectLockEnabled": "Enabled", "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Years": True}}}}, "retention period is invalid"),
     ],
 )
 def test_s3_bucket_protection_fails_closed_on_weak_configuration(
