@@ -116,9 +116,10 @@ class CommercialObservation:
             raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
         if any(
             key.lower() in _SECRET_QUERY_KEYS
-            for key, _ in parse_qsl(parsed.query, keep_blank_values=True)
+            for component in (parsed.query, parsed.fragment)
+            for key, _ in parse_qsl(component, keep_blank_values=True)
         ):
-            raise CommercialAdapterError("source_url must not contain credential query parameters")
+            raise CommercialAdapterError("source_url must not contain credential query parameters or fragments")
         if any(
             _SECRET_TEXT_PATTERN.search(text)
             for text in (self.source_name, self.source_group, self.excerpt)
