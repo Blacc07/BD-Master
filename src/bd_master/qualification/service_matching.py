@@ -49,7 +49,18 @@ def load_service_catalogue(path: str | Path = DEFAULT_CATALOGUE_PATH) -> list[di
         supporting = item.get("supporting_claims", [])
         minimums = item.get("minimum_metrics", {})
         allowed_claims = set().union(*METRIC_EVIDENCE_CLAIMS[pipeline].values())
-        allowed_claims.add("company_identity_and_first_party_presence")
+        allowed_claims.update({"buying_signals", "commercial_capacity",
+                               "company_identity_and_first_party_presence"})
+        if pipeline == "market_making_hft":
+            allowed_claims.update({
+                "market_making_or_hft_activity",
+                "institutional_or_professional_presence", "market_quality_need",
+            })
+        else:
+            allowed_claims.update({
+                "operational_business", "crypto_payment_product_or_infrastructure",
+                "business_customer_or_merchant_focus",
+            })
         if (not isinstance(required, list) or not required
                 or any(not isinstance(claim, str) or claim not in allowed_claims for claim in required)):
             raise ServiceCatalogueError(f"Service {service_id} has invalid required_claims")
