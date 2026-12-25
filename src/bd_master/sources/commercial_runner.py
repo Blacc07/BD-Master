@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from types import MappingProxyType
 from typing import Mapping, Sequence
+from urllib.parse import parse_qsl, urlsplit
 
 from bd_master.models import Pipeline
 from bd_master.sources.commercial import (
@@ -23,6 +24,7 @@ MAX_COMMERCIAL_COMPANIES = 50
 MAX_COMMERCIAL_PROVIDER_CALLS = 1000
 MAX_COMMERCIAL_OBSERVATIONS_PER_CALL = 100
 MAX_COMMERCIAL_OBSERVATIONS = 1000
+_COMPANY_WEBSITE_SECRET_KEYS = {"api_key", "apikey", "access_token", "refresh_token", "client_secret", "secret", "password", "authorization"}
 
 
 def collect_commercial_research(
@@ -86,8 +88,28 @@ def collect_commercial_research(
         for field in ("name", "website"):
             value = company.get(field)
             if value is not None:
-                if not isinstance(value, str) or len(value) > 4096:
-                    raise ValueError(f"company {field} must be a string of at most 4096 characters")
+                if not isinstance(value, str) or not value.strip() or len(value) > 4096:
+                    raise ValueError(f"company {field} must be a non-empty string of at most 4096 characters")
+                if field == "website":
+                    try:
+                        parsed_website = urlsplit(value)
+                        website_port = parsed_website.port
+                    except ValueError as exc:
+                        raise ValueError("company website must be a credential-free standard-port HTTPS URL") from exc
+                    if (
+                        parsed_website.scheme != "https"
+                        or not parsed_website.hostname
+                        or parsed_website.username is not None
+                        or parsed_website.password is not None
+                        or website_port not in (None, 443)
+                    ):
+                        raise ValueError("company website must be a credential-free standard-port HTTPS URL")
+                    if any(
+                        key.lower() in _COMPANY_WEBSITE_SECRET_KEYS
+                        for component in (parsed_website.query, parsed_website.fragment)
+                        for key, _ in parse_qsl(component, keep_blank_values=True)
+                    ):
+                        raise ValueError("company website must not contain credential parameters")
                 safe_company[field] = value
         # Do not pass repository records, credentials, or arbitrary metadata to
         # third-party adapters. Expose only the minimal company identity surface.
