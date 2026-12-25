@@ -32,8 +32,10 @@ _SECRET_TEXT_PATTERN = re.compile(
     r"\s*[:=]\s*['\"]?[^,\s'\";]{6,}"
 )
 _SECRET_QUERY_KEYS = {
-    "api_key", "apikey", "access_token", "refresh_token",
-    "client_secret", "secret", "password", "authorization",
+    "api_key", "apikey", "api_token", "auth_token", "bearer_token",
+    "access_token", "refresh_token", "client_secret", "private_key",
+    "secret_key", "signing_key", "credential", "credentials",
+    "secret", "password", "authorization",
 }
 
 COMMERCIAL_DIMENSIONS = {
