@@ -729,3 +729,60 @@ def test_offsite_upload_rejects_symlinked_parent_directory(tmp_path):
         upload_encrypted_backup_to_s3(
             linked_parent / "backup.gpg", "s3://private-bucket/backups/backup.gpg",
         )
+
+
+def test_s3_bucket_protection_requires_versioning_and_compliance_retention(monkeypatch):
+    import json
+    import subprocess
+    from bd_master.database.offsite import verify_s3_backup_bucket_protection
+
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[2] == "get-bucket-versioning":
+            payload = {"Status": "Enabled"}
+        else:
+            payload = {
+                "ObjectLockConfiguration": {
+                    "ObjectLockEnabled": "Enabled",
+                    "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
+                }
+            }
+        return subprocess.CompletedProcess(args, 0, json.dumps(payload), "")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    result = verify_s3_backup_bucket_protection("private-backups")
+    assert result["status"] == "OFFSITE_BUCKET_PROTECTION_VERIFIED"
+    assert result["configured_retention_days"] == 45
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize(
+    "versioning,lock,error",
+    [
+        ({"Status": "Suspended"}, {"ObjectLockConfiguration": {"ObjectLockEnabled": "Enabled", "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}}}}, "versioning"),
+        ({"Status": "Enabled"}, {"ObjectLockConfiguration": {"ObjectLockEnabled": "Disabled"}}, "Object Lock"),
+        ({"Status": "Enabled"}, {"ObjectLockConfiguration": {"ObjectLockEnabled": "Enabled", "Rule": {"DefaultRetention": {"Mode": "GOVERNANCE", "Days": 45}}}}, "COMPLIANCE"),
+        ({"Status": "Enabled"}, {"ObjectLockConfiguration": {"ObjectLockEnabled": "Enabled", "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 7}}}}, "shorter"),
+    ],
+)
+def test_s3_bucket_protection_fails_closed_on_weak_configuration(
+    monkeypatch, versioning, lock, error,
+):
+    import json
+    import subprocess
+    from bd_master.database.offsite import verify_s3_backup_bucket_protection
+
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        payload = versioning if args[2] == "get-bucket-versioning" else lock
+        return subprocess.CompletedProcess(args, 0, json.dumps(payload), "")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match=error):
+        verify_s3_backup_bucket_protection("private-backups")
