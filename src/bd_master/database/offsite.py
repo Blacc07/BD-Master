@@ -231,8 +231,12 @@ def download_verified_backup_from_s3(
             raise RuntimeError("Object storage returned invalid backup metadata")
         expected_digest = metadata.get("sha256")
         expected_size = remote.get("ContentLength")
+        version_id = remote.get("VersionId")
         if (
-            not isinstance(expected_digest, str)
+            not isinstance(version_id, str)
+            or not version_id
+            or version_id == "null"
+            or not isinstance(expected_digest, str)
             or len(expected_digest) != 64
             or any(char not in "0123456789abcdef" for char in expected_digest.lower())
             or not isinstance(expected_size, int)
@@ -255,12 +259,23 @@ def download_verified_backup_from_s3(
             os.close(temporary_fd)
             temporary_path = f"/proc/self/fd/{work_fd}/{temporary_name}"
             try:
-                subprocess.run(
-                    [aws, "s3", "cp", source_uri, temporary_path,
-                     "--only-show-errors", "--no-progress"],
+                downloaded = subprocess.run(
+                    [
+                        aws, "s3api", "get-object",
+                        "--bucket", parsed.netloc,
+                        "--key", parsed.path.lstrip("/"),
+                        "--version-id", version_id,
+                        temporary_path,
+                    ],
                     check=True, capture_output=True, text=True,
                     timeout=timeout_seconds, pass_fds=(work_fd,),
                 )
+                try:
+                    download_metadata = json.loads(downloaded.stdout)
+                except (TypeError, json.JSONDecodeError) as exc:
+                    raise RuntimeError("S3 returned invalid versioned-download metadata") from exc
+                if not isinstance(download_metadata, dict) or download_metadata.get("VersionId") != version_id:
+                    raise RuntimeError("S3 downloaded a different object version than the verified version")
             except subprocess.CalledProcessError as exc:
                 raise RuntimeError("Off-site backup download failed") from exc
             except subprocess.TimeoutExpired as exc:
@@ -301,6 +316,7 @@ def download_verified_backup_from_s3(
 
         return {
             "remote_uri": source_uri,
+            "version_id": version_id,
             "local_backup": str(destination),
             "size_bytes": actual_size,
             "sha256": actual_digest,
