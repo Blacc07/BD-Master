@@ -440,3 +440,43 @@ def test_unknown_publisher_remains_quarantined_without_registry_match():
     )
     assert triage["decision"] == "QUARANTINE"
     assert triage["publisher_registry_status"] == "UNKNOWN"
+
+
+
+def test_triage_surfaces_shared_publisher_relationship_without_approval():
+    from bd_master.research.hft_external_corroboration import classify_external_corroboration_candidate
+
+    registry = {
+        "version": 1,
+        "publishers": {
+            "industry.example.net": {
+                "domain": "industry.example.net", "status": "VERIFIED",
+                "publisher_group_id": "group-shared", "legal_owner_id": "owner-a",
+                "editorial_control_id": "control-a",
+                "evidence_urls": ["https://industry.example.net/about"],
+                "verified_at": "2026-12-20T12:00:00Z",
+            },
+            "wire.example.org": {
+                "domain": "wire.example.org", "status": "VERIFIED",
+                "publisher_group_id": "group-shared", "legal_owner_id": "owner-b",
+                "editorial_control_id": "control-b",
+                "evidence_urls": ["https://wire.example.org/about"],
+                "verified_at": "2026-12-21T12:00:00Z",
+            },
+        },
+    }
+    candidate = assess()
+    candidate["related_publisher_domains"] = ["wire.example.org"]
+    triage = classify_external_corroboration_candidate(
+        candidate, publisher_registry=registry,
+    )
+    relation = triage["publisher_relationships"][0]
+    assert relation["relationship_status"] == "SHARED_PUBLISHER_RELATIONSHIP"
+    assert relation["shared_relationships"] == [{
+        "type": "SAME_PUBLISHER_GROUP", "identifier": "group-shared",
+    }]
+    assert relation["independence_verified"] is False
+    assert relation["may_approve_corroboration"] is False
+    assert triage["decision"] == "QUARANTINE"
+    assert triage["qualification_usable"] is False
+    assert triage["publisher_relationships_are_non_qualifying"] is True
