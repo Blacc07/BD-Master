@@ -51,15 +51,21 @@ The command returns a structured JSON report with per-pipeline discovery counts,
 11. Optionally evaluates companies using only pipeline-scoped reviewed evidence and reviewed commercial metrics already stored in the database. `--evaluate-reviewed` previews decisions without writing them; `--persist --evaluate-reviewed` stores immutable decisions and exposes eligible leads as internal submissions.
 12. Reports the latest internally qualified submissions.
 
+## Automated analyst evidence promotion
+
+When a recorded company's official HTTPS page passes the deterministic first-party identity and claim checks, a persisted cycle can now promote those exact claims into pipeline-scoped evidence automatically. The promotion is attributed to the authenticated `bd-master-automated-analyst` service principal, and its HMAC-signed decision, evidence IDs, and audit event are stored together. The service credential is required; without it, promotion fails closed.
+
+This stage verifies source attribution and explicit wording. It does not establish the truth of a company's marketing claims, invent commercial metrics, or qualify the company by itself. The qualification engine still applies freshness, source-independence, hard-gate, confidence, and opportunity-score requirements.
+
 ## Deliberate stopping points
 
 This is an integration milestone, not yet full autonomous prospect qualification.
 
-- It does not automatically create or approve company records from article links. New-domain mentions and JSON-LD identity are candidates only; company creation requires an explicit analyst approval.
+- It does not yet automatically register new companies from article links. New-domain mentions and JSON-LD identity are candidates only; company creation still requires the legacy explicit identity-approval path. Removing that remaining human gate is a next-stage task.
 - It does not recursively crawl arbitrary websites. For registered companies, it fetches the recorded official homepage after an unambiguous match. For new-domain candidates, it fetches only the candidate homepage under the same HTTPS, public-IP, same-site redirect, 1 MB and 12-second safeguards. Per-cycle caps apply (10 companies by default, configurable from 1 to 50).
-- Identity matches and first-party activity assessments remain candidate-only and cannot satisfy qualification gates. Research assessments are stored only when `--persist` is supplied.
+- Identity matches and raw activity assessments remain candidate-only. A separate verified first-party assessment can now be automatically promoted into evidence by the signed service analyst when `--persist` is supplied; raw observations themselves never satisfy qualification gates.
 - It does not construct decision JSON from raw market/payment data. The qualification engine still requires complete, provenance-checked inputs from trusted adapters.
-- It never promotes discovery signals, identity matches, first-party activity assessments, or other unreviewed candidates into qualification evidence. The optional qualification stage reads only the reviewed evidence and reviewed metric tables. It can persist decisions only when both `--persist` and `--evaluate-reviewed` are explicitly supplied.
+- It never promotes discovery signals, identity matches, or unreviewed raw candidates into qualification evidence. The optional qualification stage reads only approved evidence records (including signed automated first-party promotions) and the commercial-metric records currently accepted by the scoring adapter. It can persist decisions only when both `--persist` and `--evaluate-reviewed` are explicitly supplied.
 - It never sends outreach, trades, or moves funds.
 
 The JSON report makes skipped qualification explicit and records whether qualification used reviewed inputs only, whether decisions were persisted, and any per-company evaluation errors.
