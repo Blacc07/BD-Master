@@ -595,3 +595,26 @@ def test_encrypted_restore_does_not_overwrite_destination_created_during_decrypt
         restore_database_encrypted(encrypted, destination, "restore-race-secret")
 
     assert destination.read_bytes() == b"created concurrently; preserve me"
+
+
+def test_backup_restore_reject_parent_symlink_and_dotdot_paths(tmp_path):
+    from bd_master.database.backup import backup_database, verify_database
+
+    real_dir = tmp_path / "real"
+    real_dir.mkdir()
+    source = real_dir / "source.sqlite3"
+    SQLiteRepository(source)
+
+    linked_parent = tmp_path / "linked"
+    try:
+        linked_parent.symlink_to(real_dir, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable on this platform")
+
+    with pytest.raises(OSError):
+        verify_database(linked_parent / "source.sqlite3")
+    with pytest.raises(OSError):
+        backup_database(source, linked_parent / "backup.sqlite3")
+    with pytest.raises(ValueError, match="parent-directory traversal"):
+        verify_database(tmp_path / ".." / "outside.sqlite3")
+    assert not (real_dir / "backup.sqlite3").exists()
