@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.research.source_independence import assess_source_independence
+from bd_master.research.article_similarity import content_shingles, compare_article_text
 
 
 def _host(url: str) -> str:
@@ -180,6 +181,9 @@ def assess_external_payment_claims(
         ),
         "retrieved_at": retrieved.isoformat(),
         "content_fingerprint": content_fingerprint,
+        "content_shingles": content_shingles(text),
+        "article_similarity": similarity,
+        "article_similarity_is_non_qualifying": True,
         "content_duplicate_status": (
             "EXACT_CROSS_PUBLISHER_DUPLICATE"
             if cross_publisher_duplicates else
@@ -198,6 +202,7 @@ def assess_external_payment_claims(
             "A different publisher domain does not prove editorial independence or absence of corporate affiliation.",
             "Exact normalized article-body matches across publishers are treated as duplicate/syndicated content, not independent corroboration.",
             "No exact duplicate found does not establish independence; paraphrased syndication and shared ownership remain possible.",
+            "Near-duplicate text similarity is a reuse signal only and cannot establish syndication, ownership, or editorial independence.",
             "Exact company-name/domain mention is candidate identity attribution, not proof the article's claims are accurate.",
             "An exact amount/unit match is not a period match unless both sources explicitly state the same reporting period; unstated periods remain unresolved.",
             "Even an exact amount/unit/period match is a candidate only; scope, currency, methodology and source accuracy still require review.",
