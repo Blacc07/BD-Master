@@ -125,6 +125,8 @@ def test_commercial_observation_rejects_credential_query_parameters():
         observation(source_url="https://research.example/report?private-key=secret-value")
     with pytest.raises(CommercialAdapterError, match="credential query parameters"):
         observation(source_url="https://research.example/report?token=secret-value")
+    with pytest.raises(CommercialAdapterError, match="credential query parameters"):
+        observation(source_url="https://research.example/report?%20access_token%20=secret-value")
 
 
 def test_commercial_observation_requires_timezone_aware_timestamp():
@@ -214,6 +216,7 @@ def test_commercial_observation_rejects_non_json_or_non_finite_payloads(payload)
     [
         {"access_token": "secret-token-value"},
         {"nested": {"private-key": "secret-key-material"}},
+        {" access_token ": "secret-token-value"},
         {"nested": {"api-key": "secret-key-value"}},
         {"description": "Provider returned Bearer abcdefghijklmnop"},
     ],
