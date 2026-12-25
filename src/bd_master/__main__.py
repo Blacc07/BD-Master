@@ -1116,6 +1116,7 @@ def main(argv: list[str] | None = None) -> None:
             max_research_companies=args.max_research_companies,
             max_corroboration_articles=args.max_corroboration_articles,
             evaluate_reviewed=(args.evaluate_reviewed or args.autonomous),
+            autonomous=args.autonomous,
         )
         if args.qualified_only or args.autonomous:
             print(json.dumps(_repository(args).list_submissions(args.pipeline), indent=2, ensure_ascii=False))
