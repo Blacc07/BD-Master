@@ -53,7 +53,7 @@ def _host(url: str) -> str:
     if parts.scheme != "https" or not parts.hostname or parts.username is not None or parts.password is not None:
         raise ValueError("Research URLs must be absolute HTTPS URLs without embedded credentials")
     if any(
-        key.lower().replace("-", "_") in _SECRET_URL_KEYS
+        key.strip().lower().replace("-", "_") in _SECRET_URL_KEYS
         for component in (parts.query, parts.fragment)
         for key, _ in parse_qsl(component, keep_blank_values=True)
     ):
