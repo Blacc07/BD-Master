@@ -56,3 +56,80 @@ def test_runner_keeps_valid_observations_report_only():
     assert result["observations"][0]["qualification_usable"] is False
     assert result["observations"][0]["qualification_effect"] == "NONE"
     assert result["persisted"] is False
+
+
+
+class InspectCompanyAdapter:
+    name = "inspect-company"
+
+    def __init__(self):
+        self.company = None
+
+    def fetch_company_observations(self, company, pipeline):
+        self.company = company
+        return []
+
+
+def test_runner_exposes_only_minimal_company_identity_to_provider():
+    adapter = InspectCompanyAdapter()
+    result = collect_commercial_research(
+        [adapter],
+        [{
+            "company_id": "company-1",
+            "name": "Example Ltd",
+            "website": "https://example.com",
+            "api_key": "must-not-leak",
+            "internal_notes": "private operator notes",
+        }],
+        [Pipeline.CRYPTO_PAYMENTS],
+    )
+
+    assert result["status"] == "COMPLETED"
+    assert dict(adapter.company) == {
+        "company_id": "company-1",
+        "name": "Example Ltd",
+        "website": "https://example.com",
+    }
+    assert "api_key" not in adapter.company
+    assert "internal_notes" not in adapter.company
+    import pytest
+    with pytest.raises(TypeError):
+        adapter.company["name"] = "Provider mutation"
+
+
+def test_runner_rejects_company_fanout_above_hard_limit_before_calling_provider():
+    import pytest
+
+    adapter = InspectCompanyAdapter()
+    companies = [{"company_id": f"company-{index}"} for index in range(51)]
+    with pytest.raises(ValueError, match="at most 50 companies"):
+        collect_commercial_research(
+            [adapter], companies, [Pipeline.CRYPTO_PAYMENTS],
+        )
+    assert adapter.company is None
+
+
+def test_runner_rejects_duplicate_company_ids_before_provider_call():
+    import pytest
+
+    adapter = InspectCompanyAdapter()
+    with pytest.raises(ValueError, match="company IDs must be unique"):
+        collect_commercial_research(
+            [adapter],
+            [{"company_id": "duplicate"}, {"company_id": "duplicate"}],
+            [Pipeline.CRYPTO_PAYMENTS],
+        )
+    assert adapter.company is None
+
+
+def test_runner_rejects_duplicate_pipeline_values_before_provider_call():
+    import pytest
+
+    adapter = InspectCompanyAdapter()
+    with pytest.raises(ValueError, match="pipelines must not contain duplicates"):
+        collect_commercial_research(
+            [adapter],
+            [{"company_id": "company-1"}],
+            [Pipeline.CRYPTO_PAYMENTS, Pipeline.CRYPTO_PAYMENTS],
+        )
+    assert adapter.company is None
