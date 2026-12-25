@@ -173,3 +173,63 @@ def test_first_party_verification_rejects_forged_reliability_and_provenance(tmp_
     forged_basis["verified_claims"][1]["verification_basis"] = "Independently verified by third parties"
     with pytest.raises(ValueError, match="verification basis"):
         repo.save_first_party_verification(company.company_id, forged_basis)
+
+
+
+def test_verified_first_party_evidence_is_promoted_by_signed_automated_analyst(tmp_path, monkeypatch):
+    import json
+    from bd_master.qualification.automated_analyst import verify_automated_decision_signature
+
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
+    repo = SQLiteRepository(tmp_path / "automated-first-party-promotion.sqlite3")
+    company = Company("Example Markets", "https://example.com")
+    repo.save_company(company)
+    assessment_id = repo.save_first_party_verification(
+        company.company_id, _verification(company.company_id), actor="research_cycle",
+    )
+
+    result = repo.automatically_approve_first_party_verification(
+        company.company_id, assessment_id,
+    )
+
+    assert result["status"] == "EVIDENCE_PROMOTED"
+    assert result["decision"] == "APPROVE_AS_EVIDENCE"
+    assert result["analyst"] == "bd-master-automated-analyst"
+    assert result["evidence_count"] == 2
+    evidence = repo.list_pipeline_evidence(company.company_id, "market_making_hft")
+    assert {item["claim"] for item in evidence} == {
+        "company_identity_and_first_party_presence",
+        "market_making_or_hft_activity",
+    }
+    with repo._connect() as connection:
+        review = connection.execute(
+            "SELECT * FROM first_party_verification_reviews WHERE assessment_id=?",
+            (assessment_id,),
+        ).fetchone()
+    signed_review = json.loads(review["review_json"])
+    assert verify_automated_decision_signature(signed_review)
+    assert signed_review["evidence_ids"]
+    events = repo.list_audit_events(company.company_id)
+    promotion_events = [
+        item for item in events
+        if item["action"] == "first_party_evidence_automatically_promoted"
+    ]
+    assert len(promotion_events) == 1
+    assert promotion_events[0]["actor"] == "bd-master-automated-analyst"
+
+
+def test_automated_first_party_promotion_fails_closed_without_service_credential(tmp_path, monkeypatch):
+    from bd_master.qualification.automated_analyst import AnalystAuthenticationError
+
+    monkeypatch.delenv("BD_MASTER_ANALYST_KEY", raising=False)
+    repo = SQLiteRepository(tmp_path / "missing-analyst-key.sqlite3")
+    company = Company("Example Markets", "https://example.com")
+    repo.save_company(company)
+    assessment_id = repo.save_first_party_verification(
+        company.company_id, _verification(company.company_id),
+    )
+
+    with pytest.raises(AnalystAuthenticationError, match="BD_MASTER_ANALYST_KEY"):
+        repo.automatically_approve_first_party_verification(company.company_id, assessment_id)
+
+    assert repo.list_pipeline_evidence(company.company_id, "market_making_hft") == []
