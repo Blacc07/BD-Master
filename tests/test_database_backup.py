@@ -1426,3 +1426,45 @@ def test_offsite_upload_rejects_files_above_single_put_object_limit(tmp_path, mo
         upload_encrypted_backup_to_s3(
             backup, "s3://private-backups/prod/backup.gpg",
         )
+
+
+
+def test_offsite_upload_rejects_source_mutation_during_hashing(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import subprocess
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    backup = tmp_path / "mutating.gpg"
+    backup.write_bytes(b"original encrypted backup")
+    calls = []
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+    original_digest = hashlib.file_digest
+
+    def mutate_after_digest(fileobj, algorithm):
+        digest = original_digest(fileobj, algorithm)
+        with backup.open("ab") as handle:
+            handle.write(b"concurrent mutation")
+        return digest
+
+    monkeypatch.setattr("bd_master.database.offsite.hashlib.file_digest", mutate_after_digest)
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[1:3] == ["s3api", "get-bucket-versioning"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"Status": "Enabled"}), "")
+        if args[1:3] == ["s3api", "get-object-lock-configuration"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "ObjectLockConfiguration": {
+                    "ObjectLockEnabled": "Enabled",
+                    "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
+                },
+            }), "")
+        pytest.fail("mutated source must be rejected before PutObject")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="changed during hashing"):
+        upload_encrypted_backup_to_s3(
+            backup, "s3://private-backups/prod/backup.gpg",
+        )
+    assert all(call[1:3] != ["s3api", "put-object"] for call in calls)
