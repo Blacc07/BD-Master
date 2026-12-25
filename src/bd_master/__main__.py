@@ -19,7 +19,7 @@ from bd_master.research.first_party import inspect_first_party_page, discover_fi
 from bd_master.research.people_discovery import discover_public_people
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import (
-    ANALYST_PRINCIPAL, sign_automated_decision,
+    ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
 )
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.readiness import qualification_readiness
@@ -837,6 +837,7 @@ def build_parser() -> argparse.ArgumentParser:
     cycle.add_argument("--max-corroboration-articles", type=int, default=5, help="Maximum linked Crypto Payments articles to inspect per company (1–20)")
     cycle.add_argument("--actor", default="pipeline_automation")
     cycle.add_argument("--qualified-only", action="store_true", help="Return only the latest qualified leads; suppress internal candidate and research details")
+    cycle.add_argument("--autonomous", action="store_true", help="Run discovery, signed evidence promotion, automated scoring and qualification without a human-review gate")
 
     new_domains = subparsers.add_parser(
         "new-company-domains",
@@ -1104,14 +1105,19 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "identity-activity-candidates":
         print(json.dumps(_repository(args).list_identity_activity_candidates(), indent=2, ensure_ascii=False))
     elif args.command == "run-cycle":
+        if args.autonomous:
+            try:
+                authenticate_automated_analyst()
+            except Exception as exc:
+                parser.error(str(exc))
         result = run_cycle(
             _repository(args), config_path=args.config, pipeline=args.pipeline,
-            persist=args.persist, actor=args.actor,
+            persist=(args.persist or args.autonomous), actor=args.actor,
             max_research_companies=args.max_research_companies,
             max_corroboration_articles=args.max_corroboration_articles,
-            evaluate_reviewed=args.evaluate_reviewed,
+            evaluate_reviewed=(args.evaluate_reviewed or args.autonomous),
         )
-        if args.qualified_only:
+        if args.qualified_only or args.autonomous:
             print(json.dumps(_repository(args).list_submissions(args.pipeline), indent=2, ensure_ascii=False))
         else:
             print(json.dumps(result, indent=2, ensure_ascii=False))
