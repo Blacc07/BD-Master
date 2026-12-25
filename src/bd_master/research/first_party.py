@@ -4,6 +4,7 @@ from __future__ import annotations
 import http.client
 import ipaddress
 import json
+import re
 import socket
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
@@ -13,6 +14,13 @@ from datetime import datetime, timezone
 
 
 MAX_PAGE_BYTES = 1_000_000
+_SECRET_TEXT_PATTERN = re.compile(
+    r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"
+    r"|\b(?:api[_-]?(?:key|token)|auth[_-]?token|bearer[_-]?token|access[_-]?token|"
+    r"refresh[_-]?token|client[_-]?secret|private[_-]?key|secret[_-]?key|"
+    r"signing[_-]?key|credentials?|password)"
+    r"\s*[:=]\s*['\"]?[^,\s'\";]{6,}"
+)
 TIMEOUT_SECONDS = 12
 USER_AGENT = "BD-Master-Research/0.1 (+https://github.com/Blacc07/BD-Master)"
 _SECRET_URL_KEYS = {
@@ -176,7 +184,7 @@ class _TextExtractor(HTMLParser):
             self._in_title = False
         if tag == "script" and self._capture_jsonld:
             raw = "".join(self._jsonld_parts).strip()
-            if raw:
+            if raw and not _SECRET_TEXT_PATTERN.search(raw):
                 self.structured_data.append(raw[:200_000])
                 try:
                     structured = json.loads(raw)
