@@ -124,3 +124,27 @@ def test_commercial_observation_snapshots_and_freezes_nested_payloads():
 def test_commercial_observation_rejects_non_json_or_non_finite_payloads(payload):
     with pytest.raises(CommercialAdapterError):
         observation(value=payload)
+
+
+
+def test_commercial_observation_rejects_oversized_payload():
+    with pytest.raises(CommercialAdapterError, match="64 KiB"):
+        observation(value={"large": "x" * (65 * 1024)})
+
+
+def test_commercial_observation_rejects_excessive_nesting():
+    payload = {"leaf": 1}
+    for _ in range(17):
+        payload = {"nested": payload}
+    with pytest.raises(CommercialAdapterError, match="nesting limit"):
+        observation(value=payload)
+
+
+def test_commercial_observation_rejects_excessive_payload_node_count():
+    with pytest.raises(CommercialAdapterError, match="node limit"):
+        observation(value={"items": list(range(4096))})
+
+
+def test_commercial_observation_rejects_oversized_provenance_excerpt():
+    with pytest.raises(CommercialAdapterError, match="provenance text limit"):
+        observation(excerpt="x" * 4097)
