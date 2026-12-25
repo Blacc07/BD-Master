@@ -112,7 +112,7 @@ class CommercialObservation:
             raise CommercialAdapterError("source_url must not contain whitespace or backslashes")
         decoded_source_url = unquote_plus(self.source_url)
         if any(
-            ord(character) < 32 or ord(character) == 127 or character == "\\\\"
+            ord(character) < 32 or ord(character) == 127 or character == "\\"
             for character in decoded_source_url
         ):
             raise CommercialAdapterError("source_url must not contain encoded controls or backslashes")
