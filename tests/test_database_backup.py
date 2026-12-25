@@ -342,8 +342,8 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
                     "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
                 },
             }), "")
-        if args[1:3] == ["s3", "cp"]:
-            return subprocess.CompletedProcess(args, 0, "", "")
+        if args[1:3] == ["s3api", "put-object"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123"}), "")
         return subprocess.CompletedProcess(
             args, 0,
             json.dumps({
@@ -371,8 +371,8 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
     assert result["server_side_encryption"] == "AES256"
     assert calls[0][1:3] == ["s3api", "get-bucket-versioning"]
     assert calls[1][1:3] == ["s3api", "get-object-lock-configuration"]
-    assert calls[2][1:3] == ["s3", "cp"]
-    assert "--sse" in calls[2] and "AES256" in calls[2]
+    assert calls[2][1:3] == ["s3api", "put-object"]
+    assert "--server-side-encryption" in calls[2] and "AES256" in calls[2]
     assert calls[3][1:3] == ["s3api", "head-object"]
 
 
@@ -425,7 +425,7 @@ def test_offsite_upload_supports_explicit_kms_and_rejects_remote_mismatch(tmp_pa
             kms_key_id="arn:aws:kms:eu-west-1:123456789012:key/example",
         )
     assert calls[0][1:3] == ["s3api", "get-bucket-versioning"]
-    assert "--sse-kms-key-id" in calls[2]
+    assert "--ssekms-key-id" in calls[2]
 
 
 def test_offsite_upload_rejects_plaintext_and_malformed_destinations(tmp_path):
