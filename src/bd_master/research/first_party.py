@@ -7,7 +7,7 @@ import json
 import socket
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse, urljoin, urldefrag
+from urllib.parse import parse_qsl, urlparse, urljoin, urldefrag
 from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, URLError, build_opener
 from datetime import datetime, timezone
 
@@ -15,12 +15,36 @@ from datetime import datetime, timezone
 MAX_PAGE_BYTES = 1_000_000
 TIMEOUT_SECONDS = 12
 USER_AGENT = "BD-Master-Research/0.1 (+https://github.com/Blacc07/BD-Master)"
+_SECRET_URL_KEYS = {
+    "api_key", "apikey", "api_token", "auth_token", "bearer_token",
+    "access_token", "refresh_token", "client_secret", "private_key",
+    "secret_key", "signing_key", "credential", "credentials",
+    "secret", "password", "authorization", "token", "key",
+}
 
 
 def _host(url: str) -> str:
+    if (
+        not isinstance(url, str)
+        or len(url) > 4096
+        or any(character.isspace() or ord(character) <= 32 or ord(character) == 127 or character == "\\" for character in url)
+    ):
+        raise ValueError("Research URLs must be bounded and contain no whitespace, controls, or backslashes")
     parts = urlparse(url)
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise ValueError("Research URLs must use the standard HTTPS port") from exc
+    if port not in (None, 443):
+        raise ValueError("Research URLs must use the standard HTTPS port")
     if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
         raise ValueError("Research URLs must be absolute HTTPS URLs without embedded credentials")
+    if any(
+        key.lower().replace("-", "_") in _SECRET_URL_KEYS
+        for component in (parts.query, parts.fragment)
+        for key, _ in parse_qsl(component, keep_blank_values=True)
+    ):
+        raise ValueError("Research URLs must not contain credential query or fragment parameters")
     return parts.hostname.lower().rstrip(".")
 
 
