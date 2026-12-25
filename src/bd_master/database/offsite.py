@@ -28,8 +28,8 @@ def upload_encrypted_backup_to_s3(
         raise ValueError("Only an existing .gpg encrypted backup can be uploaded")
     if timeout_seconds < 1 or timeout_seconds > 900:
         raise ValueError("timeout_seconds must be between 1 and 900")
-    if not isinstance(minimum_retention_days, int) or isinstance(minimum_retention_days, bool) or minimum_retention_days < 1:
-        raise ValueError("minimum_retention_days must be a positive integer")
+    if not isinstance(minimum_retention_days, int) or isinstance(minimum_retention_days, bool) or minimum_retention_days < 30:
+        raise ValueError("minimum_retention_days must be an integer of at least 30")
 
     parsed = urlsplit(destination_uri)
     if (
@@ -309,8 +309,8 @@ def verify_s3_backup_bucket_protection(
         or ".." in bucket
     ):
         raise ValueError("A valid S3 bucket name is required")
-    if minimum_retention_days < 1:
-        raise ValueError("minimum_retention_days must be at least 1")
+    if not isinstance(minimum_retention_days, int) or isinstance(minimum_retention_days, bool) or minimum_retention_days < 30:
+        raise ValueError("minimum_retention_days must be an integer of at least 30")
     if timeout_seconds < 1 or timeout_seconds > 300:
         raise ValueError("timeout_seconds must be between 1 and 300")
 
