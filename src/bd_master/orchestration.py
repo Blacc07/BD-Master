@@ -28,7 +28,9 @@ from bd_master.research.hft_external_corroboration import (
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.qualification.first_party_verification import verify_first_party_page
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
-from bd_master.qualification.decision import evaluate_candidate
+from bd_master.qualification.decision import (
+    CHECK_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS, evaluate_candidate,
+)
 from bd_master.qualification.automated_analyst import (
     authenticate_automated_analyst, sign_automated_decision,
 )
@@ -64,6 +66,42 @@ def _count_registered_companies(registrations: list[dict]) -> int:
         if isinstance(item, dict)
         and item.get("status") == "COMPANY_REGISTERED_FOR_RESEARCH"
     )
+
+
+
+def _commercial_input_readiness(
+    company: dict,
+    pipeline: str,
+    evidence: list[dict],
+    available_metrics: dict,
+) -> dict:
+    """Report evidence/metric coverage without making a qualification decision."""
+    required_claims = set(CHECK_EVIDENCE_CLAIMS[pipeline].values())
+    present_claims = {
+        item.get("claim") for item in evidence
+        if isinstance(item, dict) and isinstance(item.get("claim"), str)
+    }
+    required_metrics = set(PIPELINE_DIMENSIONS[pipeline])
+    present_metrics = set(available_metrics)
+    missing_claims = sorted(required_claims - present_claims)
+    missing_metrics = sorted(required_metrics - present_metrics)
+    complete = not missing_claims and not missing_metrics
+    return {
+        "company_id": company["company_id"],
+        "company_name": company["name"],
+        "pipeline": pipeline,
+        "status": "INPUTS_COMPLETE" if complete else "INPUTS_INCOMPLETE",
+        "data_coverage_complete": complete,
+        "required_claims": sorted(required_claims),
+        "present_claims": sorted(required_claims & present_claims),
+        "missing_required_claims": missing_claims,
+        "required_metric_dimensions": sorted(required_metrics),
+        "available_metric_dimensions": sorted(present_metrics & required_metrics),
+        "missing_metric_dimensions": missing_metrics,
+        "not_a_qualification_decision": True,
+        "qualification_usable": False,
+    }
+
 
 
 def run_cycle(
@@ -688,6 +726,7 @@ def run_cycle(
     # reviewed metric tables. New RSS/page candidates are never promoted here.
     qualification_results: list[dict] = []
     qualification_errors: list[dict] = []
+    commercial_input_readiness: list[dict] = []
     if evaluate_reviewed:
         for company in repository.list_companies():
             for selected_pipeline in [item.value for item in selected]:
@@ -698,8 +737,6 @@ def run_cycle(
                     evidence_rows = repository.list_pipeline_evidence(
                         company["company_id"], selected_pipeline,
                     )
-                    if not evidence_rows and not metrics:
-                        continue
                     base_payload = build_reviewed_evidence_payload(
                         repository, company["company_id"], selected_pipeline, metrics,
                     )
@@ -713,6 +750,12 @@ def run_cycle(
                         )
                         if combined_metrics != metrics else base_payload
                     )
+                    commercial_input_readiness.append(_commercial_input_readiness(
+                        company, selected_pipeline, payload.get("evidence", []),
+                        payload.get("commercial_metrics", {}),
+                    ))
+                    if not evidence_rows and not metrics:
+                        continue
                     decision = evaluate_candidate(payload).to_dict()
                     if persist:
                         # Persisted qualification decisions must be signed by the
@@ -766,6 +809,7 @@ def run_cycle(
         "external_corroboration_graph": external_corroboration_graph,
         "reviewed_qualification_results": qualification_results,
         "reviewed_qualification_errors": qualification_errors,
+        "commercial_input_readiness": commercial_input_readiness,
         "totals": {
             "discovered": sum(item.discovered for item in results),
             "newly_persisted": sum(item.newly_persisted for item in results),
@@ -818,6 +862,13 @@ def run_cycle(
             "current_internal_submissions": len(submissions),
             "reviewed_companies_evaluated": len(qualification_results),
             "reviewed_qualification_errors": len(qualification_errors),
+            "commercial_input_readiness_records": len(commercial_input_readiness),
+            "commercial_input_complete": sum(
+                item["data_coverage_complete"] for item in commercial_input_readiness
+            ),
+            "commercial_input_incomplete": sum(
+                not item["data_coverage_complete"] for item in commercial_input_readiness
+            ),
         },
         "stages": {
             "rss_discovery": "COMPLETED_WITH_ERRORS" if discovery_errors else "COMPLETED",
