@@ -363,3 +363,9 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Expanded the credential-field denylist to cover API/auth/bearer tokens, private/signing keys, credentials, secrets, passwords, and authorization fields in both observation payloads and company website query/fragment parameters.
 
 - Expanded free-text secret-pattern matching to cover API/auth/bearer tokens, private/signing keys, credentials, and secret/password assignments, not just bearer headers and API-key labels. Added private-key and API-token excerpt regressions.
+
+
+## Commercial adapter orchestration integration — 2026-12-25
+
+- Added a full dry-run orchestration regression with a stub commercial provider. It verifies the adapter receives the exact selected pipeline and minimal company identity, the observation appears in the cycle report, and the cycle produces no qualification decision, persistence, or submission effect from that observation.
+- This proves the provider-neutral adapter hook is wired into the cycle under its report-only boundary. It does not prove any live provider is configured or company-specific claims are independently verified.
