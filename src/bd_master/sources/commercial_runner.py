@@ -6,9 +6,15 @@ qualification. Those actions require a separately reviewed repository workflow.
 """
 from __future__ import annotations
 
+from types import MappingProxyType
 from typing import Mapping, Sequence
 
 from bd_master.models import Pipeline
+MAX_COMMERCIAL_ADAPTERS = 10
+MAX_COMMERCIAL_COMPANIES = 50
+MAX_COMMERCIAL_PROVIDER_CALLS = 1000
+
+
 from bd_master.sources.commercial import (
     CommercialAdapterError,
     CommercialResearchAdapter,
@@ -33,27 +39,59 @@ def collect_commercial_research(
         raise ValueError("companies must be a list or tuple")
     if not isinstance(pipelines, (list, tuple)):
         raise ValueError("pipelines must be a list or tuple")
+    if len(adapters) > MAX_COMMERCIAL_ADAPTERS:
+        raise ValueError(f"at most {MAX_COMMERCIAL_ADAPTERS} commercial adapters are allowed")
+    if len(companies) > MAX_COMMERCIAL_COMPANIES:
+        raise ValueError(f"at most {MAX_COMMERCIAL_COMPANIES} companies are allowed")
+    if not pipelines or len(pipelines) > len(Pipeline):
+        raise ValueError("pipelines must contain one or more supported Pipeline values")
+    if any(not isinstance(item, Pipeline) for item in pipelines):
+        raise ValueError("pipelines must contain Pipeline values")
+    if len(set(pipelines)) != len(pipelines):
+        raise ValueError("pipelines must not contain duplicates")
+    if len(companies) * len(pipelines) * len(adapters) > MAX_COMMERCIAL_PROVIDER_CALLS:
+        raise ValueError("commercial provider call budget exceeded")
 
     names: set[str] = set()
     for adapter in adapters:
         name = getattr(adapter, "name", None)
         if not isinstance(name, str) or not name.strip():
             raise ValueError("every commercial adapter must have a non-empty name")
+        if len(name) > 128:
+            raise ValueError("commercial adapter names must be at most 128 characters")
         if name in names:
             raise ValueError("commercial adapter names must be unique")
         if not callable(getattr(adapter, "fetch_company_observations", None)):
             raise ValueError(f"commercial adapter {name!r} has no fetch method")
         names.add(name)
 
-    records: list[dict] = []
-    errors: list[dict] = []
-    attempted = 0
+    safe_companies: list[Mapping[str, str]] = []
+    seen_company_ids: set[str] = set()
     for company in companies:
         if not isinstance(company, Mapping):
             raise ValueError("each company must be a mapping")
         company_id = company.get("company_id")
-        if not isinstance(company_id, str) or not company_id.strip():
-            raise ValueError("each company requires a company_id")
+        if not isinstance(company_id, str) or not company_id.strip() or len(company_id) > 4096:
+            raise ValueError("each company requires a valid company_id")
+        if company_id in seen_company_ids:
+            raise ValueError("company IDs must be unique")
+        seen_company_ids.add(company_id)
+        safe_company: dict[str, str] = {"company_id": company_id}
+        for field in ("name", "website"):
+            value = company.get(field)
+            if value is not None:
+                if not isinstance(value, str) or len(value) > 4096:
+                    raise ValueError(f"company {field} must be a string of at most 4096 characters")
+                safe_company[field] = value
+        # Do not pass repository records, credentials, or arbitrary metadata to
+        # third-party adapters. Expose only the minimal company identity surface.
+        safe_companies.append(MappingProxyType(safe_company))
+
+    records: list[dict] = []
+    errors: list[dict] = []
+    attempted = 0
+    for company in safe_companies:
+        company_id = company["company_id"]
         for pipeline in pipelines:
             if not isinstance(pipeline, Pipeline):
                 raise ValueError("pipelines must contain Pipeline values")
