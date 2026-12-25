@@ -23,7 +23,7 @@ environment and verify a real restore from the private state branch.
 
 Do not put the passphrase in source files, workflow inputs, issue comments,
 logs, command-line arguments, or this chat. Do not reuse a personal account
-password. The workflow fails closed if the protected environment or its secret
+password. Supply a single-line passphrase; backup and restore reject carriage returns, line feeds, and NUL bytes because GPG reads the secret through a line-oriented file descriptor. The workflow fails closed if the protected environment or its secret
 is missing. The secret value is never printed by the workflow. The in-file
 default-branch check is defense-in-depth; the environment deployment policy is
 the credential trust boundary.
