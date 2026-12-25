@@ -3,10 +3,9 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import stat
 import tempfile
 from pathlib import Path
-
-import stat
 
 
 def _open_parent_directory(path: str | Path, *, create: bool = False) -> tuple[int, str, Path]:
@@ -324,7 +323,7 @@ def restore_database_encrypted(
             try:
                 if overwrite:
                     os.replace(
-                        plaintext.name, destination_name,
+                        "restored.sqlite3", destination_name,
                         src_dir_fd=work_fd, dst_dir_fd=destination_parent_fd,
                     )
                 else:
