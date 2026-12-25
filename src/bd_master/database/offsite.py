@@ -140,7 +140,7 @@ def upload_encrypted_backup_to_s3(
             or metadata.get("sha256") != digest
             or remote.get("ServerSideEncryption") != expected_sse
         ):
-            raise RuntimeError("Remote backup verification failed: size, SHA-256 metadata, or server-side encryption mismatch")
+            raise RuntimeError("Remote backup verification failed: VersionId, size, SHA-256 metadata, or server-side encryption mismatch")
         return {
             "local_backup": str(source),
             "remote_uri": destination_uri,
