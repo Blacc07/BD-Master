@@ -104,7 +104,8 @@ def test_metric_storage_rejects_naive_time_and_nonstandard_https_port(tmp_path):
         )
 
 
-def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_idempotent(tmp_path, capsys):
+def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_idempotent(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     database = tmp_path / "evaluate-ready.sqlite3"
     repo = SQLiteRepository(database)
     company = Company("Qualified Market Maker", "https://maker.example")
@@ -204,7 +205,8 @@ def test_metric_cli_add_and_list_use_reviewed_repository_records(tmp_path, capsy
     assert listed["metrics"]["liquidity_and_trading_activity"]["value"] == 76
 
 
-def test_evaluate_ready_qualifies_crypto_payments_from_pipeline_scoped_reviewed_inputs(tmp_path, capsys):
+def test_evaluate_ready_qualifies_crypto_payments_from_pipeline_scoped_reviewed_inputs(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     database = tmp_path / "evaluate-crypto-payments.sqlite3"
     repo = SQLiteRepository(database)
     company = Company("Pay Maker Services", "https://paymaker.example")
