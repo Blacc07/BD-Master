@@ -121,7 +121,7 @@ class CommercialObservation:
         ):
             raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
         if any(
-            key.lower() in _SECRET_QUERY_KEYS
+            key.lower().replace("-", "_") in _SECRET_QUERY_KEYS
             for component in (parsed.query, parsed.fragment)
             for key, _ in parse_qsl(component, keep_blank_values=True)
         ):
