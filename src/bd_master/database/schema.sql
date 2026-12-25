@@ -56,6 +56,36 @@ BEGIN
     SELECT RAISE(ABORT, 'qualification evidence is immutable');
 END;
 
+-- HFT account-control and trading-activity claims require a separate, explicit
+-- analyst attestation. Evidence insertion alone never makes them qualifying.
+CREATE TABLE IF NOT EXISTS hft_independent_evidence_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    evidence_id INTEGER NOT NULL UNIQUE REFERENCES evidence(evidence_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    pipeline TEXT NOT NULL CHECK(pipeline='market_making_hft'),
+    claim TEXT NOT NULL CHECK(claim IN (
+        'company_exchange_account_control','verified_company_trading_activity'
+    )),
+    source_url TEXT NOT NULL,
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    company_attribution_confirmed INTEGER NOT NULL CHECK(company_attribution_confirmed=1),
+    claim_attribution_confirmed INTEGER NOT NULL CHECK(claim_attribution_confirmed=1),
+    source_independence_confirmed INTEGER NOT NULL CHECK(source_independence_confirmed=1),
+    notes TEXT NOT NULL CHECK(length(trim(notes)) >= 20)
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_hft_independent_evidence_reviews_no_update
+BEFORE UPDATE ON hft_independent_evidence_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'HFT independent evidence reviews are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_hft_independent_evidence_reviews_no_delete
+BEFORE DELETE ON hft_independent_evidence_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'HFT independent evidence reviews are immutable');
+END;
+
 CREATE TABLE IF NOT EXISTS opportunities (
     opportunity_id INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id TEXT NOT NULL REFERENCES companies(company_id),
