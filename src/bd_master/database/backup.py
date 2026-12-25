@@ -271,6 +271,7 @@ def backup_database_encrypted(
                     "database.sqlite3.gpg", destination_name,
                     src_dir_fd=work_fd, dst_dir_fd=destination_parent_fd,
                 )
+                _fsync_directory(destination_parent_fd)
             finally:
                 os.close(work_fd)
                 work_fd = None
