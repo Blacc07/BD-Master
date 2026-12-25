@@ -51,7 +51,7 @@ description = "Helping payment companies expand settlement capabilities, corrido
 value_proposition = "Explore settlement, payout, corridor, and payment-rail partnerships aligned with the provider's operating footprint."
 customer_problem = "Verified payment infrastructure and merchant focus may create a settlement-expansion opportunity; validate target corridors, payout requirements, and current settlement constraints."
 recommended_cta = "Would a brief conversation about your settlement capabilities and expansion priorities be relevant?"
-required_claims = ["crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus"]
+required_claims = ["crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus", "verified_payment_activity"]
 supporting_claims = ["buying_signals", "commercial_capacity"]
 [services.minimum_metrics]
 payment_activity = 70
