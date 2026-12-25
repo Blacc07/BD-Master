@@ -1123,6 +1123,14 @@ class SQLiteRepository:
                 current_snapshot = json.loads(json.dumps(decision, sort_keys=True))
                 previous_snapshot.pop("evaluated_at", None)
                 current_snapshot.pop("evaluated_at", None)
+                # Signatures necessarily differ when evaluated_at changes; compare
+                # the unsigned decision content for idempotent persistence.
+                previous_attribution = previous_snapshot.get("analyst_attribution", {})
+                current_attribution = current_snapshot.get("analyst_attribution", {})
+                if isinstance(previous_attribution, dict):
+                    previous_attribution.pop("signature", None)
+                if isinstance(current_attribution, dict):
+                    current_attribution.pop("signature", None)
                 if previous_snapshot == current_snapshot:
                     return int(previous["decision_id"])
             cursor = connection.execute(
