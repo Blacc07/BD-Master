@@ -320,6 +320,7 @@ def test_backup_retention_ignores_symlinks_and_rejects_unsafe_options(tmp_path):
 def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path, monkeypatch):
     import hashlib
     import json
+    import os
     import subprocess
     from datetime import datetime, timedelta, timezone
     from bd_master.database.offsite import upload_encrypted_backup_to_s3
@@ -343,6 +344,8 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
                 },
             }), "")
         if args[1:3] == ["s3api", "put-object"]:
+            source_fd = kwargs["pass_fds"][0]
+            assert os.lseek(source_fd, 0, os.SEEK_CUR) == 0
             return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123"}), "")
         return subprocess.CompletedProcess(
             args, 0,
