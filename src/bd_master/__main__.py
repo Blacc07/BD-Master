@@ -25,6 +25,7 @@ from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_pa
 from bd_master.qualification.readiness import qualification_readiness
 from bd_master.qualification.portfolio import portfolio_readiness
 from bd_master.research.hft_activity import assess_hft_first_party_observation
+from bd_master.qualification.first_party_verification import verify_first_party_page
 from bd_master.research.hft_external_corroboration import assess_hft_external_article
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
@@ -195,6 +196,29 @@ def _run_research(args) -> None:
         )
         result = {"page_observation": page, "assessment_id": assessment_id,
                   "assessment": assessment, "persisted": True}
+    elif args.research_command == "hft-verify":
+        page = inspect_first_party_page(company["website"], args.url, args.purpose)
+        verification = verify_first_party_page(
+            {"company_id": args.company_id, "name": company["name"], "website": company["website"]},
+            {
+                "source_url": page["source_url"], "page_title": page["page_title"],
+                "text": page["text"], "retrieved_at": page["retrieved_at"],
+            },
+            Pipeline.MARKET_MAKING_HFT.value,
+        )
+        assessment_id = repo.save_first_party_verification(
+            args.company_id, verification, actor=args.actor,
+        )
+        result = {
+            "assessment_id": assessment_id,
+            "verification": verification,
+            "review_command": (
+                "bd-master review-first-party-verification "
+                f"{args.company_id} {assessment_id} --decision APPROVE_AS_EVIDENCE "
+                "--confirm-source-identity --confirm-claim-attribution"
+            ) if verification["status"] == "SOURCE_AND_IDENTITY_VERIFIED" else None,
+            "qualification_usable": False,
+        }
     elif args.research_command == "hft-assessments":
         result = {"assessments": repo.list_hft_activity_assessments(args.company_id)}
     elif args.research_command == "hft-market-snapshot":
@@ -896,6 +920,13 @@ def build_parser() -> argparse.ArgumentParser:
     hft_fetch.add_argument("--max-findings", type=int, default=20, help="Maximum keyword findings (1–100)")
     hft_fetch.add_argument("--actor", default="research_automation")
     research_commands.add_parser("hft-assessments", help="List stored unreviewed HFT activity assessments")
+    hft_verify = research_commands.add_parser(
+        "hft-verify",
+        help="Fetch and verify a first-party HFT page for explicit claims; persist a review-required assessment",
+    )
+    hft_verify.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
+    hft_verify.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership"], required=True)
+    hft_verify.add_argument("--actor", default="first_party_verifier")
     hft_market = research_commands.add_parser(
         "hft-market-snapshot",
         help="Fetch read-only Binance market context for a symbol explicitly attributed on a fresh official company page",
