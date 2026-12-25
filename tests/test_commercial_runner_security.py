@@ -155,3 +155,27 @@ def test_runner_rejects_oversized_provider_observation_batch():
     assert result["errors"][0]["status"] == "UNAVAILABLE"
     assert "more than 100 observations" in result["errors"][0]["error"]
     assert result["qualification_effect"] == "NONE"
+
+
+
+class ContractErrorAdapter:
+    name = "contract-error-provider"
+
+    def fetch_company_observations(self, company, pipeline):
+        from bd_master.sources.commercial import CommercialAdapterError
+        raise CommercialAdapterError("Authorization: Bearer secret-contract-token")
+
+
+def test_runner_redacts_provider_raised_commercial_adapter_error():
+    result = collect_commercial_research(
+        [ContractErrorAdapter()],
+        [{"company_id": "company-1"}],
+        [Pipeline.CRYPTO_PAYMENTS],
+    )
+
+    assert result["status"] == "COMPLETED_WITH_ERRORS"
+    assert result["errors"][0]["error"] == (
+        "CommercialAdapterError: provider details withheld"
+    )
+    assert "secret-contract-token" not in str(result)
+    assert "Authorization" not in str(result)
