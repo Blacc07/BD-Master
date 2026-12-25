@@ -556,7 +556,9 @@ def run_cycle(
                     f"{type(exc).__name__}: {exc}"
                 )
 
-    external_corroboration_graph = build_corroboration_graph(external_article_graph_candidates)\n\n    # Discover explicit unregistered-domain mentions from stored RSS articles.
+    external_corroboration_graph = build_corroboration_graph(external_article_graph_candidates)
+
+    # Discover explicit unregistered-domain mentions from stored RSS articles.
     # In persist mode, fetch a small number of their homepages as unreviewed observations.
     # This stage never creates company records or promotes identity.
     new_company_scan: dict = {"candidate_count": 0, "newly_persisted": 0, "candidates": []}
