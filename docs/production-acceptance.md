@@ -147,3 +147,10 @@ This closes the automated idempotent-replay test item for the seeded acceptance 
 Current PR #56 head `14e43b92f7ef141c23b07c1e7cd9f3e9b56a11c5` passed push run #1798 (**694 tests**) and PR run #1799 (**698 tests**), both including the GPG AES-256 state-encryption round-trip. Malformed S3 metadata response shapes now fail closed and are covered by regression tests.
 
 PR #56 remains open, draft and unmerged. Operational Gate 3 remains unpassed: there is no verified protected S3 bucket, no live upload/download/decrypt/restore drill, no application-level recovery reconciliation, and no production reviewer service. The seeded idempotent replay is tested; real-prospect shadow trials and broader negative/stale/conflicting end-to-end acceptance remain open. Scheduled execution and production activation remain disabled.
+
+
+## Version-pinned S3 restore verification — 2026-12-25
+
+Exact PR #56 head `a946b2558322b6022ff0cd759e1b4b060d9f4ed6` passed push run #1816 (**695 tests**) and PR run #1817 (**699 tests**); both passed the GPG AES-256 state-encryption round-trip. The downloader now rejects null VersionId objects, retrieves the exact version checked by HEAD, and verifies the returned VersionId before publishing.
+
+This remains mocked S3 verification. Actual bucket versioning/Object Lock, workload identity, live upload/download/decrypt, separate-target restore and application-level reconciliation are still required. PR #56 remains open/draft/unmerged; no production activation or schedule was enabled.
