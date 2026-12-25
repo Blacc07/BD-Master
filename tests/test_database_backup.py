@@ -268,6 +268,7 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
     import hashlib
     import json
     import subprocess
+    from datetime import datetime, timedelta, timezone
     from bd_master.database.offsite import upload_encrypted_backup_to_s3
 
     backup = tmp_path / "bd-master-20261224.sqlite3.gpg"
@@ -287,6 +288,10 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
                 "ContentLength": len(payload),
                 "Metadata": {"sha256": digest},
                 "ServerSideEncryption": "AES256",
+                "ObjectLockMode": "COMPLIANCE",
+                "ObjectLockRetainUntilDate": (
+                    datetime.now(timezone.utc) + timedelta(days=45)
+                ).isoformat(),
             }),
             "",
         )
@@ -326,6 +331,10 @@ def test_offsite_upload_supports_explicit_kms_and_rejects_remote_mismatch(tmp_pa
                 "ContentLength": 999,
                 "Metadata": {"sha256": digest},
                 "ServerSideEncryption": "aws:kms",
+                "ObjectLockMode": "COMPLIANCE",
+                "ObjectLockRetainUntilDate": (
+                    datetime.now(timezone.utc) + timedelta(days=45)
+                ).isoformat(),
             }),
             "",
         )
