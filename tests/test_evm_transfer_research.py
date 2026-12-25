@@ -180,3 +180,39 @@ def test_can_disable_timestamp_enrichment_explicitly():
     )
     assert "block_timestamp_utc" not in result["transfers"][0]
     assert result["timestamp_enrichment"] == "disabled"
+
+
+
+def test_rpc_url_rejects_nonstandard_ports():
+    with pytest.raises(ValueError, match="standard port"):
+        adapter(url="https://rpc.example:8443")
+
+
+def test_rpc_redirect_handler_allows_only_same_host_https_standard_port():
+    from urllib.request import Request
+    from bd_master.sources.evm_transfer_research import _SameHostHTTPSRedirectHandler
+
+    handler = _SameHostHTTPSRedirectHandler()
+    request = Request("https://rpc.example/eth")
+    redirected = handler.redirect_request(
+        request, None, 301, "Moved", {}, "https://rpc.example/v2/eth",
+    )
+    assert redirected.full_url == "https://rpc.example/v2/eth"
+
+
+@pytest.mark.parametrize("target", [
+    "https://attacker.example/collect",
+    "http://rpc.example/eth",
+    "https://rpc.example:8443/eth",
+    "https://user:pass@rpc.example/eth",
+])
+def test_rpc_redirect_handler_rejects_unsafe_redirect_targets(target):
+    from urllib.request import Request
+    from bd_master.sources.evm_transfer_research import (
+        ChainResearchUnavailable, _SameHostHTTPSRedirectHandler,
+    )
+
+    handler = _SameHostHTTPSRedirectHandler()
+    request = Request("https://rpc.example/eth")
+    with pytest.raises(ChainResearchUnavailable, match="unsafe"):
+        handler.redirect_request(request, None, 302, "Found", {}, target)
