@@ -134,6 +134,7 @@ def test_hard_exclusion_policy_mappings_are_immutable():
     from bd_master.qualification.rules import (
         DEFAULT_RULES, PIPELINE_EXCLUDED_EVIDENCE_CLAIMS,
     )
+    from bd_master.qualification.decision import PIPELINE_DIMENSIONS
 
     with pytest.raises(TypeError):
         PIPELINE_EXCLUDED_EVIDENCE_CLAIMS[Pipeline.CRYPTO_PAYMENTS.value] = frozenset()
