@@ -1,6 +1,7 @@
 """Consistent SQLite backup and integrity verification utilities."""
 from __future__ import annotations
 
+import errno
 import os
 import sqlite3
 import stat
@@ -56,7 +57,12 @@ def _open_regular_file(path: str | Path) -> tuple[int, int, str, Path]:
         return os.open(".", os.O_RDONLY | os.O_DIRECTORY), fd, raw.name, raw
     parent_fd, name, absolute = _open_parent_directory(path)
     try:
-        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError(f"Database path must not be a symbolic link: {absolute}") from exc
+            raise
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             os.close(fd)
             raise ValueError(f"Database path must be a regular file: {absolute}")
