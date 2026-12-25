@@ -15,6 +15,7 @@ from typing import Any
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.models import Pipeline
+from bd_master.sources.commercial_runner import collect_commercial_research
 from bd_master.research.identity_activity import assess_identity_activity_candidate
 from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.first_party import (
@@ -171,6 +172,7 @@ def run_cycle(
     max_corroboration_articles: int = 5,
     evaluate_reviewed: bool = False,
     autonomous: bool = False,
+    commercial_adapters: tuple[Any, ...] = (),
 ) -> dict:
     """Run bounded discovery and candidate matching; persist only with explicit opt-in.
 
@@ -178,6 +180,8 @@ def run_cycle(
     internally qualified submissions are reported, but new decisions are only
     created by the evidence-validated decision engine.
     """
+    if not isinstance(commercial_adapters, (list, tuple)):
+        raise ValueError("commercial_adapters must be a list or tuple")
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("An actor label is required")
     if not isinstance(evaluate_reviewed, bool):
@@ -304,6 +308,13 @@ def run_cycle(
     # Fetch one bounded homepage per matched, registered company. The resulting
     # language assessments remain candidate-only and never become qualification evidence.
     company_by_id = {item["company_id"]: item for item in companies}
+    # Optional provider calls are research-only. Their observations never enter
+    # reviewed evidence, metrics, qualification, or internal submissions.
+    commercial_research = collect_commercial_research(
+        commercial_adapters,
+        list(company_by_id.values())[:max_research_companies],
+        selected,
+    )
     research_targets: dict[str, set[str]] = {}
     for match in identity_matches:
         if match.get("status") == "IDENTITY_MATCH_CANDIDATE":
@@ -888,6 +899,7 @@ def run_cycle(
         "reviewed_qualification_results": qualification_results,
         "reviewed_qualification_errors": qualification_errors,
         "commercial_input_readiness": commercial_input_readiness,
+        "commercial_research": commercial_research,
         "totals": {
             "discovered": sum(item.discovered for item in results),
             "newly_persisted": sum(item.newly_persisted for item in results),
@@ -947,6 +959,8 @@ def run_cycle(
             "commercial_input_incomplete": sum(
                 not item["data_coverage_complete"] for item in commercial_input_readiness
             ),
+            "commercial_research_observations": commercial_research["observation_count"],
+            "commercial_research_provider_calls": commercial_research["attempted_provider_calls"],
         },
         "stages": {
             "rss_discovery": "COMPLETED_WITH_ERRORS" if discovery_errors else "COMPLETED",
@@ -982,6 +996,7 @@ def run_cycle(
                 "COMPLETED_UNREVIEWED_OBSERVATIONS" if new_company_research_results else
                 "CANDIDATES_ONLY_OR_DRY_RUN"
             ),
+            "company_specific_commercial_research": commercial_research["status"],
             "qualification": (
                 "COMPLETED_WITH_ERRORS" if qualification_errors else
                 "COMPLETED_REVIEWED_EVIDENCE_ONLY" if evaluate_reviewed else
@@ -1000,6 +1015,8 @@ def run_cycle(
             "external_corroboration_candidates_are_qualification_evidence": False,
             "first_party_verification_assessments_are_qualification_evidence": False,
             "qualification_inputs_reviewed_only": True,
+            "commercial_research_observations_qualification_usable": False,
+            "commercial_research_persisted": False,
             "automated_first_party_evidence_promotion": True,
             "automated_public_contact_policy": bool(autonomous),
             "public_contact_discovery_affects_qualification": False,
