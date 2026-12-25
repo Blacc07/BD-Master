@@ -326,23 +326,32 @@ def verify_s3_backup_bucket_protection(
             [aws, "s3api", "get-bucket-versioning", "--bucket", bucket],
             check=True, capture_output=True, text=True, timeout=timeout_seconds,
         )
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError("Could not verify S3 backup bucket versioning") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("S3 backup bucket versioning check timed out") from exc
+
+    try:
+        versioning = json.loads(versioning_result.stdout)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError("S3 returned invalid bucket-versioning metadata") from exc
+    if versioning.get("Status") != "Enabled":
+        raise RuntimeError("S3 backup bucket versioning is not enabled")
+
+    try:
         lock_result = subprocess.run(
             [aws, "s3api", "get-object-lock-configuration", "--bucket", bucket],
             check=True, capture_output=True, text=True, timeout=timeout_seconds,
         )
     except subprocess.CalledProcessError as exc:
-        raise RuntimeError("Could not verify S3 backup bucket protection configuration") from exc
+        raise RuntimeError("Could not verify S3 Object Lock configuration") from exc
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("S3 backup bucket protection check timed out") from exc
+        raise RuntimeError("S3 Object Lock configuration check timed out") from exc
 
     try:
-        versioning = json.loads(versioning_result.stdout)
         lock = json.loads(lock_result.stdout)
     except (TypeError, json.JSONDecodeError) as exc:
-        raise RuntimeError("S3 returned invalid bucket-protection metadata") from exc
-
-    if versioning.get("Status") != "Enabled":
-        raise RuntimeError("S3 backup bucket versioning is not enabled")
+        raise RuntimeError("S3 returned invalid Object Lock metadata") from exc
 
     configuration = lock.get("ObjectLockConfiguration") or {}
     if configuration.get("ObjectLockEnabled") != "Enabled":
