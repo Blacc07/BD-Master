@@ -721,6 +721,7 @@ def test_offsite_download_fsyncs_verified_artifact_and_destination_directory(tmp
     import json
     import os
     import subprocess
+    from datetime import datetime, timedelta, timezone
     from pathlib import Path
     from bd_master.database.offsite import download_verified_backup_from_s3
 
@@ -734,6 +735,9 @@ def test_offsite_download_fsyncs_verified_artifact_and_destination_directory(tmp
                 args, 0,
                 json.dumps({
                     "ContentLength": len(payload),
+                    "LastModified": datetime.now(timezone.utc).isoformat(),
+                    "ObjectLockMode": "COMPLIANCE",
+                    "ObjectLockRetainUntilDate": (datetime.now(timezone.utc) + timedelta(days=45)).isoformat(),
                     "Metadata": {"sha256": digest},
                     "ServerSideEncryption": "AES256",
                 }),
