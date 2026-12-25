@@ -437,3 +437,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Froze the nested scoring-weight maps used by the autonomous decision engine as well as the hard-exclusion policy. Both the outer pipeline map and each per-pipeline weight map are read-only; tests prove neither can be mutated at runtime.
 
 - Froze the credential-parameter denylists used by commercial observation URLs, company website URLs, and first-party research URLs as immutable sets, preventing accidental runtime policy mutation.
+
+- Credential-name normalization now trims whitespace around decoded URL parameter names and structured mapping keys before matching; regressions cover percent-encoded padding in commercial and first-party URLs and padded structured fields.
