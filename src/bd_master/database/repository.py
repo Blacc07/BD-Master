@@ -1489,6 +1489,25 @@ class SQLiteRepository:
             )
             item["contacts"] = self.list_contacts(item["company_id"])
             item["decision_maker_count"] = len(item["contacts"])
+            if item["contacts"]:
+                contact_refs = [
+                    {
+                        "full_name": contact["full_name"],
+                        "role": contact["role"],
+                        "source_url": contact["source_url"],
+                        "email": contact.get("email"),
+                    }
+                    for contact in item["contacts"]
+                ]
+                for recommendation in item["service_recommendations"]:
+                    recommendation["pitch_brief"]["decision_maker"] = {
+                        "status": "SOURCE_ATTRIBUTED_PUBLIC_CONTACTS_AVAILABLE",
+                        "contacts": contact_refs,
+                        "selection_guidance": (
+                            "Select the contact whose explicitly published role best matches "
+                            "the service conversation. The title is not proof of buying authority."
+                        ),
+                    }
             result.append(item)
         return result
 
