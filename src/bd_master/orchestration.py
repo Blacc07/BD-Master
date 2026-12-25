@@ -423,7 +423,10 @@ def run_cycle(
             continue
         try:
             first_party_claims = repository.list_crypto_payment_metric_claims(company_id)
-            prior_payment_candidates = repository.list_crypto_payment_external_corroboration(company_id)
+            prior_payment_candidates = (
+                repository.list_crypto_payment_external_corroboration(company_id)
+                if hasattr(repository, "list_crypto_payment_external_corroboration") else []
+            )
         except Exception as exc:
             external_corroboration_errors.append(
                 f"payment_corroboration {company_id}: first_party_claims "
