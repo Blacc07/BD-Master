@@ -361,3 +361,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Extended the provenance credential filter recursively into structured observation values. Credential-named mapping keys and bearer/basic-token or key/secret assignment strings are rejected before immutable payload publication. Added nested payload regressions.
 
 - Expanded the credential-field denylist to cover API/auth/bearer tokens, private/signing keys, credentials, secrets, passwords, and authorization fields in both observation payloads and company website query/fragment parameters.
+
+- Expanded free-text secret-pattern matching to cover API/auth/bearer tokens, private/signing keys, credentials, and secret/password assignments, not just bearer headers and API-key labels. Added private-key and API-token excerpt regressions.
