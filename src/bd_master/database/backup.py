@@ -206,7 +206,6 @@ def backup_database_encrypted(
         with tempfile.TemporaryDirectory(
             prefix=".bd-master-backup-", dir=f"/proc/self/fd/{destination_parent_fd}",
         ) as workdir:
-            work = Path(workdir)
             work_fd = os.open(workdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
             plaintext = f"/proc/self/fd/{work_fd}/database.sqlite3"
             encrypted = f"/proc/self/fd/{work_fd}/database.sqlite3.gpg"
@@ -334,7 +333,7 @@ def restore_database_encrypted(
                 else:
                     try:
                         os.link(
-                            plaintext.name, destination_name,
+                            "restored.sqlite3", destination_name,
                             src_dir_fd=work_fd, dst_dir_fd=destination_parent_fd,
                             follow_symlinks=False,
                         )
