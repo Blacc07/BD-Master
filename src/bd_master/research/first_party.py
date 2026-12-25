@@ -21,6 +21,11 @@ _SECRET_TEXT_PATTERN = re.compile(
     r"signing[_-]?key|credentials?|password)"
     r"\s*[:=]\s*['\"]?[^,\s'\";]{6,}"
 )
+_SECRET_JSON_KEY_PATTERN = re.compile(
+    r"""(?i)["'](?:api[_-]?(?:key|token)|auth[_-]?token|bearer[_-]?token|access[_-]?token|"""
+    r"""refresh[_-]?token|client[_-]?secret|private[_-]?key|secret[_-]?key|"""
+    r"""signing[_-]?key|credentials?|password)["']\s*:"""
+)
 TIMEOUT_SECONDS = 12
 USER_AGENT = "BD-Master-Research/0.1 (+https://github.com/Blacc07/BD-Master)"
 _SECRET_URL_KEYS = {
@@ -184,7 +189,7 @@ class _TextExtractor(HTMLParser):
             self._in_title = False
         if tag == "script" and self._capture_jsonld:
             raw = "".join(self._jsonld_parts).strip()
-            if raw and not _SECRET_TEXT_PATTERN.search(raw):
+            if raw and not _SECRET_TEXT_PATTERN.search(raw) and not _SECRET_JSON_KEY_PATTERN.search(raw):
                 self.structured_data.append(raw[:200_000])
                 try:
                     structured = json.loads(raw)
