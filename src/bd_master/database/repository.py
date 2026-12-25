@@ -412,6 +412,165 @@ class SQLiteRepository:
                 assessment_id = int(existing["assessment_id"]) if existing else 0
             return assessment_id
 
+
+    def automatically_approve_first_party_verification(
+        self, company_id: str, assessment_id: int,
+    ) -> dict:
+        """Promote only a fresh, immutable verifier result under the signed analyst identity."""
+        if isinstance(assessment_id, bool) or not isinstance(assessment_id, int) or assessment_id < 1:
+            raise ValueError("assessment_id must be a positive integer")
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT a.assessment_id,a.company_id,a.pipeline,a.source_url,
+                          a.retrieved_at,a.assessment_status,a.assessment_json,
+                          a.qualification_usable,co.website
+                   FROM first_party_verification_assessments a
+                   JOIN companies co ON co.company_id=a.company_id
+                   WHERE a.assessment_id=? AND a.company_id=?""",
+                (assessment_id, company_id),
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Unknown first-party verification assessment: {assessment_id}")
+            previous = connection.execute(
+                "SELECT review_id,decision,reviewer,evidence_count FROM first_party_verification_reviews WHERE assessment_id=?",
+                (assessment_id,),
+            ).fetchone()
+            if previous is not None:
+                return {
+                    "assessment_id": assessment_id,
+                    "review_id": int(previous["review_id"]),
+                    "decision": previous["decision"],
+                    "analyst": previous["reviewer"],
+                    "evidence_count": int(previous["evidence_count"]),
+                    "status": "ALREADY_DECIDED",
+                }
+
+            assessment = json.loads(row["assessment_json"])
+            if (row["assessment_status"] != "SOURCE_AND_IDENTITY_VERIFIED"
+                    or assessment.get("status") != "SOURCE_AND_IDENTITY_VERIFIED"
+                    or row["qualification_usable"] != 0
+                    or assessment.get("qualification_usable") is not False
+                    or assessment.get("commercial_metrics") != {}
+                    or assessment.get("company_id") != company_id
+                    or assessment.get("pipeline") != row["pipeline"]
+                    or assessment.get("source_url") != row["source_url"]):
+                raise ValueError("Only a matching, verified, non-qualifying first-party assessment can be promoted")
+            try:
+                observed = datetime.fromisoformat(row["retrieved_at"].replace("Z", "+00:00"))
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("Assessment timestamp must be timezone-aware ISO-8601") from exc
+            if observed.tzinfo is None or observed.utcoffset() is None:
+                raise ValueError("Assessment timestamp must include a timezone")
+            observed = observed.astimezone(timezone.utc)
+            if observed > now_dt + timedelta(minutes=5) or now_dt - observed > timedelta(days=90):
+                raise ValueError("Automated evidence promotion requires a fresh assessment no older than 90 days")
+            claims = assessment.get("verified_claims")
+            if not isinstance(claims, list) or not claims:
+                raise ValueError("Verified first-party claims are required for automated promotion")
+
+            promotion = {
+                "decision_type": "AUTOMATED_FIRST_PARTY_EVIDENCE_PROMOTION",
+                "assessment_id": assessment_id,
+                "company_id": company_id,
+                "pipeline": row["pipeline"],
+                "status": "APPROVED_AS_EVIDENCE",
+                "submission_eligible": False,
+                "opportunity_score": 0.0,
+                "evidence_confidence": 0.0,
+                "evaluated_at": now,
+                "evidence": claims,
+            }
+            signed = sign_automated_decision(promotion)
+            if not verify_automated_decision_signature(signed):
+                raise ValueError("Automated analyst signature verification failed")
+            actor = signed["analyst_attribution"]["principal"]
+            evidence_ids = []
+            with connection:
+                # Re-read the immutable assessment and review slot under the write
+                # transaction so concurrent cycles cannot approve it twice.
+                current = connection.execute(
+                    """SELECT assessment_status,assessment_json,qualification_usable
+                       FROM first_party_verification_assessments
+                       WHERE assessment_id=? AND company_id=?""",
+                    (assessment_id, company_id),
+                ).fetchone()
+                if current is None or current["assessment_status"] != "SOURCE_AND_IDENTITY_VERIFIED" or current["qualification_usable"] != 0:
+                    raise ValueError("First-party assessment changed before automated promotion")
+                if connection.execute(
+                    "SELECT 1 FROM first_party_verification_reviews WHERE assessment_id=?",
+                    (assessment_id,),
+                ).fetchone():
+                    raise ValueError("First-party assessment already has an immutable decision")
+                for item in claims:
+                    if (not isinstance(item, dict)
+                            or item.get("source_url") != row["source_url"]
+                            or not isinstance(item.get("claim"), str)
+                            or not isinstance(item.get("excerpt"), str)
+                            or not item["excerpt"].strip()):
+                        raise ValueError("Verified claim is malformed or has mismatched source attribution")
+                    cursor = connection.execute(
+                        """INSERT OR IGNORE INTO evidence(
+                           company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+                           ) VALUES(?,?,?,?,?,?,?,?)""",
+                        (
+                            company_id, row["pipeline"], item["source_name"], item["source_url"],
+                            item["claim"], item["excerpt"], item["observed_at"],
+                            float(item["source_reliability"]),
+                        ),
+                    )
+                    if cursor.rowcount:
+                        evidence_ids.append(int(cursor.lastrowid))
+                    else:
+                        existing = connection.execute(
+                            """SELECT evidence_id FROM evidence WHERE company_id=? AND pipeline=?
+                               AND source_url=? AND claim=? AND excerpt=?""",
+                            (company_id, row["pipeline"], item["source_url"], item["claim"], item["excerpt"]),
+                        ).fetchone()
+                        if existing:
+                            evidence_ids.append(int(existing["evidence_id"]))
+                review_payload = {
+                    **promotion,
+                    "analyst_attribution": signed["analyst_attribution"],
+                    "evidence_ids": evidence_ids,
+                }
+                cursor = connection.execute(
+                    """INSERT INTO first_party_verification_reviews(
+                       assessment_id,company_id,decision,evidence_count,reviewer,
+                       reviewed_at,notes,review_json
+                       ) VALUES(?,?,'APPROVE_AS_EVIDENCE',?,?,?,?,?)""",
+                    (
+                        assessment_id, company_id, len(evidence_ids), actor, now,
+                        "Automated analyst decision; signed attribution is retained in review_json.",
+                        json.dumps(review_payload, sort_keys=True),
+                    ),
+                )
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (
+                        company_id, "first_party_evidence_automatically_promoted", actor,
+                        json.dumps({
+                            "assessment_id": assessment_id,
+                            "pipeline": row["pipeline"],
+                            "decision": "APPROVE_AS_EVIDENCE",
+                            "evidence_ids": evidence_ids,
+                            "analyst_attribution": signed["analyst_attribution"],
+                        }, sort_keys=True), now,
+                    ),
+                )
+            return {
+                "assessment_id": assessment_id,
+                "review_id": int(cursor.lastrowid),
+                "decision": "APPROVE_AS_EVIDENCE",
+                "analyst": actor,
+                "evidence_count": len(evidence_ids),
+                "status": "EVIDENCE_PROMOTED",
+                "qualification_eligible": False,
+            }
+
+
     def review_first_party_verification(
         self,
         company_id: str,
