@@ -170,6 +170,53 @@ def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsy
     assert len(repo.list_submissions("market_making_hft")) == 1
 
 
+def test_unreviewed_external_hft_claim_labels_do_not_satisfy_independent_evidence_gate(tmp_path):
+    repo = SQLiteRepository(tmp_path / "unreviewed-independent-hft.sqlite3")
+    company = Company("Example Market Maker", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    for claim in (
+        "company_identity_and_first_party_presence",
+        "market_making_or_hft_activity",
+        "institutional_or_professional_presence",
+        "commercial_capacity",
+    ):
+        _add(repo, company.company_id, "market_making_hft", claim)
+    # The records exist, but no separate analyst review attests to their provenance.
+    repo.add_evidence(
+        company.company_id, "market_making_hft",
+        Evidence("Exchange registry", "https://exchange-registry.example/account",
+                 "company_exchange_account_control",
+                 "Registry independently links company to the exchange account.",
+                 confidence=0.95),
+        actor="untrusted_ingestion_label",
+    )
+    repo.add_evidence(
+        company.company_id, "market_making_hft",
+        Evidence("Regulatory filing", "https://regulator.example/trading",
+                 "verified_company_trading_activity",
+                 "Filing independently documents company trading activity.",
+                 confidence=0.95),
+        actor="untrusted_ingestion_label",
+    )
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft",
+        _metric_bundle("https://example.com/evidence"),
+    )
+    decision = evaluate_candidate(payload)
+    assert "company_exchange_account_control" not in {
+        item["claim"] for item in payload["evidence"]
+    }
+    assert "verified_company_trading_activity" not in {
+        item["claim"] for item in payload["evidence"]
+    }
+    assert len([
+        item for item in payload["stale_evidence"]
+        if item["reason"] == "MISSING_EXPLICIT_HFT_INDEPENDENT_REVIEW"
+    ]) == 2
+    assert decision.status == "MONITOR"
+    assert decision.submission_eligible is False
+
+
 
 def _add_at(repo, company_id, pipeline, claim, observed_at, source_url="https://example.com/evidence"):
     inserted = repo.add_evidence(
