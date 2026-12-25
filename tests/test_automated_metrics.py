@@ -60,6 +60,17 @@ def test_crypto_payment_metrics_require_their_own_evidence_claims():
     assert metrics["ability_to_pay"]["value"] == 80.0
 
 
+def test_payment_product_disclosure_does_not_create_payment_activity_metric():
+    evidence = [
+        _evidence("crypto_payment_product_or_infrastructure", "Stablecoin payment API and merchant settlement rails."),
+        _evidence("business_customer_or_merchant_focus", "Supports merchants across several countries."),
+    ]
+    metrics = build_automated_commercial_metrics("crypto_payments", evidence)
+    assert "crypto_payment_fit" in metrics
+    assert "payment_activity" not in metrics
+
+
+
 def test_automated_metrics_do_not_invent_missing_dimensions():
     metrics = build_automated_commercial_metrics(
         "market_making_hft",
