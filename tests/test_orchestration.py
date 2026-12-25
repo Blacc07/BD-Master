@@ -1305,7 +1305,7 @@ def test_cycle_invokes_commercial_adapters_with_bounded_company_scope(monkeypatc
     monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
 
     class BoundedRepository(FakeRepository):
-        def list_companies(self):
+        def list_identity_match_companies(self):
             return [
                 {"company_id": "co-1", "name": "One", "website": "https://one.example"},
                 {"company_id": "co-2", "name": "Two", "website": "https://two.example"},
@@ -1334,7 +1334,7 @@ def test_cycle_reports_commercial_provider_failure_without_qualifying(monkeypatc
     monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
 
     class OneCompanyRepository(FakeRepository):
-        def list_companies(self):
+        def list_identity_match_companies(self):
             return [{"company_id": "co-1", "name": "One",
                      "website": "https://one.example"}]
 
