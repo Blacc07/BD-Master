@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -212,7 +212,7 @@ def test_sqlite_run_cycle_reports_stale_evidence_and_keeps_candidate_ineligible(
             "Old market activity report", "https://markets.example/activity",
             "market_making_or_hft_activity",
             "Historical market-making activity statement.",
-            observed_at=now - __import__("datetime").timedelta(days=91),
+            observed_at=now - timedelta(days=91),
             confidence=0.99,
         ),
         actor="reviewer",
