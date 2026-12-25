@@ -129,6 +129,8 @@ def test_commercial_observation_rejects_credential_query_parameters():
         observation(source_url="https://research.example/report?%20access_token%20=secret-value")
     with pytest.raises(CommercialAdapterError, match="credential query parameters"):
         observation(source_url="https://research.example/report?access%20token=secret-value")
+    with pytest.raises(CommercialAdapterError, match="credential material"):
+        observation(source_url="https://research.example/report?q=Bearer%20abcdefghijklmnop")
 
 
 def test_commercial_observation_requires_timezone_aware_timestamp():
