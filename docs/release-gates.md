@@ -145,3 +145,35 @@ Audit basis: current integration branch source at the time of this review, inclu
 - The commercial adapter stage remains `NOT_CONFIGURED` by default. Its observations are report-only, unpersisted, and excluded from reviewed evidence, commercial metrics, qualification, and submissions.
 - Documented the minimum independent evidence and transport requirements for future HFT/liquidity and Crypto Payments providers in `docs/public-data-adapters.md`. These are acceptance criteria, not claims that a provider has been implemented.
 - **Gate 1 remains NOT PASSED.** No trusted live commercial provider has been selected or validated; no real-prospect shadow run has been completed. The report-only adapter contract does not close the live commercial-input gap.
+
+
+## Source feasibility decision — 2026-12-25
+
+A focused assessment of official public and provider documentation found no
+anonymous public source that can independently establish either company-
+controlled exchange trading or private merchant payment activity.
+
+- Binance public Spot data remains exchange-wide context. Its account and
+  trade-history endpoints are signed `USER_DATA` operations, so any future
+  account-level collection requires prospect authorization and independent
+  account-to-legal-entity binding.
+- The Nigeria CAC Beneficial Ownership Register can support Persons with
+  Significant Control / ownership-chain checks. It does not prove exchange
+  account control, trading, merchant processing, or payment volume.
+- Adyen API access is credential- and account-scope-dependent. It is a
+  possible authorized merchant/platform integration path, not a public
+  third-party prospect lookup.
+- Public disclosures and official company pages remain first-party research;
+  they cannot satisfy the independent HFT account-control/trading or verified
+  payment-activity requirements.
+
+Decision: do not add anonymous scraping or infer private commercial activity
+from public market, ownership, product, wallet, or aggregate data. Keep
+commercial adapters report-only. The next acceptable provider path is a
+prospect-authorized, least-privilege read-only integration or independently
+auditable records, with legal-entity/account binding, defined coverage window,
+provenance, reviewer approval, and revocation/retention controls.
+
+This source assessment does not close Gate 1. Trusted live providers,
+negative/stale/conflicting/idempotent acceptance, and real-prospect shadow
+testing remain outstanding.
