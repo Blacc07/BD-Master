@@ -68,6 +68,17 @@ def load_publisher_registry(path: str | Path) -> dict:
                 if not isinstance(entry.get(key), str) or not entry[key].strip():
                     raise ValueError(f"Verified publisher entries require {key}")
             normalized["evidence_urls"] = _https_evidence(entry.get("evidence_urls"))
+            syndication_groups = entry.get("syndication_group_ids", [])
+            if not isinstance(syndication_groups, list) or any(
+                not isinstance(value, str) or not value.strip()
+                for value in syndication_groups
+            ):
+                raise ValueError("syndication_group_ids must be a list of non-empty strings")
+            normalized["syndication_group_ids"] = sorted(set(syndication_groups))
+            if normalized["syndication_group_ids"]:
+                normalized["syndication_evidence_urls"] = _https_evidence(
+                    entry.get("syndication_evidence_urls")
+                )
             verified_at = entry.get("verified_at")
             if not isinstance(verified_at, str):
                 raise ValueError("Verified publisher entries require verified_at")
@@ -105,3 +116,70 @@ def lookup_publisher(registry: dict, domain: str | None) -> dict | None:
     if not entry or entry.get("status") != "VERIFIED":
         return None
     return dict(entry)
+
+
+
+def compare_publishers(registry: dict, first_domain: str, second_domain: str) -> dict:
+    """Compare only explicit, verified registry relationships between two domains.
+
+    Different recorded IDs are not proof of editorial independence. This
+    function is descriptive metadata and never approves corroboration.
+    """
+    first = lookup_publisher(registry, first_domain)
+    second = lookup_publisher(registry, second_domain)
+    base = {
+        "first_domain": first_domain,
+        "second_domain": second_domain,
+        "independence_verified": False,
+        "may_approve_corroboration": False,
+        "qualification_usable": False,
+    }
+    if first is None or second is None:
+        return {
+            **base,
+            "relationship_status": "UNVERIFIED_PUBLISHER",
+            "shared_relationships": [],
+            "evidence_urls": [],
+        }
+
+    relationships = []
+    for field, relationship_type in (
+        ("publisher_group_id", "SAME_PUBLISHER_GROUP"),
+        ("legal_owner_id", "SHARED_LEGAL_OWNER"),
+        ("editorial_control_id", "SHARED_EDITORIAL_CONTROL"),
+    ):
+        if first.get(field) == second.get(field):
+            relationships.append({
+                "type": relationship_type,
+                "identifier": first[field],
+            })
+
+    first_syndication = set(first.get("syndication_group_ids", []))
+    second_syndication = set(second.get("syndication_group_ids", []))
+    for identifier in sorted(first_syndication & second_syndication):
+        relationships.append({
+            "type": "SHARED_SYNDICATION_NETWORK",
+            "identifier": identifier,
+        })
+
+    evidence_urls = sorted(set(first.get("evidence_urls", [])) | set(second.get("evidence_urls", [])))
+    if any(item["type"] == "SHARED_SYNDICATION_NETWORK" for item in relationships):
+        evidence_urls = sorted(
+            set(evidence_urls)
+            | set(first.get("syndication_evidence_urls", []))
+            | set(second.get("syndication_evidence_urls", []))
+        )
+
+    return {
+        **base,
+        "relationship_status": (
+            "SHARED_PUBLISHER_RELATIONSHIP" if relationships
+            else "NO_SHARED_RELATIONSHIP_RECORDED_INDEPENDENCE_UNPROVEN"
+        ),
+        "shared_relationships": relationships,
+        "evidence_urls": evidence_urls,
+        "publisher_registry_verified_at": {
+            first_domain: first.get("verified_at"),
+            second_domain: second.get("verified_at"),
+        },
+    }
