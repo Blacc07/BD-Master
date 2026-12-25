@@ -57,6 +57,8 @@ def test_commercial_dimension_allowlist_matches_qualification_dimensions():
     )
     assert "reported_customer_count" in commercial_dimensions[Pipeline.CRYPTO_PAYMENTS.value]
     assert "reported_customer_count" not in commercial_dimensions[Pipeline.MARKET_MAKING_HFT.value]
+    with pytest.raises(TypeError):
+        COMMERCIAL_DIMENSIONS[Pipeline.MARKET_MAKING_HFT] = frozenset({"unsafe_custom_dimension"})
 
 
 def test_commercial_observation_accepts_pipeline_specific_hft_dimension():
