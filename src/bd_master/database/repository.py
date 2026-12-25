@@ -231,8 +231,15 @@ class SQLiteRepository:
             ).fetchone() is None:
                 raise KeyError(f"Unknown company: {company_id}")
             rows = connection.execute(
-                """SELECT source_name,source_url,claim,excerpt,observed_at,confidence
-                   FROM evidence WHERE company_id=? AND pipeline=?
+                """SELECT e.evidence_id,e.source_name,e.source_url,e.claim,e.excerpt,e.observed_at,e.confidence,
+                          r.reviewer AS independent_reviewed_by,
+                          r.reviewed_at AS independent_reviewed_at,
+                          r.company_attribution_confirmed,
+                          r.claim_attribution_confirmed,
+                          r.source_independence_confirmed
+                   FROM evidence e
+                   LEFT JOIN hft_independent_evidence_reviews r ON r.evidence_id=e.evidence_id
+                   WHERE e.company_id=? AND e.pipeline=?
                    ORDER BY evidence_id""",
                 (company_id, pipeline_value.value),
             ).fetchall()
@@ -274,6 +281,79 @@ class SQLiteRepository:
                                  "source_url": evidence.source_url}), now),
                 )
             return bool(cursor.rowcount)
+
+
+    def review_hft_independent_evidence(
+        self, company_id: str, pipeline: str, claim: str, source_url: str,
+        reviewer: str, *, company_attribution_confirmed: bool,
+        claim_attribution_confirmed: bool, source_independence_confirmed: bool,
+        notes: str,
+    ) -> int:
+        """Attest to exact company attribution and source independence for one HFT evidence row."""
+        allowed = {
+            "company_exchange_account_control",
+            "verified_company_trading_activity",
+        }
+        if pipeline != Pipeline.MARKET_MAKING_HFT.value or claim not in allowed:
+            raise ValueError("Only the two independent HFT evidence claims can be reviewed here")
+        if not isinstance(reviewer, str) or not reviewer.strip():
+            raise ValueError("An authenticated reviewer identity is required")
+        if (company_attribution_confirmed is not True
+                or claim_attribution_confirmed is not True
+                or source_independence_confirmed is not True):
+            raise ValueError("All company, claim and source-independence confirmations are required")
+        if not isinstance(notes, str) or len(notes.strip()) < 20:
+            raise ValueError("Review notes must contain at least 20 characters")
+        source = urlparse(source_url)
+        try:
+            standard_port = source.port in (None, 443)
+        except ValueError:
+            standard_port = False
+        if (source.scheme != "https" or not source.hostname or source.username
+                or source.password or not standard_port):
+            raise ValueError("Independent evidence source must be standard-port HTTPS")
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT e.evidence_id,e.source_url,e.claim,e.pipeline,c.website
+                   FROM evidence e JOIN companies c ON c.company_id=e.company_id
+                   WHERE e.company_id=? AND e.pipeline=? AND e.claim=? AND e.source_url=?""",
+                (company_id, pipeline, claim, source_url),
+            ).fetchone()
+            if row is None:
+                raise KeyError("The exact company, pipeline, claim and source evidence row must exist before review")
+            official = urlparse(row["website"])
+            official_host = (official.hostname or "").lower().removeprefix("www.")
+            source_host = source.hostname.lower().removeprefix("www.")
+            if (not official_host or official.scheme != "https"
+                    or source_host == official_host
+                    or source_host.endswith("." + official_host)
+                    or official_host.endswith("." + source_host)):
+                raise ValueError("Independent evidence must be hosted outside the company's official domain")
+            existing = connection.execute(
+                "SELECT review_id FROM hft_independent_evidence_reviews WHERE evidence_id=?",
+                (row["evidence_id"],),
+            ).fetchone()
+            if existing:
+                raise ValueError("This HFT evidence row already has an immutable review")
+            cursor = connection.execute(
+                """INSERT INTO hft_independent_evidence_reviews(
+                   evidence_id,company_id,pipeline,claim,source_url,reviewer,reviewed_at,
+                   company_attribution_confirmed,claim_attribution_confirmed,
+                   source_independence_confirmed,notes
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (row["evidence_id"], company_id, pipeline, claim, source_url,
+                 reviewer.strip(), now, 1, 1, 1, notes.strip()),
+            )
+            connection.execute(
+                """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                   VALUES(?,?,?,?,?)""",
+                (company_id, "hft_independent_evidence_reviewed", reviewer.strip(),
+                 json.dumps({"evidence_id": row["evidence_id"], "claim": claim,
+                             "source_url": source_url, "source_independence_confirmed": True}),
+                 now),
+            )
+            return int(cursor.lastrowid)
 
 
     def save_first_party_verification(
