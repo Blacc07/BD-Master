@@ -47,6 +47,79 @@ def test_invalid_feed_url_is_rejected():
         RSSFeedConfig("bad", "file:///etc/passwd", Pipeline.CRYPTO_PAYMENTS, ("payment",))
 
 
+def test_feed_url_requires_credential_free_https_standard_port():
+    for url in (
+        "http://feed.example/rss",
+        "https://user:pass@feed.example/rss",
+        "https://feed.example:8443/rss",
+    ):
+        with pytest.raises(ValueError, match="HTTPS"):
+            RSSFeedConfig("unsafe", url, Pipeline.CRYPTO_PAYMENTS, ("payment",))
+
+
+def test_rss_redirect_handler_allows_same_host_https_only():
+    from urllib.request import Request
+    from bd_master.discovery.rss import _SameHostHTTPSRedirectHandler
+
+    handler = _SameHostHTTPSRedirectHandler()
+    request = Request("https://feed.example/rss")
+    result = handler.redirect_request(
+        request, None, 301, "Moved", {}, "https://feed.example/v2/rss",
+    )
+    assert result.full_url == "https://feed.example/v2/rss"
+
+
+@pytest.mark.parametrize("target", [
+    "https://attacker.example/collect",
+    "http://feed.example/rss",
+    "https://feed.example:8443/rss",
+    "https://user:pass@feed.example/rss",
+])
+def test_rss_redirect_handler_rejects_unsafe_targets(target):
+    from urllib.request import Request
+    from bd_master.discovery.rss import _SameHostHTTPSRedirectHandler
+
+    handler = _SameHostHTTPSRedirectHandler()
+    request = Request("https://feed.example/rss")
+    with pytest.raises(ValueError, match="unsafe"):
+        handler.redirect_request(request, None, 302, "Found", {}, target)
+
+
+def test_rss_fetch_requires_xml_content_type(monkeypatch):
+    from types import SimpleNamespace
+    import bd_master.discovery.rss as rss_module
+
+    class Response:
+        def __init__(self, content_type):
+            self.headers = SimpleNamespace(get_content_type=lambda: content_type)
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, limit):
+            return RSS
+
+    class Opener:
+        def __init__(self, content_type):
+            self.content_type = content_type
+        def open(self, request, timeout):
+            assert timeout == 15
+            return Response(self.content_type)
+
+    monkeypatch.setattr(
+        rss_module, "build_opener",
+        lambda *handlers: Opener("application/rss+xml"),
+    )
+    assert rss_module.RSSDiscoveryAdapter._fetch("https://feed.example/rss") == RSS
+
+    monkeypatch.setattr(
+        rss_module, "build_opener",
+        lambda *handlers: Opener("text/html"),
+    )
+    with pytest.raises(ValueError, match="content type"):
+        rss_module.RSSDiscoveryAdapter._fetch("https://feed.example/rss")
+
+
 def test_adapter_filters_by_pipeline_and_deduplicates():
     hft = RSSFeedConfig("HFT", "https://feed.example/hft", Pipeline.MARKET_MAKING_HFT, ("market making",))
     payments = RSSFeedConfig("Payments", "https://feed.example/pay", Pipeline.CRYPTO_PAYMENTS, ("market making",))
