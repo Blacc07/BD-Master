@@ -59,7 +59,7 @@ def collect_commercial_research(
         raise ValueError("commercial provider call budget exceeded")
 
     names: set[str] = set()
-    validated_adapters: list[tuple[CommercialResearchAdapter, str]] = []
+    validated_adapters: list[tuple[CommercialResearchAdapter, str, object]] = []
     for adapter in adapters:
         name = getattr(adapter, "name", None)
         if not isinstance(name, str) or not name.strip():
@@ -68,10 +68,11 @@ def collect_commercial_research(
             raise ValueError("commercial adapter names must be safe 1-64 character identifiers")
         if name in names:
             raise ValueError("commercial adapter names must be unique")
-        if not callable(getattr(adapter, "fetch_company_observations", None)):
+        fetch_observations = getattr(adapter, "fetch_company_observations", None)
+        if not callable(fetch_observations):
             raise ValueError(f"commercial adapter {name!r} has no fetch method")
         names.add(name)
-        validated_adapters.append((adapter, name))
+        validated_adapters.append((adapter, name, fetch_observations))
 
     safe_companies: list[Mapping[str, str]] = []
     seen_company_ids: set[str] = set()
@@ -121,10 +122,10 @@ def collect_commercial_research(
     for company in safe_companies:
         company_id = company["company_id"]
         for pipeline in pipelines:
-            for adapter, adapter_name in validated_adapters:
+            for adapter, adapter_name, fetch_observations in validated_adapters:
                 attempted += 1
                 try:
-                    raw = adapter.fetch_company_observations(company, pipeline)
+                    raw = fetch_observations(company, pipeline)
                 except Exception as exc:
                     # Exception messages are provider-controlled, even when a
                     # provider raises our public exception class deliberately.
