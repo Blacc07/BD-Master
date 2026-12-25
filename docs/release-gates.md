@@ -453,3 +453,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - S3 upload preparation now snapshots source device/inode/size/mtime/ctime and rejects a changed source after hashing or immediately before PutObject. A regression mutates the backup during hashing and proves no upload occurs.
 
 - JSON-LD sensitive-key detection now tolerates repeated spaces, underscores, or hyphens between key components; the regression uses a repeated-space `"access  token"` key.
+
+- URL preflight now also scans the complete URL string for bearer/basic-token and key/secret assignment patterns, catching credential text embedded in otherwise innocuous query parameter values; regressions cover commercial, company, and first-party URLs.
