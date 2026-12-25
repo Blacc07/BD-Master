@@ -45,8 +45,10 @@ def test_repository_records_explicit_audit_event(tmp_path):
 
 
 
-def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(tmp_path):
+def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(tmp_path, monkeypatch):
     from bd_master.qualification.decision import evaluate_candidate
+    from bd_master.qualification.automated_analyst import ANALYST_PRINCIPAL, sign_automated_decision
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
 
     repo = SQLiteRepository(tmp_path / "automated.sqlite3")
     company = Company("Example Market Maker", "https://example.com")
@@ -111,8 +113,8 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
         "commercial_metrics": metrics,
         "evidence": [source_a, source_b, source_c, source_d, source_e],
     }
-    decision = evaluate_candidate(payload).to_dict()
-    repo.save_automated_decision(company.company_id, decision, actor="automation")
+    decision = sign_automated_decision(evaluate_candidate(payload).to_dict())
+    repo.save_automated_decision(company.company_id, decision, actor=ANALYST_PRINCIPAL)
     repo.add_contact(
         company.company_id,
         Contact(
@@ -130,8 +132,8 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     assert submissions[0]["contacts"][0]["full_name"] == "Alex Example"
 
     payload["identity_status"] = "UNKNOWN"
-    excluded = evaluate_candidate(payload).to_dict()
-    repo.save_automated_decision(company.company_id, excluded, actor="automation")
+    excluded = sign_automated_decision(evaluate_candidate(payload).to_dict())
+    repo.save_automated_decision(company.company_id, excluded, actor=ANALYST_PRINCIPAL)
     assert repo.list_submissions() == []
     events = repo.list_audit_events(company.company_id)
     assert [event["action"] for event in events].count("automated_qualification_decision") == 2
