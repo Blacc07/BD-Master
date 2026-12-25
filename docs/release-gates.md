@@ -258,3 +258,5 @@ tests, and real-prospect shadow validation remain outstanding.
 
 
 - Added a real-SQLite acceptance replay: the complete reviewed dual-pipeline cycle is executed twice against the same database, and the second pass must not duplicate submissions or identity-match candidates. Exact-head push run #1790 passed 693 tests and PR run #1791 passed 697 tests; both passed GPG AES-256 state encryption. Idempotent replay now has end-to-end coverage; negative/stale/conflicting evidence scenarios still need broader integrated acceptance coverage and real-prospect shadow trials.
+
+- S3 downloads now require a non-null VersionId from the verified HEAD response and use GetObject with that exact version ID; the returned version ID is checked again before publishing. This prevents a key overwrite between metadata inspection and download from silently switching the object being restored. Version-pinned download behavior is covered by tests.
