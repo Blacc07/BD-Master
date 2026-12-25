@@ -28,11 +28,12 @@ def test_run_cycle_qualified_only_returns_only_qualified_leads(monkeypatch, caps
     })
 
     cli.main(["run-cycle", "--db", "test.sqlite3", "--qualified-only"])
-    output = json.loads(capsys.readouterr().out)
+    output_text = capsys.readouterr().out
+    output = json.loads(output_text)
 
     assert output == qualified
     assert all(item["submission_eligible"] is True for item in output)
-    assert "candidate_records" not in capsys.readouterr().out
+    assert "candidate_records" not in output_text
 
 
 def test_submissions_command_returns_only_qualified_records(monkeypatch, capsys):
