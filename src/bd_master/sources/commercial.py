@@ -19,7 +19,6 @@ class CommercialAdapterError(ValueError):
     """A commercial adapter returned an unsafe or misattributed observation."""
 
 
-@dataclass(frozen=True, slots=True)
 def thaw(item: Any) -> Any:
     """Convert the immutable payload snapshot back to JSON-compatible containers."""
     if isinstance(item, Mapping):
@@ -29,6 +28,7 @@ def thaw(item: Any) -> Any:
     return item
 
 
+@dataclass(frozen=True, slots=True)
 class CommercialObservation:
     company_id: str
     pipeline: Pipeline
