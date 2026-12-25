@@ -21,6 +21,7 @@ from bd_master.models import Company, Evidence, Pipeline
                 "company_exchange_account_control": "https://registry.example/account",
                 "verified_company_trading_activity": "https://regulator.example/trading",
                 "retail_only_signal": "https://example.com/retail",
+                "unsupported_entity": "https://registry.example/unsupported",
             },
             {
                 "liquidity_and_trading_activity": "https://example.com/markets",
@@ -39,6 +40,7 @@ from bd_master.models import Company, Evidence, Pipeline
                 "commercial_capacity": "https://example.com/capacity",
                 "verified_payment_activity": "https://processor.example/activity",
                 "consumer_only_signal": "https://example.com/consumer",
+                "unsupported_entity": "https://registry.example/unsupported",
             },
             {
                 "operational_maturity": "https://example.com/operations",
