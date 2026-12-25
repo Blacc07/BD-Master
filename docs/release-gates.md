@@ -342,3 +342,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - This closes a provider-controlled error-message disclosure path in the report-only adapter. Latest CI remains blocked by runner allocation; no pass is claimed for these new commits.
 
 - Adapter labels are now constrained to short safe identifiers; free-form labels containing spaces, authorization text, or token-like values are rejected before provider execution. A regression verifies the provider is not called for an unsafe label.
+
+- The validated adapter identifier is snapshotted once and reused in reports; a mutable adapter `name` property cannot change the identifier after validation. A regression verifies this behavior.
