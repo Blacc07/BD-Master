@@ -40,6 +40,13 @@ HFT_INDEPENDENT_EVIDENCE_CLAIMS = {
     "verified_company_trading_activity",
 }
 
+# Explicit, reviewed exclusion claims apply to the autonomous path as well as
+# the legacy qualification rules. A positive claim must never cancel them.
+PIPELINE_EXCLUDED_EVIDENCE_CLAIMS = {
+    "market_making_hft": frozenset({"retail_only_signal", "unsupported_entity"}),
+    "crypto_payments": frozenset({"consumer_only_signal", "unsupported_entity"}),
+}
+
 CHECK_EVIDENCE_CLAIMS = {
     "market_making_hft": {
         "token_or_entity_identity_verified": "company_identity_and_first_party_presence",
@@ -317,7 +324,12 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
 
     reasons: list[str] = []
     normalized_checks: dict[str, str] = {}
-    definitive_failure = False
+    excluded_claims = sorted(
+        claims_present & PIPELINE_EXCLUDED_EVIDENCE_CLAIMS[pipeline]
+    )
+    definitive_failure = bool(excluded_claims)
+    for claim in excluded_claims:
+        reasons.append(f"Definitive exclusion evidence: {claim}")
     for name in required:
         raw = checks.get(name, "UNKNOWN")
         if isinstance(raw, str):
