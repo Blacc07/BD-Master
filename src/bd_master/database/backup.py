@@ -197,6 +197,17 @@ def backup_database(source_path: str | Path, destination_path: str | Path) -> di
             os.close(destination_parent_fd)
 
 
+
+def _validate_backup_passphrase(passphrase: str) -> None:
+    """Validate a GPG --passphrase-fd value before opening or publishing files."""
+    if not isinstance(passphrase, str) or not passphrase.strip():
+        raise ValueError("A non-empty backup encryption passphrase is required")
+    # GPG reads --passphrase-fd input as a line. Embedded line endings would
+    # silently truncate the intended secret and make operator input ambiguous.
+    if "\\n" in passphrase or "\\r" in passphrase:
+        raise ValueError("Backup encryption passphrases must not contain newline characters")
+
+
 def backup_database_encrypted(
     source_path: str | Path,
     destination_path: str | Path,
@@ -206,8 +217,7 @@ def backup_database_encrypted(
     import shutil
     import subprocess
 
-    if not passphrase or not passphrase.strip():
-        raise ValueError("A non-empty backup encryption passphrase is required")
+    _validate_backup_passphrase(passphrase)
     gpg = shutil.which("gpg")
     if not gpg:
         raise RuntimeError("GPG is required for encrypted backups but was not found")
@@ -307,8 +317,7 @@ def restore_database_encrypted(
     import shutil
     import subprocess
 
-    if not passphrase or not passphrase.strip():
-        raise ValueError("A non-empty backup encryption passphrase is required")
+    _validate_backup_passphrase(passphrase)
     gpg = shutil.which("gpg")
     if not gpg:
         raise RuntimeError("GPG is required for encrypted restores but was not found")
