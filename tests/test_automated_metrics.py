@@ -64,7 +64,7 @@ def test_automated_metrics_do_not_invent_missing_dimensions():
         "market_making_hft",
         [_evidence("market_making_or_hft_activity", "Provides market-making services.")],
     )
-    assert set(metrics) == {"liquidity_and_trading_activity"}
+    assert set(metrics) == {"liquidity_and_trading_activity", "market_quality_need"}
 
 
 def test_automated_metrics_reject_unknown_pipeline():
