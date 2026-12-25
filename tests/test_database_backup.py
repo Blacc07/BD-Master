@@ -427,7 +427,9 @@ def test_offsite_download_verifies_digest_and_publishes_encrypted_file(tmp_path,
                 "",
             )
         Path(args[-1]).write_bytes(payload)
-        return subprocess.CompletedProcess(args, 0, "", "")
+        return subprocess.CompletedProcess(
+            args, 0, json.dumps({"VersionId": "version-123"}), "",
+        )
 
     from pathlib import Path
     monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
@@ -472,7 +474,9 @@ def test_offsite_download_rejects_digest_mismatch_and_keeps_existing_target(tmp_
                 "",
             )
         Path(args[-1]).write_bytes(payload)
-        return subprocess.CompletedProcess(args, 0, "", "")
+        return subprocess.CompletedProcess(
+            args, 0, json.dumps({"VersionId": "version-123"}), "",
+        )
 
     monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
     destination = tmp_path / "existing.gpg"
@@ -552,7 +556,9 @@ def test_offsite_download_no_overwrite_publication_uses_atomic_link(tmp_path, mo
                 "",
             )
         Path(args[-1]).write_bytes(payload)
-        return subprocess.CompletedProcess(args, 0, "", "")
+        return subprocess.CompletedProcess(
+            args, 0, json.dumps({"VersionId": "version-123"}), "",
+        )
 
     monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
     destination = tmp_path / "new.gpg"
@@ -749,7 +755,9 @@ def test_offsite_download_fsyncs_verified_artifact_and_destination_directory(tmp
                 "",
             )
         Path(args[-1]).write_bytes(payload)
-        return subprocess.CompletedProcess(args, 0, "", "")
+        return subprocess.CompletedProcess(
+            args, 0, json.dumps({"VersionId": "version-123"}), "",
+        )
 
     monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
     calls = []
