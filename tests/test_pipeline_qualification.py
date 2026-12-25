@@ -127,3 +127,15 @@ def test_old_evidence_schema_migrates_to_pipeline_scope(tmp_path):
         row = connection.execute("SELECT pipeline,claim FROM evidence").fetchone()
     assert "pipeline" in columns
     assert row == (None, "legacy_claim")
+
+
+
+def test_hard_exclusion_policy_mappings_are_immutable():
+    from bd_master.qualification.rules import (
+        DEFAULT_RULES, PIPELINE_EXCLUDED_EVIDENCE_CLAIMS,
+    )
+
+    with pytest.raises(TypeError):
+        PIPELINE_EXCLUDED_EVIDENCE_CLAIMS[Pipeline.CRYPTO_PAYMENTS.value] = frozenset()
+    with pytest.raises(TypeError):
+        DEFAULT_RULES[Pipeline.CRYPTO_PAYMENTS] = DEFAULT_RULES[Pipeline.MARKET_MAKING_HFT]
