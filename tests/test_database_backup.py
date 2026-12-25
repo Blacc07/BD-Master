@@ -883,3 +883,44 @@ def test_backup_retention_skips_file_replaced_after_planning(tmp_path, monkeypat
     assert result["removed"] == []
     assert result["skipped_changed"] == [target.name]
     assert target.read_bytes() == b"do not delete replacement"
+
+
+@pytest.mark.parametrize(
+    "lock_mode,retention_days",
+    [("GOVERNANCE", 45), ("COMPLIANCE", 5), (None, 45)],
+)
+def test_offsite_upload_rejects_missing_or_weak_object_lock(
+    tmp_path, monkeypatch, lock_mode, retention_days,
+):
+    import hashlib
+    import json
+    import subprocess
+    from datetime import datetime, timedelta, timezone
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    backup = tmp_path / "backup.gpg"
+    payload = b"encrypted backup"
+    backup.write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+
+    def fake_run(args, **kwargs):
+        if args[1:3] == ["s3", "cp"]:
+            return subprocess.CompletedProcess(args, 0, "", "")
+        metadata = {
+            "ContentLength": len(payload),
+            "Metadata": {"sha256": digest},
+            "ServerSideEncryption": "AES256",
+            "ObjectLockRetainUntilDate": (
+                datetime.now(timezone.utc) + timedelta(days=retention_days)
+            ).isoformat(),
+        }
+        if lock_mode is not None:
+            metadata["ObjectLockMode"] = lock_mode
+        return subprocess.CompletedProcess(args, 0, json.dumps(metadata), "")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="COMPLIANCE retention"):
+        upload_encrypted_backup_to_s3(
+            backup, "s3://private-backups/prod/backup.gpg",
+        )
