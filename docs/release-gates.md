@@ -247,3 +247,5 @@ tests, and real-prospect shadow validation remain outstanding.
 - S3 upload verification now also requires the uploaded object's own Object Lock mode to be COMPLIANCE and its retain-until timestamp to meet the configured minimum (30 days by default). Bucket-level preflight alone is insufficient; the upload fails closed if the individual object is not protected. Regression cases cover GOVERNANCE mode, missing lock metadata, and insufficient retention. No real S3 object has been uploaded or inspected.
 
 - Per-object retention duration is now measured from S3's server-reported LastModified timestamp rather than the client clock, avoiding local clock-skew false failures while still requiring the full configured retention interval.
+
+- The S3 upload and bucket-preflight APIs now enforce 30 days as a hard minimum; operators may increase the retention period, but cannot lower it through the CLI or API. A shorter period would require an explicit reviewed policy change rather than a runtime override.
