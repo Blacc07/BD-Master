@@ -148,6 +148,7 @@ class _TextExtractor(HTMLParser):
         self._skip_depth = 0
         self._capture_jsonld = False
         self._jsonld_parts: list[str] = []
+        self._jsonld_size = 0
         self.structured_data: list[str] = []
         self.publication_dates: list[str] = []
 
