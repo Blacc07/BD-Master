@@ -6,22 +6,83 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+import stat
+
+
+def _open_parent_directory(path: str | Path, *, create: bool = False) -> tuple[int, str, Path]:
+    """Open every parent component without following symlinks; return an anchored dir fd."""
+    raw = Path(path)
+    if ".." in raw.parts:
+        raise ValueError("Database paths must not contain parent-directory traversal")
+    absolute = Path(os.path.abspath(os.fspath(raw)))
+    if not absolute.name or absolute.name in {".", ".."}:
+        raise ValueError("Database path must name a file")
+    if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
+        raise RuntimeError("Race-resistant database file operations require POSIX dir_fd and O_NOFOLLOW support")
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
+    current = os.open(absolute.anchor or "/", flags)
+    try:
+        for component in absolute.parts[1:-1]:
+            try:
+                child = os.open(component, flags, dir_fd=current)
+            except FileNotFoundError:
+                if not create:
+                    raise
+                os.mkdir(component, mode=0o700, dir_fd=current)
+                child = os.open(component, flags, dir_fd=current)
+            os.close(current)
+            current = child
+        return current, absolute.name, absolute
+    except BaseException:
+        os.close(current)
+        raise
+
+
+def _open_regular_file(path: str | Path) -> tuple[int, int, str, Path]:
+    parent_fd, name, absolute = _open_parent_directory(path)
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"Database path must be a regular file: {absolute}")
+        return parent_fd, fd, name, absolute
+    except BaseException:
+        os.close(parent_fd)
+        raise
+
+
+def _fd_path(fd: int) -> str:
+    proc_path = f"/proc/self/fd/{fd}"
+    if not os.path.exists(proc_path):
+        raise RuntimeError("This platform requires /proc/self/fd for race-resistant SQLite/GPG access")
+    return proc_path
+
+
+def _reject_existing_symlink(parent_fd: int, name: str, display: Path) -> None:
+    try:
+        info = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    if stat.S_ISLNK(info.st_mode):
+        raise ValueError(f"Database target must not be a symbolic link: {display}")
+
+
+
 
 class DatabaseIntegrityError(RuntimeError):
     """A database or backup failed SQLite integrity validation."""
 
 
 def verify_database(database_path: str | Path) -> dict:
-    """Run SQLite integrity and foreign-key checks without modifying the database."""
-    path = Path(database_path)
-    if path.is_symlink():
-        raise ValueError("Database verification path must not be a symbolic link")
-    if not path.is_file():
-        raise FileNotFoundError(f"Database file does not exist: {path}")
-    uri = path.resolve().as_uri() + "?mode=ro"
-    with sqlite3.connect(uri, uri=True) as connection:
-        integrity_rows = connection.execute("PRAGMA integrity_check").fetchall()
-        foreign_key_rows = connection.execute("PRAGMA foreign_key_check").fetchall()
+    """Verify an opened regular database file without following path symlinks."""
+    parent_fd, fd, _, path = _open_regular_file(database_path)
+    try:
+        uri = f"file:{_fd_path(fd)}?mode=ro"
+        with sqlite3.connect(uri, uri=True) as connection:
+            integrity_rows = connection.execute("PRAGMA integrity_check").fetchall()
+            foreign_key_rows = connection.execute("PRAGMA foreign_key_check").fetchall()
+    finally:
+        os.close(fd)
+        os.close(parent_fd)
     integrity = [row[0] for row in integrity_rows]
     if integrity != ["ok"] or foreign_key_rows:
         raise DatabaseIntegrityError(
@@ -36,30 +97,31 @@ def verify_database(database_path: str | Path) -> dict:
 
 
 def backup_database(source_path: str | Path, destination_path: str | Path) -> dict:
-    """Create a transactionally consistent SQLite backup and atomically publish it."""
-    source_input = Path(source_path)
-    destination_input = Path(destination_path)
-    if source_input.is_symlink():
-        raise ValueError("Backup source must not be a symbolic link")
-    if destination_input.is_symlink():
-        raise ValueError("Backup destination must not be a symbolic link")
-    source = source_input.resolve()
-    destination = destination_input.parent.resolve() / destination_input.name
-    if source == destination:
-        raise ValueError("Backup destination must differ from the source database")
-    if not source.is_file():
-        raise FileNotFoundError(f"Source database does not exist: {source}")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-
-    fd, temporary_name = tempfile.mkstemp(
-        prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent,
+    """Create a consistent backup from an anchored source and atomically publish it."""
+    source_parent_fd, source_fd, _, source = _open_regular_file(source_path)
+    destination_parent_fd, destination_name, destination = _open_parent_directory(
+        destination_path, create=True,
     )
-    os.close(fd)
-    temporary = Path(temporary_name)
+    temporary_name = None
+    temporary_fd = None
     try:
-        source_uri = source.as_uri() + "?mode=ro"
-        with sqlite3.connect(source_uri, uri=True) as source_connection:
-            with sqlite3.connect(temporary) as backup_connection:
+        _reject_existing_symlink(destination_parent_fd, destination_name, destination)
+        source_stat = os.fstat(source_fd)
+        try:
+            target_stat = os.stat(destination_name, dir_fd=destination_parent_fd, follow_symlinks=False)
+            if (source_stat.st_dev, source_stat.st_ino) == (target_stat.st_dev, target_stat.st_ino):
+                raise ValueError("Backup destination must differ from the source database")
+        except FileNotFoundError:
+            pass
+        temporary_fd, temporary_path = tempfile.mkstemp(
+            prefix=f".{destination.name}.", suffix=".tmp",
+            dir=f"/proc/self/fd/{destination_parent_fd}",
+        )
+        temporary_name = Path(temporary_path).name
+        os.close(temporary_fd)
+        temporary_fd = None
+        with sqlite3.connect(f"file:{_fd_path(source_fd)}?mode=ro", uri=True) as source_connection:
+            with sqlite3.connect(temporary_path) as backup_connection:
                 source_connection.backup(backup_connection)
                 integrity = backup_connection.execute("PRAGMA integrity_check").fetchall()
                 foreign_keys = backup_connection.execute("PRAGMA foreign_key_check").fetchall()
@@ -67,7 +129,11 @@ def backup_database(source_path: str | Path, destination_path: str | Path) -> di
                     raise DatabaseIntegrityError(
                         "Created backup failed integrity or foreign-key validation"
                     )
-        os.replace(temporary, destination)
+        os.replace(
+            temporary_name, destination_name,
+            src_dir_fd=destination_parent_fd, dst_dir_fd=destination_parent_fd,
+        )
+        temporary_name = None
         return {
             "source": str(source),
             "backup": str(destination),
@@ -76,8 +142,16 @@ def backup_database(source_path: str | Path, destination_path: str | Path) -> di
             "status": "BACKUP_CREATED",
         }
     finally:
-        if temporary.exists():
-            temporary.unlink()
+        if temporary_fd is not None:
+            os.close(temporary_fd)
+        if temporary_name is not None:
+            try:
+                os.unlink(temporary_name, dir_fd=destination_parent_fd)
+            except FileNotFoundError:
+                pass
+        os.close(source_fd)
+        os.close(source_parent_fd)
+        os.close(destination_parent_fd)
 
 
 def backup_database_encrypted(
