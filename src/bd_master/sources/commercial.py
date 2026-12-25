@@ -39,6 +39,7 @@ _SECRET_QUERY_KEYS = {
     "secret_key", "signing_key", "credential", "credentials",
     "secret", "password", "authorization",
 }
+_SECRET_URL_KEYS = _SECRET_QUERY_KEYS | {"token", "key"}
 
 COMMERCIAL_DIMENSIONS = MappingProxyType({
     Pipeline.MARKET_MAKING_HFT: frozenset({
@@ -123,7 +124,7 @@ class CommercialObservation:
         ):
             raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
         if any(
-            key.lower().replace("-", "_") in _SECRET_QUERY_KEYS
+            key.lower().replace("-", "_") in _SECRET_URL_KEYS
             for component in (parsed.query, parsed.fragment)
             for key, _ in parse_qsl(component, keep_blank_values=True)
         ):
