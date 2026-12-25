@@ -107,7 +107,13 @@ class CommercialObservation:
                 raise CommercialAdapterError("observation payload exceeds the node limit")
             if depth > MAX_OBSERVATION_NESTING:
                 raise CommercialAdapterError("observation payload exceeds the nesting limit")
-            if item is None or isinstance(item, (str, bool, int)):
+            if item is None or isinstance(item, (bool, int)):
+                if isinstance(item, int) and item.bit_length() > MAX_OBSERVATION_PAYLOAD_BYTES * 4:
+                    raise CommercialAdapterError("observation integer exceeds the payload limit")
+                return item
+            if isinstance(item, str):
+                if len(item) > MAX_OBSERVATION_PAYLOAD_BYTES:
+                    raise CommercialAdapterError("observation string exceeds the 64 KiB limit")
                 return item
             if isinstance(item, float):
                 if not math.isfinite(item):
@@ -118,6 +124,8 @@ class CommercialObservation:
                 for key, nested in item.items():
                     if not isinstance(key, str):
                         raise CommercialAdapterError("observation mapping keys must be strings")
+                    if len(key) > MAX_OBSERVATION_PAYLOAD_BYTES:
+                        raise CommercialAdapterError("observation mapping key exceeds the 64 KiB limit")
                     frozen[key] = freeze(nested, depth + 1)
                 return MappingProxyType(frozen)
             if isinstance(item, (list, tuple)):
