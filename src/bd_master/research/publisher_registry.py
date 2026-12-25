@@ -85,7 +85,10 @@ def load_publisher_registry(path: str | Path) -> dict:
 
 def load_default_publisher_registry() -> dict:
     root = Path(__file__).resolve().parents[3]
-    return load_publisher_registry(root / "config" / "publisher_registry.toml")
+    path = root / "config" / "publisher_registry.toml"
+    if not path.exists():
+        return {"version": REGISTRY_VERSION, "publishers": {}}
+    return load_publisher_registry(path)
 
 
 def lookup_publisher(registry: dict, domain: str | None) -> dict | None:
