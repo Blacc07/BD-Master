@@ -131,16 +131,30 @@ def _run_review(args) -> None:
 
 
 def _run_evidence(args) -> None:
-    evidence = Evidence(
-        source_name=args.source_name,
-        source_url=args.source_url,
-        claim=args.claim,
-        excerpt=args.excerpt,
-        confidence=args.confidence,
-    )
-    inserted = _repository(args).add_evidence(args.company_id, args.pipeline, evidence, args.actor)
-    print(json.dumps({"company_id": args.company_id, "pipeline": args.pipeline,
-                      "claim": args.claim, "inserted": inserted}))
+    repo = _repository(args)
+    if args.evidence_command == "add":
+        evidence = Evidence(
+            source_name=args.source_name,
+            source_url=args.source_url,
+            claim=args.claim,
+            excerpt=args.excerpt,
+            confidence=args.confidence,
+        )
+        reviewer = _authenticated_reviewer(args.actor)
+        inserted = repo.add_evidence(args.company_id, args.pipeline, evidence, reviewer)
+        print(json.dumps({"company_id": args.company_id, "pipeline": args.pipeline,
+                          "claim": args.claim, "inserted": inserted}))
+    elif args.evidence_command == "review-independent":
+        reviewer = _authenticated_reviewer(args.reviewer)
+        review_id = repo.review_hft_independent_evidence(
+            args.company_id, args.pipeline, args.claim, args.source_url, reviewer,
+            company_attribution_confirmed=args.confirm_company_attribution,
+            claim_attribution_confirmed=args.confirm_claim_attribution,
+            source_independence_confirmed=args.confirm_source_independence,
+            notes=args.notes,
+        )
+        print(json.dumps({"company_id": args.company_id, "review_id": review_id,
+                          "claim": args.claim, "reviewed_by": reviewer}))
 
 
 def _run_qualification(args) -> None:
@@ -741,6 +755,8 @@ def build_parser() -> argparse.ArgumentParser:
         "crypto_payment_product_or_infrastructure",
         "business_customer_or_merchant_focus",
         "commercial_capacity",
+        "company_exchange_account_control",
+        "verified_company_trading_activity",
         "retail_only_signal",
         "consumer_only_signal",
         "unsupported_entity",
@@ -748,6 +764,22 @@ def build_parser() -> argparse.ArgumentParser:
     evidence_add.add_argument("--excerpt", required=True)
     evidence_add.add_argument("--confidence", type=float, default=0.5)
     evidence_add.add_argument("--actor", required=True)
+
+    evidence_review = evidence_commands.add_parser(
+        "review-independent",
+        help="Attest to exact company attribution and source independence for HFT corroboration",
+    )
+    evidence_review.add_argument("company_id")
+    evidence_review.add_argument("--pipeline", choices=[Pipeline.MARKET_MAKING_HFT.value], required=True)
+    evidence_review.add_argument("--claim", choices=[
+        "company_exchange_account_control", "verified_company_trading_activity",
+    ], required=True)
+    evidence_review.add_argument("--source-url", required=True)
+    evidence_review.add_argument("--reviewer", default=None)
+    evidence_review.add_argument("--confirm-company-attribution", action="store_true", required=True)
+    evidence_review.add_argument("--confirm-claim-attribution", action="store_true", required=True)
+    evidence_review.add_argument("--confirm-source-independence", action="store_true", required=True)
+    evidence_review.add_argument("--notes", required=True)
 
     qualification = subparsers.add_parser("qualify", help="Run hard gates for one company and pipeline")
     qualification.add_argument("company_id")
