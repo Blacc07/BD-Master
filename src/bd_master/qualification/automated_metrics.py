@@ -61,6 +61,11 @@ def build_automated_commercial_metrics(
     result: dict[str, dict[str, Any]] = {}
     for metric_name, (claim, base_score, rationale) in rules.items():
         supporting = [item for item in usable if item.get("claim") == claim]
+        if metric_name == "market_quality_need" and not supporting:
+            # Legacy HFT assessments used explicit market-making activity as the
+            # source for this dimension; retain that path while preferring the
+            # dedicated market-quality claim whenever it exists.
+            supporting = [item for item in usable if item.get("claim") == "market_making_or_hft_activity"]
         if not supporting:
             continue
         supporting.sort(
