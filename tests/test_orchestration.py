@@ -977,18 +977,65 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
     monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     from datetime import datetime, timezone
     from bd_master.database.repository import SQLiteRepository
+    from bd_master.discovery.signals import DiscoverySignal
     from bd_master.models import Company, Evidence
 
+    observed_at = datetime.now(timezone.utc)
+    discovery_signals = {
+        Pipeline.MARKET_MAKING_HFT: DiscoverySignal(
+            pipeline=Pipeline.MARKET_MAKING_HFT,
+            source_name="Acceptance test HFT publisher",
+            feed_url="https://news.example.org/hft-rss",
+            article_url="https://news.example.org/hft-story",
+            title="Dual Pipeline Acceptance Firm announces market-making expansion",
+            summary="Dual Pipeline Acceptance Firm expands professional liquidity services.",
+            publisher="news.example.org", published_at=None,
+            matched_terms=("market making",), observed_at=observed_at,
+        ),
+        Pipeline.CRYPTO_PAYMENTS: DiscoverySignal(
+            pipeline=Pipeline.CRYPTO_PAYMENTS,
+            source_name="Acceptance test payments publisher",
+            feed_url="https://news.example.org/payments-rss",
+            article_url="https://news.example.org/payments-story",
+            title="Dual Pipeline Acceptance Firm expands stablecoin payments",
+            summary="Dual Pipeline Acceptance Firm expands merchant payment infrastructure.",
+            publisher="news.example.org", published_at=None,
+            matched_terms=("stablecoin payments",), observed_at=observed_at,
+        ),
+    }
+
+    class AcceptanceAdapter:
+        def __init__(self, feeds):
+            pass
+
+        def discover(self, selected_pipeline):
+            return [discovery_signals[selected_pipeline]]
+
+    def first_party_page(official_website, page_url, purpose):
+        return {
+            "purpose": purpose,
+            "source_url": page_url,
+            "page_title": "Dual Pipeline Acceptance Firm",
+            "text": (
+                "Dual Pipeline Acceptance Firm operates professional market making, "
+                "institutional liquidity and stablecoin merchant payment infrastructure."
+            ),
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "published_at": None,
+            "structured_data": [],
+        }
+
     monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
-    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", lambda feeds: type(
-        "EmptyAdapter", (), {"discover": lambda self, pipeline: []}
-    )())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", AcceptanceAdapter)
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", first_party_page)
+    monkeypatch.setattr(
+        orchestration, "fetch_discovered_research_pages",
+        lambda *args, **kwargs: {"pages": {}, "errors": []},
+    )
 
     repo = SQLiteRepository(tmp_path / "qualified-cycle.sqlite3")
     company = Company("Dual Pipeline Acceptance Firm", "https://dual-pipeline.example")
     repo.save_company(company, actor="test-setup")
-    observed_at = datetime.now(timezone.utc)
-
     evidence_by_pipeline = {
         Pipeline.MARKET_MAKING_HFT.value: {
             "company_identity_and_first_party_presence": "identity",
@@ -1060,6 +1107,13 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
     assert len(submissions) == 2
     assert {item["pipeline"] for item in submissions} == set(decisions)
     assert all(item["company_id"] == company.company_id for item in submissions)
+    assert result["totals"]["discovered"] == 2
+    assert result["totals"]["identity_match_candidates"] == 2
+    assert result["totals"]["companies_researched"] == 1
+    assert len(repo.list_identity_match_candidates()) == 2
+    assert {item["pipeline"] for item in repo.list_identity_match_candidates()} == {
+        Pipeline.MARKET_MAKING_HFT.value, Pipeline.CRYPTO_PAYMENTS.value,
+    }
 
 
 class HFTExternalRepository(FakeRepository):
