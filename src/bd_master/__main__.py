@@ -158,7 +158,8 @@ def _run_evidence(args) -> None:
 
 
 def _run_qualification(args) -> None:
-    result = _repository(args).qualify_opportunity(args.company_id, args.pipeline, args.actor)
+    reviewer = _authenticated_reviewer(args.actor)
+    result = _repository(args).qualify_opportunity(args.company_id, args.pipeline, reviewer)
     print(json.dumps(result, indent=2))
 
 
