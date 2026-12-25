@@ -11,6 +11,9 @@ from uuid import uuid4
 from bd_master.discovery.review import SignalReviewState, validate_transition
 from bd_master.models import AuditEvent, Company, Contact, DecisionStatus, Evidence, Opportunity, Pipeline
 from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS
+from bd_master.qualification.automated_analyst import (
+    ANALYST_PRINCIPAL, verify_automated_decision_signature,
+)
 from bd_master.qualification.first_party_verification import SOURCE_RELIABILITY
 from bd_master.qualification.rules import qualify
 from bd_master.scoring.score import score_opportunity
@@ -1091,6 +1094,11 @@ class SQLiteRepository:
             raise ValueError("submission_eligible must be a boolean")
         if eligible != (status in {"QUALIFIED_HIGH", "QUALIFIED_MEDIUM"}):
             raise ValueError("Only qualified high/medium decisions may be submission eligible")
+        if actor != ANALYST_PRINCIPAL or not verify_automated_decision_signature(decision):
+            raise ValueError(
+                "Persisted qualification decisions require a valid signature from "
+                "the authenticated automated analyst service principal"
+            )
         now = decision["evaluated_at"]
         legacy_status = (
             DecisionStatus.QUALIFIED.value if eligible else
