@@ -99,3 +99,12 @@ The operational gate passes only when:
 
 Until these steps are completed, encrypted persistence is implemented but
 operational acceptance remains pending. Keep production schedules disabled.
+
+
+Before uploading a backup, run the read-only bucket protection preflight:
+
+```bash
+python -m bd_master db-backup-protection-check --bucket YOUR_PRIVATE_BUCKET --minimum-retention-days 30
+```
+
+It requires S3 bucket versioning and a default Object Lock COMPLIANCE retention rule of at least the requested number of days. This command only inspects configuration; it does not create or modify a bucket, grant credentials, upload a backup, or perform a restore. Preserve its output with the recovery-drill record, then separately verify the actual object version and restore process.
