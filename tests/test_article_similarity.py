@@ -13,7 +13,7 @@ def long_article():
 
 def test_near_duplicate_article_is_flagged_as_similarity_only():
     original = long_article()
-    paraphrased = original.replace("professional counterparties", "professional trading counterparties")
+    paraphrased = original.replace("professional counterparties", "professional trading counterparties", 1)
     result = compare_article_text(paraphrased, [content_shingles(original)])
     assert result["status"] == "HIGH_TEXT_SIMILARITY"
     assert result["similarity"] >= 0.82
