@@ -427,3 +427,9 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Tightened JSON-LD credential detection to inspect quoted structured field names (for example `api_key` and `access_token`) as well as bearer/key assignment text, ensuring JSON object syntax cannot bypass the raw-text pattern.
 
 - Expanded quoted JSON-LD field detection to include generic `secret`, `credential(s)`, and `authorization` keys in addition to named API/token/private-key fields.
+
+
+## Immutable qualification hard-exclusion policy — 2026-12-25
+
+- Wrapped the shared HFT/Crypto Payments exclusion-claim map and the default pipeline-rules map in read-only mappings. The exclusion values remain frozen sets, so runtime code cannot silently remove or replace a hard exclusion.
+- Added a regression asserting both policy mappings reject mutation.
