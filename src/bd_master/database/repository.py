@@ -312,10 +312,10 @@ class SQLiteRepository:
         allowed_claims = {
             "company_identity_and_first_party_presence",
             *(
-                {"market_making_or_hft_activity", "institutional_or_professional_presence"}
+                {"market_making_or_hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity"}
                 if pipeline == Pipeline.MARKET_MAKING_HFT.value else
                 {"crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
-                 "operational_business"}
+                 "operational_business", "commercial_capacity"}
             ),
         }
         for claim in claims:
