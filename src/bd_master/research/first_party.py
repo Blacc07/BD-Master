@@ -296,8 +296,9 @@ _PAGE_KEYWORDS = {
         "redeem", "redemption", "legal", "terms", "conversion", "mint and redeem",
     ),
     "decision_makers": (
-        "leadership", "executive team", "management team", "team",
-        "our people", "board of directors", "directors", "management",
+        "leadership", "executive team", "executives", "management team",
+        "team", "our team", "our people", "founder", "founders",
+        "board of directors", "directors", "management",
     ),
     "market_activity": (
         "market making", "market-maker", "market maker", "liquidity provision",
