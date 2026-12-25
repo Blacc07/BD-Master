@@ -219,3 +219,5 @@ Before company records are shared with a commercial adapter, any supplied websit
 The dispatcher also snapshots each validated provider callable before execution rather than looking the method up again later. This prevents a mutable/dynamic adapter property from swapping the implementation after its interface has passed validation. A regression verifies the method property is read exactly once.
 
 The same credential checks apply recursively to structured observation values: credential-named fields (for example `api_key`, `access_token`, `client_secret`, `private_key`, `signing_key`, or `password`) and strings containing common bearer/basic-token or key/secret assignment patterns are rejected before the observation can be reported.
+
+An orchestration-level regression now exercises the commercial adapter hook through a full dry-run cycle. It verifies that the provider receives the selected pipeline and minimal company identity, the observation appears in the research report, and no qualification decision, persistence, or submission effect is created.
