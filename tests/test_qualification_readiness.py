@@ -7,17 +7,24 @@ from bd_master.models import Company, Evidence
 from bd_master.qualification.readiness import qualification_readiness
 
 
-def _add(repo, company_id, pipeline, claim):
+def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evidence"):
     repo.add_evidence(
         company_id, pipeline,
         Evidence(
-            "Reviewed source", "https://example.com/evidence", claim,
+            "Reviewed source", source_url, claim,
             f"Explicit reviewed excerpt for {claim}",
             observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc),
             confidence=0.95,
         ),
         actor="reviewer",
     )
+    if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+        repo.review_hft_independent_evidence(
+            company_id, pipeline, claim, source_url, "reviewer",
+            company_attribution_confirmed=True, claim_attribution_confirmed=True,
+            source_independence_confirmed=True,
+            notes="Reviewed source identity, exact company attribution and underlying claim.",
+        )
 
 
 def _hft_metrics(value=80):
@@ -63,14 +70,10 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
         "commercial_capacity",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
-    repo.add_evidence(company.company_id, "market_making_hft",
-        Evidence("Exchange registry", "https://exchange-registry.example/account",
-                 "company_exchange_account_control", "Registry independently links company to exchange account",
-                 observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc), confidence=0.95), actor="reviewer")
-    repo.add_evidence(company.company_id, "market_making_hft",
-        Evidence("Regulatory filing", "https://regulator.example/trading",
-                 "verified_company_trading_activity", "Filing documents company trading activity",
-                 observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc), confidence=0.95), actor="reviewer")
+    _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control",
+         "https://exchange-registry.example/account")
+    _add(repo, company.company_id, "market_making_hft", "verified_company_trading_activity",
+         "https://regulator.example/trading")
 
     result = qualification_readiness(
         repo, company.company_id, "market_making_hft", _hft_metrics(),
