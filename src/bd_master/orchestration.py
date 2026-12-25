@@ -423,6 +423,7 @@ def run_cycle(
             continue
         try:
             first_party_claims = repository.list_crypto_payment_metric_claims(company_id)
+            prior_payment_candidates = repository.list_crypto_payment_external_corroboration(company_id)
         except Exception as exc:
             external_corroboration_errors.append(
                 f"payment_corroboration {company_id}: first_party_claims "
@@ -442,6 +443,7 @@ def run_cycle(
                 }
                 candidate = assess_external_payment_claims(
                     company, company["website"], observation, first_party_claims,
+                    prior_external_candidates=prior_payment_candidates,
                 )
                 external_corroboration_candidates += 1
                 triage = classify_external_corroboration_candidate(candidate)
@@ -452,6 +454,11 @@ def run_cycle(
                         company_id, candidate, actor=actor,
                     )
                     external_corroboration_persisted += 1
+                prior_payment_candidates.append({
+                    "source_url": candidate["source_url"],
+                    "publisher_domain": candidate["publisher_domain"],
+                    "candidate": candidate,
+                })
             except Exception as exc:
                 external_corroboration_errors.append(
                     f"payment_corroboration {company_id} {article_url}: "
