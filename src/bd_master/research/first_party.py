@@ -43,7 +43,13 @@ def _host(url: str) -> str:
         or any(character.isspace() or ord(character) <= 32 or ord(character) == 127 or character == "\\" for character in url)
     ):
         raise ValueError("Research URLs must be bounded and contain no whitespace, controls, or backslashes")
-    if _SECRET_TEXT_PATTERN.search(unquote_plus(url)):
+    decoded_url = unquote_plus(url)
+    if any(
+        ord(character) < 32 or ord(character) == 127 or character == "\\"
+        for character in decoded_url
+    ):
+        raise ValueError("Research URLs must not contain encoded controls or backslashes")
+    if _SECRET_TEXT_PATTERN.search(decoded_url):
         raise ValueError("Research URLs must not contain credential material")
     parts = urlparse(url)
     try:
