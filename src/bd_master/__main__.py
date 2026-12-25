@@ -18,6 +18,9 @@ from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.research.people_discovery import discover_public_people
 from bd_master.qualification.decision import evaluate_candidate
+from bd_master.qualification.automated_analyst import (
+    ANALYST_PRINCIPAL, sign_automated_decision,
+)
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.readiness import qualification_readiness
 from bd_master.qualification.portfolio import portfolio_readiness
@@ -63,6 +66,11 @@ def _authenticated_reviewer(requested: str | None = None) -> str:
 
 def _repository(args) -> SQLiteRepository:
     return SQLiteRepository(args.db)
+
+
+def _signed_automated_decision(decision: dict) -> dict:
+    """Attribute persisted decisions to the authenticated software analyst."""
+    return sign_automated_decision(decision)
 
 
 def _run_discovery(args) -> None:
@@ -443,8 +451,8 @@ def _run_automated_decision(args) -> None:
     reviewed_payload = build_reviewed_evidence_payload(
         repo, company_id, pipeline, metrics,
     )
-    decision = evaluate_candidate(reviewed_payload).to_dict()
-    decision_id = repo.save_automated_decision(company_id, decision, args.actor)
+    decision = _signed_automated_decision(evaluate_candidate(reviewed_payload).to_dict())
+    decision_id = repo.save_automated_decision(company_id, decision, ANALYST_PRINCIPAL)
     print(json.dumps({
         "decision_id": decision_id,
         "company_id": company_id,
@@ -523,9 +531,9 @@ def _run_evaluate_ready(args) -> None:
                 payload = build_reviewed_evidence_payload(
                     repo, company["company_id"], pipeline, metrics,
                 )
-                decision = evaluate_candidate(payload).to_dict()
+                decision = _signed_automated_decision(evaluate_candidate(payload).to_dict())
                 decision_id = repo.save_automated_decision(
-                    company["company_id"], decision, actor=args.actor,
+                    company["company_id"], decision, actor=ANALYST_PRINCIPAL,
                 )
                 evaluated.append({
                     "company_id": company["company_id"],
@@ -579,8 +587,8 @@ def _run_reviewed_decision(args) -> None:
     payload = build_reviewed_evidence_payload(
         repo, args.company_id, args.pipeline, metrics,
     )
-    decision = evaluate_candidate(payload).to_dict()
-    decision_id = repo.save_automated_decision(args.company_id, decision, args.actor)
+    decision = _signed_automated_decision(evaluate_candidate(payload).to_dict())
+    decision_id = repo.save_automated_decision(args.company_id, decision, ANALYST_PRINCIPAL)
     company = repo.get_company(args.company_id)
     print(json.dumps({
         "decision_id": decision_id,
