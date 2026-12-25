@@ -786,3 +786,23 @@ def test_s3_bucket_protection_fails_closed_on_weak_configuration(
     monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
     with pytest.raises(RuntimeError, match=error):
         verify_s3_backup_bucket_protection("private-backups")
+
+
+def test_cli_exposes_read_only_s3_backup_protection_check(monkeypatch, capsys):
+    import json
+    from bd_master import __main__ as cli
+
+    calls = []
+    monkeypatch.setattr(
+        cli, "verify_s3_backup_bucket_protection",
+        lambda bucket, minimum_retention_days=30: calls.append(
+            (bucket, minimum_retention_days)
+        ) or {"status": "OFFSITE_BUCKET_PROTECTION_VERIFIED"},
+    )
+    cli.main([
+        "db-backup-protection-check", "--bucket", "private-backups",
+        "--minimum-retention-days", "45",
+    ])
+
+    assert calls == [("private-backups", 45)]
+    assert json.loads(capsys.readouterr().out)["status"] == "OFFSITE_BUCKET_PROTECTION_VERIFIED"
