@@ -417,6 +417,7 @@ def test_offsite_download_verifies_digest_and_publishes_encrypted_file(tmp_path,
                 args, 0,
                 json.dumps({
                     "ContentLength": len(payload),
+                    "VersionId": "version-123",
                     "LastModified": datetime.now(timezone.utc).isoformat(),
                     "ObjectLockMode": "COMPLIANCE",
                     "ObjectLockRetainUntilDate": (datetime.now(timezone.utc) + timedelta(days=45)).isoformat(),
@@ -425,7 +426,7 @@ def test_offsite_download_verifies_digest_and_publishes_encrypted_file(tmp_path,
                 }),
                 "",
             )
-        Path(args[4]).write_bytes(payload)
+        Path(args[-1]).write_bytes(payload)
         return subprocess.CompletedProcess(args, 0, "", "")
 
     from pathlib import Path
@@ -440,7 +441,8 @@ def test_offsite_download_verifies_digest_and_publishes_encrypted_file(tmp_path,
     assert destination.read_bytes() == payload
     assert destination.stat().st_mode & 0o777 == 0o600
     assert calls[0][1:3] == ["s3api", "head-object"]
-    assert calls[1][1:3] == ["s3", "cp"]
+    assert calls[1][1:3] == ["s3api", "get-object"]
+    assert "--version-id" in calls[1] and "version-123" in calls[1]
 
 
 def test_offsite_download_rejects_digest_mismatch_and_keeps_existing_target(tmp_path, monkeypatch):
@@ -460,6 +462,7 @@ def test_offsite_download_rejects_digest_mismatch_and_keeps_existing_target(tmp_
                 args, 0,
                 json.dumps({
                     "ContentLength": len(payload),
+                    "VersionId": "version-123",
                     "LastModified": datetime.now(timezone.utc).isoformat(),
                     "ObjectLockMode": "COMPLIANCE",
                     "ObjectLockRetainUntilDate": (datetime.now(timezone.utc) + timedelta(days=45)).isoformat(),
@@ -468,7 +471,7 @@ def test_offsite_download_rejects_digest_mismatch_and_keeps_existing_target(tmp_
                 }),
                 "",
             )
-        Path(args[4]).write_bytes(payload)
+        Path(args[-1]).write_bytes(payload)
         return subprocess.CompletedProcess(args, 0, "", "")
 
     monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
@@ -539,6 +542,7 @@ def test_offsite_download_no_overwrite_publication_uses_atomic_link(tmp_path, mo
                 args, 0,
                 json.dumps({
                     "ContentLength": len(payload),
+                    "VersionId": "version-123",
                     "LastModified": datetime.now(timezone.utc).isoformat(),
                     "ObjectLockMode": "COMPLIANCE",
                     "ObjectLockRetainUntilDate": (datetime.now(timezone.utc) + timedelta(days=45)).isoformat(),
@@ -547,7 +551,7 @@ def test_offsite_download_no_overwrite_publication_uses_atomic_link(tmp_path, mo
                 }),
                 "",
             )
-        Path(args[4]).write_bytes(payload)
+        Path(args[-1]).write_bytes(payload)
         return subprocess.CompletedProcess(args, 0, "", "")
 
     monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
@@ -735,6 +739,7 @@ def test_offsite_download_fsyncs_verified_artifact_and_destination_directory(tmp
                 args, 0,
                 json.dumps({
                     "ContentLength": len(payload),
+                    "VersionId": "version-123",
                     "LastModified": datetime.now(timezone.utc).isoformat(),
                     "ObjectLockMode": "COMPLIANCE",
                     "ObjectLockRetainUntilDate": (datetime.now(timezone.utc) + timedelta(days=45)).isoformat(),
@@ -743,7 +748,7 @@ def test_offsite_download_fsyncs_verified_artifact_and_destination_directory(tmp
                 }),
                 "",
             )
-        Path(args[4]).write_bytes(payload)
+        Path(args[-1]).write_bytes(payload)
         return subprocess.CompletedProcess(args, 0, "", "")
 
     monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
@@ -1076,6 +1081,7 @@ def test_offsite_download_rejects_unprotected_object_before_download(tmp_path, m
             args, 0,
             json.dumps({
                 "ContentLength": 12,
+                    "VersionId": "version-123",
                 "Metadata": {"sha256": "a" * 64},
                 "ServerSideEncryption": "AES256",
                 "LastModified": datetime.now(timezone.utc).isoformat(),
