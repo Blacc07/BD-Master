@@ -5,7 +5,7 @@ BD Master is an evidence-first prospect discovery and qualification system for t
 1. **Market Making & HFT**
 2. **Crypto Payment Infrastructure**
 
-The system is designed for a $0/month enrichment budget. Its target workflow is autonomous discovery, source verification, metric analysis, qualification, scoring, and internal submission. Current limitation: discovery and research candidates remain unreviewed; qualification currently requires explicitly reviewed, fresh evidence and commercial metrics. Fully autonomous evidence verification is not yet production-ready. Human review must never be replaced by invented company facts, people, roles, emails, metrics, or source evidence.
+The system is designed for a $0/month enrichment budget. Its target workflow is autonomous discovery, source verification, metric analysis, qualification, scoring, and internal submission. Current limitation: discovery and research candidates remain unreviewed; qualification currently requires explicitly reviewed, fresh evidence and commercial metrics. For Crypto Payments, product/infrastructure disclosure is not treated as proof of payment activity: the `payment_activity` metric requires a separately reviewed claim from an external source domain; live transaction measurement remains an outstanding adapter requirement. Fully autonomous evidence verification is not yet production-ready. Human review must never be replaced by invented company facts, people, roles, emails, metrics, or source evidence.
 
 ## Principles
 
