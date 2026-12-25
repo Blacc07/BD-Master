@@ -419,7 +419,7 @@ def verify_s3_backup_bucket_protection(
     if mode != "COMPLIANCE":
         raise RuntimeError("S3 default object retention must use COMPLIANCE mode")
     if years is not None:
-        if not isinstance(years, int) or years < 1:
+        if not isinstance(years, int) or isinstance(years, bool) or years < 1:
             raise RuntimeError("S3 COMPLIANCE retention period is invalid")
         effective_days = years * 365
     elif isinstance(days, int) and days >= minimum_retention_days:
