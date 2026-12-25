@@ -169,3 +169,68 @@ def test_sqlite_run_cycle_keeps_incomplete_prospect_ineligible(monkeypatch, tmp_
     assert decisions[0]["submission_eligible"] is False
     assert decisions[0]["reasons"]
     assert repo.list_submissions(Pipeline.CRYPTO_PAYMENTS.value) == []
+
+
+
+def test_sqlite_run_cycle_reports_stale_evidence_and_keeps_candidate_ineligible(monkeypatch, tmp_path):
+    monkeypatch.setenv(
+        "BD_MASTER_ANALYST_KEY",
+        "test-only-secret-material-that-is-at-least-32-bytes-long",
+    )
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(
+        orchestration, "RSSDiscoveryAdapter",
+        lambda feeds: type("EmptyAdapter", (), {"discover": lambda self, selected: []})(),
+    )
+    monkeypatch.setattr(
+        orchestration, "inspect_first_party_page",
+        lambda website, page, purpose: {
+            "purpose": purpose, "source_url": page, "page_title": "Stale Evidence Firm",
+            "text": "Stale Evidence Firm official website.",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "structured_data": [],
+        },
+    )
+
+    repo = SQLiteRepository(tmp_path / "stale-cycle.sqlite3")
+    company = Company("Stale Evidence Firm", "https://example.com")
+    repo.save_company(company, actor="acceptance-setup")
+    now = datetime.now(timezone.utc)
+    repo.add_evidence(
+        company.company_id, Pipeline.MARKET_MAKING_HFT.value,
+        Evidence(
+            "Official company website", "https://example.com/about",
+            "company_identity_and_first_party_presence",
+            "Current official company identity statement.",
+            observed_at=now, confidence=0.99,
+        ),
+        actor="reviewer",
+    )
+    repo.add_evidence(
+        company.company_id, Pipeline.MARKET_MAKING_HFT.value,
+        Evidence(
+            "Old market activity report", "https://markets.example/activity",
+            "market_making_or_hft_activity",
+            "Historical market-making activity statement.",
+            observed_at=now - __import__("datetime").timedelta(days=91),
+            confidence=0.99,
+        ),
+        actor="reviewer",
+    )
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "empty-feeds.toml",
+        pipeline=Pipeline.MARKET_MAKING_HFT.value, persist=True,
+        evaluate_reviewed=True, actor="gate1-stale-acceptance",
+    )
+
+    assert len(result["reviewed_qualification_results"]) == 1
+    decision = result["reviewed_qualification_results"][0]
+    assert decision["submission_eligible"] is False
+    assert decision["status"] in {"EXCLUDE", "MONITOR"}
+    assert any(
+        item["claim"] == "market_making_or_hft_activity"
+        and item["reason"] == "OBSERVATION_EXCEEDS_MAXIMUM_AGE"
+        for item in decision["stale_evidence_excluded"]
+    )
+    assert repo.list_submissions(Pipeline.MARKET_MAKING_HFT.value) == []
