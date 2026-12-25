@@ -232,3 +232,26 @@ not write these records.
 External HFT and crypto-payment article candidates now receive deterministic, fail-closed triage during a pipeline cycle. Explicit stale HFT material, missing explicit activity claims, known non-independent HFT sources, and exact/repeated payment article content are marked `AUTO_REJECT`. Candidates without a demonstrated failure are marked `QUARANTINE` because a different hostname or absence of an exact duplicate does not establish publisher ownership or editorial independence.
 
 Triage is a non-qualifying assessment only: it does not change candidate review state, create evidence, create commercial metrics, or promote a candidate into qualification. Both outcomes remain `UNREVIEWED` and `qualification_usable=false`. The cycle response exposes per-candidate reason codes and aggregate auto-rejected/quarantined counts. Automated approval is intentionally not implemented until a verifiable publisher ownership/editorial-control registry and defensible claim-attribution policy exist.
+
+
+
+### Curated publisher ownership/editorial-control registry
+
+The external-corroboration stage now loads a versioned TOML publisher registry
+from `config/publisher_registry.toml`. It is intentionally empty until
+publisher ownership and editorial-control relationships have been researched
+and recorded with HTTPS evidence URLs and a timezone-aware verification
+timestamp. Verified entries require distinct identifiers for publisher group,
+legal owner, and editorial control. Duplicate domains, malformed domains,
+unsupported versions, incomplete verified entries, and non-HTTPS evidence
+fail registry loading.
+
+A registry match annotates triage output with the recorded publisher group,
+legal owner, editorial-control identifier, evidence URLs, and verification
+timestamp. An unknown domain remains unknown; subdomains are not inferred as
+owned by a parent domain. The registry is attribution metadata only: even a
+verified entry does not prove that a particular article's claims are accurate,
+does not establish independence from another publisher without comparing
+verified editorial-control records, and never changes QUARANTINE to approval.
+No registry entries are pre-populated from assumptions. Missing registry
+configuration falls back to an empty registry, preserving fail-closed behavior.
