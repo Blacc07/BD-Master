@@ -781,7 +781,9 @@ def run_cycle(
             "hft_external_corroboration_candidates": hft_external_corroboration_candidates,
             "hft_external_corroboration_persisted": hft_external_corroboration_persisted,
             "external_corroboration_auto_rejected": sum(item["decision"] == "AUTO_REJECT" for item in external_corroboration_triage + hft_external_corroboration_triage),
-            "external_corroboration_quarantined": sum(item["decision"] == "QUARANTINE" for item in external_corroboration_triage + hft_external_corroboration_triage),\n            "external_corroboration_graph_nodes": external_corroboration_graph["node_count"],\n            "external_corroboration_graph_edges": external_corroboration_graph["edge_count"],
+            "external_corroboration_quarantined": sum(item["decision"] == "QUARANTINE" for item in external_corroboration_triage + hft_external_corroboration_triage),
+            "external_corroboration_graph_nodes": external_corroboration_graph["node_count"],
+            "external_corroboration_graph_edges": external_corroboration_graph["edge_count"],
             "new_company_domain_candidates": new_company_scan.get("candidate_count", 0),
             "new_company_domain_candidates_persisted": new_company_scan.get("newly_persisted", 0),
             "new_company_homepages_researched": sum(
