@@ -10,6 +10,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
+MAX_S3_PUT_OBJECT_BYTES = 5 * 1024 * 1024 * 1024
+
+
 def _verified_object_compliance_retention(
     remote: dict, minimum_retention_days: int,
 ) -> datetime:
@@ -78,6 +81,16 @@ def upload_encrypted_backup_to_s3(
 
     source_parent_fd, source_fd, _, source = _open_regular_file(backup_path)
     try:
+        source_stat = os.fstat(source_fd)
+        if source_stat.st_size < 1:
+            raise ValueError("Encrypted backup source must not be empty")
+        if source_stat.st_size > MAX_S3_PUT_OBJECT_BYTES:
+            raise ValueError("Encrypted backup exceeds the 5 GiB single-request S3 upload limit")
+        with os.fdopen(os.dup(source_fd), "rb") as backup_file:
+            digest = hashlib.file_digest(backup_file, "sha256").hexdigest()
+        size = source_stat.st_size
+        expected_sse = "aws:kms" if kms_key_id else "AES256"
+
         aws = shutil.which("aws")
         if not aws:
             raise RuntimeError("AWS CLI v2 is required for off-site backup upload")
@@ -85,32 +98,43 @@ def upload_encrypted_backup_to_s3(
             parsed.netloc, minimum_retention_days=minimum_retention_days,
             timeout_seconds=min(timeout_seconds, 300),
         )
-        source_stat = os.fstat(source_fd)
-        if source_stat.st_size < 1:
-            raise ValueError("Encrypted backup source must not be empty")
-        with os.fdopen(os.dup(source_fd), "rb") as backup_file:
-            digest = hashlib.file_digest(backup_file, "sha256").hexdigest()
-        size = source_stat.st_size
-        expected_sse = "aws:kms" if kms_key_id else "AES256"
 
-        upload_args = [
-            aws, "s3", "cp", _fd_path(source_fd), destination_uri,
-            "--only-show-errors", "--no-progress",
+        put_args = [
+            aws, "s3api", "put-object",
+            "--bucket", parsed.netloc,
+            "--key", parsed.path.lstrip("/"),
+            "--body", _fd_path(source_fd),
             "--metadata", f"sha256={digest}",
+            "--server-side-encryption", expected_sse,
         ]
         if kms_key_id:
-            upload_args.extend(["--sse", "aws:kms", "--sse-kms-key-id", kms_key_id])
-        else:
-            upload_args.extend(["--sse", "AES256"])
-
-        head_args = [aws, "s3api", "head-object", "--bucket", parsed.netloc,
-                     "--key", parsed.path.lstrip("/")]
+            put_args.extend(["--ssekms-key-id", kms_key_id])
 
         try:
-            subprocess.run(
-                upload_args, check=True, capture_output=True, text=True,
+            uploaded = subprocess.run(
+                put_args, check=True, capture_output=True, text=True,
                 timeout=timeout_seconds, pass_fds=(source_fd,),
             )
+            try:
+                upload_metadata = json.loads(uploaded.stdout)
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise RuntimeError("Object storage returned invalid upload metadata") from exc
+            if not isinstance(upload_metadata, dict):
+                raise RuntimeError("Object storage returned invalid upload metadata")
+            version_id = upload_metadata.get("VersionId")
+            if (
+                not isinstance(version_id, str)
+                or not version_id
+                or version_id == "null"
+            ):
+                raise RuntimeError("S3 upload did not return a concrete object VersionId")
+
+            head_args = [
+                aws, "s3api", "head-object",
+                "--bucket", parsed.netloc,
+                "--key", parsed.path.lstrip("/"),
+                "--version-id", version_id,
+            ]
             head = subprocess.run(
                 head_args, check=True, capture_output=True, text=True,
                 timeout=timeout_seconds,
@@ -130,12 +154,10 @@ def upload_encrypted_backup_to_s3(
         metadata = remote.get("Metadata") or {}
         if not isinstance(metadata, dict):
             raise RuntimeError("Object storage returned invalid backup metadata")
-        version_id = remote.get("VersionId")
+        remote_version_id = remote.get("VersionId")
         retain_until = _verified_object_compliance_retention(remote, minimum_retention_days)
         if (
-            not isinstance(version_id, str)
-            or not version_id
-            or version_id == "null"
+            remote_version_id != version_id
             or remote.get("ContentLength") != size
             or metadata.get("sha256") != digest
             or remote.get("ServerSideEncryption") != expected_sse
