@@ -79,6 +79,22 @@ def _fd_path(fd: int) -> str:
     return proc_path
 
 
+def _fsync_published_file(parent_fd: int, name: str) -> None:
+    """Flush a completed regular file and its containing directory to stable storage."""
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Published database artifact must be a regular file")
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _fsync_directory(fd: int) -> None:
+    """Persist directory-entry changes after atomic publication."""
+    os.fsync(fd)
+
+
 def _reject_existing_symlink(parent_fd: int, name: str, display: Path) -> None:
     try:
         info = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
@@ -158,10 +174,12 @@ def backup_database(source_path: str | Path, destination_path: str | Path) -> di
                             raise DatabaseIntegrityError(
                                 "Created backup failed integrity or foreign-key validation"
                             )
+                _fsync_published_file(work_fd, temporary_name)
                 os.replace(
                     temporary_name, destination_name,
                     src_dir_fd=work_fd, dst_dir_fd=destination_parent_fd,
                 )
+                _fsync_directory(destination_parent_fd)
             finally:
                 os.close(work_fd)
 
@@ -247,6 +265,7 @@ def backup_database_encrypted(
 
             verification = verify_database(restored)
             os.chmod(encrypted, 0o600)
+            _fsync_published_file(work_fd, "database.sqlite3.gpg")
             try:
                 os.replace(
                     "database.sqlite3.gpg", destination_name,
@@ -331,6 +350,7 @@ def restore_database_encrypted(
                 raise RuntimeError("Encrypted backup restore timed out; destination was not changed") from exc
             verification = verify_database(plaintext)
             os.chmod(plaintext, 0o600)
+            _fsync_published_file(work_fd, "restored.sqlite3")
             try:
                 if overwrite:
                     os.replace(
@@ -348,6 +368,7 @@ def restore_database_encrypted(
                         raise FileExistsError(
                             f"Restore destination already exists: {destination}; pass overwrite=True to replace it"
                         ) from None
+                _fsync_directory(destination_parent_fd)
             finally:
                 os.close(work_fd)
                 work_fd = None
