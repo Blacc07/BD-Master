@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -10,6 +11,7 @@ from datetime import datetime, timezone
 from html import unescape
 from typing import Callable
 from urllib.parse import urlparse
+from urllib.request import HTTPRedirectHandler, build_opener
 
 from bd_master.discovery.signals import DiscoverySignal
 from bd_master.models import Pipeline
@@ -27,8 +29,14 @@ class RSSFeedConfig:
     def __post_init__(self) -> None:
         if not self.name.strip():
             raise ValueError("Feed name is required")
-        if urlparse(self.url).scheme not in {"http", "https"} or not urlparse(self.url).netloc:
-            raise ValueError("Feed URL must be absolute HTTP(S)")
+        parsed = urlparse(self.url)
+        try:
+            standard_port = parsed.port in (None, 443)
+        except ValueError:
+            standard_port = False
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+                or parsed.password or not standard_port):
+            raise ValueError("Feed URL must be credential-free HTTPS on standard port 443")
         if not self.terms or any(not term.strip() for term in self.terms):
             raise ValueError("At least one non-empty matching term is required")
         if not 1 <= self.max_items <= 200:
@@ -99,6 +107,25 @@ def parse_feed(payload: bytes, config: RSSFeedConfig, now: datetime | None = Non
     return results
 
 
+class _SameHostHTTPSRedirectHandler(HTTPRedirectHandler):
+    """Prevent configured feeds from redirecting to another host or transport."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        original = urlparse(req.full_url)
+        target = urlparse(newurl)
+        try:
+            standard_port = target.port in (None, 443)
+        except ValueError:
+            standard_port = False
+        if (target.scheme != "https" or not target.hostname
+                or target.hostname.lower() != (original.hostname or "").lower()
+                or target.username or target.password or not standard_port):
+            raise ValueError(
+                "RSS feed attempted an unsafe cross-host, non-HTTPS, or non-standard-port redirect"
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 class RSSDiscoveryAdapter:
     """Fetch only explicitly configured feeds, with bounded response size and request spacing."""
 
@@ -118,10 +145,22 @@ class RSSDiscoveryAdapter:
     def _fetch(url: str) -> bytes:
         request = urllib.request.Request(
             url,
-            headers={"User-Agent": "BD-Master/0.1 (+https://github.com/Blacc07/BD-Master; RSS reader)"},
+            headers={
+                "User-Agent": "BD-Master/0.1 (+https://github.com/Blacc07/BD-Master; RSS reader)",
+                "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml",
+            },
         )
-        with urllib.request.urlopen(request, timeout=15) as response:
-            payload = response.read(2_000_001)
+        try:
+            with build_opener(_SameHostHTTPSRedirectHandler()).open(request, timeout=15) as response:
+                content_type = response.headers.get_content_type().lower()
+                if content_type not in {
+                    "application/rss+xml", "application/atom+xml",
+                    "application/rdf+xml", "application/xml", "text/xml",
+                }:
+                    raise ValueError(f"RSS source returned unsupported content type: {content_type}")
+                payload = response.read(2_000_001)
+        except urllib.error.URLError as exc:
+            raise ValueError(f"RSS source request failed: {exc}") from exc
         if len(payload) > 2_000_000:
             raise ValueError("RSS feed exceeds 2 MB safety limit")
         return payload
