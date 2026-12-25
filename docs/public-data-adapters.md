@@ -231,3 +231,5 @@ The pipeline-specific commercial observation allowlist is immutable at runtime, 
 A real-SQLite orchestration regression now runs with `persist=True` and `evaluate_reviewed=True` while a stub provider returns a commercial observation and no reviewed evidence/metrics exist. The observation remains report-only: no evidence or metric row is created, no qualification decision is made, and no submission is produced.
 
 The first-party HTML parser treats JSON-LD as untrusted page content. Publication-date extraction now uses an iterative traversal with a 10,000-node work ceiling and a 100-date output ceiling; deeply nested JSON-LD that exceeds the JSON parser's recursion limit is ignored rather than crashing the page-inspection cycle.
+
+The first-party HTTP fetcher now applies the same pre-DNS URL hygiene: bounded URL length, HTTPS/default port, no userinfo, no raw whitespace/control/backslash characters, and no credential-bearing query or fragment parameters (including generic `token` and `key`). These checks run before DNS resolution or network access, including for redirect targets and discovered candidate links.
