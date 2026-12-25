@@ -159,9 +159,14 @@ def test_text_extractor_caps_jsonld_publication_date_extraction():
         {"datePublished": f"2026-12-{(index % 28) + 1:02d}T09:00:00Z"}
         for index in range(150)
     ])
+    meta = "".join(
+        f'<meta property="article:published_time" content="2026-12-{(index % 28) + 1:02d}T09:00:00Z">'
+        for index in range(150)
+    )
     parser = _TextExtractor()
     parser.feed(
-        '<script type="application/ld+json">' + raw + '</script>'
+        '<head>' + meta + '</head>'
+        + '<script type="application/ld+json">' + raw + '</script>'
     )
 
     assert len(parser.publication_dates) == 100
