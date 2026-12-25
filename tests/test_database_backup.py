@@ -859,6 +859,10 @@ def test_backup_retention_skips_file_replaced_after_planning(tmp_path, monkeypat
     target.write_bytes(b"do not delete replacement")
     old = now - 60 * 86400
     os.utime(target, (old, old))
+    newer = tmp_path / "bd-master-newer.sqlite3.gpg"
+    newer.write_bytes(b"keep latest")
+    newer_timestamp = now - 50 * 86400
+    os.utime(newer, (newer_timestamp, newer_timestamp))
     real_stat = os.stat
     calls = 0
 
