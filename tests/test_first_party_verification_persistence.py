@@ -216,6 +216,15 @@ def test_verified_first_party_evidence_is_promoted_by_signed_automated_analyst(t
     ]
     assert len(promotion_events) == 1
     assert promotion_events[0]["actor"] == "bd-master-automated-analyst"
+    from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
+    from bd_master.qualification.decision import evaluate_candidate
+
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", {},
+    )
+    decision = evaluate_candidate(payload)
+    assert decision.submission_eligible is False
+    assert decision.status == "EXCLUDE"
 
 
 def test_automated_first_party_promotion_fails_closed_without_service_credential(tmp_path, monkeypatch):
