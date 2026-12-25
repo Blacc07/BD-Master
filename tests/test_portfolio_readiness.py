@@ -89,6 +89,8 @@ def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(
         "buying_signals",
     ):
         add_claim(repo, company.company_id, claim)
+    add_claim(repo, company.company_id, "company_exchange_account_control", "https://exchange-registry.example/account")
+    add_claim(repo, company.company_id, "verified_company_trading_activity", "https://regulator.example/trading")
 
     observed = datetime.now(timezone.utc).isoformat()
     metrics = {
