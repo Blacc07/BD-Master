@@ -337,6 +337,15 @@ def test_offsite_upload_supports_explicit_kms_and_rejects_remote_mismatch(tmp_pa
 
     def fake_run(args, **kwargs):
         calls.append(args)
+        if args[1:3] == ["s3api", "get-bucket-versioning"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"Status": "Enabled"}), "")
+        if args[1:3] == ["s3api", "get-object-lock-configuration"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "ObjectLockConfiguration": {
+                    "ObjectLockEnabled": "Enabled",
+                    "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
+                },
+            }), "")
         if args[1:3] == ["s3", "cp"]:
             return subprocess.CompletedProcess(args, 0, "", "")
         return subprocess.CompletedProcess(
@@ -1010,6 +1019,13 @@ def test_offsite_upload_refuses_unprotected_bucket_before_transfer(tmp_path, mon
         calls.append(args)
         if args[1:3] == ["s3api", "get-bucket-versioning"]:
             return subprocess.CompletedProcess(args, 0, '{"Status":"Suspended"}', "")
+        if args[1:3] == ["s3api", "get-object-lock-configuration"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "ObjectLockConfiguration": {
+                    "ObjectLockEnabled": "Enabled",
+                    "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
+                },
+            }), "")
         raise AssertionError("Upload must not begin when bucket protection preflight fails")
 
     monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
