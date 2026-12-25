@@ -139,3 +139,7 @@ def test_hard_exclusion_policy_mappings_are_immutable():
         PIPELINE_EXCLUDED_EVIDENCE_CLAIMS[Pipeline.CRYPTO_PAYMENTS.value] = frozenset()
     with pytest.raises(TypeError):
         DEFAULT_RULES[Pipeline.CRYPTO_PAYMENTS] = DEFAULT_RULES[Pipeline.MARKET_MAKING_HFT]
+    with pytest.raises(TypeError):
+        PIPELINE_DIMENSIONS["crypto_payments"] = PIPELINE_DIMENSIONS["market_making_hft"]
+    with pytest.raises(TypeError):
+        PIPELINE_DIMENSIONS["crypto_payments"]["payment_activity"] = 1.0
