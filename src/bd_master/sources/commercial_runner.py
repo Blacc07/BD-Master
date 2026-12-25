@@ -24,7 +24,7 @@ MAX_COMMERCIAL_COMPANIES = 50
 MAX_COMMERCIAL_PROVIDER_CALLS = 1000
 MAX_COMMERCIAL_OBSERVATIONS_PER_CALL = 100
 MAX_COMMERCIAL_OBSERVATIONS = 1000
-_COMPANY_WEBSITE_SECRET_KEYS = {"api_key", "apikey", "api_token", "auth_token", "bearer_token", "access_token", "refresh_token", "client_secret", "private_key", "secret_key", "signing_key", "credential", "credentials", "secret", "password", "authorization", "token", "key"}
+_COMPANY_WEBSITE_SECRET_KEYS = frozenset({"api_key", "apikey", "api_token", "auth_token", "bearer_token", "access_token", "refresh_token", "client_secret", "private_key", "secret_key", "signing_key", "credential", "credentials", "secret", "password", "authorization", "token", "key"})
 
 
 def collect_commercial_research(
