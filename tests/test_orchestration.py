@@ -1283,3 +1283,70 @@ def test_hft_external_article_candidates_persist_only_with_explicit_opt_in(monke
     assert repo.saved_hft_external[0][2] == "test-runner"
     assert result["safety"]["external_corroboration_candidates_are_qualification_evidence"] is False
     assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
+
+
+class RecordingCommercialAdapter:
+    name = "recording-test-provider"
+
+    def __init__(self, fail=False):
+        self.calls = []
+        self.fail = fail
+
+    def fetch_company_observations(self, company, pipeline):
+        self.calls.append((company["company_id"], pipeline.value))
+        if self.fail:
+            raise RuntimeError("provider temporarily unavailable")
+        return []
+
+
+def test_cycle_invokes_commercial_adapters_with_bounded_company_scope(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+
+    class BoundedRepository(FakeRepository):
+        def list_companies(self):
+            return [
+                {"company_id": "co-1", "name": "One", "website": "https://one.example"},
+                {"company_id": "co-2", "name": "Two", "website": "https://two.example"},
+                {"company_id": "co-3", "name": "Three", "website": "https://three.example"},
+            ]
+
+    adapter = RecordingCommercialAdapter()
+    result = orchestration.run_cycle(
+        BoundedRepository(), config_path=tmp_path / "feeds.toml",
+        pipeline=Pipeline.MARKET_MAKING_HFT.value,
+        commercial_adapters=(adapter,), max_research_companies=2,
+    )
+
+    assert adapter.calls == [("co-1", Pipeline.MARKET_MAKING_HFT.value),
+                             ("co-2", Pipeline.MARKET_MAKING_HFT.value)]
+    assert result["commercial_research"]["attempted_provider_calls"] == 2
+    assert result["commercial_research"]["qualification_usable"] is False
+    assert result["commercial_research"]["persisted"] is False
+    assert result["safety"]["commercial_research_observations_qualification_usable"] is False
+    assert result["safety"]["commercial_research_persisted"] is False
+
+
+def test_cycle_reports_commercial_provider_failure_without_qualifying(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+
+    class OneCompanyRepository(FakeRepository):
+        def list_companies(self):
+            return [{"company_id": "co-1", "name": "One",
+                     "website": "https://one.example"}]
+
+    adapter = RecordingCommercialAdapter(fail=True)
+    result = orchestration.run_cycle(
+        OneCompanyRepository(), config_path=tmp_path / "feeds.toml",
+        pipeline=Pipeline.MARKET_MAKING_HFT.value,
+        commercial_adapters=(adapter,), max_research_companies=1,
+    )
+
+    assert result["commercial_research"]["status"] == "COMPLETED_WITH_ERRORS"
+    assert result["commercial_research"]["errors"][0]["status"] == "UNAVAILABLE"
+    assert result["stages"]["company_specific_commercial_research"] == "COMPLETED_WITH_ERRORS"
+    assert result["commercial_research"]["observation_count"] == 0
+    assert result["safety"]["commercial_research_observations_qualification_usable"] is False
