@@ -179,3 +179,18 @@ def test_runner_redacts_provider_raised_commercial_adapter_error():
     )
     assert "secret-contract-token" not in str(result)
     assert "Authorization" not in str(result)
+
+
+
+def test_runner_rejects_unsafe_adapter_name_before_provider_call():
+    import pytest
+
+    adapter = InspectCompanyAdapter()
+    adapter.name = "provider Authorization: Bearer secret"
+    with pytest.raises(ValueError, match="safe 1-64 character identifiers"):
+        collect_commercial_research(
+            [adapter],
+            [{"company_id": "company-1"}],
+            [Pipeline.CRYPTO_PAYMENTS],
+        )
+    assert adapter.company is None
