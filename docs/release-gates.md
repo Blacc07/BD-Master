@@ -425,3 +425,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Strengthened first-party URL tests to assert unsafe credential/ambiguous URLs are rejected before DNS resolution, proving the preflight does not make a network lookup on rejected inputs.
 
 - Tightened JSON-LD credential detection to inspect quoted structured field names (for example `api_key` and `access_token`) as well as bearer/key assignment text, ensuring JSON object syntax cannot bypass the raw-text pattern.
+
+- Expanded quoted JSON-LD field detection to include generic `secret`, `credential(s)`, and `authorization` keys in addition to named API/token/private-key fields.
