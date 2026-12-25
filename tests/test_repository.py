@@ -428,3 +428,61 @@ def test_repository_rejects_unsigned_or_forged_automated_decision(tmp_path):
 
     with pytest.raises(ValueError, match="authenticated automated analyst"):
         repo.save_automated_decision(company.company_id, decision, actor="automation")
+
+
+def test_legacy_evidence_schema_migrates_with_new_hft_review_foreign_key(tmp_path):
+    database = tmp_path / "legacy-evidence.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.executescript("""
+            CREATE TABLE companies (
+                company_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                website TEXT NOT NULL,
+                country TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE evidence (
+                evidence_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                company_id TEXT NOT NULL REFERENCES companies(company_id),
+                source_name TEXT NOT NULL,
+                source_url TEXT NOT NULL,
+                claim TEXT NOT NULL,
+                excerpt TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
+                UNIQUE(company_id, source_url, claim, excerpt)
+            );
+            INSERT INTO companies(company_id,name,website,created_at)
+            VALUES('legacy-company','Legacy Market Maker','https://legacy.example','2026-12-01T00:00:00+00:00');
+            INSERT INTO evidence(company_id,source_name,source_url,claim,excerpt,observed_at,confidence)
+            VALUES('legacy-company','Legacy source','https://legacy.example/about',
+                   'company_identity_and_first_party_presence','Legacy identity excerpt',
+                   '2026-12-01T00:00:00+00:00',0.8);
+        """)
+
+    repo = SQLiteRepository(database)
+    with sqlite3.connect(database) as connection:
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(evidence)")}
+        foreign_key_errors = connection.execute("PRAGMA foreign_key_check").fetchall()
+        review_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='hft_independent_evidence_reviews'"
+        ).fetchone()
+    assert "pipeline" in columns
+    assert foreign_key_errors == []
+    assert review_table is not None
+
+    repo.add_evidence(
+        "legacy-company", "market_making_hft",
+        Evidence("Exchange registry", "https://registry.example/account",
+                 "company_exchange_account_control", "Registry links company to account.",
+                 confidence=0.95),
+        actor="reviewer",
+    )
+    review_id = repo.review_hft_independent_evidence(
+        "legacy-company", "market_making_hft", "company_exchange_account_control",
+        "https://registry.example/account", "reviewer",
+        company_attribution_confirmed=True, claim_attribution_confirmed=True,
+        source_independence_confirmed=True,
+        notes="Legacy migration retained valid evidence and review storage.",
+    )
+    assert review_id > 0
