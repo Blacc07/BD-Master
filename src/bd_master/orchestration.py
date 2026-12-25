@@ -57,6 +57,15 @@ class PipelineCycleResult:
     errors: tuple[str, ...]
 
 
+def _count_registered_companies(registrations: list[dict]) -> int:
+    """Count only newly created company records from successful identity registration."""
+    return sum(
+        1 for item in registrations
+        if isinstance(item, dict)
+        and item.get("status") == "COMPANY_REGISTERED_FOR_RESEARCH"
+    )
+
+
 def run_cycle(
     repository: Any,
     *,
@@ -746,7 +755,9 @@ def run_cycle(
                     })
 
     submissions = repository.list_submissions(pipeline)
+    newly_registered_companies = _count_registered_companies(new_company_identity_registrations)
     return {
+        "new_company_identity_registrations": new_company_identity_registrations,
         "run_mode": "PERSIST" if persist else "DRY_RUN",
         "actor": actor,
         "pipelines": [asdict(item) for item in results],
@@ -801,6 +812,9 @@ def run_cycle(
             "new_company_homepage_fetch_failures": sum(
                 item.get("status") == "FETCH_FAILED" for item in new_company_research_results
             ),
+            "new_company_identity_registrations": len(new_company_identity_registrations),
+            "new_company_records_created": newly_registered_companies,
+            "new_company_signals_linked": newly_registered_companies,
             "current_internal_submissions": len(submissions),
             "reviewed_companies_evaluated": len(qualification_results),
             "reviewed_qualification_errors": len(qualification_errors),
@@ -851,8 +865,8 @@ def run_cycle(
             ),
         },
         "safety": {
-            "new_company_records_created": 0,
-            "signals_linked_or_promoted": 0,
+            "new_company_records_created": newly_registered_companies,
+            "signals_linked_or_promoted": newly_registered_companies,
             "candidate_records_are_qualification_evidence": False,
             "external_corroboration_candidates_are_qualification_evidence": False,
             "first_party_verification_assessments_are_qualification_evidence": False,
