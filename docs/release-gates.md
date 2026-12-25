@@ -385,3 +385,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - URL validation now rejects ASCII control characters (including NUL), raw whitespace, and backslashes before parsing; source and company URL tests cover NUL-containing values.
 
 - URL credential filtering also rejects generic `token` and `key` query/fragment parameters, while structured commercial values retain their more specific key allow/deny rules to avoid treating legitimate crypto-asset fields as secrets.
+
+- URL whitespace rejection includes Unicode whitespace (not only ASCII space/control characters); regressions cover non-breaking spaces in both company and source URLs.
