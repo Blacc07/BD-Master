@@ -34,6 +34,14 @@ Persist those reviewed-evidence decisions and any resulting internal submissions
 python -m bd_master run-cycle --db bd_master.sqlite3 --persist --evaluate-reviewed
 ```
 
+For an operator-facing feed that suppresses all intermediate discovery and research records, add `--qualified-only`:
+
+```bash
+python -m bd_master run-cycle --db bd_master.sqlite3 --persist --evaluate-reviewed --qualified-only
+```
+
+This prints only the latest qualified leads. Each lead includes evidence-backed business opportunity themes and source references. The internal candidate and audit records remain in the database; they are not included in this output mode. The `submissions` command provides the same qualified-only list without running a new cycle.
+
 The command returns a structured JSON report with per-pipeline discovery counts, identity-match candidate counts, activity-language convergence counts, bounded first-party homepage research counts, separate HFT and crypto-payment external-corroboration stage statuses/counts, optional reviewed-evidence qualification previews/decisions, existing internal submissions, and source errors. A failure in one pipeline's RSS fetch or external article inspection is reported without suppressing the other pipeline's run.
 
 ## What it currently automates
