@@ -3,6 +3,12 @@ from dataclasses import dataclass
 from bd_master.models import DecisionStatus, Evidence, Opportunity, Pipeline
 
 
+PIPELINE_EXCLUDED_EVIDENCE_CLAIMS = {
+    Pipeline.MARKET_MAKING_HFT.value: frozenset({"retail_only_signal", "unsupported_entity"}),
+    Pipeline.CRYPTO_PAYMENTS.value: frozenset({"consumer_only_signal", "unsupported_entity"}),
+}
+
+
 @dataclass(frozen=True, slots=True)
 class PipelineRules:
     required_claims: frozenset[str]
@@ -12,11 +18,11 @@ class PipelineRules:
 DEFAULT_RULES = {
     Pipeline.MARKET_MAKING_HFT: PipelineRules(
         required_claims=frozenset({"market_making_or_hft_activity", "institutional_or_professional_presence"}),
-        excluded_claims=frozenset({"retail_only_signal", "unsupported_entity"}),
+        excluded_claims=PIPELINE_EXCLUDED_EVIDENCE_CLAIMS[Pipeline.MARKET_MAKING_HFT.value],
     ),
     Pipeline.CRYPTO_PAYMENTS: PipelineRules(
         required_claims=frozenset({"crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus"}),
-        excluded_claims=frozenset({"consumer_only_signal", "unsupported_entity"}),
+        excluded_claims=PIPELINE_EXCLUDED_EVIDENCE_CLAIMS[Pipeline.CRYPTO_PAYMENTS.value],
     ),
 }
 
