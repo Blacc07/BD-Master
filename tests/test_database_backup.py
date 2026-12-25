@@ -184,6 +184,29 @@ def test_encrypted_restore_wrong_passphrase_does_not_publish_database(tmp_path):
     assert not destination.exists()
 
 
+
+def test_wrong_passphrase_preserves_existing_restore_destination(tmp_path):
+    import shutil
+    from bd_master.database.backup import backup_database_encrypted, restore_database_encrypted
+
+    if shutil.which("gpg") is None:
+        pytest.skip("GPG is not installed")
+    source = tmp_path / "source.sqlite3"
+    encrypted = tmp_path / "backup.gpg"
+    destination = tmp_path / "existing.sqlite3"
+    SQLiteRepository(source)
+    backup_database_encrypted(source, encrypted, "correct-secret")
+    sentinel = b"preserve-existing-database"
+    destination.write_bytes(sentinel)
+
+    with pytest.raises(RuntimeError, match="could not be decrypted"):
+        restore_database_encrypted(
+            encrypted, destination, "incorrect-secret", overwrite=True,
+        )
+
+    assert destination.read_bytes() == sentinel
+
+
 def test_backup_retention_defaults_to_preview_and_preserves_latest(tmp_path):
     import os
     from bd_master.database.backup import plan_backup_retention
