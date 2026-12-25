@@ -152,19 +152,25 @@ class _TextExtractor(HTMLParser):
                 self.structured_data.append(raw[:200_000])
                 try:
                     structured = json.loads(raw)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, RecursionError):
                     structured = None
-                def collect_published_dates(value):
+                # Traverse iteratively with explicit work bounds. JSON-LD is
+                # provider-controlled page content and must not recurse deeply.
+                pending = [structured]
+                visited = 0
+                while pending and visited < 10_000 and len(self.publication_dates) < 100:
+                    value = pending.pop()
+                    visited += 1
                     if isinstance(value, dict):
                         for key, item in value.items():
                             if key.casefold() == "datepublished" and isinstance(item, str):
                                 self.publication_dates.append(item.strip())
-                            else:
-                                collect_published_dates(item)
+                            elif isinstance(item, (dict, list)):
+                                pending.append(item)
                     elif isinstance(value, list):
-                        for item in value:
-                            collect_published_dates(item)
-                collect_published_dates(structured)
+                        pending.extend(
+                            item for item in value if isinstance(item, (dict, list))
+                        )
             self._capture_jsonld = False
             self._jsonld_parts = []
         if tag in {"script", "style", "noscript", "svg"} and self._skip_depth:
