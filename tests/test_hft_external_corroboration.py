@@ -357,3 +357,45 @@ def test_rejected_hft_candidate_is_immutable_and_creates_no_evidence_or_metric(t
                 "DELETE FROM hft_external_corroboration_reviews WHERE corroboration_id=?",
                 (candidate_id,),
             )
+
+
+
+def test_external_triage_quarantines_unverified_publisher_independence():
+    from bd_master.research.hft_external_corroboration import classify_external_corroboration_candidate
+
+    candidate = assess()
+    result = classify_external_corroboration_candidate(candidate)
+    assert result["decision"] == "QUARANTINE"
+    assert result["reason_codes"] == ["PUBLISHER_INDEPENDENCE_UNVERIFIED"]
+    assert result["publisher_independence_verified"] is False
+    assert result["may_create_evidence"] is False
+    assert result["may_create_metric"] is False
+
+
+def test_external_triage_auto_rejects_stale_hft_candidate():
+    from bd_master.research.hft_external_corroboration import classify_external_corroboration_candidate
+
+    candidate = assess(article(published_at="2025-01-01T00:00:00Z"))
+    result = classify_external_corroboration_candidate(candidate)
+    assert result["decision"] == "AUTO_REJECT"
+    assert "PUBLICATION_NOT_CURRENTLY_VERIFIABLE" in result["reason_codes"]
+    assert result["qualification_usable"] is False
+
+
+def test_external_triage_auto_rejects_payment_syndication_duplicate():
+    from bd_master.research.hft_external_corroboration import classify_external_corroboration_candidate
+
+    result = classify_external_corroboration_candidate({
+        "record_type": "CRYPTO_PAYMENT_EXTERNAL_CORROBORATION_CANDIDATE",
+        "content_duplicate_status": "EXACT_CROSS_PUBLISHER_DUPLICATE",
+        "claims": [{"claim_type": "PAYMENT_VALUE_CLAIM"}],
+    })
+    assert result["decision"] == "AUTO_REJECT"
+    assert "DUPLICATED_OR_REPEATED_ARTICLE_CONTENT" in result["reason_codes"]
+
+
+def test_external_triage_rejects_unknown_record_types():
+    from bd_master.research.hft_external_corroboration import classify_external_corroboration_candidate
+
+    with pytest.raises(ValueError, match="Unsupported"):
+        classify_external_corroboration_candidate({"record_type": "OTHER"})
