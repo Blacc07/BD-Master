@@ -240,7 +240,7 @@ class SQLiteRepository:
                    FROM evidence e
                    LEFT JOIN hft_independent_evidence_reviews r ON r.evidence_id=e.evidence_id
                    WHERE e.company_id=? AND e.pipeline=?
-                   ORDER BY evidence_id""",
+                   ORDER BY e.evidence_id""",
                 (company_id, pipeline_value.value),
             ).fetchall()
         return [dict(row) for row in rows]
