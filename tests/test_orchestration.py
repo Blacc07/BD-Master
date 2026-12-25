@@ -507,6 +507,7 @@ def test_reviewed_qualification_dry_run_previews_without_persisting(monkeypatch,
 
 
 def test_reviewed_qualification_persists_only_reviewed_decisions_when_opted_in(monkeypatch, tmp_path):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
     monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
     monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
