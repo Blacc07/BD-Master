@@ -204,7 +204,7 @@ def _validate_backup_passphrase(passphrase: str) -> None:
         raise ValueError("A non-empty backup encryption passphrase is required")
     # GPG reads --passphrase-fd input as a line. Embedded line endings would
     # silently truncate the intended secret and make operator input ambiguous.
-    if "\\n" in passphrase or "\\r" in passphrase:
+    if "\n" in passphrase or "\r" in passphrase:
         raise ValueError("Backup encryption passphrases must not contain newline characters")
 
 
