@@ -310,6 +310,7 @@ def run_cycle(
                     batch = fetch_discovered_research_pages(
                         company["website"], max_per_category=1,
                         include_categories=categories,
+                        category_limits={"decision_makers": 3},
                     )
                     for purpose, page_records in batch.get("pages", {}).items():
                         for record in page_records:
