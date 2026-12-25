@@ -296,6 +296,7 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
             args, 0,
             json.dumps({
                 "ContentLength": len(payload),
+            "VersionId": "version-123",
                 "LastModified": datetime.now(timezone.utc).isoformat(),
                 "Metadata": {"sha256": digest},
                 "ServerSideEncryption": "AES256",
@@ -352,6 +353,7 @@ def test_offsite_upload_supports_explicit_kms_and_rejects_remote_mismatch(tmp_pa
             args, 0,
             json.dumps({
                 "ContentLength": 999,
+            "VersionId": "version-123",
                 "LastModified": datetime.now(timezone.utc).isoformat(),
                 "Metadata": {"sha256": digest},
                 "ServerSideEncryption": "aws:kms",
@@ -977,6 +979,7 @@ def test_offsite_upload_rejects_missing_or_weak_object_lock(
             return subprocess.CompletedProcess(args, 0, "", "")
         metadata = {
             "ContentLength": len(payload),
+            "VersionId": "version-123",
                 "LastModified": datetime.now(timezone.utc).isoformat(),
             "Metadata": {"sha256": digest},
             "ServerSideEncryption": "AES256",
