@@ -255,3 +255,6 @@ tests, and real-prospect shadow validation remain outstanding.
 - Bucket preflight now checks versioning first and stops immediately when it is suspended/disabled, before requesting Object Lock configuration or attempting any upload.
 
 - Off-site downloads now apply the same hard 30-day COMPLIANCE retention check before fetching the object. They validate S3's server-reported LastModified/retain-until interval and reject GOVERNANCE mode or missing/short retention metadata. The download CLI accepts a higher minimum; regression tests verify an unprotected object is rejected before any download and cover the CLI argument.
+
+
+- Added a real-SQLite acceptance replay: the complete reviewed dual-pipeline cycle is executed twice against the same database, and the second pass must not duplicate submissions or identity-match candidates. Exact-head push run #1790 passed 693 tests and PR run #1791 passed 697 tests; both passed GPG AES-256 state encryption. Idempotent replay now has end-to-end coverage; negative/stale/conflicting evidence scenarios still need broader integrated acceptance coverage and real-prospect shadow trials.
