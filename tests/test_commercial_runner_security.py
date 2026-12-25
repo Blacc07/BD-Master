@@ -258,3 +258,34 @@ def test_runner_rejects_unsafe_company_website_before_provider_call(website):
             [Pipeline.CRYPTO_PAYMENTS],
         )
     assert adapter.company is None
+
+
+
+class MutableFetcherAdapter:
+    name = "stable-fetcher"
+
+    def __init__(self):
+        self.fetcher_reads = 0
+
+    @property
+    def fetch_company_observations(self):
+        self.fetcher_reads += 1
+        if self.fetcher_reads == 1:
+            return self._fetch
+        return None
+
+    def _fetch(self, company, pipeline):
+        return []
+
+
+def test_runner_uses_the_validated_provider_callable_snapshot():
+    adapter = MutableFetcherAdapter()
+    result = collect_commercial_research(
+        [adapter],
+        [{"company_id": "company-1"}],
+        [Pipeline.CRYPTO_PAYMENTS],
+    )
+
+    assert result["status"] == "COMPLETED"
+    assert result["attempted_provider_calls"] == 1
+    assert adapter.fetcher_reads == 1
