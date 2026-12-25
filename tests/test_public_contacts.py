@@ -185,3 +185,55 @@ def test_public_contact_candidate_review_is_immutable_at_database_level(tmp_path
             company.company_id, 1, "APPROVE_AS_CONTACT", "analyst-2",
         )
     assert repo.list_contacts(company.company_id) == []
+
+
+def test_authenticated_automated_contact_policy_promotes_current_senior_official_person(tmp_path, monkeypatch):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "x" * 48)
+    repo = SQLiteRepository(tmp_path / "people-auto-approve.sqlite3")
+    company = Company("Example HFT", "https://example.com")
+    repo.save_company(company)
+    repo.save_public_contact_candidates(company.company_id, _people_result(), actor="research")
+
+    result = repo.automatically_approve_public_contact_candidate(company.company_id, 1)
+
+    assert result["status"] == "CONTACT_PROMOTED"
+    assert result["decision"] == "APPROVE_AS_CONTACT"
+    assert result["analyst_attribution"]["principal"] == "bd-master-automated-analyst"
+    assert result["qualification_effect"] == "NONE"
+    contacts = repo.list_contacts(company.company_id)
+    assert len(contacts) == 1
+    assert contacts[0]["full_name"] == "Alex Example"
+    events = repo.list_audit_events(company.company_id)
+    automated = [event for event in events if event["action"] == "public_contact_candidate_automatically_reviewed"]
+    assert len(automated) == 1
+    assert automated[0]["actor"] == "bd-master-automated-analyst"
+
+
+def test_authenticated_automated_contact_policy_rejects_non_senior_role(tmp_path, monkeypatch):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "y" * 48)
+    repo = SQLiteRepository(tmp_path / "people-auto-reject.sqlite3")
+    company = Company("Example HFT", "https://example.com")
+    repo.save_company(company)
+    result_data = _people_result()
+    result_data["candidates"][0]["role"] = "Software Engineer"
+    result_data["candidates"][0]["full_name"] = "Taylor Example"
+    repo.save_public_contact_candidates(company.company_id, result_data, actor="research")
+
+    result = repo.automatically_approve_public_contact_candidate(company.company_id, 1)
+
+    assert result["status"] == "CANDIDATE_REJECTED"
+    assert result["decision"] == "REJECT"
+    assert repo.list_contacts(company.company_id) == []
+
+
+def test_automated_contact_policy_fails_closed_without_analyst_credential(tmp_path, monkeypatch):
+    monkeypatch.delenv("BD_MASTER_ANALYST_KEY", raising=False)
+    repo = SQLiteRepository(tmp_path / "people-auto-no-key.sqlite3")
+    company = Company("Example HFT", "https://example.com")
+    repo.save_company(company)
+    repo.save_public_contact_candidates(company.company_id, _people_result(), actor="research")
+
+    with pytest.raises(Exception, match="BD_MASTER_ANALYST_KEY"):
+        repo.automatically_approve_public_contact_candidate(company.company_id, 1)
+
+    assert repo.list_contacts(company.company_id) == []
