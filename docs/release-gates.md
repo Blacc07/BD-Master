@@ -419,3 +419,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Added regressions for access-token/private-key/generic-token parameters and ambiguous URL characters. Existing pinned-IP HTTPS transport and same-site redirect restrictions remain in force.
 
 - First-party URL userinfo rejection now checks for the presence of username/password components rather than their truthiness, covering an empty username in URLs such as `https://@host/`; added a regression.
+
+- First-party JSON-LD containing common credential field names or bearer/basic-token/key assignment patterns is now omitted from report output, and publication dates from that block are ignored. Added a credential-bearing JSON-LD regression.
