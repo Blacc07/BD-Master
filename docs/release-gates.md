@@ -193,10 +193,14 @@ testing remain outstanding.
   provider exceptions, and report-only/non-qualification behavior.
 - PR workflow run #1649 on commit `c3b2d31a8eedd1793511e76d060fcbd5ee027f14`
   passed 668 tests and the GPG AES-256 state-encryption round-trip.
-- Push workflow run #1648 on the same commit passed 664 tests and the same
-  encryption round-trip. The four-test count discrepancy between event runs
-  is unexplained and remains a validation follow-up; do not treat it as
-  reconciled until investigated.
+- Push workflow run #1648 on the same head commit passed 664 tests and the
+  same encryption round-trip. The four-test difference is explained by GitHub
+  Actions checkout behavior: the push job tested the branch head, while the PR
+  job tested its synthetic merge commit (`1b14652979c3e42518ce2c2847e5268776a88d6d`)
+  containing base commit `41d8005359c7eb602c1f6177d0efcb7ebe0c1661`.
+  That base commit adds `tests/test_commercial_runner.py` with four tests, so
+  the PR merge result correctly reports 668 rather than 664. Both event runs
+  passed; this is not a nondeterministic test-count discrepancy.
 
 This hardening does not close Gate 1 or Gate 2. Live commercial providers,
 end-to-end stale/conflicting/idempotent acceptance, controlled source smoke
