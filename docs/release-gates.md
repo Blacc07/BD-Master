@@ -355,3 +355,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Extended credential-parameter rejection to URL fragments as well as query strings, covering OAuth-style fragment token leakage; a regression verifies both forms are rejected.
 
 - The commercial dispatcher now validates company website URLs before sharing them with providers: HTTPS only, no URL userinfo, no nonstandard port, and no credential-bearing query/fragment parameters. Regression tests prove each unsafe form is rejected before any provider call.
+
+- The validated provider method is snapshotted before execution, so dynamic attribute lookup cannot swap the callable after validation. Added a regression for a method property that becomes non-callable on its second read.
