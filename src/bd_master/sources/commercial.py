@@ -33,12 +33,12 @@ _SECRET_TEXT_PATTERN = re.compile(
     r"signing[_-]?key|credentials?|password)"
     r"\s*[:=]\s*['\"]?[^,\s'\";]{6,}"
 )
-_SECRET_QUERY_KEYS = {
+_SECRET_QUERY_KEYS = frozenset({
     "api_key", "apikey", "api_token", "auth_token", "bearer_token",
     "access_token", "refresh_token", "client_secret", "private_key",
     "secret_key", "signing_key", "credential", "credentials",
     "secret", "password", "authorization",
-}
+})
 _SECRET_URL_KEYS = _SECRET_QUERY_KEYS | {"token", "key"}
 
 COMMERCIAL_DIMENSIONS = MappingProxyType({
