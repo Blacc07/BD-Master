@@ -16,17 +16,13 @@ def upload_encrypted_backup_to_s3(
     kms_key_id: str | None = None,
     timeout_seconds: int = 180,
 ) -> dict:
-    """Upload a GPG-encrypted backup and verify remote size, digest and SSE mode.
+    """Upload a securely opened GPG backup and verify remote size, digest and SSE mode."""
+    import os
 
-    AWS credentials are obtained only through the AWS CLI credential chain
-    (role, workload identity, profile, or environment); they are never accepted
-    as arguments or persisted by this function.
-    """
+    from bd_master.database.backup import _open_regular_file, _fd_path
+
     source_input = Path(backup_path)
-    if source_input.is_symlink():
-        raise ValueError("Encrypted backup source must not be a symbolic link")
-    source = source_input.resolve()
-    if not source.is_file() or source.suffix.lower() != ".gpg":
+    if source_input.suffix.lower() != ".gpg":
         raise ValueError("Only an existing .gpg encrypted backup can be uploaded")
     if timeout_seconds < 1 or timeout_seconds > 900:
         raise ValueError("timeout_seconds must be between 1 and 900")
@@ -47,60 +43,69 @@ def upload_encrypted_backup_to_s3(
     aws = shutil.which("aws")
     if not aws:
         raise RuntimeError("AWS CLI v2 is required for off-site backup upload")
-    with source.open("rb") as backup_file:
-        digest = hashlib.file_digest(backup_file, "sha256").hexdigest()
-    size = source.stat().st_size
-    expected_sse = "aws:kms" if kms_key_id else "AES256"
 
-    upload_args = [
-        aws, "s3", "cp", str(source), destination_uri,
-        "--only-show-errors", "--no-progress",
-        "--metadata", f"sha256={digest}",
-    ]
-    if kms_key_id:
-        upload_args.extend(["--sse", "aws:kms", "--sse-kms-key-id", kms_key_id])
-    else:
-        upload_args.extend(["--sse", "AES256"])
-
-    head_args = [aws, "s3api", "head-object", "--bucket", parsed.netloc,
-                 "--key", parsed.path.lstrip("/")]
-
+    source_parent_fd, source_fd, _, source = _open_regular_file(backup_path)
     try:
-        subprocess.run(
-            upload_args, check=True, capture_output=True, text=True,
-            timeout=timeout_seconds,
-        )
-        head = subprocess.run(
-            head_args, check=True, capture_output=True, text=True,
-            timeout=timeout_seconds,
-        )
-    except subprocess.CalledProcessError as exc:
-        raise RuntimeError("Off-site backup upload or remote verification failed") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("Off-site backup upload or verification timed out") from exc
+        source_stat = os.fstat(source_fd)
+        if source_stat.st_size < 1:
+            raise ValueError("Encrypted backup source must not be empty")
+        with os.fdopen(os.dup(source_fd), "rb") as backup_file:
+            digest = hashlib.file_digest(backup_file, "sha256").hexdigest()
+        size = source_stat.st_size
+        expected_sse = "aws:kms" if kms_key_id else "AES256"
 
-    try:
-        remote = json.loads(head.stdout)
-    except (TypeError, json.JSONDecodeError) as exc:
-        raise RuntimeError("Object storage returned an invalid verification response") from exc
+        upload_args = [
+            aws, "s3", "cp", _fd_path(source_fd), destination_uri,
+            "--only-show-errors", "--no-progress",
+            "--metadata", f"sha256={digest}",
+        ]
+        if kms_key_id:
+            upload_args.extend(["--sse", "aws:kms", "--sse-kms-key-id", kms_key_id])
+        else:
+            upload_args.extend(["--sse", "AES256"])
 
-    metadata = remote.get("Metadata") or {}
-    if (
-        remote.get("ContentLength") != size
-        or metadata.get("sha256") != digest
-        or remote.get("ServerSideEncryption") != expected_sse
-    ):
-        raise RuntimeError("Remote backup verification failed: size, SHA-256 metadata, or server-side encryption mismatch")
+        head_args = [aws, "s3api", "head-object", "--bucket", parsed.netloc,
+                     "--key", parsed.path.lstrip("/")]
 
-    return {
-        "local_backup": str(source),
-        "remote_uri": destination_uri,
-        "size_bytes": size,
-        "sha256": digest,
-        "server_side_encryption": expected_sse,
-        "status": "OFFSITE_BACKUP_VERIFIED",
-        "remote_verified": True,
-    }
+        try:
+            subprocess.run(
+                upload_args, check=True, capture_output=True, text=True,
+                timeout=timeout_seconds, pass_fds=(source_fd,),
+            )
+            head = subprocess.run(
+                head_args, check=True, capture_output=True, text=True,
+                timeout=timeout_seconds,
+            )
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError("Off-site backup upload or remote verification failed") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("Off-site backup upload or verification timed out") from exc
+
+        try:
+            remote = json.loads(head.stdout)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise RuntimeError("Object storage returned an invalid verification response") from exc
+
+        metadata = remote.get("Metadata") or {}
+        if (
+            remote.get("ContentLength") != size
+            or metadata.get("sha256") != digest
+            or remote.get("ServerSideEncryption") != expected_sse
+        ):
+            raise RuntimeError("Remote backup verification failed: size, SHA-256 metadata, or server-side encryption mismatch")
+
+        return {
+            "local_backup": str(source),
+            "remote_uri": destination_uri,
+            "size_bytes": size,
+            "sha256": digest,
+            "server_side_encryption": expected_sse,
+            "status": "OFFSITE_BACKUP_VERIFIED",
+            "remote_verified": True,
+        }
+    finally:
+        os.close(source_fd)
+        os.close(source_parent_fd)
 
 
 
