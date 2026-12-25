@@ -387,3 +387,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - URL credential filtering also rejects generic `token` and `key` query/fragment parameters, while structured commercial values retain their more specific key allow/deny rules to avoid treating legitimate crypto-asset fields as secrets.
 
 - URL whitespace rejection includes Unicode whitespace (not only ASCII space/control characters); regressions cover non-breaking spaces in both company and source URLs.
+
+- Added a real-SQLite `persist=True, evaluate_reviewed=True` cycle with a report-only Crypto Payments provider observation and no independently reviewed evidence/metrics. It proves the observation is not persisted as evidence or a metric, creates no qualification decision, and yields no internal submission even when reviewed qualification evaluation is enabled.
