@@ -59,6 +59,19 @@ The command returns a structured JSON report with per-pipeline discovery counts,
 11. Evaluates companies using only approved pipeline-scoped evidence and current commercial metrics. Verified first-party evidence is promoted by the signed automated analyst; deterministic commercial metrics are derived from explicit claims and missing dimensions remain missing. `--evaluate-reviewed` previews decisions without writing them; `--persist --evaluate-reviewed` stores signed immutable decisions and exposes eligible leads as internal submissions.
 12. Reports the latest internally qualified submissions.
 
+## Configurable service catalogue and opportunity matching
+
+The qualified-lead feed now includes `service_recommendations`, generated from `config/services.toml`. Each catalogue entry defines:
+
+- the target qualification pipeline;
+- required evidence claims and optional supporting claims;
+- minimum values for relevant, evidence-backed metric dimensions;
+- a service name and a plain-language description.
+
+A recommendation is emitted only when the underlying decision is already submission-eligible, every required claim is present in that decision's evidence snapshot, and every configured metric floor is met. The result includes the matched claims, metric values and thresholds, source URLs, excerpts, and an explanation. Unqualified prospects receive no service recommendations.
+
+The committed catalogue contains starter examples for HFT/liquidity partnerships and crypto-payment/stablecoin partnerships. These are configurable examples, not a declaration that BD-Master already sells every listed service. Replace the names and descriptions in `config/services.toml` with the actual commercial service packages before using the feed operationally. Invalid pipeline names, unsupported evidence claims, unknown metrics, invalid thresholds, and duplicate service IDs fail catalogue loading rather than silently producing recommendations.
+
 ## Automated analyst evidence promotion
 
 When a recorded company's official HTTPS page passes the deterministic first-party identity and claim checks, a persisted cycle can now promote those exact claims into pipeline-scoped evidence automatically. The promotion is attributed to the authenticated `bd-master-automated-analyst` service principal, and its HMAC-signed decision, evidence IDs, and audit event are stored together. The service credential is required; without it, promotion fails closed.
