@@ -2,6 +2,8 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 
+import pytest
+
 from bd_master.models import Pipeline
 from bd_master import orchestration
 
@@ -267,6 +269,106 @@ def test_cycle_discovers_new_domains_in_dry_run_without_creating_companies(monke
     assert result["new_company_identity_registrations"] == []
     assert repo.list_companies() == []
     assert result["run_mode"] == "DRY_RUN"
+
+
+@pytest.mark.parametrize(
+    ("pipeline", "company_name", "domain", "summary"),
+    [
+        (
+            Pipeline.MARKET_MAKING_HFT,
+            "Example HFT Markets",
+            "examplehftmarkets.com",
+            "Example HFT Markets provides liquidity at examplehftmarkets.com.",
+        ),
+        (
+            Pipeline.CRYPTO_PAYMENTS,
+            "Example Stablecoin Payments",
+            "examplestablecoinpayments.com",
+            "Example Stablecoin Payments operates at examplestablecoinpayments.com.",
+        ),
+    ],
+)
+def test_new_company_discovery_to_verified_identity_registration_end_to_end(
+    monkeypatch, tmp_path, pipeline, company_name, domain, summary,
+):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.discovery.signals import DiscoverySignal
+    import bd_master.new_company_research as new_company_research
+
+    monkeypatch.setenv(
+        "BD_MASTER_ANALYST_KEY",
+        "test-only-secret-material-that-is-at-least-32-bytes-long",
+    )
+    database = tmp_path / f"{pipeline.value}-identity-cycle.sqlite3"
+    repo = SQLiteRepository(database)
+    signal = DiscoverySignal(
+        pipeline=pipeline,
+        source_name="Acceptance test publisher",
+        feed_url="https://news.example.org/rss",
+        article_url="https://news.example.org/story",
+        title=f"{company_name} announces a new business milestone",
+        summary=summary,
+        publisher="news.example.org",
+        published_at=None,
+        matched_terms=("market making",) if pipeline == Pipeline.MARKET_MAKING_HFT
+            else ("crypto payments",),
+        observed_at=datetime.now(timezone.utc),
+    )
+
+    class OneSignalAdapter:
+        def __init__(self, feeds):
+            pass
+
+        def discover(self, selected_pipeline):
+            return [signal] if selected_pipeline == pipeline else []
+
+    def official_homepage(official_website, page_url, purpose):
+        return {
+            "purpose": purpose,
+            "source_url": official_website,
+            "page_title": company_name,
+            "text": f"{company_name} provides services relevant to {pipeline.value}.",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "structured_data": [json.dumps({
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                "name": company_name,
+                "url": official_website,
+            })],
+        }
+
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", OneSignalAdapter)
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", official_homepage)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", official_homepage)
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml",
+        pipeline=pipeline.value, persist=True, actor="acceptance-test",
+    )
+
+    companies = repo.list_companies()
+    assert result["run_mode"] == "PERSIST"
+    assert result["totals"]["discovered"] == 1
+    assert result["totals"]["new_company_domain_candidates"] == 1
+    assert result["totals"]["new_company_domain_candidates_persisted"] == 1
+    assert result["totals"]["new_company_homepages_researched"] == 1
+    assert result["totals"]["new_company_identity_registrations"] == 1
+    assert result["totals"]["new_company_records_created"] == 1
+    assert result["totals"]["new_company_signals_linked"] == 1
+    assert result["safety"]["new_company_records_created"] == 1
+    assert result["safety"]["signals_linked_or_promoted"] == 1
+    assert len(result["new_company_identity_registrations"]) == 1
+    assert result["new_company_identity_registrations"][0]["status"] == "COMPANY_REGISTERED_FOR_RESEARCH"
+    assert len(companies) == 1
+    assert companies[0]["name"] == company_name
+    assert companies[0]["website"] == f"https://{domain}"
+    stored_signals = repo.list_signals()
+    assert len(stored_signals) == 1
+    assert stored_signals[0]["company_id"] == companies[0]["company_id"]
+    assert stored_signals[0]["review_state"] == "PROMOTED_TO_COMPANY"
+    assert result["safety"]["automated_outreach"] is False
+    assert result["safety"]["trading_or_payments"] is False
 
 
 def test_cycle_persists_new_domain_candidate_and_unreviewed_homepage(monkeypatch, tmp_path):
