@@ -40,7 +40,7 @@ _SECRET_QUERY_KEYS = {
     "secret", "password", "authorization",
 }
 
-COMMERCIAL_DIMENSIONS = {
+COMMERCIAL_DIMENSIONS = MappingProxyType({
     Pipeline.MARKET_MAKING_HFT: frozenset({
         "liquidity_and_trading_activity", "market_quality_need",
         "professional_maturity", "buying_signals", "ability_to_pay",
@@ -49,7 +49,7 @@ COMMERCIAL_DIMENSIONS = {
         "operational_maturity", "payment_activity", "expansion_and_adoption",
         "crypto_payment_fit", "ability_to_pay", "reported_customer_count",
     }),
-}
+})
 
 
 def thaw(item: Any) -> Any:
