@@ -135,6 +135,10 @@ def test_cycle_reports_commercial_adapter_observations_without_qualification_eff
 
     provider = ReportOnlyAdapter()
     repo = FakeRepository()
+    repo.extra_companies = [
+        {"company_id": "co-2", "name": "Second Firm", "website": "https://second.example"},
+        {"company_id": "co-3", "name": "Third Firm", "website": "https://third.example"},
+    ]
     result = orchestration.run_cycle(
         repo, config_path=tmp_path / "feeds.toml",
         pipeline=Pipeline.MARKET_MAKING_HFT.value,
