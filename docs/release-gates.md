@@ -445,3 +445,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - JSON-LD capture now enforces the 200 KB per-script limit even when a single HTMLParser data chunk exceeds the remaining budget; a large-single-chunk regression verifies the bound before parsing.
 
 - JSON-LD sensitive-key matching now tolerates whitespace inside quoted field names and rejects padded variants such as `" access_token "`; the credential-bearing JSON-LD regression now uses this padded form.
+
+- Credential-name normalization now treats runs of whitespace and hyphens as underscores, covering decoded variants such as `access token` as well as padded and hyphenated names across commercial and first-party URL checks.
