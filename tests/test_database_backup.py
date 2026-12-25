@@ -649,3 +649,64 @@ def test_encrypted_restore_does_not_follow_destination_symlink_created_during_de
 
     assert destination.is_symlink()
     assert protected.read_bytes() == b"protected data"
+
+
+def test_offsite_download_rejects_symlinked_parent_directory(tmp_path, monkeypatch):
+    from bd_master.database.offsite import download_verified_backup_from_s3
+
+    real_parent = tmp_path / "real"
+    real_parent.mkdir()
+    linked_parent = tmp_path / "linked"
+    try:
+        linked_parent.symlink_to(real_parent, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable on this platform")
+
+    with pytest.raises(OSError):
+        download_verified_backup_from_s3(
+            "s3://private-bucket/backups/snapshot.gpg",
+            linked_parent / "restored.gpg",
+        )
+    assert not (real_parent / "restored.gpg").exists()
+
+
+def test_offsite_download_fsyncs_verified_artifact_and_destination_directory(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import os
+    import subprocess
+    from pathlib import Path
+    from bd_master.database.offsite import download_verified_backup_from_s3
+
+    payload = b"durably published backup"
+    digest = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+
+    def fake_run(args, **kwargs):
+        if args[1:3] == ["s3api", "head-object"]:
+            return subprocess.CompletedProcess(
+                args, 0,
+                json.dumps({
+                    "ContentLength": len(payload),
+                    "Metadata": {"sha256": digest},
+                    "ServerSideEncryption": "AES256",
+                }),
+                "",
+            )
+        Path(args[4]).write_bytes(payload)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    calls = []
+    real_fsync = os.fsync
+
+    def tracking_fsync(fd):
+        calls.append(fd)
+        return real_fsync(fd)
+
+    monkeypatch.setattr("bd_master.database.backup.os.fsync", tracking_fsync)
+    result = download_verified_backup_from_s3(
+        "s3://private-bucket/backups/snapshot.gpg", tmp_path / "restored.gpg",
+    )
+    assert result["status"] == "OFFSITE_BACKUP_DOWNLOADED_AND_VERIFIED"
+    assert len(calls) >= 2
