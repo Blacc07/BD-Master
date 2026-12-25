@@ -5,7 +5,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS
+from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS, _source_group
 
 
 DEFAULT_CATALOGUE_PATH = Path("config/services.toml")
@@ -122,6 +122,20 @@ def match_services_to_qualified_decision(
         required = service.get("required_claims", [])
         if any(claim not in evidence_by_claim for claim in required):
             continue
+        # A service match must be supported by at least two distinct publisher
+        # groups across its required claims. Subdomains/shared hosting collapse
+        # through the same conservative grouping used by qualification confidence.
+        required_sources = [
+            item for claim in required for item in evidence_by_claim.get(claim, [])
+            if isinstance(item.get("source_url"), str)
+        ]
+        source_groups = set()
+        for item in required_sources:
+            parsed = urlparse(item["source_url"])
+            if parsed.scheme == "https" and parsed.hostname:
+                source_groups.add(_source_group(parsed.hostname))
+        if len(source_groups) < 2:
+            continue
         minimums = service.get("minimum_metrics", {})
         if any(
             isinstance(metrics.get(name), bool)
@@ -148,6 +162,7 @@ def match_services_to_qualified_decision(
             "description": service["description"],
             "fit": "STRONG" if len(matched_claims) >= len(required) + 1 else "DIRECT",
             "matched_claims": matched_claims,
+            "independent_required_source_groups": sorted(source_groups),
             "matched_metrics": {
                 name: {"value": metrics[name], "minimum": threshold}
                 for name, threshold in minimums.items()
@@ -155,7 +170,8 @@ def match_services_to_qualified_decision(
             "evidence_sources": sources,
             "reason": (
                 f"Qualified {pipeline} prospect; required claims are present and "
-                "all configured service metric thresholds are met."
+                "all configured service metric thresholds are met, and required claims "
+                "are represented across at least two distinct publisher groups."
             ),
             "pitch_brief": {
                 "business_need_to_validate": service["customer_problem"],
