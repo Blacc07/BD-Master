@@ -57,6 +57,7 @@ def collect_commercial_research(
         raise ValueError("commercial provider call budget exceeded")
 
     names: set[str] = set()
+    validated_adapters: list[tuple[CommercialResearchAdapter, str]] = []
     for adapter in adapters:
         name = getattr(adapter, "name", None)
         if not isinstance(name, str) or not name.strip():
@@ -68,6 +69,7 @@ def collect_commercial_research(
         if not callable(getattr(adapter, "fetch_company_observations", None)):
             raise ValueError(f"commercial adapter {name!r} has no fetch method")
         names.add(name)
+        validated_adapters.append((adapter, name))
 
     safe_companies: list[Mapping[str, str]] = []
     seen_company_ids: set[str] = set()
@@ -97,7 +99,7 @@ def collect_commercial_research(
     for company in safe_companies:
         company_id = company["company_id"]
         for pipeline in pipelines:
-            for adapter in adapters:
+            for adapter, adapter_name in validated_adapters:
                 attempted += 1
                 try:
                     raw = adapter.fetch_company_observations(company, pipeline)
@@ -107,7 +109,7 @@ def collect_commercial_research(
                     errors.append({
                         "company_id": company_id,
                         "pipeline": pipeline.value,
-                        "adapter_name": adapter.name,
+                        "adapter_name": adapter_name,
                         "status": "UNAVAILABLE",
                         "error": f"{type(exc).__name__}: provider details withheld",
                     })
@@ -125,7 +127,7 @@ def collect_commercial_research(
                     )
                     new_records = [{
                         **item.to_record(),
-                        "adapter_name": adapter.name,
+                        "adapter_name": adapter_name,
                     } for item in observations]
                     if len(records) + len(new_records) > MAX_COMMERCIAL_OBSERVATIONS:
                         raise CommercialAdapterError("commercial observation budget exceeded")
@@ -134,7 +136,7 @@ def collect_commercial_research(
                     errors.append({
                         "company_id": company_id,
                         "pipeline": pipeline.value,
-                        "adapter_name": adapter.name,
+                        "adapter_name": adapter_name,
                         "status": "UNAVAILABLE",
                         "error": str(exc),
                     })
@@ -142,7 +144,7 @@ def collect_commercial_research(
                     errors.append({
                         "company_id": company_id,
                         "pipeline": pipeline.value,
-                        "adapter_name": adapter.name,
+                        "adapter_name": adapter_name,
                         "status": "UNAVAILABLE",
                         "error": f"{type(exc).__name__}: provider details withheld",
                     })
