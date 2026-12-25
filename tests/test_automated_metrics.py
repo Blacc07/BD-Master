@@ -42,6 +42,7 @@ def test_crypto_payment_metrics_require_their_own_evidence_claims():
     evidence = [
         _evidence("operational_business", "Currently serving business customers."),
         _evidence("crypto_payment_product_or_infrastructure", "Stablecoin payment API and merchant settlement rails."),
+        _evidence("verified_payment_activity", "Independent payment network report confirms settled merchant transactions.", "https://payments-registry.example/activity"),
         _evidence("business_customer_or_merchant_focus", "Supports 2,500 merchants across multiple countries."),
         _evidence("commercial_capacity", "Processed $12 million in payment volume."),
     ]
