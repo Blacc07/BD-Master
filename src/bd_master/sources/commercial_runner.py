@@ -106,7 +106,7 @@ def collect_commercial_research(
                     ):
                         raise ValueError("company website must be a credential-free standard-port HTTPS URL")
                     if any(
-                        key.lower() in _COMPANY_WEBSITE_SECRET_KEYS
+                        key.lower().replace("-", "_") in _COMPANY_WEBSITE_SECRET_KEYS
                         for component in (parsed_website.query, parsed_website.fragment)
                         for key, _ in parse_qsl(component, keep_blank_values=True)
                     ):
