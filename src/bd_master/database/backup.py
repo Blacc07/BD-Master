@@ -409,7 +409,8 @@ def plan_backup_retention(
     if retain_days < 1 or keep_latest < 1:
         raise ValueError("retain_days and keep_latest must both be at least 1")
 
-    root_fd, _, root = _open_parent_directory(Path(directory) / ".bd-master-retention-anchor")
+    root_fd, _, _ = _open_parent_directory(Path(directory) / ".bd-master-retention-anchor")
+    root = Path(os.path.abspath(os.fspath(directory)))
     try:
         current = time.time() if now is None else float(now)
         cutoff = current - retain_days * 86400
