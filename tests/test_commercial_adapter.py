@@ -100,6 +100,8 @@ def test_commercial_observation_rejects_unsafe_source_urls(url):
         ("excerpt", "Provider report says Bearer abcdefghijklmnop was used."),
         ("source_name", "api_key=abcdefghijk"),
         ("source_group", "password: hunter2-secret"),
+        ("excerpt", "private_key=supersecretvalue"),
+        ("excerpt", "api_token: abcdefghijkl"),
     ],
 )
 def test_commercial_observation_rejects_credential_material_in_provenance(field, value):
