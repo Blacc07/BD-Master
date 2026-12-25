@@ -23,6 +23,13 @@ def add_claim(repo, company_id, claim, source_url="https://ready.example/evidenc
         ),
         actor="reviewer",
     )
+    if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+        repo.review_hft_independent_evidence(
+            company_id, "market_making_hft", claim, source_url, "reviewer",
+            company_attribution_confirmed=True, claim_attribution_confirmed=True,
+            source_independence_confirmed=True,
+            notes="Reviewed source identity, exact company attribution and underlying claim.",
+        )
 
 
 def test_portfolio_report_counts_gate_gaps_and_metric_gaps_without_writes(tmp_path):
