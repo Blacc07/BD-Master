@@ -190,7 +190,7 @@ def assess_hft_external_article(
 
 
 
-def classify_external_corroboration_candidate(candidate: dict) -> dict:
+def classify_external_corroboration_candidate(candidate: dict, *, publisher_registry: dict | None = None) -> dict:
     """Apply deterministic triage without asserting publisher independence or promoting evidence.
 
     Only explicit failure signals are auto-rejected. Otherwise the candidate
@@ -216,6 +216,17 @@ def classify_external_corroboration_candidate(candidate: dict) -> dict:
         raise ValueError("Unsupported external corroboration record type")
     if not isinstance(claims, list) or not claims:
         reasons.append("NO_EXPLICIT_CLAIM_EXTRACTED")
+    if publisher_registry is None:
+        from bd_master.research.publisher_registry import load_default_publisher_registry
+        publisher_registry = load_default_publisher_registry()
+    from bd_master.research.publisher_registry import lookup_publisher
+    publisher = lookup_publisher(
+        publisher_registry,
+        candidate.get("publisher_domain") or (
+            urlparse(candidate.get("source_url", "")).hostname
+            if isinstance(candidate.get("source_url"), str) else None
+        ),
+    )
     decision = "AUTO_REJECT" if reasons else "QUARANTINE"
     return {
         "record_type": "EXTERNAL_CORROBORATION_TRIAGE",
@@ -227,5 +238,12 @@ def classify_external_corroboration_candidate(candidate: dict) -> dict:
         "may_create_evidence": False,
         "may_create_metric": False,
         "publisher_independence_verified": False,
+        "publisher_registry_status": "VERIFIED_ENTRY" if publisher else "UNKNOWN",
+        "publisher_group_id": publisher.get("publisher_group_id") if publisher else None,
+        "legal_owner_id": publisher.get("legal_owner_id") if publisher else None,
+        "editorial_control_id": publisher.get("editorial_control_id") if publisher else None,
+        "publisher_registry_evidence_urls": publisher.get("evidence_urls", []) if publisher else [],
+        "publisher_registry_verified_at": publisher.get("verified_at") if publisher else None,
+        "registry_is_attribution_only": True,
         "policy": "deterministic_fail_closed_v1",
     }
