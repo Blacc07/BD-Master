@@ -59,7 +59,7 @@ def collect_commercial_research(
         raise ValueError("commercial provider call budget exceeded")
 
     names: set[str] = set()
-    validated_adapters: list[tuple[CommercialResearchAdapter, str, object]] = []
+    validated_adapters: list[tuple[str, object]] = []
     for adapter in adapters:
         name = getattr(adapter, "name", None)
         if not isinstance(name, str) or not name.strip():
@@ -122,7 +122,7 @@ def collect_commercial_research(
     for company in safe_companies:
         company_id = company["company_id"]
         for pipeline in pipelines:
-            for adapter, adapter_name, fetch_observations in validated_adapters:
+            for adapter_name, fetch_observations in validated_adapters:
                 attempted += 1
                 try:
                     raw = fetch_observations(company, pipeline)
