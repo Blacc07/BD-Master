@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
-MAX_S3_PUT_OBJECT_BYTES = 5 * 1024 * 1024 * 1024
+MAX_S3_PUT_OBJECT_BYTES = 5_000_000_000
 
 
 def _verified_object_compliance_retention(
@@ -85,7 +85,7 @@ def upload_encrypted_backup_to_s3(
         if source_stat.st_size < 1:
             raise ValueError("Encrypted backup source must not be empty")
         if source_stat.st_size > MAX_S3_PUT_OBJECT_BYTES:
-            raise ValueError("Encrypted backup exceeds the 5 GiB single-request S3 upload limit")
+            raise ValueError("Encrypted backup exceeds the 5 GB single-request S3 upload limit")
         with os.fdopen(os.dup(source_fd), "rb") as backup_file:
             digest = hashlib.file_digest(backup_file, "sha256").hexdigest()
         size = source_stat.st_size
