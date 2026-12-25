@@ -1140,16 +1140,25 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
     }
     for pipeline_name, claims in evidence_by_pipeline.items():
         for claim, path_part in claims.items():
+            source_url = (path_part if path_part.startswith("https://")
+                          else f"https://dual-pipeline.example/{path_part}/{pipeline_name}")
             repo.add_evidence(
                 company.company_id, pipeline_name,
                 Evidence(
-                    "Reviewed acceptance source",
-                    (path_part if path_part.startswith("https://") else f"https://dual-pipeline.example/{path_part}/{pipeline_name}"),
+                    "Reviewed acceptance source", source_url,
                     claim, f"Reviewed first-party evidence for {claim}.",
                     observed_at=observed_at, confidence=0.95,
                 ),
                 actor="reviewer",
             )
+            if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+                repo.review_hft_independent_evidence(
+                    company.company_id, pipeline_name, claim, source_url, "reviewer",
+                    company_attribution_confirmed=True,
+                    claim_attribution_confirmed=True,
+                    source_independence_confirmed=True,
+                    notes="Acceptance test reviewer confirms exact company, claim and publisher.",
+                )
 
     metric_sources = {
         Pipeline.MARKET_MAKING_HFT.value: {
