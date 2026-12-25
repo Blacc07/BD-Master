@@ -100,3 +100,15 @@ environment and environment-scoped key verification; two-run, separate-target,
 wrong-key and off-site backup restore drills; manual live-source smoke test; and
 real-prospect shadow trials for both pipelines. No production-state workflow was
 dispatched and no schedule was enabled for this validation.
+
+
+## Umbrella branch recovery-security snapshot — 2026-12-25
+
+Current integration PR: #56, branch `build/first-party-verification-review`, still open, draft and unmerged. Latest head: `43f3d41c1d30e3c9959af592e765be88aff2a260`.
+
+- Push CI run #1700 on the latest documentation head passed **682 tests** and the GPG AES-256 state-encryption round-trip.
+- PR CI run #1699 on code/runbook head `51a4d1c03b388906d4ad26e6f63290e3a370f9da` passed **686 tests** and the same round-trip. These event runs are recorded independently; no test-count equivalence is assumed.
+- Backup, encrypted backup, encrypted restore and off-site download publication now flush completed artifacts and destination directories; off-site upload/download paths reject symlinked parent components and use anchored directory/file descriptors.
+- The S3 read-only protection preflight and CLI require bucket versioning and default Object Lock COMPLIANCE retention of at least 30 days. This is a check implemented and tested with mocked CLI responses, not evidence of an actual configured bucket.
+
+**Operational status remains NOT ACCEPTED.** The repository owner must still configure and verify the protected production-state environment and secret, run two consecutive manual state-workflow runs, perform a separate-target restore and wrong-key test, provision/verify an independent private S3 bucket and workload identity, and complete an actual off-site download/decrypt/restore/application-reconciliation drill. The real-prospect shadow trials, live-source smoke test, monitoring/runbook verification, and production reviewer authorization service tracked by issue #58 also remain open. No schedule, production workflow, outreach, or external action was activated by this work.
