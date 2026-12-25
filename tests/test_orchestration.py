@@ -187,6 +187,7 @@ def test_commercial_provider_failure_is_reported_without_aborting_cycle(monkeypa
     assert research["errors"][0]["status"] == "UNAVAILABLE"
     assert "must-not-appear" not in str(research)
     assert result["totals"]["discovered"] == 1
+    assert result["totals"]["companies_researched"] == 1
     assert result["run_mode"] == "DRY_RUN"
 
 
