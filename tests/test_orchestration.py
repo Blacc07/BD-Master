@@ -1135,6 +1135,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
             "operational_business": "operations",
             "crypto_payment_product_or_infrastructure": "payments",
             "business_customer_or_merchant_focus": "merchants",
+            "verified_payment_activity": "https://payments-registry.test/activity",
             "commercial_capacity": "capacity",
         },
     }
@@ -1168,7 +1169,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
         },
         Pipeline.CRYPTO_PAYMENTS.value: {
             "operational_maturity": ("operational_business", "operations"),
-            "payment_activity": ("crypto_payment_product_or_infrastructure", "payments"),
+            "payment_activity": ("verified_payment_activity", "https://payments-registry.test/activity"),
             "expansion_and_adoption": ("business_customer_or_merchant_focus", "merchants"),
         },
     }
@@ -1176,7 +1177,8 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
         for metric_name, (_, path_part) in metrics.items():
             repo.save_reviewed_commercial_metric(
                 company.company_id, pipeline_name, metric_name, 80,
-                f"https://dual-pipeline.example/{path_part}/{pipeline_name}",
+                (path_part if path_part.startswith("https://")
+                 else f"https://dual-pipeline.example/{path_part}/{pipeline_name}"),
                 observed_at.isoformat(), "Explicit reviewed 0-100 acceptance-test rubric.",
                 reviewer="reviewer",
             )
