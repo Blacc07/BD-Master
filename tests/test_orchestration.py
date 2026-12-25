@@ -209,6 +209,9 @@ def test_cycle_defaults_to_dry_run_and_does_not_persist(monkeypatch, tmp_path):
     assert result["first_party_verifications"][0]["qualification_usable"] is False
     assert result["safety"]["new_company_records_created"] == 0
     assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
+    assert result["commercial_research"]["status"] == "NOT_CONFIGURED"
+    assert result["commercial_research"]["attempted_provider_calls"] == 0
+    assert result["commercial_research"]["qualification_effect"] == "NONE"
 
 
 def test_persist_mode_saves_candidates_but_never_qualifies(monkeypatch, tmp_path):
