@@ -729,7 +729,7 @@ def run_cycle(
             "candidate_records_are_qualification_evidence": False,
             "external_corroboration_candidates_are_qualification_evidence": False,
             "first_party_verification_assessments_are_qualification_evidence": False,
-            "qualification_inputs_reviewed_only": False,
+            "qualification_inputs_reviewed_only": True,
             "automated_first_party_evidence_promotion": True,
             "unreviewed_candidates_used_for_qualification": False,
             "qualification_decisions_persisted": bool(evaluate_reviewed and persist),
