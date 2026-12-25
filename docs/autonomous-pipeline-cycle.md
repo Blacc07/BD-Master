@@ -225,3 +225,10 @@ python -m bd_master first-party-verifications COMPANY_ID \
 
 Omit `--pipeline` to inspect both pipeline assessments. A dry-run cycle does
 not write these records.
+
+
+### Automated external-corroboration triage
+
+External HFT and crypto-payment article candidates now receive deterministic, fail-closed triage during a pipeline cycle. Explicit stale HFT material, missing explicit activity claims, known non-independent HFT sources, and exact/repeated payment article content are marked `AUTO_REJECT`. Candidates without a demonstrated failure are marked `QUARANTINE` because a different hostname or absence of an exact duplicate does not establish publisher ownership or editorial independence.
+
+Triage is a non-qualifying assessment only: it does not change candidate review state, create evidence, create commercial metrics, or promote a candidate into qualification. Both outcomes remain `UNREVIEWED` and `qualification_usable=false`. The cycle response exposes per-candidate reason codes and aggregate auto-rejected/quarantined counts. Automated approval is intentionally not implemented until a verifiable publisher ownership/editorial-control registry and defensible claim-attribution policy exist.
