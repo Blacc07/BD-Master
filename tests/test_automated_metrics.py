@@ -67,6 +67,21 @@ def test_automated_metrics_do_not_invent_missing_dimensions():
     assert set(metrics) == {"liquidity_and_trading_activity", "market_quality_need"}
 
 
+
+def test_exchange_symbol_attribution_and_market_context_never_create_company_metrics():
+    evidence = [
+        _evidence(
+            "company_exchange_symbol_attribution",
+            "Our Binance spot trading symbol is ABCUSDT; 24-hour exchange volume is $90 million.",
+        ),
+        _evidence(
+            "exchange_market_context",
+            "ABCUSDT has deep order-book liquidity and high trading volume.",
+        ),
+    ]
+
+    assert build_automated_commercial_metrics("market_making_hft", evidence) == {}
+
 def test_automated_metrics_reject_unknown_pipeline():
     with pytest.raises(ValueError, match="Unsupported"):
         build_automated_commercial_metrics("unknown", [])
