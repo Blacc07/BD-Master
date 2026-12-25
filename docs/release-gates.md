@@ -417,3 +417,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 
 - The first-party page fetcher now rejects overlong, non-HTTPS, nonstandard-port, userinfo-bearing, whitespace/control/backslash, and credential-bearing query/fragment URLs before DNS resolution or network access. Redirect targets and discovered candidate URLs pass through the same host validator.
 - Added regressions for access-token/private-key/generic-token parameters and ambiguous URL characters. Existing pinned-IP HTTPS transport and same-site redirect restrictions remain in force.
+
+- First-party URL userinfo rejection now checks for the presence of username/password components rather than their truthiness, covering an empty username in URLs such as `https://@host/`; added a regression.
