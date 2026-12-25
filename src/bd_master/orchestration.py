@@ -69,6 +69,62 @@ def _count_registered_companies(registrations: list[dict]) -> int:
 
 
 
+
+def _commercial_candidate_queue(
+    pipeline: str,
+    *,
+    hft_assessments: list[dict] | None = None,
+    payment_assessments: list[dict] | None = None,
+    payment_metric_claims: list[dict] | None = None,
+) -> dict:
+    """Summarize stored research candidates awaiting review; never qualify them."""
+    if pipeline == Pipeline.MARKET_MAKING_HFT.value:
+        records = [item for item in (hft_assessments or []) if isinstance(item, dict)]
+        direct = sum(
+            bool((item.get("assessment") or {}).get("direct_market_making_language_found"))
+            for item in records if isinstance(item.get("assessment"), dict)
+        )
+        return {
+            "first_party_activity_assessments": len(records),
+            "direct_activity_language_candidates": direct,
+            "unreviewed_activity_assessments": sum(
+                item.get("review_status") == "UNREVIEWED" for item in records
+            ),
+            "unreviewed_numeric_metric_claims": 0,
+            "approved_numeric_metric_claims": 0,
+            "rejected_numeric_metric_claims": 0,
+        }
+    if pipeline == Pipeline.CRYPTO_PAYMENTS.value:
+        assessments = [
+            item for item in (payment_assessments or []) if isinstance(item, dict)
+        ]
+        claims = [
+            item for item in (payment_metric_claims or []) if isinstance(item, dict)
+        ]
+        return {
+            "first_party_activity_assessments": len(assessments),
+            "direct_activity_language_candidates": sum(
+                bool((item.get("assessment") or {}).get("business_payment_language_found"))
+                for item in assessments if isinstance(item.get("assessment"), dict)
+            ),
+            "unreviewed_activity_assessments": sum(
+                item.get("review_status") == "UNREVIEWED" for item in assessments
+            ),
+            "unreviewed_numeric_metric_claims": sum(
+                item.get("review_status") == "UNREVIEWED" and item.get("review_decision") is None
+                for item in claims
+            ),
+            "approved_numeric_metric_claims": sum(
+                item.get("review_decision") == "APPROVE_AS_METRIC" for item in claims
+            ),
+            "rejected_numeric_metric_claims": sum(
+                item.get("review_decision") == "REJECT" for item in claims
+            ),
+        }
+    raise ValueError(f"Unsupported commercial candidate pipeline: {pipeline}")
+
+
+
 def _commercial_input_readiness(
     company: dict,
     pipeline: str,
@@ -750,10 +806,32 @@ def run_cycle(
                         )
                         if combined_metrics != metrics else base_payload
                     )
-                    commercial_input_readiness.append(_commercial_input_readiness(
-                        company, selected_pipeline, payload.get("evidence", []),
-                        payload.get("commercial_metrics", {}),
-                    ))
+                    candidate_queue = _commercial_candidate_queue(
+                        selected_pipeline,
+                        hft_assessments=(
+                            repository.list_hft_activity_assessments(company["company_id"])
+                            if selected_pipeline == Pipeline.MARKET_MAKING_HFT.value
+                            and hasattr(repository, "list_hft_activity_assessments") else []
+                        ),
+                        payment_assessments=(
+                            repository.list_crypto_payment_assessments(company["company_id"])
+                            if selected_pipeline == Pipeline.CRYPTO_PAYMENTS.value
+                            and hasattr(repository, "list_crypto_payment_assessments") else []
+                        ),
+                        payment_metric_claims=(
+                            repository.list_crypto_payment_metric_claims(company["company_id"])
+                            if selected_pipeline == Pipeline.CRYPTO_PAYMENTS.value
+                            and hasattr(repository, "list_crypto_payment_metric_claims") else []
+                        ),
+                    )
+                    commercial_input_readiness.append({
+                        **_commercial_input_readiness(
+                            company, selected_pipeline, payload.get("evidence", []),
+                            payload.get("commercial_metrics", {}),
+                        ),
+                        "research_candidate_queue": candidate_queue,
+                        "candidate_queue_qualification_usable": False,
+                    })
                     if not evidence_rows and not metrics:
                         continue
                     decision = evaluate_candidate(payload).to_dict()
