@@ -249,3 +249,5 @@ tests, and real-prospect shadow validation remain outstanding.
 - Per-object retention duration is now measured from S3's server-reported LastModified timestamp rather than the client clock, avoiding local clock-skew false failures while still requiring the full configured retention interval.
 
 - The S3 upload and bucket-preflight APIs now enforce 30 days as a hard minimum; operators may increase the retention period, but cannot lower it through the CLI or API. A shorter period would require an explicit reviewed policy change rather than a runtime override.
+
+- The S3 upload path now runs the bucket versioning/Object Lock preflight before transfer and refuses to upload when the bucket is not protected. It then independently verifies the uploaded object's COMPLIANCE mode and retain-until interval from S3's LastModified timestamp. Tests confirm a failed preflight results in no upload command.
