@@ -76,7 +76,10 @@ def collect_commercial_research(
                         "pipeline": pipeline.value,
                         "adapter_name": adapter.name,
                         "status": "UNAVAILABLE",
-                        "error": "provider call or response validation failed; details withheld",
+                        "error": (
+                            str(exc) if isinstance(exc, CommercialAdapterError)
+                            else f"{type(exc).__name__}: provider details withheld"
+                        ),
                     })
 
     return {
