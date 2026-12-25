@@ -433,3 +433,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 
 - Wrapped the shared HFT/Crypto Payments exclusion-claim map and the default pipeline-rules map in read-only mappings. The exclusion values remain frozen sets, so runtime code cannot silently remove or replace a hard exclusion.
 - Added a regression asserting both policy mappings reject mutation.
+
+- Froze the nested scoring-weight maps used by the autonomous decision engine as well as the hard-exclusion policy. Both the outer pipeline map and each per-pipeline weight map are read-only; tests prove neither can be mutated at runtime.
