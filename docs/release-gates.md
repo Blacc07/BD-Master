@@ -299,4 +299,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - The reviewed-evidence decision engine now enforces the same explicit pipeline exclusions as the legacy hard-gate path: `retail_only_signal` and `unsupported_entity` for HFT; `consumer_only_signal` and `unsupported_entity` for Crypto Payments.
 - Any such reviewed exclusion claim is definitive and overrides otherwise-positive mandatory checks and commercial metrics. It cannot be averaged away by a high score.
 - Added parameterized autonomous-decision regressions for both pipelines, with otherwise-complete positive evidence and metrics plus an explicit exclusion claim. Expected result is `REJECTED` and no submission eligibility.
+- Added real-SQLite `run-cycle` acceptance coverage for both pipelines: complete reviewed positive evidence and commercial metrics are seeded alongside a reviewed retail-only/consumer-only exclusion; orchestration must persist a `REJECTED` decision and create no submission.
 - This closes a code-path consistency gap; it does not establish live commercial-provider coverage or pass Gate 1. CI verification for the exact updated head is pending.
