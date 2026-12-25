@@ -486,3 +486,39 @@ def test_legacy_evidence_schema_migrates_with_new_hft_review_foreign_key(tmp_pat
         notes="Legacy migration retained valid evidence and review storage.",
     )
     assert review_id > 0
+
+
+def test_legacy_hft_qualification_requires_separately_reviewed_external_sources(tmp_path):
+    repo = SQLiteRepository(tmp_path / "legacy-hft-gate.sqlite3")
+    company = Company("Legacy Gate Market Maker", "https://legacy-gate.example")
+    repo.save_company(company, actor="reviewer")
+    for claim, url in (
+        ("market_making_or_hft_activity", "https://legacy-gate.example/markets"),
+        ("institutional_or_professional_presence", "https://legacy-gate.example/team"),
+        ("company_exchange_account_control", "https://registry.example/account"),
+        ("verified_company_trading_activity", "https://regulator.example/trading"),
+    ):
+        repo.add_evidence(
+            company.company_id, "market_making_hft",
+            Evidence("Reviewed source", url, claim, f"Evidence for {claim}.", confidence=0.95),
+            actor="reviewer",
+        )
+
+    blocked = repo.qualify_opportunity(company.company_id, "market_making_hft", "reviewer")
+    assert blocked["status"] == "REVIEW_REQUIRED"
+    assert "distinct publishers" in blocked["reasons"][0]
+
+    for claim, url in (
+        ("company_exchange_account_control", "https://registry.example/account"),
+        ("verified_company_trading_activity", "https://regulator.example/trading"),
+    ):
+        repo.review_hft_independent_evidence(
+            company.company_id, "market_making_hft", claim, url, "reviewer",
+            company_attribution_confirmed=True,
+            claim_attribution_confirmed=True,
+            source_independence_confirmed=True,
+            notes="Reviewer confirms exact company, claim and independent source.",
+        )
+
+    approved = repo.qualify_opportunity(company.company_id, "market_making_hft", "reviewer")
+    assert approved["status"] == "QUALIFIED"
