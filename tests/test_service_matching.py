@@ -56,6 +56,14 @@ def test_default_catalogue_maps_qualified_prospects_to_evidence_backed_services(
         assert item["evidence_sources"]
         assert item["matched_metrics"]
         assert item["reason"]
+        brief = item["pitch_brief"]
+        assert brief["business_need_to_validate"]
+        assert brief["value_proposition"]
+        assert brief["recommended_cta"]
+        assert brief["opening_evidence"]["source_url"] in {
+            source["source_url"] for source in item["evidence_sources"]
+        }
+        assert brief["decision_maker"]["status"] == "NOT_ESTABLISHED_BY_SERVICE_MATCH"
 
 
 def test_unqualified_prospects_never_receive_service_recommendations():
