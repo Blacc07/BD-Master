@@ -241,3 +241,5 @@ tests, and real-prospect shadow validation remain outstanding.
 
 
 - Backup retention pruning now anchors the target directory without following symlinked path components, enumerates and stats entries relative to that directory descriptor, deletes only unchanged regular files, skips entries whose inode changed between planning and deletion, and fsyncs the directory after removals. Added symlinked-directory and parent-traversal regression tests. This closes a destructive-path inconsistency with the backup/restore no-follow policy; it does not replace protected retention controls in off-site object storage.
+
+- A further regression test simulates a backup file's inode changing between retention planning and deletion; the prune operation skips it rather than unlinking the changed entry.
