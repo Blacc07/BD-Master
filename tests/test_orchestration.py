@@ -1127,6 +1127,8 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
             "market_making_or_hft_activity": "markets",
             "institutional_or_professional_presence": "professional",
             "commercial_capacity": "capacity",
+            "company_exchange_account_control": "https://exchange-registry.test/account",
+            "verified_company_trading_activity": "https://regulator.test/trading",
         },
         Pipeline.CRYPTO_PAYMENTS.value: {
             "company_identity_and_first_party_presence": "identity",
@@ -1142,7 +1144,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
                 company.company_id, pipeline_name,
                 Evidence(
                     "Reviewed acceptance source",
-                    f"https://dual-pipeline.example/{path_part}/{pipeline_name}",
+                    (path_part if path_part.startswith("https://") else f"https://dual-pipeline.example/{path_part}/{pipeline_name}"),
                     claim, f"Reviewed first-party evidence for {claim}.",
                     observed_at=observed_at, confidence=0.95,
                 ),
