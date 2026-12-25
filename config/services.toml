@@ -1,16 +1,14 @@
-# Starter catalogue for evidence-backed service matching.
-# Replace these descriptions with BD-Master's actual sellable service packages.
-# A service is recommended only when every required claim is present in the
-# qualified decision and every configured metric threshold is met.
+# Authoritative BD-Master commercial service catalogue.
+# Exactly these four confirmed offerings drive service matching and pitch briefs.
 
 [[services]]
 id = "hft-liquidity-partnerships"
-name = "Liquidity and market-making partnerships"
+name = "HFT Liquidity Partnerships"
 pipeline = "market_making_hft"
-description = "Business development support for market-making, liquidity-provider and venue partnerships."
-value_proposition = "Explore a commercial partnership aligned with the prospect's verified market-making activity."
-customer_problem = "The available evidence indicates a potential need for liquidity or venue partnership development; confirm the specific priority in a discovery conversation."
-recommended_cta = "Would a short conversation about your current liquidity and venue-partnership priorities be useful?"
+description = "Commercial partnerships focused on liquidity provision and market-making opportunities."
+value_proposition = "Explore a liquidity or market-making partnership grounded in the prospect's verified trading activity."
+customer_problem = "Verified market-making activity may create a partnership opportunity around liquidity provision; confirm the prospect's current liquidity priorities before pitching."
+recommended_cta = "Would a short discussion about your liquidity and market-making partnership priorities be useful?"
 required_claims = ["market_making_or_hft_activity"]
 supporting_claims = ["buying_signals", "market_quality_need"]
 [services.minimum_metrics]
@@ -18,41 +16,13 @@ liquidity_and_trading_activity = 70
 buying_signals = 65
 
 [[services]]
-id = "hft-venue-expansion"
-name = "Venue and market expansion partnerships"
-pipeline = "market_making_hft"
-description = "Partner and venue expansion opportunities for professional trading businesses."
-value_proposition = "Explore expansion partnerships with a professional trading provider."
-customer_problem = "The evidence supports professional trading activity and institutional presence; the next step is to validate target venues and expansion priorities."
-recommended_cta = "Would you be open to comparing your current venue expansion priorities?"
-required_claims = ["market_making_or_hft_activity", "institutional_or_professional_presence"]
-supporting_claims = ["buying_signals"]
-[services.minimum_metrics]
-professional_maturity = 65
-liquidity_and_trading_activity = 70
-
-[[services]]
-id = "hft-institutional-growth"
-name = "Institutional market-access growth"
-pipeline = "market_making_hft"
-description = "Institutional relationship development for established market-making and trading providers."
-value_proposition = "Explore institutional relationship development."
-customer_problem = "The evidence indicates institutional positioning and commercial capacity; confirm which institutional relationships are a current growth priority."
-recommended_cta = "Is institutional market access an area your team is actively prioritising?"
-required_claims = ["institutional_or_professional_presence", "commercial_capacity"]
-supporting_claims = ["buying_signals"]
-[services.minimum_metrics]
-professional_maturity = 65
-ability_to_pay = 65
-
-[[services]]
 id = "payments-stablecoin-integration"
-name = "Stablecoin and crypto-payment integration partnerships"
+name = "Stablecoin Integration"
 pipeline = "crypto_payments"
-description = "Integration and ecosystem partnerships for operating crypto-payment infrastructure."
-value_proposition = "Explore stablecoin and crypto-payment ecosystem integrations."
-customer_problem = "The evidence indicates an operating crypto-payment product; validate which integration or ecosystem partnerships would create the most value."
-recommended_cta = "Would it be useful to compare potential stablecoin integration partnerships?"
+description = "Helping payment companies integrate stablecoins into their payment infrastructure and services."
+value_proposition = "Explore stablecoin integration opportunities that strengthen the prospect's existing payment infrastructure and product offering."
+customer_problem = "An operating crypto-payment business may have integration opportunities; validate its stablecoin roadmap, supported rails, and technical priorities."
+recommended_cta = "Would it be useful to discuss your stablecoin integration roadmap and potential partnership opportunities?"
 required_claims = ["crypto_payment_product_or_infrastructure", "operational_business"]
 supporting_claims = ["buying_signals", "business_customer_or_merchant_focus"]
 [services.minimum_metrics]
@@ -61,12 +31,12 @@ operational_maturity = 65
 
 [[services]]
 id = "payments-merchant-growth"
-name = "Merchant acquisition and distribution partnerships"
+name = "Merchant Growth"
 pipeline = "crypto_payments"
-description = "Merchant and business-customer distribution partnerships for payment providers."
-value_proposition = "Explore merchant distribution and business-customer partnerships."
-customer_problem = "The evidence indicates a business or merchant focus; confirm whether merchant acquisition or distribution is a current bottleneck."
-recommended_cta = "Is merchant distribution a growth priority for your team this quarter?"
+description = "Supporting crypto-payment providers in expanding merchant adoption and payment acceptance."
+value_proposition = "Explore merchant acquisition and distribution partnerships that can expand payment acceptance."
+customer_problem = "A verified merchant or business-customer focus may indicate an opportunity to expand acceptance; validate the provider's target merchant segments and acquisition priorities."
+recommended_cta = "Is expanding merchant adoption and payment acceptance a current growth priority?"
 required_claims = ["business_customer_or_merchant_focus", "operational_business"]
 supporting_claims = ["buying_signals"]
 [services.minimum_metrics]
@@ -75,12 +45,12 @@ operational_maturity = 65
 
 [[services]]
 id = "payments-settlement-expansion"
-name = "Settlement and payout expansion partnerships"
+name = "Settlement Expansion"
 pipeline = "crypto_payments"
-description = "Commercial partnerships around stablecoin settlement, payouts and payment-rail expansion."
-value_proposition = "Explore settlement, payout and payment-rail partnerships."
-customer_problem = "The evidence indicates crypto-payment infrastructure and a business-customer focus; validate whether settlement or payout expansion is a near-term need."
-recommended_cta = "Would a brief discussion about settlement and payout expansion be relevant?"
+description = "Helping payment companies expand settlement capabilities, corridors, and payment infrastructure."
+value_proposition = "Explore settlement, payout, corridor, and payment-rail partnerships aligned with the provider's operating footprint."
+customer_problem = "Verified payment infrastructure and merchant focus may create a settlement-expansion opportunity; validate target corridors, payout requirements, and current settlement constraints."
+recommended_cta = "Would a brief conversation about your settlement capabilities and expansion priorities be relevant?"
 required_claims = ["crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus"]
 supporting_claims = ["buying_signals", "commercial_capacity"]
 [services.minimum_metrics]
