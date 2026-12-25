@@ -212,7 +212,7 @@ Adapter labels are constrained to short alphanumeric identifiers with only `_`, 
 
 The validated adapter label is snapshotted before any provider call and reused in every report record. The dispatcher does not re-read a mutable adapter `name` property after validation. A regression exercises a changing property and confirms the safe validated label is the only value reported.
 
-Commercial observations are also rejected if source URLs contain credential-bearing query or fragment parameter names (`api_key`, `access_token`, `refresh_token`, `client_secret`, `secret`, `password`, or `authorization`), or if source name/group/excerpt text contains common bearer/basic-token or key/secret assignment patterns. This is a conservative leak-prevention check, not a complete secret scanner; providers must never return credentials in provenance fields.
+Commercial observations are also rejected if source URLs contain credential-bearing query or fragment parameter names (including generic `token` and `key`) (`api_key`, `access_token`, `refresh_token`, `client_secret`, `secret`, `password`, or `authorization`), or if source name/group/excerpt text contains common bearer/basic-token or key/secret assignment patterns. This is a conservative leak-prevention check, not a complete secret scanner; providers must never return credentials in provenance fields.
 
 Before company records are shared with a commercial adapter, any supplied website must be a credential-free standard-port HTTPS URL. URLs containing user information, nonstandard ports, or credential-bearing query/fragment parameters are rejected before provider execution. This protects the provider boundary from secrets accidentally embedded in a stored company URL.
 
