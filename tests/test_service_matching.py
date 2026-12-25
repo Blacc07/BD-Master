@@ -91,7 +91,9 @@ def test_catalogue_rejects_invalid_metric_and_duplicate_service_ids(tmp_path):
     path = tmp_path / "invalid-services.toml"
     path.write_text(
         '[[services]]\nid="bad"\nname="Bad"\npipeline="market_making_hft"\n'
-        'description="Bad config"\nrequired_claims=["market_making_or_hft_activity"]\n'
+        'description="Bad config"\nvalue_proposition="VP"\n'
+        'customer_problem="Need to validate"\nrecommended_cta="Ask a question"\n'
+        'required_claims=["market_making_or_hft_activity"]\n'
         '[services.minimum_metrics]\nunknown_metric=50\n',
         encoding="utf-8",
     )
