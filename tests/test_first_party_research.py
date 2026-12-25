@@ -187,3 +187,19 @@ def test_text_extractor_caps_jsonld_publication_date_extraction():
     )
 
     assert len(parser.publication_dates) == 100
+
+
+
+def test_text_extractor_omits_credential_bearing_jsonld():
+    from bd_master.research.first_party import _TextExtractor
+
+    parser = _TextExtractor()
+    parser.feed("""
+        <script type="application/ld+json">
+        {"@type":"Organization","api_key":"secret-token-value",
+         "datePublished":"2026-12-22T09:00:00Z"}
+        </script>
+    """)
+
+    assert parser.structured_data == []
+    assert parser.publication_dates == []
