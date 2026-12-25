@@ -1,5 +1,17 @@
 # BD-Master release gates
 
+## Current release status — 2026-12-25
+
+**Gate 1: NOT PASSED.** PR #56 remains open, draft and unmerged on `build/first-party-verification-review`. Latest code/test head: `f7272d38a65689488115c988cd085d31dec3787d`; latest documentation head: `13b984e2bf13105fc864f0dd6c9ae49d7bcbac9b`.
+
+- Last fully green code/test baseline: `f97a89174ce8be71fe9121a3d021d94fbe1bebb7` — push run `51858165059`: 725 passed; PR run `51858159970`: 721 passed. Both passed the GPG AES-256 round-trip.
+- The later code/test head `f7272d38a65689488115c988cd085d31dec3787d` has push run `51864823362` and PR run `51864819117`; both terminated before any workflow step with `runner_id=0`, no runner name and empty step lists. No pytest result exists for that head. Later documentation-only checks have encountered the same runner-allocation problem.
+- Recent unverified implementation includes pipeline-scoped report-only commercial observations and SQLite isolation tests; immutable qualification exclusions/scoring maps; S3 upload version pinning, source-descriptor rewind and mutation checks (single-request uploads capped at 5 GB); and first-party URL/JSON-LD bounds and credential filtering.
+- Gate 1 still requires live commercial-provider configuration, a complete end-to-end acceptance report, and real-prospect shadow trials for both pipelines. Green historical CI does not verify the later code.
+- Separate production blockers remain: administrator-selected authenticated reviewer service and independent audit destination (issue #58); protected runtime environment/secret; a real protected S3 bucket and workload identity; live upload/download/decrypt/restore and application reconciliation; live-source smoke tests; independent security review; and monitoring/runbook verification.
+
+No production workflow, schedule, outreach, trading, payments, fund movement or external submission has been activated. Do not merge or declare production readiness based on the last green baseline.
+
 ## Development rule: foundation before sophistication
 
 The release objective is a dependable end-to-end BD workflow. Until Gate 3 is passed, feature development is frozen except for changes needed to complete, secure, test, or repair the foundation. Do not add new research graphs, advanced publisher logic, new scoring dimensions, or enrichment features merely because they are technically interesting.
