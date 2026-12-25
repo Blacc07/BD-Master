@@ -59,6 +59,7 @@ def _open_regular_file(path: str | Path) -> tuple[int, int, str, Path]:
     try:
         fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
         if not stat.S_ISREG(os.fstat(fd).st_mode):
+            os.close(fd)
             raise ValueError(f"Database path must be a regular file: {absolute}")
         return parent_fd, fd, name, absolute
     except BaseException:
@@ -115,12 +116,13 @@ def verify_database(database_path: str | Path) -> dict:
 def backup_database(source_path: str | Path, destination_path: str | Path) -> dict:
     """Create a consistent backup from an anchored source and atomically publish it."""
     source_parent_fd, source_fd, _, source = _open_regular_file(source_path)
-    destination_parent_fd, destination_name, destination = _open_parent_directory(
-        destination_path, create=True,
-    )
+    destination_parent_fd = None
     temporary_name = None
     temporary_fd = None
     try:
+        destination_parent_fd, destination_name, destination = _open_parent_directory(
+            destination_path, create=True,
+        )
         _reject_existing_symlink(destination_parent_fd, destination_name, destination)
         source_stat = os.fstat(source_fd)
         try:
@@ -160,14 +162,15 @@ def backup_database(source_path: str | Path, destination_path: str | Path) -> di
     finally:
         if temporary_fd is not None:
             os.close(temporary_fd)
-        if temporary_name is not None:
+        if temporary_name is not None and destination_parent_fd is not None:
             try:
                 os.unlink(temporary_name, dir_fd=destination_parent_fd)
             except FileNotFoundError:
                 pass
         os.close(source_fd)
         os.close(source_parent_fd)
-        os.close(destination_parent_fd)
+        if destination_parent_fd is not None:
+            os.close(destination_parent_fd)
 
 
 def backup_database_encrypted(
@@ -188,9 +191,9 @@ def backup_database_encrypted(
     destination_parent_fd, destination_name, destination = _open_parent_directory(
         destination_path, create=True,
     )
-    _reject_existing_symlink(destination_parent_fd, destination_name, destination)
     source_parent_fd = source_fd = None
     try:
+        _reject_existing_symlink(destination_parent_fd, destination_name, destination)
         source_parent_fd, source_fd, _, source = _open_regular_file(source_path)
         source_stat = os.fstat(source_fd)
         try:
@@ -204,9 +207,10 @@ def backup_database_encrypted(
             prefix=".bd-master-backup-", dir=f"/proc/self/fd/{destination_parent_fd}",
         ) as workdir:
             work = Path(workdir)
-            plaintext = work / "database.sqlite3"
-            encrypted = work / "database.sqlite3.gpg"
-            restored = work / "verification.sqlite3"
+            work_fd = os.open(workdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            plaintext = f"/proc/self/fd/{work_fd}/database.sqlite3"
+            encrypted = f"/proc/self/fd/{work_fd}/database.sqlite3.gpg"
+            restored = f"/proc/self/fd/{work_fd}/verification.sqlite3"
 
             backup_result = backup_database(_fd_path(source_fd), plaintext)
             secret_input = passphrase.encode("utf-8") + b"\n"
@@ -216,19 +220,19 @@ def backup_database_encrypted(
                         gpg, "--batch", "--yes", "--no-symkey-cache",
                         "--pinentry-mode", "loopback", "--passphrase-fd", "0",
                         "--symmetric", "--cipher-algo", "AES256",
-                        "--output", str(encrypted), str(plaintext),
+                        "--output", encrypted, plaintext,
                     ],
                     input=secret_input, stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE, check=True, timeout=90,
+                    stderr=subprocess.PIPE, check=True, timeout=90, pass_fds=(work_fd,),
                 )
                 subprocess.run(
                     [
                         gpg, "--batch", "--yes", "--no-symkey-cache",
                         "--pinentry-mode", "loopback", "--passphrase-fd", "0",
-                        "--decrypt", "--output", str(restored), str(encrypted),
+                        "--decrypt", "--output", restored, encrypted,
                     ],
                     input=secret_input, stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE, check=True, timeout=90,
+                    stderr=subprocess.PIPE, check=True, timeout=90, pass_fds=(work_fd,),
                 )
             except subprocess.CalledProcessError as exc:
                 raise RuntimeError("GPG encryption or verification failed") from exc
@@ -237,10 +241,9 @@ def backup_database_encrypted(
 
             verification = verify_database(restored)
             os.chmod(encrypted, 0o600)
-            work_fd = os.open(workdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
             try:
                 os.replace(
-                    encrypted.name, destination_name,
+                    "database.sqlite3.gpg", destination_name,
                     src_dir_fd=work_fd, dst_dir_fd=destination_parent_fd,
                 )
             finally:
@@ -282,10 +285,11 @@ def restore_database_encrypted(
         raise RuntimeError("GPG is required for encrypted restores but was not found")
 
     source_parent_fd, source_fd, _, encrypted = _open_regular_file(encrypted_path)
-    destination_parent_fd, destination_name, destination = _open_parent_directory(
-        destination_path, create=True,
-    )
+    destination_parent_fd = None
     try:
+        destination_parent_fd, destination_name, destination = _open_parent_directory(
+            destination_path, create=True,
+        )
         _reject_existing_symlink(destination_parent_fd, destination_name, destination)
         source_stat = os.fstat(source_fd)
         try:
@@ -302,13 +306,14 @@ def restore_database_encrypted(
         with tempfile.TemporaryDirectory(
             prefix=".bd-master-restore-", dir=f"/proc/self/fd/{destination_parent_fd}",
         ) as workdir:
-            plaintext = Path(workdir) / "restored.sqlite3"
+            work_fd = os.open(workdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            plaintext = f"/proc/self/fd/{work_fd}/restored.sqlite3"
             try:
                 subprocess.run(
                     [gpg, "--batch", "--yes", "--no-symkey-cache", "--pinentry-mode", "loopback",
-                     "--passphrase-fd", "0", "--decrypt", "--output", str(plaintext), _fd_path(source_fd)],
+                     "--passphrase-fd", "0", "--decrypt", "--output", plaintext, _fd_path(source_fd)],
                     input=passphrase.encode("utf-8") + b"\n", stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE, check=True, timeout=90, pass_fds=(source_fd,),
+                    stderr=subprocess.PIPE, check=True, timeout=90, pass_fds=(source_fd, work_fd),
                 )
             except subprocess.CalledProcessError as exc:
                 raise RuntimeError("Encrypted backup could not be decrypted; destination was not changed") from exc
@@ -316,7 +321,6 @@ def restore_database_encrypted(
                 raise RuntimeError("Encrypted backup restore timed out; destination was not changed") from exc
             verification = verify_database(plaintext)
             os.chmod(plaintext, 0o600)
-            work_fd = os.open(workdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
             try:
                 if overwrite:
                     os.replace(
@@ -348,7 +352,8 @@ def restore_database_encrypted(
     finally:
         os.close(source_fd)
         os.close(source_parent_fd)
-        os.close(destination_parent_fd)
+        if destination_parent_fd is not None:
+            os.close(destination_parent_fd)
 
 
 def plan_backup_retention(
