@@ -39,6 +39,14 @@ def test_commercial_observation_rejects_dimensions_outside_pipeline_contract(pip
         observation(pipeline=pipeline, dimension=dimension)
 
 
+def test_commercial_observation_accepts_pipeline_specific_hft_dimension():
+    item = observation(
+        pipeline=Pipeline.MARKET_MAKING_HFT,
+        dimension="liquidity_and_trading_activity",
+    )
+    assert item.to_record()["dimension"] == "liquidity_and_trading_activity"
+
+
 def test_commercial_observation_is_explicitly_non_qualifying():
     item = observation()
     record = item.to_record()
