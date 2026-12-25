@@ -69,6 +69,14 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
         "source_reliability": 0.95,
         "claim": "market_making_or_hft_activity",
     }
+    source_b_independent = {
+        "source_name": "Independent market research publisher",
+        "source_url": "https://market-research.example/company-profile",
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "Independent coverage identifies the company as an active market-making provider.",
+        "source_reliability": 0.90,
+        "claim": "market_making_or_hft_activity",
+    }
     source_c = {
         "source_name": "Public registry",
         "source_url": "https://registry.example/entity",
@@ -111,7 +119,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
             "commercial_capacity": "PASS",
         },
         "commercial_metrics": metrics,
-        "evidence": [source_a, source_b, source_c, source_d, source_e],
+        "evidence": [source_a, source_b, source_b_independent, source_c, source_d, source_e],
     }
     decision = sign_automated_decision(evaluate_candidate(payload).to_dict())
     repo.save_automated_decision(company.company_id, decision, actor=ANALYST_PRINCIPAL)
