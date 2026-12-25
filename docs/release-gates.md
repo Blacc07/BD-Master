@@ -236,3 +236,5 @@ tests, and real-prospect shadow validation remain outstanding.
 - Off-site S3 uploads now open the encrypted source through the same no-follow, directory-descriptor path validation and pass the anchored file descriptor to the AWS CLI. This prevents a symlinked parent or final component from redirecting the file read between validation and upload; a regression test covers symlinked-parent rejection.
 
 - Added a read-only S3 bucket-protection preflight that requires bucket versioning and a default Object Lock COMPLIANCE retention period of at least 30 days (configurable). It fails closed on suspended versioning, disabled Object Lock, GOVERNANCE mode, missing retention, or a too-short period. Mocked tests validate both accepted and rejected configurations; no real bucket has been inspected or configured.
+
+- The read-only S3 bucket-protection preflight is exposed as `db-backup-protection-check` and documented in the encrypted-state restore runbook. It is an operator verification command, not bucket provisioning; a real private bucket and successful recovery drill remain owner-operated Gate 3 requirements.
