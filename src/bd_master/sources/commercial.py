@@ -149,6 +149,8 @@ class CommercialObservation:
             if isinstance(item, str):
                 if len(item) > MAX_OBSERVATION_PAYLOAD_BYTES:
                     raise CommercialAdapterError("observation string exceeds the 64 KiB limit")
+                if _SECRET_TEXT_PATTERN.search(item):
+                    raise CommercialAdapterError("observation payload appears to contain credential material")
                 return item
             if isinstance(item, float):
                 if not math.isfinite(item):
@@ -159,6 +161,8 @@ class CommercialObservation:
                 for key, nested in item.items():
                     if not isinstance(key, str):
                         raise CommercialAdapterError("observation mapping keys must be strings")
+                    if key.lower().replace("-", "_") in _SECRET_QUERY_KEYS:
+                        raise CommercialAdapterError("observation payload must not contain credential fields")
                     if len(key) > MAX_OBSERVATION_PAYLOAD_BYTES:
                         raise CommercialAdapterError("observation mapping key exceeds the 64 KiB limit")
                     frozen[key] = freeze(nested, depth + 1)
