@@ -158,6 +158,34 @@ def test_cycle_reports_commercial_adapter_observations_without_qualification_eff
     assert result["safety"]["qualification_decisions_persisted"] is False
 
 
+def test_commercial_provider_failure_is_reported_without_aborting_cycle(monkeypatch, tmp_path):
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+
+    class UnavailableProvider:
+        name = "unavailable-provider"
+
+        def fetch_company_observations(self, company, pipeline):
+            raise RuntimeError("Authorization: Bearer must-not-appear")
+
+    repo = FakeRepository()
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "feeds.toml",
+        pipeline=Pipeline.MARKET_MAKING_HFT.value,
+        commercial_adapters=(UnavailableProvider(),),
+    )
+
+    research = result["commercial_research"]
+    assert research["status"] == "COMPLETED_WITH_ERRORS"
+    assert research["attempted_provider_calls"] == 1
+    assert research["observation_count"] == 0
+    assert research["errors"][0]["status"] == "UNAVAILABLE"
+    assert "must-not-appear" not in str(research)
+    assert result["totals"]["discovered"] == 1
+    assert result["run_mode"] == "DRY_RUN"
+
+
 def test_cycle_defaults_to_dry_run_and_does_not_persist(monkeypatch, tmp_path):
     monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
     monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
