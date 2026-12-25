@@ -10,6 +10,7 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     assert "name: production-state" in workflow
     assert "BD_MASTER_PRODUCTION_STATE_KEY" in workflow
     assert "secrets.BD_MASTER_STATE_KEY" not in workflow
+    assert workflow.count("git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state") == 2
 
     checkout = workflow.index("actions/checkout@v4")
     branch_guard = workflow.index("Require default branch before accessing production state")
