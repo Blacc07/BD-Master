@@ -264,3 +264,5 @@ tests, and real-prospect shadow validation remain outstanding.
 - S3 upload verification also now requires a non-null VersionId from HEAD and returns that exact object version in its result, so the operator can record the immutable version that passed integrity and retention checks. Unversioned/null-version objects fail closed.
 
 - Added a race regression test where the GET response reports a different VersionId than HEAD; the download must fail and leave no published destination file.
+
+- Added workflow-security regression checks that keep live-smoke and feed-health manual-only; live-smoke must remain dry-run against a runner-temporary database with no --persist or --autonomous flags.
