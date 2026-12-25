@@ -223,3 +223,5 @@ The same credential checks apply recursively to structured observation values: c
 An orchestration-level regression now exercises the commercial adapter hook through a full dry-run cycle. It verifies that the provider receives the selected pipeline and minimal company identity, the observation appears in the research report, and no qualification decision, persistence, or submission effect is created.
 
 Source URL length is checked against the provenance limit before URL parsing or query/fragment inspection, preventing oversized provider-controlled URL strings from consuming unbounded parser work.
+
+Both company websites and commercial observation source URLs reject raw whitespace and backslashes before parsing. Callers must supply unambiguous standard URLs (percent-encode legitimate path characters); this avoids parser/browser disagreement around malformed URL forms.
