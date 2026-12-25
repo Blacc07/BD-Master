@@ -272,6 +272,34 @@ python -m bd_master research COMPANY_ID fetch \\
 
 The result is marked `UNREVIEWED` and has no qualification effect. A reviewer must assess the exact page text, then add a concise verbatim excerpt with the appropriate pipeline claim using the `evidence add` command. For public decision-makers, inspect official team/leadership pages and add only names and roles actually shown there with the `contact add` command. Never infer email addresses or treat a person's presence as buying intent.
 
+### HFT independent corroboration review
+
+HFT qualification requires two separate external evidence claims: verified control of the company's exchange account and verified company trading activity. Merely inserting an external URL with one of those claim labels is insufficient. Each record must receive a separate, immutable review attestation through the authenticated GitHub CLI account. The reviewer must confirm the exact company, the specific claim, and the publisher's independence; the source must be HTTPS and outside the company's official domain. The two claims must also come from distinct source groups.
+
+Add the evidence record, then explicitly review that exact source:
+
+```bash
+python -m bd_master evidence add COMPANY_ID \
+  --pipeline market_making_hft \
+  --source-name "Exchange account registry" \
+  --source-url "https://registry.example/company/account" \
+  --claim company_exchange_account_control \
+  --excerpt "Exact excerpt establishing the company's exchange-account control." \
+  --confidence 0.95 \
+  --actor "$(gh api user --jq .login)"
+
+python -m bd_master evidence review-independent COMPANY_ID \
+  --pipeline market_making_hft \
+  --claim company_exchange_account_control \
+  --source-url "https://registry.example/company/account" \
+  --confirm-company-attribution \
+  --confirm-claim-attribution \
+  --confirm-source-independence \
+  --notes "Explain how the registry independently establishes this company's account control."
+```
+
+Repeat with a separate publisher for `verified_company_trading_activity`. Do not approve an item unless the underlying source directly establishes the claim. Exchange-wide market observations and first-party company statements cannot substitute for either attestation. Review records are append-only; an incorrect review requires a new evidence record and review rather than editing the old decision.
+
 
 ## Wallet-to-transfer activity research (candidate only)
 
