@@ -201,7 +201,7 @@ def test_explicit_analyst_approval_atomically_creates_evidence_and_metric(tmp_pa
     company, claim_id = _reviewable_payment_claim(repo, tmp_path)
     result = repo.review_crypto_payment_metric_claim(
         company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
-        metric_name="payment_activity", metric_value=82,
+        metric_name="crypto_payment_fit", metric_value=82,
         evidence_claim="crypto_payment_product_or_infrastructure",
         observed_at="2026-12-23T10:00:00+00:00",
         method="Reviewer assessed disclosed Q4 2026 payment volume against the internal payment activity rubric.",
@@ -213,7 +213,7 @@ def test_explicit_analyst_approval_atomically_creates_evidence_and_metric(tmp_pa
     assert result["evidence_id"] is not None
     metrics = repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments")
     assert len(metrics) == 1
-    assert metrics["payment_activity"]["value"] == 82
+    assert metrics["crypto_payment_fit"]["value"] == 82
     evidence = repo.list_pipeline_evidence(company.company_id, "crypto_payments")
     assert len(evidence) == 1
     assert evidence[0]["claim"] == "crypto_payment_product_or_infrastructure"
@@ -237,7 +237,7 @@ def test_reviewed_observation_time_must_match_source_claim(tmp_path):
     with pytest.raises(ValueError, match="match the original first-party claim observation"):
         repo.review_crypto_payment_metric_claim(
             company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
-            metric_name="payment_activity", metric_value=70,
+            metric_name="crypto_payment_fit", metric_value=70,
             evidence_claim="crypto_payment_product_or_infrastructure",
             observed_at="2026-12-24T10:00:00+00:00",
             method="Reviewer assessed disclosed Q4 2026 payment activity.",
@@ -256,7 +256,7 @@ def test_claim_without_explicit_period_cannot_be_promoted(tmp_path):
     with pytest.raises(ValueError, match="explicit reporting period"):
         repo.review_crypto_payment_metric_claim(
             company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
-            metric_name="payment_activity", metric_value=70,
+            metric_name="crypto_payment_fit", metric_value=70,
             evidence_claim="crypto_payment_product_or_infrastructure",
             observed_at="2026-12-23T10:00:00+00:00",
             method="Reviewer assessed disclosed payment activity.",
@@ -334,7 +334,7 @@ def test_payment_claim_review_cli_creates_audited_metric(tmp_path, capsys, monke
         "metric", "review-payment-claim", company.company_id, str(claim_id),
         "--decision", "APPROVE_AS_METRIC",
         "--reviewer", "analyst-cli",
-        "--name", "payment_activity",
+        "--name", "crypto_payment_fit",
         "--value", "78",
         "--evidence-claim", "crypto_payment_product_or_infrastructure",
         "--observed-at", "2026-12-23T10:00:00+00:00",
@@ -346,7 +346,7 @@ def test_payment_claim_review_cli_creates_audited_metric(tmp_path, capsys, monke
     result = json.loads(capsys.readouterr().out)
     assert result["decision"] == "APPROVE_AS_METRIC"
     assert result["metric_id"] is not None
-    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments")["payment_activity"]["value"] == 78
+    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments")["crypto_payment_fit"]["value"] == 78
 
 
 def test_approval_rejects_conflicting_preexisting_reviewed_metric(tmp_path):
@@ -369,13 +369,13 @@ def test_approval_rejects_conflicting_preexisting_reviewed_metric(tmp_path):
         actor="analyst-existing",
     )
     repo.save_reviewed_commercial_metric(
-        company.company_id, "crypto_payments", "payment_activity", 10,
+        company.company_id, "crypto_payments", "crypto_payment_fit", 10,
         source_url, observed_at, "Existing different scoring method", "analyst-existing",
     )
     with pytest.raises(ValueError, match="Existing reviewed metric conflicts"):
         repo.review_crypto_payment_metric_claim(
             company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
-            metric_name="payment_activity", metric_value=82,
+            metric_name="crypto_payment_fit", metric_value=82,
             evidence_claim="crypto_payment_product_or_infrastructure",
             observed_at=observed_at,
             method="New reviewer scoring method",
@@ -405,7 +405,7 @@ def test_approval_rejects_existing_evidence_with_conflicting_timestamp(tmp_path)
     with pytest.raises(ValueError, match="Existing reviewed evidence conflicts"):
         repo.review_crypto_payment_metric_claim(
             company.company_id, claim_id, "APPROVE_AS_METRIC", "analyst-1",
-            metric_name="payment_activity", metric_value=82,
+            metric_name="crypto_payment_fit", metric_value=82,
             evidence_claim="crypto_payment_product_or_infrastructure",
             observed_at="2026-12-23T10:00:00+00:00",
             method="Reviewer scoring method",
