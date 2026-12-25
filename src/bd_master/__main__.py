@@ -754,6 +754,7 @@ def build_parser() -> argparse.ArgumentParser:
         "institutional_or_professional_presence",
         "operational_business",
         "crypto_payment_product_or_infrastructure",
+        "verified_payment_activity",
         "business_customer_or_merchant_focus",
         "commercial_capacity",
         "company_exchange_account_control",
