@@ -219,6 +219,42 @@ def test_dry_run_matches_fresh_signals_without_database_writes(monkeypatch, tmp_
     assert repo.saved_identity == []
 
 
+def test_commercial_input_readiness_reports_missing_claims_and_metrics_without_qualifying():
+    company = {"company_id": "co-readiness", "name": "Readiness Test Firm"}
+    readiness = orchestration._commercial_input_readiness(
+        company,
+        Pipeline.CRYPTO_PAYMENTS.value,
+        [{"claim": "operational_business"}],
+        {"operational_maturity": {"value": 70}},
+    )
+
+    assert readiness["status"] == "INPUTS_INCOMPLETE"
+    assert readiness["data_coverage_complete"] is False
+    assert "crypto_payment_product_or_infrastructure" in readiness["missing_required_claims"]
+    assert "payment_activity" in readiness["missing_metric_dimensions"]
+    assert readiness["not_a_qualification_decision"] is True
+    assert readiness["qualification_usable"] is False
+
+
+def test_commercial_input_readiness_complete_only_when_all_required_inputs_exist():
+    company = {"company_id": "co-ready", "name": "Ready Test Firm"}
+    pipeline = Pipeline.MARKET_MAKING_HFT.value
+    claims = list(orchestration.CHECK_EVIDENCE_CLAIMS[pipeline].values())
+    metrics = {
+        name: {"value": 80}
+        for name in orchestration.PIPELINE_DIMENSIONS[pipeline]
+    }
+    readiness = orchestration._commercial_input_readiness(
+        company, pipeline, [{"claim": claim} for claim in claims], metrics,
+    )
+
+    assert readiness["status"] == "INPUTS_COMPLETE"
+    assert readiness["data_coverage_complete"] is True
+    assert readiness["missing_required_claims"] == []
+    assert readiness["missing_metric_dimensions"] == []
+    assert readiness["qualification_usable"] is False
+
+
 def test_registered_company_count_ignores_non_creation_identity_outcomes():
     assert orchestration._count_registered_companies([
         {"status": "COMPANY_REGISTERED_FOR_RESEARCH"},
