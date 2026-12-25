@@ -1663,11 +1663,13 @@ class SQLiteRepository:
 
     def save_hft_market_observation(self, company_id: str, observation: dict,
                                     actor: str = "market_data_research") -> int:
-        """Persist raw attributed market context outside qualification evidence."""
+        """Persist raw market context only when its attribution matches reviewed evidence."""
         if not isinstance(actor, str) or not actor.strip():
             raise ValueError("An actor label is required")
         if (not isinstance(observation, dict)
                 or observation.get("record_type") != "ATTRIBUTED_EXCHANGE_MARKET_OBSERVATION"
+                or observation.get("company_id") != company_id
+                or observation.get("pipeline") != Pipeline.MARKET_MAKING_HFT.value
                 or observation.get("review_status") != "UNREVIEWED"
                 or observation.get("qualification_usable") is not False
                 or observation.get("qualification_effect") != "NONE"):
@@ -1675,27 +1677,98 @@ class SQLiteRepository:
         symbol = observation.get("symbol")
         attribution = observation.get("symbol_attribution")
         snapshot = observation.get("market_snapshot")
-        if not isinstance(symbol, str) or not symbol.strip() or not isinstance(attribution, dict):
-            raise ValueError("Exact symbol and attribution provenance are required")
+        if (not isinstance(symbol, str) or re.fullmatch(r"[A-Z0-9]{5,20}", symbol) is None
+                or not isinstance(attribution, dict)
+                or not isinstance(snapshot, dict)
+                or snapshot.get("symbol") != symbol):
+            raise ValueError("Exact exchange symbol and matching market snapshot are required")
+        if (attribution.get("claim") != "company_exchange_symbol_attribution"
+                or attribution.get("status") != "FRESH_REVIEWED_OFFICIAL_DOMAIN_ATTRIBUTION"
+                or attribution.get("qualification_usable") is not False):
+            raise ValueError("Reviewed official-domain symbol attribution is required")
         source_url = attribution.get("source_url")
         parsed = urlparse(source_url) if isinstance(source_url, str) else None
-        if (not parsed or parsed.scheme != "https" or not parsed.hostname
-                or parsed.username or parsed.password or parsed.port not in (None, 443)):
+        try:
+            valid_source = bool(
+                parsed and parsed.scheme == "https" and parsed.hostname
+                and not parsed.username and not parsed.password
+                and parsed.port in (None, 443)
+            )
+        except ValueError:
+            valid_source = False
+        if not valid_source:
             raise ValueError("Attribution source must be a standard-port HTTPS URL")
-        observed_at = snapshot.get("observed_at") if isinstance(snapshot, dict) else None
+        observed_at = snapshot.get("observed_at")
         try:
             observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
         except (AttributeError, TypeError, ValueError) as exc:
             raise ValueError("Market observation timestamp must be ISO-8601") from exc
         if observed.tzinfo is None or observed.utcoffset() is None:
             raise ValueError("Market observation timestamp must include a timezone")
-        now = datetime.now(timezone.utc).isoformat()
+
+        attribution_time = attribution.get("observed_at")
+        try:
+            attribution_observed = datetime.fromisoformat(attribution_time.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Symbol attribution timestamp must be ISO-8601") from exc
+        now_dt = datetime.now(timezone.utc)
+        if (attribution_observed.tzinfo is None or attribution_observed.utcoffset() is None
+                or attribution_observed > now_dt + timedelta(minutes=5)
+                or now_dt - attribution_observed > timedelta(days=90)):
+            raise ValueError("Symbol attribution evidence must be fresh and timezone-aware")
+
         with self._connect() as connection:
             company = connection.execute(
-                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+                "SELECT company_id,name,website FROM companies WHERE company_id=?", (company_id,)
             ).fetchone()
             if company is None:
                 raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            source_host = parsed.hostname.lower().removeprefix("www.")
+            official_host = (official.hostname or "").lower().removeprefix("www.")
+            try:
+                valid_official_domain = (
+                    official.scheme == "https" and official.port in (None, 443)
+                    and (source_host == official_host or source_host.endswith("." + official_host))
+                )
+            except ValueError:
+                valid_official_domain = False
+            if (not valid_official_domain
+                    or observation.get("company_name") != company["name"]):
+                raise ValueError("Attribution must match the recorded company identity and official domain")
+
+            evidence = connection.execute(
+                """SELECT source_url,claim,excerpt,observed_at FROM evidence
+                   WHERE company_id=? AND pipeline=? AND claim=?
+                   ORDER BY evidence_id DESC""",
+                (company_id, Pipeline.MARKET_MAKING_HFT.value,
+                 "company_exchange_symbol_attribution"),
+            ).fetchall()
+            matching = False
+            for row in evidence:
+                try:
+                    evidence_time = datetime.fromisoformat(row["observed_at"].replace("Z", "+00:00"))
+                except (AttributeError, TypeError, ValueError):
+                    continue
+                if (row["source_url"] != source_url
+                        or row["excerpt"] != attribution.get("excerpt")
+                        or row["observed_at"] != attribution_time
+                        or evidence_time.tzinfo is None or evidence_time.utcoffset() is None
+                        or evidence_time > now_dt + timedelta(minutes=5)
+                        or now_dt - evidence_time > timedelta(days=90)):
+                    continue
+                declaration = re.search(
+                    r"\\bBinance\\s+(?:spot\\s+)?(?:trading\\s+)?symbol\\s*(?:is|:)\\s*"
+                    + re.escape(symbol) + r"\\b",
+                    row["excerpt"], re.IGNORECASE,
+                )
+                if declaration:
+                    matching = True
+                    break
+            if not matching:
+                raise ValueError("Attribution does not match fresh, reviewed company symbol evidence")
+
+            now = now_dt.isoformat()
             cursor = connection.execute(
                 """INSERT OR IGNORE INTO hft_market_observations(
                    company_id,symbol,attribution_source_url,observed_at,snapshot_json,
@@ -1711,8 +1784,7 @@ class SQLiteRepository:
                        VALUES(?,?,?,?,?)""",
                     (company_id, "hft_market_observation_saved", actor,
                      json.dumps({"observation_id": observation_id, "symbol": symbol,
-                                 "source_url": source_url, "qualification_usable": False}),
-                     now),
+                                 "source_url": source_url, "qualification_usable": False}), now),
                 )
             else:
                 row = connection.execute(
