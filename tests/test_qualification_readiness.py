@@ -63,6 +63,14 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
         "commercial_capacity",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
+    repo.add_evidence(company.company_id, "market_making_hft",
+        Evidence("Exchange registry", "https://exchange-registry.example/account",
+                 "company_exchange_account_control", "Registry independently links company to exchange account",
+                 observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc), confidence=0.95), actor="reviewer")
+    repo.add_evidence(company.company_id, "market_making_hft",
+        Evidence("Regulatory filing", "https://regulator.example/trading",
+                 "verified_company_trading_activity", "Filing documents company trading activity",
+                 observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc), confidence=0.95), actor="reviewer")
 
     result = qualification_readiness(
         repo, company.company_id, "market_making_hft", _hft_metrics(),
