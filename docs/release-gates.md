@@ -34,6 +34,7 @@ Acceptance checklist:
 - The new-company path is separately tested from RSS discovery through official-site JSON-LD identity observation, authenticated company registration, and source-signal linking.
 - Company-specific commercial enrichment from trusted live adapters remains **not yet demonstrated** and is still a Gate 1 blocker. These tests do not make Gate 1 pass.
 - Added per-company/per-pipeline commercial-input readiness diagnostics during reviewed evaluation. The report lists missing required evidence claims and missing metric dimensions, and explicitly marks itself non-qualifying. This improves operator visibility; it does not collect new live data or make incomplete prospects eligible.
+- Extended those diagnostics with per-pipeline research-candidate queue counts: first-party activity assessments, direct business-activity language candidates, and payment numeric claims awaiting approval, approved, or rejected. These counts are operational review visibility only; candidate queues are explicitly non-qualifying and do not create evidence or metrics.
 
 The reporting fix and new end-to-end identity-registration tests passed both push and pull-request CI on commit `3df31fcae0b16a8c208423a128458329fc349a06`. This does not pass Gate 1.
 
