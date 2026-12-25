@@ -122,7 +122,7 @@ Audit basis: current integration branch source at the time of this review, inclu
 
 1. **Commercial data adapter coverage is incomplete.** The README and `docs/public-data-adapters.md` explicitly state that company-to-token/contract attribution, verified contract identity, cross-exchange liquidity, on-chain payment/merchant transaction measurement, funding, team, and public buying-signal extraction are not complete. Existing Binance symbol snapshots are exchange context and cannot be treated as company-specific evidence without attribution.
 2. **Research-to-decision handoff is incomplete.** `run-cycle` can collect and persist candidates and first-party assessments, but qualification only runs when explicitly requested and consumes the approved/reviewed evidence and metric tables. Raw RSS, article, page, and market observations do not automatically become qualification inputs.
-3. **Both pipelines need a reproducible end-to-end acceptance fixture.** Existing tests cover many modules and safeguards, but Gate 1 still needs one integrated scenario per pipeline that exercises discovery through internal decision/service output, including missing, stale, contradictory, and ineligible inputs.
+3. **End-to-end acceptance remains incomplete.** Real-SQLite tests now exercise both pipelines through reviewed evidence/metric consumption, signed decisions, and internal submissions using deliberately seeded reviewed inputs. Separate tests cover discovery-to-identity registration and signal linking. These tests validate orchestration and handoffs, not live commercial-data collection; additional negative, stale, contradictory, idempotent-rerun, and service-output acceptance evidence is still required.
 4. **The operator-facing completion report needs verification.** The cycle reports stage states and errors, but Gate 1 must verify that all expected stage outputs and partial failures are represented consistently, and that service recommendations are surfaced in the intended internal output.
 5. **No production activation is part of Gate 1.** Scheduled workflows remain manual dispatch only. Do not enable them to compensate for missing integration or acceptance coverage.
 
@@ -135,3 +135,13 @@ Audit basis: current integration branch source at the time of this review, inclu
 5. Run the acceptance command against temporary SQLite databases and publish the actual stage counts, decisions, service matches, errors, and write/no-write behavior.
 
 **Initial Gate 1 status: NOT PASSED.** Core components exist, but complete company-specific commercial enrichment and the end-to-end research-to-decision handoff are not yet demonstrated. Gate 2 and Gate 3 work must not begin until Gate 1 exit evidence is produced.
+
+
+## Gate 1 progress update — 2026-12-25 (commercial adapter boundary)
+
+- Added a provider-neutral commercial observation contract and bounded dispatcher. The dispatcher validates exact company/pipeline attribution, source provenance fields, timezone-aware timestamps, finite numeric values, and duplicate dimension/source records.
+- Integrated optional provider calls into the main cycle, bounded by `max_research_companies`. Provider failures are isolated and reported as `UNAVAILABLE`; they are not represented as zero-valued metrics.
+- Added orchestration tests proving the company cap is respected and provider failure remains non-qualifying. Push run #1628 and pull-request run #1629 passed on commit `93b6308f80b778b074eccb7628a43607efed2a1b`, including the GPG AES-256 state-encryption round-trip.
+- The commercial adapter stage remains `NOT_CONFIGURED` by default. Its observations are report-only, unpersisted, and excluded from reviewed evidence, commercial metrics, qualification, and submissions.
+- Documented the minimum independent evidence and transport requirements for future HFT/liquidity and Crypto Payments providers in `docs/public-data-adapters.md`. These are acceptance criteria, not claims that a provider has been implemented.
+- **Gate 1 remains NOT PASSED.** No trusted live commercial provider has been selected or validated; no real-prospect shadow run has been completed. The report-only adapter contract does not close the live commercial-input gap.
