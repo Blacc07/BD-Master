@@ -306,5 +306,5 @@ are attached to registry-derived edges.
 The graph is descriptive and non-qualifying. It never infers independence from
 different domains, and it never treats content similarity as proof of
 syndication or common ownership. Every edge explicitly remains ineligible for
-qualification and cannot approve corroboration. Graph node/edge totals are
+qualification and cannot approve corroboration. Articles associated with different known company IDs are never compared. Graph node/edge totals are
 reported with the cycle totals.
