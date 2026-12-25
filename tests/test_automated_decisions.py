@@ -48,6 +48,8 @@ def valid_hft(**overrides):
             evidence("https://regulator.example/capacity", 0.95,
                      "commercial_capacity"),
             evidence("https://company.example/buying", claim="buying_signals"),
+            evidence("https://exchange-registry.example/accounts/company", 0.95, "company_exchange_account_control"),
+            evidence("https://regulator.example/filings/trading", 0.95, "verified_company_trading_activity"),
         ],
     }
     payload.update(overrides)
