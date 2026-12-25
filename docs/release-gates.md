@@ -220,3 +220,12 @@ tests, and real-prospect shadow validation remain outstanding.
   node counts, and oversized provenance excerpts.
 - CI verification is pending on the current branch head; no test result is
   claimed until both push and pull-request workflows complete.
+
+
+## Backup publication crash-durability hardening — 2026-12-25
+
+- Backup snapshots are flushed with fsync after SQLite has completed and integrity checks pass, before atomic publication.
+- Encrypted backup and encrypted restore artifacts are likewise flushed before publication; the destination directory is flushed after atomic replace/link so the directory-entry change is requested to be durable across a crash.
+- The published-file flush opens the artifact relative to the already-anchored directory descriptor with O_NOFOLLOW and verifies it is a regular file.
+- Added regression tests for snapshot/directory flush calls and symlink rejection at the flush boundary.
+- This is local-filesystem crash-durability hardening only. It does not demonstrate off-host protection, cloud object retention/immutability, or a real disaster-recovery drill. Those Gate 3 items remain open.
