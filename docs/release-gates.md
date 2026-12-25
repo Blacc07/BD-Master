@@ -232,3 +232,5 @@ tests, and real-prospect shadow validation remain outstanding.
 
 
 - Off-site S3 download now anchors the destination directory without following symlinked parent components, downloads into a private directory, verifies the remote size and SHA-256 metadata, flushes the verified artifact, publishes atomically, and flushes the destination directory. Regression coverage includes symlinked-parent rejection and publication fsync calls. This still requires a real private-bucket upload/download/decrypt/restore drill; mocked AWS CLI tests are not evidence of provider-side recovery.
+
+- Off-site S3 uploads now open the encrypted source through the same no-follow, directory-descriptor path validation and pass the anchored file descriptor to the AWS CLI. This prevents a symlinked parent or final component from redirecting the file read between validation and upload; a regression test covers symlinked-parent rejection.
