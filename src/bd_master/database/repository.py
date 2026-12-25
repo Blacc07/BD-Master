@@ -47,6 +47,7 @@ class SQLiteRepository:
                 # The new HFT review table references evidence_id. On legacy
                 # databases, remove its empty schema-created shell before the
                 # evidence-table rebuild, then recreate it against the migrated table.
+                connection.execute("PRAGMA foreign_keys = OFF")
                 connection.executescript("""
                     DROP TRIGGER IF EXISTS trg_hft_independent_evidence_reviews_no_update;
                     DROP TRIGGER IF EXISTS trg_hft_independent_evidence_reviews_no_delete;
@@ -77,6 +78,7 @@ class SQLiteRepository:
                 # Re-run idempotent DDL so review tables/triggers reference the
                 # fully migrated evidence table rather than its temporary predecessor.
                 connection.executescript(schema_path.read_text(encoding="utf-8"))
+                connection.execute("PRAGMA foreign_keys = ON")
 
     def save_signals(self, signals, actor: str = "discovery") -> int:
         """Insert signals idempotently; return the number of newly stored signals."""
