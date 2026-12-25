@@ -1219,3 +1219,46 @@ def test_offsite_upload_rejects_unversioned_s3_object(tmp_path, monkeypatch):
         upload_encrypted_backup_to_s3(
             backup, "s3://private-backups/prod/backup.gpg",
         )
+
+
+def test_offsite_download_rejects_version_change_between_head_and_get(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import subprocess
+    from datetime import datetime, timedelta, timezone
+    from pathlib import Path
+    from bd_master.database.offsite import download_verified_backup_from_s3
+
+    payload = b"versioned ciphertext"
+    digest = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[1:3] == ["s3api", "head-object"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "VersionId": "version-123",
+                "ContentLength": len(payload),
+                "Metadata": {"sha256": digest},
+                "ServerSideEncryption": "AES256",
+                "LastModified": datetime.now(timezone.utc).isoformat(),
+                "ObjectLockMode": "COMPLIANCE",
+                "ObjectLockRetainUntilDate": (
+                    datetime.now(timezone.utc) + timedelta(days=45)
+                ).isoformat(),
+            }), "")
+        Path(args[-1]).write_bytes(payload)
+        return subprocess.CompletedProcess(
+            args, 0, json.dumps({"VersionId": "version-456"}), "",
+        )
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    destination = tmp_path / "backup.gpg"
+    with pytest.raises(RuntimeError, match="different object version"):
+        download_verified_backup_from_s3(
+            "s3://private-backups/prod/backup.gpg", destination,
+        )
+    assert calls[1][1:3] == ["s3api", "get-object"]
+    assert "--version-id" in calls[1] and "version-123" in calls[1]
+    assert not destination.exists()
