@@ -33,6 +33,7 @@ Acceptance checklist:
 - Added a combined real-SQLite acceptance test for both pipelines covering RSS discovery, exact company-name matching, first-party research, reviewed evidence/metric consumption, signed qualification decisions, and internal submissions. The test deliberately seeds reviewed commercial evidence and metrics; it validates orchestration and handoffs, not live commercial-data collection.
 - The new-company path is separately tested from RSS discovery through official-site JSON-LD identity observation, authenticated company registration, and source-signal linking.
 - Company-specific commercial enrichment from trusted live adapters remains **not yet demonstrated** and is still a Gate 1 blocker. These tests do not make Gate 1 pass.
+- Added per-company/per-pipeline commercial-input readiness diagnostics during reviewed evaluation. The report lists missing required evidence claims and missing metric dimensions, and explicitly marks itself non-qualifying. This improves operator visibility; it does not collect new live data or make incomplete prospects eligible.
 
 The reporting fix and new end-to-end identity-registration tests passed both push and pull-request CI on commit `3df31fcae0b16a8c208423a128458329fc349a06`. This does not pass Gate 1.
 
