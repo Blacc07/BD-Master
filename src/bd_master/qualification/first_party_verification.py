@@ -218,6 +218,23 @@ def verify_first_party_page(
         }
 
     claims = _find_claims(combined, pipeline)
+    if pipeline == "market_making_hft":
+        # Only accept an explicit first-party Binance symbol declaration. Random
+        # uppercase tickers or mentions of Binance are not attribution evidence.
+        symbol_pattern = re.compile(
+            r"\\b(?:(?:our|the company'?s)\\s+)?Binance\\s+"
+            r"(?:spot\\s+)?(?:trading\\s+)?symbol\\s*(?:is|:)\\s*"
+            r"([A-Z0-9]{5,20})\\b"
+        )
+        symbol_match = symbol_pattern.search(combined)
+        if symbol_match and not _NEGATION.search(combined[max(0, symbol_match.start() - 100):symbol_match.start()]):
+            claims.append({
+                "claim": "company_exchange_symbol_attribution",
+                "matched_phrase": symbol_match.group(0),
+                "excerpt": " ".join(combined[max(0, symbol_match.start() - 180):min(len(combined), symbol_match.end() + 180)].split()),
+                "exchange": "Binance",
+                "symbol": symbol_match.group(1),
+            })
     identity_evidence = {
         "claim": "company_identity_and_first_party_presence",
         "source_name": "Recorded company first-party website",
@@ -237,6 +254,8 @@ def verify_first_party_page(
             "excerpt": item["excerpt"],
             "source_reliability": SOURCE_RELIABILITY,
             "verification_basis": "Explicit non-negated first-party wording; claim remains a company disclosure",
+            **({"exchange": item["exchange"], "symbol": item["symbol"]}
+               if item.get("claim") == "company_exchange_symbol_attribution" else {}),
         })
 
     return {
