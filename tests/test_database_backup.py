@@ -440,6 +440,7 @@ def test_offsite_download_verifies_digest_and_publishes_encrypted_file(tmp_path,
 
     assert result["status"] == "OFFSITE_BACKUP_DOWNLOADED_AND_VERIFIED"
     assert result["sha256"] == digest
+    assert result["version_id"] == "version-123"
     assert destination.read_bytes() == payload
     assert destination.stat().st_mode & 0o777 == 0o600
     assert calls[0][1:3] == ["s3api", "head-object"]
