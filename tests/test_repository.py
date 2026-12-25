@@ -19,7 +19,7 @@ def test_hft_cli_verification_hands_off_to_explicit_evidence_review(tmp_path, ca
         lambda official, url, purpose: {
             "source_url": url,
             "page_title": "Example Markets | Liquidity",
-            "text": "Example Markets provides market-making services to institutional clients.",
+            "text": "Example Markets provides market-making services to institutional clients. Our Binance spot trading symbol is ABCUSDT.",
             "retrieved_at": "2026-12-25T10:00:00+00:00",
             "purpose": purpose,
         },
@@ -52,6 +52,11 @@ def test_hft_cli_verification_hands_off_to_explicit_evidence_review(tmp_path, ca
     assert reviewed["decision"] == "APPROVE_AS_EVIDENCE"
     evidence = repo.list_pipeline_evidence(company.company_id, "market_making_hft")
     assert any(item["claim"] == "market_making_or_hft_activity" for item in evidence)
+    symbol_evidence = next(
+        item for item in evidence
+        if item["claim"] == "company_exchange_symbol_attribution"
+    )
+    assert "ABCUSDT" in symbol_evidence["excerpt"]
     assert repo.list_reviewed_commercial_metrics(company.company_id, "market_making_hft") == {}
 
 
