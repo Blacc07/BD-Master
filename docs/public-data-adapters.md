@@ -120,3 +120,71 @@ production as part of this interface-only increment.
 The current interface does not implement these provider-specific checks and
 must not be represented as satisfying them. The source-specific gaps below
 remain open until an actual provider is selected, implemented, and tested.
+
+
+## Source feasibility decision — 2026-12-25
+
+This section records a source-level feasibility assessment. It does not authorize
+credentials, live provider calls, or qualification changes.
+
+| Source/interface | What it can establish | What it cannot establish alone | Decision |
+|---|---|---|---|
+| Binance public Spot market endpoints | Exchange-wide symbol prices, depth, and aggregate market activity | Legal-entity ownership of an account, company trading history, or HFT activity | Keep as non-qualifying market context |
+| Binance signed account endpoints (`USER_DATA`) | For an authenticated account, account information, account UID, orders, and account trade history | That the authenticated account belongs to the prospect legal entity; nor that activity is HFT/market-making | Candidate only for prospect-authorized, read-only evidence collection plus independent legal-entity/account binding |
+| Nigeria CAC Beneficial Ownership Register | Searchable persons with significant control / beneficial-ownership information for Nigerian entities | Exchange-account control, trading, merchant processing, or payment volume | Useful identity/control-chain corroboration only; not commercial activity evidence |
+| Adyen merchant/platform APIs | Authenticated access to the merchant/platform account scope represented by configured credentials; platform integrations can manage linked merchant accounts and legal-entity resources | Arbitrary third-party prospect transaction data without the relevant merchant/platform authorization and account scope | Candidate only where the prospect or authorized platform operator grants appropriately scoped read-only access |
+| Public company disclosures and official company pages | First-party statements, legal identity clues, product fit, and disclosed partnerships | Independent confirmation of account control or actual transaction activity | Retain as first-party research; never treat as independent external verification |
+
+### Evidence-based go/no-go
+
+**HFT / liquidity — no-go for anonymous public-source qualification.**
+The official Binance API documentation classifies public market data separately
+from signed `USER_DATA` endpoints. Account information and `myTrades` require
+an API key and signed request. Therefore the existing public market adapter
+cannot be extended into company-specific account/trading evidence by inference.
+A viable path requires prospect-authorized, least-privilege read-only access
+and a separate, independently verifiable binding between the exchange account
+and the legal entity. The evidence package must identify the account, cover a
+defined timestamped trading window, and preserve source provenance. A trade
+history alone does not establish HFT or market-making; that classification
+needs an explicit, reviewed methodology and sufficient evidence.
+
+**Crypto Payments — no-go for arbitrary prospect transaction lookups.**
+Payment processor credentials are scoped to the merchant/company/platform
+account that created or granted them. Adyen's documentation states that API
+credentials are created and managed in the Customer Area and that account
+scope determines which company or merchant accounts are accessible. This
+supports an authorized merchant integration path, not public lookup of a
+prospect's private payment activity. A viable path requires prospect-authorized
+read-only processor access or independently auditable settlement/processor
+records, plus verified mapping of the merchant account to the legal entity.
+Product pages, payment-method listings, wallet transfers, and aggregate token
+data remain product-fit or context signals, not proof of actual payment use.
+
+**Nigeria identity enrichment.**
+The CAC Beneficial Ownership Register describes a search facility for Persons
+with Significant Control and beneficial ownership. It can strengthen legal
+entity and ownership-chain resolution where a matching record is available.
+It does not fill either pipeline's commercial-activity gap and must not be
+promoted into HFT or payment metrics.
+
+### Implementation decision
+
+- Do not build a scraper for private exchange or payment data and do not seek
+  credentials for prospects without their explicit authorization.
+- Do not add Binance public market data, CAC PSC records, first-party
+  disclosures, or Adyen product/account metadata as company trading/payment
+  metrics.
+- Keep the current adapters report-only and non-qualifying.
+- Prioritize a documented, consent-based evidence intake contract: legal
+  entity identity, provider/account identity, authorization scope, read-only
+  permissions, timestamped activity export/API response, coverage window,
+  integrity/provenance metadata, and independent reviewer approval.
+- Before any provider is configured, perform provider-specific terms review,
+  security review, sanitized fixture tests, redirect/SSRF validation, bounded
+  read-only smoke tests, and an explicit revocation/retention procedure.
+
+**Result:** no no-cost anonymous public source identified in this assessment
+can independently prove company-controlled exchange trading or private
+merchant payment activity. The current commercial-provider gap remains open;
+this is a deliberate evidence limitation, not a reason to weaken qualification.
