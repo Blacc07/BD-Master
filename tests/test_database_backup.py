@@ -563,9 +563,7 @@ def test_encrypted_backup_and_restore_reject_symlink_sources_and_destinations(tm
             encrypted, destination_link, "symlink-test-secret", overwrite=True,
         )
     with pytest.raises(ValueError, match="symbolic link"):
-        backup_database_encrypted(source, target.parent / "encrypted-output.gpg", "symlink-test-secret") if False else backup_database_encrypted(
-            source, encrypted_link, "symlink-test-secret",
-        )
+        backup_database_encrypted(source, encrypted_link, "symlink-test-secret")
     assert target.read_bytes() == b"preserve this encrypted target"
     assert encrypted_link.is_symlink()
     assert destination_link.is_symlink()
