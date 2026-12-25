@@ -1132,3 +1132,42 @@ def test_cli_passes_minimum_retention_to_s3_download(monkeypatch, capsys):
         "s3://private-backups/prod/backup.gpg", "backup.gpg", False, 60,
     )]
     assert json.loads(capsys.readouterr().out)["status"] == "OFFSITE_BACKUP_DOWNLOADED_AND_VERIFIED"
+
+
+def test_offsite_download_rejects_null_s3_version_id_before_download(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import subprocess
+    from datetime import datetime, timedelta, timezone
+    from bd_master.database.offsite import download_verified_backup_from_s3
+
+    payload = b"ciphertext"
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        return subprocess.CompletedProcess(
+            args, 0,
+            json.dumps({
+                "VersionId": "null",
+                "ContentLength": len(payload),
+                "Metadata": {"sha256": hashlib.sha256(payload).hexdigest()},
+                "ServerSideEncryption": "AES256",
+                "LastModified": datetime.now(timezone.utc).isoformat(),
+                "ObjectLockMode": "COMPLIANCE",
+                "ObjectLockRetainUntilDate": (
+                    datetime.now(timezone.utc) + timedelta(days=45)
+                ).isoformat(),
+            }),
+            "",
+        )
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="valid version ID"):
+        download_verified_backup_from_s3(
+            "s3://private-backups/prod/backup.gpg", tmp_path / "backup.gpg",
+        )
+    assert len(calls) == 1
+    assert calls[0][1:3] == ["s3api", "head-object"]
+    assert not (tmp_path / "backup.gpg").exists()
