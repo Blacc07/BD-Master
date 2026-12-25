@@ -351,3 +351,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Hardened the typed commercial observation boundary against accidental secret publication. Credential-bearing query parameters are rejected from source URLs, and common bearer/basic-token and key/secret assignment patterns are rejected in source name, source group, and excerpt fields.
 - Added regressions for bearer-like excerpt content, API-key-like source names, password-like source groups, and access-token query parameters.
 - This is a conservative leak-prevention filter, not a complete secret scanner. Providers must not return credentials in provenance fields. The latest commits still require a successful CI execution; GitHub-hosted runner allocation has been intermittently failing before test steps start.
+
+- Extended credential-parameter rejection to URL fragments as well as query strings, covering OAuth-style fragment token leakage; a regression verifies both forms are rejected.
