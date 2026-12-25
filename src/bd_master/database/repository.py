@@ -336,7 +336,7 @@ class SQLiteRepository:
                         or re.fullmatch(r"[A-Z0-9]{5,20}", symbol) is None
                         or re.search(
                             r"\bBinance\s+(?:spot\s+)?(?:trading\s+)?symbol\s*(?:is|:)\s*"
-                            + re.escape(symbol) + r"\\b",
+                            + re.escape(symbol) + r"\b",
                             claim.get("excerpt", ""),
                         ) is None):
                     raise ValueError("HFT symbol attribution must retain an explicit Binance symbol declaration")
@@ -712,7 +712,7 @@ class SQLiteRepository:
                                 or re.fullmatch(r"[A-Z0-9]{5,20}", symbol) is None
                                 or re.search(
                                     r"\bBinance\s+(?:spot\s+)?(?:trading\s+)?symbol\s*(?:is|:)\s*"
-                                    + re.escape(symbol) + r"\\b",
+                                    + re.escape(symbol) + r"\b",
                                     item.get("excerpt", ""),
                                 ) is None):
                             raise ValueError("HFT symbol attribution must retain an explicit Binance symbol declaration")
