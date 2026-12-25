@@ -305,3 +305,13 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Exact code/test head `295be6ee2252d291e715a4e8c095985a661bb301` passed push run `51857656588` (**720 passed in 18.55s**) and PR run `51857650969` (**716 passed in 20.63s**); both completed the GPG AES-256 state-encryption round-trip. An earlier acceptance run exposed that orchestration omitted decision reasons; the result contract was corrected and the subsequent exact-head runs passed.
 - Documentation head `e03716fd1c533211380101d567d1147a48f4ffe5` also passed push run `51857764279` (**720 passed in 20.23s**) and PR run `51857760647` (**716 passed in 19.95s**), both including the GPG AES-256 round-trip.
 - This closes additional automated acceptance gaps, but does not establish live commercial-provider coverage or pass Gate 1.
+
+
+## Pipeline-scoped commercial observation contract — 2026-12-25
+
+- Commercial observations now reject dimensions outside the selected pipeline's explicit observation allowlist. HFT and Crypto Payments cannot accept each other's dimensions.
+- Every qualification scoring dimension is covered by the corresponding observation allowlist. The Crypto Payments research-only `reported_customer_count` field remains available for report-only research; it is not a scoring dimension and cannot become qualification evidence or a metric by itself.
+- Added positive/negative dimension tests and a parity assertion that all scoring dimensions remain represented in the observation contract.
+- The first integrated PR run exposed two base-branch commercial-runner tests using the research-only customer-count field and a cross-pipeline fixture that became invalid at construction time. The allowlist now explicitly includes the research-only field, and the fixture uses a valid HFT dimension so the company/pipeline validator is tested at its intended layer.
+- Exact head `f97a89174ce8be71fe9121a3d021d94fbe1bebb7` passed push run `51858165059` (**725 passed in 16.92s**) and PR run `51858159970` (**721 passed in 39.01s**); both completed the GPG AES-256 state-encryption round-trip.
+- These checks validate the provider contract only. No live commercial provider is configured, observations remain report-only, and Gate 1 remains NOT PASSED.
