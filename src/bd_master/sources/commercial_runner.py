@@ -92,6 +92,8 @@ def collect_commercial_research(
                 if not isinstance(value, str) or not value.strip() or len(value) > 4096:
                     raise ValueError(f"company {field} must be a non-empty string of at most 4096 characters")
                 if field == "website":
+                    if any(character.isspace() or character == "\\" for character in value):
+                        raise ValueError("company website must not contain whitespace or backslashes")
                     try:
                         parsed_website = urlsplit(value)
                         website_port = parsed_website.port
