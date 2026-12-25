@@ -202,6 +202,10 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
         "commercial_metrics": metrics,
         "evidence": [source_a, source_b, source_b_independent, source_c, source_d, source_e],
     }
+    payload["evidence"].extend([
+        {"source_name":"Exchange registry","source_url":"https://exchange-registry.example/account","observed_at":"2026-12-22T10:00:00+00:00","excerpt":"Registry links company to exchange account.","source_reliability":0.95,"claim":"company_exchange_account_control"},
+        {"source_name":"Regulatory filing","source_url":"https://regulator.example/trading","observed_at":"2026-12-22T10:00:00+00:00","excerpt":"Filing documents company trading activity.","source_reliability":0.95,"claim":"verified_company_trading_activity"},
+    ])
     decision = sign_automated_decision(evaluate_candidate(payload).to_dict())
     repo.save_automated_decision(company.company_id, decision, actor=ANALYST_PRINCIPAL)
     repo.add_contact(
