@@ -141,7 +141,7 @@ def test_text_extractor_handles_deep_untrusted_jsonld_without_recursion_error():
     from bd_master.research.first_party import _TextExtractor
 
     raw = '{"datePublished":"2026-12-22T09:00:00Z"}'
-    raw = '{"nested":' * 1200 + raw + '}' * 1200
+    raw = '{"nested":' * 12000 + raw + '}' * 12000
     parser = _TextExtractor()
     parser.feed(
         '<script type="application/ld+json">' + raw + '</script>'
