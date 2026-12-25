@@ -111,6 +111,26 @@ def build_reviewed_evidence_payload(
 
     for row in rows:
         source_url = row["source_url"]
+        claim = row["claim"]
+        if (pipeline == "market_making_hft"
+                and claim in {
+                    "company_exchange_account_control",
+                    "verified_company_trading_activity",
+                }
+                and (
+                    not row.get("independent_reviewed_by")
+                    or not row.get("independent_reviewed_at")
+                    or row.get("company_attribution_confirmed") != 1
+                    or row.get("claim_attribution_confirmed") != 1
+                    or row.get("source_independence_confirmed") != 1
+                )):
+            stale_evidence.append({
+                "claim": claim,
+                "source_url": source_url,
+                "observed_at": row["observed_at"],
+                "reason": "MISSING_EXPLICIT_HFT_INDEPENDENT_REVIEW",
+            })
+            continue
         parsed = urlparse(source_url)
         try:
             standard_port = parsed.port in (None, 443)
@@ -120,7 +140,6 @@ def build_reviewed_evidence_payload(
                 or parsed.password or not standard_port):
             continue
         all_https_urls.add(source_url)
-        claim = row["claim"]
         max_age = MAX_EVIDENCE_AGE_DAYS.get(claim, DEFAULT_EVIDENCE_AGE_DAYS)
         is_fresh, reason = _freshness(row["observed_at"], now=now, max_age_days=max_age)
         if not is_fresh:
