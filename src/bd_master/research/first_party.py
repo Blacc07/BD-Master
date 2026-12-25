@@ -408,17 +408,26 @@ def fetch_discovered_research_pages(
     max_per_category: int = 1,
     min_match_score: int = 1,
     include_categories: list[str] | None = None,
+    category_limits: dict[str, int] | None = None,
 ) -> dict:
-    """Discover and fetch a small set of same-site candidate pages.
+    """Discover and fetch bounded same-site candidate pages.
 
-    This composes the one-homepage link index with the existing bounded page
-    fetcher. It never follows links from candidate pages, persists observations,
-    or upgrades them into qualification evidence.
+    Per-category overrides allow decision-maker research to inspect up to three
+    official team/leadership pages without increasing other research budgets.
+    This remains a one-homepage index: candidate pages are never recursively
+    crawled, persisted, or upgraded into qualification evidence here.
     """
     if not isinstance(max_per_category, int) or isinstance(max_per_category, bool) or not 1 <= max_per_category <= 3:
         raise ValueError("max_per_category must be an integer from 1 to 3")
     if not isinstance(min_match_score, int) or isinstance(min_match_score, bool) or not 1 <= min_match_score <= 20:
         raise ValueError("min_match_score must be an integer from 1 to 20")
+    if category_limits is None:
+        category_limits = {}
+    if (not isinstance(category_limits, dict)
+            or any(key not in _PAGE_KEYWORDS for key in category_limits)
+            or any(isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 3
+                   for value in category_limits.values())):
+        raise ValueError("category_limits must map known categories to integer limits from 1 to 3")
 
     discovery = discover_first_party_research_links(official_website, max_candidates=50)
     if include_categories is not None:
@@ -438,7 +447,7 @@ def fetch_discovered_research_pages(
         selected = sorted(
             (item for item in candidates if item["match_score"] >= min_match_score),
             key=lambda item: (-item["match_score"], item["url"]),
-        )[:max_per_category]
+        )[:category_limits.get(purpose, max_per_category)]
         results[purpose] = []
         for candidate in selected:
             attempted += 1
