@@ -567,3 +567,31 @@ def test_encrypted_backup_and_restore_reject_symlink_sources_and_destinations(tm
     assert target.read_bytes() == b"preserve this encrypted target"
     assert encrypted_link.is_symlink()
     assert destination_link.is_symlink()
+
+
+def test_encrypted_restore_does_not_overwrite_destination_created_during_decryption(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+    from bd_master.database.backup import backup_database_encrypted, restore_database_encrypted
+
+    if shutil.which("gpg") is None:
+        pytest.skip("GPG is not installed")
+    source = tmp_path / "source.sqlite3"
+    encrypted = tmp_path / "backup.gpg"
+    destination = tmp_path / "restore-race.sqlite3"
+    SQLiteRepository(source)
+    backup_database_encrypted(source, encrypted, "restore-race-secret")
+
+    original_run = subprocess.run
+
+    def create_destination_after_decryption(args, **kwargs):
+        result = original_run(args, **kwargs)
+        if "--decrypt" in args and "--output" in args:
+            destination.write_bytes(b"created concurrently; preserve me")
+        return result
+
+    monkeypatch.setattr(subprocess, "run", create_destination_after_decryption)
+    with pytest.raises(FileExistsError, match="already exists"):
+        restore_database_encrypted(encrypted, destination, "restore-race-secret")
+
+    assert destination.read_bytes() == b"created concurrently; preserve me"
