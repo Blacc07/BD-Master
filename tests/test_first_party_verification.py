@@ -206,34 +206,34 @@ def _hft_decision_payload(*, independent=False):
     official = "https://example.com/about"
     evidence = [
         {"claim": "company_identity_and_first_party_presence", "source_name": "Official site",
-         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Example Market Makers", "source_reliability": 0.75},
         {"claim": "market_making_or_hft_activity", "source_name": "Official site",
-         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Provides market making.", "source_reliability": 0.75},
         {"claim": "market_quality_need", "source_name": "Official site",
-         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Improves order book depth.", "source_reliability": 0.75},
         {"claim": "institutional_or_professional_presence", "source_name": "Official site",
-         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Serves institutional clients.", "source_reliability": 0.75},
         {"claim": "buying_signals", "source_name": "Official site",
-         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Seeking liquidity partners.", "source_reliability": 0.75},
         {"claim": "commercial_capacity", "source_name": "Official site",
-         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Raised $25 million.", "source_reliability": 0.75},
     ]
     if independent:
         evidence.extend([
             {"claim": "company_exchange_account_control", "source_name": "Exchange registry",
              "source_url": "https://exchange-registry.test/company/1",
-             "observed_at": "2026-12-25T10:00:00+00:00",
+             "observed_at": "2026-12-23T10:00:00+00:00",
              "excerpt": "Exchange registry identifies the company's controlled account.",
              "source_reliability": 0.9},
             {"claim": "verified_company_trading_activity", "source_name": "Regulator filing",
              "source_url": "https://regulator.test/filings/1",
-             "observed_at": "2026-12-25T10:00:00+00:00",
+             "observed_at": "2026-12-23T10:00:00+00:00",
              "excerpt": "Regulatory filing confirms the company's trading activity.",
              "source_reliability": 0.9},
         ])
@@ -259,7 +259,7 @@ def _hft_decision_payload(*, independent=False):
             name: {
                 "value": 80,
                 "source_url": official,
-                "observed_at": "2026-12-25T10:00:00+00:00",
+                "observed_at": "2026-12-23T10:00:00+00:00",
                 "method": "Reviewed explicit claim rubric.",
             }
             for name in metric_claims
