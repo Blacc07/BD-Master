@@ -117,6 +117,35 @@ def test_encrypted_backup_round_trip_verifies_sqlite_and_contains_no_plaintext(t
     assert SQLiteRepository(restored).list_companies()[0]["company_id"] == company.company_id
 
 
+
+@pytest.mark.parametrize("passphrase", ["bad\\nsecret", "bad\\rsecret", "bad\\r\\nsecret"])
+def test_encrypted_backup_rejects_multiline_passphrase_before_creating_output(tmp_path, passphrase):
+    from bd_master.database.backup import backup_database_encrypted
+
+    source = tmp_path / "live.sqlite3"
+    destination = tmp_path / "snapshot.gpg"
+    SQLiteRepository(source)
+
+    with pytest.raises(ValueError, match="must not contain newline"):
+        backup_database_encrypted(source, destination, passphrase)
+
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize("passphrase", ["bad\\nsecret", "bad\\rsecret", "bad\\r\\nsecret"])
+def test_encrypted_restore_rejects_multiline_passphrase_before_opening_paths(tmp_path, passphrase):
+    from bd_master.database.backup import restore_database_encrypted
+
+    destination = tmp_path / "restored.sqlite3"
+
+    with pytest.raises(ValueError, match="must not contain newline"):
+        restore_database_encrypted(
+            tmp_path / "not-opened.gpg", destination, passphrase,
+        )
+
+    assert not destination.exists()
+
+
 def test_encrypted_backup_requires_nonempty_passphrase(tmp_path):
     from bd_master.database.backup import backup_database_encrypted
 
