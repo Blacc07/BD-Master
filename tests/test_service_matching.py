@@ -11,12 +11,14 @@ def _decision(*, eligible=True, pipeline="market_making_hft"):
     if pipeline == "market_making_hft":
         evidence = [
             {"claim": "market_making_or_hft_activity", "source_url": "https://maker.example/markets", "excerpt": "Provides market making across multiple venues."},
+            {"claim": "market_making_or_hft_activity", "source_url": "https://research.example/reports/maker", "excerpt": "Independent report identifies the company as an active market maker."},
             {"claim": "buying_signals", "source_url": "https://maker.example/partners", "excerpt": "Seeking liquidity partners for new markets."},
         ]
         metrics = {"liquidity_and_trading_activity": 82.0, "market_quality_need": 74.0, "professional_maturity": 80.0, "buying_signals": 85.0, "ability_to_pay": 80.0}
     else:
         evidence = [
             {"claim": "crypto_payment_product_or_infrastructure", "source_url": "https://pay.example/product", "excerpt": "Provides stablecoin payment infrastructure."},
+            {"claim": "crypto_payment_product_or_infrastructure", "source_url": "https://payments-journal.example/company-profile", "excerpt": "Independent coverage describes the company's payment infrastructure."},
             {"claim": "operational_business", "source_url": "https://pay.example/about", "excerpt": "Operating payment company serving business customers."},
             {"claim": "business_customer_or_merchant_focus", "source_url": "https://pay.example/merchants", "excerpt": "Supports merchants and business customers."},
             {"claim": "buying_signals", "source_url": "https://pay.example/news", "excerpt": "Expanding merchant and settlement partnerships."},
@@ -88,3 +90,28 @@ def test_catalogue_rejects_invalid_metric_and_duplicate_service_ids(tmp_path):
     )
     with pytest.raises(ServiceCatalogueError, match="unsupported metric"):
         load_service_catalogue(path)
+
+
+
+def test_service_match_requires_two_independent_required_claim_source_groups():
+    decision = _decision()
+    decision["evidence"] = [
+        item for item in decision["evidence"]
+        if item["source_url"] != "https://research.example/reports/maker"
+    ]
+    assert match_services_to_qualified_decision(decision, load_service_catalogue()) == []
+
+
+def test_subdomains_of_same_publisher_do_not_count_as_independent():
+    decision = _decision()
+    decision["evidence"] = [
+        item for item in decision["evidence"]
+        if item["claim"] != "market_making_or_hft_activity"
+        or item["source_url"] == "https://maker.example/markets"
+    ]
+    decision["evidence"].append({
+        "claim": "market_making_or_hft_activity",
+        "source_url": "https://research.maker.example/report",
+        "excerpt": "Market making activity.",
+    })
+    assert match_services_to_qualified_decision(decision, load_service_catalogue()) == []
