@@ -26,6 +26,15 @@ Acceptance checklist:
 
 **Gate 1 exit evidence:** a clean test run plus an end-to-end acceptance report showing each stage's input/output counts, skipped stages, errors, decisions, and persistence behavior. CI passing alone is insufficient.
 
+## Gate 1 implementation progress — 2026-12-25
+
+- Corrected cycle reporting so successful authenticated company-identity registrations are exposed in the cycle result and counted accurately as created company records and linked discovery signals. Dry-run and non-creation outcomes remain counted as zero.
+- Added parameterized SQLite end-to-end acceptance coverage for both HFT and Crypto Payments: RSS discovery, unregistered-domain extraction, official homepage JSON-LD identity observation, authenticated automated identity registration, company creation, and source-signal linking.
+- Existing real-SQLite acceptance tests separately cover reviewed-evidence qualification and signed internal submissions for both pipelines.
+- The combined discovery-to-commercial-decision path is **not yet demonstrated**. Company-specific commercial enrichment and the complete research-to-decision handoff remain Gate 1 blockers.
+
+The reporting fix and new end-to-end identity-registration tests passed both push and pull-request CI on commit `3df31fcae0b16a8c208423a128458329fc349a06`. This does not pass Gate 1.
+
 ## Gate 2 — Reliability and validation
 
 **Objective:** demonstrate predictable behavior under ordinary failures and realistic data.
