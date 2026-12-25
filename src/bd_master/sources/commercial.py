@@ -167,7 +167,7 @@ class CommercialObservation:
                 for key, nested in item.items():
                     if not isinstance(key, str):
                         raise CommercialAdapterError("observation mapping keys must be strings")
-                    if re.sub(r"[\\s-]+", "_", key.strip().lower()) in _SECRET_QUERY_KEYS:
+                    if re.sub(r"[\s-]+", "_", key.strip().lower()) in _SECRET_QUERY_KEYS:
                         raise CommercialAdapterError("observation payload must not contain credential fields")
                     if len(key) > MAX_OBSERVATION_PAYLOAD_BYTES:
                         raise CommercialAdapterError("observation mapping key exceeds the 64 KiB limit")
