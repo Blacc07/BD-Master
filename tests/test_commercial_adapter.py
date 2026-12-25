@@ -99,3 +99,28 @@ def test_company_observation_validation_accepts_empty_result_and_valid_records()
         company_id="company-1",
         pipeline=Pipeline.CRYPTO_PAYMENTS,
     ) == []
+
+
+def test_commercial_observation_snapshots_and_freezes_nested_payloads():
+    original = {"summary": {"count": 3}, "labels": ["settled"]}
+    item = observation(value=original)
+
+    original["summary"]["count"] = 999
+    original["labels"].append("mutated")
+
+    assert item.to_record()["value"] == {
+        "summary": {"count": 3},
+        "labels": ["settled"],
+    }
+    with pytest.raises(TypeError):
+        item.value["summary"]["count"] = 7
+
+
+@pytest.mark.parametrize("payload", [
+    {"bad": object()},
+    {1: "non-string key"},
+    {"nested": {"ratio": float("inf")}},
+])
+def test_commercial_observation_rejects_non_json_or_non_finite_payloads(payload):
+    with pytest.raises(CommercialAdapterError):
+        observation(value=payload)
