@@ -129,6 +129,11 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     assert submissions[0]["status"] == "QUALIFIED_HIGH"
     assert submissions[0]["business_opportunities"]
     assert submissions[0]["business_opportunities"][0]["evidence_source"].startswith("https://")
+    assert submissions[0]["service_recommendations"]
+    assert "hft-liquidity-partnerships" in {
+        item["service_id"] for item in submissions[0]["service_recommendations"]
+    }
+    assert all(item["evidence_sources"] for item in submissions[0]["service_recommendations"])
     assert submissions[0]["decision"]["metric_provenance"]["ability_to_pay"]["source_url"] == source_d["source_url"]
     assert submissions[0]["decision_maker_count"] == 1
     assert submissions[0]["contacts"][0]["full_name"] == "Alex Example"
