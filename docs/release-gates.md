@@ -383,3 +383,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - The commercial observation dimension allowlist is now immutable at runtime, with a regression proving callers cannot add an unreviewed dimension after initialization.
 
 - URL validation now rejects ASCII control characters (including NUL), raw whitespace, and backslashes before parsing; source and company URL tests cover NUL-containing values.
+
+- URL credential filtering also rejects generic `token` and `key` query/fragment parameters, while structured commercial values retain their more specific key allow/deny rules to avoid treating legitimate crypto-asset fields as secrets.
