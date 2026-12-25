@@ -577,6 +577,36 @@ def run_cycle(
                                         str(database_path), int(identity["identity_candidate_id"]),
                                     )
                                     new_company_identity_registrations.append(registration)
+                                    if registration.get("status") == "COMPANY_REGISTERED_FOR_RESEARCH":
+                                        # Reuse the bounded homepage observation from the
+                                        # identity check so new domains can enter the same
+                                        # autonomous qualification cycle without a human gate.
+                                        page_observation = {
+                                            "source_url": result.get("source_url"),
+                                            "page_title": result.get("page_title"),
+                                            "text": result.get("text_excerpt", ""),
+                                            "retrieved_at": result.get("retrieved_at"),
+                                        }
+                                        company_observation = {
+                                            "company_id": registration["company_id"],
+                                            "name": registration["company_name"],
+                                            "website": registration["official_website"],
+                                        }
+                                        verification = verify_first_party_page(
+                                            company_observation, page_observation,
+                                            result.get("pipeline"),
+                                        )
+                                        if verification.get("status") == "SOURCE_AND_IDENTITY_VERIFIED":
+                                            assessment_id = repository.save_first_party_verification(
+                                                registration["company_id"], verification, actor=actor,
+                                            )
+                                            if assessment_id:
+                                                first_party_verifications_persisted += 1
+                                                promotion = repository.automatically_approve_first_party_verification(
+                                                    registration["company_id"], assessment_id,
+                                                )
+                                                if promotion.get("status") == "EVIDENCE_PROMOTED":
+                                                    first_party_evidence_promoted += promotion.get("evidence_count", 0)
                                 except Exception as exc:
                                     new_company_errors.append(
                                         f"new_company_identity {candidate['candidate_domain']} "
