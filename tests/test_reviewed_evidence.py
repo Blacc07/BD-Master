@@ -47,6 +47,8 @@ def test_hft_payload_uses_only_pipeline_scoped_reviewed_evidence(tmp_path):
         "commercial_capacity",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
+    _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control", "https://exchange-registry.example/account")
+    _add(repo, company.company_id, "market_making_hft", "verified_company_trading_activity", "https://regulator.example/trading")
     # A strong payment signal in the other pipeline must not satisfy HFT gates.
     _add(repo, company.company_id, "crypto_payments", "operational_business")
 
@@ -140,6 +142,8 @@ def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsy
         "commercial_capacity",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
+    _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control", "https://exchange-registry.example/account")
+    _add(repo, company.company_id, "market_making_hft", "verified_company_trading_activity", "https://regulator.example/trading")
 
     metrics_path = tmp_path / "metrics.json"
     metrics_path.write_text(json.dumps(_metric_bundle("https://example.com/evidence")))
@@ -153,7 +157,7 @@ def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsy
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "QUALIFIED_HIGH"
     assert result["submission_eligible"] is True
-    assert result["evidence_records_used"] == 4
+    assert result["evidence_records_used"] == 6
     assert len(repo.list_submissions("market_making_hft")) == 1
 
 
