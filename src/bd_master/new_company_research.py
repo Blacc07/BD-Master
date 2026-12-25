@@ -14,6 +14,9 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 from bd_master.research.first_party import inspect_first_party_page
+from bd_master.qualification.automated_analyst import (
+    ANALYST_PRINCIPAL, sign_automated_decision, verify_automated_decision_signature,
+)
 
 
 
@@ -115,6 +118,16 @@ def _ensure_identity_tables(connection) -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_new_company_identity_candidate
             ON new_company_identity_candidates(candidate_id,identity_candidate_id);
+        CREATE TRIGGER IF NOT EXISTS trg_new_company_identity_reviews_no_update
+        BEFORE UPDATE ON new_company_identity_reviews
+        BEGIN
+            SELECT RAISE(ABORT, 'company identity decisions are immutable');
+        END;
+        CREATE TRIGGER IF NOT EXISTS trg_new_company_identity_reviews_no_delete
+        BEFORE DELETE ON new_company_identity_reviews
+        BEGIN
+            SELECT RAISE(ABORT, 'company identity decisions are immutable');
+        END;
     """)
 
 
@@ -273,6 +286,187 @@ def review_identity_candidate(
             "company_created": created_company_id is not None,
             "qualification_effect": "NONE",
         }
+    finally:
+        connection.close()
+
+
+
+def automatically_register_identity_candidate(
+    database_path: str, identity_candidate_id: int,
+) -> dict:
+    """Register a company shell only after a fresh, signed first-party identity decision."""
+    if isinstance(identity_candidate_id, bool) or not isinstance(identity_candidate_id, int) or identity_candidate_id < 1:
+        raise ValueError("identity_candidate_id must be a positive integer")
+    connection = sqlite3.connect(database_path)
+    connection.row_factory = sqlite3.Row
+    created_company_id = None
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
+    try:
+        _ensure_identity_tables(connection)
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute("""
+            SELECT i.*,c.candidate_domain,c.signal_id,c.pipeline,c.status AS candidate_status,
+                   c.review_status AS candidate_review_status,
+                   c.qualification_usable AS candidate_qualification_usable
+            FROM new_company_identity_candidates i
+            JOIN new_company_candidates c ON c.candidate_id=i.candidate_id
+            WHERE i.identity_candidate_id=?
+        """, (identity_candidate_id,)).fetchone()
+        if row is None:
+            raise KeyError(f"Unknown company identity candidate: {identity_candidate_id}")
+        previous = connection.execute(
+            "SELECT review_id,decision,reviewed_by,created_company_id FROM new_company_identity_reviews WHERE identity_candidate_id=?",
+            (identity_candidate_id,),
+        ).fetchone()
+        if previous is not None:
+            connection.commit()
+            return {
+                "identity_candidate_id": identity_candidate_id,
+                "decision": previous["decision"],
+                "analyst": previous["reviewed_by"],
+                "company_id": previous["created_company_id"],
+                "status": "ALREADY_DECIDED",
+            }
+        if (row["review_status"] != "UNREVIEWED" or row["qualification_usable"] != 0
+                or row["candidate_status"] != "DOMAIN_MENTION_CANDIDATE"
+                or row["candidate_review_status"] != "UNREVIEWED"
+                or row["candidate_qualification_usable"] != 0):
+            raise ValueError("Only unreviewed, non-qualifying company identity candidates can be registered")
+        if row["source_type"] != "SCHEMA_ORG_ORGANIZATION_JSON_LD":
+            raise ValueError("Unsupported company identity source type")
+        website = urlparse(row["official_website"])
+        source = urlparse(row["source_url"])
+        try:
+            valid_ports = website.port in (None, 443) and source.port in (None, 443)
+        except ValueError:
+            valid_ports = False
+        website_host = (website.hostname or "").lower().removeprefix("www.").rstrip(".")
+        source_host = (source.hostname or "").lower().removeprefix("www.").rstrip(".")
+        if (website.scheme != "https" or source.scheme != "https" or not valid_ports
+                or website.username or website.password or source.username or source.password
+                or website_host != row["candidate_domain"]
+                or (source_host != website_host and not source_host.endswith("." + website_host))):
+            raise ValueError("Identity source and official website must match the discovered HTTPS domain")
+        try:
+            retrieved = datetime.fromisoformat(row["retrieved_at"].replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Identity observation timestamp must be timezone-aware ISO-8601") from exc
+        if retrieved.tzinfo is None or retrieved.utcoffset() is None:
+            raise ValueError("Identity observation timestamp must include a timezone")
+        retrieved = retrieved.astimezone(timezone.utc)
+        if retrieved > now_dt + timedelta(minutes=5) or now_dt - retrieved > timedelta(days=90):
+            raise ValueError("Automated identity registration requires a fresh observation no older than 90 days")
+        organization_types = json.loads(row["organization_types_json"])
+        if not isinstance(organization_types, list) or not organization_types:
+            raise ValueError("Explicit Schema.org organization types are required")
+        company_name = row["company_name"].strip()
+        if len(company_name) < 3:
+            raise ValueError("Company name is too short for automated registration")
+        existing = connection.execute("SELECT company_id,website FROM companies").fetchall()
+        for item in existing:
+            host = (urlparse(item["website"]).hostname or "").lower().removeprefix("www.").rstrip(".")
+            if host == website_host:
+                raise ValueError(f"Company domain is already registered: {item['company_id']}")
+        signal = connection.execute(
+            "SELECT review_state,company_id FROM discovery_signals WHERE signal_id=?",
+            (row["signal_id"],),
+        ).fetchone()
+        if signal is None or signal["company_id"] is not None or signal["review_state"] not in {"NEW", "IN_REVIEW"}:
+            raise ValueError("Source discovery signal is already linked, promoted, dismissed, or unavailable")
+
+        decision = {
+            "decision_type": "AUTOMATED_COMPANY_IDENTITY_REGISTRATION",
+            "identity_candidate_id": identity_candidate_id,
+            "candidate_id": int(row["candidate_id"]),
+            "signal_id": row["signal_id"],
+            "pipeline": row["pipeline"],
+            "company_name": company_name,
+            "official_website": row["official_website"],
+            "source_url": row["source_url"],
+            "retrieved_at": retrieved.isoformat(),
+            "organization_types": organization_types,
+            "status": "APPROVED_COMPANY_IDENTITY",
+            "submission_eligible": False,
+            "opportunity_score": 0.0,
+            "evidence_confidence": 0.0,
+            "evaluated_at": now,
+            "evidence": [{
+                "source_url": row["source_url"],
+                "claim": "company_identity_and_first_party_presence",
+                "excerpt": company_name,
+            }],
+        }
+        signed = sign_automated_decision(decision)
+        if not verify_automated_decision_signature(signed):
+            raise ValueError("Automated analyst identity signature verification failed")
+
+        created_company_id = str(uuid4())
+        connection.execute("""
+            INSERT INTO companies(company_id,name,website,country,created_at)
+            VALUES(?,?,?,NULL,?)
+        """, (created_company_id, company_name, row["official_website"], now))
+        connection.execute("""
+            INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
+            VALUES(?,?,'REVIEW_REQUIRED',0,?)
+        """, (
+            created_company_id, row["pipeline"],
+            json.dumps([
+                "Company identity was registered by the authenticated automated analyst from fresh same-domain Schema.org Organization data.",
+                "This creates a research target only; pipeline evidence and commercial qualification gates remain unsatisfied until verified.",
+            ]),
+        ))
+        connection.execute("""
+            UPDATE discovery_signals
+            SET company_id=?,review_state='PROMOTED_TO_COMPANY',
+                reviewed_by=?,reviewed_at=?,review_notes=?
+            WHERE signal_id=? AND company_id IS NULL
+        """, (
+            created_company_id, ANALYST_PRINCIPAL, now,
+            "Automated signed company identity registration; not a qualification decision",
+            row["signal_id"],
+        ))
+        if connection.execute("SELECT changes()").fetchone()[0] != 1:
+            raise ValueError("Source discovery signal could not be linked atomically")
+        connection.execute("""
+            INSERT INTO new_company_identity_reviews(
+                identity_candidate_id,decision,reviewed_by,reviewed_at,notes,created_company_id
+            ) VALUES(?,'APPROVE_COMPANY_IDENTITY',?,?,?,?)
+        """, (
+            identity_candidate_id, ANALYST_PRINCIPAL, now,
+            "Automated analyst decision; signed payload is retained in the immutable audit event.",
+            created_company_id,
+        ))
+        connection.execute("""
+            INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+            VALUES(?,?,?,?,?)
+        """, (
+            created_company_id, "company_identity_automatically_registered",
+            ANALYST_PRINCIPAL,
+            json.dumps({
+                "identity_candidate_id": identity_candidate_id,
+                "candidate_id": int(row["candidate_id"]),
+                "source_signal_id": row["signal_id"],
+                "source_url": row["source_url"],
+                "official_website": row["official_website"],
+                "qualification_effect": "NONE",
+                "signed_analyst_decision": signed,
+            }, sort_keys=True),
+            now,
+        ))
+        connection.commit()
+        return {
+            "identity_candidate_id": identity_candidate_id,
+            "company_id": created_company_id,
+            "company_name": company_name,
+            "official_website": row["official_website"],
+            "analyst": ANALYST_PRINCIPAL,
+            "status": "COMPANY_REGISTERED_FOR_RESEARCH",
+            "qualification_eligible": False,
+        }
+    except BaseException:
+        connection.rollback()
+        raise
     finally:
         connection.close()
 
