@@ -27,7 +27,9 @@ from bd_master.research.crypto_payment_activity import assess_crypto_payment_fir
 from bd_master.qualification.first_party_verification import verify_first_party_page
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.decision import evaluate_candidate
-from bd_master.qualification.automated_analyst import sign_automated_decision
+from bd_master.qualification.automated_analyst import (
+    authenticate_automated_analyst, sign_automated_decision,
+)
 from bd_master.qualification.automated_metrics import build_automated_commercial_metrics
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
@@ -62,6 +64,7 @@ def run_cycle(
     max_research_companies: int = 10,
     max_corroboration_articles: int = 5,
     evaluate_reviewed: bool = False,
+    autonomous: bool = False,
 ) -> dict:
     """Run bounded discovery and candidate matching; persist only with explicit opt-in.
 
@@ -73,6 +76,12 @@ def run_cycle(
         raise ValueError("An actor label is required")
     if not isinstance(evaluate_reviewed, bool):
         raise ValueError("evaluate_reviewed must be a boolean")
+    if not isinstance(autonomous, bool):
+        raise ValueError("autonomous must be a boolean")
+    if autonomous:
+        if not persist or not evaluate_reviewed:
+            raise ValueError("Autonomous mode requires persistence and qualification")
+        authenticate_automated_analyst()
     if isinstance(max_research_companies, bool) or not isinstance(max_research_companies, int) or not 1 <= max_research_companies <= 50:
         raise ValueError("max_research_companies must be an integer from 1 to 50")
     if isinstance(max_corroboration_articles, bool) or not isinstance(max_corroboration_articles, int) or not 1 <= max_corroboration_articles <= 20:
@@ -219,6 +228,8 @@ def run_cycle(
     specialized_pages_fetched = 0
     public_decision_maker_candidates = 0
     public_decision_maker_candidates_persisted = 0
+    public_decision_maker_contacts_promoted = 0
+    public_decision_maker_candidates_rejected = 0
     first_party_verifications: list[dict] = []
     first_party_verifications_persisted = 0
     first_party_evidence_promoted = 0
@@ -362,6 +373,17 @@ def run_cycle(
                                             company_id, people_result, actor=actor,
                                         )
                                         public_decision_maker_candidates_persisted += inserted
+                                        if autonomous:
+                                            for candidate_record in repository.list_public_contact_candidates(company_id):
+                                                if candidate_record.get("review_decision") is not None:
+                                                    continue
+                                                contact_decision = repository.automatically_approve_public_contact_candidate(
+                                                    company_id, int(candidate_record["candidate_id"]),
+                                                )
+                                                if contact_decision.get("status") == "CONTACT_PROMOTED":
+                                                    public_decision_maker_contacts_promoted += 1
+                                                elif contact_decision.get("status") == "CANDIDATE_REJECTED":
+                                                    public_decision_maker_candidates_rejected += 1
     
                             except Exception as exc:
                                 research_errors.append(
@@ -705,6 +727,8 @@ def run_cycle(
             "specialized_first_party_pages_fetched": specialized_pages_fetched,
             "public_decision_maker_candidates": public_decision_maker_candidates,
             "public_decision_maker_candidates_persisted": public_decision_maker_candidates_persisted,
+            "public_decision_maker_contacts_promoted": public_decision_maker_contacts_promoted,
+            "public_decision_maker_candidates_rejected": public_decision_maker_candidates_rejected,
             "hft_assessments": hft_assessments,
             "crypto_payment_assessments": payment_assessments,
             "crypto_payment_metric_claims": payment_metric_claims,
@@ -792,6 +816,8 @@ def run_cycle(
             "first_party_verification_assessments_are_qualification_evidence": False,
             "qualification_inputs_reviewed_only": True,
             "automated_first_party_evidence_promotion": True,
+            "automated_public_contact_policy": bool(autonomous),
+            "public_contact_discovery_affects_qualification": False,
             "unreviewed_candidates_used_for_qualification": False,
             "qualification_decisions_persisted": bool(evaluate_reviewed and persist),
             "automated_outreach": False,
