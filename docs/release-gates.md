@@ -82,3 +82,41 @@ These are starting points for the foundation audit, not claims that no related c
 4. Proceed to Gate 2 reliability work only after Gate 1 passes.
 5. Proceed to Gate 3 operational readiness only after Gate 2 passes.
 6. Keep the PR open and draft until the owner decides otherwise; do not merge or deploy automatically.
+
+
+## Gate 1 foundation audit — initial findings
+
+Audit basis: current integration branch source at the time of this review, including `src/bd_master/orchestration.py`, the CLI, the source-adapter documentation, and the README. This is an initial code/documentation audit; it is not a live-prospect acceptance test.
+
+### Existing foundation
+
+| Area | Current implementation | Gate 1 assessment |
+|---|---|---|
+| Discovery | RSS/Atom adapters configured for both HFT and crypto payments; bounded new-domain candidate extraction | Implemented, needs controlled live-source validation |
+| Identity | Matching against registered companies; bounded official-domain research and strict identity-candidate registration path | Partial; verify end-to-end identity handoff and edge cases |
+| First-party research | Official homepage and selected same-site pages; pipeline-specific activity assessments and first-party verification | Implemented as research/assessment stages |
+| Decision-maker discovery | Public official-site candidates, signed autonomous review path, source attribution | Implemented with narrow eligibility rules |
+| Payment research | First-party payment-infrastructure observations and numeric claim extraction | Partial; does not independently measure real merchant/payment transaction activity |
+| HFT research | First-party activity observations and exchange market snapshots for explicitly attributed symbols | Partial; symbol/contract attribution and company-specific liquidity proof remain gaps |
+| Qualification | Deterministic decision engine consuming pipeline-scoped reviewed evidence and commercial metrics | Implemented; not fully fed by live adapters |
+| Service matching | Four confirmed offerings with evidence/metric requirements and evidence-linked pitch briefs | Implemented downstream of eligible decisions |
+| Persistence/audit | SQLite repository, decision/audit records, dry-run/persist separation, backup and restore utilities | Implemented; operational restore still needs a real drill |
+| Orchestration | `run-cycle` coordinates discovery, matching, first-party research, candidates, and optional reviewed-evidence qualification | Partial end-to-end; several commercial inputs remain external/manual |
+
+### Confirmed Gate 1 blockers
+
+1. **Commercial data adapter coverage is incomplete.** The README and `docs/public-data-adapters.md` explicitly state that company-to-token/contract attribution, verified contract identity, cross-exchange liquidity, on-chain payment/merchant transaction measurement, funding, team, and public buying-signal extraction are not complete. Existing Binance symbol snapshots are exchange context and cannot be treated as company-specific evidence without attribution.
+2. **Research-to-decision handoff is incomplete.** `run-cycle` can collect and persist candidates and first-party assessments, but qualification only runs when explicitly requested and consumes the approved/reviewed evidence and metric tables. Raw RSS, article, page, and market observations do not automatically become qualification inputs.
+3. **Both pipelines need a reproducible end-to-end acceptance fixture.** Existing tests cover many modules and safeguards, but Gate 1 still needs one integrated scenario per pipeline that exercises discovery through internal decision/service output, including missing, stale, contradictory, and ineligible inputs.
+4. **The operator-facing completion report needs verification.** The cycle reports stage states and errors, but Gate 1 must verify that all expected stage outputs and partial failures are represented consistently, and that service recommendations are surfaced in the intended internal output.
+5. **No production activation is part of Gate 1.** Scheduled workflows remain manual dispatch only. Do not enable them to compensate for missing integration or acceptance coverage.
+
+### Next Gate 1 implementation order
+
+1. Trace one HFT and one crypto-payment candidate through every existing stage and document the exact record contracts and handoffs.
+2. Close the minimum missing trusted-adapter contracts required for company-specific commercial metrics; do not add speculative enrichment.
+3. Connect those validated adapter outputs to the existing reviewed-evidence/metric and decision interfaces without weakening review, provenance, or signing safeguards.
+4. Add one end-to-end integration test per pipeline plus incomplete/negative cases and idempotent rerun checks.
+5. Run the acceptance command against temporary SQLite databases and publish the actual stage counts, decisions, service matches, errors, and write/no-write behavior.
+
+**Initial Gate 1 status: NOT PASSED.** Core components exist, but complete company-specific commercial enrichment and the end-to-end research-to-decision handoff are not yet demonstrated. Gate 2 and Gate 3 work must not begin until Gate 1 exit evidence is produced.
