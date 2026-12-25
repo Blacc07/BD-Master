@@ -51,7 +51,7 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/bd-master-state.key"' EXIT
           mkdir -p data
           if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
-            git fetch origin bd-master-state
+            git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
             git show origin/bd-master-state:bd_master.sqlite3.gpg > "$RUNNER_TEMP/bd-master-state.gpg"
             gpg --batch --yes --pinentry-mode loopback \
               --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
@@ -112,7 +112,7 @@ jobs:
           cmp "$RUNNER_TEMP/bd_master.sqlite3" "$RUNNER_TEMP/bd_master.sqlite3.verify"
           python scripts/verify_sqlite_state.py "$RUNNER_TEMP/bd_master.sqlite3.verify"
           if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
-            git fetch origin bd-master-state
+            git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
             git checkout -B bd-master-state origin/bd-master-state
             git rm -rf . >/dev/null 2>&1 || true
           else
