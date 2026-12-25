@@ -116,8 +116,6 @@ def backup_database(source_path: str | Path, destination_path: str | Path) -> di
     """Create a consistent backup from an anchored source and atomically publish it."""
     source_parent_fd, source_fd, _, source = _open_regular_file(source_path)
     destination_parent_fd = None
-    temporary_name = None
-    temporary_fd = None
     try:
         destination_parent_fd, destination_name, destination = _open_parent_directory(
             destination_path, create=True,
@@ -130,27 +128,37 @@ def backup_database(source_path: str | Path, destination_path: str | Path) -> di
                 raise ValueError("Backup destination must differ from the source database")
         except FileNotFoundError:
             pass
-        temporary_fd, temporary_path = tempfile.mkstemp(
-            prefix=f".{destination.name}.", suffix=".tmp",
-            dir=f"/proc/self/fd/{destination_parent_fd}",
-        )
-        temporary_name = Path(temporary_path).name
-        os.close(temporary_fd)
-        temporary_fd = None
-        with sqlite3.connect(f"file:{_fd_path(source_fd)}?mode=ro", uri=True) as source_connection:
-            with sqlite3.connect(temporary_path) as backup_connection:
-                source_connection.backup(backup_connection)
-                integrity = backup_connection.execute("PRAGMA integrity_check").fetchall()
-                foreign_keys = backup_connection.execute("PRAGMA foreign_key_check").fetchall()
-                if [row[0] for row in integrity] != ["ok"] or foreign_keys:
-                    raise DatabaseIntegrityError(
-                        "Created backup failed integrity or foreign-key validation"
-                    )
-        os.replace(
-            temporary_name, destination_name,
-            src_dir_fd=destination_parent_fd, dst_dir_fd=destination_parent_fd,
-        )
-        temporary_name = None
+
+        # Keep SQLite's working files in a private directory anchored to the
+        # already-open destination directory, not in a shared writable folder.
+        with tempfile.TemporaryDirectory(
+            prefix=".bd-master-backup-", dir=f"/proc/self/fd/{destination_parent_fd}",
+        ) as workdir:
+            work_fd = os.open(workdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                temporary_name = "snapshot.sqlite3"
+                temporary_fd = os.open(
+                    temporary_name, os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW,
+                    0o600, dir_fd=work_fd,
+                )
+                os.close(temporary_fd)
+                temporary_path = f"/proc/self/fd/{work_fd}/{temporary_name}"
+                with sqlite3.connect(f"file:{_fd_path(source_fd)}?mode=ro", uri=True) as source_connection:
+                    with sqlite3.connect(temporary_path) as backup_connection:
+                        source_connection.backup(backup_connection)
+                        integrity = backup_connection.execute("PRAGMA integrity_check").fetchall()
+                        foreign_keys = backup_connection.execute("PRAGMA foreign_key_check").fetchall()
+                        if [row[0] for row in integrity] != ["ok"] or foreign_keys:
+                            raise DatabaseIntegrityError(
+                                "Created backup failed integrity or foreign-key validation"
+                            )
+                os.replace(
+                    temporary_name, destination_name,
+                    src_dir_fd=work_fd, dst_dir_fd=destination_parent_fd,
+                )
+            finally:
+                os.close(work_fd)
+
         return {
             "source": str(source),
             "backup": str(destination),
@@ -159,13 +167,6 @@ def backup_database(source_path: str | Path, destination_path: str | Path) -> di
             "status": "BACKUP_CREATED",
         }
     finally:
-        if temporary_fd is not None:
-            os.close(temporary_fd)
-        if temporary_name is not None and destination_parent_fd is not None:
-            try:
-                os.unlink(temporary_name, dir_fd=destination_parent_fd)
-            except FileNotFoundError:
-                pass
         os.close(source_fd)
         os.close(source_parent_fd)
         if destination_parent_fd is not None:
