@@ -124,6 +124,8 @@ def upload_encrypted_backup_to_s3(
             remote = json.loads(head.stdout)
         except (TypeError, json.JSONDecodeError) as exc:
             raise RuntimeError("Object storage returned an invalid verification response") from exc
+        if not isinstance(remote, dict):
+            raise RuntimeError("Object storage returned an invalid verification response")
 
         metadata = remote.get("Metadata") or {}
         retain_until = _verified_object_compliance_retention(remote, minimum_retention_days)
@@ -221,6 +223,8 @@ def download_verified_backup_from_s3(
             raise RuntimeError("Remote backup inspection timed out") from exc
         except (TypeError, json.JSONDecodeError) as exc:
             raise RuntimeError("Object storage returned an invalid metadata response") from exc
+        if not isinstance(remote, dict):
+            raise RuntimeError("Object storage returned an invalid metadata response")
 
         expected_digest = (remote.get("Metadata") or {}).get("sha256")
         expected_size = remote.get("ContentLength")
@@ -229,6 +233,7 @@ def download_verified_backup_from_s3(
             or len(expected_digest) != 64
             or any(char not in "0123456789abcdef" for char in expected_digest.lower())
             or not isinstance(expected_size, int)
+            or isinstance(expected_size, bool)
             or expected_size < 1
             or remote.get("ServerSideEncryption") not in {"AES256", "aws:kms"}
         ):
