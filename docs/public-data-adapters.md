@@ -188,3 +188,13 @@ promoted into HFT or payment metrics.
 can independently prove company-controlled exchange trading or private
 merchant payment activity. The current commercial-provider gap remains open;
 this is a deliberate evidence limitation, not a reason to weaken qualification.
+
+
+## Commercial observation dimension contract — 2026-12-25
+
+The report-only commercial adapter now rejects dimensions outside the selected pipeline's approved metric vocabulary before an observation can enter the cycle report:
+
+- HFT / liquidity: `liquidity_and_trading_activity`, `market_quality_need`, `professional_maturity`, `buying_signals`, `ability_to_pay`.
+- Crypto Payments: `operational_maturity`, `payment_activity`, `expansion_and_adoption`, `crypto_payment_fit`, `ability_to_pay`.
+
+A dimension valid for one pipeline is invalid for the other. This is schema validation only: observations remain unverified, report-only, unpersisted, and unusable for qualification until a separately authorized review workflow promotes evidence and metrics. No live provider has been configured by this change.
