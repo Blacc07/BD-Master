@@ -411,3 +411,9 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Added regressions for deeply nested JSON-LD and date-list output caps. This does not alter the evidence trust model: extracted publication dates remain metadata, not qualification evidence by themselves.
 
 - The 100-publication-date ceiling now applies across HTML meta/time tags and JSON-LD combined, rather than only JSON-LD. Added a combined-source cap regression.
+
+
+## First-party URL preflight hardening — 2026-12-25
+
+- The first-party page fetcher now rejects overlong, non-HTTPS, nonstandard-port, userinfo-bearing, whitespace/control/backslash, and credential-bearing query/fragment URLs before DNS resolution or network access. Redirect targets and discovered candidate URLs pass through the same host validator.
+- Added regressions for access-token/private-key/generic-token parameters and ambiguous URL characters. Existing pinned-IP HTTPS transport and same-site redirect restrictions remain in force.
