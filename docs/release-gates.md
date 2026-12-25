@@ -379,3 +379,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Credential parameter detection normalizes hyphenated and underscored names before matching, so variants such as `private-key` cannot bypass URL and structured-field checks. Added regressions for both company URLs and source URLs.
 
 - Company and source URLs now reject raw whitespace and backslashes before parsing; regression fixtures cover both ambiguous forms. Legitimate path characters must be percent-encoded.
+
+- The commercial observation dimension allowlist is now immutable at runtime, with a regression proving callers cannot add an unreviewed dimension after initialization.
