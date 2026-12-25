@@ -238,3 +238,6 @@ tests, and real-prospect shadow validation remain outstanding.
 - Added a read-only S3 bucket-protection preflight that requires bucket versioning and a default Object Lock COMPLIANCE retention period of at least 30 days (configurable). It fails closed on suspended versioning, disabled Object Lock, GOVERNANCE mode, missing retention, or a too-short period. Mocked tests validate both accepted and rejected configurations; no real bucket has been inspected or configured.
 
 - The read-only S3 bucket-protection preflight is exposed as `db-backup-protection-check` and documented in the encrypted-state restore runbook. It is an operator verification command, not bucket provisioning; a real private bucket and successful recovery drill remain owner-operated Gate 3 requirements.
+
+
+- Backup retention pruning now anchors the target directory without following symlinked path components, enumerates and stats entries relative to that directory descriptor, deletes only unchanged regular files, skips entries whose inode changed between planning and deletion, and fsyncs the directory after removals. Added symlinked-directory and parent-traversal regression tests. This closes a destructive-path inconsistency with the backup/restore no-follow policy; it does not replace protected retention controls in off-site object storage.
