@@ -443,3 +443,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Reordered S3 upload preparation so CLI availability and bucket versioning/Object Lock preflight complete before the potentially expensive source SHA-256 pass; oversized or unprotected uploads fail without hashing the full backup.
 
 - JSON-LD capture now enforces the 200 KB per-script limit even when a single HTMLParser data chunk exceeds the remaining budget; a large-single-chunk regression verifies the bound before parsing.
+
+- JSON-LD sensitive-key matching now tolerates whitespace inside quoted field names and rejects padded variants such as `" access_token "`; the credential-bearing JSON-LD regression now uses this padded form.
