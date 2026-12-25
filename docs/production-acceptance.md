@@ -70,3 +70,33 @@ The proposed service-level design and threat boundaries are documented in [revie
 ## Encrypted-state PR reconciliation
 
 The integrity implementation from PR #51 has been integrated into the umbrella branch: `src/bd_master/database/integrity.py`, `scripts/verify_sqlite_state.py`, and regression tests for structural integrity, foreign-key violations, corruption, symlink rejection, connection failures, and workflow ordering. The integrated `daily-discovery` workflow now checks restored state before discovery, checks state after qualification, then decrypts the new ciphertext, compares it byte-for-byte with the source snapshot, checks the decrypted copy, and only then publishes the state branch. Workflow-level permissions remain read-only by default; write access is job-scoped; the job is main-gated and uses the `production-state` environment secret. These checks are CI-validated only; live restore drills, environment configuration and independent backup remain pending.
+
+## Latest verified snapshot — 2026-12-25
+
+The current umbrella integration head is `5e1a8d45b7340ef8e8e318d9d5266fc02accf249`
+on `build/first-party-verification-review` (PR #56, still draft and unmerged).
+The exact head has fresh successful GitHub Actions checks:
+
+- Push run [51565007068](https://github.com/Blacc07/BD-Master/actions/runs/51565007068): **533 tests passed**; GPG/AES-256 state-encryption round-trip passed.
+- Main-targeted pull-request run [51565014739](https://github.com/Blacc07/BD-Master/actions/runs/51565014739): **533 tests passed**; GPG/AES-256 state-encryption round-trip passed.
+
+The independent encrypted-state PR #51 remains open and unmerged. Its exact head
+`e5a7e6a090d2219b9ac06d0c7ad56b891ba68571` passed push run
+[51563469617](https://github.com/Blacc07/BD-Master/actions/runs/51563469617)
+and pull-request run
+[51563476694](https://github.com/Blacc07/BD-Master/actions/runs/51563476694),
+with **343 tests passed** in each run and the GPG/AES-256 round-trip successful.
+
+These are CI results, not live operational acceptance. The production reviewer
+authorization boundary remains blocked by [issue #58](https://github.com/Blacc07/BD-Master/issues/58):
+a provider-backed review service, per-decision role authorization, idempotency /
+replay protection, service-only database writes, and an independently administered
+audit sink are not implemented. The provider, audience, MFA/authentication-context
+policy, reviewer-role ownership, and audit destination require an administrator
+security decision before that service can be safely configured.
+
+Still pending: independent security review; protected `production-state`
+environment and environment-scoped key verification; two-run, separate-target,
+wrong-key and off-site backup restore drills; manual live-source smoke test; and
+real-prospect shadow trials for both pipelines. No production-state workflow was
+dispatched and no schedule was enabled for this validation.
