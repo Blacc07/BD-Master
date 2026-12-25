@@ -837,3 +837,39 @@ def test_backup_retention_rejects_parent_traversal(tmp_path):
 
     with pytest.raises(ValueError, match="parent-directory traversal"):
         plan_backup_retention(tmp_path / ".." / "outside")
+
+
+def test_backup_retention_skips_file_replaced_after_planning(tmp_path, monkeypatch):
+    import os
+    from types import SimpleNamespace
+    from bd_master.database.backup import plan_backup_retention
+
+    now = 2_000_000_000
+    target = tmp_path / "bd-master-old.sqlite3.gpg"
+    target.write_bytes(b"do not delete replacement")
+    old = now - 60 * 86400
+    os.utime(target, (old, old))
+    real_stat = os.stat
+    calls = 0
+
+    def changing_stat(path, *args, **kwargs):
+        nonlocal calls
+        info = real_stat(path, *args, **kwargs)
+        if path == target.name and kwargs.get("dir_fd") is not None:
+            calls += 1
+            if calls == 2:
+                return SimpleNamespace(
+                    st_mode=info.st_mode, st_mtime=info.st_mtime,
+                    st_size=info.st_size, st_dev=info.st_dev,
+                    st_ino=info.st_ino + 1,
+                )
+        return info
+
+    monkeypatch.setattr("bd_master.database.backup.os.stat", changing_stat)
+    result = plan_backup_retention(
+        tmp_path, retain_days=30, keep_latest=1, now=now, apply=True,
+    )
+
+    assert result["removed"] == []
+    assert result["skipped_changed"] == [target.name]
+    assert target.read_bytes() == b"do not delete replacement"
