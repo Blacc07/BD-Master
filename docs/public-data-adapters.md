@@ -221,3 +221,5 @@ The dispatcher also snapshots each validated provider callable before execution 
 The same credential checks apply recursively to structured observation values: credential-named fields (for example `api_key`, `access_token`, `client_secret`, `private_key`, `signing_key`, or `password`) and strings containing common bearer/basic-token or key/secret assignment patterns are rejected before the observation can be reported.
 
 An orchestration-level regression now exercises the commercial adapter hook through a full dry-run cycle. It verifies that the provider receives the selected pipeline and minimal company identity, the observation appears in the research report, and no qualification decision, persistence, or submission effect is created.
+
+Source URL length is checked against the provenance limit before URL parsing or query/fragment inspection, preventing oversized provider-controlled URL strings from consuming unbounded parser work.
