@@ -30,6 +30,15 @@ MAX_EVIDENCE_AGE = {
 }
 DEFAULT_EVIDENCE_AGE = timedelta(days=180)
 
+# First-party disclosure can establish what a company says about itself, but it
+# cannot independently establish exchange-account control or actual trading.
+# HFT submission therefore needs two separately sourced, externally reviewed
+# evidence claims; exchange-wide market snapshots are never acceptable here.
+HFT_INDEPENDENT_EVIDENCE_CLAIMS = {
+    "company_exchange_account_control",
+    "verified_company_trading_activity",
+}
+
 CHECK_EVIDENCE_CLAIMS = {
     "market_making_hft": {
         "token_or_entity_identity_verified": "company_identity_and_first_party_presence",
@@ -284,6 +293,27 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
         ]
         if not identity_sources:
             raise ValueError("VERIFIED identity requires fresh reviewed evidence from the recorded official HTTPS domain")
+    hft_independent_evidence_missing = False
+    if pipeline == "market_making_hft":
+        official_host = ""
+        website = payload.get("company_website")
+        if identity == "VERIFIED":
+            official_host = _standard_https_url(website, "company_website").hostname.lower().removeprefix("www.")
+        independent_claim_sources: dict[str, set[str]] = {}
+        for claim in HFT_INDEPENDENT_EVIDENCE_CLAIMS:
+            independent_claim_sources[claim] = {
+                item["source_group"] for item in evidence
+                if item["claim"] == claim
+                and item["source_domain"] != official_host
+                and not item["source_domain"].endswith("." + official_host)
+            }
+        account_sources = independent_claim_sources["company_exchange_account_control"]
+        activity_sources = independent_claim_sources["verified_company_trading_activity"]
+        hft_independent_evidence_missing = (
+            not account_sources or not activity_sources
+            or not account_sources.isdisjoint(activity_sources)
+        )
+
     reasons: list[str] = []
     normalized_checks: dict[str, str] = {}
     definitive_failure = False
@@ -390,6 +420,13 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
     elif confidence < MIN_SUBMISSION_CONFIDENCE:
         status = "EXCLUDE"
         reasons.append("Evidence confidence is below the 75-point submission threshold")
+    elif hft_independent_evidence_missing:
+        status = "MONITOR"
+        reasons.append(
+            "HFT submission requires separate external evidence for exchange-account control "
+            "and verified company trading activity; first-party disclosures and exchange-wide "
+            "market observations cannot satisfy this gate"
+        )
     elif present_weight < 0.60:
         status = "MONITOR"
     elif opportunity_score < MEDIUM_OPPORTUNITY_SCORE:
