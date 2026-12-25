@@ -37,7 +37,7 @@ def _host(url: str) -> str:
         raise ValueError("Research URLs must use the standard HTTPS port") from exc
     if port not in (None, 443):
         raise ValueError("Research URLs must use the standard HTTPS port")
-    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+    if parts.scheme != "https" or not parts.hostname or parts.username is not None or parts.password is not None:
         raise ValueError("Research URLs must be absolute HTTPS URLs without embedded credentials")
     if any(
         key.lower().replace("-", "_") in _SECRET_URL_KEYS
