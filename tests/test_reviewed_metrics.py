@@ -225,6 +225,7 @@ def test_evaluate_ready_qualifies_crypto_payments_from_pipeline_scoped_reviewed_
         "company_identity_and_first_party_presence": "https://paymaker.example/about",
         "operational_business": "https://paymaker.example/about",
         "crypto_payment_product_or_infrastructure": "https://paymaker.example/payments",
+        "verified_payment_activity": "https://payments-registry.example/activity",
         "business_customer_or_merchant_focus": "https://registry.example/company",
         "commercial_capacity": "https://registry.example/financials",
     }
@@ -242,7 +243,7 @@ def test_evaluate_ready_qualifies_crypto_payments_from_pipeline_scoped_reviewed_
 
     metric_sources = {
         "operational_maturity": evidence_sources["operational_business"],
-        "payment_activity": evidence_sources["crypto_payment_product_or_infrastructure"],
+        "payment_activity": evidence_sources["verified_payment_activity"],
         "expansion_and_adoption": evidence_sources["business_customer_or_merchant_focus"],
         "crypto_payment_fit": evidence_sources["crypto_payment_product_or_infrastructure"],
         "ability_to_pay": evidence_sources["commercial_capacity"],
