@@ -2715,9 +2715,12 @@ class SQLiteRepository:
 
             if decision == "APPROVE_AS_METRIC":
                 if metric_name not in {
-                    "payment_activity", "crypto_payment_fit", "expansion_and_adoption",
+                    "crypto_payment_fit", "expansion_and_adoption",
                 }:
-                    raise ValueError("Only payment_activity, crypto_payment_fit, or expansion_and_adoption can be reviewed from a payment claim")
+                    raise ValueError(
+                        "First-party payment claims may support crypto_payment_fit or expansion_and_adoption, "
+                        "but payment_activity requires separate external corroboration"
+                    )
                 if evidence_claim not in {
                     "crypto_payment_product_or_infrastructure",
                     "business_customer_or_merchant_focus",
