@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 import math
+from types import MappingProxyType
 from typing import Any, Mapping, Protocol, Sequence
 from urllib.parse import urlsplit
 
@@ -19,6 +20,15 @@ class CommercialAdapterError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+def thaw(item: Any) -> Any:
+    """Convert the immutable payload snapshot back to JSON-compatible containers."""
+    if isinstance(item, Mapping):
+        return {key: thaw(value) for key, value in item.items()}
+    if isinstance(item, tuple):
+        return [thaw(value) for value in item]
+    return item
+
+
 class CommercialObservation:
     company_id: str
     pipeline: Pipeline
@@ -68,17 +78,27 @@ class CommercialObservation:
         ):
             raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
 
-        # Reject non-finite numeric values even when nested in the payload.
-        def check_finite(item: Any) -> None:
-            if isinstance(item, float) and not math.isfinite(item):
-                raise CommercialAdapterError("observation values must be finite")
+        # Snapshot and freeze a strict JSON-compatible payload. Frozen dataclasses
+        # alone do not protect nested dicts/lists from mutation by provider code.
+        def freeze(item: Any) -> Any:
+            if item is None or isinstance(item, (str, bool, int)):
+                return item
+            if isinstance(item, float):
+                if not math.isfinite(item):
+                    raise CommercialAdapterError("observation values must be finite")
+                return item
             if isinstance(item, Mapping):
-                for nested in item.values():
-                    check_finite(nested)
-            elif isinstance(item, (list, tuple)):
-                for nested in item:
-                    check_finite(nested)
-        check_finite(self.value)
+                frozen: dict[str, Any] = {}
+                for key, nested in item.items():
+                    if not isinstance(key, str):
+                        raise CommercialAdapterError("observation mapping keys must be strings")
+                    frozen[key] = freeze(nested)
+                return MappingProxyType(frozen)
+            if isinstance(item, (list, tuple)):
+                return tuple(freeze(nested) for nested in item)
+            raise CommercialAdapterError("observation values must contain only JSON-compatible data")
+
+        object.__setattr__(self, "value", freeze(self.value))
 
     def to_record(self) -> dict[str, Any]:
         """Return a serializable research record with an explicit safety boundary."""
@@ -87,7 +107,7 @@ class CommercialObservation:
             "company_id": self.company_id,
             "pipeline": self.pipeline.value,
             "dimension": self.dimension,
-            "value": dict(self.value),
+            "value": thaw(self.value),
             "source_name": self.source_name,
             "source_url": self.source_url,
             "excerpt": self.excerpt,
