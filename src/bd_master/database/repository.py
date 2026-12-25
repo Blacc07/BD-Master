@@ -482,10 +482,6 @@ class SQLiteRepository:
                 "evaluated_at": now,
                 "evidence": claims,
             }
-            signed = sign_automated_decision(promotion)
-            if not verify_automated_decision_signature(signed):
-                raise ValueError("Automated analyst signature verification failed")
-            actor = signed["analyst_attribution"]["principal"]
             evidence_ids = []
             with connection:
                 # Re-read the immutable assessment and review slot under the write
@@ -530,11 +526,11 @@ class SQLiteRepository:
                         ).fetchone()
                         if existing:
                             evidence_ids.append(int(existing["evidence_id"]))
-                review_payload = {
-                    **promotion,
-                    "analyst_attribution": signed["analyst_attribution"],
-                    "evidence_ids": evidence_ids,
-                }
+                review_payload = {**promotion, "evidence_ids": evidence_ids}
+                signed = sign_automated_decision(review_payload)
+                if not verify_automated_decision_signature(signed):
+                    raise ValueError("Automated analyst signature verification failed")
+                actor = signed["analyst_attribution"]["principal"]
                 cursor = connection.execute(
                     """INSERT INTO first_party_verification_reviews(
                        assessment_id,company_id,decision,evidence_count,reviewer,
@@ -543,7 +539,7 @@ class SQLiteRepository:
                     (
                         assessment_id, company_id, len(evidence_ids), actor, now,
                         "Automated analyst decision; signed attribution is retained in review_json.",
-                        json.dumps(review_payload, sort_keys=True),
+                        json.dumps(signed, sort_keys=True),
                     ),
                 )
                 connection.execute(
