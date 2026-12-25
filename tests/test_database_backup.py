@@ -315,6 +315,7 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
 
     assert result["status"] == "OFFSITE_BACKUP_VERIFIED"
     assert result["sha256"] == digest
+    assert result["version_id"] == "version-123"
     assert result["server_side_encryption"] == "AES256"
     assert calls[0][1:3] == ["s3api", "get-bucket-versioning"]
     assert calls[1][1:3] == ["s3api", "get-object-lock-configuration"]
@@ -1174,3 +1175,47 @@ def test_offsite_download_rejects_null_s3_version_id_before_download(tmp_path, m
     assert len(calls) == 1
     assert calls[0][1:3] == ["s3api", "head-object"]
     assert not (tmp_path / "backup.gpg").exists()
+
+
+def test_offsite_upload_rejects_unversioned_s3_object(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import subprocess
+    from datetime import datetime, timedelta, timezone
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    backup = tmp_path / "backup.gpg"
+    payload = b"encrypted backup"
+    backup.write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+
+    def fake_run(args, **kwargs):
+        if args[1:3] == ["s3api", "get-bucket-versioning"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"Status": "Enabled"}), "")
+        if args[1:3] == ["s3api", "get-object-lock-configuration"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "ObjectLockConfiguration": {
+                    "ObjectLockEnabled": "Enabled",
+                    "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
+                },
+            }), "")
+        if args[1:3] == ["s3", "cp"]:
+            return subprocess.CompletedProcess(args, 0, "", "")
+        return subprocess.CompletedProcess(args, 0, json.dumps({
+            "VersionId": "null",
+            "ContentLength": len(payload),
+            "LastModified": datetime.now(timezone.utc).isoformat(),
+            "Metadata": {"sha256": digest},
+            "ServerSideEncryption": "AES256",
+            "ObjectLockMode": "COMPLIANCE",
+            "ObjectLockRetainUntilDate": (
+                datetime.now(timezone.utc) + timedelta(days=45)
+            ).isoformat(),
+        }), "")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="Remote backup verification failed"):
+        upload_encrypted_backup_to_s3(
+            backup, "s3://private-backups/prod/backup.gpg",
+        )
