@@ -27,6 +27,7 @@ from bd_master.research.crypto_payment_activity import assess_crypto_payment_fir
 from bd_master.qualification.first_party_verification import verify_first_party_page
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.decision import evaluate_candidate
+from bd_master.qualification.automated_analyst import sign_automated_decision
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
 from bd_master.new_company_discovery import (
@@ -579,9 +580,17 @@ def run_cycle(
                         repository, company["company_id"], selected_pipeline, metrics,
                     )
                     decision = evaluate_candidate(payload).to_dict()
+                    if persist:
+                        # Persisted qualification decisions must be signed by the
+                        # authenticated automated service principal. Caller labels
+                        # are not accepted as analyst identity.
+                        decision = sign_automated_decision(decision)
+                        decision_actor = decision["analyst_attribution"]["principal"]
+                    else:
+                        decision_actor = actor
                     decision_id = (
                         repository.save_automated_decision(
-                            company["company_id"], decision, actor=actor,
+                            company["company_id"], decision, actor=decision_actor,
                         ) if persist else None
                     )
                     qualification_results.append({
@@ -593,6 +602,7 @@ def run_cycle(
                         "submission_eligible": decision["submission_eligible"],
                         "opportunity_score": decision["opportunity_score"],
                         "evidence_confidence": decision["evidence_confidence"],
+                        "analyst_attribution": decision.get("analyst_attribution"),
                         "reviewed_evidence_count": len(payload["evidence"]),
                         "fresh_metric_names": sorted(payload["commercial_metrics"]),
                         "missing_hard_checks": [
