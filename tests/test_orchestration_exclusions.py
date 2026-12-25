@@ -260,6 +260,15 @@ def test_sqlite_reviewed_cycle_never_qualifies_report_only_commercial_observatio
         orchestration, "RSSDiscoveryAdapter",
         lambda feeds: type("EmptyAdapter", (), {"discover": lambda self, selected: []})(),
     )
+    monkeypatch.setattr(
+        orchestration, "inspect_first_party_page",
+        lambda website, page, purpose: {
+            "purpose": purpose, "source_url": page, "page_title": "Observation Isolation Firm",
+            "text": "Observation Isolation Firm official website.",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "structured_data": [],
+        },
+    )
 
     class ReportOnlyProvider:
         name = "acceptance-provider"
