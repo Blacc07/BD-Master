@@ -511,3 +511,61 @@ def test_offsite_download_no_overwrite_publication_uses_atomic_link(tmp_path, mo
     )
     assert result["status"] == "OFFSITE_BACKUP_DOWNLOADED_AND_VERIFIED"
     assert destination.read_bytes() == payload
+
+
+def test_backup_and_verification_reject_symlink_paths_without_touching_targets(tmp_path):
+    source = tmp_path / "source.sqlite3"
+    SQLiteRepository(source)
+    target = tmp_path / "important.sqlite3"
+    target.write_bytes(b"preserve this target")
+    backup_link = tmp_path / "backup.sqlite3"
+    try:
+        backup_link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable on this platform")
+
+    with pytest.raises(ValueError, match="symbolic link"):
+        backup_database(source, backup_link)
+    with pytest.raises(ValueError, match="symbolic link"):
+        verify_database(backup_link)
+    assert target.read_bytes() == b"preserve this target"
+    assert backup_link.is_symlink()
+
+
+def test_encrypted_backup_and_restore_reject_symlink_sources_and_destinations(tmp_path):
+    import shutil
+    from bd_master.database.backup import (
+        backup_database_encrypted,
+        restore_database_encrypted,
+    )
+
+    if shutil.which("gpg") is None:
+        pytest.skip("GPG is not installed")
+    source = tmp_path / "source.sqlite3"
+    SQLiteRepository(source)
+    encrypted = tmp_path / "backup.gpg"
+    backup_database_encrypted(source, encrypted, "symlink-test-secret")
+
+    target = tmp_path / "important.gpg"
+    target.write_bytes(b"preserve this encrypted target")
+    encrypted_link = tmp_path / "encrypted-link.gpg"
+    destination_link = tmp_path / "destination-link.sqlite3"
+    try:
+        encrypted_link.symlink_to(encrypted)
+        destination_link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable on this platform")
+
+    with pytest.raises(ValueError, match="symbolic link"):
+        restore_database_encrypted(encrypted_link, tmp_path / "restored.sqlite3", "symlink-test-secret")
+    with pytest.raises(ValueError, match="symbolic link"):
+        restore_database_encrypted(
+            encrypted, destination_link, "symlink-test-secret", overwrite=True,
+        )
+    with pytest.raises(ValueError, match="symbolic link"):
+        backup_database_encrypted(source, target.parent / "encrypted-output.gpg", "symlink-test-secret") if False else backup_database_encrypted(
+            source, encrypted_link, "symlink-test-secret",
+        )
+    assert target.read_bytes() == b"preserve this encrypted target"
+    assert encrypted_link.is_symlink()
+    assert destination_link.is_symlink()
