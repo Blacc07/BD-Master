@@ -403,3 +403,9 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - The provider-outage orchestration test now also asserts that first-party research continues after the commercial provider fails, not merely that RSS discovery remains in the report.
 
 - Fixed a source-descriptor offset hazard in the S3 upload path: hashing through a duplicated descriptor shares the file offset, so the anchored descriptor is now rewound before the AWS CLI reads it. Added a regression asserting offset zero at PutObject invocation.
+
+
+## First-party JSON-LD parser bounds — 2026-12-25
+
+- Replaced recursive JSON-LD publication-date traversal with an iterative bounded walk (10,000 nodes, 100 extracted dates) and catch for JSON decoder recursion overflow. Untrusted structured data can no longer trigger unbounded recursive traversal in the page parser.
+- Added regressions for deeply nested JSON-LD and date-list output caps. This does not alter the evidence trust model: extracted publication dates remain metadata, not qualification evidence by themselves.
