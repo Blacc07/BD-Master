@@ -275,3 +275,20 @@ reporting. These comparisons are attached to triage only when a candidate
 explicitly supplies related publisher domains. They never approve an article,
 change a QUARANTINE decision, create qualification evidence or metrics, or
 mark publisher independence as verified.
+
+
+### Article-level reuse and near-duplicate comparison
+
+HFT and crypto-payment article candidates now retain SHA-256 hashes of five-token
+text shingles when the extracted body is long enough for comparison. The
+deterministic Jaccard comparison flags a candidate as `HIGH_TEXT_SIMILARITY`
+when overlap reaches the configured 0.82 threshold. Bodies shorter than the
+minimum token count are reported as `INSUFFICIENT_CONTENT`; a missing match is
+reported as `NO_HIGH_SIMILARITY_FOUND`, not as proof of originality.
+
+Only shingle hashes are stored for this comparison; the similarity result also
+records the method and best score. Similarity is descriptive, non-qualifying
+metadata. It does not establish syndication, common ownership, editorial
+control, publisher independence, or factual accuracy. It cannot approve or
+reject a corroboration candidate, create evidence or metrics, or affect
+qualification. Exact duplicate detection remains a separate signal.
