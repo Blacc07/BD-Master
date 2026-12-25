@@ -1405,11 +1405,19 @@ def test_offsite_upload_rejects_missing_put_object_version_id(tmp_path, monkeypa
     assert calls[-1][1:3] == ["s3api", "put-object"]
 
 
-def test_offsite_upload_rejects_files_above_single_put_object_limit(tmp_path):
+def test_offsite_upload_rejects_files_above_single_put_object_limit(tmp_path, monkeypatch):
     from bd_master.database.offsite import (
         MAX_S3_PUT_OBJECT_BYTES, upload_encrypted_backup_to_s3,
     )
 
+    monkeypatch.setattr(
+        "bd_master.database.offsite.shutil.which",
+        lambda _: pytest.fail("oversized backup must fail before checking AWS CLI"),
+    )
+    monkeypatch.setattr(
+        "bd_master.database.offsite.subprocess.run",
+        lambda *args, **kwargs: pytest.fail("oversized backup must fail before S3 requests"),
+    )
     backup = tmp_path / "large.gpg"
     with backup.open("wb") as handle:
         handle.truncate(MAX_S3_PUT_OBJECT_BYTES + 1)
