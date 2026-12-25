@@ -218,6 +218,66 @@ def test_default_rpc_transport_requires_json_content_type(monkeypatch):
         )
 
 
+def test_default_rpc_transport_retries_transient_failures(monkeypatch):
+    import urllib.error
+    from types import SimpleNamespace
+    import bd_master.sources.evm_transfer_research as module
+
+    attempts = []
+    delays = []
+
+    class Response:
+        headers = SimpleNamespace(get_content_type=lambda: "application/json")
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, limit):
+            return b'{"jsonrpc":"2.0","id":1,"result":"0x1"}'
+
+    class Opener:
+        def open(self, request, timeout):
+            attempts.append(timeout)
+            if len(attempts) == 1:
+                raise urllib.error.HTTPError(request.full_url, 429, "rate limited", {}, None)
+            if len(attempts) == 2:
+                raise urllib.error.URLError("temporary network failure")
+            return Response()
+
+    monkeypatch.setattr(module, "build_opener", lambda *handlers: Opener())
+    monkeypatch.setattr(module.time, "sleep", delays.append)
+    result = module._default_transport(
+        "https://rpc.example", payload={"jsonrpc": "2.0", "id": 1},
+        timeout=5, max_bytes=1024,
+    )
+    assert result["result"] == "0x1"
+    assert attempts == [5, 5, 5]
+    assert delays == [0.5, 1.0]
+
+
+def test_default_rpc_transport_does_not_retry_permanent_http_errors(monkeypatch):
+    import urllib.error
+    import bd_master.sources.evm_transfer_research as module
+
+    attempts = []
+    delays = []
+
+    class Opener:
+        def open(self, request, timeout):
+            attempts.append(request.full_url)
+            raise urllib.error.HTTPError(request.full_url, 404, "not found", {}, None)
+
+    monkeypatch.setattr(module, "build_opener", lambda *handlers: Opener())
+    monkeypatch.setattr(module.time, "sleep", delays.append)
+    with pytest.raises(ChainResearchUnavailable, match="HTTP 404"):
+        module._default_transport(
+            "https://rpc.example", payload={"jsonrpc": "2.0", "id": 1},
+            timeout=5, max_bytes=1024,
+        )
+    assert len(attempts) == 1
+    assert delays == []
+
+
 def test_rpc_url_rejects_nonstandard_ports():
     with pytest.raises(ValueError, match="standard port"):
         adapter(url="https://rpc.example:8443")
