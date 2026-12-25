@@ -27,7 +27,7 @@ def test_hft_cli_verification_hands_off_to_explicit_evidence_review(tmp_path, ca
     monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "reviewer-verified")
 
     cli.main([
-        "research", "hft-verify", company.company_id,
+        "research", company.company_id, "hft-verify",
         "--url", "https://example.com/liquidity",
         "--purpose", "institutional",
         "--db", str(database),
@@ -72,7 +72,7 @@ def test_hft_verification_rejects_page_without_exact_company_identity(tmp_path, 
         },
     )
     cli.main([
-        "research", "hft-verify", company.company_id,
+        "research", company.company_id, "hft-verify",
         "--url", "https://example.com/liquidity",
         "--purpose", "institutional", "--db", str(database),
     ])
