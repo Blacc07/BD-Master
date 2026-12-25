@@ -35,6 +35,7 @@ from bd_master.qualification.automated_analyst import (
 from bd_master.qualification.automated_metrics import build_automated_commercial_metrics
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
+from bd_master.research.corroboration_graph import build_corroboration_graph
 from bd_master.new_company_discovery import (
     scan_database as scan_new_company_domains,
     extract_domain_candidates,
@@ -408,6 +409,7 @@ def run_cycle(
     external_corroboration_persisted = 0
     external_corroboration_triage: list[dict] = []
     external_corroboration_errors: list[str] = []
+    external_article_graph_candidates: list[dict] = []
     article_targets: dict[str, list[str]] = {}
     for match in identity_matches:
         if (match.get("pipeline") == Pipeline.CRYPTO_PAYMENTS.value
@@ -448,6 +450,7 @@ def run_cycle(
                     company, company["website"], observation, first_party_claims,
                     prior_external_candidates=prior_payment_candidates,
                 )
+                external_article_graph_candidates.append(candidate)
                 external_corroboration_candidates += 1
                 triage = classify_external_corroboration_candidate(candidate)
                 triage.update({"company_id": company_id, "source_url": article_url})
@@ -532,6 +535,7 @@ def run_cycle(
                     prior_content_fingerprints=prior_fingerprints,
                     prior_content_shingles=prior_content_shingles,
                 )
+                external_article_graph_candidates.append(candidate)
                 hft_external_corroboration_candidates += 1
                 triage = classify_external_corroboration_candidate(candidate)
                 triage.update({"company_id": company_id, "source_url": article_url})
@@ -552,7 +556,7 @@ def run_cycle(
                     f"{type(exc).__name__}: {exc}"
                 )
 
-    # Discover explicit unregistered-domain mentions from stored RSS articles.
+    external_corroboration_graph = build_corroboration_graph(external_article_graph_candidates)\n\n    # Discover explicit unregistered-domain mentions from stored RSS articles.
     # In persist mode, fetch a small number of their homepages as unreviewed observations.
     # This stage never creates company records or promotes identity.
     new_company_scan: dict = {"candidate_count": 0, "newly_persisted": 0, "candidates": []}
@@ -745,7 +749,7 @@ def run_cycle(
         "actor": actor,
         "pipelines": [asdict(item) for item in results],
         "first_party_verifications": first_party_verifications,
-        "external_corroboration_triage": external_corroboration_triage + hft_external_corroboration_triage,
+        "external_corroboration_triage": external_corroboration_triage + hft_external_corroboration_triage,\n        "external_corroboration_graph": external_corroboration_graph,
         "reviewed_qualification_results": qualification_results,
         "reviewed_qualification_errors": qualification_errors,
         "totals": {
@@ -774,7 +778,7 @@ def run_cycle(
             "hft_external_corroboration_candidates": hft_external_corroboration_candidates,
             "hft_external_corroboration_persisted": hft_external_corroboration_persisted,
             "external_corroboration_auto_rejected": sum(item["decision"] == "AUTO_REJECT" for item in external_corroboration_triage + hft_external_corroboration_triage),
-            "external_corroboration_quarantined": sum(item["decision"] == "QUARANTINE" for item in external_corroboration_triage + hft_external_corroboration_triage),
+            "external_corroboration_quarantined": sum(item["decision"] == "QUARANTINE" for item in external_corroboration_triage + hft_external_corroboration_triage),\n            "external_corroboration_graph_nodes": external_corroboration_graph["node_count"],\n            "external_corroboration_graph_edges": external_corroboration_graph["edge_count"],
             "new_company_domain_candidates": new_company_scan.get("candidate_count", 0),
             "new_company_domain_candidates_persisted": new_company_scan.get("newly_persisted", 0),
             "new_company_homepages_researched": sum(
