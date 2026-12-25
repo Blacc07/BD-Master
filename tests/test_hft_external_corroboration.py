@@ -399,3 +399,44 @@ def test_external_triage_rejects_unknown_record_types():
 
     with pytest.raises(ValueError, match="Unsupported"):
         classify_external_corroboration_candidate({"record_type": "OTHER"})
+
+
+
+def test_publisher_registry_annotation_never_approves_or_promotes_candidate():
+    from bd_master.research.hft_external_corroboration import classify_external_corroboration_candidate
+
+    registry = {
+        "version": 1,
+        "publishers": {
+            "industry.example.net": {
+                "domain": "industry.example.net",
+                "status": "VERIFIED",
+                "publisher_group_id": "publisher-group-1",
+                "legal_owner_id": "owner-1",
+                "editorial_control_id": "editorial-control-1",
+                "verified_at": "2026-12-20T12:00:00Z",
+                "evidence_urls": ["https://industry.example.net/about"],
+            }
+        },
+    }
+    candidate = assess()
+    triage = classify_external_corroboration_candidate(
+        candidate, publisher_registry=registry,
+    )
+    assert triage["decision"] == "QUARANTINE"
+    assert triage["publisher_registry_status"] == "VERIFIED_ENTRY"
+    assert triage["editorial_control_id"] == "editorial-control-1"
+    assert triage["publisher_independence_verified"] is False
+    assert triage["qualification_usable"] is False
+    assert triage["may_create_evidence"] is False
+    assert triage["registry_is_attribution_only"] is True
+
+
+def test_unknown_publisher_remains_quarantined_without_registry_match():
+    from bd_master.research.hft_external_corroboration import classify_external_corroboration_candidate
+
+    triage = classify_external_corroboration_candidate(
+        assess(), publisher_registry={"version": 1, "publishers": {}},
+    )
+    assert triage["decision"] == "QUARANTINE"
+    assert triage["publisher_registry_status"] == "UNKNOWN"
