@@ -8,7 +8,7 @@ import re
 import socket
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qsl, urlparse, urljoin, urldefrag
+from urllib.parse import parse_qsl, unquote_plus, urlparse, urljoin, urldefrag
 from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request, URLError, build_opener
 from datetime import datetime, timezone
 
@@ -43,7 +43,7 @@ def _host(url: str) -> str:
         or any(character.isspace() or ord(character) <= 32 or ord(character) == 127 or character == "\\" for character in url)
     ):
         raise ValueError("Research URLs must be bounded and contain no whitespace, controls, or backslashes")
-    if _SECRET_TEXT_PATTERN.search(url):
+    if _SECRET_TEXT_PATTERN.search(unquote_plus(url)):
         raise ValueError("Research URLs must not contain credential material")
     parts = urlparse(url)
     try:
