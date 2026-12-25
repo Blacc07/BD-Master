@@ -27,6 +27,8 @@ def test_rejects_non_https_and_external_page():
         "https://example.com/?%20access_token%20=secret-value",
         "https://example.com/?access%20token=secret-value",
         "https://example.com/?q=Bearer%20abcdefghijklmnop",
+        "https://example.com/?q=%0A",
+        "https://example.com/?q=%5C",
         "https://@example.com/about",
         "https://example.com/path with spaces",
         r"https://example.com\path",
