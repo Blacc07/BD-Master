@@ -409,3 +409,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 
 - Replaced recursive JSON-LD publication-date traversal with an iterative bounded walk (10,000 nodes, 100 extracted dates) and catch for JSON decoder recursion overflow. Untrusted structured data can no longer trigger unbounded recursive traversal in the page parser.
 - Added regressions for deeply nested JSON-LD and date-list output caps. This does not alter the evidence trust model: extracted publication dates remain metadata, not qualification evidence by themselves.
+
+- The 100-publication-date ceiling now applies across HTML meta/time tags and JSON-LD combined, rather than only JSON-LD. Added a combined-source cap regression.
