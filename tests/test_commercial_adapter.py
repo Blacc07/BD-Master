@@ -94,6 +94,24 @@ def test_commercial_observation_rejects_unsafe_source_urls(url):
         observation(source_url=url)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("excerpt", "Provider report says Bearer abcdefghijklmnop was used."),
+        ("source_name", "api_key=abcdefghijk"),
+        ("source_group", "password: hunter2-secret"),
+    ],
+)
+def test_commercial_observation_rejects_credential_material_in_provenance(field, value):
+    with pytest.raises(CommercialAdapterError, match="credential material"):
+        observation(**{field: value})
+
+
+def test_commercial_observation_rejects_credential_query_parameters():
+    with pytest.raises(CommercialAdapterError, match="credential query parameters"):
+        observation(source_url="https://research.example/report?access_token=secret-token")
+
+
 def test_commercial_observation_requires_timezone_aware_timestamp():
     with pytest.raises(CommercialAdapterError, match="timezone-aware"):
         observation(observed_at=datetime(2026, 12, 25))
