@@ -232,3 +232,27 @@ def test_runner_uses_the_validated_adapter_label_snapshot():
     assert adapter.name_reads == 1
     assert result["observations"][0]["adapter_name"] == "safe-provider"
     assert "Authorization-Bearer-secret" not in str(result)
+
+
+
+@pytest.mark.parametrize(
+    "website",
+    [
+        "http://example.com",
+        "https://user:password@example.com",
+        "https://example.com:8443",
+        "https://example.com/?api_key=secret-token",
+        "https://example.com/#access_token=secret-token",
+    ],
+)
+def test_runner_rejects_unsafe_company_website_before_provider_call(website):
+    import pytest
+
+    adapter = InspectCompanyAdapter()
+    with pytest.raises(ValueError, match="company website"):
+        collect_commercial_research(
+            [adapter],
+            [{"company_id": "company-1", "website": website}],
+            [Pipeline.CRYPTO_PAYMENTS],
+        )
+    assert adapter.company is None
