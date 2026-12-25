@@ -1048,3 +1048,61 @@ def test_offsite_upload_refuses_unprotected_bucket_before_transfer(tmp_path, mon
         )
     assert len(calls) == 1
     assert calls[0][1:3] == ["s3api", "get-bucket-versioning"]
+
+
+def test_offsite_download_rejects_unprotected_object_before_download(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    from datetime import datetime, timedelta, timezone
+    from bd_master.database.offsite import download_verified_backup_from_s3
+
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        return subprocess.CompletedProcess(
+            args, 0,
+            json.dumps({
+                "ContentLength": 12,
+                "Metadata": {"sha256": "a" * 64},
+                "ServerSideEncryption": "AES256",
+                "LastModified": datetime.now(timezone.utc).isoformat(),
+                "ObjectLockMode": "GOVERNANCE",
+                "ObjectLockRetainUntilDate": (
+                    datetime.now(timezone.utc) + timedelta(days=45)
+                ).isoformat(),
+            }),
+            "",
+        )
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="COMPLIANCE retention"):
+        download_verified_backup_from_s3(
+            "s3://private-backups/prod/backup.gpg", tmp_path / "backup.gpg",
+        )
+    assert len(calls) == 1
+    assert calls[0][1:3] == ["s3api", "head-object"]
+    assert not (tmp_path / "backup.gpg").exists()
+
+
+def test_cli_passes_minimum_retention_to_s3_download(monkeypatch, capsys):
+    import json
+    from bd_master import __main__ as cli
+
+    calls = []
+    monkeypatch.setattr(
+        cli, "download_verified_backup_from_s3",
+        lambda source, destination, overwrite=False, minimum_retention_days=30: calls.append(
+            (source, destination, overwrite, minimum_retention_days)
+        ) or {"status": "OFFSITE_BACKUP_DOWNLOADED_AND_VERIFIED"},
+    )
+    cli.main([
+        "db-backup-download", "--source", "s3://private-backups/prod/backup.gpg",
+        "--destination", "backup.gpg", "--minimum-retention-days", "60",
+    ])
+
+    assert calls == [(
+        "s3://private-backups/prod/backup.gpg", "backup.gpg", False, 60,
+    )]
+    assert json.loads(capsys.readouterr().out)["status"] == "OFFSITE_BACKUP_DOWNLOADED_AND_VERIFIED"
