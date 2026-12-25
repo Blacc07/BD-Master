@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import pytest
 
 from bd_master.models import Pipeline
+from bd_master.qualification.decision import PIPELINE_DIMENSIONS
 from bd_master.sources.commercial import (
     CommercialAdapterError,
     CommercialObservation,
@@ -37,6 +38,18 @@ def observation(**overrides):
 def test_commercial_observation_rejects_dimensions_outside_pipeline_contract(pipeline, dimension):
     with pytest.raises(CommercialAdapterError, match="not supported for the selected pipeline"):
         observation(pipeline=pipeline, dimension=dimension)
+
+
+def test_commercial_dimension_allowlist_matches_qualification_dimensions():
+    from bd_master.sources.commercial import COMMERCIAL_DIMENSIONS
+
+    assert {
+        pipeline.value: set(dimensions)
+        for pipeline, dimensions in COMMERCIAL_DIMENSIONS.items()
+    } == {
+        pipeline: set(dimensions)
+        for pipeline, dimensions in PIPELINE_DIMENSIONS.items()
+    }
 
 
 def test_commercial_observation_accepts_pipeline_specific_hft_dimension():
