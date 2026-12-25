@@ -124,7 +124,7 @@ class CommercialObservation:
         ):
             raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
         if any(
-            key.lower().replace("-", "_") in _SECRET_URL_KEYS
+            key.strip().lower().replace("-", "_") in _SECRET_URL_KEYS
             for component in (parsed.query, parsed.fragment)
             for key, _ in parse_qsl(component, keep_blank_values=True)
         ):
@@ -167,7 +167,7 @@ class CommercialObservation:
                 for key, nested in item.items():
                     if not isinstance(key, str):
                         raise CommercialAdapterError("observation mapping keys must be strings")
-                    if key.lower().replace("-", "_") in _SECRET_QUERY_KEYS:
+                    if key.strip().lower().replace("-", "_") in _SECRET_QUERY_KEYS:
                         raise CommercialAdapterError("observation payload must not contain credential fields")
                     if len(key) > MAX_OBSERVATION_PAYLOAD_BYTES:
                         raise CommercialAdapterError("observation mapping key exceeds the 64 KiB limit")
