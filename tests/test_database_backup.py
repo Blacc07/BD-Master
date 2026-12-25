@@ -955,3 +955,22 @@ def test_cli_passes_minimum_object_retention_to_s3_upload(monkeypatch, capsys):
         "backup.gpg", "s3://private-backups/prod/backup.gpg", None, 60,
     )]
     assert json.loads(capsys.readouterr().out)["status"] == "OFFSITE_BACKUP_VERIFIED"
+
+
+def test_s3_backup_retention_policy_cannot_be_lowered_below_30_days(tmp_path):
+    from bd_master.database.offsite import (
+        upload_encrypted_backup_to_s3,
+        verify_s3_backup_bucket_protection,
+    )
+
+    backup = tmp_path / "backup.gpg"
+    backup.write_bytes(b"ciphertext")
+    with pytest.raises(ValueError, match="at least 30"):
+        upload_encrypted_backup_to_s3(
+            backup, "s3://private-backups/prod/backup.gpg",
+            minimum_retention_days=29,
+        )
+    with pytest.raises(ValueError, match="at least 30"):
+        verify_s3_backup_bucket_protection(
+            "private-backups", minimum_retention_days=29,
+        )
