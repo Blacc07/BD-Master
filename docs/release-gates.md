@@ -377,3 +377,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - The default orchestration regression now explicitly asserts commercial adapters remain `NOT_CONFIGURED`, make zero provider calls, and have no qualification effect unless an adapter is explicitly supplied.
 
 - Credential parameter detection normalizes hyphenated and underscored names before matching, so variants such as `private-key` cannot bypass URL and structured-field checks. Added regressions for both company URLs and source URLs.
+
+- Company and source URLs now reject raw whitespace and backslashes before parsing; regression fixtures cover both ambiguous forms. Legitimate path characters must be percent-encoded.
