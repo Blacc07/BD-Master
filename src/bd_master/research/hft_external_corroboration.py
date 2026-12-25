@@ -12,6 +12,7 @@ import re
 from urllib.parse import urlparse
 
 from bd_master.research.source_independence import assess_source_independence
+from bd_master.research.article_similarity import content_shingles, compare_article_text
 
 MAX_ARTICLE_AGE = timedelta(days=90)
 FUTURE_CLOCK_SKEW = timedelta(minutes=5)
@@ -99,6 +100,7 @@ def assess_hft_external_article(
     prior_source_urls: list[str] | None = None,
     known_affiliated_domains: list[str] | None = None,
     prior_content_fingerprints: list[str] | None = None,
+    prior_content_shingles: list[list[str]] | None = None,
     as_of: datetime | None = None,
 ) -> dict:
     """Create an external activity corroboration candidate; never assert truth."""
@@ -172,6 +174,9 @@ def assess_hft_external_article(
         "identity_match": "EXACT_COMPANY_NAME_AND_DOMAIN" if name_match and official_domain_match else
                           "EXACT_COMPANY_NAME" if name_match else "EXACT_OFFICIAL_DOMAIN",
         "content_fingerprint": fingerprint,
+        "content_shingles": content_shingles(body),
+        "article_similarity": similarity,
+        "article_similarity_is_non_qualifying": True,
         "source_provenance": provenance,
         "independence_assessment": provenance["relationship_status"],
         "activity_claims": claims,
@@ -185,6 +190,7 @@ def assess_hft_external_article(
             "Article wording is not proof of current operations, trading volume, liquidity, customers, or commercial capacity.",
             "Stale articles are retained as stale candidates and cannot support current activity.",
             "No claim enters qualification evidence, hard gates, scoring, or submissions.",
+            "Text similarity is a possible content-reuse signal only; it does not establish syndication, ownership, or editorial independence.",
         ],
     }
 
