@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
+from types import MappingProxyType
 from typing import Any
 from urllib.parse import urlparse
 
@@ -122,22 +123,22 @@ def _source_group(hostname: str) -> str:
     return suffix
 
 
-PIPELINE_DIMENSIONS = {
-    "market_making_hft": {
+PIPELINE_DIMENSIONS = MappingProxyType({
+    "market_making_hft": MappingProxyType({
         "liquidity_and_trading_activity": 0.25,
         "market_quality_need": 0.20,
         "professional_maturity": 0.15,
         "buying_signals": 0.20,
         "ability_to_pay": 0.20,
-    },
-    "crypto_payments": {
+    }),
+    "crypto_payments": MappingProxyType({
         "operational_maturity": 0.20,
         "payment_activity": 0.20,
         "expansion_and_adoption": 0.20,
         "crypto_payment_fit": 0.20,
         "ability_to_pay": 0.20,
-    },
-}
+    }),
+})
 
 
 @dataclass(frozen=True, slots=True)
