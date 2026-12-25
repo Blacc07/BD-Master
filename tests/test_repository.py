@@ -137,6 +137,10 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     assert submissions[0]["decision"]["metric_provenance"]["ability_to_pay"]["source_url"] == source_d["source_url"]
     assert submissions[0]["decision_maker_count"] == 1
     assert submissions[0]["contacts"][0]["full_name"] == "Alex Example"
+    decision_maker = submissions[0]["service_recommendations"][0]["pitch_brief"]["decision_maker"]
+    assert decision_maker["status"] == "SOURCE_ATTRIBUTED_PUBLIC_CONTACTS_AVAILABLE"
+    assert decision_maker["contacts"][0]["full_name"] == "Alex Example"
+    assert decision_maker["contacts"][0]["source_url"] == "https://example.com/team"
 
     payload["identity_status"] = "UNKNOWN"
     excluded = sign_automated_decision(evaluate_candidate(payload).to_dict())
