@@ -302,3 +302,71 @@ def test_refresh_cooldown_configuration_is_bounded(tmp_path):
     _database(db)
     with pytest.raises(ValueError, match="refresh_after_days"):
         new_company_research.research_candidate(str(db), 1, refresh_after_days=0)
+
+
+
+def test_authenticated_automated_analyst_registers_verified_identity_without_qualifying(tmp_path, monkeypatch):
+    from bd_master.qualification.automated_analyst import verify_automated_decision_signature
+
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
+    db = tmp_path / "automated-identity-registration.sqlite3"
+    _database(db)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", _identity_page)
+    new_company_research.research_candidate(str(db), 1, persist=True, actor="research")
+    identity = new_company_research.list_identity_candidates(str(db), 1)[0]
+
+    result = new_company_research.automatically_register_identity_candidate(
+        str(db), identity["identity_candidate_id"],
+    )
+
+    assert result["status"] == "COMPANY_REGISTERED_FOR_RESEARCH"
+    assert result["analyst"] == "bd-master-automated-analyst"
+    assert result["qualification_eligible"] is False
+    assert new_company_research.automatically_register_identity_candidate(
+        str(db), identity["identity_candidate_id"],
+    )["status"] == "ALREADY_DECIDED"
+
+    connection = sqlite3.connect(db)
+    company = connection.execute(
+        "SELECT name,website FROM companies WHERE company_id=?",
+        (result["company_id"],),
+    ).fetchone()
+    opportunity = connection.execute(
+        "SELECT pipeline,status,score FROM opportunities WHERE company_id=?",
+        (result["company_id"],),
+    ).fetchone()
+    signal = connection.execute(
+        "SELECT company_id,review_state,reviewed_by FROM discovery_signals WHERE signal_id='sig1'"
+    ).fetchone()
+    audit = connection.execute(
+        "SELECT details_json,actor FROM audit_events WHERE action='company_identity_automatically_registered'"
+    ).fetchone()
+    connection.close()
+
+    assert company == ("New Firm Holdings", "https://newfirm.io")
+    assert opportunity == ("market_making_hft", "REVIEW_REQUIRED", 0.0)
+    assert signal == (result["company_id"], "PROMOTED_TO_COMPANY", "bd-master-automated-analyst")
+    details = json.loads(audit[0])
+    assert audit[1] == "bd-master-automated-analyst"
+    assert verify_automated_decision_signature(details["signed_analyst_decision"])
+    assert new_company_research.list_identity_candidates(str(db), 1)[0]["review_decision"] == "APPROVE_COMPANY_IDENTITY"
+
+
+def test_automated_identity_registration_fails_closed_without_service_credential(tmp_path, monkeypatch):
+    from bd_master.qualification.automated_analyst import AnalystAuthenticationError
+
+    monkeypatch.delenv("BD_MASTER_ANALYST_KEY", raising=False)
+    db = tmp_path / "automated-identity-no-key.sqlite3"
+    _database(db)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", _identity_page)
+    new_company_research.research_candidate(str(db), 1, persist=True, actor="research")
+    identity = new_company_research.list_identity_candidates(str(db), 1)[0]
+
+    with pytest.raises(AnalystAuthenticationError, match="BD_MASTER_ANALYST_KEY"):
+        new_company_research.automatically_register_identity_candidate(
+            str(db), identity["identity_candidate_id"],
+        )
+
+    connection = sqlite3.connect(db)
+    assert connection.execute("SELECT COUNT(*) FROM companies").fetchone()[0] == 0
+    connection.close()
