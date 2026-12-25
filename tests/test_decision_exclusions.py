@@ -89,3 +89,22 @@ def test_explicit_exclusion_claim_overrides_positive_evidence(
     assert excluded_claim in " ".join(decision.reasons)
     assert decision.status == "REJECTED"
     assert decision.submission_eligible is False
+
+    unsupported_payload = {
+        **payload,
+        "evidence": [
+            *payload["evidence"],
+            {
+                "source_name": "Independent reviewer",
+                "source_url": "https://review.example/eligibility",
+                "observed_at": now,
+                "excerpt": "Reviewed evidence establishes unsupported entity status.",
+                "source_reliability": 0.99,
+                "claim": "unsupported_entity",
+            },
+        ],
+    }
+    unsupported_decision = evaluate_candidate(unsupported_payload)
+    assert unsupported_decision.status == "REJECTED"
+    assert unsupported_decision.submission_eligible is False
+    assert "unsupported_entity" in " ".join(unsupported_decision.reasons)
