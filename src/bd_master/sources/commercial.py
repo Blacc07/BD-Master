@@ -105,6 +105,8 @@ class CommercialObservation:
         if self.qualification_usable is not False:
             raise CommercialAdapterError("adapter observations must never be qualification-usable")
 
+        if not isinstance(self.source_url, str) or len(self.source_url) > MAX_PROVENANCE_TEXT_LENGTH:
+            raise CommercialAdapterError("source_url exceeds the provenance text limit")
         try:
             parsed = urlsplit(self.source_url)
             port = parsed.port
@@ -132,9 +134,6 @@ class CommercialObservation:
 
         if len(self.company_id) > MAX_PROVENANCE_TEXT_LENGTH or len(self.dimension) > MAX_PROVENANCE_TEXT_LENGTH:
             raise CommercialAdapterError("company_id or dimension exceeds the provenance text limit")
-        if not isinstance(self.source_url, str) or len(self.source_url) > MAX_PROVENANCE_TEXT_LENGTH:
-            raise CommercialAdapterError("source_url exceeds the provenance text limit")
-
         # Snapshot and freeze a strict JSON-compatible payload. Enforce structural
         # and byte limits before accepting provider-controlled nested data.
         node_count = 0
