@@ -123,6 +123,25 @@ def test_crypto_payment_pipeline_requires_its_own_explicit_claims(tmp_path):
     assert decision.submission_eligible is True
 
 
+def test_first_party_product_claim_cannot_substitute_for_external_payment_activity(tmp_path):
+    repo = SQLiteRepository(tmp_path / "payment-activity-source.sqlite3")
+    company = Company("Example Payments", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    _add(repo, company.company_id, "crypto_payments",
+         "crypto_payment_product_or_infrastructure", "https://example.com/payments")
+    _add(repo, company.company_id, "crypto_payments",
+         "verified_payment_activity", "https://example.com/activity")
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "crypto_payments", {},
+    )
+    assert not any(item["claim"] == "verified_payment_activity" for item in payload["evidence"])
+    assert any(
+        item["reason"] == "PAYMENT_ACTIVITY_REQUIRES_EXTERNAL_CORROBORATION"
+        for item in payload["stale_evidence"]
+    )
+
+
+
 def test_official_identity_evidence_must_match_recorded_company_domain(tmp_path):
     repo = SQLiteRepository(tmp_path / "domain-check.sqlite3")
     company = Company("Example", "https://example.com")
