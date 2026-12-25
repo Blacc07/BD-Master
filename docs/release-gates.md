@@ -315,3 +315,13 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - The first integrated PR run exposed two base-branch commercial-runner tests using the research-only customer-count field and a cross-pipeline fixture that became invalid at construction time. The allowlist now explicitly includes the research-only field, and the fixture uses a valid HFT dimension so the company/pipeline validator is tested at its intended layer.
 - Exact head `f97a89174ce8be71fe9121a3d021d94fbe1bebb7` passed push run `51858165059` (**725 passed in 16.92s**) and PR run `51858159970` (**721 passed in 39.01s**); both completed the GPG AES-256 state-encryption round-trip.
 - These checks validate the provider contract only. No live commercial provider is configured, observations remain report-only, and Gate 1 remains NOT PASSED.
+
+
+## Commercial adapter fan-out and data-minimization hardening — 2026-12-25
+
+- The report-only dispatcher now limits each invocation to 10 adapters, 50 distinct companies, unique supported pipelines, and 1,000 provider calls.
+- Provider inputs are immutable and restricted to company ID, name, and website; arbitrary repository metadata and credentials are not forwarded.
+- Each provider call is limited to 100 observations, with a total invocation ceiling of 1,000 observations. Oversized batches fail closed and are reported as unavailable without partial insertion of that provider batch.
+- Added security tests for immutable/minimal inputs, company and pipeline duplication, company fan-out limits, oversized provider batches, and sanitized provider exceptions.
+- CI for exact head `44baef54d54bb8353ad8ae7d298248fdf35c5747` could not allocate a GitHub-hosted runner on either push or PR attempts (runner ID 0; no steps executed). Retrying both failed runs reproduced the same runner-allocation failure. This is not a test pass or a code-level failure; the newer commits adding observation-batch limits are also awaiting CI. No verification claim is made for this increment until a runner executes the suite.
+- These controls improve the report-only adapter boundary but do not implement a live provider or satisfy Gate 1.
