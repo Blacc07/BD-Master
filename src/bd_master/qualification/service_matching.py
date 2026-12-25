@@ -36,9 +36,13 @@ def load_service_catalogue(path: str | Path = DEFAULT_CATALOGUE_PATH) -> list[di
         service_id = item.get("id")
         name = item.get("name")
         description = item.get("description")
+        value_proposition = item.get("value_proposition")
+        customer_problem = item.get("customer_problem")
+        recommended_cta = item.get("recommended_cta")
         pipeline = item.get("pipeline")
         if not all(isinstance(value, str) and value.strip() for value in
-                   (service_id, name, description, pipeline)):
+                   (service_id, name, description, pipeline, value_proposition,
+                    customer_problem, recommended_cta)):
             raise ServiceCatalogueError(f"services[{index}] requires id, name, description and pipeline")
         if service_id in seen:
             raise ServiceCatalogueError(f"Duplicate service id: {service_id}")
@@ -82,6 +86,9 @@ def load_service_catalogue(path: str | Path = DEFAULT_CATALOGUE_PATH) -> list[di
             "id": service_id,
             "name": name.strip(),
             "description": description.strip(),
+            "value_proposition": value_proposition.strip(),
+            "customer_problem": customer_problem.strip(),
+            "recommended_cta": recommended_cta.strip(),
             "pipeline": pipeline,
             "required_claims": list(dict.fromkeys(required)),
             "supporting_claims": list(dict.fromkeys(supporting)),
@@ -150,5 +157,21 @@ def match_services_to_qualified_decision(
                 f"Qualified {pipeline} prospect; required claims are present and "
                 "all configured service metric thresholds are met."
             ),
+            "pitch_brief": {
+                "business_need_to_validate": service["customer_problem"],
+                "recommended_service": service["name"],
+                "value_proposition": service["value_proposition"],
+                "outreach_angle": (
+                    "Reference the verified activity below, then ask whether the "
+                    "stated business priority is currently relevant. Do not present "
+                    "the inferred need as a confirmed pain point."
+                ),
+                "opening_evidence": sources[0] if sources else None,
+                "recommended_cta": service["recommended_cta"],
+                "decision_maker": {
+                    "status": "NOT_ESTABLISHED_BY_SERVICE_MATCH",
+                    "instruction": "Use only a separately verified contact record; do not infer a person's identity or role."
+                },
+            },
         })
     return matches
