@@ -710,3 +710,22 @@ def test_offsite_download_fsyncs_verified_artifact_and_destination_directory(tmp
     )
     assert result["status"] == "OFFSITE_BACKUP_DOWNLOADED_AND_VERIFIED"
     assert len(calls) >= 2
+
+
+def test_offsite_upload_rejects_symlinked_parent_directory(tmp_path):
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    real_parent = tmp_path / "real"
+    real_parent.mkdir()
+    backup = real_parent / "backup.gpg"
+    backup.write_bytes(b"encrypted backup")
+    linked_parent = tmp_path / "linked"
+    try:
+        linked_parent.symlink_to(real_parent, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable on this platform")
+
+    with pytest.raises(OSError):
+        upload_encrypted_backup_to_s3(
+            linked_parent / "backup.gpg", "s3://private-bucket/backups/backup.gpg",
+        )
