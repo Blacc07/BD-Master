@@ -101,7 +101,7 @@ def collect_commercial_research(
                 if field == "website":
                     decoded_website = unquote_plus(value)
                     if any(
-                        ord(character) < 32 or ord(character) == 127 or character == "\\\\"
+                        ord(character) < 32 or ord(character) == 127 or character == "\\"
                         for character in decoded_website
                     ):
                         raise ValueError("company website must not contain encoded controls or backslashes")
