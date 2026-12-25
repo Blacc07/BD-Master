@@ -120,6 +120,65 @@ def test_rss_fetch_requires_xml_content_type(monkeypatch):
         rss_module.RSSDiscoveryAdapter._fetch("https://feed.example/rss")
 
 
+def test_rss_retries_transient_failures_with_bounded_backoff():
+    import urllib.error
+
+    feed = RSSFeedConfig(
+        "HFT", "https://feed.example/rss", Pipeline.MARKET_MAKING_HFT,
+        ("market making",),
+    )
+    attempts = []
+    delays = []
+
+    def fetch(url):
+        attempts.append(url)
+        if len(attempts) == 1:
+            raise urllib.error.URLError("temporary network failure")
+        if len(attempts) == 2:
+            raise urllib.error.HTTPError(url, 429, "rate limited", {}, None)
+        return RSS
+
+    adapter = RSSDiscoveryAdapter(
+        [feed], fetcher=fetch, max_attempts=3,
+        backoff_seconds=0.25, sleeper=delays.append,
+    )
+    assert len(adapter.discover()) == 1
+    assert len(attempts) == 3
+    assert delays == [0.25, 0.5]
+
+
+def test_rss_does_not_retry_permanent_or_validation_failures():
+    feed = RSSFeedConfig(
+        "HFT", "https://feed.example/rss", Pipeline.MARKET_MAKING_HFT,
+        ("market making",),
+    )
+    attempts = []
+    delays = []
+
+    def fetch(url):
+        attempts.append(url)
+        raise ValueError("invalid XML payload")
+
+    adapter = RSSDiscoveryAdapter(
+        [feed], fetcher=fetch, max_attempts=4, sleeper=delays.append,
+    )
+    with pytest.raises(ValueError, match="invalid XML"):
+        adapter.discover()
+    assert len(attempts) == 1
+    assert delays == []
+
+
+def test_rss_retry_configuration_is_bounded():
+    feed = RSSFeedConfig(
+        "HFT", "https://feed.example/rss", Pipeline.MARKET_MAKING_HFT,
+        ("market making",),
+    )
+    with pytest.raises(ValueError, match="max_attempts"):
+        RSSDiscoveryAdapter([feed], max_attempts=6)
+    with pytest.raises(ValueError, match="backoff_seconds"):
+        RSSDiscoveryAdapter([feed], backoff_seconds=6)
+
+
 def test_adapter_filters_by_pipeline_and_deduplicates():
     hft = RSSFeedConfig("HFT", "https://feed.example/hft", Pipeline.MARKET_MAKING_HFT, ("market making",))
     payments = RSSFeedConfig("Payments", "https://feed.example/pay", Pipeline.CRYPTO_PAYMENTS, ("market making",))
