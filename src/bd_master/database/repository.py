@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from bd_master.discovery.review import SignalReviewState, validate_transition
 from bd_master.models import AuditEvent, Company, Contact, DecisionStatus, Evidence, Opportunity, Pipeline
-from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS
+from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS, _source_group
 from bd_master.qualification.automated_analyst import (
     ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
     verify_automated_decision_signature,
@@ -1275,13 +1275,19 @@ class SQLiteRepository:
         pipeline_value = Pipeline(pipeline)
         with self._connect() as connection:
             company = connection.execute(
-                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+                "SELECT company_id,website FROM companies WHERE company_id=?", (company_id,)
             ).fetchone()
             if company is None:
                 raise KeyError(f"Unknown company: {company_id}")
             rows = connection.execute(
-                """SELECT source_name,source_url,claim,excerpt,observed_at,confidence
-                   FROM evidence WHERE company_id=? AND pipeline=? ORDER BY evidence_id""",
+                """SELECT e.source_name,e.source_url,e.claim,e.excerpt,e.observed_at,e.confidence,
+                          r.reviewer AS independent_reviewed_by,
+                          r.reviewed_at AS independent_reviewed_at,
+                          r.company_attribution_confirmed,r.claim_attribution_confirmed,
+                          r.source_independence_confirmed
+                   FROM evidence e
+                   LEFT JOIN hft_independent_evidence_reviews r ON r.evidence_id=e.evidence_id
+                   WHERE e.company_id=? AND e.pipeline=? ORDER BY e.evidence_id""",
                 (company_id, pipeline_value.value),
             ).fetchall()
             evidence = [
@@ -1294,9 +1300,60 @@ class SQLiteRepository:
                     confidence=row["confidence"],
                 )
                 for row in rows
+                if not (
+                    pipeline_value == Pipeline.MARKET_MAKING_HFT
+                    and row["claim"] in {
+                        "company_exchange_account_control",
+                        "verified_company_trading_activity",
+                    }
+                    and not (
+                        row["independent_reviewed_by"] and row["independent_reviewed_at"]
+                        and row["company_attribution_confirmed"] == 1
+                        and row["claim_attribution_confirmed"] == 1
+                        and row["source_independence_confirmed"] == 1
+                    )
+                )
             ]
             opportunity = Opportunity(pipeline=pipeline_value, evidence=evidence)
             qualify(opportunity)
+            if pipeline_value == Pipeline.MARKET_MAKING_HFT:
+                official = urlparse(company["website"])
+                official_host = (official.hostname or "").lower().removeprefix("www.")
+                independent_groups = {
+                    "company_exchange_account_control": set(),
+                    "verified_company_trading_activity": set(),
+                }
+                now_utc = datetime.now(timezone.utc)
+                for row in rows:
+                    claim = row["claim"]
+                    if claim not in independent_groups or not row["independent_reviewed_by"]:
+                        continue
+                    source = urlparse(row["source_url"])
+                    try:
+                        standard_ports = source.port in (None, 443) and official.port in (None, 443)
+                        observed = datetime.fromisoformat(row["observed_at"].replace("Z", "+00:00"))
+                    except (ValueError, TypeError):
+                        continue
+                    if (not standard_ports or source.scheme != "https" or official.scheme != "https"
+                            or not source.hostname or not official_host
+                            or observed.tzinfo is None or observed.utcoffset() is None
+                            or observed > now_utc + timedelta(minutes=5)
+                            or now_utc - observed > timedelta(days=90)):
+                        continue
+                    host = source.hostname.lower().removeprefix("www.")
+                    if (host == official_host or host.endswith("." + official_host)
+                            or official_host.endswith("." + host)):
+                        continue
+                    independent_groups[claim].add(_source_group(host))
+                account_groups = independent_groups["company_exchange_account_control"]
+                activity_groups = independent_groups["verified_company_trading_activity"]
+                if (not account_groups or not activity_groups
+                        or not account_groups.isdisjoint(activity_groups)):
+                    opportunity.status = DecisionStatus.REVIEW_REQUIRED
+                    opportunity.reasons = [
+                        "HFT qualification requires separately reviewed, fresh external evidence "
+                        "for exchange-account control and company trading activity from distinct publishers"
+                    ]
             score_opportunity(opportunity)
             connection.execute(
                 """INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
