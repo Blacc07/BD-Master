@@ -25,7 +25,7 @@ def _metric_bundle(source_url):
 
 
 def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evidence"):
-    return repo.add_evidence(
+    inserted = repo.add_evidence(
         company_id, pipeline,
         Evidence(
             "Reviewed source", source_url, claim,
@@ -34,6 +34,15 @@ def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evid
         ),
         actor="reviewer",
     )
+    if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+        repo.review_hft_independent_evidence(
+            company_id, pipeline, claim, source_url, "reviewer",
+            company_attribution_confirmed=True,
+            claim_attribution_confirmed=True,
+            source_independence_confirmed=True,
+            notes="Reviewed source identity, exact company attribution and underlying claim.",
+        )
+    return inserted
 
 
 def test_hft_payload_uses_only_pipeline_scoped_reviewed_evidence(tmp_path):
@@ -163,7 +172,7 @@ def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsy
 
 
 def _add_at(repo, company_id, pipeline, claim, observed_at, source_url="https://example.com/evidence"):
-    return repo.add_evidence(
+    inserted = repo.add_evidence(
         company_id, pipeline,
         Evidence(
             "Reviewed source", source_url, claim,
@@ -173,6 +182,15 @@ def _add_at(repo, company_id, pipeline, claim, observed_at, source_url="https://
         ),
         actor="reviewer",
     )
+    if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+        repo.review_hft_independent_evidence(
+            company_id, pipeline, claim, source_url, "reviewer",
+            company_attribution_confirmed=True,
+            claim_attribution_confirmed=True,
+            source_independence_confirmed=True,
+            notes="Reviewed source identity, exact company attribution and underlying claim.",
+        )
+    return inserted
 
 
 def test_stale_hft_activity_evidence_does_not_pass_mandatory_gate(tmp_path):
