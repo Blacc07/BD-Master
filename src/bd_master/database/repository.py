@@ -968,6 +968,146 @@ class SQLiteRepository:
             "qualification_effect": "NONE",
         }
 
+    def automatically_approve_public_contact_candidate(
+        self, company_id: str, candidate_id: int, *, max_age_days: int = 30,
+    ) -> dict:
+        """Apply a signed, deterministic policy to official-site people candidates.
+
+        Only explicit schema.org Person records with a current, senior commercial
+        or executive title are promoted. This does not affect company qualification.
+        """
+        if isinstance(max_age_days, bool) or not isinstance(max_age_days, int) or max_age_days < 1:
+            raise ValueError("max_age_days must be a positive integer")
+        identity = authenticate_automated_analyst()
+        now = datetime.now(timezone.utc)
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT p.candidate_id,p.company_id,p.full_name,p.role,p.email,p.source_url,
+                          p.source_type,p.retrieved_at,p.candidate_json,p.review_status,
+                          p.qualification_effect,c.website
+                   FROM public_contact_candidates p
+                   JOIN companies c ON c.company_id=p.company_id
+                   WHERE p.candidate_id=? AND p.company_id=?""",
+                (candidate_id, company_id),
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Unknown public contact candidate: {candidate_id}")
+            existing = connection.execute(
+                "SELECT decision FROM public_contact_candidate_reviews WHERE candidate_id=?",
+                (candidate_id,),
+            ).fetchone()
+            if existing is not None:
+                return {"candidate_id": candidate_id, "status": "ALREADY_REVIEWED",
+                        "decision": existing["decision"], "contact_inserted": False}
+            if row["review_status"] != "UNREVIEWED" or row["qualification_effect"] != "NONE":
+                raise ValueError("Candidate is not in an eligible unreviewed state")
+
+            official = urlparse(row["website"])
+            source = urlparse(row["source_url"])
+            official_host = (official.hostname or "").lower().removeprefix("www.").rstrip(".")
+            source_host = (source.hostname or "").lower().removeprefix("www.").rstrip(".")
+            source_is_official = (
+                official.scheme == "https" and source.scheme == "https"
+                and official.username is None and official.password is None
+                and source.username is None and source.password is None
+                and official.port in (None, 443) and source.port in (None, 443)
+                and bool(official_host)
+                and (source_host == official_host or source_host.endswith("." + official_host))
+            )
+            try:
+                observed_at = datetime.fromisoformat(row["retrieved_at"].replace("Z", "+00:00"))
+                age_days = (now - observed_at.astimezone(timezone.utc)).total_seconds() / 86400
+            except (AttributeError, ValueError):
+                age_days = float("inf")
+            try:
+                candidate_payload = json.loads(row["candidate_json"])
+            except (TypeError, ValueError):
+                candidate_payload = {}
+            exact_record = (
+                isinstance(candidate_payload, dict)
+                and candidate_payload.get("full_name") == row["full_name"]
+                and candidate_payload.get("role") == row["role"]
+                and candidate_payload.get("source_url") == row["source_url"]
+                and candidate_payload.get("source_type") == "SCHEMA_ORG_PERSON_JSON_LD"
+                and candidate_payload.get("review_status") == "UNREVIEWED"
+                and candidate_payload.get("qualification_effect") == "NONE"
+            )
+            role_text = row["role"].casefold()
+            senior_role_terms = (
+                "chief", "ceo", "cto", "cfo", "coo", "cio", "cpo",
+                "founder", "co-founder", "president", "owner",
+                "managing director", "executive director", "vice president",
+                "vp ", "head of trading", "head of market", "head of business",
+                "head of partnership", "head of institutional", "head of commercial",
+                "head of payment", "head of finance", "head of revenue",
+                "head of operations", "partner",
+            )
+            senior_role = any(term in role_text for term in senior_role_terms)
+            fresh = 0 <= age_days <= max_age_days
+            approve = (
+                source_is_official and exact_record and fresh and senior_role
+                and bool(row["full_name"].strip()) and bool(row["role"].strip())
+            )
+            reason = (
+                "Official-domain schema.org Person record with a current executive or relevant senior commercial title."
+                if approve else
+                "Candidate did not satisfy the official-domain, exact-record, freshness, or senior-role policy."
+            )
+            decision_payload = {
+                "decision_type": "public_contact_candidate_review",
+                "company_id": company_id,
+                "candidate_id": candidate_id,
+                "decision": "APPROVE_AS_CONTACT" if approve else "REJECT",
+                "full_name": row["full_name"],
+                "role": row["role"],
+                "source_url": row["source_url"],
+                "retrieved_at": row["retrieved_at"],
+                "policy": "official_schema_person_current_senior_role_v1",
+                "max_age_days": max_age_days,
+                "reason": reason,
+                "qualification_effect": "NONE",
+            }
+            signed_decision = sign_automated_decision(decision_payload)
+            if not verify_automated_decision_signature(signed_decision):
+                raise RuntimeError("Automated contact decision signature verification failed")
+            decision = decision_payload["decision"]
+            notes = json.dumps({"policy": decision_payload["policy"], "reason": reason},
+                               sort_keys=True)
+            cursor = connection.execute(
+                """INSERT INTO public_contact_candidate_reviews(
+                   candidate_id,decision,reviewed_by,reviewed_at,notes
+                   ) VALUES(?,?,?,?,?)""",
+                (candidate_id, decision, identity["principal"], now.isoformat(), notes),
+            )
+            review_id = int(cursor.lastrowid)
+            contact_inserted = False
+            if approve:
+                contact_cursor = connection.execute(
+                    """INSERT OR IGNORE INTO contacts(
+                       company_id,full_name,role,source_url,publicly_listed,email
+                       ) VALUES(?,?,?,?,1,?)""",
+                    (company_id, row["full_name"], row["role"], row["source_url"], row["email"]),
+                )
+                contact_inserted = bool(contact_cursor.rowcount)
+            connection.execute(
+                """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                   VALUES(?,?,?,?,?)""",
+                (company_id, "public_contact_candidate_automatically_reviewed",
+                 identity["principal"],
+                 json.dumps({"review_id": review_id, "signed_decision": signed_decision,
+                             "contact_inserted": contact_inserted}, sort_keys=True),
+                 now.isoformat()),
+            )
+        return {
+            "candidate_id": candidate_id,
+            "review_id": review_id,
+            "status": "CONTACT_PROMOTED" if approve else "CANDIDATE_REJECTED",
+            "decision": decision,
+            "contact_inserted": contact_inserted,
+            "analyst_attribution": identity,
+            "qualification_effect": "NONE",
+        }
+
     def add_contact(self, company_id: str, contact: Contact, actor: str) -> bool:
         """Store only explicitly sourced, publicly listed professional contacts."""
         if not actor.strip():
