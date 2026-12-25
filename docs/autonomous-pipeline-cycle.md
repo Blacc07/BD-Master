@@ -66,9 +66,10 @@ The qualified-lead feed now includes `service_recommendations`, generated from `
 - the target qualification pipeline;
 - required evidence claims and optional supporting claims;
 - minimum values for relevant, evidence-backed metric dimensions;
-- a service name and a plain-language description.
+- a service name and plain-language description;
+- a value proposition, a business need to validate, and a recommended discovery-call CTA.
 
-A recommendation is emitted only when the underlying decision is already submission-eligible, every required claim is present in that decision's evidence snapshot, and every configured metric floor is met. The result includes the matched claims, metric values and thresholds, source URLs, excerpts, and an explanation. Unqualified prospects receive no service recommendations.
+A recommendation is emitted only when the underlying decision is already submission-eligible, every required claim is present in that decision's evidence snapshot, and every configured metric floor is met. The result includes the matched claims, metric values and thresholds, source URLs, excerpts, and an explanation. It also includes a pitch brief with the configured value proposition, a clearly labelled hypothesis to validate (not a claimed customer pain point), an evidence-linked opening reference, and a suggested CTA. The brief explicitly marks the decision-maker as unestablished by service matching; a person or role must come from a separate verified contact record. No outreach is sent. Unqualified prospects receive no service recommendations.
 
 The committed catalogue contains starter examples for HFT/liquidity partnerships and crypto-payment/stablecoin partnerships. These are configurable examples, not a declaration that BD-Master already sells every listed service. Replace the names and descriptions in `config/services.toml` with the actual commercial service packages before using the feed operationally. Invalid pipeline names, unsupported evidence claims, unknown metrics, invalid thresholds, and duplicate service IDs fail catalogue loading rather than silently producing recommendations.
 
