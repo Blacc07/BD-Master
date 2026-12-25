@@ -12,7 +12,8 @@ from bd_master.discovery.review import SignalReviewState, validate_transition
 from bd_master.models import AuditEvent, Company, Contact, DecisionStatus, Evidence, Opportunity, Pipeline
 from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS
 from bd_master.qualification.automated_analyst import (
-    ANALYST_PRINCIPAL, sign_automated_decision, verify_automated_decision_signature,
+    ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
+    verify_automated_decision_signature,
 )
 from bd_master.qualification.opportunities import build_business_opportunities
 from bd_master.qualification.service_matching import (
