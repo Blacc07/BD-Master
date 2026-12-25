@@ -1758,8 +1758,8 @@ class SQLiteRepository:
                         or now_dt - evidence_time > timedelta(days=90)):
                     continue
                 declaration = re.search(
-                    r"\\bBinance\\s+(?:spot\\s+)?(?:trading\\s+)?symbol\\s*(?:is|:)\\s*"
-                    + re.escape(symbol) + r"\\b",
+                    r"\bBinance\s+(?:spot\s+)?(?:trading\s+)?symbol\s*(?:is|:)\s*"
+                    + re.escape(symbol) + r"\b",
                     row["excerpt"], re.IGNORECASE,
                 )
                 if declaration:
