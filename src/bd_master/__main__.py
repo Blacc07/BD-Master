@@ -1092,6 +1092,7 @@ def build_parser() -> argparse.ArgumentParser:
     db_upload.add_argument("--backup", required=True)
     db_upload.add_argument("--destination", required=True, help="Exact s3://bucket/key destination")
     db_upload.add_argument("--kms-key-id", default=None, help="Optional AWS KMS key ID or ARN; otherwise use SSE-S3")
+    db_upload.add_argument("--minimum-retention-days", type=int, default=30)
 
     db_download = subparsers.add_parser(
         "db-backup-download", help="Download and verify an encrypted backup from S3",
@@ -1238,6 +1239,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "db-backup-upload":
         result = upload_encrypted_backup_to_s3(
             args.backup, args.destination, kms_key_id=args.kms_key_id,
+            minimum_retention_days=args.minimum_retention_days,
         )
         print(json.dumps(result, indent=2))
     elif args.command == "db-backup-protection-check":
