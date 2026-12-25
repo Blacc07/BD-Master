@@ -9,9 +9,10 @@ from dataclasses import dataclass
 from datetime import datetime
 import json
 import math
+import re
 from types import MappingProxyType
 from typing import Any, Mapping, Protocol, Sequence
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 from bd_master.models import Pipeline
 
@@ -24,6 +25,16 @@ MAX_OBSERVATION_PAYLOAD_BYTES = 64 * 1024
 MAX_OBSERVATION_NESTING = 16
 MAX_OBSERVATION_NODES = 4096
 MAX_PROVENANCE_TEXT_LENGTH = 4096
+
+_SECRET_TEXT_PATTERN = re.compile(
+    r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"
+    r"|\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password)"
+    r"\s*[:=]\s*['\"]?[^,\s'\";]{6,}"
+)
+_SECRET_QUERY_KEYS = {
+    "api_key", "apikey", "access_token", "refresh_token",
+    "client_secret", "secret", "password", "authorization",
+}
 
 COMMERCIAL_DIMENSIONS = {
     Pipeline.MARKET_MAKING_HFT: frozenset({
@@ -103,6 +114,16 @@ class CommercialObservation:
             or port not in (None, 443)
         ):
             raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
+        if any(
+            key.lower() in _SECRET_QUERY_KEYS
+            for key, _ in parse_qsl(parsed.query, keep_blank_values=True)
+        ):
+            raise CommercialAdapterError("source_url must not contain credential query parameters")
+        if any(
+            _SECRET_TEXT_PATTERN.search(text)
+            for text in (self.source_name, self.source_group, self.excerpt)
+        ):
+            raise CommercialAdapterError("provenance text appears to contain credential material")
 
         if len(self.company_id) > MAX_PROVENANCE_TEXT_LENGTH or len(self.dimension) > MAX_PROVENANCE_TEXT_LENGTH:
             raise CommercialAdapterError("company_id or dimension exceeds the provenance text limit")
