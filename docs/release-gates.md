@@ -359,3 +359,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - The validated provider method is snapshotted before execution, so dynamic attribute lookup cannot swap the callable after validation. Added a regression for a method property that becomes non-callable on its second read.
 
 - Extended the provenance credential filter recursively into structured observation values. Credential-named mapping keys and bearer/basic-token or key/secret assignment strings are rejected before immutable payload publication. Added nested payload regressions.
+
+- Expanded the credential-field denylist to cover API/auth/bearer tokens, private/signing keys, credentials, secrets, passwords, and authorization fields in both observation payloads and company website query/fragment parameters.
