@@ -995,3 +995,27 @@ def test_s3_backup_retention_policy_cannot_be_lowered_below_30_days(tmp_path):
         verify_s3_backup_bucket_protection(
             "private-backups", minimum_retention_days=29,
         )
+
+
+def test_offsite_upload_refuses_unprotected_bucket_before_transfer(tmp_path, monkeypatch):
+    import subprocess
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    backup = tmp_path / "backup.gpg"
+    backup.write_bytes(b"encrypted backup")
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[1:3] == ["s3api", "get-bucket-versioning"]:
+            return subprocess.CompletedProcess(args, 0, '{"Status":"Suspended"}', "")
+        raise AssertionError("Upload must not begin when bucket protection preflight fails")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="versioning is not enabled"):
+        upload_encrypted_backup_to_s3(
+            backup, "s3://private-backups/prod/backup.gpg",
+        )
+    assert len(calls) == 1
+    assert calls[0][1:3] == ["s3api", "get-bucket-versioning"]
