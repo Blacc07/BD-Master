@@ -205,6 +205,7 @@ def test_backup_retention_defaults_to_preview_and_preserves_latest(tmp_path):
     )
 
     assert result["mode"] == "PREVIEW"
+    assert result["directory"] == str(tmp_path)
     assert result["candidate_count"] == 6
     assert result["expired_count"] == 4
     assert len(result["would_remove"]) == 4
