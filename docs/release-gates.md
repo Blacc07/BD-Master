@@ -292,3 +292,11 @@ Exact code/test head `3b5ce9f4b45d1eab3c3fff2020a888b2e94dd565` passed:
 - PR run #1862: **715 tests passed**; GPG AES-256 state-encryption round-trip passed.
 
 The earlier intermediate test head exposed an escaping error in the new validator and failed its six new cases; the validator was corrected and both fresh exact-head runs above passed. This is local input-validation evidence only and does not close operational restore or production acceptance gates.
+
+
+## Autonomous qualification exclusion parity — 2026-12-25
+
+- The reviewed-evidence decision engine now enforces the same explicit pipeline exclusions as the legacy hard-gate path: `retail_only_signal` and `unsupported_entity` for HFT; `consumer_only_signal` and `unsupported_entity` for Crypto Payments.
+- Any such reviewed exclusion claim is definitive and overrides otherwise-positive mandatory checks and commercial metrics. It cannot be averaged away by a high score.
+- Added parameterized autonomous-decision regressions for both pipelines, with otherwise-complete positive evidence and metrics plus an explicit exclusion claim. Expected result is `REJECTED` and no submission eligibility.
+- This closes a code-path consistency gap; it does not establish live commercial-provider coverage or pass Gate 1. CI verification for the exact updated head is pending.
