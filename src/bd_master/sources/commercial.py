@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+import json
 import math
 from types import MappingProxyType
 from typing import Any, Mapping, Protocol, Sequence
@@ -17,6 +18,12 @@ from bd_master.models import Pipeline
 
 class CommercialAdapterError(ValueError):
     """A commercial adapter returned an unsafe or misattributed observation."""
+
+
+MAX_OBSERVATION_PAYLOAD_BYTES = 64 * 1024
+MAX_OBSERVATION_NESTING = 16
+MAX_OBSERVATION_NODES = 4096
+MAX_PROVENANCE_TEXT_LENGTH = 4096
 
 
 def thaw(item: Any) -> Any:
@@ -53,10 +60,16 @@ class CommercialObservation:
             raise CommercialAdapterError("value must be a structured mapping")
         if not isinstance(self.source_name, str) or not self.source_name.strip():
             raise CommercialAdapterError("source_name is required")
+        if len(self.source_name) > MAX_PROVENANCE_TEXT_LENGTH:
+            raise CommercialAdapterError("source_name exceeds the provenance text limit")
         if not isinstance(self.source_group, str) or not self.source_group.strip():
             raise CommercialAdapterError("source_group is required")
+        if len(self.source_group) > MAX_PROVENANCE_TEXT_LENGTH:
+            raise CommercialAdapterError("source_group exceeds the provenance text limit")
         if not isinstance(self.excerpt, str) or not self.excerpt.strip():
             raise CommercialAdapterError("an exact source excerpt is required")
+        if len(self.excerpt) > MAX_PROVENANCE_TEXT_LENGTH:
+            raise CommercialAdapterError("source excerpt exceeds the provenance text limit")
         if not isinstance(self.observed_at, datetime) or self.observed_at.tzinfo is None or self.observed_at.utcoffset() is None:
             raise CommercialAdapterError("observed_at must be timezone-aware")
         if self.attribution_status not in {"UNVERIFIED", "REVIEW_REQUIRED"}:
@@ -78,9 +91,22 @@ class CommercialObservation:
         ):
             raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
 
-        # Snapshot and freeze a strict JSON-compatible payload. Frozen dataclasses
-        # alone do not protect nested dicts/lists from mutation by provider code.
-        def freeze(item: Any) -> Any:
+        if len(self.company_id) > MAX_PROVENANCE_TEXT_LENGTH or len(self.dimension) > MAX_PROVENANCE_TEXT_LENGTH:
+            raise CommercialAdapterError("company_id or dimension exceeds the provenance text limit")
+        if not isinstance(self.source_url, str) or len(self.source_url) > MAX_PROVENANCE_TEXT_LENGTH:
+            raise CommercialAdapterError("source_url exceeds the provenance text limit")
+
+        # Snapshot and freeze a strict JSON-compatible payload. Enforce structural
+        # and byte limits before accepting provider-controlled nested data.
+        node_count = 0
+
+        def freeze(item: Any, depth: int = 0) -> Any:
+            nonlocal node_count
+            node_count += 1
+            if node_count > MAX_OBSERVATION_NODES:
+                raise CommercialAdapterError("observation payload exceeds the node limit")
+            if depth > MAX_OBSERVATION_NESTING:
+                raise CommercialAdapterError("observation payload exceeds the nesting limit")
             if item is None or isinstance(item, (str, bool, int)):
                 return item
             if isinstance(item, float):
@@ -92,13 +118,23 @@ class CommercialObservation:
                 for key, nested in item.items():
                     if not isinstance(key, str):
                         raise CommercialAdapterError("observation mapping keys must be strings")
-                    frozen[key] = freeze(nested)
+                    frozen[key] = freeze(nested, depth + 1)
                 return MappingProxyType(frozen)
             if isinstance(item, (list, tuple)):
-                return tuple(freeze(nested) for nested in item)
+                return tuple(freeze(nested, depth + 1) for nested in item)
             raise CommercialAdapterError("observation values must contain only JSON-compatible data")
 
-        object.__setattr__(self, "value", freeze(self.value))
+        frozen_value = freeze(self.value)
+        try:
+            payload_size = len(json.dumps(
+                thaw(frozen_value), ensure_ascii=False, allow_nan=False,
+                separators=(",", ":"),
+            ).encode("utf-8"))
+        except (TypeError, ValueError, UnicodeEncodeError) as exc:
+            raise CommercialAdapterError("observation payload is not valid UTF-8 JSON") from exc
+        if payload_size > MAX_OBSERVATION_PAYLOAD_BYTES:
+            raise CommercialAdapterError("observation payload exceeds the 64 KiB limit")
+        object.__setattr__(self, "value", frozen_value)
 
     def to_record(self) -> dict[str, Any]:
         """Return a serializable research record with an explicit safety boundary."""
