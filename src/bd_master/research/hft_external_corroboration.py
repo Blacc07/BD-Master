@@ -161,6 +161,7 @@ def assess_hft_external_article(
         "NO_EXPLICIT_HFT_ACTIVITY_MATCH"
     )
     fingerprint = hashlib.sha256(re.sub(r"\s+", " ", body).strip().casefold().encode("utf-8")).hexdigest()
+    similarity = compare_article_text(body, prior_content_shingles or [])
     return {
         "record_type": "HFT_EXTERNAL_CORROBORATION_CANDIDATE",
         "company_id": company.get("company_id"),
