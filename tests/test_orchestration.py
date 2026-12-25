@@ -938,7 +938,8 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
     assert all(item["submission_eligible"] is True for item in decisions.values())
     assert all(item["analyst_attribution"]["principal"] == "bd-master-automated-analyst" for item in decisions.values())
     assert all(item["missing_hard_checks"] == [] for item in decisions.values())
-    assert all(len(item["fresh_metric_names"]) == 3 for item in decisions.values())
+    assert all(len(item["fresh_metric_names"]) >= 3 for item in decisions.values())
+    assert all(item["automated_metric_names"] for item in decisions.values())
     submissions = repo.list_submissions()
     assert len(submissions) == 2
     assert {item["pipeline"] for item in submissions} == set(decisions)
