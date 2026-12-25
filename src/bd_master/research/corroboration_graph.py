@@ -86,7 +86,7 @@ def build_corroboration_graph(
             for relationship in publisher_relation.get("shared_relationships", []):
                 edges.append({
                     **edge_base,
-                    "relationship": relationship.get("relationship"),
+                    "relationship": relationship.get("type"),
                     "registry_evidence_urls": relationship.get("evidence_urls", []),
                     "publisher_relationship_only": True,
                 })
