@@ -27,10 +27,9 @@ def test_hft_cli_verification_hands_off_to_explicit_evidence_review(tmp_path, ca
     monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "reviewer-verified")
 
     cli.main([
-        "research", company.company_id, "hft-verify",
+        "research", company.company_id, "--db", str(database), "hft-verify",
         "--url", "https://example.com/liquidity",
         "--purpose", "institutional",
-        "--db", str(database),
     ])
     created = json.loads(capsys.readouterr().out)
     assessment_id = created["assessment_id"]
@@ -72,9 +71,9 @@ def test_hft_verification_rejects_page_without_exact_company_identity(tmp_path, 
         },
     )
     cli.main([
-        "research", company.company_id, "hft-verify",
+        "research", company.company_id, "--db", str(database), "hft-verify",
         "--url", "https://example.com/liquidity",
-        "--purpose", "institutional", "--db", str(database),
+        "--purpose", "institutional",
     ])
     result = json.loads(capsys.readouterr().out)
     assert result["verification"]["status"] == "IDENTITY_NOT_ESTABLISHED"
