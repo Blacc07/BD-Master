@@ -423,3 +423,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - First-party JSON-LD containing common credential field names or bearer/basic-token/key assignment patterns is now omitted from report output, and publication dates from that block are ignored. Added a credential-bearing JSON-LD regression.
 
 - Strengthened first-party URL tests to assert unsafe credential/ambiguous URLs are rejected before DNS resolution, proving the preflight does not make a network lookup on rejected inputs.
+
+- Tightened JSON-LD credential detection to inspect quoted structured field names (for example `api_key` and `access_token`) as well as bearer/key assignment text, ensuring JSON object syntax cannot bypass the raw-text pattern.
