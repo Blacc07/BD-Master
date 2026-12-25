@@ -12,7 +12,7 @@ import math
 import re
 from types import MappingProxyType
 from typing import Any, Mapping, Protocol, Sequence
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, unquote_plus, urlsplit
 
 from bd_master.models import Pipeline
 
@@ -110,7 +110,7 @@ class CommercialObservation:
             raise CommercialAdapterError("source_url exceeds the provenance text limit")
         if any(character.isspace() or ord(character) <= 32 or ord(character) == 127 or character == "\\" for character in self.source_url):
             raise CommercialAdapterError("source_url must not contain whitespace or backslashes")
-        if _SECRET_TEXT_PATTERN.search(self.source_url):
+        if _SECRET_TEXT_PATTERN.search(unquote_plus(self.source_url)):
             raise CommercialAdapterError("source_url appears to contain credential material")
         try:
             parsed = urlsplit(self.source_url)
