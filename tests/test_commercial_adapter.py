@@ -43,13 +43,20 @@ def test_commercial_observation_rejects_dimensions_outside_pipeline_contract(pip
 def test_commercial_dimension_allowlist_matches_qualification_dimensions():
     from bd_master.sources.commercial import COMMERCIAL_DIMENSIONS
 
-    assert {
+    commercial_dimensions = {
         pipeline.value: set(dimensions)
         for pipeline, dimensions in COMMERCIAL_DIMENSIONS.items()
-    } == {
+    }
+    qualification_dimensions = {
         pipeline: set(dimensions)
         for pipeline, dimensions in PIPELINE_DIMENSIONS.items()
     }
+    assert all(
+        required <= commercial_dimensions[pipeline]
+        for pipeline, required in qualification_dimensions.items()
+    )
+    assert "reported_customer_count" in commercial_dimensions[Pipeline.CRYPTO_PAYMENTS.value]
+    assert "reported_customer_count" not in commercial_dimensions[Pipeline.MARKET_MAKING_HFT.value]
 
 
 def test_commercial_observation_accepts_pipeline_specific_hft_dimension():
