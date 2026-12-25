@@ -1,0 +1,141 @@
+"""Provider-neutral contract for company-specific commercial research adapters.
+
+Adapter observations are research inputs only. They never become qualification
+evidence or commercial metrics without the existing independent review path.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+import math
+from typing import Any, Mapping, Protocol, Sequence
+from urllib.parse import urlsplit
+
+from bd_master.models import Pipeline
+
+
+class CommercialAdapterError(ValueError):
+    """A commercial adapter returned an unsafe or misattributed observation."""
+
+
+@dataclass(frozen=True, slots=True)
+class CommercialObservation:
+    company_id: str
+    pipeline: Pipeline
+    dimension: str
+    value: Mapping[str, Any]
+    source_name: str
+    source_url: str
+    excerpt: str
+    observed_at: datetime
+    source_group: str
+    attribution_status: str = "UNVERIFIED"
+    qualification_usable: bool = False
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.company_id, str) or not self.company_id.strip():
+            raise CommercialAdapterError("company_id is required")
+        if not isinstance(self.pipeline, Pipeline):
+            raise CommercialAdapterError("pipeline must be a supported Pipeline")
+        if not isinstance(self.dimension, str) or not self.dimension.strip():
+            raise CommercialAdapterError("dimension is required")
+        if not isinstance(self.value, Mapping):
+            raise CommercialAdapterError("value must be a structured mapping")
+        if not isinstance(self.source_name, str) or not self.source_name.strip():
+            raise CommercialAdapterError("source_name is required")
+        if not isinstance(self.source_group, str) or not self.source_group.strip():
+            raise CommercialAdapterError("source_group is required")
+        if not isinstance(self.excerpt, str) or not self.excerpt.strip():
+            raise CommercialAdapterError("an exact source excerpt is required")
+        if not isinstance(self.observed_at, datetime) or self.observed_at.tzinfo is None or self.observed_at.utcoffset() is None:
+            raise CommercialAdapterError("observed_at must be timezone-aware")
+        if self.attribution_status not in {"UNVERIFIED", "REVIEW_REQUIRED"}:
+            raise CommercialAdapterError("adapter attribution must remain unverified or review-required")
+        if self.qualification_usable is not False:
+            raise CommercialAdapterError("adapter observations must never be qualification-usable")
+
+        try:
+            parsed = urlsplit(self.source_url)
+            port = parsed.port
+        except (TypeError, ValueError) as exc:
+            raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL") from exc
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or port not in (None, 443)
+        ):
+            raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
+
+        # Reject non-finite numeric values even when nested in the payload.
+        def check_finite(item: Any) -> None:
+            if isinstance(item, float) and not math.isfinite(item):
+                raise CommercialAdapterError("observation values must be finite")
+            if isinstance(item, Mapping):
+                for nested in item.values():
+                    check_finite(nested)
+            elif isinstance(item, (list, tuple)):
+                for nested in item:
+                    check_finite(nested)
+        check_finite(self.value)
+
+    def to_record(self) -> dict[str, Any]:
+        """Return a serializable research record with an explicit safety boundary."""
+        return {
+            "record_type": "COMMERCIAL_RESEARCH_OBSERVATION",
+            "company_id": self.company_id,
+            "pipeline": self.pipeline.value,
+            "dimension": self.dimension,
+            "value": dict(self.value),
+            "source_name": self.source_name,
+            "source_url": self.source_url,
+            "excerpt": self.excerpt,
+            "observed_at": self.observed_at.isoformat(),
+            "source_group": self.source_group,
+            "attribution_status": self.attribution_status,
+            "qualification_usable": False,
+            "qualification_effect": "NONE",
+        }
+
+
+class CommercialResearchAdapter(Protocol):
+    """Read-only adapter contract for company-specific commercial observations."""
+
+    name: str
+
+    def fetch_company_observations(
+        self, company: Mapping[str, str], pipeline: Pipeline,
+    ) -> Sequence[CommercialObservation]:
+        """Return provenance-complete, non-qualifying observations for one company."""
+        ...
+
+
+def validate_company_observations(
+    observations: Sequence[CommercialObservation],
+    *,
+    company_id: str,
+    pipeline: Pipeline,
+) -> list[CommercialObservation]:
+    """Fail closed on cross-company/pipeline data and duplicate source dimensions."""
+    if not isinstance(observations, (list, tuple)):
+        raise CommercialAdapterError("adapter observations must be a list or tuple")
+    if not isinstance(company_id, str) or not company_id.strip():
+        raise CommercialAdapterError("company_id is required")
+    if not isinstance(pipeline, Pipeline):
+        raise CommercialAdapterError("pipeline must be a supported Pipeline")
+    validated: list[CommercialObservation] = []
+    seen: set[tuple[str, str, str]] = set()
+    for item in observations:
+        if not isinstance(item, CommercialObservation):
+            raise CommercialAdapterError("adapter returned an unsupported observation type")
+        if item.company_id != company_id:
+            raise CommercialAdapterError("adapter returned an observation for a different company")
+        if item.pipeline is not pipeline:
+            raise CommercialAdapterError("adapter returned an observation for a different pipeline")
+        key = (item.dimension, item.source_url, item.source_group)
+        if key in seen:
+            raise CommercialAdapterError("adapter returned a duplicate dimension/source observation")
+        seen.add(key)
+        validated.append(item)
+    return validated
