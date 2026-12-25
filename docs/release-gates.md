@@ -389,3 +389,11 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - URL whitespace rejection includes Unicode whitespace (not only ASCII space/control characters); regressions cover non-breaking spaces in both company and source URLs.
 
 - Added a real-SQLite `persist=True, evaluate_reviewed=True` cycle with a report-only Crypto Payments provider observation and no independently reviewed evidence/metrics. It proves the observation is not persisted as evidence or a metric, creates no qualification decision, and yields no internal submission even when reviewed qualification evaluation is enabled.
+
+
+## S3 upload version pinning — 2026-12-25
+
+- Replaced generic `aws s3 cp` upload plus current-key HEAD with `s3api put-object`. The uploader captures the concrete non-null VersionId returned by the write, then performs `head-object --version-id` and requires the returned version to match before accepting size, SHA-256 metadata, SSE and COMPLIANCE retention.
+- This removes the identified concurrent-writer race in which a later object version could become current between upload and verification.
+- The implementation uses single-request PutObject and therefore fails closed for encrypted backups larger than 5 GB; multipart upload is not implemented and must not be substituted with an unpinned generic copy.
+- Added tests for exact-version HEAD pinning, a mismatched HEAD VersionId, missing upload VersionId, and the 5 GB limit. CI has not yet executed these changes because GitHub-hosted runner allocation remains unavailable.
