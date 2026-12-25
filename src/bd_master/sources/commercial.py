@@ -116,8 +116,6 @@ class CommercialObservation:
             for character in decoded_source_url
         ):
             raise CommercialAdapterError("source_url must not contain encoded controls or backslashes")
-        if _SECRET_TEXT_PATTERN.search(decoded_source_url):
-            raise CommercialAdapterError("source_url appears to contain credential material")
         try:
             parsed = urlsplit(self.source_url)
             port = parsed.port
@@ -137,6 +135,8 @@ class CommercialObservation:
             for key, _ in parse_qsl(component, keep_blank_values=True)
         ):
             raise CommercialAdapterError("source_url must not contain credential query parameters or fragments")
+        if _SECRET_TEXT_PATTERN.search(decoded_source_url):
+            raise CommercialAdapterError("source_url appears to contain credential material")
         if any(
             _SECRET_TEXT_PATTERN.search(text)
             for text in (self.source_name, self.source_group, self.excerpt)
