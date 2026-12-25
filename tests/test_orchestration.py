@@ -1213,6 +1213,17 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
         Pipeline.MARKET_MAKING_HFT.value, Pipeline.CRYPTO_PAYMENTS.value,
     }
 
+    # Replaying the same discovery/evaluation cycle must not duplicate accepted work.
+    second_result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "empty-feeds.toml",
+        persist=True, evaluate_reviewed=True, actor="acceptance-test",
+    )
+    assert len(repo.list_submissions()) == 2
+    assert len(repo.list_identity_match_candidates()) == 2
+    assert {
+        item["pipeline"] for item in second_result["reviewed_qualification_results"]
+    } == {Pipeline.MARKET_MAKING_HFT.value, Pipeline.CRYPTO_PAYMENTS.value}
+
 
 class HFTExternalRepository(FakeRepository):
     def __init__(self):
