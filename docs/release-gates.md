@@ -266,3 +266,11 @@ tests, and real-prospect shadow validation remain outstanding.
 - Added a race regression test where the GET response reports a different VersionId than HEAD; the download must fail and leave no published destination file.
 
 - Added workflow-security regression checks that keep live-smoke and feed-health manual-only; live-smoke must remain dry-run against a runner-temporary database with no --persist or --autonomous flags.
+
+
+## SQLite WAL backup and failed-publication regression — 2026-12-25
+
+- Added a live SQLite WAL-mode test that keeps the writer connection open, disables automatic WAL checkpointing, commits a row, and verifies the online backup contains that committed WAL data.
+- Added a failure-atomicity test proving a corrupt SQLite source cannot replace an existing backup artifact.
+- Exact PR head `3f18af2480b41a34cc16cccbf42af31a3e8449e7` passed PR workflow #1847: **706 tests passed in 20.45s**, followed by the GPG AES-256 state-encryption round-trip.
+- This is automated local-filesystem coverage. It does not constitute a live protected S3 restore drill or application-level reconciliation. Off-host recovery, production-state environment configuration, reviewer authorization service, live-source smoke test, and real-prospect shadow trials remain operational blockers.
