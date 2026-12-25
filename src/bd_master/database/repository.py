@@ -335,7 +335,7 @@ class SQLiteRepository:
                         or not isinstance(symbol, str)
                         or re.fullmatch(r"[A-Z0-9]{5,20}", symbol) is None
                         or re.search(
-                            r"\\bBinance\\s+(?:spot\\s+)?(?:trading\\s+)?symbol\\s*(?:is|:)\\s*"
+                            r"\bBinance\s+(?:spot\s+)?(?:trading\s+)?symbol\s*(?:is|:)\s*"
                             + re.escape(symbol) + r"\\b",
                             claim.get("excerpt", ""),
                         ) is None):
@@ -711,7 +711,7 @@ class SQLiteRepository:
                                 or not isinstance(symbol, str)
                                 or re.fullmatch(r"[A-Z0-9]{5,20}", symbol) is None
                                 or re.search(
-                                    r"\\bBinance\\s+(?:spot\\s+)?(?:trading\\s+)?symbol\\s*(?:is|:)\\s*"
+                                    r"\bBinance\s+(?:spot\s+)?(?:trading\s+)?symbol\s*(?:is|:)\s*"
                                     + re.escape(symbol) + r"\\b",
                                     item.get("excerpt", ""),
                                 ) is None):
