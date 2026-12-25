@@ -183,6 +183,42 @@ def test_can_disable_timestamp_enrichment_explicitly():
 
 
 
+def test_default_rpc_transport_requires_json_content_type(monkeypatch):
+    import io
+    from types import SimpleNamespace
+    import bd_master.sources.evm_transfer_research as module
+
+    class Response:
+        def __init__(self, content_type):
+            self.headers = SimpleNamespace(get_content_type=lambda: content_type)
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, limit):
+            return b'{"jsonrpc":"2.0","id":1,"result":"0x1"}'
+
+    class Opener:
+        def __init__(self, content_type):
+            self.content_type = content_type
+        def open(self, request, timeout):
+            return Response(self.content_type)
+
+    monkeypatch.setattr(module, "build_opener", lambda *handlers: Opener("application/json"))
+    result = module._default_transport(
+        "https://rpc.example", payload={"jsonrpc": "2.0", "id": 1},
+        timeout=5, max_bytes=1024,
+    )
+    assert result["result"] == "0x1"
+
+    monkeypatch.setattr(module, "build_opener", lambda *handlers: Opener("text/html"))
+    with pytest.raises(ChainResearchUnavailable, match="content type"):
+        module._default_transport(
+            "https://rpc.example", payload={"jsonrpc": "2.0", "id": 1},
+            timeout=5, max_bytes=1024,
+        )
+
+
 def test_rpc_url_rejects_nonstandard_ports():
     with pytest.raises(ValueError, match="standard port"):
         adapter(url="https://rpc.example:8443")
