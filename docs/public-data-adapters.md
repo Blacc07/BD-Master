@@ -217,3 +217,5 @@ Commercial observations are also rejected if source URLs contain credential-bear
 Before company records are shared with a commercial adapter, any supplied website must be a credential-free standard-port HTTPS URL. URLs containing user information, nonstandard ports, or credential-bearing query/fragment parameters are rejected before provider execution. This protects the provider boundary from secrets accidentally embedded in a stored company URL.
 
 The dispatcher also snapshots each validated provider callable before execution rather than looking the method up again later. This prevents a mutable/dynamic adapter property from swapping the implementation after its interface has passed validation. A regression verifies the method property is read exactly once.
+
+The same credential checks apply recursively to structured observation values: credential-named fields (for example `api_key`, `access_token`, `client_secret`, or `password`) and strings containing common bearer/basic-token or key/secret assignment patterns are rejected before the observation can be reported.
