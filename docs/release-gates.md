@@ -329,6 +329,6 @@ The earlier intermediate test head exposed an escaping error in the new validato
 
 ## Stale-evidence orchestration acceptance — 2026-12-25
 
-- Added a real-SQLite run-cycle test that seeds fresh company identity evidence and HFT activity evidence older than the 90-day limit. The cycle report must identify the stale activity claim and `OBSERVATION_EXCEEDS_MAXIMUM_AGE`, keep the candidate ineligible, and create no internal submission.
+- Added parameterized real-SQLite run-cycle tests for both pipelines: fresh company identity evidence is paired with HFT market activity or Crypto Payments transaction activity older than the 90-day limit. The cycle report must identify the stale activity claim and `OBSERVATION_EXCEEDS_MAXIMUM_AGE`, keep the candidate ineligible, and create no internal submission.
 - Existing real-SQLite positive-plus-negative exclusion tests also exercise conflicting qualification signals: complete positive evidence and strong metrics cannot override a reviewed `retail_only_signal` / `consumer_only_signal` or shared `unsupported_entity` exclusion.
 - These tests expand the automated acceptance matrix; fresh CI for the latest branch head is pending because recent GitHub-hosted runner allocation attempts failed before executing steps. No pass is claimed for the new tests until a runner completes them.
