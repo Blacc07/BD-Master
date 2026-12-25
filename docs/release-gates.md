@@ -253,3 +253,5 @@ tests, and real-prospect shadow validation remain outstanding.
 - The S3 upload path now runs the bucket versioning/Object Lock preflight before transfer and refuses to upload when the bucket is not protected. It then independently verifies the uploaded object's COMPLIANCE mode and retain-until interval from S3's LastModified timestamp. Tests confirm a failed preflight results in no upload command.
 
 - Bucket preflight now checks versioning first and stops immediately when it is suspended/disabled, before requesting Object Lock configuration or attempting any upload.
+
+- Off-site downloads now apply the same hard 30-day COMPLIANCE retention check before fetching the object. They validate S3's server-reported LastModified/retain-until interval and reject GOVERNANCE mode or missing/short retention metadata. The download CLI accepts a higher minimum; regression tests verify an unprotected object is rejected before any download and cover the CLI argument.
