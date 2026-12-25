@@ -28,12 +28,12 @@ _SECRET_JSON_KEY_PATTERN = re.compile(
 )
 TIMEOUT_SECONDS = 12
 USER_AGENT = "BD-Master-Research/0.1 (+https://github.com/Blacc07/BD-Master)"
-_SECRET_URL_KEYS = {
+_SECRET_URL_KEYS = frozenset({
     "api_key", "apikey", "api_token", "auth_token", "bearer_token",
     "access_token", "refresh_token", "client_secret", "private_key",
     "secret_key", "signing_key", "credential", "credentials",
     "secret", "password", "authorization", "token", "key",
-}
+})
 
 
 def _host(url: str) -> str:
