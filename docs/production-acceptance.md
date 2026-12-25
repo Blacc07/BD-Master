@@ -81,6 +81,10 @@ The proposed service-level design and threat boundaries are documented in [revie
 
 The integrity implementation from PR #51 has been integrated into the umbrella branch: `src/bd_master/database/integrity.py`, `scripts/verify_sqlite_state.py`, and regression tests for structural integrity, foreign-key violations, corruption, symlink rejection, connection failures, and workflow ordering. The integrated `daily-discovery` workflow now checks restored state before discovery, checks state after qualification, then decrypts the new ciphertext, compares it byte-for-byte with the source snapshot, checks the decrypted copy, and only then publishes the state branch. Workflow-level permissions remain read-only by default; write access is job-scoped; the job is main-gated and uses the `production-state` environment secret. These checks are CI-validated only; live restore drills, environment configuration and independent backup remain pending.
 
+## Historical implementation snapshots
+
+The dated implementation snapshots below are retained as an audit trail. Their head SHAs, test counts, and statements of what was "latest" describe the repository at those earlier points in time and are superseded by the current status and current integration branch sections above. Do not use these historical entries as current release evidence.
+
 ## Latest verified snapshot — 2026-12-25
 
 The current umbrella integration head is `5e1a8d45b7340ef8e8e318d9d5266fc02accf249`
