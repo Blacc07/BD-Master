@@ -172,7 +172,16 @@ def test_sqlite_run_cycle_keeps_incomplete_prospect_ineligible(monkeypatch, tmp_
 
 
 
-def test_sqlite_run_cycle_reports_stale_evidence_and_keeps_candidate_ineligible(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("pipeline", "stale_claim"),
+    [
+        (Pipeline.MARKET_MAKING_HFT, "market_making_or_hft_activity"),
+        (Pipeline.CRYPTO_PAYMENTS, "verified_payment_activity"),
+    ],
+)
+def test_sqlite_run_cycle_reports_stale_evidence_and_keeps_candidate_ineligible(
+    monkeypatch, tmp_path, pipeline, stale_claim,
+):
     monkeypatch.setenv(
         "BD_MASTER_ANALYST_KEY",
         "test-only-secret-material-that-is-at-least-32-bytes-long",
@@ -192,12 +201,12 @@ def test_sqlite_run_cycle_reports_stale_evidence_and_keeps_candidate_ineligible(
         },
     )
 
-    repo = SQLiteRepository(tmp_path / "stale-cycle.sqlite3")
+    repo = SQLiteRepository(tmp_path / f"{pipeline.value}-stale-cycle.sqlite3")
     company = Company("Stale Evidence Firm", "https://example.com")
     repo.save_company(company, actor="acceptance-setup")
     now = datetime.now(timezone.utc)
     repo.add_evidence(
-        company.company_id, Pipeline.MARKET_MAKING_HFT.value,
+        company.company_id, pipeline.value,
         Evidence(
             "Official company website", "https://example.com/about",
             "company_identity_and_first_party_presence",
@@ -207,11 +216,11 @@ def test_sqlite_run_cycle_reports_stale_evidence_and_keeps_candidate_ineligible(
         actor="reviewer",
     )
     repo.add_evidence(
-        company.company_id, Pipeline.MARKET_MAKING_HFT.value,
+        company.company_id, pipeline.value,
         Evidence(
-            "Old market activity report", "https://markets.example/activity",
-            "market_making_or_hft_activity",
-            "Historical market-making activity statement.",
+            "Old commercial activity report", "https://independent.example/activity",
+            stale_claim,
+            "Historical commercial activity statement.",
             observed_at=now - timedelta(days=91),
             confidence=0.99,
         ),
@@ -220,7 +229,7 @@ def test_sqlite_run_cycle_reports_stale_evidence_and_keeps_candidate_ineligible(
 
     result = orchestration.run_cycle(
         repo, config_path=tmp_path / "empty-feeds.toml",
-        pipeline=Pipeline.MARKET_MAKING_HFT.value, persist=True,
+        pipeline=pipeline.value, persist=True,
         evaluate_reviewed=True, actor="gate1-stale-acceptance",
     )
 
@@ -229,8 +238,8 @@ def test_sqlite_run_cycle_reports_stale_evidence_and_keeps_candidate_ineligible(
     assert decision["submission_eligible"] is False
     assert decision["status"] in {"EXCLUDE", "MONITOR"}
     assert any(
-        item["claim"] == "market_making_or_hft_activity"
+        item["claim"] == stale_claim
         and item["reason"] == "OBSERVATION_EXCEEDS_MAXIMUM_AGE"
         for item in decision["stale_evidence_excluded"]
     )
-    assert repo.list_submissions(Pipeline.MARKET_MAKING_HFT.value) == []
+    assert repo.list_submissions(pipeline.value) == []
