@@ -10,16 +10,16 @@ from types import MappingProxyType
 from typing import Mapping, Sequence
 
 from bd_master.models import Pipeline
-MAX_COMMERCIAL_ADAPTERS = 10
-MAX_COMMERCIAL_COMPANIES = 50
-MAX_COMMERCIAL_PROVIDER_CALLS = 1000
-
-
 from bd_master.sources.commercial import (
     CommercialAdapterError,
     CommercialResearchAdapter,
     validate_company_observations,
 )
+
+
+MAX_COMMERCIAL_ADAPTERS = 10
+MAX_COMMERCIAL_COMPANIES = 50
+MAX_COMMERCIAL_PROVIDER_CALLS = 1000
 
 
 def collect_commercial_research(
@@ -29,8 +29,9 @@ def collect_commercial_research(
 ) -> dict:
     """Collect bounded observations, isolating provider failures per company.
 
-    Callers are responsible for bounding the supplied company list. An adapter
-    may only return observations for the exact company/pipeline requested.
+    The dispatcher enforces hard fan-out limits and exposes only minimal company
+    identity fields. An adapter may only return observations for the exact
+    company/pipeline requested.
     Provider errors are reported as unavailable, never as empty/zero metrics.
     """
     if not isinstance(adapters, (list, tuple)):
@@ -93,8 +94,6 @@ def collect_commercial_research(
     for company in safe_companies:
         company_id = company["company_id"]
         for pipeline in pipelines:
-            if not isinstance(pipeline, Pipeline):
-                raise ValueError("pipelines must contain Pipeline values")
             for adapter in adapters:
                 attempted += 1
                 try:
