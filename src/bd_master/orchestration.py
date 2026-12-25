@@ -497,6 +497,13 @@ def run_cycle(
             if isinstance(item.get("candidate"), dict)
             and item.get("candidate", {}).get("content_fingerprint")
         ]
+        prior_content_shingles = [
+            item.get("candidate", {}).get("content_shingles")
+            for item in prior_hft_candidates
+            if isinstance(item.get("candidate"), dict)
+            and isinstance(item.get("candidate", {}).get("content_shingles"), list)
+            and item.get("candidate", {}).get("content_shingles")
+        ]
         for article_url in article_urls:
             try:
                 page = inspect_first_party_page(
@@ -513,6 +520,7 @@ def run_cycle(
                     company, company["website"], observation,
                     prior_source_urls=prior_publisher_domains,
                     prior_content_fingerprints=prior_fingerprints,
+                    prior_content_shingles=prior_content_shingles,
                 )
                 hft_external_corroboration_candidates += 1
                 triage = classify_external_corroboration_candidate(candidate)
@@ -527,6 +535,7 @@ def run_cycle(
                     hft_external_corroboration_persisted += 1
                 prior_publisher_domains.append(candidate["publisher_domain"])
                 prior_fingerprints.append(candidate["content_fingerprint"])
+                prior_content_shingles.append(candidate["content_shingles"])
             except Exception as exc:
                 hft_external_corroboration_errors.append(
                     f"hft_corroboration {company_id} {article_url}: "
