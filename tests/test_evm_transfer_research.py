@@ -184,7 +184,6 @@ def test_can_disable_timestamp_enrichment_explicitly():
 
 
 def test_default_rpc_transport_requires_json_content_type(monkeypatch):
-    import io
     from types import SimpleNamespace
     import bd_master.sources.evm_transfer_research as module
 
