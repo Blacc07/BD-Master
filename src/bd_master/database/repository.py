@@ -1350,10 +1350,10 @@ class SQLiteRepository:
                 if (not account_groups or not activity_groups
                         or not account_groups.isdisjoint(activity_groups)):
                     opportunity.status = DecisionStatus.REVIEW_REQUIRED
-                    opportunity.reasons = [
+                    opportunity.reasons.append(
                         "HFT qualification requires separately reviewed, fresh external evidence "
                         "for exchange-account control and company trading activity from distinct publishers"
-                    ]
+                    )
             score_opportunity(opportunity)
             connection.execute(
                 """INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
