@@ -28,7 +28,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-25
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest branch/documentation head: `a17e8de85370cd502d6a436463e09329b4cac829` (historical docs head `d853a92544629e1548f4c056b93662c8f82cb2d4`); latest code/test head before that documentation update: `f7272d38a65689488115c988cd085d31dec3787d`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `f7272d38a65689488115c988cd085d31dec3787d`; the current documentation revision is tracked by PR #56. latest code/test head before that documentation update: `f7272d38a65689488115c988cd085d31dec3787d`. PR #56 remains open, draft and unmerged.
 
 The latest code includes:
 - Shared immutable HFT/Crypto Payments hard exclusions and immutable pipeline scoring maps.
