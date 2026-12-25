@@ -751,7 +751,8 @@ def run_cycle(
         "actor": actor,
         "pipelines": [asdict(item) for item in results],
         "first_party_verifications": first_party_verifications,
-        "external_corroboration_triage": external_corroboration_triage + hft_external_corroboration_triage,\n        "external_corroboration_graph": external_corroboration_graph,
+        "external_corroboration_triage": external_corroboration_triage + hft_external_corroboration_triage,
+        "external_corroboration_graph": external_corroboration_graph,
         "reviewed_qualification_results": qualification_results,
         "reviewed_qualification_errors": qualification_errors,
         "totals": {
