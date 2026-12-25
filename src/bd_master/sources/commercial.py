@@ -32,7 +32,7 @@ COMMERCIAL_DIMENSIONS = {
     }),
     Pipeline.CRYPTO_PAYMENTS: frozenset({
         "operational_maturity", "payment_activity", "expansion_and_adoption",
-        "crypto_payment_fit", "ability_to_pay",
+        "crypto_payment_fit", "ability_to_pay", "reported_customer_count",
     }),
 }
 
