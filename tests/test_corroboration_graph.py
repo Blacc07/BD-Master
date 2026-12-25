@@ -72,3 +72,22 @@ def test_graph_rejects_invalid_candidates_and_threshold():
         build_corroboration_graph([None])
     with pytest.raises(ValueError, match="similarity_threshold"):
         build_corroboration_graph([], similarity_threshold=0)
+
+
+
+def test_graph_does_not_compare_articles_for_different_companies():
+    graph = build_corroboration_graph([
+        {
+            "company_id": "company-a",
+            "source_url": "https://publisher-one.example/story",
+            "content_fingerprint": "same-fingerprint",
+            "content_shingles": _signature("a", "b"),
+        },
+        {
+            "company_id": "company-b",
+            "source_url": "https://publisher-two.example/story",
+            "content_fingerprint": "same-fingerprint",
+            "content_shingles": _signature("a", "b"),
+        },
+    ])
+    assert graph["edges"] == []
