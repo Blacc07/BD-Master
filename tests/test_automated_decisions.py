@@ -139,8 +139,12 @@ def test_payment_pipeline_uses_separate_metric_model():
             evidence("https://registry.example/company", claim="crypto_payment_product_or_infrastructure"),
             evidence("https://registry.example/company", claim="business_customer_or_merchant_focus"),
             evidence("https://registry.example/company", claim="commercial_capacity"),
+            evidence("https://payments-registry.example/activity", claim="verified_payment_activity"),
         ],
     }
+    payload["commercial_metrics"]["payment_activity"] = metric(
+        65, "https://payments-registry.example/activity",
+    )
     assert evaluate_candidate(payload).status == "QUALIFIED_MEDIUM"
 
 
