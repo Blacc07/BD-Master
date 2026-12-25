@@ -140,3 +140,10 @@ All S3 checks in CI use mocked AWS CLI responses. Actual bucket setup, workload 
 The complete reviewed dual-pipeline acceptance cycle now runs twice against the same SQLite database; the second execution must not duplicate submissions or identity-match candidates. Exact head `13b84a21687424ac126718986d83898d4c41a17f` passed push run #1790 (**693 tests**) and PR run #1791 (**697 tests**), both with GPG AES-256 state-encryption round-trip.
 
 This closes the automated idempotent-replay test item for the seeded acceptance path. Negative/stale/conflicting end-to-end scenarios still need broader integrated coverage, and real-prospect shadow trials remain a separate operational requirement.
+
+
+## Latest exact-head verification — 2026-12-25
+
+Current PR #56 head `14e43b92f7ef141c23b07c1e7cd9f3e9b56a11c5` passed push run #1798 (**694 tests**) and PR run #1799 (**698 tests**), both including the GPG AES-256 state-encryption round-trip. Malformed S3 metadata response shapes now fail closed and are covered by regression tests.
+
+PR #56 remains open, draft and unmerged. Operational Gate 3 remains unpassed: there is no verified protected S3 bucket, no live upload/download/decrypt/restore drill, no application-level recovery reconciliation, and no production reviewer service. The seeded idempotent replay is tested; real-prospect shadow trials and broader negative/stale/conflicting end-to-end acceptance remain open. Scheduled execution and production activation remain disabled.
