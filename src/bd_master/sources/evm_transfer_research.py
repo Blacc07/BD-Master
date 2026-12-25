@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import re
 import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 from typing import Any, Callable
 from urllib.parse import urlparse
@@ -49,6 +48,11 @@ def _default_transport(url: str, *, payload: dict[str, Any], timeout: float, max
     )
     try:
         with build_opener(_SameHostHTTPSRedirectHandler()).open(request, timeout=timeout) as response:
+            content_type = response.headers.get_content_type()
+            if content_type not in {"application/json", "application/json-rpc"}:
+                raise ChainResearchUnavailable(
+                    f"RPC returned unsupported content type: {content_type}"
+                )
             raw = response.read(max_bytes + 1)
     except ChainResearchUnavailable:
         raise
