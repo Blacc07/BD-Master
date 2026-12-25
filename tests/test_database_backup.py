@@ -313,6 +313,7 @@ def test_offsite_upload_supports_explicit_kms_and_rejects_remote_mismatch(tmp_pa
     import hashlib
     import json
     import subprocess
+    from datetime import datetime, timedelta, timezone
     from bd_master.database.offsite import upload_encrypted_backup_to_s3
 
     backup = tmp_path / "backup.gpg"
