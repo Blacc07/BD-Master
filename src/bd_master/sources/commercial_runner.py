@@ -25,6 +25,13 @@ MAX_COMMERCIAL_PROVIDER_CALLS = 1000
 MAX_COMMERCIAL_OBSERVATIONS_PER_CALL = 100
 MAX_COMMERCIAL_OBSERVATIONS = 1000
 _COMPANY_WEBSITE_SECRET_KEYS = frozenset({"api_key", "apikey", "api_token", "auth_token", "bearer_token", "access_token", "refresh_token", "client_secret", "private_key", "secret_key", "signing_key", "credential", "credentials", "secret", "password", "authorization", "token", "key"})
+_COMPANY_WEBSITE_SECRET_PATTERN = re.compile(
+    r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"
+    r"|\b(?:api[_-]?(?:key|token)|auth[_-]?token|bearer[_-]?token|access[_-]?token|"
+    r"refresh[_-]?token|client[_-]?secret|private[_-]?key|secret[_-]?key|"
+    r"signing[_-]?key|credentials?|password)"
+    r"\s*[:=]\s*['\"]?[^,\s'\";]{6,}"
+)
 
 
 def collect_commercial_research(
@@ -92,6 +99,8 @@ def collect_commercial_research(
                 if not isinstance(value, str) or not value.strip() or len(value) > 4096:
                     raise ValueError(f"company {field} must be a non-empty string of at most 4096 characters")
                 if field == "website":
+                    if _COMPANY_WEBSITE_SECRET_PATTERN.search(value):
+                        raise ValueError("company website appears to contain credential material")
                     if any(character.isspace() or ord(character) <= 32 or ord(character) == 127 or character == "\\" for character in value):
                         raise ValueError("company website must not contain whitespace or backslashes")
                     try:
