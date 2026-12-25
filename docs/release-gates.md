@@ -441,3 +441,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Credential-name normalization now trims whitespace around decoded URL parameter names and structured mapping keys before matching; regressions cover percent-encoded padding in commercial and first-party URLs and padded structured fields.
 
 - Reordered S3 upload preparation so CLI availability and bucket versioning/Object Lock preflight complete before the potentially expensive source SHA-256 pass; oversized or unprotected uploads fail without hashing the full backup.
+
+- JSON-LD capture now enforces the 200 KB per-script limit even when a single HTMLParser data chunk exceeds the remaining budget; a large-single-chunk regression verifies the bound before parsing.
