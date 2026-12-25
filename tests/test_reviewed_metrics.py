@@ -19,6 +19,13 @@ def add_evidence(repo, company_id, claim, url):
         ),
         actor="reviewer",
     )
+    if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+        repo.review_hft_independent_evidence(
+            company_id, "market_making_hft", claim, url, "reviewer",
+            company_attribution_confirmed=True, claim_attribution_confirmed=True,
+            source_independence_confirmed=True,
+            notes="Reviewed source identity, exact company attribution and underlying claim.",
+        )
 
 
 def add_hft_metric(repo, company_id, name, value, url):
