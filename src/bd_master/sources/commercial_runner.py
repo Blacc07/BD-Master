@@ -20,6 +20,8 @@ from bd_master.sources.commercial import (
 MAX_COMMERCIAL_ADAPTERS = 10
 MAX_COMMERCIAL_COMPANIES = 50
 MAX_COMMERCIAL_PROVIDER_CALLS = 1000
+MAX_COMMERCIAL_OBSERVATIONS_PER_CALL = 100
+MAX_COMMERCIAL_OBSERVATIONS = 1000
 
 
 def collect_commercial_research(
@@ -100,13 +102,20 @@ def collect_commercial_research(
                     raw = adapter.fetch_company_observations(company, pipeline)
                     if not isinstance(raw, (list, tuple)):
                         raise CommercialAdapterError("adapter result must be a list or tuple")
+                    if len(raw) > MAX_COMMERCIAL_OBSERVATIONS_PER_CALL:
+                        raise CommercialAdapterError(
+                            f"adapter returned more than {MAX_COMMERCIAL_OBSERVATIONS_PER_CALL} observations"
+                        )
                     observations = validate_company_observations(
                         raw, company_id=company_id, pipeline=pipeline,
                     )
-                    records.extend({
+                    new_records = [{
                         **item.to_record(),
                         "adapter_name": adapter.name,
-                    } for item in observations)
+                    } for item in observations]
+                    if len(records) + len(new_records) > MAX_COMMERCIAL_OBSERVATIONS:
+                        raise CommercialAdapterError("commercial observation budget exceeded")
+                    records.extend(new_records)
                 except Exception as exc:
                     errors.append({
                         "company_id": company_id,
