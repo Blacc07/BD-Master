@@ -9,13 +9,13 @@ from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import ANALYST_PRINCIPAL, sign_automated_decision
 
 
-def add_claim(repo, company_id, claim):
+def add_claim(repo, company_id, claim, source_url="https://ready.example/evidence"):
     repo.add_evidence(
         company_id,
         "market_making_hft",
         Evidence(
             "Reviewed source",
-            "https://ready.example/evidence",
+            source_url,
             claim,
             f"Explicit reviewed evidence for {claim}",
             observed_at=datetime.now(timezone.utc),
