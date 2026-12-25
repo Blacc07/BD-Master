@@ -865,6 +865,7 @@ def run_cycle(
                         "pipeline": selected_pipeline,
                         "decision_id": decision_id,
                         "status": decision["status"],
+                        "reasons": list(decision["reasons"]),
                         "submission_eligible": decision["submission_eligible"],
                         "opportunity_score": decision["opportunity_score"],
                         "evidence_confidence": decision["evidence_confidence"],
