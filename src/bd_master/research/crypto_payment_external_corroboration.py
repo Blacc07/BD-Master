@@ -77,6 +77,14 @@ def assess_external_payment_claims(
     prior = first_party_claim_records or []
     normalized_text = re.sub(r"\s+", " ", text).strip().casefold()
     content_fingerprint = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
+    prior_shingles = [
+        stored.get("content_shingles") for record in (prior_external_candidates or [])
+        if isinstance(record, dict)
+        for stored in [record.get("candidate", record)]
+        if isinstance(stored, dict) and isinstance(stored.get("content_shingles"), list)
+        and stored.get("content_shingles")
+    ]
+    similarity = compare_article_text(text, prior_shingles)
     duplicate_records = []
     for record in prior_external_candidates or []:
         stored = record.get("candidate", record) if isinstance(record, dict) else {}
