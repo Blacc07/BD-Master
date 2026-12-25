@@ -6,7 +6,7 @@ qualification. Those actions require a separately reviewed repository workflow.
 """
 from __future__ import annotations
 
-from typing import Iterable, Mapping, Sequence
+from typing import Mapping, Sequence
 
 from bd_master.models import Pipeline
 from bd_master.sources.commercial import (
@@ -76,7 +76,7 @@ def collect_commercial_research(
                         "pipeline": pipeline.value,
                         "adapter_name": adapter.name,
                         "status": "UNAVAILABLE",
-                        "error": f"{type(exc).__name__}: {exc}",
+                        "error": "provider call or response validation failed; details withheld",
                     })
 
     return {
