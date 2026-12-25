@@ -109,4 +109,4 @@ python -m bd_master db-backup-protection-check --bucket YOUR_PRIVATE_BUCKET --mi
 
 It requires S3 bucket versioning and a default Object Lock COMPLIANCE retention rule of at least the requested number of days. This command only inspects configuration; it does not create or modify a bucket, grant credentials, upload a backup, or perform a restore. Preserve its output with the recovery-drill record, then separately verify the actual object version and restore process.
 
-The upload command also verifies the individual object's retention metadata after upload and fails unless S3 reports `ObjectLockMode=COMPLIANCE` with a retain-until timestamp at least 30 days ahead. The minimum can be increased explicitly with `--minimum-retention-days`; lowering it below 30 days should require a documented policy decision.
+The upload command also verifies the individual object's retention metadata after upload and fails unless S3 reports `ObjectLockMode=COMPLIANCE` with a retain-until timestamp at least 30 days ahead. The minimum can be increased explicitly with `--minimum-retention-days`; the CLI and API reject values below 30 days.
