@@ -198,3 +198,10 @@ The report-only commercial adapter now rejects dimensions outside the selected p
 - Crypto Payments: `operational_maturity`, `payment_activity`, `expansion_and_adoption`, `crypto_payment_fit`, `ability_to_pay`, plus the research-only `reported_customer_count` field.
 
 A dimension valid for one pipeline is invalid for the other. Every qualification scoring dimension must be present in the corresponding observation allowlist; additional explicitly named research-only fields may be accepted for reporting but are not scoring dimensions. This is schema validation only: observations remain unverified, report-only, unpersisted, and unusable for qualification until a separately authorized review workflow promotes evidence and metrics. No live provider has been configured by this change.
+
+
+### Commercial adapter dispatcher limits and data minimization — 2026-12-25
+
+The research-only dispatcher now enforces hard per-cycle input limits independently of its caller: at most 10 adapters, 50 distinct companies, the supported pipeline set without duplicates, and at most 1,000 provider calls per invocation. Each provider receives an immutable minimal identity mapping containing only `company_id` and, when present, `name` and `website`; arbitrary repository fields, credentials, and operator metadata are not forwarded. Invalid or over-budget inputs fail before any provider call. Provider observations remain non-persistent and have no qualification effect.
+
+Security regressions cover provider data minimization, immutable adapter inputs, over-limit company fan-out, duplicate company IDs, duplicate pipeline values, and sanitized provider exceptions. These limits reduce accidental fan-out and disclosure; they do not replace provider-specific rate limits, authorization, terms review, SSRF controls, or independent security review.
