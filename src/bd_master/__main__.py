@@ -836,6 +836,7 @@ def build_parser() -> argparse.ArgumentParser:
     cycle.add_argument("--max-research-companies", type=int, default=10, help="Maximum matched registered companies to research per cycle (1–50)")
     cycle.add_argument("--max-corroboration-articles", type=int, default=5, help="Maximum linked Crypto Payments articles to inspect per company (1–20)")
     cycle.add_argument("--actor", default="pipeline_automation")
+    cycle.add_argument("--qualified-only", action="store_true", help="Return only the latest qualified leads; suppress internal candidate and research details")
 
     new_domains = subparsers.add_parser(
         "new-company-domains",
@@ -1110,7 +1111,10 @@ def main(argv: list[str] | None = None) -> None:
             max_corroboration_articles=args.max_corroboration_articles,
             evaluate_reviewed=args.evaluate_reviewed,
         )
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        if args.qualified_only:
+            print(json.dumps(_repository(args).list_submissions(args.pipeline), indent=2, ensure_ascii=False))
+        else:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "new-company-domains":
         _repository(args)  # Ensure the core database schema exists before scanning.
         if args.action == "scan":
