@@ -154,3 +154,10 @@ PR #56 remains open, draft and unmerged. Operational Gate 3 remains unpassed: th
 Exact PR #56 head `a946b2558322b6022ff0cd759e1b4b060d9f4ed6` passed push run #1816 (**695 tests**) and PR run #1817 (**699 tests**); both passed the GPG AES-256 state-encryption round-trip. The downloader now rejects null VersionId objects, retrieves the exact version checked by HEAD, and verifies the returned VersionId before publishing.
 
 This remains mocked S3 verification. Actual bucket versioning/Object Lock, workload identity, live upload/download/decrypt, separate-target restore and application-level reconciliation are still required. PR #56 remains open/draft/unmerged; no production activation or schedule was enabled.
+
+
+## Final exact-head S3 object-version verification — 2026-12-25
+
+Current PR #56 head `484be2fdc9da4413a517075159566a90ee9ec92a` passed push run #1828 (**696 tests**) and PR run #1829 (**700 tests**), both with GPG AES-256 state-encryption round-trip. Upload now requires and reports a non-null VersionId; download pins retrieval to the exact HEAD-verified VersionId and verifies the GET response before publication.
+
+Operational Gate 3 remains open: mocked AWS tests do not prove a real protected bucket, credentials, object retention, off-host restore or application reconciliation. The production reviewer service (issue #58), real-prospect shadow trials, broader negative/stale/conflicting end-to-end acceptance, monitoring and protected production-state configuration remain blockers. PR #56 remains draft and unmerged; no production activation or schedule was enabled.
