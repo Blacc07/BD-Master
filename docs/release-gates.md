@@ -332,3 +332,11 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Added parameterized real-SQLite run-cycle tests for both pipelines: fresh company identity evidence is paired with HFT market activity or Crypto Payments transaction activity older than the 90-day limit. The cycle report must identify the stale activity claim and `OBSERVATION_EXCEEDS_MAXIMUM_AGE`, keep the candidate ineligible, and create no internal submission.
 - Existing real-SQLite positive-plus-negative exclusion tests also exercise conflicting qualification signals: complete positive evidence and strong metrics cannot override a reviewed `retail_only_signal` / `consumer_only_signal` or shared `unsupported_entity` exclusion.
 - These tests expand the automated acceptance matrix; fresh CI for the latest branch head is pending because recent GitHub-hosted runner allocation attempts failed before executing steps. No pass is claimed for the new tests until a runner completes them.
+
+
+## Provider exception redaction — 2026-12-25
+
+- A further review found that the runner redacted ordinary provider exceptions but trusted the message of an exception raised using the public `CommercialAdapterError` class. A provider could therefore deliberately include an authorization header or token in a message that was returned in the report.
+- The dispatcher now separates provider invocation from internal observation validation. Every exception raised by the provider is redacted to its type with details withheld, regardless of exception class; only fixed dispatcher-generated validation errors may include their contract reason.
+- Added a regression in which a provider raises `CommercialAdapterError` containing a bearer-token-like secret and authorization label; neither appears in the returned report.
+- This closes a provider-controlled error-message disclosure path in the report-only adapter. Latest CI remains blocked by runner allocation; no pass is claimed for these new commits.
