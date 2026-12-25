@@ -133,3 +133,10 @@ Exact current PR #56 head `44a6f822a8543c151c2f7a6468ebe625528ad90f` passed push
 The S3 path now checks bucket versioning and default COMPLIANCE retention before upload, verifies each uploaded object's COMPLIANCE mode and retention interval against S3 LastModified, and applies the same per-object retention checks before download. Download publication is anchored, integrity-verified and fsynced. The CLI exposes a minimum-retention parameter but enforces a hard floor of 30 days.
 
 All S3 checks in CI use mocked AWS CLI responses. Actual bucket setup, workload identity, bucket versioning/Object Lock policy, object upload/download, decryption, separate-target restore, and application reconciliation remain unverified and must be completed by the repository owner before Gate 3. Production reviewer authorization (issue #58), real-prospect shadow trials, live-source smoke testing, monitoring and protected runtime configuration also remain open. PR #56 remains draft/unmerged; no production workflow or schedule was activated.
+
+
+## Real-SQLite idempotent replay acceptance — 2026-12-25
+
+The complete reviewed dual-pipeline acceptance cycle now runs twice against the same SQLite database; the second execution must not duplicate submissions or identity-match candidates. Exact head `13b84a21687424ac126718986d83898d4c41a17f` passed push run #1790 (**693 tests**) and PR run #1791 (**697 tests**), both with GPG AES-256 state-encryption round-trip.
+
+This closes the automated idempotent-replay test item for the seeded acceptance path. Negative/stale/conflicting end-to-end scenarios still need broader integrated coverage, and real-prospect shadow trials remain a separate operational requirement.
