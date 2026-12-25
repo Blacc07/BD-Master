@@ -88,6 +88,8 @@ def test_commercial_observation_is_explicitly_non_qualifying():
     "https://user:pass@research.example/report",
     "https://research.example:8443/report",
     "https://",
+    "https://research.example/path with spaces",
+    r"https://research.example\\evil",
 ])
 def test_commercial_observation_rejects_unsafe_source_urls(url):
     with pytest.raises(CommercialAdapterError):
