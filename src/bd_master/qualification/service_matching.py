@@ -1,0 +1,143 @@
+"""Configurable, evidence-linked mapping from qualified prospects to sellable services."""
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+from typing import Any
+
+from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS
+
+
+DEFAULT_CATALOGUE_PATH = Path("config/services.toml")
+
+
+class ServiceCatalogueError(ValueError):
+    """Raised when a service catalogue is incomplete or unsafe to apply."""
+
+
+def load_service_catalogue(path: str | Path = DEFAULT_CATALOGUE_PATH) -> list[dict[str, Any]]:
+    """Load and validate a TOML catalogue. No implicit service recommendations."""
+    selected = Path(path)
+    try:
+        with selected.open("rb") as handle:
+            raw = tomllib.load(handle)
+    except FileNotFoundError as exc:
+        raise ServiceCatalogueError(f"Service catalogue not found: {selected}") from exc
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise ServiceCatalogueError(f"Cannot read service catalogue {selected}: {exc}") from exc
+    services = raw.get("services")
+    if not isinstance(services, list):
+        raise ServiceCatalogueError("Catalogue must contain [[services]] entries")
+    seen: set[str] = set()
+    validated = []
+    for index, item in enumerate(services):
+        if not isinstance(item, dict):
+            raise ServiceCatalogueError(f"services[{index}] must be a table")
+        service_id = item.get("id")
+        name = item.get("name")
+        description = item.get("description")
+        pipeline = item.get("pipeline")
+        if not all(isinstance(value, str) and value.strip() for value in
+                   (service_id, name, description, pipeline)):
+            raise ServiceCatalogueError(f"services[{index}] requires id, name, description and pipeline")
+        if service_id in seen:
+            raise ServiceCatalogueError(f"Duplicate service id: {service_id}")
+        seen.add(service_id)
+        if pipeline not in PIPELINE_DIMENSIONS:
+            raise ServiceCatalogueError(f"Unsupported pipeline for service {service_id}: {pipeline}")
+        required = item.get("required_claims", [])
+        supporting = item.get("supporting_claims", [])
+        minimums = item.get("minimum_metrics", {})
+        allowed_claims = set(METRIC_EVIDENCE_CLAIMS[pipeline].values())
+        allowed_claims.add("company_identity_and_first_party_presence")
+        if (not isinstance(required, list) or not required
+                or any(not isinstance(claim, str) or claim not in allowed_claims for claim in required)):
+            raise ServiceCatalogueError(f"Service {service_id} has invalid required_claims")
+        if (not isinstance(supporting, list)
+                or any(not isinstance(claim, str) or claim not in allowed_claims for claim in supporting)):
+            raise ServiceCatalogueError(f"Service {service_id} has invalid supporting_claims")
+        if not isinstance(minimums, dict):
+            raise ServiceCatalogueError(f"Service {service_id} minimum_metrics must be a table")
+        for metric, threshold in minimums.items():
+            if metric not in PIPELINE_DIMENSIONS[pipeline]:
+                raise ServiceCatalogueError(f"Service {service_id} has unsupported metric {metric}")
+            if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or not 0 <= threshold <= 100:
+                raise ServiceCatalogueError(f"Service {service_id} metric thresholds must be 0-100")
+            if not METRIC_EVIDENCE_CLAIMS[pipeline][metric].intersection(set(required) | set(supporting)):
+                raise ServiceCatalogueError(
+                    f"Service {service_id} threshold {metric} has no corresponding required/supporting claim"
+                )
+        validated.append({
+            "id": service_id,
+            "name": name.strip(),
+            "description": description.strip(),
+            "pipeline": pipeline,
+            "required_claims": list(dict.fromkeys(required)),
+            "supporting_claims": list(dict.fromkeys(supporting)),
+            "minimum_metrics": {key: float(value) for key, value in minimums.items()},
+        })
+    return validated
+
+
+def match_services_to_qualified_decision(
+    decision: dict[str, Any],
+    catalogue: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Recommend services only for eligible decisions with matching claims and metric floors."""
+    if not isinstance(decision, dict) or decision.get("submission_eligible") is not True:
+        return []
+    pipeline = decision.get("pipeline")
+    evidence = decision.get("evidence", [])
+    if not isinstance(evidence, (list, tuple)):
+        return []
+    evidence_by_claim: dict[str, list[dict[str, Any]]] = {}
+    for item in evidence:
+        if isinstance(item, dict) and isinstance(item.get("claim"), str):
+            evidence_by_claim.setdefault(item["claim"], []).append(item)
+    metrics = decision.get("score_breakdown", {})
+    if not isinstance(metrics, dict):
+        metrics = {}
+    matches = []
+    for service in catalogue:
+        if service.get("pipeline") != pipeline:
+            continue
+        required = service.get("required_claims", [])
+        if any(claim not in evidence_by_claim for claim in required):
+            continue
+        minimums = service.get("minimum_metrics", {})
+        if any(
+            isinstance(metrics.get(name), bool)
+            or not isinstance(metrics.get(name), (int, float))
+            or metrics[name] < threshold
+            for name, threshold in minimums.items()
+        ):
+            continue
+        matched_claims = list(dict.fromkeys(
+            required + [claim for claim in service.get("supporting_claims", [])
+                        if claim in evidence_by_claim]
+        ))
+        sources = []
+        seen_sources = set()
+        for claim in matched_claims:
+            for item in evidence_by_claim.get(claim, []):
+                url = item.get("source_url")
+                if isinstance(url, str) and url not in seen_sources:
+                    seen_sources.add(url)
+                    sources.append({"claim": claim, "source_url": url, "excerpt": item.get("excerpt", "")})
+        matches.append({
+            "service_id": service["id"],
+            "service_name": service["name"],
+            "description": service["description"],
+            "fit": "STRONG" if len(matched_claims) >= len(required) + 1 else "DIRECT",
+            "matched_claims": matched_claims,
+            "matched_metrics": {
+                name: {"value": metrics[name], "minimum": threshold}
+                for name, threshold in minimums.items()
+            },
+            "evidence_sources": sources,
+            "reason": (
+                f"Qualified {pipeline} prospect; required claims are present and "
+                "all configured service metric thresholds are met."
+            ),
+        })
+    return matches
