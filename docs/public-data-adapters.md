@@ -229,3 +229,5 @@ Both company websites and commercial observation source URLs reject raw whitespa
 The pipeline-specific commercial observation allowlist is immutable at runtime, preventing accidental mutation of the accepted dimensions after module initialization.
 
 A real-SQLite orchestration regression now runs with `persist=True` and `evaluate_reviewed=True` while a stub provider returns a commercial observation and no reviewed evidence/metrics exist. The observation remains report-only: no evidence or metric row is created, no qualification decision is made, and no submission is produced.
+
+The first-party HTML parser treats JSON-LD as untrusted page content. Publication-date extraction now uses an iterative traversal with a 10,000-node work ceiling and a 100-date output ceiling; deeply nested JSON-LD that exceeds the JSON parser's recursion limit is ignored rather than crashing the page-inspection cycle.
