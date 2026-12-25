@@ -127,3 +127,39 @@ def test_future_observation_and_unsupported_pipeline_fail_closed():
         )
     with pytest.raises(ValueError, match="Unsupported pipeline"):
         verify_first_party_page(_company(), _page("Example Market Makers."), "other", as_of=NOW)
+
+
+
+def test_extracts_hft_commercial_capacity_market_quality_and_buying_signals():
+    result = verify_first_party_page(
+        _company(),
+        _page(
+            "Example Market Makers provides market making, improves order book depth, "
+            "is seeking liquidity partners for new trading pairs, and raised $25 million."
+        ),
+        "market_making_hft",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert {
+        "market_making_or_hft_activity",
+        "market_quality_need",
+        "buying_signals",
+        "commercial_capacity",
+    }.issubset(claims)
+
+
+def test_extracts_crypto_payment_commercial_capacity_only_from_explicit_claim():
+    result = verify_first_party_page(
+        {"company_id": "co_3", "name": "Example Pay", "website": "https://pay.example"},
+        _page(
+            "Example Pay is a crypto payment gateway for merchants and business customers. "
+            "It processed $12 million in payment volume.",
+            url="https://pay.example",
+            title="Example Pay",
+        ),
+        "crypto_payments",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "commercial_capacity" in claims
