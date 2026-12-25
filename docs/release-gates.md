@@ -325,3 +325,10 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Added security tests for immutable/minimal inputs, company and pipeline duplication, company fan-out limits, oversized provider batches, and sanitized provider exceptions.
 - CI for exact head `44baef54d54bb8353ad8ae7d298248fdf35c5747` could not allocate a GitHub-hosted runner on either push or PR attempts (runner ID 0; no steps executed). Retrying both failed runs reproduced the same runner-allocation failure. This is not a test pass or a code-level failure; the newer commits adding observation-batch limits are also awaiting CI. No verification claim is made for this increment until a runner executes the suite.
 - These controls improve the report-only adapter boundary but do not implement a live provider or satisfy Gate 1.
+
+
+## Stale-evidence orchestration acceptance — 2026-12-25
+
+- Added a real-SQLite run-cycle test that seeds fresh company identity evidence and HFT activity evidence older than the 90-day limit. The cycle report must identify the stale activity claim and `OBSERVATION_EXCEEDS_MAXIMUM_AGE`, keep the candidate ineligible, and create no internal submission.
+- Existing real-SQLite positive-plus-negative exclusion tests also exercise conflicting qualification signals: complete positive evidence and strong metrics cannot override a reviewed `retail_only_signal` / `consumer_only_signal` or shared `unsupported_entity` exclusion.
+- These tests expand the automated acceptance matrix; fresh CI for the latest branch head is pending because recent GitHub-hosted runner allocation attempts failed before executing steps. No pass is claimed for the new tests until a runner completes them.
