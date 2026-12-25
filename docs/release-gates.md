@@ -205,3 +205,18 @@ testing remain outstanding.
 This hardening does not close Gate 1 or Gate 2. Live commercial providers,
 end-to-end stale/conflicting/idempotent acceptance, controlled source smoke
 tests, and real-prospect shadow validation remain outstanding.
+
+
+
+## Commercial adapter resource bounds — 2026-12-25
+
+- Added fail-closed structural limits to provider-controlled observation payloads:
+  maximum 64 KiB serialized UTF-8 JSON, nesting depth 16, and 4,096 nodes.
+- Bounded provenance strings to 4,096 characters so oversized excerpts and
+  identifiers cannot inflate cycle reports without limit.
+- Limits are enforced before observations are accepted; payloads remain
+  recursively immutable, report-only, non-persisted, and non-qualifying.
+- Added regression tests for oversized payloads, excessive nesting, excessive
+  node counts, and oversized provenance excerpts.
+- CI verification is pending on the current branch head; no test result is
+  claimed until both push and pull-request workflows complete.
