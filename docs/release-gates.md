@@ -401,3 +401,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Expanded the orchestration integration fixture to include multiple registered companies while setting `max_research_companies=1`; it asserts only the bounded company is sent to the commercial provider.
 
 - The provider-outage orchestration test now also asserts that first-party research continues after the commercial provider fails, not merely that RSS discovery remains in the report.
+
+- Fixed a source-descriptor offset hazard in the S3 upload path: hashing through a duplicated descriptor shares the file offset, so the anchored descriptor is now rewound before the AWS CLI reads it. Added a regression asserting offset zero at PutObject invocation.
