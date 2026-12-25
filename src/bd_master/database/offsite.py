@@ -92,13 +92,22 @@ def upload_encrypted_backup_to_s3(
 
         metadata = remote.get("Metadata") or {}
         retain_until_value = remote.get("ObjectLockRetainUntilDate")
+        last_modified_value = remote.get("LastModified")
         try:
             retain_until = datetime.fromisoformat(
                 retain_until_value.replace("Z", "+00:00")
             ) if isinstance(retain_until_value, str) else None
+            last_modified = datetime.fromisoformat(
+                last_modified_value.replace("Z", "+00:00")
+            ) if isinstance(last_modified_value, str) else None
         except ValueError:
             retain_until = None
-        minimum_retain_until = datetime.now(timezone.utc) + timedelta(days=minimum_retention_days)
+            last_modified = None
+        minimum_retain_until = (
+            last_modified + timedelta(days=minimum_retention_days)
+            if last_modified is not None and last_modified.tzinfo is not None
+            else None
+        )
         if (
             remote.get("ContentLength") != size
             or metadata.get("sha256") != digest
@@ -109,6 +118,7 @@ def upload_encrypted_backup_to_s3(
             remote.get("ObjectLockMode") != "COMPLIANCE"
             or retain_until is None
             or retain_until.tzinfo is None
+            or minimum_retain_until is None
             or retain_until < minimum_retain_until
         ):
             raise RuntimeError("Remote backup object is not protected by the required COMPLIANCE retention period")
