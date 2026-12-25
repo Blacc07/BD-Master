@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -316,7 +317,7 @@ class SQLiteRepository:
         allowed_claims = {
             "company_identity_and_first_party_presence",
             *(
-                {"market_making_or_hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity"}
+                {"market_making_or_hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity", "company_exchange_symbol_attribution"}
                 if pipeline == Pipeline.MARKET_MAKING_HFT.value else
                 {"crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
                  "operational_business", "commercial_capacity"}
@@ -327,6 +328,18 @@ class SQLiteRepository:
                 raise ValueError("Every verified claim must retain the exact assessed source URL")
             if claim.get("claim") not in allowed_claims:
                 raise ValueError("Claim is not allowed for this pipeline's first-party assessment")
+            if claim.get("claim") == "company_exchange_symbol_attribution":
+                symbol = claim.get("symbol")
+                if (pipeline != Pipeline.MARKET_MAKING_HFT.value
+                        or claim.get("exchange") != "Binance"
+                        or not isinstance(symbol, str)
+                        or re.fullmatch(r"[A-Z0-9]{5,20}", symbol) is None
+                        or re.search(
+                            r"\\bBinance\\s+(?:spot\\s+)?(?:trading\\s+)?symbol\\s*(?:is|:)\\s*"
+                            + re.escape(symbol) + r"\\b",
+                            claim.get("excerpt", ""),
+                        ) is None):
+                    raise ValueError("HFT symbol attribution must retain an explicit Binance symbol declaration")
             if not isinstance(claim.get("excerpt"), str) or not claim["excerpt"].strip():
                 raise ValueError("Each verified claim must retain its source excerpt")
             reliability = claim.get("source_reliability")
@@ -691,6 +704,18 @@ class SQLiteRepository:
                     )
                     if item.get("verification_basis") != expected_basis:
                         raise ValueError("Verified claim has a forged or unsupported verification basis")
+                    if item["claim"] == "company_exchange_symbol_attribution":
+                        symbol = item.get("symbol")
+                        if (pipeline != Pipeline.MARKET_MAKING_HFT.value
+                                or item.get("exchange") != "Binance"
+                                or not isinstance(symbol, str)
+                                or re.fullmatch(r"[A-Z0-9]{5,20}", symbol) is None
+                                or re.search(
+                                    r"\\bBinance\\s+(?:spot\\s+)?(?:trading\\s+)?symbol\\s*(?:is|:)\\s*"
+                                    + re.escape(symbol) + r"\\b",
+                                    item.get("excerpt", ""),
+                                ) is None):
+                            raise ValueError("HFT symbol attribution must retain an explicit Binance symbol declaration")
                     try:
                         observed = datetime.fromisoformat(item.get("observed_at", "").replace("Z", "+00:00"))
                     except (AttributeError, TypeError, ValueError) as exc:
