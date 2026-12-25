@@ -924,3 +924,26 @@ def test_offsite_upload_rejects_missing_or_weak_object_lock(
         upload_encrypted_backup_to_s3(
             backup, "s3://private-backups/prod/backup.gpg",
         )
+
+
+def test_cli_passes_minimum_object_retention_to_s3_upload(monkeypatch, capsys):
+    import json
+    from bd_master import __main__ as cli
+
+    calls = []
+    monkeypatch.setattr(
+        cli, "upload_encrypted_backup_to_s3",
+        lambda backup, destination, kms_key_id=None, minimum_retention_days=30: calls.append(
+            (backup, destination, kms_key_id, minimum_retention_days)
+        ) or {"status": "OFFSITE_BACKUP_VERIFIED"},
+    )
+    cli.main([
+        "db-backup-upload", "--backup", "backup.gpg",
+        "--destination", "s3://private-backups/prod/backup.gpg",
+        "--minimum-retention-days", "60",
+    ])
+
+    assert calls == [(
+        "backup.gpg", "s3://private-backups/prod/backup.gpg", None, 60,
+    )]
+    assert json.loads(capsys.readouterr().out)["status"] == "OFFSITE_BACKUP_VERIFIED"
