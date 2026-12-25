@@ -102,10 +102,11 @@ def test_crypto_payment_pipeline_requires_its_own_explicit_claims(tmp_path):
         "commercial_capacity",
     ):
         _add(repo, company.company_id, "crypto_payments", claim)
+    _add(repo, company.company_id, "crypto_payments", "verified_payment_activity", "https://payments-registry.example/activity")
     metrics = {
         name: {
             "value": 75,
-            "source_url": "https://example.com/evidence",
+            "source_url": ("https://payments-registry.example/activity" if name == "payment_activity" else "https://example.com/evidence"),
             "observed_at": "2026-12-23T10:00:00+00:00",
             "method": "Explicit analyst rubric",
         }
