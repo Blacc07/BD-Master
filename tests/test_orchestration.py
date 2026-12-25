@@ -219,6 +219,55 @@ def test_dry_run_matches_fresh_signals_without_database_writes(monkeypatch, tmp_
     assert repo.saved_identity == []
 
 
+def test_hft_candidate_queue_surfaces_unreviewed_first_party_activity_without_qualifying():
+    queue = orchestration._commercial_candidate_queue(
+        Pipeline.MARKET_MAKING_HFT.value,
+        hft_assessments=[
+            {
+                "review_status": "UNREVIEWED",
+                "assessment": {"direct_market_making_language_found": True},
+            },
+            {
+                "review_status": "UNREVIEWED",
+                "assessment": {"direct_market_making_language_found": False},
+            },
+        ],
+    )
+    assert queue["first_party_activity_assessments"] == 2
+    assert queue["direct_activity_language_candidates"] == 1
+    assert queue["unreviewed_activity_assessments"] == 2
+    assert queue["unreviewed_numeric_metric_claims"] == 0
+
+
+def test_payment_candidate_queue_separates_unreviewed_approved_and_rejected_claims():
+    queue = orchestration._commercial_candidate_queue(
+        Pipeline.CRYPTO_PAYMENTS.value,
+        payment_assessments=[
+            {
+                "review_status": "UNREVIEWED",
+                "assessment": {"business_payment_language_found": True},
+            },
+        ],
+        payment_metric_claims=[
+            {"review_status": "UNREVIEWED", "review_decision": None},
+            {"review_status": "REVIEWED", "review_decision": "APPROVE_AS_METRIC"},
+            {"review_status": "REVIEWED", "review_decision": "REJECT"},
+        ],
+    )
+    assert queue["first_party_activity_assessments"] == 1
+    assert queue["direct_activity_language_candidates"] == 1
+    assert queue["unreviewed_activity_assessments"] == 1
+    assert queue["unreviewed_numeric_metric_claims"] == 1
+    assert queue["approved_numeric_metric_claims"] == 1
+    assert queue["rejected_numeric_metric_claims"] == 1
+
+
+def test_candidate_queue_rejects_unknown_pipeline():
+    import pytest
+    with pytest.raises(ValueError, match="Unsupported commercial candidate pipeline"):
+        orchestration._commercial_candidate_queue("unknown")
+
+
 def test_commercial_input_readiness_reports_missing_claims_and_metrics_without_qualifying():
     company = {"company_id": "co-readiness", "name": "Readiness Test Firm"}
     readiness = orchestration._commercial_input_readiness(
