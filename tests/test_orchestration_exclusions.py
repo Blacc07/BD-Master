@@ -121,3 +121,51 @@ def test_sqlite_run_cycle_rejects_reviewed_exclusion_even_with_complete_positive
     assert decisions[0]["decision_id"] is not None
     assert repo.list_submissions(pipeline.value) == []
     assert result["safety"]["qualification_decisions_persisted"] is True
+
+
+def test_sqlite_run_cycle_keeps_incomplete_prospect_ineligible(monkeypatch, tmp_path):
+    monkeypatch.setenv(
+        "BD_MASTER_ANALYST_KEY",
+        "test-only-secret-material-that-is-at-least-32-bytes-long",
+    )
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(
+        orchestration, "RSSDiscoveryAdapter",
+        lambda feeds: type("EmptyAdapter", (), {"discover": lambda self, selected: []})(),
+    )
+    monkeypatch.setattr(
+        orchestration, "inspect_first_party_page",
+        lambda website, page, purpose: {
+            "purpose": purpose, "source_url": page, "page_title": "Incomplete Test Firm",
+            "text": "Incomplete Test Firm official website.",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "structured_data": [],
+        },
+    )
+
+    repo = SQLiteRepository(tmp_path / "incomplete-prospect.sqlite3")
+    company = Company("Incomplete Test Firm", "https://example.com")
+    repo.save_company(company, actor="acceptance-setup")
+    now = datetime.now(timezone.utc)
+    repo.add_evidence(
+        company.company_id, Pipeline.CRYPTO_PAYMENTS.value,
+        Evidence(
+            "Official company website", "https://example.com/about",
+            "company_identity_and_first_party_presence",
+            "Official company identity statement.", observed_at=now, confidence=0.99,
+        ),
+        actor="reviewer",
+    )
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "empty-feeds.toml",
+        pipeline=Pipeline.CRYPTO_PAYMENTS.value, persist=True,
+        evaluate_reviewed=True, actor="gate1-incomplete-acceptance",
+    )
+
+    decisions = result["reviewed_qualification_results"]
+    assert len(decisions) == 1
+    assert decisions[0]["status"] in {"EXCLUDE", "MONITOR"}
+    assert decisions[0]["submission_eligible"] is False
+    assert decisions[0]["reasons"]
+    assert repo.list_submissions(Pipeline.CRYPTO_PAYMENTS.value) == []
