@@ -274,3 +274,10 @@ tests, and real-prospect shadow validation remain outstanding.
 - Added a failure-atomicity test proving a corrupt SQLite source cannot replace an existing backup artifact.
 - Exact PR head `3f18af2480b41a34cc16cccbf42af31a3e8449e7` passed PR workflow #1847: **706 tests passed in 20.45s**, followed by the GPG AES-256 state-encryption round-trip.
 - This is automated local-filesystem coverage. It does not constitute a live protected S3 restore drill or application-level reconciliation. Off-host recovery, production-state environment configuration, reviewer authorization service, live-source smoke test, and real-prospect shadow trials remain operational blockers.
+
+
+## Restore failure-atomicity regression — 2026-12-25
+
+- Added a regression proving that an explicitly requested overwrite restore with a wrong GPG passphrase leaves a pre-existing destination byte-for-byte unchanged.
+- Exact test commit `7a7250f4e8157342cd86a2c724f4b11fe0de1227` passed push workflow #1850 (**703 tests**) and PR workflow #1851 (**707 tests**); both also passed the GPG AES-256 state-encryption round-trip.
+- This strengthens local restore failure coverage only. It does not replace the required real off-host restore, application-level reconciliation, or independent operational acceptance.
