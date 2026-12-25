@@ -451,3 +451,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - JSON-LD key detection now also recognizes space-separated sensitive names such as `"access token"`, with a regression using a padded space-separated field name.
 
 - S3 upload preparation now snapshots source device/inode/size/mtime/ctime and rejects a changed source after hashing or immediately before PutObject. A regression mutates the backup during hashing and proves no upload occurs.
+
+- JSON-LD sensitive-key detection now tolerates repeated spaces, underscores, or hyphens between key components; the regression uses a repeated-space `"access  token"` key.
