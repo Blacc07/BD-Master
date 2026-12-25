@@ -112,3 +112,5 @@ It requires S3 bucket versioning and a default Object Lock COMPLIANCE retention 
 The upload command also verifies the individual object's retention metadata after upload and fails unless S3 reports `ObjectLockMode=COMPLIANCE` with a retain-until timestamp at least 30 days ahead. The minimum can be increased explicitly with `--minimum-retention-days`; the CLI and API reject values below 30 days.
 
 Downloads are subject to the same 30-day minimum Object Lock COMPLIANCE check: the downloader verifies the object's mode and retention duration from S3's LastModified timestamp before downloading any bytes. Increase the minimum with `--minimum-retention-days` when policy requires a longer retention period.
+
+The downloader pins the retrieval to the exact non-null S3 VersionId returned by the metadata check, then verifies that GetObject returned that same version before publishing. This avoids a key being overwritten between HEAD and GET and causing the restore to consume a different object.
