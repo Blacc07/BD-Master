@@ -22,7 +22,9 @@ from bd_master.research.first_party import (
 )
 from bd_master.research.people_discovery import extract_public_people_candidates
 from bd_master.research.hft_activity import assess_hft_first_party_observation
-from bd_master.research.hft_external_corroboration import assess_hft_external_article
+from bd_master.research.hft_external_corroboration import (
+    assess_hft_external_article, classify_external_corroboration_candidate,
+)
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.qualification.first_party_verification import verify_first_party_page
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
@@ -404,6 +406,7 @@ def run_cycle(
     # of editorial independence or a verified commercial metric.
     external_corroboration_candidates = 0
     external_corroboration_persisted = 0
+    external_corroboration_triage: list[dict] = []
     external_corroboration_errors: list[str] = []
     article_targets: dict[str, list[str]] = {}
     for match in identity_matches:
@@ -441,6 +444,9 @@ def run_cycle(
                     company, company["website"], observation, first_party_claims,
                 )
                 external_corroboration_candidates += 1
+                triage = classify_external_corroboration_candidate(candidate)
+                triage.update({"company_id": company_id, "source_url": article_url})
+                external_corroboration_triage.append(triage)
                 if persist:
                     repository.save_crypto_payment_external_corroboration(
                         company_id, candidate, actor=actor,
@@ -456,6 +462,7 @@ def run_cycle(
     # remain unreviewed corroboration candidates and never enter qualification.
     hft_external_corroboration_candidates = 0
     hft_external_corroboration_persisted = 0
+    hft_external_corroboration_triage: list[dict] = []
     hft_external_corroboration_errors: list[str] = []
     hft_article_targets: dict[str, list[str]] = {}
     for match in identity_matches:
@@ -508,6 +515,9 @@ def run_cycle(
                     prior_content_fingerprints=prior_fingerprints,
                 )
                 hft_external_corroboration_candidates += 1
+                triage = classify_external_corroboration_candidate(candidate)
+                triage.update({"company_id": company_id, "source_url": article_url})
+                hft_external_corroboration_triage.append(triage)
                 if persist:
                     if not hasattr(repository, "save_hft_external_corroboration"):
                         raise RuntimeError("Repository does not support HFT external corroboration persistence")
@@ -716,6 +726,7 @@ def run_cycle(
         "actor": actor,
         "pipelines": [asdict(item) for item in results],
         "first_party_verifications": first_party_verifications,
+        "external_corroboration_triage": external_corroboration_triage + hft_external_corroboration_triage,
         "reviewed_qualification_results": qualification_results,
         "reviewed_qualification_errors": qualification_errors,
         "totals": {
@@ -743,6 +754,8 @@ def run_cycle(
             "crypto_payment_external_corroboration_persisted": external_corroboration_persisted,
             "hft_external_corroboration_candidates": hft_external_corroboration_candidates,
             "hft_external_corroboration_persisted": hft_external_corroboration_persisted,
+            "external_corroboration_auto_rejected": sum(item["decision"] == "AUTO_REJECT" for item in external_corroboration_triage + hft_external_corroboration_triage),
+            "external_corroboration_quarantined": sum(item["decision"] == "QUARANTINE" for item in external_corroboration_triage + hft_external_corroboration_triage),
             "new_company_domain_candidates": new_company_scan.get("candidate_count", 0),
             "new_company_domain_candidates_persisted": new_company_scan.get("newly_persisted", 0),
             "new_company_homepages_researched": sum(
