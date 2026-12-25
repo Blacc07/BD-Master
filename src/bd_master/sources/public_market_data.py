@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
 from urllib.parse import urlparse
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
@@ -46,19 +47,32 @@ class _SameHostHTTPSRedirectHandler(HTTPRedirectHandler):
             )
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
-def _fetch_json(url: str) -> object:
+def _fetch_json(url: str, *, max_attempts: int = 3, backoff_seconds: float = 0.5) -> object:
+    """Fetch JSON with bounded retries for transient network and HTTP failures."""
+    if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or not 1 <= max_attempts <= 5:
+        raise ValueError("max_attempts must be an integer from 1 to 5")
+    if isinstance(backoff_seconds, bool) or not isinstance(backoff_seconds, (int, float)) or not 0 <= backoff_seconds <= 5:
+        raise ValueError("backoff_seconds must be between 0 and 5 seconds")
     request = Request(url, headers={
         "User-Agent": USER_AGENT,
         "Accept": "application/json",
     })
-    try:
-        with build_opener(_SameHostHTTPSRedirectHandler()).open(request, timeout=TIMEOUT_SECONDS) as response:
-            content_type = response.headers.get("Content-Type", "").lower()
-            if "json" not in content_type:
-                raise PublicDataUnavailable("Source returned a non-JSON content type")
-            raw = response.read(MAX_RESPONSE_BYTES + 1)
-    except (HTTPError, URLError, TimeoutError, OSError) as exc:
-        raise PublicDataUnavailable(f"Public data source unavailable: {exc}") from exc
+    retryable_http_statuses = {408, 425, 429, 500, 502, 503, 504}
+    for attempt in range(max_attempts):
+        try:
+            with build_opener(_SameHostHTTPSRedirectHandler()).open(request, timeout=TIMEOUT_SECONDS) as response:
+                content_type = response.headers.get("Content-Type", "").lower()
+                if "json" not in content_type:
+                    raise PublicDataUnavailable("Source returned a non-JSON content type")
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+            break
+        except HTTPError as exc:
+            if exc.code not in retryable_http_statuses or attempt + 1 >= max_attempts:
+                raise PublicDataUnavailable(f"Public data source unavailable: HTTP {exc.code}") from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            if attempt + 1 >= max_attempts:
+                raise PublicDataUnavailable(f"Public data source unavailable: {exc}") from exc
+        time.sleep(min(float(backoff_seconds) * (2 ** attempt), 5.0))
     if len(raw) > MAX_RESPONSE_BYTES:
         raise PublicDataUnavailable("Public data response exceeded the 2 MB limit")
     try:
