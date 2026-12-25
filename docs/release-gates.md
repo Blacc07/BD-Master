@@ -177,3 +177,27 @@ provenance, reviewer approval, and revocation/retention controls.
 This source assessment does not close Gate 1. Trusted live providers,
 negative/stale/conflicting/idempotent acceptance, and real-prospect shadow
 testing remain outstanding.
+
+
+## Commercial observation boundary hardening — 2026-12-25
+
+- Commercial observation payloads are now recursively snapshotted and frozen;
+  nested mappings/lists cannot be mutated after construction or validation.
+- Payloads are restricted to finite, JSON-compatible values with string mapping
+  keys. Unsupported objects and non-finite numbers fail closed.
+- Provider exception details are withheld from cycle reports to avoid leaking
+  authorization headers, tokens, or provider response data. Safe internal
+  validation diagnostics and exception class names remain available without
+  exposing exception messages.
+- Regression tests cover nested mutation, invalid payload types, secret-bearing
+  provider exceptions, and report-only/non-qualification behavior.
+- PR workflow run #1648 on commit `c3b2d31a8eedd1793511e76d060fcbd5ee027f14`
+  passed 668 tests and the GPG AES-256 state-encryption round-trip.
+- Push workflow run #1647 on the same commit passed 664 tests and the same
+  encryption round-trip. The four-test count discrepancy between event runs
+  is unexplained and remains a validation follow-up; do not treat it as
+  reconciled until investigated.
+
+This hardening does not close Gate 1 or Gate 2. Live commercial providers,
+end-to-end stale/conflicting/idempotent acceptance, controlled source smoke
+tests, and real-prospect shadow validation remain outstanding.
