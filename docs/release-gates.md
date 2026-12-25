@@ -459,3 +459,10 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Whole-URL credential text scanning now URL-decodes values before matching, so percent-encoded bearer/basic-token patterns cannot bypass the checks; the existing encoded bearer-query regressions exercise this path.
 
 - URL guards now percent-decode before checking for control characters and backslashes, rejecting encoded CR/LF/NUL-like controls and encoded backslashes before DNS or provider processing. Added encoded newline/backslash regressions for commercial, company, and first-party URLs.
+
+
+## CI infrastructure status — 2026-12-25
+
+- Latest code/test head: `f7272d38a65689488115c988cd085d31dec3787d`.
+- Push run `51864823362` and PR run `51864819117` both terminated before any workflow step, with `runner_id=0`, no runner name, and empty step lists. This is a GitHub Actions runner-allocation failure; no pytest result exists for this head.
+- The release gate remains unverified until a runner executes the full suite and GPG round-trip. Do not treat these pre-job failures as either a code pass or a code test failure.
