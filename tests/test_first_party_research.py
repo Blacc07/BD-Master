@@ -18,6 +18,22 @@ def test_rejects_non_https_and_external_page():
         inspect_first_party_page("https://example.com", "https://other.test/team", "team")
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com/?access_token=secret-value",
+        "https://example.com/#private-key=secret-value",
+        "https://example.com/?token=secret-value",
+        "https://example.com/path with spaces",
+        r"https://example.com\\path",
+        "https://example.com/path\\x00evil",
+    ],
+)
+def test_rejects_credential_and_ambiguous_first_party_urls_before_fetch(url):
+    with pytest.raises(ValueError, match="Research URLs"):
+        inspect_first_party_page(url, "https://example.com/about", "company")
+
+
 def test_rejects_unknown_purpose():
     with pytest.raises(ValueError, match="purpose"):
         inspect_first_party_page("https://example.com", "https://example.com/about", "crawl")
