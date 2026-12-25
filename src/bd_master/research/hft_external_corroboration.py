@@ -219,7 +219,7 @@ def classify_external_corroboration_candidate(candidate: dict, *, publisher_regi
     if publisher_registry is None:
         from bd_master.research.publisher_registry import load_default_publisher_registry
         publisher_registry = load_default_publisher_registry()
-    from bd_master.research.publisher_registry import lookup_publisher
+    from bd_master.research.publisher_registry import compare_publishers, lookup_publisher
     publisher = lookup_publisher(
         publisher_registry,
         candidate.get("publisher_domain") or (
@@ -227,6 +227,18 @@ def classify_external_corroboration_candidate(candidate: dict, *, publisher_regi
             if isinstance(candidate.get("source_url"), str) else None
         ),
     )
+    related_domains = candidate.get("related_publisher_domains", [])
+    if not isinstance(related_domains, list) or any(
+        not isinstance(value, str) for value in related_domains
+    ):
+        raise ValueError("related_publisher_domains must be a list of domains")
+    publisher_relationships = [
+        compare_publishers(publisher_registry, candidate.get("publisher_domain") or (
+            urlparse(candidate.get("source_url", "")).hostname
+            if isinstance(candidate.get("source_url"), str) else ""
+        ), related_domain)
+        for related_domain in related_domains
+    ]
     decision = "AUTO_REJECT" if reasons else "QUARANTINE"
     return {
         "record_type": "EXTERNAL_CORROBORATION_TRIAGE",
@@ -245,5 +257,7 @@ def classify_external_corroboration_candidate(candidate: dict, *, publisher_regi
         "publisher_registry_evidence_urls": publisher.get("evidence_urls", []) if publisher else [],
         "publisher_registry_verified_at": publisher.get("verified_at") if publisher else None,
         "registry_is_attribution_only": True,
+        "publisher_relationships": publisher_relationships,
+        "publisher_relationships_are_non_qualifying": True,
         "policy": "deterministic_fail_closed_v1",
     }
