@@ -107,7 +107,7 @@ class CommercialObservation:
 
         if not isinstance(self.source_url, str) or len(self.source_url) > MAX_PROVENANCE_TEXT_LENGTH:
             raise CommercialAdapterError("source_url exceeds the provenance text limit")
-        if any(character.isspace() or character == "\\" for character in self.source_url):
+        if any(ord(character) <= 32 or ord(character) == 127 or character == "\\" for character in self.source_url):
             raise CommercialAdapterError("source_url must not contain whitespace or backslashes")
         try:
             parsed = urlsplit(self.source_url)
