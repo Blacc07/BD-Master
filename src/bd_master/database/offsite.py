@@ -86,11 +86,6 @@ def upload_encrypted_backup_to_s3(
             raise ValueError("Encrypted backup source must not be empty")
         if source_stat.st_size > MAX_S3_PUT_OBJECT_BYTES:
             raise ValueError("Encrypted backup exceeds the 5 GB single-request S3 upload limit")
-        with os.fdopen(os.dup(source_fd), "rb") as backup_file:
-            digest = hashlib.file_digest(backup_file, "sha256").hexdigest()
-        # dup() shares the underlying file offset. Rewind the anchored source
-        # descriptor before the AWS CLI reopens /proc/self/fd/<n> for upload.
-        os.lseek(source_fd, 0, os.SEEK_SET)
         size = source_stat.st_size
         expected_sse = "aws:kms" if kms_key_id else "AES256"
 
@@ -101,6 +96,11 @@ def upload_encrypted_backup_to_s3(
             parsed.netloc, minimum_retention_days=minimum_retention_days,
             timeout_seconds=min(timeout_seconds, 300),
         )
+        with os.fdopen(os.dup(source_fd), "rb") as backup_file:
+            digest = hashlib.file_digest(backup_file, "sha256").hexdigest()
+        # dup() shares the underlying file offset. Rewind the anchored source
+        # descriptor before the AWS CLI reopens /proc/self/fd/<n> for upload.
+        os.lseek(source_fd, 0, os.SEEK_SET)
 
         put_args = [
             aws, "s3api", "put-object",
