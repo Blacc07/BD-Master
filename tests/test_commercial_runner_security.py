@@ -252,6 +252,7 @@ def test_runner_uses_the_validated_adapter_label_snapshot():
         "https://example.com/?private-key=secret-value",
         "https://example.com/?token=secret-value",
         "https://example.com/?%20access_token%20=secret-value",
+        "https://example.com/?access%20token=secret-value",
     ],
 )
 def test_runner_rejects_unsafe_company_website_before_provider_call(website):
