@@ -1411,7 +1411,7 @@ def test_offsite_upload_rejects_files_above_single_put_object_limit(tmp_path):
     with backup.open("wb") as handle:
         handle.truncate(MAX_S3_PUT_OBJECT_BYTES + 1)
 
-    with pytest.raises(ValueError, match="5 GiB single-request"):
+    with pytest.raises(ValueError, match="5 GB single-request"):
         upload_encrypted_backup_to_s3(
             backup, "s3://private-backups/prod/backup.gpg",
         )
