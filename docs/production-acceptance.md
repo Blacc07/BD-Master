@@ -112,3 +112,15 @@ Current integration PR: #56, branch `build/first-party-verification-review`, sti
 - The S3 read-only protection preflight and CLI require bucket versioning and default Object Lock COMPLIANCE retention of at least 30 days. This is a check implemented and tested with mocked CLI responses, not evidence of an actual configured bucket.
 
 **Operational status remains NOT ACCEPTED.** The repository owner must still configure and verify the protected production-state environment and secret, run two consecutive manual state-workflow runs, perform a separate-target restore and wrong-key test, provision/verify an independent private S3 bucket and workload identity, and complete an actual off-site download/decrypt/restore/application-reconciliation drill. The real-prospect shadow trials, live-source smoke test, monitoring/runbook verification, and production reviewer authorization service tracked by issue #58 also remain open. No schedule, production workflow, outreach, or external action was activated by this work.
+
+
+## Latest backup/recovery implementation snapshot — 2026-12-25
+
+PR #56 remains open, draft and unmerged. Exact head `5af90bcf62bfaa9e49f5a5ab7f16f6165f7a96d9` passed:
+
+- Push run #1734: **689 tests passed**; GPG AES-256 state-encryption round-trip passed.
+- PR run #1735: **693 tests passed**; GPG AES-256 state-encryption round-trip passed.
+
+The current backup implementation includes anchored no-follow paths for SQLite backup/restore, off-site S3 upload/download and retention pruning; artifact and directory fsync before/after publication; per-object S3 COMPLIANCE retention verification; and a read-only bucket versioning/Object Lock preflight CLI. The retention race test confirms changed file identities are skipped before deletion.
+
+These are automated code checks and mocked AWS CLI responses. Operational acceptance remains pending: protected GitHub Actions environment/secret configuration; two consecutive manual state-workflow runs; a separate-target and wrong-key restore drill; a real private S3 bucket with versioning, COMPLIANCE retention, workload identity and audit controls; a real upload/download/decrypt/restore and application-level reconciliation drill; live-source smoke testing; real-prospect shadow trials; monitoring/runbook verification; and the production reviewer authorization service in issue #58. No schedule or production activation was enabled.
