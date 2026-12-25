@@ -187,3 +187,45 @@ def assess_hft_external_article(
             "No claim enters qualification evidence, hard gates, scoring, or submissions.",
         ],
     }
+
+
+
+def classify_external_corroboration_candidate(candidate: dict) -> dict:
+    """Apply deterministic triage without asserting publisher independence or promoting evidence.
+
+    Only explicit failure signals are auto-rejected. Otherwise the candidate
+    remains quarantined because domain separation and lack of exact duplication
+    cannot establish independent ownership/editorial control.
+    """
+    if not isinstance(candidate, dict):
+        raise ValueError("External corroboration candidate must be an object")
+    record_type = candidate.get("record_type")
+    status = candidate.get("status")
+    duplicate_status = candidate.get("content_duplicate_status")
+    claims = candidate.get("activity_claims" if record_type == "HFT_EXTERNAL_CORROBORATION_CANDIDATE" else "claims")
+    reasons = []
+    if record_type == "HFT_EXTERNAL_CORROBORATION_CANDIDATE":
+        if status in {"NON_INDEPENDENT_SOURCE", "NO_EXPLICIT_HFT_ACTIVITY_MATCH", "STALE_ARTICLE", "PUBLICATION_DATE_UNKNOWN"}:
+            reasons.append("EXPLICIT_HFT_SOURCE_OR_ACTIVITY_FAILURE")
+        if candidate.get("freshness") in {"STALE", "UNKNOWN"}:
+            reasons.append("PUBLICATION_NOT_CURRENTLY_VERIFIABLE")
+    elif record_type == "CRYPTO_PAYMENT_EXTERNAL_CORROBORATION_CANDIDATE":
+        if duplicate_status in {"EXACT_CROSS_PUBLISHER_DUPLICATE", "SAME_PUBLISHER_REPEAT_CONTENT"}:
+            reasons.append("DUPLICATED_OR_REPEATED_ARTICLE_CONTENT")
+    else:
+        raise ValueError("Unsupported external corroboration record type")
+    if not isinstance(claims, list) or not claims:
+        reasons.append("NO_EXPLICIT_CLAIM_EXTRACTED")
+    decision = "AUTO_REJECT" if reasons else "QUARANTINE"
+    return {
+        "record_type": "EXTERNAL_CORROBORATION_TRIAGE",
+        "source_record_type": record_type,
+        "decision": decision,
+        "reason_codes": reasons if reasons else ["PUBLISHER_INDEPENDENCE_UNVERIFIED"],
+        "review_status": "UNREVIEWED",
+        "qualification_usable": False,
+        "may_create_evidence": False,
+        "may_create_metric": False,
+        "publisher_independence_verified": False,
+        "policy": "deterministic_fail_closed_v1",
+    }
