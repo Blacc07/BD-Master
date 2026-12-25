@@ -176,7 +176,7 @@ def test_saved_repository_observations_feed_the_trend_report(tmp_path):
         Evidence(
             "Official markets page", "https://trend.example/markets",
             "company_exchange_symbol_attribution",
-            "Our company publishes ABCUSDT as its exchange symbol.",
+            "Our Binance spot trading symbol is ABCUSDT.",
             observed_at=AS_OF, confidence=0.95,
         ),
         actor="reviewer",
