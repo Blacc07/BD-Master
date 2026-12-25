@@ -10,6 +10,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlparse
 
+from bd_master.qualification.rules import PIPELINE_EXCLUDED_EVIDENCE_CLAIMS
+
 
 RETRY_LIMIT = 3
 MIN_SUBMISSION_CONFIDENCE = 75.0
@@ -38,13 +40,6 @@ DEFAULT_EVIDENCE_AGE = timedelta(days=180)
 HFT_INDEPENDENT_EVIDENCE_CLAIMS = {
     "company_exchange_account_control",
     "verified_company_trading_activity",
-}
-
-# Explicit, reviewed exclusion claims apply to the autonomous path as well as
-# the legacy qualification rules. A positive claim must never cancel them.
-PIPELINE_EXCLUDED_EVIDENCE_CLAIMS = {
-    "market_making_hft": frozenset({"retail_only_signal", "unsupported_entity"}),
-    "crypto_payments": frozenset({"consumer_only_signal", "unsupported_entity"}),
 }
 
 CHECK_EVIDENCE_CLAIMS = {
