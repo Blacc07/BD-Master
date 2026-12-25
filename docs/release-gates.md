@@ -381,3 +381,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Company and source URLs now reject raw whitespace and backslashes before parsing; regression fixtures cover both ambiguous forms. Legitimate path characters must be percent-encoded.
 
 - The commercial observation dimension allowlist is now immutable at runtime, with a regression proving callers cannot add an unreviewed dimension after initialization.
+
+- URL validation now rejects ASCII control characters (including NUL), raw whitespace, and backslashes before parsing; source and company URL tests cover NUL-containing values.
