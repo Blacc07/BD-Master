@@ -118,7 +118,7 @@ def test_encrypted_backup_round_trip_verifies_sqlite_and_contains_no_plaintext(t
 
 
 
-@pytest.mark.parametrize("passphrase", ["bad\\nsecret", "bad\\rsecret", "bad\\r\\nsecret"])
+@pytest.mark.parametrize("passphrase", ["bad\nsecret", "bad\rsecret", "bad\r\nsecret"])
 def test_encrypted_backup_rejects_multiline_passphrase_before_creating_output(tmp_path, passphrase):
     from bd_master.database.backup import backup_database_encrypted
 
@@ -132,7 +132,7 @@ def test_encrypted_backup_rejects_multiline_passphrase_before_creating_output(tm
     assert not destination.exists()
 
 
-@pytest.mark.parametrize("passphrase", ["bad\\nsecret", "bad\\rsecret", "bad\\r\\nsecret"])
+@pytest.mark.parametrize("passphrase", ["bad\nsecret", "bad\rsecret", "bad\r\nsecret"])
 def test_encrypted_restore_rejects_multiline_passphrase_before_opening_paths(tmp_path, passphrase):
     from bd_master.database.backup import restore_database_encrypted
 
