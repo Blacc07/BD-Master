@@ -227,3 +227,5 @@ Source URL length is checked against the provenance limit before URL parsing or 
 Both company websites and commercial observation source URLs reject raw whitespace, control characters, and backslashes before parsing. Callers must supply unambiguous standard URLs (percent-encode legitimate path characters); this avoids parser/browser disagreement around malformed URL forms.
 
 The pipeline-specific commercial observation allowlist is immutable at runtime, preventing accidental mutation of the accepted dimensions after module initialization.
+
+A real-SQLite orchestration regression now runs with `persist=True` and `evaluate_reviewed=True` while a stub provider returns a commercial observation and no reviewed evidence/metrics exist. The observation remains report-only: no evidence or metric row is created, no qualification decision is made, and no submission is produced.
