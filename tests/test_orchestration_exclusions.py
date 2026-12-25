@@ -115,6 +115,8 @@ def test_sqlite_run_cycle_rejects_reviewed_exclusion_even_with_complete_positive
     decisions = result["reviewed_qualification_results"]
     assert len(decisions) == 1
     assert decisions[0]["status"] == "REJECTED"
+    assert excluded_claim in " ".join(decisions[0]["reasons"])
+    assert "unsupported_entity" in " ".join(decisions[0]["reasons"])
     assert decisions[0]["submission_eligible"] is False
     assert decisions[0]["decision_id"] is not None
     assert repo.list_submissions(pipeline.value) == []
