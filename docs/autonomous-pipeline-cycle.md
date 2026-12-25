@@ -292,3 +292,19 @@ metadata. It does not establish syndication, common ownership, editorial
 control, publisher independence, or factual accuracy. It cannot approve or
 reject a corroboration candidate, create evidence or metrics, or affect
 qualification. Exact duplicate detection remains a separate signal.
+
+
+### Cross-publisher corroboration graph
+
+The research cycle now emits an `external_corroboration_graph` containing one
+node per inspected external article and explicit pairwise edges for same
+publisher domains, exact content fingerprints, high text similarity, and
+registry-recorded shared publisher relationships. Nodes and edges retain
+source URLs/domains and relationship labels; publisher registry evidence URLs
+are attached to registry-derived edges.
+
+The graph is descriptive and non-qualifying. It never infers independence from
+different domains, and it never treats content similarity as proof of
+syndication or common ownership. Every edge explicitly remains ineligible for
+qualification and cannot approve corroboration. Graph node/edge totals are
+reported with the cycle totals.
