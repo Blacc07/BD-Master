@@ -48,6 +48,10 @@ def upload_encrypted_backup_to_s3(
     if not aws:
         raise RuntimeError("AWS CLI v2 is required for off-site backup upload")
 
+    verify_s3_backup_bucket_protection(
+        parsed.netloc, minimum_retention_days=minimum_retention_days,
+        timeout_seconds=min(timeout_seconds, 300),
+    )
     source_parent_fd, source_fd, _, source = _open_regular_file(backup_path)
     try:
         source_stat = os.fstat(source_fd)
