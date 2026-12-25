@@ -44,6 +44,14 @@ class SQLiteRepository:
                 row["name"] for row in connection.execute("PRAGMA table_info(evidence)").fetchall()
             }
             if "pipeline" not in evidence_columns:
+                # The new HFT review table references evidence_id. On legacy
+                # databases, remove its empty schema-created shell before the
+                # evidence-table rebuild, then recreate it against the migrated table.
+                connection.executescript("""
+                    DROP TRIGGER IF EXISTS trg_hft_independent_evidence_reviews_no_update;
+                    DROP TRIGGER IF EXISTS trg_hft_independent_evidence_reviews_no_delete;
+                    DROP TABLE IF EXISTS hft_independent_evidence_reviews;
+                """)
                 connection.execute("ALTER TABLE evidence ADD COLUMN pipeline TEXT")
                 connection.executescript("""
                     CREATE TABLE evidence_migrated (
@@ -66,6 +74,9 @@ class SQLiteRepository:
                     DROP TABLE evidence;
                     ALTER TABLE evidence_migrated RENAME TO evidence;
                 """)
+                # Re-run idempotent DDL so review tables/triggers reference the
+                # fully migrated evidence table rather than its temporary predecessor.
+                connection.executescript(schema_path.read_text(encoding="utf-8"))
 
     def save_signals(self, signals, actor: str = "discovery") -> int:
         """Insert signals idempotently; return the number of newly stored signals."""
