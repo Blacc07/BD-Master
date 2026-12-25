@@ -200,7 +200,7 @@ def test_text_extractor_omits_credential_bearing_jsonld():
     parser = _TextExtractor()
     parser.feed("""
         <script type="application/ld+json">
-        {"@type":"Organization"," access_token ":"secret-token-value",
+        {"@type":"Organization"," access token ":"secret-token-value",
          "datePublished":"2026-12-22T09:00:00Z"}
         </script>
     """)
