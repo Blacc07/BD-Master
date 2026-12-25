@@ -85,7 +85,7 @@ class CommercialObservation:
             raise CommercialAdapterError("source excerpt exceeds the provenance text limit")
         if not isinstance(self.observed_at, datetime) or self.observed_at.tzinfo is None or self.observed_at.utcoffset() is None:
             raise CommercialAdapterError("observed_at must be timezone-aware")
-        if self.attribution_status not in {"UNVERIFIED", "REVIEW_REQUIRED"}:
+        if not isinstance(self.attribution_status, str) or self.attribution_status not in {"UNVERIFIED", "REVIEW_REQUIRED"}:
             raise CommercialAdapterError("adapter attribution must remain unverified or review-required")
         if self.qualification_usable is not False:
             raise CommercialAdapterError("adapter observations must never be qualification-usable")
