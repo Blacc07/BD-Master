@@ -23,7 +23,7 @@ description = "Helping payment companies integrate stablecoins into their paymen
 value_proposition = "Explore stablecoin integration opportunities that strengthen the prospect's existing payment infrastructure and product offering."
 customer_problem = "An operating crypto-payment business may have integration opportunities; validate its stablecoin roadmap, supported rails, and technical priorities."
 recommended_cta = "Would it be useful to discuss your stablecoin integration roadmap and potential partnership opportunities?"
-required_claims = ["crypto_payment_product_or_infrastructure", "operational_business"]
+required_claims = ["crypto_payment_product_or_infrastructure", "operational_business", "verified_payment_activity"]
 supporting_claims = ["buying_signals", "business_customer_or_merchant_focus"]
 [services.minimum_metrics]
 payment_activity = 70
