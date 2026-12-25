@@ -244,6 +244,7 @@ def test_runner_uses_the_validated_adapter_label_snapshot():
         "https://user:password@example.com",
         "https://example.com:8443",
         "https://example.com/path with spaces",
+        "https://example.com/path\x00evil",
         r"https://example.com\evil",
         "https://example.com/?api_key=secret-token",
         "https://example.com/#access_token=secret-token",
