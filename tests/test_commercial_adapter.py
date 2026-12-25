@@ -67,6 +67,12 @@ def test_commercial_observation_accepts_pipeline_specific_hft_dimension():
     assert item.to_record()["dimension"] == "liquidity_and_trading_activity"
 
 
+@pytest.mark.parametrize("status", [None, [], {}, 7])
+def test_commercial_observation_rejects_malformed_attribution_status(status):
+    with pytest.raises(CommercialAdapterError, match="attribution"):
+        observation(attribution_status=status)
+
+
 def test_commercial_observation_is_explicitly_non_qualifying():
     item = observation()
     record = item.to_record()
