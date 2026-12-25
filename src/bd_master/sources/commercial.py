@@ -25,6 +25,17 @@ MAX_OBSERVATION_NESTING = 16
 MAX_OBSERVATION_NODES = 4096
 MAX_PROVENANCE_TEXT_LENGTH = 4096
 
+COMMERCIAL_DIMENSIONS = {
+    Pipeline.MARKET_MAKING_HFT: frozenset({
+        "liquidity_and_trading_activity", "market_quality_need",
+        "professional_maturity", "buying_signals", "ability_to_pay",
+    }),
+    Pipeline.CRYPTO_PAYMENTS: frozenset({
+        "operational_maturity", "payment_activity", "expansion_and_adoption",
+        "crypto_payment_fit", "ability_to_pay",
+    }),
+}
+
 
 def thaw(item: Any) -> Any:
     """Convert the immutable payload snapshot back to JSON-compatible containers."""
@@ -56,6 +67,8 @@ class CommercialObservation:
             raise CommercialAdapterError("pipeline must be a supported Pipeline")
         if not isinstance(self.dimension, str) or not self.dimension.strip():
             raise CommercialAdapterError("dimension is required")
+        if self.dimension not in COMMERCIAL_DIMENSIONS[self.pipeline]:
+            raise CommercialAdapterError("dimension is not supported for the selected pipeline")
         if not isinstance(self.value, Mapping):
             raise CommercialAdapterError("value must be a structured mapping")
         if not isinstance(self.source_name, str) or not self.source_name.strip():
