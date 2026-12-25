@@ -806,3 +806,34 @@ def test_cli_exposes_read_only_s3_backup_protection_check(monkeypatch, capsys):
 
     assert calls == [("private-backups", 45)]
     assert json.loads(capsys.readouterr().out)["status"] == "OFFSITE_BUCKET_PROTECTION_VERIFIED"
+
+
+def test_backup_retention_rejects_symlinked_directory_without_deleting_targets(tmp_path):
+    import os
+    from bd_master.database.backup import plan_backup_retention
+
+    real_directory = tmp_path / "real-backups"
+    real_directory.mkdir()
+    protected = real_directory / "bd-master-old.sqlite3.gpg"
+    protected.write_bytes(b"preserve")
+    timestamp = 2_000_000_000 - 60 * 86400
+    os.utime(protected, (timestamp, timestamp))
+    linked_directory = tmp_path / "linked-backups"
+    try:
+        linked_directory.symlink_to(real_directory, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable on this platform")
+
+    with pytest.raises(OSError):
+        plan_backup_retention(
+            linked_directory, retain_days=30, keep_latest=1,
+            now=2_000_000_000, apply=True,
+        )
+    assert protected.read_bytes() == b"preserve"
+
+
+def test_backup_retention_rejects_parent_traversal(tmp_path):
+    from bd_master.database.backup import plan_backup_retention
+
+    with pytest.raises(ValueError, match="parent-directory traversal"):
+        plan_backup_retention(tmp_path / ".." / "outside")
