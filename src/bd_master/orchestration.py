@@ -1,8 +1,8 @@
-"""Conservative coordinator for the currently implemented BD Master stages.
+"""Coordinator for autonomous BD Master discovery, evidence promotion and qualification.
 
-Qualification is optional and consumes only previously reviewed, pipeline-scoped
-evidence and commercial metrics. Discovery signals and research candidates are
-never promoted into qualification evidence.
+The autonomous path consumes only signed, approved pipeline-scoped evidence and
+metrics derived from explicit verified claims. Raw discovery signals and unreviewed
+research candidates are never used as qualification evidence.
 """
 from __future__ import annotations
 
