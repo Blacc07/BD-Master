@@ -148,3 +148,14 @@ def test_commercial_observation_rejects_excessive_payload_node_count():
 def test_commercial_observation_rejects_oversized_provenance_excerpt():
     with pytest.raises(CommercialAdapterError, match="provenance text limit"):
         observation(excerpt="x" * 4097)
+
+
+
+def test_commercial_observation_rejects_oversized_scalar_before_serialization():
+    with pytest.raises(CommercialAdapterError, match="string exceeds"):
+        observation(value={"large": "x" * (65 * 1024)})
+
+
+def test_commercial_observation_rejects_oversized_integer():
+    with pytest.raises(CommercialAdapterError, match="integer exceeds"):
+        observation(value={"large": 1 << (65 * 1024 * 8)})
