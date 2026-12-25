@@ -180,6 +180,7 @@ class _TextExtractor(HTMLParser):
         if tag == "script":
             self._capture_jsonld = "ld+json" in (attributes.get("type") or "").lower()
             self._jsonld_parts = []
+            self._jsonld_size = 0
         if tag in {"script", "style", "noscript", "svg"}:
             self._skip_depth += 1
 
@@ -219,8 +220,11 @@ class _TextExtractor(HTMLParser):
 
     def handle_data(self, data):
         if self._capture_jsonld:
-            if sum(map(len, self._jsonld_parts)) < 200_000:
-                self._jsonld_parts.append(data)
+            remaining = 200_000 - self._jsonld_size
+            if remaining > 0:
+                chunk = data[:remaining]
+                self._jsonld_parts.append(chunk)
+                self._jsonld_size += len(chunk)
             return
         value = " ".join(data.split())
         if not value:
