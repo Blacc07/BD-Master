@@ -6,6 +6,83 @@ from bd_master.models import AuditEvent, Company, Contact, Evidence, Opportunity
 from bd_master.qualification.rules import qualify
 
 
+def test_hft_cli_verification_hands_off_to_explicit_evidence_review(tmp_path, capsys, monkeypatch):
+    from bd_master import __main__ as cli
+
+    database = tmp_path / "hft-first-party-review.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Example Markets", "https://example.com")
+    repo.save_company(company, actor="test")
+
+    monkeypatch.setattr(
+        cli, "inspect_first_party_page",
+        lambda official, url, purpose: {
+            "source_url": url,
+            "page_title": "Example Markets | Liquidity",
+            "text": "Example Markets provides market-making services to institutional clients.",
+            "retrieved_at": "2026-12-25T10:00:00+00:00",
+            "purpose": purpose,
+        },
+    )
+    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "reviewer-verified")
+
+    cli.main([
+        "research", "hft-verify", company.company_id,
+        "--url", "https://example.com/liquidity",
+        "--purpose", "institutional",
+        "--db", str(database),
+    ])
+    created = json.loads(capsys.readouterr().out)
+    assessment_id = created["assessment_id"]
+    assert created["verification"]["status"] == "SOURCE_AND_IDENTITY_VERIFIED"
+    assert any(
+        item["claim"] == "market_making_or_hft_activity"
+        for item in created["verification"]["verified_claims"]
+    )
+    assert created["qualification_usable"] is False
+    assert created["review_command"] is not None
+    assert repo.list_pipeline_evidence(company.company_id, "market_making_hft") == []
+
+    cli.main([
+        "review-first-party-verification", company.company_id, str(assessment_id),
+        "--decision", "APPROVE_AS_EVIDENCE",
+        "--confirm-source-identity", "--confirm-claim-attribution",
+        "--db", str(database),
+    ])
+    reviewed = json.loads(capsys.readouterr().out)
+    assert reviewed["decision"] == "APPROVE_AS_EVIDENCE"
+    evidence = repo.list_pipeline_evidence(company.company_id, "market_making_hft")
+    assert any(item["claim"] == "market_making_or_hft_activity" for item in evidence)
+    assert repo.list_reviewed_commercial_metrics(company.company_id, "market_making_hft") == {}
+
+
+def test_hft_verification_rejects_page_without_exact_company_identity(tmp_path, capsys, monkeypatch):
+    from bd_master import __main__ as cli
+
+    database = tmp_path / "hft-first-party-no-identity.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Example Markets", "https://example.com")
+    repo.save_company(company, actor="test")
+    monkeypatch.setattr(
+        cli, "inspect_first_party_page",
+        lambda official, url, purpose: {
+            "source_url": url, "page_title": "Liquidity services",
+            "text": "We provide market-making services.",
+            "retrieved_at": "2026-12-25T10:00:00+00:00", "purpose": purpose,
+        },
+    )
+    cli.main([
+        "research", "hft-verify", company.company_id,
+        "--url", "https://example.com/liquidity",
+        "--purpose", "institutional", "--db", str(database),
+    ])
+    result = json.loads(capsys.readouterr().out)
+    assert result["verification"]["status"] == "IDENTITY_NOT_ESTABLISHED"
+    assert result["review_command"] is None
+    assert result["qualification_usable"] is False
+    assert repo.list_pipeline_evidence(company.company_id, "market_making_hft") == []
+
+
 def test_repository_persists_company_and_audit_trail(tmp_path):
     database = tmp_path / "bd-master.sqlite3"
     repo = SQLiteRepository(database)
