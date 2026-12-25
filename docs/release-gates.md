@@ -455,3 +455,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - JSON-LD sensitive-key detection now tolerates repeated spaces, underscores, or hyphens between key components; the regression uses a repeated-space `"access  token"` key.
 
 - URL preflight now also scans the complete URL string for bearer/basic-token and key/secret assignment patterns, catching credential text embedded in otherwise innocuous query parameter values; regressions cover commercial, company, and first-party URLs.
+
+- Whole-URL credential text scanning now URL-decodes values before matching, so percent-encoded bearer/basic-token patterns cannot bypass the checks; the existing encoded bearer-query regressions exercise this path.
