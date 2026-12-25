@@ -205,7 +205,19 @@ def restore_database_encrypted(
             raise RuntimeError("Encrypted backup restore timed out; destination was not changed") from exc
         verification = verify_database(plaintext)
         os.chmod(plaintext, 0o600)
-        os.replace(plaintext, destination)
+        if overwrite:
+            # Explicit replacement is atomic on the destination filesystem.
+            os.replace(plaintext, destination)
+        else:
+            # link(2) publishes atomically without replacing a concurrently
+            # created file, unlike exists() followed by os.replace().
+            try:
+                os.link(plaintext, destination)
+            except FileExistsError:
+                raise FileExistsError(
+                    f"Restore destination already exists: {destination}; pass overwrite=True to replace it"
+                ) from None
+            plaintext.unlink()
 
     return {
         "backup": str(encrypted), "database": str(destination),
