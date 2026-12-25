@@ -31,8 +31,10 @@ def test_rejects_non_https_and_external_page():
     ],
 )
 def test_rejects_credential_and_ambiguous_first_party_urls_before_fetch(url):
-    with pytest.raises(ValueError, match="Research URLs"):
-        inspect_first_party_page(url, "https://example.com/about", "company")
+    with patch("bd_master.research.first_party.socket.getaddrinfo") as resolve:
+        with pytest.raises(ValueError, match="Research URLs"):
+            inspect_first_party_page(url, "https://example.com/about", "company")
+        resolve.assert_not_called()
 
 
 def test_rejects_unknown_purpose():
