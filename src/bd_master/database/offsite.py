@@ -128,9 +128,15 @@ def upload_encrypted_backup_to_s3(
             raise RuntimeError("Object storage returned an invalid verification response")
 
         metadata = remote.get("Metadata") or {}
+        if not isinstance(metadata, dict):
+            raise RuntimeError("Object storage returned invalid backup metadata")
+        version_id = remote.get("VersionId")
         retain_until = _verified_object_compliance_retention(remote, minimum_retention_days)
         if (
-            remote.get("ContentLength") != size
+            not isinstance(version_id, str)
+            or not version_id
+            or version_id == "null"
+            or remote.get("ContentLength") != size
             or metadata.get("sha256") != digest
             or remote.get("ServerSideEncryption") != expected_sse
         ):
@@ -138,6 +144,7 @@ def upload_encrypted_backup_to_s3(
         return {
             "local_backup": str(source),
             "remote_uri": destination_uri,
+            "version_id": version_id,
             "size_bytes": size,
             "sha256": digest,
             "server_side_encryption": expected_sse,
