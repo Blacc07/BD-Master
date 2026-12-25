@@ -39,6 +39,41 @@ def test_verifies_exact_identity_and_direct_hft_disclosure():
     assert result["qualification_usable"] is False
 
 
+def test_extracts_only_explicit_binance_symbol_attribution():
+    result = verify_first_party_page(
+        _company(),
+        _page(
+            "Example Market Makers provides liquidity. "
+            "Our Binance spot trading symbol is ABCUSDT."
+        ),
+        "market_making_hft",
+        as_of=NOW,
+    )
+    attribution = next(
+        item for item in result["verified_claims"]
+        if item["claim"] == "company_exchange_symbol_attribution"
+    )
+    assert attribution["exchange"] == "Binance"
+    assert attribution["symbol"] == "ABCUSDT"
+    assert "ABCUSDT" in attribution["excerpt"]
+    assert result["qualification_usable"] is False
+    assert result["commercial_metrics"] == {}
+
+
+def test_does_not_infer_binance_symbol_from_unlabelled_ticker_or_exchange_mention():
+    result = verify_first_party_page(
+        _company(),
+        _page(
+            "Example Market Makers discusses Binance and mentions ABCUSDT "
+            "in an unrelated market commentary."
+        ),
+        "market_making_hft",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "company_exchange_symbol_attribution" not in claims
+
+
 def test_verifies_explicit_crypto_payment_disclosures_only():
     result = verify_first_party_page(
         {"company_id": "co_2", "name": "Example Pay", "website": "https://pay.example"},
