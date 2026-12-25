@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from bd_master.research.first_party import discover_first_party_research_links
+from bd_master.research.first_party import discover_first_party_research_links, fetch_discovered_research_pages
 
 
 class FakeResponse:
@@ -120,3 +120,59 @@ def test_discovery_finds_hft_and_payment_product_pages_as_distinct_categories():
         for category in ("market_activity", "payment_infrastructure", "decision_makers")
         for item in result["candidate_urls"][category]
     )
+
+
+
+def test_fetcher_allows_three_decision_maker_pages_without_expanding_other_budgets(monkeypatch):
+    from bd_master.research import first_party
+
+    candidate_urls = {
+        "decision_makers": [
+            {"url": f"https://issuer.example/team/{i}", "link_text": "Leadership team",
+             "match_score": 2, "status": "UNFETCHED_CANDIDATE"}
+            for i in range(3)
+        ],
+        "market_activity": [
+            {"url": f"https://issuer.example/markets/{i}", "link_text": "Market making",
+             "match_score": 2, "status": "UNFETCHED_CANDIDATE"}
+            for i in range(3)
+        ],
+    }
+    monkeypatch.setattr(
+        first_party, "discover_first_party_research_links",
+        lambda *args, **kwargs: {"candidate_urls": candidate_urls},
+    )
+    fetched = []
+
+    def fake_inspect(website, url, purpose):
+        fetched.append((url, purpose))
+        return {
+            "source_url": url, "page_title": purpose, "text": "",
+            "structured_data": [], "retrieved_at": "2026-12-25T10:00:00+00:00",
+        }
+
+    monkeypatch.setattr(first_party, "inspect_first_party_page", fake_inspect)
+    result = fetch_discovered_research_pages(
+        "https://issuer.example",
+        max_per_category=1,
+        include_categories=["decision_makers", "market_activity"],
+        category_limits={"decision_makers": 3},
+    )
+
+    assert len(result["pages"]["decision_makers"]) == 3
+    assert len(result["pages"]["market_activity"]) == 1
+    assert len(fetched) == 4
+    assert result["qualification_effect"] == "NONE"
+
+
+def test_fetcher_rejects_invalid_category_limits(monkeypatch):
+    from bd_master.research import first_party
+
+    monkeypatch.setattr(
+        first_party, "discover_first_party_research_links",
+        lambda *args, **kwargs: {"candidate_urls": {"decision_makers": []}},
+    )
+    with pytest.raises(ValueError, match="category_limits"):
+        fetch_discovered_research_pages(
+            "https://issuer.example", category_limits={"decision_makers": 4}
+        )
