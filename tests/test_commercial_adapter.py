@@ -26,6 +26,19 @@ def observation(**overrides):
     return CommercialObservation(**values)
 
 
+@pytest.mark.parametrize(
+    ("pipeline", "dimension"),
+    [
+        (Pipeline.MARKET_MAKING_HFT, "payment_activity"),
+        (Pipeline.CRYPTO_PAYMENTS, "liquidity_and_trading_activity"),
+        (Pipeline.CRYPTO_PAYMENTS, "unreviewed_custom_score"),
+    ],
+)
+def test_commercial_observation_rejects_dimensions_outside_pipeline_contract(pipeline, dimension):
+    with pytest.raises(CommercialAdapterError, match="not supported for the selected pipeline"):
+        observation(pipeline=pipeline, dimension=dimension)
+
+
 def test_commercial_observation_is_explicitly_non_qualifying():
     item = observation()
     record = item.to_record()
