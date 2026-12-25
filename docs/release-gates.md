@@ -457,3 +457,5 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - URL preflight now also scans the complete URL string for bearer/basic-token and key/secret assignment patterns, catching credential text embedded in otherwise innocuous query parameter values; regressions cover commercial, company, and first-party URLs.
 
 - Whole-URL credential text scanning now URL-decodes values before matching, so percent-encoded bearer/basic-token patterns cannot bypass the checks; the existing encoded bearer-query regressions exercise this path.
+
+- URL guards now percent-decode before checking for control characters and backslashes, rejecting encoded CR/LF/NUL-like controls and encoded backslashes before DNS or provider processing. Added encoded newline/backslash regressions for commercial, company, and first-party URLs.
