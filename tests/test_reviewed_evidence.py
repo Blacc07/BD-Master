@@ -125,7 +125,8 @@ def test_official_identity_evidence_must_match_recorded_company_domain(tmp_path)
 
 
 
-def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsys):
+def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     from bd_master import __main__ as cli
 
     database = tmp_path / "cli-reviewed.sqlite3"
@@ -265,7 +266,8 @@ def test_nonstandard_port_identity_evidence_is_not_accepted(tmp_path):
 
 
 
-def test_raw_decide_cli_ignores_unreviewed_json_evidence_and_hard_checks(tmp_path, capsys):
+def test_raw_decide_cli_ignores_unreviewed_json_evidence_and_hard_checks(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     from bd_master import __main__ as cli
 
     database = tmp_path / "raw-decide-reviewed-only.sqlite3"
