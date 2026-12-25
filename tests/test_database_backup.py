@@ -1315,3 +1315,103 @@ def test_offsite_download_rejects_version_change_between_head_and_get(tmp_path, 
     assert calls[1][1:3] == ["s3api", "get-object"]
     assert "--version-id" in calls[1] and "version-123" in calls[1]
     assert not destination.exists()
+
+
+
+def test_offsite_upload_heads_the_exact_version_returned_by_put_object(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import subprocess
+    from datetime import datetime, timedelta, timezone
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    payload = b"version-pinned backup"
+    digest = hashlib.sha256(payload).hexdigest()
+    backup = tmp_path / "version-pinned.gpg"
+    backup.write_bytes(payload)
+    calls = []
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[1:3] == ["s3api", "get-bucket-versioning"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"Status": "Enabled"}), "")
+        if args[1:3] == ["s3api", "get-object-lock-configuration"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "ObjectLockConfiguration": {
+                    "ObjectLockEnabled": "Enabled",
+                    "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
+                },
+            }), "")
+        if args[1:3] == ["s3api", "put-object"]:
+            return subprocess.CompletedProcess(
+                args, 0, json.dumps({"VersionId": "upload-version"}), "",
+            )
+        return subprocess.CompletedProcess(args, 0, json.dumps({
+            "VersionId": "head-version",
+            "ContentLength": len(payload),
+            "LastModified": datetime.now(timezone.utc).isoformat(),
+            "Metadata": {"sha256": digest},
+            "ServerSideEncryption": "AES256",
+            "ObjectLockMode": "COMPLIANCE",
+            "ObjectLockRetainUntilDate": (
+                datetime.now(timezone.utc) + timedelta(days=45)
+            ).isoformat(),
+        }), "")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="Remote backup verification failed"):
+        upload_encrypted_backup_to_s3(
+            backup, "s3://private-backups/prod/backup.gpg",
+        )
+
+    assert calls[2][1:3] == ["s3api", "put-object"]
+    assert calls[3][1:3] == ["s3api", "head-object"]
+    assert "--version-id" in calls[3]
+    assert calls[3][calls[3].index("--version-id") + 1] == "upload-version"
+
+
+def test_offsite_upload_rejects_missing_put_object_version_id(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    backup = tmp_path / "missing-version.gpg"
+    backup.write_bytes(b"encrypted")
+    calls = []
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[1:3] == ["s3api", "get-bucket-versioning"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"Status": "Enabled"}), "")
+        if args[1:3] == ["s3api", "get-object-lock-configuration"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "ObjectLockConfiguration": {
+                    "ObjectLockEnabled": "Enabled",
+                    "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
+                },
+            }), "")
+        return subprocess.CompletedProcess(args, 0, json.dumps({}), "")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="concrete object VersionId"):
+        upload_encrypted_backup_to_s3(
+            backup, "s3://private-backups/prod/backup.gpg",
+        )
+    assert calls[-1][1:3] == ["s3api", "put-object"]
+
+
+def test_offsite_upload_rejects_files_above_single_put_object_limit(tmp_path):
+    from bd_master.database.offsite import (
+        MAX_S3_PUT_OBJECT_BYTES, upload_encrypted_backup_to_s3,
+    )
+
+    backup = tmp_path / "large.gpg"
+    with backup.open("wb") as handle:
+        handle.truncate(MAX_S3_PUT_OBJECT_BYTES + 1)
+
+    with pytest.raises(ValueError, match="5 GiB single-request"):
+        upload_encrypted_backup_to_s3(
+            backup, "s3://private-backups/prod/backup.gpg",
+        )
