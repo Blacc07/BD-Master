@@ -34,7 +34,11 @@ from bd_master.new_company_discovery import (
     scan_database as scan_new_company_domains,
     extract_domain_candidates,
 )
-from bd_master.new_company_research import research_candidate as research_new_company_domain
+from bd_master.new_company_research import (
+    research_candidate as research_new_company_domain,
+    list_identity_candidates,
+    automatically_register_identity_candidate,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -500,6 +504,7 @@ def run_cycle(
     # This stage never creates company records or promotes identity.
     new_company_scan: dict = {"candidate_count": 0, "newly_persisted": 0, "candidates": []}
     new_company_research_results: list[dict] = []
+    new_company_identity_registrations: list[dict] = []
     new_company_errors: list[str] = []
     database_path = getattr(repository, "database_path", None)
     if database_path:
@@ -562,6 +567,20 @@ def run_cycle(
                             new_company_errors.append(
                                 f"new_company_homepage {candidate['candidate_domain']}: {result.get('error')}"
                             )
+                        else:
+                            for identity in list_identity_candidates(
+                                str(database_path), int(row["candidate_id"]),
+                            ):
+                                try:
+                                    registration = automatically_register_identity_candidate(
+                                        str(database_path), int(identity["identity_candidate_id"]),
+                                    )
+                                    new_company_identity_registrations.append(registration)
+                                except Exception as exc:
+                                    new_company_errors.append(
+                                        f"new_company_identity {candidate['candidate_domain']} "
+                                        f"{identity.get('identity_candidate_id')}: {type(exc).__name__}: {exc}"
+                                    )
         except Exception as exc:
             new_company_errors.append(
                 f"new_company_domain_discovery: {type(exc).__name__}: {exc}"
