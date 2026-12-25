@@ -194,3 +194,41 @@ def test_runner_rejects_unsafe_adapter_name_before_provider_call():
             [Pipeline.CRYPTO_PAYMENTS],
         )
     assert adapter.company is None
+
+
+
+class MutableAdapterName:
+    def __init__(self):
+        self.name_reads = 0
+
+    @property
+    def name(self):
+        self.name_reads += 1
+        return "safe-provider" if self.name_reads == 1 else "Authorization-Bearer-secret"
+
+    def fetch_company_observations(self, company, pipeline):
+        return [CommercialObservation(
+            company_id=company["company_id"],
+            pipeline=pipeline,
+            dimension="payment_activity",
+            value={"window_days": 30},
+            source_name="Authorized provider",
+            source_url="https://provider.example/report",
+            excerpt="An exact, bounded source excerpt.",
+            observed_at=datetime(2026, 12, 25, tzinfo=timezone.utc),
+            source_group="provider.example",
+        )]
+
+
+def test_runner_uses_the_validated_adapter_label_snapshot():
+    adapter = MutableAdapterName()
+    result = collect_commercial_research(
+        [adapter],
+        [{"company_id": "company-1"}],
+        [Pipeline.CRYPTO_PAYMENTS],
+    )
+
+    assert result["status"] == "COMPLETED"
+    assert adapter.name_reads == 1
+    assert result["observations"][0]["adapter_name"] == "safe-provider"
+    assert "Authorization-Bearer-secret" not in str(result)
