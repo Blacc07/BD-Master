@@ -82,6 +82,10 @@ def upload_encrypted_backup_to_s3(
     source_parent_fd, source_fd, _, source = _open_regular_file(backup_path)
     try:
         source_stat = os.fstat(source_fd)
+        source_identity = (
+            source_stat.st_dev, source_stat.st_ino, source_stat.st_size,
+            source_stat.st_mtime_ns, source_stat.st_ctime_ns,
+        )
         if source_stat.st_size < 1:
             raise ValueError("Encrypted backup source must not be empty")
         if source_stat.st_size > MAX_S3_PUT_OBJECT_BYTES:
@@ -101,6 +105,12 @@ def upload_encrypted_backup_to_s3(
         # dup() shares the underlying file offset. Rewind the anchored source
         # descriptor before the AWS CLI reopens /proc/self/fd/<n> for upload.
         os.lseek(source_fd, 0, os.SEEK_SET)
+        after_hash = os.fstat(source_fd)
+        if (
+            after_hash.st_dev, after_hash.st_ino, after_hash.st_size,
+            after_hash.st_mtime_ns, after_hash.st_ctime_ns,
+        ) != source_identity:
+            raise RuntimeError("Encrypted backup source changed during hashing")
 
         put_args = [
             aws, "s3api", "put-object",
@@ -112,6 +122,13 @@ def upload_encrypted_backup_to_s3(
         ]
         if kms_key_id:
             put_args.extend(["--ssekms-key-id", kms_key_id])
+
+        current_source = os.fstat(source_fd)
+        if (
+            current_source.st_dev, current_source.st_ino, current_source.st_size,
+            current_source.st_mtime_ns, current_source.st_ctime_ns,
+        ) != source_identity:
+            raise RuntimeError("Encrypted backup source changed before upload")
 
         try:
             uploaded = subprocess.run(
