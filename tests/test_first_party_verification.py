@@ -198,3 +198,86 @@ def test_extracts_crypto_payment_commercial_capacity_only_from_explicit_claim():
     )
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "commercial_capacity" in claims
+
+
+def _hft_decision_payload(*, independent=False):
+    from bd_master.qualification.decision import evaluate_candidate
+
+    official = "https://example.com/about"
+    evidence = [
+        {"claim": "company_identity_and_first_party_presence", "source_name": "Official site",
+         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "excerpt": "Example Market Makers", "source_reliability": 0.75},
+        {"claim": "market_making_or_hft_activity", "source_name": "Official site",
+         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "excerpt": "Provides market making.", "source_reliability": 0.75},
+        {"claim": "market_quality_need", "source_name": "Official site",
+         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "excerpt": "Improves order book depth.", "source_reliability": 0.75},
+        {"claim": "institutional_or_professional_presence", "source_name": "Official site",
+         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "excerpt": "Serves institutional clients.", "source_reliability": 0.75},
+        {"claim": "buying_signals", "source_name": "Official site",
+         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "excerpt": "Seeking liquidity partners.", "source_reliability": 0.75},
+        {"claim": "commercial_capacity", "source_name": "Official site",
+         "source_url": official, "observed_at": "2026-12-25T10:00:00+00:00",
+         "excerpt": "Raised $25 million.", "source_reliability": 0.75},
+    ]
+    if independent:
+        evidence.extend([
+            {"claim": "company_exchange_account_control", "source_name": "Exchange registry",
+             "source_url": "https://exchange-registry.test/company/1",
+             "observed_at": "2026-12-25T10:00:00+00:00",
+             "excerpt": "Exchange registry identifies the company's controlled account.",
+             "source_reliability": 0.9},
+            {"claim": "verified_company_trading_activity", "source_name": "Regulator filing",
+             "source_url": "https://regulator.test/filings/1",
+             "observed_at": "2026-12-25T10:00:00+00:00",
+             "excerpt": "Regulatory filing confirms the company's trading activity.",
+             "source_reliability": 0.9},
+        ])
+    metric_claims = {
+        "liquidity_and_trading_activity": "market_making_or_hft_activity",
+        "market_quality_need": "market_quality_need",
+        "professional_maturity": "institutional_or_professional_presence",
+        "buying_signals": "buying_signals",
+        "ability_to_pay": "commercial_capacity",
+    }
+    payload = {
+        "pipeline": "market_making_hft",
+        "identity_status": "VERIFIED",
+        "company_website": "https://example.com",
+        "hard_checks": {
+            "token_or_entity_identity_verified": "PASS",
+            "active_market_activity": "PASS",
+            "professional_market_presence": "PASS",
+            "commercial_capacity": "PASS",
+        },
+        "evidence": evidence,
+        "commercial_metrics": {
+            name: {
+                "value": 80,
+                "source_url": official,
+                "observed_at": "2026-12-25T10:00:00+00:00",
+                "method": "Reviewed explicit claim rubric.",
+            }
+            for name in metric_claims
+        },
+    }
+    return evaluate_candidate(payload, as_of=NOW)
+
+
+def test_first_party_hft_disclosures_cannot_qualify_without_independent_account_and_activity_evidence():
+    decision = _hft_decision_payload()
+
+    assert decision.status == "MONITOR"
+    assert decision.submission_eligible is False
+    assert any("separate external evidence" in reason for reason in decision.reasons)
+
+
+def test_hft_requires_account_control_and_trading_activity_from_distinct_external_sources():
+    decision = _hft_decision_payload(independent=True)
+
+    assert decision.status == "QUALIFIED_HIGH"
+    assert decision.submission_eligible is True
