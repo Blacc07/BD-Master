@@ -229,3 +229,6 @@ tests, and real-prospect shadow validation remain outstanding.
 - The published-file flush opens the artifact relative to the already-anchored directory descriptor with O_NOFOLLOW and verifies it is a regular file.
 - Added regression tests for snapshot/directory flush calls and symlink rejection at the flush boundary.
 - This is local-filesystem crash-durability hardening only. It does not demonstrate off-host protection, cloud object retention/immutability, or a real disaster-recovery drill. Those Gate 3 items remain open.
+
+
+- Off-site S3 download now anchors the destination directory without following symlinked parent components, downloads into a private directory, verifies the remote size and SHA-256 metadata, flushes the verified artifact, publishes atomically, and flushes the destination directory. Regression coverage includes symlinked-parent rejection and publication fsync calls. This still requires a real private-bucket upload/download/decrypt/restore drill; mocked AWS CLI tests are not evidence of provider-side recovery.
