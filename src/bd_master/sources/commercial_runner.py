@@ -6,6 +6,7 @@ qualification. Those actions require a separately reviewed repository workflow.
 """
 from __future__ import annotations
 
+import re
 from types import MappingProxyType
 from typing import Mapping, Sequence
 
@@ -60,8 +61,8 @@ def collect_commercial_research(
         name = getattr(adapter, "name", None)
         if not isinstance(name, str) or not name.strip():
             raise ValueError("every commercial adapter must have a non-empty name")
-        if len(name) > 128:
-            raise ValueError("commercial adapter names must be at most 128 characters")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", name):
+            raise ValueError("commercial adapter names must be safe 1-64 character identifiers")
         if name in names:
             raise ValueError("commercial adapter names must be unique")
         if not callable(getattr(adapter, "fetch_company_observations", None)):
