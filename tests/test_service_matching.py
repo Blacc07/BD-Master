@@ -21,6 +21,7 @@ def _decision(*, eligible=True, pipeline="market_making_hft"):
             {"claim": "crypto_payment_product_or_infrastructure", "source_url": "https://payments-journal.example/company-profile", "excerpt": "Independent coverage describes the company's payment infrastructure."},
             {"claim": "operational_business", "source_url": "https://pay.example/about", "excerpt": "Operating payment company serving business customers."},
             {"claim": "business_customer_or_merchant_focus", "source_url": "https://pay.example/merchants", "excerpt": "Supports merchants and business customers."},
+            {"claim": "business_customer_or_merchant_focus", "source_url": "https://payments-journal.example/merchant-profile", "excerpt": "Independent coverage describes the provider's merchant network."},
             {"claim": "buying_signals", "source_url": "https://pay.example/news", "excerpt": "Expanding merchant and settlement partnerships."},
             {"claim": "commercial_capacity", "source_url": "https://pay.example/about", "excerpt": "Established operating business."},
         ]
