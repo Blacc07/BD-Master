@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from datetime import datetime, timedelta, timezone
 import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -15,8 +16,9 @@ def upload_encrypted_backup_to_s3(
     *,
     kms_key_id: str | None = None,
     timeout_seconds: int = 180,
+    minimum_retention_days: int = 30,
 ) -> dict:
-    """Upload a securely opened GPG backup and verify remote size, digest and SSE mode."""
+    """Upload a securely opened GPG backup and verify integrity, SSE and COMPLIANCE retention."""
     import os
 
     from bd_master.database.backup import _open_regular_file, _fd_path
@@ -26,6 +28,8 @@ def upload_encrypted_backup_to_s3(
         raise ValueError("Only an existing .gpg encrypted backup can be uploaded")
     if timeout_seconds < 1 or timeout_seconds > 900:
         raise ValueError("timeout_seconds must be between 1 and 900")
+    if not isinstance(minimum_retention_days, int) or isinstance(minimum_retention_days, bool) or minimum_retention_days < 1:
+        raise ValueError("minimum_retention_days must be a positive integer")
 
     parsed = urlsplit(destination_uri)
     if (
@@ -87,12 +91,27 @@ def upload_encrypted_backup_to_s3(
             raise RuntimeError("Object storage returned an invalid verification response") from exc
 
         metadata = remote.get("Metadata") or {}
+        retain_until_value = remote.get("ObjectLockRetainUntilDate")
+        try:
+            retain_until = datetime.fromisoformat(
+                retain_until_value.replace("Z", "+00:00")
+            ) if isinstance(retain_until_value, str) else None
+        except ValueError:
+            retain_until = None
+        minimum_retain_until = datetime.now(timezone.utc) + timedelta(days=minimum_retention_days)
         if (
             remote.get("ContentLength") != size
             or metadata.get("sha256") != digest
             or remote.get("ServerSideEncryption") != expected_sse
         ):
             raise RuntimeError("Remote backup verification failed: size, SHA-256 metadata, or server-side encryption mismatch")
+        if (
+            remote.get("ObjectLockMode") != "COMPLIANCE"
+            or retain_until is None
+            or retain_until.tzinfo is None
+            or retain_until < minimum_retain_until
+        ):
+            raise RuntimeError("Remote backup object is not protected by the required COMPLIANCE retention period")
 
         return {
             "local_backup": str(source),
@@ -100,6 +119,9 @@ def upload_encrypted_backup_to_s3(
             "size_bytes": size,
             "sha256": digest,
             "server_side_encryption": expected_sse,
+            "object_lock_mode": "COMPLIANCE",
+            "retained_until": retain_until.isoformat(),
+            "minimum_retention_days": minimum_retention_days,
             "status": "OFFSITE_BACKUP_VERIFIED",
             "remote_verified": True,
         }
