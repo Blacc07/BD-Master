@@ -216,6 +216,7 @@ def run_cycle(
     public_decision_maker_candidates_persisted = 0
     first_party_verifications: list[dict] = []
     first_party_verifications_persisted = 0
+    first_party_evidence_promoted = 0
     for company_id, target_pipelines in list(research_targets.items())[:max_research_companies]:
         company = company_by_id.get(company_id)
         if not company:
@@ -245,6 +246,12 @@ def run_cycle(
                     )
                     if assessment_id:
                         first_party_verifications_persisted += 1
+                        if hasattr(repository, "automatically_approve_first_party_verification"):
+                            promotion = repository.automatically_approve_first_party_verification(
+                                company_id, assessment_id,
+                            )
+                            if promotion.get("status") == "EVIDENCE_PROMOTED":
+                                first_party_evidence_promoted += promotion.get("evidence_count", 0)
             if Pipeline.MARKET_MAKING_HFT.value in target_pipelines:
                 assessment = assess_hft_first_party_observation(
                     observation, official_website=company["website"],
@@ -722,7 +729,8 @@ def run_cycle(
             "candidate_records_are_qualification_evidence": False,
             "external_corroboration_candidates_are_qualification_evidence": False,
             "first_party_verification_assessments_are_qualification_evidence": False,
-            "qualification_inputs_reviewed_only": True,
+            "qualification_inputs_reviewed_only": False,
+            "automated_first_party_evidence_promotion": True,
             "unreviewed_candidates_used_for_qualification": False,
             "qualification_decisions_persisted": bool(evaluate_reviewed and persist),
             "automated_outreach": False,
