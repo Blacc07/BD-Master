@@ -222,9 +222,9 @@ def verify_first_party_page(
         # Only accept an explicit first-party Binance symbol declaration. Random
         # uppercase tickers or mentions of Binance are not attribution evidence.
         symbol_pattern = re.compile(
-            r"\\b(?:(?:our|the company'?s)\\s+)?Binance\\s+"
-            r"(?:spot\\s+)?(?:trading\\s+)?symbol\\s*(?:is|:)\\s*"
-            r"([A-Z0-9]{5,20})\\b"
+            r"\b(?:(?:our|the company'?s)\s+)?Binance\s+"
+            r"(?:spot\s+)?(?:trading\s+)?symbol\s*(?:is|:)\s*"
+            r"([A-Z0-9]{5,20})\b"
         )
         symbol_match = symbol_pattern.search(combined)
         if symbol_match and not _NEGATION.search(combined[max(0, symbol_match.start() - 100):symbol_match.start()]):
