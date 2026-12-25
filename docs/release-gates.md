@@ -344,3 +344,10 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Adapter labels are now constrained to short safe identifiers; free-form labels containing spaces, authorization text, or token-like values are rejected before provider execution. A regression verifies the provider is not called for an unsafe label.
 
 - The validated adapter identifier is snapshotted once and reused in reports; a mutable adapter `name` property cannot change the identifier after validation. A regression verifies this behavior.
+
+
+## Commercial provenance credential rejection — 2026-12-25
+
+- Hardened the typed commercial observation boundary against accidental secret publication. Credential-bearing query parameters are rejected from source URLs, and common bearer/basic-token and key/secret assignment patterns are rejected in source name, source group, and excerpt fields.
+- Added regressions for bearer-like excerpt content, API-key-like source names, password-like source groups, and access-token query parameters.
+- This is a conservative leak-prevention filter, not a complete secret scanner. Providers must not return credentials in provenance fields. The latest commits still require a successful CI execution; GitHub-hosted runner allocation has been intermittently failing before test steps start.
