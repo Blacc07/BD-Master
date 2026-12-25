@@ -226,7 +226,10 @@ def download_verified_backup_from_s3(
         if not isinstance(remote, dict):
             raise RuntimeError("Object storage returned an invalid metadata response")
 
-        expected_digest = (remote.get("Metadata") or {}).get("sha256")
+        metadata = remote.get("Metadata") or {}
+        if not isinstance(metadata, dict):
+            raise RuntimeError("Object storage returned invalid backup metadata")
+        expected_digest = metadata.get("sha256")
         expected_size = remote.get("ContentLength")
         if (
             not isinstance(expected_digest, str)
@@ -354,6 +357,8 @@ def verify_s3_backup_bucket_protection(
         versioning = json.loads(versioning_result.stdout)
     except (TypeError, json.JSONDecodeError) as exc:
         raise RuntimeError("S3 returned invalid bucket-versioning metadata") from exc
+    if not isinstance(versioning, dict):
+        raise RuntimeError("S3 returned invalid bucket-versioning metadata")
     if versioning.get("Status") != "Enabled":
         raise RuntimeError("S3 backup bucket versioning is not enabled")
 
@@ -371,12 +376,20 @@ def verify_s3_backup_bucket_protection(
         lock = json.loads(lock_result.stdout)
     except (TypeError, json.JSONDecodeError) as exc:
         raise RuntimeError("S3 returned invalid Object Lock metadata") from exc
+    if not isinstance(lock, dict):
+        raise RuntimeError("S3 returned invalid Object Lock metadata")
 
     configuration = lock.get("ObjectLockConfiguration") or {}
+    if not isinstance(configuration, dict):
+        raise RuntimeError("S3 returned invalid Object Lock configuration")
     if configuration.get("ObjectLockEnabled") != "Enabled":
         raise RuntimeError("S3 Object Lock is not enabled for the backup bucket")
     rule = configuration.get("Rule") or {}
+    if not isinstance(rule, dict):
+        raise RuntimeError("S3 returned invalid Object Lock rule")
     retention = rule.get("DefaultRetention") or {}
+    if not isinstance(retention, dict):
+        raise RuntimeError("S3 returned invalid default retention metadata")
     mode = retention.get("Mode")
     days = retention.get("Days")
     years = retention.get("Years")
