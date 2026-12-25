@@ -402,6 +402,7 @@ def test_offsite_download_verifies_digest_and_publishes_encrypted_file(tmp_path,
     import hashlib
     import json
     import subprocess
+    from datetime import datetime, timedelta, timezone
     from bd_master.database.offsite import download_verified_backup_from_s3
 
     payload = b"verified ciphertext"
@@ -416,6 +417,9 @@ def test_offsite_download_verifies_digest_and_publishes_encrypted_file(tmp_path,
                 args, 0,
                 json.dumps({
                     "ContentLength": len(payload),
+                    "LastModified": datetime.now(timezone.utc).isoformat(),
+                    "ObjectLockMode": "COMPLIANCE",
+                    "ObjectLockRetainUntilDate": (datetime.now(timezone.utc) + timedelta(days=45)).isoformat(),
                     "Metadata": {"sha256": digest},
                     "ServerSideEncryption": "aws:kms",
                 }),
@@ -443,6 +447,7 @@ def test_offsite_download_rejects_digest_mismatch_and_keeps_existing_target(tmp_
     import hashlib
     import json
     import subprocess
+    from datetime import datetime, timedelta, timezone
     from pathlib import Path
     from bd_master.database.offsite import download_verified_backup_from_s3
 
@@ -455,6 +460,9 @@ def test_offsite_download_rejects_digest_mismatch_and_keeps_existing_target(tmp_
                 args, 0,
                 json.dumps({
                     "ContentLength": len(payload),
+                    "LastModified": datetime.now(timezone.utc).isoformat(),
+                    "ObjectLockMode": "COMPLIANCE",
+                    "ObjectLockRetainUntilDate": (datetime.now(timezone.utc) + timedelta(days=45)).isoformat(),
                     "Metadata": {"sha256": hashlib.sha256(b"different").hexdigest()},
                     "ServerSideEncryption": "AES256",
                 }),
@@ -517,6 +525,7 @@ def test_offsite_download_no_overwrite_publication_uses_atomic_link(tmp_path, mo
     import hashlib
     import json
     import subprocess
+    from datetime import datetime, timedelta, timezone
     from pathlib import Path
     from bd_master.database.offsite import download_verified_backup_from_s3
 
@@ -530,6 +539,9 @@ def test_offsite_download_no_overwrite_publication_uses_atomic_link(tmp_path, mo
                 args, 0,
                 json.dumps({
                     "ContentLength": len(payload),
+                    "LastModified": datetime.now(timezone.utc).isoformat(),
+                    "ObjectLockMode": "COMPLIANCE",
+                    "ObjectLockRetainUntilDate": (datetime.now(timezone.utc) + timedelta(days=45)).isoformat(),
                     "Metadata": {"sha256": digest},
                     "ServerSideEncryption": "AES256",
                 }),
