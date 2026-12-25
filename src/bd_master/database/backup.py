@@ -20,9 +20,18 @@ def _open_parent_directory(path: str | Path, *, create: bool = False) -> tuple[i
     if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
         raise RuntimeError("Race-resistant database file operations require POSIX dir_fd and O_NOFOLLOW support")
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | os.O_NOFOLLOW
-    current = os.open(absolute.anchor or "/", flags)
+    parts = absolute.parts
+    if len(parts) >= 5 and parts[:4] == ("/", "proc", "self", "fd") and parts[4].isdigit():
+        current = os.dup(int(parts[4]))
+        if not stat.S_ISDIR(os.fstat(current).st_mode):
+            os.close(current)
+            raise ValueError("Anchored path descriptor is not a directory")
+        components = parts[5:-1]
+    else:
+        current = os.open(absolute.anchor or "/", flags)
+        components = parts[1:-1]
     try:
-        for component in absolute.parts[1:-1]:
+        for component in components:
             try:
                 child = os.open(component, flags, dir_fd=current)
             except FileNotFoundError:
@@ -39,6 +48,13 @@ def _open_parent_directory(path: str | Path, *, create: bool = False) -> tuple[i
 
 
 def _open_regular_file(path: str | Path) -> tuple[int, int, str, Path]:
+    raw = Path(path)
+    if len(raw.parts) == 5 and raw.parts[:4] == ("/", "proc", "self", "fd") and raw.parts[4].isdigit():
+        fd = os.dup(int(raw.parts[4]))
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            os.close(fd)
+            raise ValueError(f"Database path must be a regular file: {raw}")
+        return os.open(".", os.O_RDONLY | os.O_DIRECTORY), fd, raw.name, raw
     parent_fd, name, absolute = _open_parent_directory(path)
     try:
         fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
@@ -192,7 +208,7 @@ def backup_database_encrypted(
             encrypted = work / "database.sqlite3.gpg"
             restored = work / "verification.sqlite3"
 
-            backup_result = backup_database(source, plaintext)
+            backup_result = backup_database(_fd_path(source_fd), plaintext)
             secret_input = passphrase.encode("utf-8") + b"\n"
             try:
                 subprocess.run(
