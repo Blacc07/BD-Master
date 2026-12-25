@@ -100,6 +100,19 @@ def collect_commercial_research(
                 attempted += 1
                 try:
                     raw = adapter.fetch_company_observations(company, pipeline)
+                except Exception as exc:
+                    # Exception messages are provider-controlled, even when a
+                    # provider raises our public exception class deliberately.
+                    errors.append({
+                        "company_id": company_id,
+                        "pipeline": pipeline.value,
+                        "adapter_name": adapter.name,
+                        "status": "UNAVAILABLE",
+                        "error": f"{type(exc).__name__}: provider details withheld",
+                    })
+                    continue
+
+                try:
                     if not isinstance(raw, (list, tuple)):
                         raise CommercialAdapterError("adapter result must be a list or tuple")
                     if len(raw) > MAX_COMMERCIAL_OBSERVATIONS_PER_CALL:
@@ -116,16 +129,21 @@ def collect_commercial_research(
                     if len(records) + len(new_records) > MAX_COMMERCIAL_OBSERVATIONS:
                         raise CommercialAdapterError("commercial observation budget exceeded")
                     records.extend(new_records)
+                except CommercialAdapterError as exc:
+                    errors.append({
+                        "company_id": company_id,
+                        "pipeline": pipeline.value,
+                        "adapter_name": adapter.name,
+                        "status": "UNAVAILABLE",
+                        "error": str(exc),
+                    })
                 except Exception as exc:
                     errors.append({
                         "company_id": company_id,
                         "pipeline": pipeline.value,
                         "adapter_name": adapter.name,
                         "status": "UNAVAILABLE",
-                        "error": (
-                            str(exc) if isinstance(exc, CommercialAdapterError)
-                            else f"{type(exc).__name__}: provider details withheld"
-                        ),
+                        "error": f"{type(exc).__name__}: provider details withheld",
                     })
 
     return {
