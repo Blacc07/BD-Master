@@ -211,3 +211,5 @@ Provider exception messages are treated as untrusted input. The dispatcher redac
 Adapter labels are constrained to short alphanumeric identifiers with only `_`, `-`, and `.` separators. Free-form labels are rejected before any provider call so configuration text cannot be used as a secondary secret-disclosure channel in reports.
 
 The validated adapter label is snapshotted before any provider call and reused in every report record. The dispatcher does not re-read a mutable adapter `name` property after validation. A regression exercises a changing property and confirms the safe validated label is the only value reported.
+
+Commercial observations are also rejected if source URLs contain credential-bearing query parameter names (`api_key`, `access_token`, `refresh_token`, `client_secret`, `secret`, `password`, or `authorization`), or if source name/group/excerpt text contains common bearer/basic-token or key/secret assignment patterns. This is a conservative leak-prevention check, not a complete secret scanner; providers must never return credentials in provenance fields.
