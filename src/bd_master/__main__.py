@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.database.offsite import download_verified_backup_from_s3, upload_encrypted_backup_to_s3
+from bd_master.database.offsite import download_verified_backup_from_s3, upload_encrypted_backup_to_s3, verify_s3_backup_bucket_protection
 from bd_master.database.backup import backup_database, backup_database_encrypted, restore_database_encrypted, verify_database, plan_backup_retention
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
@@ -1100,6 +1100,13 @@ def build_parser() -> argparse.ArgumentParser:
     db_download.add_argument("--destination", required=True, help="Local .gpg destination")
     db_download.add_argument("--overwrite", action="store_true", help="Explicitly replace an existing local file")
 
+    db_protection = subparsers.add_parser(
+        "db-backup-protection-check",
+        help="Read-only check for S3 versioning and immutable COMPLIANCE retention",
+    )
+    db_protection.add_argument("--bucket", required=True)
+    db_protection.add_argument("--minimum-retention-days", type=int, default=30)
+
     db_check = subparsers.add_parser(
         "db-check",
         help="Verify SQLite integrity and foreign-key consistency",
@@ -1231,6 +1238,11 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "db-backup-upload":
         result = upload_encrypted_backup_to_s3(
             args.backup, args.destination, kms_key_id=args.kms_key_id,
+        )
+        print(json.dumps(result, indent=2))
+    elif args.command == "db-backup-protection-check":
+        result = verify_s3_backup_bucket_protection(
+            args.bucket, minimum_retention_days=args.minimum_retention_days,
         )
         print(json.dumps(result, indent=2))
     elif args.command == "db-check":
