@@ -243,3 +243,60 @@ def test_sqlite_run_cycle_reports_stale_evidence_and_keeps_candidate_ineligible(
         for item in decision["stale_evidence_excluded"]
     )
     assert repo.list_submissions(pipeline.value) == []
+
+
+
+def test_sqlite_reviewed_cycle_never_qualifies_report_only_commercial_observations(
+    monkeypatch, tmp_path,
+):
+    from bd_master.sources.commercial import CommercialObservation
+
+    monkeypatch.setenv(
+        "BD_MASTER_ANALYST_KEY",
+        "test-only-secret-material-that-is-at-least-32-bytes-long",
+    )
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(
+        orchestration, "RSSDiscoveryAdapter",
+        lambda feeds: type("EmptyAdapter", (), {"discover": lambda self, selected: []})(),
+    )
+
+    class ReportOnlyProvider:
+        name = "acceptance-provider"
+
+        def fetch_company_observations(self, company, pipeline):
+            return [CommercialObservation(
+                company_id=company["company_id"],
+                pipeline=pipeline,
+                dimension="payment_activity",
+                value={"window_days": 30, "transaction_count": 1000},
+                source_name="Authorized processor report",
+                source_url="https://processor.example/report",
+                excerpt="A report-only observation of payment activity.",
+                observed_at=datetime.now(timezone.utc),
+                source_group="processor.example",
+            )]
+
+    repo = SQLiteRepository(tmp_path / "commercial-observation-isolation.sqlite3")
+    company = Company("Observation Isolation Firm", "https://example.com")
+    repo.save_company(company, actor="acceptance-setup")
+
+    result = orchestration.run_cycle(
+        repo, config_path=tmp_path / "empty-feeds.toml",
+        pipeline=Pipeline.CRYPTO_PAYMENTS.value,
+        persist=True, evaluate_reviewed=True, actor="commercial-isolation-acceptance",
+        commercial_adapters=(ReportOnlyProvider(),),
+    )
+
+    assert result["commercial_research"]["observation_count"] == 1
+    assert result["commercial_research"]["persisted"] is False
+    assert result["commercial_research"]["qualification_usable"] is False
+    assert result["commercial_research"]["qualification_effect"] == "NONE"
+    assert result["reviewed_qualification_results"] == []
+    assert repo.list_submissions(Pipeline.CRYPTO_PAYMENTS.value) == []
+    assert repo.list_pipeline_evidence(
+        company.company_id, Pipeline.CRYPTO_PAYMENTS.value,
+    ) == []
+    assert repo.list_reviewed_commercial_metrics(
+        company.company_id, Pipeline.CRYPTO_PAYMENTS.value,
+    ) == []
