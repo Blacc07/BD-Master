@@ -48,7 +48,7 @@ def load_service_catalogue(path: str | Path = DEFAULT_CATALOGUE_PATH) -> list[di
         required = item.get("required_claims", [])
         supporting = item.get("supporting_claims", [])
         minimums = item.get("minimum_metrics", {})
-        allowed_claims = set(METRIC_EVIDENCE_CLAIMS[pipeline].values())
+        allowed_claims = set().union(*METRIC_EVIDENCE_CLAIMS[pipeline].values())
         allowed_claims.add("company_identity_and_first_party_presence")
         if (not isinstance(required, list) or not required
                 or any(not isinstance(claim, str) or claim not in allowed_claims for claim in required)):
