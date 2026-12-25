@@ -6,6 +6,7 @@ from bd_master.models import Company, Evidence
 from bd_master.qualification.portfolio import portfolio_readiness
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.decision import evaluate_candidate
+from bd_master.qualification.automated_analyst import ANALYST_PRINCIPAL, sign_automated_decision
 
 
 def add_claim(repo, company_id, claim):
