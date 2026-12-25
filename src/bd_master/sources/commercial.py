@@ -110,7 +110,13 @@ class CommercialObservation:
             raise CommercialAdapterError("source_url exceeds the provenance text limit")
         if any(character.isspace() or ord(character) <= 32 or ord(character) == 127 or character == "\\" for character in self.source_url):
             raise CommercialAdapterError("source_url must not contain whitespace or backslashes")
-        if _SECRET_TEXT_PATTERN.search(unquote_plus(self.source_url)):
+        decoded_source_url = unquote_plus(self.source_url)
+        if any(
+            ord(character) < 32 or ord(character) == 127 or character == "\\\\"
+            for character in decoded_source_url
+        ):
+            raise CommercialAdapterError("source_url must not contain encoded controls or backslashes")
+        if _SECRET_TEXT_PATTERN.search(decoded_source_url):
             raise CommercialAdapterError("source_url appears to contain credential material")
         try:
             parsed = urlsplit(self.source_url)
