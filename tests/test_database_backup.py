@@ -567,3 +567,85 @@ def test_encrypted_backup_and_restore_reject_symlink_sources_and_destinations(tm
     assert target.read_bytes() == b"preserve this encrypted target"
     assert encrypted_link.is_symlink()
     assert destination_link.is_symlink()
+
+
+def test_encrypted_restore_does_not_overwrite_destination_created_during_decryption(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+    from bd_master.database.backup import backup_database_encrypted, restore_database_encrypted
+
+    if shutil.which("gpg") is None:
+        pytest.skip("GPG is not installed")
+    source = tmp_path / "source.sqlite3"
+    encrypted = tmp_path / "backup.gpg"
+    destination = tmp_path / "restore-race.sqlite3"
+    SQLiteRepository(source)
+    backup_database_encrypted(source, encrypted, "restore-race-secret")
+
+    original_run = subprocess.run
+
+    def create_destination_after_decryption(args, **kwargs):
+        result = original_run(args, **kwargs)
+        if "--decrypt" in args and "--output" in args:
+            destination.write_bytes(b"created concurrently; preserve me")
+        return result
+
+    monkeypatch.setattr(subprocess, "run", create_destination_after_decryption)
+    with pytest.raises(FileExistsError, match="already exists"):
+        restore_database_encrypted(encrypted, destination, "restore-race-secret")
+
+    assert destination.read_bytes() == b"created concurrently; preserve me"
+
+
+def test_backup_restore_reject_parent_symlink_and_dotdot_paths(tmp_path):
+    from bd_master.database.backup import backup_database, verify_database
+
+    real_dir = tmp_path / "real"
+    real_dir.mkdir()
+    source = real_dir / "source.sqlite3"
+    SQLiteRepository(source)
+
+    linked_parent = tmp_path / "linked"
+    try:
+        linked_parent.symlink_to(real_dir, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable on this platform")
+
+    with pytest.raises(OSError):
+        verify_database(linked_parent / "source.sqlite3")
+    with pytest.raises(OSError):
+        backup_database(source, linked_parent / "backup.sqlite3")
+    with pytest.raises(ValueError, match="parent-directory traversal"):
+        verify_database(tmp_path / ".." / "outside.sqlite3")
+    assert not (real_dir / "backup.sqlite3").exists()
+
+
+def test_encrypted_restore_does_not_follow_destination_symlink_created_during_decryption(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+    from bd_master.database.backup import backup_database_encrypted, restore_database_encrypted
+
+    if shutil.which("gpg") is None:
+        pytest.skip("GPG is not installed")
+    source = tmp_path / "source.sqlite3"
+    encrypted = tmp_path / "backup.gpg"
+    destination = tmp_path / "restore-race.sqlite3"
+    protected = tmp_path / "protected.sqlite3"
+    SQLiteRepository(source)
+    backup_database_encrypted(source, encrypted, "restore-race-secret")
+    protected.write_bytes(b"protected data")
+
+    original_run = subprocess.run
+
+    def insert_symlink_after_decryption(args, **kwargs):
+        result = original_run(args, **kwargs)
+        if "--decrypt" in args and "--output" in args:
+            destination.symlink_to(protected)
+        return result
+
+    monkeypatch.setattr(subprocess, "run", insert_symlink_after_decryption)
+    with pytest.raises(FileExistsError, match="already exists"):
+        restore_database_encrypted(encrypted, destination, "restore-race-secret")
+
+    assert destination.is_symlink()
+    assert protected.read_bytes() == b"protected data"
