@@ -255,3 +255,23 @@ does not establish independence from another publisher without comparing
 verified editorial-control records, and never changes QUARANTINE to approval.
 No registry entries are pre-populated from assumptions. Missing registry
 configuration falls back to an empty registry, preserving fail-closed behavior.
+
+
+
+### Publisher relationship comparison
+
+The publisher registry can now compare two explicitly verified publisher
+records. It reports shared publisher-group identifiers, legal-owner
+identifiers, editorial-control identifiers, and documented syndication-network
+identifiers. Declared syndication groups require their own HTTPS evidence URLs.
+The comparison includes the relevant registry evidence and verification
+timestamps.
+
+Unknown or unverified publishers return `UNVERIFIED_PUBLISHER`. If two
+verified entries have no shared relationship recorded, the result is
+`NO_SHARED_RELATIONSHIP_RECORDED_INDEPENDENCE_UNPROVEN`: different identifiers
+are not proof of independent ownership, editorial decision-making, or
+reporting. These comparisons are attached to triage only when a candidate
+explicitly supplies related publisher domains. They never approve an article,
+change a QUARANTINE decision, create qualification evidence or metrics, or
+mark publisher independence as verified.
