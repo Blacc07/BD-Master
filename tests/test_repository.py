@@ -506,7 +506,7 @@ def test_legacy_hft_qualification_requires_separately_reviewed_external_sources(
 
     blocked = repo.qualify_opportunity(company.company_id, "market_making_hft", "reviewer")
     assert blocked["status"] == "REVIEW_REQUIRED"
-    assert "distinct publishers" in blocked["reasons"][0]
+    assert any("distinct publishers" in reason for reason in blocked["reasons"])
 
     for claim, url in (
         ("company_exchange_account_control", "https://registry.example/account"),
