@@ -48,6 +48,7 @@ def build_corroboration_graph(
     for index, candidate in enumerate(candidates):
         nodes.append({
             "node_id": f"article-{index}",
+            "company_id": candidate.get("company_id"),
             "source_url": candidate.get("source_url"),
             "publisher_domain": _domain(candidate),
             "record_type": candidate.get("record_type"),
@@ -57,6 +58,9 @@ def build_corroboration_graph(
     for left_index, left in enumerate(candidates):
         for right_index in range(left_index + 1, len(candidates)):
             right = candidates[right_index]
+            if (left.get("company_id") is not None and right.get("company_id") is not None
+                    and left.get("company_id") != right.get("company_id")):
+                continue
             left_domain, right_domain = _domain(left), _domain(right)
             if not left_domain or not right_domain:
                 continue
