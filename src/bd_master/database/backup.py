@@ -191,6 +191,7 @@ def backup_database_encrypted(
         destination_path, create=True,
     )
     source_parent_fd = source_fd = None
+    work_fd = None
     try:
         _reject_existing_symlink(destination_parent_fd, destination_name, destination)
         source_parent_fd, source_fd, _, source = _open_regular_file(source_path)
@@ -247,6 +248,7 @@ def backup_database_encrypted(
                 )
             finally:
                 os.close(work_fd)
+                work_fd = None
 
         return {
             "source": str(source),
@@ -259,6 +261,8 @@ def backup_database_encrypted(
             "source_backup_status": backup_result["status"],
         }
     finally:
+        if work_fd is not None:
+            os.close(work_fd)
         if source_fd is not None:
             os.close(source_fd)
         if source_parent_fd is not None:
@@ -285,6 +289,7 @@ def restore_database_encrypted(
 
     source_parent_fd, source_fd, _, encrypted = _open_regular_file(encrypted_path)
     destination_parent_fd = None
+    work_fd = None
     try:
         destination_parent_fd, destination_name, destination = _open_parent_directory(
             destination_path, create=True,
@@ -339,6 +344,7 @@ def restore_database_encrypted(
                         ) from None
             finally:
                 os.close(work_fd)
+                work_fd = None
 
         return {
             "backup": str(encrypted), "database": str(destination),
@@ -349,6 +355,8 @@ def restore_database_encrypted(
             "plaintext_temporary_removed": True,
         }
     finally:
+        if work_fd is not None:
+            os.close(work_fd)
         os.close(source_fd)
         os.close(source_parent_fd)
         if destination_parent_fd is not None:
