@@ -217,6 +217,16 @@ def test_dry_run_matches_fresh_signals_without_database_writes(monkeypatch, tmp_
     assert repo.saved_identity == []
 
 
+def test_registered_company_count_ignores_non_creation_identity_outcomes():
+    assert orchestration._count_registered_companies([
+        {"status": "COMPANY_REGISTERED_FOR_RESEARCH"},
+        {"status": "ALREADY_DECIDED"},
+        {"status": "IDENTITY_REJECTED"},
+        {},
+        None,
+    ]) == 1
+
+
 def test_cycle_discovers_new_domains_in_dry_run_without_creating_companies(monkeypatch, tmp_path):
     from bd_master.database.repository import SQLiteRepository
     from bd_master.discovery.signals import DiscoverySignal
@@ -250,7 +260,11 @@ def test_cycle_discovers_new_domains_in_dry_run_without_creating_companies(monke
     result = orchestration.run_cycle(repo, config_path=tmp_path / "feeds.toml")
     assert result["totals"]["new_company_domain_candidates"] == 1
     assert result["totals"]["new_company_domain_candidates_persisted"] == 0
+    assert result["totals"]["new_company_identity_registrations"] == 0
+    assert result["totals"]["new_company_records_created"] == 0
     assert result["safety"]["new_company_records_created"] == 0
+    assert result["safety"]["signals_linked_or_promoted"] == 0
+    assert result["new_company_identity_registrations"] == []
     assert repo.list_companies() == []
     assert result["run_mode"] == "DRY_RUN"
 
