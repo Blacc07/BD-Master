@@ -400,8 +400,8 @@ def test_offsite_upload_supports_explicit_kms_and_rejects_remote_mismatch(tmp_pa
                     "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
                 },
             }), "")
-        if args[1:3] == ["s3", "cp"]:
-            return subprocess.CompletedProcess(args, 0, "", "")
+        if args[1:3] == ["s3api", "put-object"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123"}), "")
         return subprocess.CompletedProcess(
             args, 0,
             json.dumps({
@@ -1029,8 +1029,8 @@ def test_offsite_upload_rejects_missing_or_weak_object_lock(
                     "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
                 },
             }), "")
-        if args[1:3] == ["s3", "cp"]:
-            return subprocess.CompletedProcess(args, 0, "", "")
+        if args[1:3] == ["s3api", "put-object"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123"}), "")
         metadata = {
             "ContentLength": len(payload),
             "VersionId": "version-123",
@@ -1253,8 +1253,8 @@ def test_offsite_upload_rejects_unversioned_s3_object(tmp_path, monkeypatch):
                     "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
                 },
             }), "")
-        if args[1:3] == ["s3", "cp"]:
-            return subprocess.CompletedProcess(args, 0, "", "")
+        if args[1:3] == ["s3api", "put-object"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123"}), "")
         return subprocess.CompletedProcess(args, 0, json.dumps({
             "VersionId": "null",
             "ContentLength": len(payload),
