@@ -159,7 +159,7 @@ def backup_database_encrypted(
     destination_path: str | Path,
     passphrase: str,
 ) -> dict:
-    """Create an AES-256 GPG-encrypted backup and verify it before publication."""
+    """Create and verify an encrypted backup, then publish through an anchored directory fd."""
     import shutil
     import subprocess
 
@@ -169,67 +169,83 @@ def backup_database_encrypted(
     if not gpg:
         raise RuntimeError("GPG is required for encrypted backups but was not found")
 
-    source_input = Path(source_path)
-    destination_input = Path(destination_path)
-    if source_input.is_symlink():
-        raise ValueError("Backup source must not be a symbolic link")
-    if destination_input.is_symlink():
-        raise ValueError("Backup destination must not be a symbolic link")
-    source = source_input.resolve()
-    destination = destination_input.parent.resolve() / destination_input.name
-    if source == destination:
-        raise ValueError("Backup destination must differ from the source database")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-
-    with tempfile.TemporaryDirectory(
-        prefix=".bd-master-backup-", dir=destination.parent,
-    ) as workdir:
-        work = Path(workdir)
-        plaintext = work / "database.sqlite3"
-        encrypted = work / "database.sqlite3.gpg"
-        restored = work / "verification.sqlite3"
-
-        backup_result = backup_database(source, plaintext)
-        secret_input = passphrase.encode("utf-8") + b"\n"
+    destination_parent_fd, destination_name, destination = _open_parent_directory(
+        destination_path, create=True,
+    )
+    _reject_existing_symlink(destination_parent_fd, destination_name, destination)
+    source_parent_fd = source_fd = None
+    try:
+        source_parent_fd, source_fd, _, source = _open_regular_file(source_path)
+        source_stat = os.fstat(source_fd)
         try:
-            subprocess.run(
-                [
-                    gpg, "--batch", "--yes", "--no-symkey-cache",
-                    "--pinentry-mode", "loopback", "--passphrase-fd", "0",
-                    "--symmetric", "--cipher-algo", "AES256",
-                    "--output", str(encrypted), str(plaintext),
-                ],
-                input=secret_input, stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, check=True, timeout=90,
-            )
-            subprocess.run(
-                [
-                    gpg, "--batch", "--yes", "--no-symkey-cache",
-                    "--pinentry-mode", "loopback", "--passphrase-fd", "0",
-                    "--decrypt", "--output", str(restored), str(encrypted),
-                ],
-                input=secret_input, stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, check=True, timeout=90,
-            )
-        except subprocess.CalledProcessError as exc:
-            raise RuntimeError("GPG encryption or verification failed") from exc
-        except subprocess.TimeoutExpired as exc:
-            raise RuntimeError("GPG encryption or verification timed out") from exc
+            target_stat = os.stat(destination_name, dir_fd=destination_parent_fd, follow_symlinks=False)
+            if (source_stat.st_dev, source_stat.st_ino) == (target_stat.st_dev, target_stat.st_ino):
+                raise ValueError("Backup destination must differ from the source database")
+        except FileNotFoundError:
+            pass
 
-        verification = verify_database(restored)
-        os.chmod(encrypted, 0o600)
-        os.replace(encrypted, destination)
+        with tempfile.TemporaryDirectory(
+            prefix=".bd-master-backup-", dir=f"/proc/self/fd/{destination_parent_fd}",
+        ) as workdir:
+            work = Path(workdir)
+            plaintext = work / "database.sqlite3"
+            encrypted = work / "database.sqlite3.gpg"
+            restored = work / "verification.sqlite3"
 
-    return {
-        "source": str(source),
-        "backup": str(destination),
-        "encryption": "GPG AES-256",
-        "integrity": verification["integrity"],
-        "foreign_key_violations": verification["foreign_key_violations"],
-        "status": "ENCRYPTED_BACKUP_CREATED",
-        "plaintext_temporary_removed": True,
-        "source_backup_status": backup_result["status"],
-    }
+            backup_result = backup_database(source, plaintext)
+            secret_input = passphrase.encode("utf-8") + b"\n"
+            try:
+                subprocess.run(
+                    [
+                        gpg, "--batch", "--yes", "--no-symkey-cache",
+                        "--pinentry-mode", "loopback", "--passphrase-fd", "0",
+                        "--symmetric", "--cipher-algo", "AES256",
+                        "--output", str(encrypted), str(plaintext),
+                    ],
+                    input=secret_input, stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE, check=True, timeout=90,
+                )
+                subprocess.run(
+                    [
+                        gpg, "--batch", "--yes", "--no-symkey-cache",
+                        "--pinentry-mode", "loopback", "--passphrase-fd", "0",
+                        "--decrypt", "--output", str(restored), str(encrypted),
+                    ],
+                    input=secret_input, stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE, check=True, timeout=90,
+                )
+            except subprocess.CalledProcessError as exc:
+                raise RuntimeError("GPG encryption or verification failed") from exc
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError("GPG encryption or verification timed out") from exc
+
+            verification = verify_database(restored)
+            os.chmod(encrypted, 0o600)
+            work_fd = os.open(workdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                os.replace(
+                    encrypted.name, destination_name,
+                    src_dir_fd=work_fd, dst_dir_fd=destination_parent_fd,
+                )
+            finally:
+                os.close(work_fd)
+
+        return {
+            "source": str(source),
+            "backup": str(destination),
+            "encryption": "GPG AES-256",
+            "integrity": verification["integrity"],
+            "foreign_key_violations": verification["foreign_key_violations"],
+            "status": "ENCRYPTED_BACKUP_CREATED",
+            "plaintext_temporary_removed": True,
+            "source_backup_status": backup_result["status"],
+        }
+    finally:
+        if source_fd is not None:
+            os.close(source_fd)
+        if source_parent_fd is not None:
+            os.close(source_parent_fd)
+        os.close(destination_parent_fd)
 
 
 def restore_database_encrypted(
@@ -239,7 +255,7 @@ def restore_database_encrypted(
     *,
     overwrite: bool = False,
 ) -> dict:
-    """Decrypt, validate, and atomically restore an encrypted SQLite backup."""
+    """Decrypt and verify an anchored encrypted source before atomic publication."""
     import shutil
     import subprocess
 
@@ -248,59 +264,75 @@ def restore_database_encrypted(
     gpg = shutil.which("gpg")
     if not gpg:
         raise RuntimeError("GPG is required for encrypted restores but was not found")
-    encrypted_input = Path(encrypted_path)
-    destination_input = Path(destination_path)
-    if encrypted_input.is_symlink():
-        raise ValueError("Encrypted backup source must not be a symbolic link")
-    if destination_input.is_symlink():
-        raise ValueError("Restore destination must not be a symbolic link")
-    encrypted = encrypted_input.resolve()
-    destination = destination_input.parent.resolve() / destination_input.name
-    if not encrypted.is_file():
-        raise FileNotFoundError(f"Encrypted backup does not exist: {encrypted}")
-    if encrypted == destination:
-        raise ValueError("Restore destination must differ from encrypted backup")
-    if destination.exists() and not overwrite:
-        raise FileExistsError(f"Restore destination already exists: {destination}; pass overwrite=True to replace it")
-    destination.parent.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory(prefix=".bd-master-restore-", dir=destination.parent) as workdir:
-        plaintext = Path(workdir) / "restored.sqlite3"
+    source_parent_fd, source_fd, _, encrypted = _open_regular_file(encrypted_path)
+    destination_parent_fd, destination_name, destination = _open_parent_directory(
+        destination_path, create=True,
+    )
+    try:
+        _reject_existing_symlink(destination_parent_fd, destination_name, destination)
+        source_stat = os.fstat(source_fd)
         try:
-            subprocess.run(
-                [gpg, "--batch", "--yes", "--no-symkey-cache", "--pinentry-mode", "loopback",
-                 "--passphrase-fd", "0", "--decrypt", "--output", str(plaintext), str(encrypted)],
-                input=passphrase.encode("utf-8") + b"\n", stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, check=True, timeout=90,
-            )
-        except subprocess.CalledProcessError as exc:
-            raise RuntimeError("Encrypted backup could not be decrypted; destination was not changed") from exc
-        except subprocess.TimeoutExpired as exc:
-            raise RuntimeError("Encrypted backup restore timed out; destination was not changed") from exc
-        verification = verify_database(plaintext)
-        os.chmod(plaintext, 0o600)
-        if overwrite:
-            # Explicit replacement is atomic on the destination filesystem.
-            os.replace(plaintext, destination)
-        else:
-            # link(2) publishes atomically without replacing a concurrently
-            # created file, unlike exists() followed by os.replace().
-            try:
-                os.link(plaintext, destination)
-            except FileExistsError:
+            target_stat = os.stat(destination_name, dir_fd=destination_parent_fd, follow_symlinks=False)
+            if (source_stat.st_dev, source_stat.st_ino) == (target_stat.st_dev, target_stat.st_ino):
+                raise ValueError("Restore destination must differ from encrypted backup")
+            if not overwrite:
                 raise FileExistsError(
                     f"Restore destination already exists: {destination}; pass overwrite=True to replace it"
-                ) from None
-            plaintext.unlink()
+                )
+        except FileNotFoundError:
+            pass
 
-    return {
-        "backup": str(encrypted), "database": str(destination),
-        "integrity": verification["integrity"],
-        "foreign_key_violations": verification["foreign_key_violations"],
-        "status": "DATABASE_RESTORED",
-        "overwrote_existing_destination": bool(overwrite),
-        "plaintext_temporary_removed": True,
-    }
+        with tempfile.TemporaryDirectory(
+            prefix=".bd-master-restore-", dir=f"/proc/self/fd/{destination_parent_fd}",
+        ) as workdir:
+            plaintext = Path(workdir) / "restored.sqlite3"
+            try:
+                subprocess.run(
+                    [gpg, "--batch", "--yes", "--no-symkey-cache", "--pinentry-mode", "loopback",
+                     "--passphrase-fd", "0", "--decrypt", "--output", str(plaintext), _fd_path(source_fd)],
+                    input=passphrase.encode("utf-8") + b"\n", stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE, check=True, timeout=90, pass_fds=(source_fd,),
+                )
+            except subprocess.CalledProcessError as exc:
+                raise RuntimeError("Encrypted backup could not be decrypted; destination was not changed") from exc
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError("Encrypted backup restore timed out; destination was not changed") from exc
+            verification = verify_database(plaintext)
+            os.chmod(plaintext, 0o600)
+            work_fd = os.open(workdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                if overwrite:
+                    os.replace(
+                        plaintext.name, destination_name,
+                        src_dir_fd=work_fd, dst_dir_fd=destination_parent_fd,
+                    )
+                else:
+                    try:
+                        os.link(
+                            plaintext.name, destination_name,
+                            src_dir_fd=work_fd, dst_dir_fd=destination_parent_fd,
+                            follow_symlinks=False,
+                        )
+                    except FileExistsError:
+                        raise FileExistsError(
+                            f"Restore destination already exists: {destination}; pass overwrite=True to replace it"
+                        ) from None
+            finally:
+                os.close(work_fd)
+
+        return {
+            "backup": str(encrypted), "database": str(destination),
+            "integrity": verification["integrity"],
+            "foreign_key_violations": verification["foreign_key_violations"],
+            "status": "DATABASE_RESTORED",
+            "overwrote_existing_destination": bool(overwrite),
+            "plaintext_temporary_removed": True,
+        }
+    finally:
+        os.close(source_fd)
+        os.close(source_parent_fd)
+        os.close(destination_parent_fd)
 
 
 def plan_backup_retention(
