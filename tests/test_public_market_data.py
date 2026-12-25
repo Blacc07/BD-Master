@@ -9,7 +9,6 @@ import pytest
 
 def test_public_json_fetch_retries_rate_limits_and_transient_http(monkeypatch):
     import urllib.error
-    from types import SimpleNamespace
     import bd_master.sources.public_market_data as module
 
     attempts = []
