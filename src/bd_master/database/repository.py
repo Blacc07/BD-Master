@@ -171,7 +171,7 @@ class SQLiteRepository:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             rows = connection.execute(
-                """SELECT e.*,d.attempt_count AS delivery_attempt_count
+                """SELECT e.*,d.attempt_count + 1 AS delivery_attempt_count
                    FROM audit_outbox_events e
                    JOIN audit_outbox_delivery d USING(outbox_event_id)
                    WHERE (
