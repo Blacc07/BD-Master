@@ -277,6 +277,20 @@ def test_text_extractor_omits_jsonld_with_unicode_escaped_credentials(raw):
     assert parser.structured_data == []
     assert parser.publication_dates == []
 
+def test_text_extractor_omits_jsonld_with_credentials_embedded_in_keys():
+    from bd_master.research.first_party import _TextExtractor
+
+    parser = _TextExtractor()
+    parser.feed(
+        '<script type="application/ld+json">'
+        '{"metadata api_key=leaked-secret":"ordinary value"}'
+        '</script>'
+    )
+
+    assert parser.structured_data == []
+    assert parser.publication_dates == []
+
+
 def test_text_extractor_omits_jsonld_with_duplicate_object_keys():
     from bd_master.research.first_party import _TextExtractor
 
