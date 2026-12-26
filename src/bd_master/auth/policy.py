@@ -34,3 +34,19 @@ def authorize_reviewer_operation(
         raise ReviewerAuthorizationError("Reviewer operation is not recognized")
     capability = REVIEW_OPERATION_CAPABILITIES[operation]
     return authorize_reviewer(principal, capability, principal_lookup)
+
+
+def authorize_independent_reviewer_operation(
+    principal: ReviewerPrincipal,
+    operation: str,
+    maker_principal_id: tuple[str, str],
+    principal_lookup: Callable[[tuple[str, str]], Mapping[str, Any] | None],
+) -> Mapping[str, Any]:
+    """Enforce maker-checker separation before authorizing an approval operation."""
+    if (not isinstance(maker_principal_id, tuple) or len(maker_principal_id) != 2
+            or any(not isinstance(value, str) or not value.strip()
+                   for value in maker_principal_id)):
+        raise ReviewerAuthorizationError("A stable maker identity is required")
+    if principal.principal_id == maker_principal_id:
+        raise ReviewerAuthorizationError("A reviewer cannot approve their own action")
+    return authorize_reviewer_operation(principal, operation, principal_lookup)
