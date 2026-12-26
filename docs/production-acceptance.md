@@ -7,7 +7,7 @@ readiness. A green unit-test run alone is not a production release.
 
 | Gate | Status | Evidence / remaining work |
 |---|---|---|
-| Regression suite and state crypto | LAST VERIFIED BASELINE; CURRENT HEAD UNVERIFIED (RUNNER ALLOCATION) | Last fully green code/test head `f97a89174ce8be71fe9121a3d021d94fbe1bebb7`: push run `51858165059` passed 725 tests and PR run `51858159970` passed 721 tests; both passed the GPG AES-256 round-trip. Latest code/test head `555db4ece930d4dfb20902fd135ff77a4be76211` has push run `51915077631` and PR run `51915082719`; both failed before test steps because no runner was allocated (`runner_id=0`). CI workflow hardening head `b2924fe4b9c6bbd8cdd1f8b70e15a0afc7376637` has push run `51915118398` and PR run `51915124332`, queued at last check. New tests for credential-like HTML meta/time metadata remain unexecuted. No current-head test pass is claimed. CI crypto checks are not a production-state restore drill. Live restore, live-source smoke tests and real-prospect trials remain pending. |
+| Regression suite and state crypto | LAST VERIFIED BASELINE; CURRENT HEAD UNVERIFIED (RUNNER ALLOCATION) | Last fully green code/test head `f97a89174ce8be71fe9121a3d021d94fbe1bebb7`: push run `51858165059` passed 725 tests and PR run `51858159970` passed 721 tests; both passed the GPG AES-256 round-trip. Latest code/test head `3040462d4402615014b1eeb8a613a613f8edad56` has push run `51915736582` and PR run `51915742201`, queued at last check. Preceding implementation runs `51915719675` and `51915722621` failed before steps with `runner_id=0`. New regressions for credential-bearing first-party links are unexecuted. No current-head test pass is claimed. CI crypto checks are not a production-state restore drill. Live restore, live-source smoke tests and real-prospect trials remain pending. |
 | Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, JSON-LD identity, and external-corroboration candidates remain unreviewed and non-qualifying. Explicit analyst approval is required to onboard a new company; the resulting pipeline opportunity starts `REVIEW_REQUIRED`. |
 | Stale evidence and metric handling | PASS in automated tests | Stale facts are excluded; a later ineligible decision supersedes an earlier eligible submission. |
@@ -28,7 +28,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-26
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `555db4ece930d4dfb20902fd135ff77a4be76211`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `3040462d4402615014b1eeb8a613a613f8edad56`. PR #56 remains open, draft and unmerged.
 
 The latest code includes:
 - Shared immutable HFT/Crypto Payments hard exclusions and immutable pipeline scoring maps.
@@ -38,6 +38,7 @@ The latest code includes:
 - First-party JSON-LD extraction rejects bare `token` and `key` properties (including case variants) and discards contaminated structured-data blocks.
 - First-party HTML title/body text and commercial observation provenance/payload strings reject credential-like bare `token=...` and `key: ...` assignments.
 - First-party HTML publication-date metadata in `meta` and `time` attributes applies the same credential-like value filter.
+- First-party homepage link discovery omits links whose href or visible label contains credential-like values, while preserving safe same-site links.
 - Version-pinned S3 PutObject/HeadObject SHA-256 checksum verification, 5 GB single-request limit, source-descriptor rewind and source-mutation checks during transfer.
 - First-party URL preflight, pinned-IP HTTPS and same-site redirects, bounded JSON-LD parsing, credential filtering and bounded publication-date extraction.
 
