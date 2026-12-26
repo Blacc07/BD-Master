@@ -141,6 +141,21 @@ def test_safe_text_fragments_rejects_credentials_split_by_html_markup(fragments)
     assert _safe_text_fragments(fragments) == []
 
 
+def test_text_extractor_rejects_credentials_split_across_html_elements():
+    from bd_master.research.first_party import _TextExtractor, _safe_text_fragments
+
+    parser = _TextExtractor()
+    parser.feed("""
+        <html><head><title>access<b>_token=leakedsecretvalue</b></title></head>
+        <body><p>Institutional services</p>
+        <p>ａｐｉ＿<em>ｋｅｙ＝leakedsecretvalue</em></p></body></html>
+    """)
+
+    assert parser.title_parts
+    assert _safe_text_fragments(parser.title_parts) == []
+    assert _safe_text_fragments(parser.text_parts) == []
+
+
 def test_safe_text_fragments_preserves_unrelated_text():
     from bd_master.research.first_party import _safe_text_fragments
 
