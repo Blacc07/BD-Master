@@ -28,12 +28,13 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-26
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `4540877fde8fa1d06c37d45b9283e79ddcda2ab6`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `6b4c0e73dd5918d0ddd542b55a898b2a4d5511b4`. PR #56 remains open, draft and unmerged.
 
 The latest code includes:
 - Shared immutable HFT/Crypto Payments hard exclusions and immutable pipeline scoring maps.
 - Pipeline-scoped commercial observation dimensions, bounded provider fan-out, report-only orchestration integration and SQLite isolation tests proving observations cannot become qualification evidence or submissions.
 - Corrected commercial provider dispatch tuple handling, with a two-provider attribution regression.
+- Structured commercial observation payloads reject credential keys including normalized `token` and `key` fields, with nested/top-level regression cases.
 - Version-pinned S3 PutObject/HeadObject SHA-256 checksum verification, 5 GB single-request limit, source-descriptor rewind and source-mutation checks during transfer.
 - First-party URL preflight, pinned-IP HTTPS and same-site redirects, bounded JSON-LD parsing, credential filtering and bounded publication-date extraction.
 
