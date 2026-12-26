@@ -750,3 +750,13 @@ CI status for strict JSON-LD numeric parsing: code/test head `b43df157a0f15cd106
 ## Entra tenant authority canonicalization — 2026-12-26
 
 Static review found that uppercase tenant GUID configuration was validated but retained in the derived issuer and JWKS URLs. The GUID is now canonicalized to lowercase before constructing both URLs, and header mapping validation occurs before reading JWT header fields. Regression coverage asserts canonical issuer/JWKS values for uppercase GUID input. This code and test are committed at `33edaefb7dbba6dc91e6c6a892235c21cab99a2a`; no CI run has yet been returned for that exact head, so execution remains unverified.
+
+
+## Outbox delivery constraints and Entra regression fixture correction — 2026-12-26
+
+- Delivery rows now have a database-enforced state machine; acknowledged and dead-letter records cannot be reopened or deleted.
+- Retry, acknowledgement, and dead-letter operations require the current worker's unexpired lease. Claiming remains serialized under `BEGIN IMMEDIATE`.
+- Audit event metadata and payload sizes are bounded; sink receipts are length-bounded and reject control characters.
+- Corrected the Entra tenant normalization regression to use alphabetic hexadecimal GUID characters, so the uppercase-to-lowercase test now exercises a real change.
+- Added regression coverage for terminal delivery immutability, oversized payloads, and oversized sink receipts.
+- Current code/test head: `2ca8d41e40262c2752fd4cdd23935ad118bd705a`. No workflow run has been returned for this exact SHA; tests are not claimed as executed.
