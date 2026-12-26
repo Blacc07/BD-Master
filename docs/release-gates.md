@@ -660,3 +660,6 @@ CI for Unicode NFKC credential-normalization code/test head `6ca2e346e09e7ee9632
 
 
 Latest Unicode URL-query regression head `0bf22ecb3e9b937fdcb4b9fb99238774c47b0293` now includes a first-party full-width credential parameter case, ensuring NFKC normalization is exercised before DNS resolution/fetch. Push run `51935912045` and PR run `51935916816` initially failed before runner allocation; attempt 2 was queued at the last check. No test result is claimed while these retries are pending.
+
+
+Credential-material detection now applies Unicode NFKC compatibility normalization to free-text values before scanning, not just to field names. The same detector protects first-party page text, titles, metadata, links and structured JSON-LD strings, as well as commercial observation text, nested values and provenance. Regression cases include full-width credential assignments in page text, publication metadata and commercial observations.
