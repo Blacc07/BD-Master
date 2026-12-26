@@ -795,3 +795,11 @@ Static review found that uppercase tenant GUID configuration was validated but r
 - CI remains unverified. The most recent run for the preceding head, run `2924`, completed with a failed pytest job that exposed no steps and no downloadable logs; rerunning it produced another empty failed job. No workflow run has yet been returned for the current head. This is not evidence that the tests passed or that pytest itself failed.
 - Remaining blockers include first-administrator bootstrap, HTTP/API integration, wiring all existing legacy review mutation paths through the protected transaction boundary, live Entra tenant/app configuration, independent AWS account/bucket/KMS/OIDC setup, real sink delivery and restore drill, operational alerting/runbooks, prospect shadow trials, and independent security approval. No production review mutation is enabled.
 
+## CI and maker-checker provenance review — 2026-12-26
+
+- Added negative tests for disabled, cross-tenant, and unavailable maker registry records, including non-disclosure of lookup errors.
+- A further security review identified an important limitation in the reviewer administration service: the checker currently supplies the maker's stable identity as a function argument. Although the registry confirms that identity is enabled and holds the capability, the service does not yet prove that the maker independently created an authenticated request. The implementation is therefore a policy/transaction foundation, not a complete two-person approval workflow. A persisted immutable pending request created by the authenticated maker and independently approved by the checker is still required.
+- Latest documentation/code head: `0395497c5a91bdbae7fe9dfb95362508427fb0ad`.
+- No CI run was returned for this exact head. Earlier run `2924` and its retry completed with empty job-step lists and unavailable logs. No passing test result is claimed.
+- Production remains blocked on authenticated maker-request provenance, secure first-admin bootstrap, HTTP/API integration, wiring legacy mutations through the transaction boundary, real Entra configuration, real independent AWS audit resources and live delivery/restore, monitoring/runbooks, shadow trials, and independent security sign-off.
+
