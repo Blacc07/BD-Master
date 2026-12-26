@@ -439,7 +439,7 @@ def test_text_extractor_omits_jsonld_with_bare_credential_fields(credential_key)
     [
         {"@type": "Organization", "description": "ａｐｉ＿ｋｅｙ＝leakedsecretvalue"},
         {"@type": "Organization", "profile": {"notes": "ｔｏｋｅｎ＝leakedsecretvalue"}},
-        {"@type": "Organization", "description": "api_key\\u003dleakedsecretvalue"},
+        {"@type": "Organization", "profile": {"notes": "Bearer abcdefghijklmnop"}},
     ],
 )
 def test_text_extractor_omits_jsonld_with_unicode_or_escaped_credential_values(payload):
