@@ -62,14 +62,15 @@ class EntraReviewerConfig:
             raise ReviewerAuthenticationError("The required Entra authentication context is required")
         if not app_role:
             raise ReviewerAuthenticationError("The required Entra application role is required")
-        issuer = f"https://login.microsoftonline.com/{tenant}/v2.0"
+        normalized_tenant = tenant.lower()
+        issuer = f"https://login.microsoftonline.com/{normalized_tenant}/v2.0"
         return cls(
-            tenant_id=tenant.lower(),
+            tenant_id=normalized_tenant,
             audience=audience,
             allowed_client_ids=clients,
             required_auth_context=auth_context,
             required_app_role=app_role,
-            jwks_url=f"https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys",
+            jwks_url=f"https://login.microsoftonline.com/{normalized_tenant}/discovery/v2.0/keys",
             issuer=issuer,
         )
 
@@ -131,8 +132,10 @@ class EntraReviewerAuthenticator:
             # Do not propagate provider/JWT exceptions; they may contain token data.
             raise ReviewerAuthenticationError("Bearer token verification failed") from None
 
+        if not isinstance(header, Mapping):
+            raise ReviewerAuthenticationError("Unsupported access-token header")
         token_type = header.get("typ", "JWT")
-        if (not isinstance(header, Mapping) or header.get("alg") != "RS256"
+        if (header.get("alg") != "RS256"
                 or not isinstance(token_type, str) or token_type.upper() != "JWT"):
             raise ReviewerAuthenticationError("Unsupported access-token header")
         if claims.get("ver") != "2.0":
