@@ -93,6 +93,10 @@ class CommercialObservation:
     def __post_init__(self) -> None:
         if not isinstance(self.company_id, str) or not self.company_id.strip():
             raise CommercialAdapterError("company_id is required")
+        if len(self.company_id) > MAX_PROVENANCE_TEXT_LENGTH:
+            raise CommercialAdapterError("company_id exceeds the provenance text limit")
+        if _contains_secret_material(self.company_id):
+            raise CommercialAdapterError("company_id appears to contain credential material")
         if not isinstance(self.pipeline, Pipeline):
             raise CommercialAdapterError("pipeline must be a supported Pipeline")
         if not isinstance(self.dimension, str) or not self.dimension.strip():
