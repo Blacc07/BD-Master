@@ -166,8 +166,8 @@ class CommercialObservation:
         ):
             raise CommercialAdapterError("provenance text appears to contain credential material")
 
-        if len(self.company_id) > MAX_PROVENANCE_TEXT_LENGTH or len(self.dimension) > MAX_PROVENANCE_TEXT_LENGTH:
-            raise CommercialAdapterError("company_id or dimension exceeds the provenance text limit")
+        if len(self.dimension) > MAX_PROVENANCE_TEXT_LENGTH:
+            raise CommercialAdapterError("dimension exceeds the provenance text limit")
         # Snapshot and freeze a strict JSON-compatible payload. Enforce structural
         # and byte limits before accepting provider-controlled nested data.
         node_count = 0
