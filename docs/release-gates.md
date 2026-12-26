@@ -5,7 +5,7 @@
 **Gate 1: NOT PASSED.** PR #56 remains open, draft and unmerged on `build/first-party-verification-review`. Latest code/test head: `a343b6e83e920d3871234ef0b78d64c50cc1e847`; documentation changes are tracked on the same open PR.
 
 - Last fully green code/test baseline: `f97a89174ce8be71fe9121a3d021d94fbe1bebb7` — push run `51858165059`: 725 passed; PR run `51858159970`: 721 passed. Both passed the GPG AES-256 round-trip.
-- The later code/test head `a343b6e83e920d3871234ef0b78d64c50cc1e847` has push run `51902137858` and PR run `51902133683`; both terminated before any workflow step with `runner_id=0`, no runner name and empty step lists. Retry attempts also failed before steps. No pytest result exists for that head.
+- The earlier code/test head `a343b6e83e920d3871234ef0b78d64c50cc1e847` had push run `51902137858` and PR run `51902133683`; both terminated before any workflow step with `runner_id=0`, no runner name and empty step lists. The latest code/test head `4540877fde8fa1d06c37d45b9283e79ddcda2ab6` has a push run queued (run `51913454299`); no pytest result is available yet.
 - Recent unverified implementation includes pipeline-scoped report-only commercial observations and SQLite isolation tests; corrected multi-provider dispatch with per-provider attribution coverage; immutable qualification exclusions/scoring maps; S3 upload version pinning and server-side SHA-256 checksum verification, source-descriptor rewind and source-mutation checks during transfer (single-request uploads capped at 5 GB); and first-party URL/JSON-LD bounds and credential filtering.
 - Gate 1 still requires live commercial-provider configuration, a complete end-to-end acceptance report, and real-prospect shadow trials for both pipelines. Green historical CI does not verify the later code.
 - Separate production blockers remain: administrator-selected authenticated reviewer service and independent audit destination (issue #58); protected runtime environment/secret; a real protected S3 bucket and workload identity; live upload/download/decrypt/restore and application reconciliation; live-source smoke tests; independent security review; and monitoring/runbook verification.
@@ -499,3 +499,6 @@ Added a targeted test where PutObject returns a SHA-256 checksum for different b
 
 
 A second negative-path regression now returns a correct PutObject checksum but a different SHA-256 from checksum-enabled HeadObject for the exact returned VersionId. The uploader must reject the pinned remote version despite matching size and user metadata. Together, the new tests cover a bad upload response, a mismatched pinned remote checksum, and source mutation during transfer. These tests remain pending execution while hosted runners are unavailable.
+
+
+Latest S3 regression coverage now includes both a mismatched PutObject checksum (must stop before HeadObject) and a mismatched checksum returned by checksum-enabled HeadObject for the exact uploaded VersionId (must fail despite matching user metadata and content length). The source-mutation-during-upload guard also has a dedicated regression. None of these new tests is considered passed until CI executes them.
