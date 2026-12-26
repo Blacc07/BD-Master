@@ -594,3 +594,6 @@ Added a direct regression asserting the commercial observation and first-party H
 ## Compact credential-key variants — 2026-12-26
 
 Extended the normalized denylist to include compact forms such as `clientsecret`, `authtoken`, `bearertoken`, `accesstoken`, `refreshtoken`, `privatekey`, `secretkey` and `signingkey`, in addition to underscored forms. This matters for empty-valued URL parameters, where free-text assignment matching alone has no value to detect, and for Unicode-escaped JSON-LD keys. Added first-party URL/JSON-LD and commercial URL/nested-payload regressions.
+
+
+CI update for compact-key regression head `30e02085920afc1ebfbc2dfdb9e9b1a653785f51`: push run `51933280449` and PR run `51933285485` both failed on retry attempt 2 before any steps with `runner_id=0`. No test process started. The runner allocation issue remains external to the test suite; no passing result is claimed.
