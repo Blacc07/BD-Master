@@ -483,3 +483,8 @@ The earlier intermediate test head exposed an escaping error in the new validato
 ## Commercial dispatcher correction — 2026-12-26
 
 Static review of the latest unverified branch found a provider-dispatch tuple mismatch: adapter registration stored three values while the dispatch loop unpacked two, which would prevent configured commercial providers from being called. Corrected registration to snapshot only the validated adapter name and callable, and added a two-provider regression asserting both calls and per-provider attribution. This is a code correction with CI pending; it does not change Gate 1 status or make live providers configured.
+
+
+## S3 upload content-integrity verification — 2026-12-26
+
+Static review found that comparing a locally supplied SHA-256 value stored in S3 user metadata with the same value returned by HEAD did not independently prove the uploaded object bytes matched the local encrypted backup. The upload now requests S3's SHA-256 checksum, verifies the PutObject checksum response against the local file digest, requests checksum-enabled HeadObject for the exact returned VersionId, and compares the server-reported checksum as well as size, encryption, metadata and COMPLIANCE retention. The source descriptor is also re-statted after PutObject to reject source mutation during transfer. Tests assert checksum request/response handling and that a source modified during upload prevents remote verification. CI is pending; live S3 permissions and a real protected-bucket drill remain unverified.
