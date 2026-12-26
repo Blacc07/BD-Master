@@ -678,3 +678,6 @@ CI retry escalation update — latest code/test head `fad533bac06931d08ceb328077
 
 
 The HTML credential-splitting regression now exercises the parser end to end: it splits a credential assignment exactly at the `=` delimiter across separate inline elements in both page title and body text. Neither individual text node contains the complete credential pattern; the post-parse aggregate scan must reject both fields. The fixture includes ASCII and full-width Unicode forms.
+
+
+Commercial adapter batch validation now caps each company's observation result at 100 records before per-record validation. The expected company identifier is independently length-bounded and checked for Unicode-normalized credential material at the validation boundary. Regression coverage verifies that 101 observations and a credential-bearing expected company ID are rejected.
