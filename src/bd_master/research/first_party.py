@@ -173,7 +173,11 @@ class _TextExtractor(HTMLParser):
                 "datepublished", "date_published", "pubdate",
             }:
                 content = attributes.get("content")
-                if isinstance(content, str) and content.strip() and len(self.publication_dates) < 100:
+                if (
+                    isinstance(content, str) and content.strip()
+                    and not _SECRET_TEXT_PATTERN.search(content)
+                    and len(self.publication_dates) < 100
+                ):
                     self.publication_dates.append(content.strip())
         if tag == "time":
             metadata_name = (attributes.get("itemprop") or "").strip().lower()
@@ -181,6 +185,7 @@ class _TextExtractor(HTMLParser):
             if (
                 (metadata_name == "datepublished" or "pubdate" in attributes)
                 and isinstance(content, str) and content.strip()
+                and not _SECRET_TEXT_PATTERN.search(content)
                 and len(self.publication_dates) < 100
             ):
                 self.publication_dates.append(content.strip())
