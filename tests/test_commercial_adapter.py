@@ -151,6 +151,8 @@ def test_commercial_observation_rejects_credential_query_parameters():
     with pytest.raises(CommercialAdapterError, match="credential query parameters"):
         observation(source_url="https://research.example/report?clientsecret=")
     with pytest.raises(CommercialAdapterError, match="credential query parameters"):
+        observation(source_url="https://research.example/report?access%255Ftoken=")
+    with pytest.raises(CommercialAdapterError, match="credential query parameters"):
         observation(source_url="https://research.example/report?%20access_token%20=secret-value")
     with pytest.raises(CommercialAdapterError, match="credential query parameters"):
         observation(source_url="https://research.example/report?access%20token=secret-value")
