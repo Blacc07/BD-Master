@@ -2,13 +2,28 @@
 
 ## Current release status — 2026-12-26
 
-**Gate 1: NOT PASSED.** PR #56 remains open, draft and unmerged on `build/first-party-verification-review`. Latest code/test head: `ef3aa3c07a69d4a9060dc745e777cebef4d3a8ba`; documentation changes are tracked on the same open PR.
+**Gate 1: NOT PASSED.** PR #56 remains open, draft and unmerged on `build/first-party-verification-review`. Latest code/test head: `5af1ecd3e43ea69fdb81b243bdbc512f80109b51`; documentation changes are tracked on the same open PR.
 
 - Last fully green code/test baseline: `f97a89174ce8be71fe9121a3d021d94fbe1bebb7` — push run `51858165059`: 725 passed; PR run `51858159970`: 721 passed. Both passed the GPG AES-256 round-trip.
 - The earlier code/test head `a343b6e83e920d3871234ef0b78d64c50cc1e847` had push run `51902137858` and PR run `51902133683`; both terminated before any workflow step with `runner_id=0`, no runner name and empty step lists. The latest code/test head `4540877fde8fa1d06c37d45b9283e79ddcda2ab6` has push run `51913454299`, including retry attempt 2; both attempts failed before any step with `runner_id=0`, no runner name and an empty step list. No pytest result is available.
 - Recent unverified implementation includes pipeline-scoped report-only commercial observations and SQLite isolation tests; corrected multi-provider dispatch with per-provider attribution coverage; immutable qualification exclusions/scoring maps; S3 upload version pinning and server-side SHA-256 checksum verification, source-descriptor rewind and source-mutation checks during transfer (single-request uploads capped at 5 GB); and first-party URL/JSON-LD bounds and credential filtering.
 - Gate 1 still requires live commercial-provider configuration, a complete end-to-end acceptance report, and real-prospect shadow trials for both pipelines. Green historical CI does not verify the later code.
 - Separate production blockers remain: administrator-selected authenticated reviewer service and independent audit destination (issue #58); protected runtime environment/secret; a real protected S3 bucket and workload identity; live upload/download/decrypt/restore and application reconciliation; live-source smoke tests; independent security review; and monitoring/runbook verification.
+
+
+
+## Reviewer security and independent audit foundation — 2026-12-26
+
+- Added a stable OIDC reviewer registry with current enabled state and separate capability grants; authorization reads the registry on each protected transaction.
+- Added a fixed operation-to-capability allowlist. Sensitive promotion, evidence, metric, contact, and reviewer-administration operations now require maker-checker authorization; the same stable `(iss, sub)` identity cannot approve its own action.
+- Added `execute_protected_review_transaction`: it authorizes against the live registry, reserves a principal-scoped idempotency key, runs a connection-aware mutation callback, writes the immutable audit outbox event, and stores the immutable response in one SQLite transaction. Failure rolls the complete transaction back.
+- Added a cross-account S3 audit sink and bounded outbox worker. It verifies the workload account with STS; requires a distinct bucket-owner account and KMS key in that audit account; writes deterministic event objects with checksums and Object Lock COMPLIANCE retention; and verifies the exact object version before acknowledging. Delivery uses bounded leases, retry backoff, and dead-lettering.
+- Added a manual-only `.github/workflows/audit-outbox-delivery.yml` workflow, serialized with the production state writer. It restores encrypted state, uses GitHub OIDC for AWS workload identity, delivers events, verifies state, and persists encrypted delivery acknowledgements. It is restricted to `main`; it has no schedule.
+- Added regression tests for reviewer policy, maker-checker, transaction commit/replay/conflict/rollback, cross-account sink validation, remote checksum/encryption/retention checks, delivery retries/dead-lettering, and workflow safeguards. These tests are **not yet verified as executed**.
+- Latest implementation head: `5af1ecd3e43ea69fdb81b243bdbc512f80109b51`. No push workflow run was returned for this exact SHA. The latest available run, `52011464266` (run 2881, for earlier commit `4659afe09708eb5714729d6a42b1e571c39c9b7f`), failed before any job step; its retry also had an empty step list and missing log artifact. This is not evidence of a pytest failure or pass.
+- Remaining production blockers: administrator bootstrap/provisioning and revocation; migration of every legacy review mutation behind the new transaction boundary; HTTP service and end-to-end authorization tests; real Entra tenant/app configuration; real cross-account AWS role, bucket, Object Lock and KMS configuration; a live audit delivery and restore drill; protected runtime environment; real-prospect shadow trials; independent security review; and operational monitoring/runbooks.
+
+No production review mutation route or scheduled audit workflow is enabled. PR #56 remains draft and unmerged.
 
 No production workflow, schedule, outreach, trading, payments, fund movement or external submission has been activated. Do not merge or declare production readiness based on the last green baseline.
 
