@@ -651,3 +651,6 @@ Commercial observation validation now rejects mapping keys larger than 64 KiB be
 
 
 The bounded-key CI retry completed without runner allocation: runs `51935533187` (push) and `51935540065` (PR) both failed on attempt 2 with `runner_id=0` and zero workflow steps. The new tests remain unexecuted by CI.
+
+
+First-party and commercial credential-field matching now applies Unicode NFKC compatibility normalization and case folding before separator normalization. This closes compatibility-form bypasses in JSON-LD keys, nested commercial payload keys and URL query parameters. Regressions cover full-width `access_token` spellings in both adapter boundaries.
