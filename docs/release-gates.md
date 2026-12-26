@@ -672,3 +672,6 @@ Commercial provenance review also extended to `company_id`: it is now length-bou
 
 
 CI availability remains a release blocker. The previous code/test head `01cc91af8b948e467ac9d29aac7cc25dafba2ca8` failed on retry attempt 2 with `runner_id=0` and zero steps for both push and PR runs. The latest company-identifier code/test head `785ded4aef3312712998f15d56b19833c5404f7a` has push run `51936964309` and PR run `51936969937`; attempt 2 was queued at the last check. No new tests have executed on these heads, so the Unicode value scanning and cross-node/identifier regressions remain unverified by CI.
+
+
+CI retry escalation update — latest code/test head `fad533bac06931d08ceb32807765f37a3f0028b1`: push run `51937103877` and PR run `51937108548` both failed before executing any workflow steps (`runner_id=0`). A retry has been requested for both. The prior head's runs `51936964309` and `51936969937` also failed on attempt 3 with zero steps. This is consistent with runner provisioning/infrastructure failure, not a pytest assertion result; test status remains unknown until a job actually starts.
