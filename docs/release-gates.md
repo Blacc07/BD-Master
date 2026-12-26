@@ -704,3 +704,6 @@ First-party JSON-LD parsing now rejects non-standard JSON numeric constants (`Na
 
 
 The strict JSON-LD numeric parser also has a positive regression case: ordinary finite fractional and exponent-form numbers remain accepted, while non-standard constants and overflow values are rejected. This guards against turning the security check into an unnecessarily broad rejection of valid JSON-LD.
+
+
+CI status for strict JSON-LD numeric parsing: code/test head `b43df157a0f15cd1068aba4903dffa7eb6bb9e1c` push run `51939974604` and PR run `51939982007` both failed on attempt 1 before runner allocation (`runner_id=0`, zero steps). A retry of each is queued as attempt 2. The latest docs head is `7fe034a2a26901a66d7a244834d021085805761d`. No test execution result is available yet; this remains a release blocker.
