@@ -701,3 +701,6 @@ JSON-LD regression coverage now includes full-width Unicode credential assignmen
 
 
 First-party JSON-LD parsing now rejects non-standard JSON numeric constants (`NaN`, `Infinity`, `-Infinity`) and numeric values that overflow to non-finite floats (for example `1e999`). The parser uses strict finite-number hooks rather than Python's permissive default JSON extensions. Regression tests assert these blocks are discarded before structured data or publication dates are exposed.
+
+
+The strict JSON-LD numeric parser also has a positive regression case: ordinary finite fractional and exponent-form numbers remain accepted, while non-standard constants and overflow values are rejected. This guards against turning the security check into an unnecessarily broad rejection of valid JSON-LD.
