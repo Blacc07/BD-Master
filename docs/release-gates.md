@@ -2,7 +2,7 @@
 
 ## Current release status — 2026-12-25
 
-**Gate 1: NOT PASSED.** PR #56 remains open, draft and unmerged on `build/first-party-verification-review`. Latest code/test head: `f7272d38a65689488115c988cd085d31dec3787d`; documentation changes are tracked on the same open PR.
+**Gate 1: NOT PASSED.** PR #56 remains open, draft and unmerged on `build/first-party-verification-review`. Latest code/test head: `a343b6e83e920d3871234ef0b78d64c50cc1e847`; documentation changes are tracked on the same open PR.
 
 - Last fully green code/test baseline: `f97a89174ce8be71fe9121a3d021d94fbe1bebb7` — push run `51858165059`: 725 passed; PR run `51858159970`: 721 passed. Both passed the GPG AES-256 round-trip.
 - The later code/test head `a343b6e83e920d3871234ef0b78d64c50cc1e847` has push run `51902137858` and PR run `51902133683`; both terminated before any workflow step with `runner_id=0`, no runner name and empty step lists. No pytest result exists for that head. Later documentation-only checks have encountered the same runner-allocation problem.
