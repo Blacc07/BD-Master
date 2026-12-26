@@ -24,7 +24,7 @@ _SECRET_TEXT_PATTERN = re.compile(
 _SECRET_JSON_KEY_PATTERN = re.compile(
     r"""(?i)["']\s*(?:api[\s_-]*(?:key|token)|auth[\s_-]*token|bearer[\s_-]*token|access[\s_-]*token|"""
     r"""refresh[\s_-]*token|client[\s_-]*secret|private[\s_-]*key|secret[\s_-]*key|"""
-    r"""signing[\s_-]*key|credential|credentials|secret|password|authorization)\s*["']\s*:"""
+    r"""signing[\s_-]*key|credential|credentials|secret|password|authorization|token|key)\s*["']\s*:"""
 )
 TIMEOUT_SECONDS = 12
 USER_AGENT = "BD-Master-Research/0.1 (+https://github.com/Blacc07/BD-Master)"
