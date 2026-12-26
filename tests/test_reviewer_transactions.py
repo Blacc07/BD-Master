@@ -161,3 +161,26 @@ def test_protected_transaction_maker_checker_allows_distinct_maker(tmp_path):
     with repo._connect() as connection:
         event = connection.execute("SELECT payload_json FROM audit_outbox_events").fetchone()
     assert json.loads(event["payload_json"])["maker_principal_id"] == [ISSUER, "different-maker"]
+
+def test_protected_sensitive_operation_cannot_skip_maker_checker(tmp_path):
+    repo = repository(tmp_path, capabilities=("evidence:review",))
+    invoked = False
+
+    def mutation(connection):
+        nonlocal invoked
+        invoked = True
+        return {"approved": True}
+
+    with pytest.raises(ReviewerAuthorizationError, match="requires maker-checker"):
+        execute_protected_review_transaction(
+            repo, principal(), "first_party_verification.review",
+            idempotency_key="review-sensitive-operation-0001",
+            request_payload={"assessment_id": 7, "decision": "APPROVE_AS_EVIDENCE"},
+            event_type="first_party_verification.reviewed",
+            entity_type="assessment",
+            entity_id="7",
+            audit_payload={"decision": "APPROVE_AS_EVIDENCE"},
+            mutation=mutation,
+        )
+    assert invoked is False
+
