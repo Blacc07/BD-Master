@@ -271,3 +271,6 @@ The HTML credential-splitting regression now exercises the parser end to end: it
 
 
 Commercial adapter batch validation now caps each company's observation result at 100 records before per-record validation. The expected company identifier is independently length-bounded and checked for Unicode-normalized credential material at the validation boundary. Regression coverage verifies that 101 observations and a credential-bearing expected company ID are rejected.
+
+
+First-party JSON-LD credential regression coverage has been extended to exercise Unicode compatibility characters in credential values, nested provider-controlled values, and bearer-token text. These cases verify that structured data is discarded before either publication-date extraction or evidence return; nested and encoded JSON-LD values do not bypass the same credential boundary applied to HTML prose and metadata.
