@@ -68,6 +68,8 @@ def test_rejects_nonstandard_port_for_page_and_redirect():
     [
         ("/about?token=supersecretvalue", "Company"),
         ("/about?api_key=anothersecretvalue", "Company"),
+        ("/about?%74oken=supersecretvalue", "Company"),
+        ("/about?token%3Dsupersecretvalue", "Company"),
         ("/about", "token=supersecretvalue"),
         ("/about", "key: anothersecretvalue"),
     ],
