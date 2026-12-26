@@ -7,7 +7,7 @@ readiness. A green unit-test run alone is not a production release.
 
 | Gate | Status | Evidence / remaining work |
 |---|---|---|
-| Regression suite and state crypto | LAST VERIFIED BASELINE; CURRENT HEAD UNVERIFIED (RUNNER ALLOCATION) | Last fully green code/test head `f97a89174ce8be71fe9121a3d021d94fbe1bebb7`: push run `51858165059` passed 725 tests and PR run `51858159970` passed 721 tests; both passed GPG AES-256 round-trip. Latest code/test head `c4a6d5022b556410e28dd3dd3a88104b65cb7a17` push run `51931869077` and PR run `51931874111` both failed before steps with `runner_id=0`. No current-head test pass is claimed. CI crypto checks are not a production-state restore drill. Live restore, live-source smoke tests and real-prospect trials remain pending. |
+| Regression suite and state crypto | LAST VERIFIED BASELINE; CURRENT HEAD UNVERIFIED (RUNNER ALLOCATION) | Last fully green code/test head `f97a89174ce8be71fe9121a3d021d94fbe1bebb7`: push run `51858165059` passed 725 tests and PR run `51858159970` passed 721 tests; both passed GPG AES-256 round-trip. Latest code/test head `3d0bae0879c0cd315e3b2c0e11e1c787894edbeb` push run `51931869077` and PR run `51931874111` both failed before steps with `runner_id=0`. No current-head test pass is claimed. CI crypto checks are not a production-state restore drill. Live restore, live-source smoke tests and real-prospect trials remain pending. |
 | Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, JSON-LD identity, and external-corroboration candidates remain unreviewed and non-qualifying. Explicit analyst approval is required to onboard a new company; the resulting pipeline opportunity starts `REVIEW_REQUIRED`. |
 | Stale evidence and metric handling | PASS in automated tests | Stale facts are excluded; a later ineligible decision supersedes an earlier eligible submission. |
@@ -28,7 +28,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-26
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `c4a6d5022b556410e28dd3dd3a88104b65cb7a17`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `3d0bae0879c0cd315e3b2c0e11e1c787894edbeb`. PR #56 remains open, draft and unmerged.
 
 The latest code includes:
 - Shared immutable HFT/Crypto Payments hard exclusions and immutable pipeline scoring maps.
@@ -198,3 +198,6 @@ These safeguards do not close operational Gate 3: no live smoke workflow was dis
 
 
 - Source URL validators fail closed when percent-encoding remains decodable after three rounds; link discovery omits hrefs with excessive nested encoding. Regression cases cover four-level encoded credentials.
+
+
+- Commercial free-text credential detection now matches first-party detection for spaced, underscored and hyphenated credential labels; short `api key` and `access token` assignment regressions are included.
