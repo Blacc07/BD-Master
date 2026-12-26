@@ -589,3 +589,8 @@ A further JSON parser review found that ordinary `json.loads` collapses duplicat
 
 
 Added a direct regression asserting the commercial observation and first-party HTML credential-text regexes remain identical. This prevents future security drift between the two independently used ingestion boundaries.
+
+
+## Compact credential-key variants — 2026-12-26
+
+Extended the normalized denylist to include compact forms such as `clientsecret`, `authtoken`, `bearertoken`, `accesstoken`, `refreshtoken`, `privatekey`, `secretkey` and `signingkey`, in addition to underscored forms. This matters for empty-valued URL parameters, where free-text assignment matching alone has no value to detect, and for Unicode-escaped JSON-LD keys. Added first-party URL/JSON-LD and commercial URL/nested-payload regressions.
