@@ -542,3 +542,6 @@ Latest code/test head: `555db4ece930d4dfb20902fd135ff77a4be76211` (push run `519
 The one-page official-homepage link discovery parser previously retained anchor hrefs and labels without checking for credential-like values. It now omits an anchor entirely when its href or visible label matches the shared credential detector, preventing token/key assignments in query strings or anchor text from entering candidate URL reports. Regression tests cover `token=...` and `api_key=...` in hrefs, `token=...` and `key: ...` in labels, and confirm safe first-party links remain discoverable.
 
 Implementation head `a3bdb564d4569bb2dc0bec2eb2d22d79bd94ebb5` and test head `3040462d4402615014b1eeb8a613a613f8edad56` both triggered push and PR workflows, but the earlier head's runs `51915719675` and `51915722621` failed before steps with `runner_id=0`. The test-head runs `51915736582` and `51915742201` were queued at last check. No current-head test result is claimed.
+
+
+The link-discovery filter also decodes percent-encoded href content before credential matching, so encoded key names and encoded separators (for example, `%74oken=...` and `token%3D...`) are not allowed to bypass the filter. Added parameterized regressions for both encodings. Latest code/test head: `507ea0a76f917fd0471e2d6c597de3e34c05004e`; workflows are pending/runner-dependent, with no test result yet.
