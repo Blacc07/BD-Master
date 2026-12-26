@@ -146,9 +146,9 @@ def test_text_extractor_rejects_credentials_split_across_html_elements():
 
     parser = _TextExtractor()
     parser.feed("""
-        <html><head><title>access<b>_token=leakedsecretvalue</b></title></head>
+        <html><head><title>api_key<b>=leakedsecretvalue</b></title></head>
         <body><p>Institutional services</p>
-        <p>ａｐｉ＿<em>ｋｅｙ＝leakedsecretvalue</em></p></body></html>
+        <p>ａｐｉ＿ｋｅｙ<em>＝leakedsecretvalue</em></p></body></html>
     """)
 
     assert parser.title_parts
