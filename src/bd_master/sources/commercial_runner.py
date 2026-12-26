@@ -79,7 +79,7 @@ def collect_commercial_research(
         if not callable(fetch_observations):
             raise ValueError(f"commercial adapter {name!r} has no fetch method")
         names.add(name)
-        validated_adapters.append((adapter, name, fetch_observations))
+        validated_adapters.append((name, fetch_observations))
 
     safe_companies: list[Mapping[str, str]] = []
     seen_company_ids: set[str] = set()
