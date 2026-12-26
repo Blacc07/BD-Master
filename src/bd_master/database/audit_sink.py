@@ -78,8 +78,9 @@ def upload_audit_event_to_s3(
     independently administered account. AWS credentials are obtained only
     from the AWS CLI's workload identity chain; no static credentials accepted.
     """
-    if not isinstance(kms_key_id, str) or not kms_key_id.strip():
-        raise ValueError("A dedicated audit KMS key ID is required")
+    if (not isinstance(kms_key_id, str)
+            or not re.fullmatch(r"arn:[a-z0-9-]+:kms:[a-z0-9-]+:\\d{12}:key/[0-9a-fA-F-]{36}", kms_key_id)):
+        raise ValueError("A dedicated audit KMS key ARN is required")
     if (not isinstance(minimum_retention_days, int)
             or isinstance(minimum_retention_days, bool)
             or minimum_retention_days < 30):
