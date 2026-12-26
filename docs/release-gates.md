@@ -491,3 +491,8 @@ Static review found that comparing a locally supplied SHA-256 value stored in S3
 
 
 Latest code review also corrected a commercial provider-dispatch tuple mismatch and strengthened off-site backup upload integrity: S3 SHA-256 checksums are now requested and compared at both PutObject and version-pinned HeadObject, and source mutation during upload aborts verification. Regressions were added; exact-head CI remains blocked before job steps by runner allocation.
+
+
+## Additional S3 checksum fail-closed regression — 2026-12-26
+
+Added a targeted test where PutObject returns a SHA-256 checksum for different bytes. The upload must reject the response and must not issue HeadObject, ensuring a mismatched upload response cannot proceed to the later version/retention verification stage. This supplements the positive checksum round-trip assertions and source-mutation-during-upload regression. The new test is committed but remains unexecuted until GitHub Actions can allocate a runner.
