@@ -27,6 +27,13 @@ def _contains_secret_material(value: str) -> bool:
     return bool(_SECRET_TEXT_PATTERN.search(unicodedata.normalize("NFKC", value)))
 
 
+def _safe_text_fragments(parts: list[str]) -> list[str]:
+    """Drop fragmented text when markup splitting could conceal credential syntax."""
+    if _contains_secret_material("".join(parts)):
+        return []
+    return parts
+
+
 def _normalize_secret_key(value: str) -> str:
     """Normalize compatibility Unicode and separators before credential matching."""
     normalized = unicodedata.normalize("NFKC", value).casefold().strip()
@@ -369,7 +376,9 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
 
     parser = _TextExtractor()
     parser.feed(raw.decode(charset, errors="replace"))
-    text = " ".join(parser.text_parts)
+    safe_text_parts = _safe_text_fragments(parser.text_parts)
+    safe_title_parts = _safe_text_fragments(parser.title_parts)
+    text = " ".join(safe_text_parts)
     published_at = None
     for candidate_date in parser.publication_dates:
         try:
@@ -382,7 +391,7 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
     return {
         "purpose": purpose,
         "source_url": final_url,
-        "page_title": " ".join(parser.title_parts),
+        "page_title": " ".join(safe_title_parts),
         "text": text[:20000],
         "truncated": len(text) > 20000,
         "structured_data": parser.structured_data[:20],
