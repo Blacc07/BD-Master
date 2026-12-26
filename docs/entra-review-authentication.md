@@ -15,6 +15,9 @@ The service must refuse to start if any of these are absent:
 - `BD_REVIEW_ENTRA_REQUIRED_AUTH_CONTEXT`: authentication-context class
   reference configured by the tenant administrator for the required strong
   authentication policy.
+- `BD_REVIEW_ENTRA_REQUIRED_APP_ROLE`: exact Entra application role required
+  on every reviewer API access token (for example, the tenant-configured
+  `Reviewer` role).
 
 The issuer and JWKS endpoint are derived only from the validated tenant GUID.
 No secrets, tenant identifiers, or application identifiers are stored in source.
