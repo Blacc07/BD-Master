@@ -70,7 +70,7 @@ def test_s3_audit_sink_writes_and_verifies_versioned_compliance_object(tmp_path,
     def fake_run(args, **kwargs):
         calls.append(args)
         if "sts" in args:
-            return SimpleNamespace(stdout=APP_ACCOUNT + "\\n")
+            return SimpleNamespace(stdout=APP_ACCOUNT + "\n")
         if "put-object" in args:
             body_path = args[args.index("--body") + 1]
             assert open(body_path, "rb").read()
@@ -101,7 +101,7 @@ def test_s3_audit_sink_rejects_remote_integrity_or_retention_mismatch(monkeypatc
     monkeypatch.setattr(
         audit_sink.subprocess, "run",
         lambda args, **kwargs: SimpleNamespace(
-            stdout=APP_ACCOUNT + "\\n" if "sts" in args else (
+            stdout=APP_ACCOUNT + "\n" if "sts" in args else (
                 json.dumps({"VersionId": "version-001"})
                 if "put-object" in args else json.dumps(remote)
             )
@@ -237,7 +237,7 @@ def test_audit_sink_requires_distinct_accounts_and_audit_account_kms_key():
 
 def test_canonical_payload_rejects_unbounded_or_controlled_metadata():
     event = event_record()
-    event["actor_subject"] = "bad\\nsubject"
+    event["actor_subject"] = "bad\nsubject"
     with pytest.raises(ValueError, match="actor_subject"):
         audit_sink._canonical_payload(event)
 
