@@ -145,3 +145,18 @@ def test_registry_rejects_invalid_database_assignments(tmp_path):
                    ) VALUES(?,?,?,?,?)""",
                 (ISSUER, SUBJECT, " ", now, "security-admin"),
             )
+
+def test_registry_tenant_mismatch_fails_closed(tmp_path):
+    repo = SQLiteRepository(tmp_path / "reviewers.sqlite3")
+    seed_principal(repo)
+    with repo._connect() as connection:
+        connection.execute(
+            "UPDATE reviewer_principals SET tenant_id=? WHERE issuer=? AND subject=?",
+            ("99999999-2222-3333-4444-555555555555", ISSUER, SUBJECT),
+        )
+
+    with pytest.raises(ReviewerAuthorizationError, match="tenant does not match"):
+        authorize_reviewer(
+            principal(), "review:signals", repo.get_reviewer_authorization
+        )
+
