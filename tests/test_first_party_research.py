@@ -344,6 +344,25 @@ def test_text_extractor_omits_jsonld_with_credentials_embedded_in_keys():
     assert parser.publication_dates == []
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"@type":"Organization","description":NaN}',
+        '{"@type":"Organization","description":Infinity}',
+        '{"@type":"Organization","description":-Infinity}',
+        '{"@type":"Organization","description":1e999}',
+    ],
+)
+def test_text_extractor_omits_jsonld_with_non_finite_or_nonstandard_numbers(raw):
+    from bd_master.research.first_party import _TextExtractor
+
+    parser = _TextExtractor()
+    parser.feed('<script type="application/ld+json">' + raw + '</script>')
+
+    assert parser.structured_data == []
+    assert parser.publication_dates == []
+
+
 def test_text_extractor_omits_jsonld_with_duplicate_object_keys():
     from bd_master.research.first_party import _TextExtractor
 
