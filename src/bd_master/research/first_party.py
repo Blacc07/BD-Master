@@ -18,7 +18,7 @@ _SECRET_TEXT_PATTERN = re.compile(
     r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"
     r"|\b(?:api[\s_-]*(?:key|token)|auth[\s_-]*token|bearer[\s_-]*token|access[\s_-]*token|"
     r"refresh[\s_-]*token|client[\s_-]*secret|private[\s_-]*key|secret[\s_-]*key|"
-    r"signing[\s_-]*key|credentials?|password)"
+    r"signing[\s_-]*key|credentials?|password|token|key)"
     r"\s*[:=]\s*['\"]?[^,\s'\";]{6,}"
 )
 _SECRET_JSON_KEY_PATTERN = re.compile(
