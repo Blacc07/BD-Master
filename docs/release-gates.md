@@ -675,3 +675,6 @@ CI availability remains a release blocker. The previous code/test head `01cc91af
 
 
 CI retry escalation update — latest code/test head `fad533bac06931d08ceb32807765f37a3f0028b1`: push run `51937103877` and PR run `51937108548` both failed before executing any workflow steps (`runner_id=0`). A retry has been requested for both. The prior head's runs `51936964309` and `51936969937` also failed on attempt 3 with zero steps. This is consistent with runner provisioning/infrastructure failure, not a pytest assertion result; test status remains unknown until a job actually starts.
+
+
+The HTML credential-splitting regression now exercises the parser end to end: it splits a credential assignment exactly at the `=` delimiter across separate inline elements in both page title and body text. Neither individual text node contains the complete credential pattern; the post-parse aggregate scan must reject both fields. The fixture includes ASCII and full-width Unicode forms.
