@@ -143,6 +143,9 @@ def test_commercial_observation_rejects_credentials_embedded_in_payload_keys():
     with pytest.raises(CommercialAdapterError, match="field name contains credential material"):
         observation(value={"authorization: Bearer abcdefghijklmnop": "metadata"})
 
+    with pytest.raises(CommercialAdapterError, match="field name contains credential material"):
+        observation(value={"details": {"nested token=leaked-secret": "metadata"}})
+
 
 def test_commercial_observation_rejects_credential_query_parameters():
     with pytest.raises(CommercialAdapterError, match="credential query parameters"):
