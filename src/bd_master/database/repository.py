@@ -31,6 +31,18 @@ class IdempotencyConflictError(ValueError):
     """An idempotency key was reused with a different request or result."""
 
 
+def _normalize_aware_utc_timestamp(value: str, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label} must be an ISO-8601 timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"{label} must be an ISO-8601 timestamp") from exc
+    if parsed.tzinfo is None:
+        raise ValueError(f"{label} must include a timezone")
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
 class SQLiteRepository:
     def __init__(self, database_path: str | Path):
         self.database_path = str(database_path)
@@ -146,10 +158,13 @@ class SQLiteRepository:
         self, *, worker_id: str, now: str, lease_expires_at: str, limit: int = 25,
     ) -> list[dict]:
         """Atomically lease ready audit events for one delivery worker."""
-        if not isinstance(worker_id, str) or not worker_id.strip():
-            raise ValueError("A non-empty audit worker identity is required")
-        if not isinstance(now, str) or not now.strip() or not isinstance(lease_expires_at, str) or not lease_expires_at.strip():
-            raise ValueError("Audit lease timestamps are required")
+        if (not isinstance(worker_id, str) or not worker_id.strip()
+                or len(worker_id) > 128 or any(ord(char) < 32 for char in worker_id)):
+            raise ValueError("A bounded audit worker identity is required")
+        now = _normalize_aware_utc_timestamp(now, "Audit claim time")
+        lease_expires_at = _normalize_aware_utc_timestamp(lease_expires_at, "Audit lease expiry")
+        if lease_expires_at <= now:
+            raise ValueError("Audit lease expiry must be later than the claim time")
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
             raise ValueError("Audit batch limit must be between 1 and 100")
         claimed: list[dict] = []
@@ -187,9 +202,10 @@ class SQLiteRepository:
     ) -> bool:
         """Record a sink acknowledgement only for the worker holding a live lease."""
         if not all(isinstance(value, str) and value.strip() for value in (
-            event_id, worker_id, sink_receipt, now,
+            event_id, worker_id, sink_receipt,
         )):
             raise ValueError("Audit acknowledgement fields must be non-empty")
+        now = _normalize_aware_utc_timestamp(now, "Audit acknowledgement time")
         if len(sink_receipt) > 512 or any(ord(char) < 32 for char in sink_receipt):
             raise ValueError("Audit sink receipt must be bounded and contain no control characters")
         with self._connect() as connection:
@@ -209,9 +225,13 @@ class SQLiteRepository:
     ) -> bool:
         """Release a worker's event for retry without storing provider error text."""
         if not all(isinstance(value, str) and value.strip() for value in (
-            event_id, worker_id, available_at, now, error_code,
+            event_id, worker_id, error_code,
         )):
             raise ValueError("Audit retry fields must be non-empty")
+        now = _normalize_aware_utc_timestamp(now, "Audit retry time")
+        available_at = _normalize_aware_utc_timestamp(available_at, "Audit retry availability")
+        if available_at <= now:
+            raise ValueError("Audit retry availability must be later than the current time")
         if len(error_code) > 64 or not re.fullmatch(r"[A-Z0-9_]+", error_code):
             raise ValueError("Audit retry error code must be a bounded identifier")
         with self._connect() as connection:
@@ -231,9 +251,10 @@ class SQLiteRepository:
     ) -> bool:
         """Terminally quarantine an event after a bounded number of owned attempts."""
         if not all(isinstance(value, str) and value.strip() for value in (
-            event_id, worker_id, now, error_code,
+            event_id, worker_id, error_code,
         )):
             raise ValueError("Audit dead-letter fields must be non-empty")
+        now = _normalize_aware_utc_timestamp(now, "Audit dead-letter time")
         if len(error_code) > 64 or not re.fullmatch(r"[A-Z0-9_]+", error_code):
             raise ValueError("Audit dead-letter error code must be a bounded identifier")
         if not isinstance(max_attempts, int) or isinstance(max_attempts, bool) or not 1 <= max_attempts <= 100:
@@ -265,8 +286,8 @@ class SQLiteRepository:
             issuer, subject, idempotency_key, now,
         )):
             raise ValueError("Idempotency identity, key and timestamp are required")
-        if not 16 <= len(idempotency_key) <= 128:
-            raise ValueError("Idempotency key must contain 16 to 128 characters")
+        if not re.fullmatch(r"[A-Za-z0-9._:-]{16,128}", idempotency_key):
+            raise ValueError("Idempotency key must be 16 to 128 safe ASCII characters")
         if not isinstance(request_payload, Mapping):
             raise ValueError("Idempotency request payload must be a mapping")
         canonical = json.dumps(
