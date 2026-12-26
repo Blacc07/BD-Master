@@ -562,3 +562,29 @@ BEFORE DELETE ON hft_external_corroboration_reviews
 BEGIN
     SELECT RAISE(ABORT, 'HFT corroboration review decisions are immutable');
 END;
+
+-- Server-side reviewer assignments are keyed only by the validated OIDC issuer
+-- and subject. Token roles are not a substitute for these current assignments.
+CREATE TABLE IF NOT EXISTS reviewer_principals (
+    issuer TEXT NOT NULL CHECK(length(trim(issuer)) > 0),
+    subject TEXT NOT NULL CHECK(length(trim(subject)) > 0),
+    tenant_id TEXT NOT NULL CHECK(length(trim(tenant_id)) > 0),
+    enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(issuer, subject)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS reviewer_capabilities (
+    issuer TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    capability TEXT NOT NULL CHECK(length(trim(capability)) > 0),
+    granted_at TEXT NOT NULL,
+    granted_by TEXT NOT NULL CHECK(length(trim(granted_by)) > 0),
+    PRIMARY KEY(issuer, subject, capability),
+    FOREIGN KEY(issuer, subject)
+        REFERENCES reviewer_principals(issuer, subject) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS idx_reviewer_capabilities_principal
+    ON reviewer_capabilities(issuer, subject);
