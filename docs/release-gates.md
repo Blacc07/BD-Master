@@ -803,3 +803,13 @@ Static review found that uppercase tenant GUID configuration was validated but r
 - No CI run was returned for this exact head. Earlier run `2924` and its retry completed with empty job-step lists and unavailable logs. No passing test result is claimed.
 - Production remains blocked on authenticated maker-request provenance, secure first-admin bootstrap, HTTP/API integration, wiring legacy mutations through the transaction boundary, real Entra configuration, real independent AWS audit resources and live delivery/restore, monitoring/runbooks, shadow trials, and independent security sign-off.
 
+## Authenticated reviewer administration request workflow — 2026-12-26
+
+- Added `reviewer_admin_requests`, which stores the authenticated maker's stable issuer/subject, tenant, requested action, target, capabilities, notes, and immutable creation time. Only the decision fields may transition once from PENDING to APPROVED or REJECTED; request payloads cannot be edited or deleted.
+- Added `create_reviewer_admin_request`: the maker must be an enabled same-tenant reviewer with the current reviewer-administration capability. Creating a request does not alter any reviewer grants and is idempotent with an audit-outbox event.
+- Added `decide_reviewer_admin_request`: a different authenticated checker must independently hold the same administration capability. The persisted maker identity and request payload are rechecked inside the protected transaction. Approval applies provisioning or revocation, records the checker and decision, and writes the audit event atomically. Rejection leaves the target unchanged.
+- Disabled the prior direct provisioning/revocation service functions because they accepted a caller-supplied maker identity without proving an authenticated maker request.
+- Added tests for pending request immutability, maker/checker separation, grant creation, revocation, rejection, repeated decisions, idempotency, and fail-closed authorization. These tests have **not yet been executed or verified**.
+- Latest implementation head: `d96f685fa356d4bb7d68ec777fad236de37db8fa`. No push workflow run was returned for this exact SHA. The Actions workflow is configured for `build/**`, but the GitHub integration has not returned a run that can execute or report the test suite. No passing test result is claimed.
+- Remaining blockers: secure first-administrator bootstrap; HTTP/API endpoints and authenticated session/request binding; migration of all legacy review mutation paths to the protected transaction boundary; real Entra configuration; independent AWS audit account/bucket/KMS/OIDC provisioning and live delivery/restore; operational alerting/runbooks; shadow trials; and independent security approval.
+
