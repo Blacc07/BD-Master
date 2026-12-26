@@ -1,6 +1,7 @@
 """Verified upload of locally encrypted backups to S3-compatible storage."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import shutil
@@ -102,6 +103,7 @@ def upload_encrypted_backup_to_s3(
         )
         with os.fdopen(os.dup(source_fd), "rb") as backup_file:
             digest = hashlib.file_digest(backup_file, "sha256").hexdigest()
+        checksum_sha256 = base64.b64encode(bytes.fromhex(digest)).decode("ascii")
         # dup() shares the underlying file offset. Rewind the anchored source
         # descriptor before the AWS CLI reopens /proc/self/fd/<n> for upload.
         os.lseek(source_fd, 0, os.SEEK_SET)
@@ -118,6 +120,7 @@ def upload_encrypted_backup_to_s3(
             "--key", parsed.path.lstrip("/"),
             "--body", _fd_path(source_fd),
             "--metadata", f"sha256={digest}",
+            "--checksum-algorithm", "SHA256",
             "--server-side-encryption", expected_sse,
         ]
         if kms_key_id:
@@ -135,12 +138,20 @@ def upload_encrypted_backup_to_s3(
                 put_args, check=True, capture_output=True, text=True,
                 timeout=timeout_seconds, pass_fds=(source_fd,),
             )
+            after_upload = os.fstat(source_fd)
+            if (
+                after_upload.st_dev, after_upload.st_ino, after_upload.st_size,
+                after_upload.st_mtime_ns, after_upload.st_ctime_ns,
+            ) != source_identity:
+                raise RuntimeError("Encrypted backup source changed during upload")
             try:
                 upload_metadata = json.loads(uploaded.stdout)
             except (TypeError, json.JSONDecodeError) as exc:
                 raise RuntimeError("Object storage returned invalid upload metadata") from exc
             if not isinstance(upload_metadata, dict):
                 raise RuntimeError("Object storage returned invalid upload metadata")
+            if upload_metadata.get("ChecksumSHA256") != checksum_sha256:
+                raise RuntimeError("S3 upload response checksum does not match the encrypted backup")
             version_id = upload_metadata.get("VersionId")
             if (
                 not isinstance(version_id, str)
@@ -154,6 +165,7 @@ def upload_encrypted_backup_to_s3(
                 "--bucket", parsed.netloc,
                 "--key", parsed.path.lstrip("/"),
                 "--version-id", version_id,
+                "--checksum-mode", "ENABLED",
             ]
             head = subprocess.run(
                 head_args, check=True, capture_output=True, text=True,
@@ -180,6 +192,7 @@ def upload_encrypted_backup_to_s3(
             remote_version_id != version_id
             or remote.get("ContentLength") != size
             or metadata.get("sha256") != digest
+            or remote.get("ChecksumSHA256") != checksum_sha256
             or remote.get("ServerSideEncryption") != expected_sse
         ):
             raise RuntimeError("Remote backup verification failed: VersionId, size, SHA-256 metadata, or server-side encryption mismatch")
@@ -189,6 +202,7 @@ def upload_encrypted_backup_to_s3(
             "version_id": version_id,
             "size_bytes": size,
             "sha256": digest,
+            "checksum_sha256": checksum_sha256,
             "server_side_encryption": expected_sse,
             "object_lock_mode": "COMPLIANCE",
             "retained_until": retain_until.isoformat(),
