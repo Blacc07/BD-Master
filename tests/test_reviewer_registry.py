@@ -457,3 +457,30 @@ def test_reviewer_operation_policy_requires_valid_maker_identity(tmp_path):
             ("issuer", " "), repo.get_reviewer_authorization,
         )
 
+def test_audit_outbox_delivery_cannot_be_deleted_or_reopened_after_ack(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox-terminal.sqlite3")
+    event_id = str(uuid.uuid4())
+    create_outbox_event(repo, event_id)
+    repo.claim_audit_outbox_batch(
+        worker_id="worker-a", now="2026-12-26T10:01:00+00:00",
+        lease_expires_at="2026-12-26T10:05:00+00:00",
+    )
+    assert repo.acknowledge_audit_outbox_event(
+        event_id=event_id, worker_id="worker-a",
+        sink_receipt="immutable-receipt", now="2026-12-26T10:02:00+00:00",
+    )
+
+    with repo._connect() as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="state transition"):
+            connection.execute(
+                """UPDATE audit_outbox_delivery SET state='RETRY',
+                       acknowledged_at=NULL,sink_receipt=NULL
+                   WHERE outbox_event_id=?""",
+                (event_id,),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="cannot be deleted"):
+            connection.execute(
+                "DELETE FROM audit_outbox_delivery WHERE outbox_event_id=?",
+                (event_id,),
+            )
+
