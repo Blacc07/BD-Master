@@ -545,3 +545,6 @@ Implementation head `a3bdb564d4569bb2dc0bec2eb2d22d79bd94ebb5` and test head `30
 
 
 The link-discovery filter also decodes percent-encoded href content before credential matching, so encoded key names and encoded separators (for example, `%74oken=...` and `token%3D...`) are not allowed to bypass the filter. Added parameterized regressions for both encodings. Latest code/test head: `507ea0a76f917fd0471e2d6c597de3e34c05004e`; workflows are pending/runner-dependent, with no test result yet.
+
+
+URL credential filtering is bounded against repeated percent-encoding: href values are decoded up to three rounds before the credential detector is applied. Added regressions for double-encoded credential names and separators, in addition to single-encoded cases. Latest code/test head `4fa78bb5666f54bc4b2c641f926ea592a8bb09db`; CI is still failing before steps with `runner_id=0` on recent runs. No tests are represented as passing.
