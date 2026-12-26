@@ -1,7 +1,9 @@
 """SQLite persistence for companies, discovery signals, opportunities, evidence, and audit events."""
 from __future__ import annotations
 
+import hashlib
 import json
+from collections.abc import Mapping
 import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -110,7 +112,7 @@ class SQLiteRepository:
             payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
             allow_nan=False,
         )
-        payload_sha256 = __import__("hashlib").sha256(
+        payload_sha256 = hashlib.sha256(
             payload_json.encode("utf-8")
         ).hexdigest()
         connection.execute(
