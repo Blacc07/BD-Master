@@ -684,3 +684,6 @@ Commercial adapter batch validation now caps each company's observation result a
 
 
 Latest CI checks for code/test head `d33ae7e48ce3f468533df3a1acaa3cf7b4d40052`: push run `51938219907` and PR run `51938225288` failed on retry attempt 2 with `runner_id=0` and zero workflow steps. The parser-level HTML split-credential regression on preceding head `73405f0afef7d9efb89068af4693d491146c38ff` likewise failed before runner allocation on attempt 2. Neither set of tests has executed in GitHub Actions; CI infrastructure remains an explicit release blocker.
+
+
+Documentation-head CI status (`4a2928b8f51636d75165b85682d0faed5b38c104`): push run `51938340168` and PR run `51938343128` also failed before runner allocation (`runner_id=0`, zero steps); retries have been requested. The code/test head is `d33ae7e48ce3f468533df3a1acaa3cf7b4d40052`. Neither the latest code/test suite nor the documentation-head workflow has produced an executed test result.
