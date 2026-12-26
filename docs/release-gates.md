@@ -609,3 +609,6 @@ The docs-head CI retries also completed without runner allocation: push run `519
 
 
 CI retry update for current integration/docs head `6517d35865c978d13be480befb2105f4bdaed154`: push run `51933588901` and PR run `51933593564` both failed on attempt 2 with `runner_id=0`, before any steps. No test code executed. The runner-allocation blocker remains unresolved after repeated retries across both code and documentation commits.
+
+
+A final URL-key review found that query-key denylist checks parsed only the original URL, while credential assignment matching parsed the repeatedly decoded form. Both first-party and commercial URL validators now parse query and fragment keys from the bounded, fully decoded URL too. This catches percent-encoded credential key names even when their values are empty (for example, a double-encoded `access_token=` parameter). Added regressions for both source boundaries.
