@@ -141,6 +141,8 @@ def test_commercial_observation_rejects_credential_query_parameters():
     with pytest.raises(CommercialAdapterError, match="credential query parameters"):
         observation(source_url="https://research.example/report?access__token=secret-value")
     with pytest.raises(CommercialAdapterError, match="credential query parameters"):
+        observation(source_url="https://research.example/report?clientsecret=")
+    with pytest.raises(CommercialAdapterError, match="credential query parameters"):
         observation(source_url="https://research.example/report?%20access_token%20=secret-value")
     with pytest.raises(CommercialAdapterError, match="credential query parameters"):
         observation(source_url="https://research.example/report?access%20token=secret-value")
@@ -245,6 +247,7 @@ def test_commercial_observation_rejects_non_json_or_non_finite_payloads(payload)
     [
         {"access_token": "secret-token-value"},
         {"access__token": "secret-token-value"},
+        {"clientsecret": "secret-token-value"},
         {"nested": {"api___key": "secret-key-value"}},
         {"token": "secret-token-value"},
         {"key": "secret-key-material"},
