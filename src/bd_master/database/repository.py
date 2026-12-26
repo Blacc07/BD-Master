@@ -130,6 +130,85 @@ class SQLiteRepository:
             (event_id, occurred_at, occurred_at),
         )
 
+    def claim_audit_outbox_batch(
+        self, *, worker_id: str, now: str, lease_expires_at: str, limit: int = 25,
+    ) -> list[dict]:
+        """Atomically lease ready audit events for one delivery worker."""
+        if not isinstance(worker_id, str) or not worker_id.strip():
+            raise ValueError("A non-empty audit worker identity is required")
+        if not isinstance(now, str) or not now.strip() or not isinstance(lease_expires_at, str) or not lease_expires_at.strip():
+            raise ValueError("Audit lease timestamps are required")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise ValueError("Audit batch limit must be between 1 and 100")
+        claimed: list[dict] = []
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            rows = connection.execute(
+                """SELECT e.* FROM audit_outbox_events e
+                   JOIN audit_outbox_delivery d USING(outbox_event_id)
+                   WHERE (
+                       (d.state IN ('PENDING','RETRY') AND d.available_at <= ?)
+                       OR (d.state='IN_FLIGHT' AND d.lease_expires_at <= ?)
+                   )
+                   ORDER BY e.occurred_at,e.outbox_event_id LIMIT ?""",
+                (now, now, limit),
+            ).fetchall()
+            for row in rows:
+                cursor = connection.execute(
+                    """UPDATE audit_outbox_delivery
+                       SET state='IN_FLIGHT',attempt_count=attempt_count+1,
+                           lease_owner=?,lease_expires_at=?,acknowledged_at=NULL,
+                           sink_receipt=NULL,updated_at=?
+                       WHERE outbox_event_id=? AND (
+                           (state IN ('PENDING','RETRY') AND available_at <= ?)
+                           OR (state='IN_FLIGHT' AND lease_expires_at <= ?)
+                       )""",
+                    (worker_id, lease_expires_at, now, row["outbox_event_id"], now, now),
+                )
+                if cursor.rowcount:
+                    claimed.append(dict(row))
+        return claimed
+
+    def acknowledge_audit_outbox_event(
+        self, *, event_id: str, worker_id: str, sink_receipt: str, now: str,
+    ) -> bool:
+        """Record a sink acknowledgement only for the worker holding a live lease."""
+        if not all(isinstance(value, str) and value.strip() for value in (
+            event_id, worker_id, sink_receipt, now,
+        )):
+            raise ValueError("Audit acknowledgement fields must be non-empty")
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """UPDATE audit_outbox_delivery
+                   SET state='ACKNOWLEDGED',lease_owner=NULL,lease_expires_at=NULL,
+                       acknowledged_at=?,sink_receipt=?,last_error_code=NULL,updated_at=?
+                   WHERE outbox_event_id=? AND state='IN_FLIGHT'
+                     AND lease_owner=? AND lease_expires_at > ?""",
+                (now, sink_receipt, now, event_id, worker_id, now),
+            )
+        return cursor.rowcount == 1
+
+    def retry_audit_outbox_event(
+        self, *, event_id: str, worker_id: str, available_at: str,
+        now: str, error_code: str,
+    ) -> bool:
+        """Release a worker's event for retry without storing provider error text."""
+        if not all(isinstance(value, str) and value.strip() for value in (
+            event_id, worker_id, available_at, now, error_code,
+        )):
+            raise ValueError("Audit retry fields must be non-empty")
+        if len(error_code) > 64 or not re.fullmatch(r"[A-Z0-9_]+", error_code):
+            raise ValueError("Audit retry error code must be a bounded identifier")
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """UPDATE audit_outbox_delivery
+                   SET state='RETRY',available_at=?,lease_owner=NULL,
+                       lease_expires_at=NULL,last_error_code=?,updated_at=?
+                   WHERE outbox_event_id=? AND state='IN_FLIGHT' AND lease_owner=?""",
+                (available_at, error_code, now, event_id, worker_id),
+            )
+        return cursor.rowcount == 1
+
     def get_reviewer_authorization(self, principal_id: tuple[str, str]) -> dict | None:
         """Read current reviewer enablement and capabilities by stable (issuer, subject).
 
