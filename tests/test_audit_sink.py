@@ -90,7 +90,7 @@ def test_s3_audit_sink_writes_and_verifies_versioned_compliance_object(tmp_path,
     assert result["status"] == "AUDIT_EVENT_REMOTE_VERIFIED"
     assert result["version_id"] == "version-001"
     assert result["object_lock_mode"] == "COMPLIANCE"
-    assert len(calls) == 2
+    assert len(calls) == 3
 
 
 def test_s3_audit_sink_rejects_remote_integrity_or_retention_mismatch(monkeypatch):
@@ -214,3 +214,30 @@ def test_audit_worker_dead_letters_after_bounded_attempts(tmp_path, monkeypatch)
     with repo._connect() as connection:
         delivery = connection.execute("SELECT * FROM audit_outbox_delivery").fetchone()
     assert delivery["state"] == "DEAD_LETTER"
+
+def test_audit_sink_requires_distinct_accounts_and_audit_account_kms_key():
+    event = event_record()
+    with pytest.raises(ValueError, match="separate AWS account"):
+        audit_sink.upload_audit_event_to_s3(
+            event, "s3://audit-bucket/prod",
+            kms_key_id=KMS_KEY,
+            application_account_id=AUDIT_ACCOUNT,
+            expected_bucket_owner_account_id=AUDIT_ACCOUNT,
+            minimum_retention_days=365,
+        )
+    with pytest.raises(ValueError, match="independent audit account"):
+        audit_sink.upload_audit_event_to_s3(
+            event, "s3://audit-bucket/prod",
+            kms_key_id="arn:aws:kms:us-east-1:111111111111:key/12345678-1234-1234-1234-123456789012",
+            application_account_id=APP_ACCOUNT,
+            expected_bucket_owner_account_id=AUDIT_ACCOUNT,
+            minimum_retention_days=365,
+        )
+
+
+def test_canonical_payload_rejects_unbounded_or_controlled_metadata():
+    event = event_record()
+    event["actor_subject"] = "bad\\nsubject"
+    with pytest.raises(ValueError, match="actor_subject"):
+        audit_sink._canonical_payload(event)
+
