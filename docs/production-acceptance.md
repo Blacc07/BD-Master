@@ -28,7 +28,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-26
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `f72f67d086808c4c31308bc886157990b414dff5`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `2ca8d41e40262c2752fd4cdd23935ad118bd705a`; latest documentation head at this update: `5523cf868fbbc987cc40664cee4eb0f33e6609e7`. PR #56 remains open, draft and unmerged.
 
 The latest code includes:
 - Shared immutable HFT/Crypto Payments hard exclusions and immutable pipeline scoring maps.
@@ -42,7 +42,7 @@ The latest code includes:
 - Version-pinned S3 PutObject/HeadObject SHA-256 checksum verification, 5 GB single-request limit, source-descriptor rewind and source-mutation checks during transfer.
 - First-party URL preflight, pinned-IP HTTPS and same-site redirects, bounded JSON-LD parsing, credential filtering and bounded publication-date extraction.
 
-**CI status:** on code/test head `a343b6e83e920d3871234ef0b78d64c50cc1e847`, push run `51902137858` and PR run `51902133683` both failed before any workflow step with `runner_id=0`, no runner name and empty step lists. Retry attempts also failed before steps with the same runner-allocation signature. No pytest result exists for this head. This is runner allocation failure, not a pytest failure or success. Do not treat the last green baseline as verification of later commits.
+**CI status:** the exact current code/test head `2ca8d41e40262c2752fd4cdd23935ad118bd705a` has no returned workflow run at the time of this update. The most recent observable run for prior code/test head `a41c255bd7f911214d2ac6f981047eb3722d91f7` completed as failure with zero job steps and an unavailable log artifact (`BlobNotFound`). No pytest result exists for that head or the current head. Do not treat the historical green baseline as verification of current commits.
 
 Operational acceptance remains pending: administrator selection and implementation of the authenticated reviewer service/issuer/audience/MFA policy and independent audit destination (issue #58); live commercial-provider configuration; protected production-state environment and secret; a real versioned S3 Object Lock COMPLIANCE bucket and workload identity; live upload/download/decrypt/restore and application reconciliation; manual live-source smoke testing; real-prospect shadow trials for both pipelines; independent security review; and monitoring/runbook verification. No production workflow, schedule, outreach, trading, payment or external action has been enabled.
 
@@ -80,7 +80,7 @@ CLI analyst-review commands now resolve the actor from the authenticated GitHub 
 
 ## Production reviewer authorization architecture
 
-The proposed service-level design and threat boundaries are documented in [reviewer-authorization-architecture.md](reviewer-authorization-architecture.md). This is a design specification only; no OIDC review service, role enforcement, transactional outbox, or independent audit sink is claimed to be implemented. Issue #58 remains a release blocker until the design is implemented, independently reviewed, and operationally tested.
+The service-level design and threat boundaries are documented in [reviewer-authorization-architecture.md](reviewer-authorization-architecture.md). PR #56 now contains an Entra token-verification boundary, read-only SQLite reviewer registry, fixed operation-to-capability mapping, maker-checker helper, and transactional audit-outbox schema/lease primitives. These are foundations only: there is no HTTP service, authenticated administrator provisioning, protected-route wiring, external sink worker/acknowledgement, or independent security review. Issue #58 remains a release blocker.
 
 
 ## Encrypted-state PR reconciliation
@@ -229,3 +229,35 @@ These safeguards do not close operational Gate 3: no live smoke workflow was dis
 
 
 JSON-LD publication metadata now also rejects case-colliding `datePublished` keys. The extractor compares publication-date names case-insensitively, so accepting both `datePublished` and `DATEPUBLISHED` could otherwise publish conflicting dates despite exact duplicate-key rejection. The object-pairs hook now rejects this ambiguity before dictionary construction; a regression verifies the entire block and its dates are omitted.
+
+## Reviewer-security implementation update — 2026-12-26
+
+The umbrella branch has advanced beyond the architecture-only stage, but the
+reviewer authorization gate remains **PARTIAL / NOT ACCEPTED**.
+
+Implemented foundations:
+- Microsoft Entra v2 access-token verification with exact tenant issuer/audience,
+  RS256/JWKS validation, required application role and authentication context.
+- Stable `(issuer, subject)` reviewer registry and read-only live capability lookup.
+- Closed operation-to-capability mapping and a maker-checker self-approval guard.
+- Immutable audit-outbox payloads, canonical JSON/SHA-256, transaction-scoped
+  insertion primitive, worker lease/reclaim/retry/acknowledgement/dead-letter
+  operations, and database-enforced terminal delivery state.
+
+Still outstanding:
+- A deployed HTTP review service and server-only production database access.
+- Authenticated administrator provisioning/revocation and reviewed role lifecycle.
+- Integration of operation policy, maker-checker checks, and transactional outbox
+  into every protected state mutation.
+- A real independent audit sink, delivery worker, acknowledgement policy,
+  retention controls, monitoring, and isolated audit restore drill.
+- Idempotency keys, request-digest replay protection, and optimistic concurrency
+  on protected review mutations.
+- Real Entra tenant/app registration, Conditional Access/MFA/authentication
+  context and client/app-role assignments.
+- End-to-end HTTP/adversarial tests, successful exact-head CI, independent
+  security review, and operational owner approval.
+
+The current code/test head is `2ca8d41e40262c2752fd4cdd23935ad118bd705a`.
+No successful CI execution is established for it. Production review mutations
+remain disabled.
