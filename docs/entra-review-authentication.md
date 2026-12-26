@@ -1,7 +1,8 @@
 # Entra reviewer authentication boundary
 
-Status: fail-closed token verifier and read-only SQLite reviewer lookup implemented;
-not wired to an HTTP service or review mutation path. Not production-ready.
+Status: fail-closed token verifier, read-only SQLite reviewer lookup, fixed operation policy,
+maker-checker helper, and atomic review transaction primitive implemented. No HTTP service,
+production mutation route, or administrator provisioning path is enabled. Not production-ready.
 
 ## Required runtime configuration
 
@@ -41,7 +42,8 @@ capability set; it never provisions a principal from a token.
 ## Authorization contract
 
 Authentication is not authorization. Every review action must call
-`authorize_reviewer` with an authoritative server-side principal lookup.
+`authorize_reviewer` with an authoritative server-side principal lookup, or use
+the atomic `execute_protected_review_transaction` service boundary.
 That record must be currently enabled and contain the requested capability.
 Lookup failures, unknown/disabled principals, malformed capability records,
 and missing capabilities fail closed. A production implementation must make
@@ -50,16 +52,22 @@ or role/capability fields.
 
 ## Deliberate non-goals and remaining blockers
 
-This commit does not expose routes, mutate review state, create reviewer
-assignments, implement separation-of-duties policy, persist idempotency keys,
-write transactional audit outbox events, or provide an independent immutable
-audit sink. It also does not prove that the tenant has configured Conditional
-Access, MFA, the authentication context, app roles, or client assignments.
+The transaction primitive atomically authorizes a fixed operation, reserves a
+principal-scoped idempotency key, invokes a connection-aware mutation callback,
+writes an immutable local audit-outbox event, and stores the immutable response
+in the same SQLite transaction. Failure rolls all of those writes back. The
+outbox has bounded leases, retries, dead-lettering, and acknowledgement state.
+This is a local transactional foundation only: no HTTP routes, protected
+mutation call sites, authenticated administrator provisioning, live external
+audit sink, or independently acknowledged remote storage is configured. It
+also does not prove that the tenant has configured Conditional Access, MFA,
+the authentication context, app roles, or client assignments.
 
-Before any review endpoint can be enabled, implement and test a separately authenticated administrative provisioning and
-revocation process, capability-to-operation policy, separation of duties,
-idempotency and concurrency controls, transactional audit outbox, and
-independent audit acknowledgement. Add end-to-end HTTP tests and independent
+Before any review endpoint can be enabled, implement and test a separately
+authenticated administrative provisioning and revocation process; wire every
+review mutation through the transaction boundary; configure and test an
+independent immutable audit sink and its real acknowledgement contract; add
+end-to-end HTTP tests; configure the real Entra tenant; and obtain independent
 security review. Keep all production review mutations disabled until those
 gates and real tenant configuration are verified.
 
@@ -83,3 +91,20 @@ The operation allowlist and separation helper are an authorization foundation,
 not a completed separation-of-duties deployment. Administrative provisioning,
 operation-specific policy review, route integration, and end-to-end tests
 remain mandatory.
+
+
+## Atomic review transaction boundary
+
+`execute_protected_review_transaction` is a connection-aware service primitive.
+It authorizes a fixed operation against the current registry, optionally enforces
+maker-checker separation, binds an idempotency key to the authenticated
+`(iss, sub)` and canonical request, runs the mutation callback, and writes the
+audit-outbox event plus immutable response in the same `BEGIN IMMEDIATE`
+transaction. The callback must use only the supplied SQLite connection.
+Failures roll back all state, audit, and idempotency writes together.
+
+The primitive is not yet called by legacy CLI repository methods and does not
+make those methods a production service boundary. HTTP handlers must be added
+and all protected mutation call sites must be migrated before the service can
+be enabled. Tests exercise transaction commit, replay, conflict, rollback,
+authorization denial, and maker-checker behavior.
