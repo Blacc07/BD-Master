@@ -108,10 +108,18 @@ class SQLiteRepository:
             raise ValueError("Audit event identity and metadata must be non-empty strings")
         if not isinstance(payload, Mapping):
             raise ValueError("Audit payload must be a mapping")
+        if any(len(value) > maximum for value, maximum in (
+            (event_id, 64), (event_type, 128), (actor_issuer, 512),
+            (actor_subject, 512), (entity_type, 64), (entity_id, 256),
+            (occurred_at, 64),
+        )):
+            raise ValueError("Audit event metadata exceeds its size limit")
         payload_json = json.dumps(
             payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
             allow_nan=False,
         )
+        if len(payload_json.encode("utf-8")) > 65536:
+            raise ValueError("Audit payload exceeds the 64 KiB limit")
         payload_sha256 = hashlib.sha256(
             payload_json.encode("utf-8")
         ).hexdigest()
@@ -177,6 +185,8 @@ class SQLiteRepository:
             event_id, worker_id, sink_receipt, now,
         )):
             raise ValueError("Audit acknowledgement fields must be non-empty")
+        if len(sink_receipt) > 512 or any(ord(char) < 32 for char in sink_receipt):
+            raise ValueError("Audit sink receipt must be bounded and contain no control characters")
         with self._connect() as connection:
             cursor = connection.execute(
                 """UPDATE audit_outbox_delivery
