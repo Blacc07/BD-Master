@@ -648,3 +648,6 @@ CI for expanded nested credential-key regression head `58f788ec6c74e70734c556360
 
 
 Commercial observation validation now rejects mapping keys larger than 64 KiB before normalization or secret-pattern scanning, and a boundary regression covers the oversized-key case. Code/test head `a1647b3ec20480741498c3d66f7cfff101870433` push run `51935533187` and PR run `51935540065` failed initially before runner allocation; attempt 2 has been requested and was queued at the last check. No test result is claimed while the retry is pending.
+
+
+The bounded-key CI retry completed without runner allocation: runs `51935533187` (push) and `51935540065` (PR) both failed on attempt 2 with `runner_id=0` and zero workflow steps. The new tests remain unexecuted by CI.
