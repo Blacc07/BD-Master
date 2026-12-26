@@ -572,3 +572,8 @@ Compared the commercial provenance detector with the first-party detector and fo
 
 
 The credential-label parity regressions also cover nested commercial provider payload strings, not only provenance fields. Nested `api key: ...` and `access token=...` strings are rejected by the same detector before immutable payload snapshots are accepted.
+
+
+## Decoded JSON-LD credential inspection — 2026-12-26
+
+Static review identified a bypass where JSON-LD credential field names or assignment separators could be represented with JSON Unicode escapes, evading raw-source regex checks before `json.loads` decoded them. Structured-data extraction now parses first, then iteratively inspects decoded object keys and nested string values for credential fields/material under a 10,000-node work bound. It fails closed by omitting malformed, over-deep, over-bound, or contaminated JSON-LD blocks, including their publication dates. Added regressions for Unicode-escaped `token` keys, nested `api key` keys, and escaped assignment separators; the deep-input test now expects omission. These tests have not yet run in CI.
