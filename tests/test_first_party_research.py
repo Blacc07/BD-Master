@@ -249,9 +249,28 @@ def test_text_extractor_handles_deep_untrusted_jsonld_without_recursion_error():
         '<script type="application/ld+json">' + raw + '</script>'
     )
 
-    assert len(parser.structured_data) == 1
+    assert parser.structured_data == []
     assert parser.publication_dates == []
 
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        r'{"\\u0074oken":"sensitive-value","datePublished":"2026-12-22T09:00:00Z"}',
+        r'{"nested":{"\\u0061pi\\u0020key":"sensitive-value"},"datePublished":"2026-12-22T09:00:00Z"}',
+        r'{"description":"token\\u003dsecret-value","datePublished":"2026-12-22T09:00:00Z"}',
+    ],
+)
+def test_text_extractor_omits_jsonld_with_unicode_escaped_credentials(raw):
+    from bd_master.research.first_party import _TextExtractor
+
+    parser = _TextExtractor()
+    parser.feed(
+        '<script type="application/ld+json">' + raw + '</script>'
+    )
+
+    assert parser.structured_data == []
+    assert parser.publication_dates == []
 
 def test_text_extractor_caps_jsonld_publication_date_extraction():
     import json
