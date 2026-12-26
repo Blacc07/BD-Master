@@ -21,6 +21,39 @@ _SECRET_TEXT_PATTERN = re.compile(
     r"signing[\s_-]*key|credentials?|password|token|key)"
     r"\s*[:=]\s*['\"]?[^,\s'\";]{1,}"
 )
+_SECRET_JSON_FIELD_NAMES = frozenset({
+    "api_key", "apikey", "api_token", "auth_token", "bearer_token",
+    "access_token", "refresh_token", "client_secret", "private_key",
+    "secret_key", "signing_key", "credential", "credentials",
+    "secret", "password", "authorization", "token", "key",
+})
+
+
+def _jsonld_contains_secret(value) -> bool:
+    """Inspect decoded JSON-LD keys and strings with a fail-closed work bound."""
+    pending = [value]
+    visited = 0
+    while pending:
+        if visited >= 10_000:
+            return True
+        current = pending.pop()
+        visited += 1
+        if isinstance(current, dict):
+            for key, item in current.items():
+                normalized_key = re.sub(r"[\\s-]+", "_", key.strip().lower())
+                if normalized_key in _SECRET_JSON_FIELD_NAMES:
+                    return True
+                if isinstance(item, str) and _SECRET_TEXT_PATTERN.search(item):
+                    return True
+                if isinstance(item, (dict, list)):
+                    pending.append(item)
+        elif isinstance(current, list):
+            pending.extend(current)
+        elif isinstance(current, str) and _SECRET_TEXT_PATTERN.search(current):
+            return True
+    return False
+
+
 _SECRET_JSON_KEY_PATTERN = re.compile(
     r"""(?i)["']\s*(?:api[\s_-]*(?:key|token)|auth[\s_-]*token|bearer[\s_-]*token|access[\s_-]*token|"""
     r"""refresh[\s_-]*token|client[\s_-]*secret|private[\s_-]*key|secret[\s_-]*key|"""
@@ -209,28 +242,29 @@ class _TextExtractor(HTMLParser):
         if tag == "script" and self._capture_jsonld:
             raw = "".join(self._jsonld_parts).strip()
             if raw and not _SECRET_TEXT_PATTERN.search(raw) and not _SECRET_JSON_KEY_PATTERN.search(raw):
-                self.structured_data.append(raw[:200_000])
                 try:
                     structured = json.loads(raw)
                 except (TypeError, ValueError, RecursionError):
                     structured = None
-                # Traverse iteratively with explicit work bounds. JSON-LD is
-                # provider-controlled page content and must not recurse deeply.
-                pending = [structured]
-                visited = 0
-                while pending and visited < 10_000 and len(self.publication_dates) < 100:
-                    value = pending.pop()
-                    visited += 1
-                    if isinstance(value, dict):
-                        for key, item in value.items():
-                            if key.casefold() == "datepublished" and isinstance(item, str):
-                                self.publication_dates.append(item.strip())
-                            elif isinstance(item, (dict, list)):
-                                pending.append(item)
-                    elif isinstance(value, list):
-                        pending.extend(
-                            item for item in value if isinstance(item, (dict, list))
-                        )
+                if structured is not None and not _jsonld_contains_secret(structured):
+                    self.structured_data.append(raw[:200_000])
+                    # Traverse iteratively with explicit work bounds. JSON-LD is
+                    # provider-controlled page content and must not recurse deeply.
+                    pending = [structured]
+                    visited = 0
+                    while pending and visited < 10_000 and len(self.publication_dates) < 100:
+                        value = pending.pop()
+                        visited += 1
+                        if isinstance(value, dict):
+                            for key, item in value.items():
+                                if key.casefold() == "datepublished" and isinstance(item, str):
+                                    self.publication_dates.append(item.strip())
+                                elif isinstance(item, (dict, list)):
+                                    pending.append(item)
+                        elif isinstance(value, list):
+                            pending.extend(
+                                item for item in value if isinstance(item, (dict, list))
+                            )
             self._capture_jsonld = False
             self._jsonld_parts = []
         if tag in {"script", "style", "noscript", "svg"} and self._skip_depth:
