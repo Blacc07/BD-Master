@@ -67,6 +67,7 @@ def test_rejects_nonstandard_port_for_page_and_redirect():
     "href,label",
     [
         ("/about?token=supersecretvalue", "Company"),
+        ("/about?token=x", "Company"),
         ("/about?api_key=anothersecretvalue", "Company"),
         ("/about?%74oken=supersecretvalue", "Company"),
         ("/about?token%3Dsupersecretvalue", "Company"),
@@ -74,6 +75,7 @@ def test_rejects_nonstandard_port_for_page_and_redirect():
         ("/about?token%253Dsupersecretvalue", "Company"),
         ("/about", "token=supersecretvalue"),
         ("/about", "key: anothersecretvalue"),
+        ("/about", "key: ab"),
     ],
 )
 def test_link_extractor_omits_credential_bearing_links(href, label):
