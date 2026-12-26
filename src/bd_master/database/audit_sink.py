@@ -192,3 +192,87 @@ def upload_audit_event_to_s3(
         "retained_until": actual_retain_until.isoformat(),
         "status": "AUDIT_EVENT_REMOTE_VERIFIED",
     }
+
+def deliver_audit_outbox_batch(
+    repository,
+    destination_uri: str,
+    *,
+    worker_id: str,
+    kms_key_id: str,
+    minimum_retention_days: int,
+    limit: int = 25,
+    lease_seconds: int = 120,
+    max_attempts: int = 8,
+) -> dict:
+    """Deliver a leased batch and acknowledge only independently verified S3 versions."""
+    from datetime import timedelta
+
+    if not isinstance(worker_id, str) or not worker_id.strip():
+        raise ValueError("A stable audit delivery worker ID is required")
+    if (not isinstance(lease_seconds, int) or isinstance(lease_seconds, bool)
+            or not 30 <= lease_seconds <= 900):
+        raise ValueError("Audit delivery lease must be between 30 and 900 seconds")
+    if (not isinstance(max_attempts, int) or isinstance(max_attempts, bool)
+            or not 1 <= max_attempts <= 20):
+        raise ValueError("Audit delivery maximum attempts must be between 1 and 20")
+
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
+    lease_expires_at = (now_dt + timedelta(seconds=lease_seconds)).isoformat()
+    events = repository.claim_audit_outbox_batch(
+        worker_id=worker_id, now=now,
+        lease_expires_at=lease_expires_at, limit=limit,
+    )
+    delivered = retried = dead_lettered = lease_lost = 0
+
+    for event in events:
+        event_id = event["outbox_event_id"]
+        try:
+            remote = upload_audit_event_to_s3(
+                dict(event), destination_uri,
+                kms_key_id=kms_key_id,
+                minimum_retention_days=minimum_retention_days,
+            )
+            acknowledged = repository.acknowledge_audit_outbox_event(
+                event_id=event_id,
+                worker_id=worker_id,
+                sink_receipt=remote["version_id"],
+                now=datetime.now(timezone.utc).isoformat(),
+            )
+            if acknowledged:
+                delivered += 1
+            else:
+                # The sink write is deterministic/idempotent; a later lease
+                # can safely verify the same immutable object and acknowledge.
+                lease_lost += 1
+        except Exception:
+            attempt_count = event.get("delivery_attempt_count", 1)
+            retry_now_dt = datetime.now(timezone.utc)
+            retry_now = retry_now_dt.isoformat()
+            if attempt_count >= max_attempts:
+                changed = repository.dead_letter_audit_outbox_event(
+                    event_id=event_id, worker_id=worker_id,
+                    now=retry_now, error_code="AUDIT_SINK_FAILURE",
+                    max_attempts=max_attempts,
+                )
+                dead_lettered += int(changed)
+                lease_lost += int(not changed)
+            else:
+                delay = min(3600, 15 * (2 ** min(max(attempt_count - 1, 0), 8)))
+                changed = repository.retry_audit_outbox_event(
+                    event_id=event_id, worker_id=worker_id,
+                    available_at=(retry_now_dt + timedelta(seconds=delay)).isoformat(),
+                    now=retry_now, error_code="AUDIT_SINK_FAILURE",
+                )
+                retried += int(changed)
+                lease_lost += int(not changed)
+
+    return {
+        "claimed": len(events),
+        "acknowledged": delivered,
+        "retry_scheduled": retried,
+        "dead_lettered": dead_lettered,
+        "lease_lost": lease_lost,
+        "status": "PASS" if not (retried or dead_lettered or lease_lost) else "DEGRADED",
+    }
+
