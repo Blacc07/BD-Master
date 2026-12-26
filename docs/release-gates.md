@@ -628,3 +628,6 @@ The latest integration/docs-head retries have now completed: push run `519339855
 First-party JSON-LD parsing now rejects every duplicate object key in the `object_pairs_hook`, before dictionary construction. This prevents ambiguous last-value-wins handling of publication metadata and nested structured data, not only credential-field overwrites. The extractor drops the complete JSON-LD block and associated publication dates. Regression coverage verifies conflicting duplicate `datePublished` keys are not published.
 
 CI for code/test head `7f57c4ed575ea7b631ae5e55e701550c7ad3ec0d`: push run `51934550397` and PR run `51934554587` both failed before workflow steps with `runner_id=0`. No test process ran. The implementation and test are committed, but remain unverified by CI.
+
+
+Credential detection also inspects provider-controlled JSON object field names, not only field values and exact denylisted names. This prevents a credential assignment or bearer value embedded in an otherwise arbitrary JSON-LD or commercial-observation key from being serialized into research output. Regressions cover both first-party JSON-LD and commercial adapter payloads.
