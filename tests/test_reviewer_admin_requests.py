@@ -130,7 +130,7 @@ def test_request_cannot_be_approved_twice_or_after_decision(tmp_path):
     repo = seeded_repository(tmp_path)
     request_id = request(repo)["response"]["request_id"]
     decide(repo, request_id)
-    with pytest.raises(KeyError, match="not found"):
+    with pytest.raises(ReviewerAuthorizationError, match="no longer pending"):
         decide(repo, request_id, checker="third-admin")
 
 
