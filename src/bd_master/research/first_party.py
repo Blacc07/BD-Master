@@ -340,7 +340,7 @@ class _LinkExtractor(HTMLParser):
             href = self._href.strip()
             if (
                 href
-                and not _SECRET_TEXT_PATTERN.search(href)
+                and not _SECRET_TEXT_PATTERN.search(unquote_plus(href))
                 and not _SECRET_TEXT_PATTERN.search(label)
             ):
                 self.links.append((href, label))
