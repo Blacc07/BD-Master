@@ -37,9 +37,22 @@ def _canonical_payload(event: dict) -> tuple[dict, str]:
     event_id = event["outbox_event_id"]
     if not isinstance(event_id, str) or not _EVENT_ID.fullmatch(event_id):
         raise ValueError("Audit event ID is not a safe object-key component")
+    limits = {
+        "event_type": 128, "actor_issuer": 512, "actor_subject": 512,
+        "entity_type": 64, "entity_id": 256, "occurred_at": 64,
+    }
+    for field, maximum in limits.items():
+        value = event[field]
+        if (not isinstance(value, str) or not value.strip()
+                or len(value) > maximum or any(ord(char) < 32 for char in value)):
+            raise ValueError(f"Audit event field {field} is invalid or exceeds its limit")
     payload_text = event["payload_json"]
-    if not isinstance(payload_text, str):
-        raise ValueError("Audit event payload must be JSON text")
+    if not isinstance(payload_text, str) or len(payload_text.encode("utf-8")) > 65536:
+        raise ValueError("Audit event payload must be bounded JSON text")
+    payload_hash = event["payload_sha256"]
+    if (not isinstance(payload_hash, str) or len(payload_hash) != 64
+            or any(char not in "0123456789abcdef" for char in payload_hash)):
+        raise ValueError("Audit event payload digest must be lowercase SHA-256 hex")
     try:
         payload = json.loads(payload_text)
     except (TypeError, json.JSONDecodeError) as exc:
