@@ -182,12 +182,12 @@ class CommercialObservation:
                 for key, nested in item.items():
                     if not isinstance(key, str):
                         raise CommercialAdapterError("observation mapping keys must be strings")
+                    if len(key) > MAX_OBSERVATION_PAYLOAD_BYTES:
+                        raise CommercialAdapterError("observation mapping key exceeds the 64 KiB limit")
                     if re.sub(r"[\s_-]+", "_", key.strip().lower()) in _SECRET_QUERY_KEYS:
                         raise CommercialAdapterError("observation payload must not contain credential fields")
                     if _SECRET_TEXT_PATTERN.search(key):
                         raise CommercialAdapterError("observation payload field name contains credential material")
-                    if len(key) > MAX_OBSERVATION_PAYLOAD_BYTES:
-                        raise CommercialAdapterError("observation mapping key exceeds the 64 KiB limit")
                     frozen[key] = freeze(nested, depth + 1)
                 return MappingProxyType(frozen)
             if isinstance(item, (list, tuple)):
