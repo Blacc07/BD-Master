@@ -548,3 +548,8 @@ The link-discovery filter also decodes percent-encoded href content before crede
 
 
 URL credential filtering is bounded against repeated percent-encoding: href values are decoded up to three rounds before the credential detector is applied. Added regressions for double-encoded credential names and separators, in addition to single-encoded cases. Latest code/test head `4fa78bb5666f54bc4b2c641f926ea592a8bb09db`; CI is still failing before steps with `runner_id=0` on recent runs. No tests are represented as passing.
+
+
+## Short credential assignment detection — 2026-12-26
+
+A final regex review found that free-text credential assignments required a value of at least six characters to trigger filtering. That minimum could allow unusually short credentials to enter research output. The first-party extractor and commercial observation validator now reject any non-empty value after recognized credential labels. Added regressions for short forms such as `token=x` and `key: ab` in link discovery and commercial provenance. These new tests are committed but remain unexecuted while GitHub hosted runners fail allocation.
