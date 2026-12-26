@@ -484,3 +484,27 @@ def test_audit_outbox_delivery_cannot_be_deleted_or_reopened_after_ack(tmp_path)
                 (event_id,),
             )
 
+def test_audit_outbox_bounds_payload_size_and_sink_receipt(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox-bounds.sqlite3")
+    now = "2026-12-26T10:00:00+00:00"
+    with repo._connect() as connection:
+        with pytest.raises(ValueError, match="64 KiB"):
+            repo._insert_audit_outbox_event(
+                connection, event_id=str(uuid.uuid4()), event_type="review.decision",
+                actor_issuer=ISSUER, actor_subject=SUBJECT, entity_type="company",
+                entity_id="company-123", payload={"large": "x" * 65536},
+                occurred_at=now,
+            )
+
+    event_id = str(uuid.uuid4())
+    create_outbox_event(repo, event_id)
+    repo.claim_audit_outbox_batch(
+        worker_id="worker-a", now="2026-12-26T10:01:00+00:00",
+        lease_expires_at="2026-12-26T10:05:00+00:00",
+    )
+    with pytest.raises(ValueError, match="bounded"):
+        repo.acknowledge_audit_outbox_event(
+            event_id=event_id, worker_id="worker-a",
+            sink_receipt="r" * 513, now="2026-12-26T10:02:00+00:00",
+        )
+
