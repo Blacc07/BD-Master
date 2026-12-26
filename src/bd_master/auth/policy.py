@@ -20,6 +20,12 @@ REVIEW_OPERATION_CAPABILITIES: Mapping[str, str] = {
     "signal.promote": "companies:promote",
     "first_party_verification.review": "evidence:review",
     "commercial_metric.review": "metrics:review",
+    "hft_corroboration.review": "evidence:review",
+    "hft_independent_evidence.review": "evidence:review",
+    "payment_claim.review": "metrics:review",
+    "public_contact.review": "contacts:review",
+    "reviewed_metric.create": "metrics:review",
+    "audit.read": "audit:read",
     "reviewer.administer": "reviewers:administer",
 }
 
