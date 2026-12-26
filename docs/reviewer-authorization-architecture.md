@@ -1,6 +1,6 @@
 # Production reviewer authorization architecture
 
-**Status:** proposed architecture; not implemented or approved for production.  
+**Status:** architecture approved as the implementation target; Microsoft Entra ID selected as the default OIDC provider. Service implementation, tenant registration, security approval, and production activation are still outstanding. See [identity-provider-decision.md](identity-provider-decision.md).  
 **Related:** issue #58; umbrella integration PR #56.
 
 ## Decision
