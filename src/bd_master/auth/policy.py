@@ -30,6 +30,19 @@ REVIEW_OPERATION_CAPABILITIES: Mapping[str, str] = {
 }
 
 
+MAKER_CHECKER_OPERATIONS = frozenset({
+    "signal.promote",
+    "first_party_verification.review",
+    "commercial_metric.review",
+    "hft_corroboration.review",
+    "hft_independent_evidence.review",
+    "payment_claim.review",
+    "public_contact.review",
+    "reviewed_metric.create",
+    "reviewer.administer",
+})
+
+
 def authorize_reviewer_operation(
     principal: ReviewerPrincipal,
     operation: str,
@@ -38,6 +51,8 @@ def authorize_reviewer_operation(
     """Authorize only a predeclared operation using its fixed capability."""
     if not isinstance(operation, str) or operation not in REVIEW_OPERATION_CAPABILITIES:
         raise ReviewerAuthorizationError("Reviewer operation is not recognized")
+    if operation in MAKER_CHECKER_OPERATIONS:
+        raise ReviewerAuthorizationError("Reviewer operation requires maker-checker authorization")
     capability = REVIEW_OPERATION_CAPABILITIES[operation]
     return authorize_reviewer(principal, capability, principal_lookup)
 
@@ -55,4 +70,7 @@ def authorize_independent_reviewer_operation(
         raise ReviewerAuthorizationError("A stable maker identity is required")
     if principal.principal_id == maker_principal_id:
         raise ReviewerAuthorizationError("A reviewer cannot approve their own action")
-    return authorize_reviewer_operation(principal, operation, principal_lookup)
+    if not isinstance(operation, str) or operation not in REVIEW_OPERATION_CAPABILITIES:
+        raise ReviewerAuthorizationError("Reviewer operation is not recognized")
+    capability = REVIEW_OPERATION_CAPABILITIES[operation]
+    return authorize_reviewer(principal, capability, principal_lookup)
