@@ -654,3 +654,6 @@ The bounded-key CI retry completed without runner allocation: runs `51935533187`
 
 
 First-party and commercial credential-field matching now applies Unicode NFKC compatibility normalization and case folding before separator normalization. This closes compatibility-form bypasses in JSON-LD keys, nested commercial payload keys and URL query parameters. Regressions cover full-width `access_token` spellings in both adapter boundaries.
+
+
+CI for Unicode NFKC credential-normalization code/test head `6ca2e346e09e7ee9632457f4f23016ef458776fb`: push run `51935766820` and PR run `51935770945` both failed on attempt 2 with `runner_id=0` and zero steps. The Unicode credential-key regressions are committed but have not executed in CI.
