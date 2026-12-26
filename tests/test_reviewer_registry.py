@@ -138,7 +138,7 @@ def test_registry_rejects_invalid_database_assignments(tmp_path):
                ) VALUES(?,?,?,?,?,?)""",
             (ISSUER, SUBJECT, TENANT, 1, now, now),
         )
-        with pytest.raises(Exception):
+        with pytest.raises(sqlite3.IntegrityError):
             connection.execute(
                 """INSERT INTO reviewer_capabilities(
                        issuer,subject,capability,granted_at,granted_by
@@ -159,4 +159,114 @@ def test_registry_tenant_mismatch_fails_closed(tmp_path):
         authorize_reviewer(
             principal(), "review:signals", repo.get_reviewer_authorization
         )
+
+def test_audit_outbox_event_and_delivery_are_created_together(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox.sqlite3")
+    now = datetime.now(timezone.utc).isoformat()
+    event_id = str(uuid.uuid4())
+    payload = {"capability": "review:signals", "decision": "APPROVE"}
+
+    with repo._connect() as connection:
+        repo._insert_audit_outbox_event(
+            connection,
+            event_id=event_id,
+            event_type="review.decision",
+            actor_issuer=ISSUER,
+            actor_subject=SUBJECT,
+            entity_type="company",
+            entity_id="company-123",
+            payload=payload,
+            occurred_at=now,
+        )
+
+    with repo._connect() as connection:
+        event = connection.execute(
+            "SELECT * FROM audit_outbox_events WHERE outbox_event_id=?",
+            (event_id,),
+        ).fetchone()
+        delivery = connection.execute(
+            "SELECT * FROM audit_outbox_delivery WHERE outbox_event_id=?",
+            (event_id,),
+        ).fetchone()
+
+    assert json.loads(event["payload_json"]) == payload
+    assert event["payload_sha256"] == hashlib.sha256(
+        event["payload_json"].encode("utf-8")
+    ).hexdigest()
+    assert delivery["state"] == "PENDING"
+    assert delivery["attempt_count"] == 0
+
+
+def test_audit_outbox_event_is_immutable_but_delivery_can_advance(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox-immutable.sqlite3")
+    now = datetime.now(timezone.utc).isoformat()
+    event_id = str(uuid.uuid4())
+    with repo._connect() as connection:
+        repo._insert_audit_outbox_event(
+            connection, event_id=event_id, event_type="review.decision",
+            actor_issuer=ISSUER, actor_subject=SUBJECT, entity_type="company",
+            entity_id="company-123", payload={"decision": "REJECT"},
+            occurred_at=now,
+        )
+    with repo._connect() as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            connection.execute(
+                "UPDATE audit_outbox_events SET event_type='tampered' WHERE outbox_event_id=?",
+                (event_id,),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            connection.execute(
+                "DELETE FROM audit_outbox_events WHERE outbox_event_id=?",
+                (event_id,),
+            )
+        connection.execute(
+            """UPDATE audit_outbox_delivery
+               SET state='IN_FLIGHT',attempt_count=1,lease_owner='worker-1',
+                   lease_expires_at=?,updated_at=?
+               WHERE outbox_event_id=?""",
+            (now, now, event_id),
+        )
+    with repo._connect() as connection:
+        state = connection.execute(
+            "SELECT state FROM audit_outbox_delivery WHERE outbox_event_id=?",
+            (event_id,),
+        ).fetchone()["state"]
+    assert state == "IN_FLIGHT"
+
+
+def test_audit_outbox_insert_rolls_back_with_calling_transaction(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox-rollback.sqlite3")
+    now = datetime.now(timezone.utc).isoformat()
+    event_id = str(uuid.uuid4())
+    with pytest.raises(RuntimeError):
+        with repo._connect() as connection:
+            repo._insert_audit_outbox_event(
+                connection, event_id=event_id, event_type="review.decision",
+                actor_issuer=ISSUER, actor_subject=SUBJECT, entity_type="company",
+                entity_id="company-123", payload={"decision": "APPROVE"},
+                occurred_at=now,
+            )
+            raise RuntimeError("simulate protected state mutation failure")
+    with repo._connect() as connection:
+        assert connection.execute(
+            "SELECT 1 FROM audit_outbox_events WHERE outbox_event_id=?",
+            (event_id,),
+        ).fetchone() is None
+        assert connection.execute(
+            "SELECT 1 FROM audit_outbox_delivery WHERE outbox_event_id=?",
+            (event_id,),
+        ).fetchone() is None
+
+
+def test_audit_outbox_rejects_non_json_payload_values(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox-invalid.sqlite3")
+    now = datetime.now(timezone.utc).isoformat()
+    with repo._connect() as connection:
+        with pytest.raises(ValueError):
+            repo._insert_audit_outbox_event(
+                connection, event_id=str(uuid.uuid4()), event_type="review.decision",
+                actor_issuer=ISSUER, actor_subject=SUBJECT, entity_type="company",
+                entity_id="company-123", payload={"invalid": float("nan")},
+                occurred_at=now,
+            )
 
