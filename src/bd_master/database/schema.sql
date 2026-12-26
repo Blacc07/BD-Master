@@ -589,6 +589,59 @@ CREATE TABLE IF NOT EXISTS reviewer_capabilities (
 CREATE INDEX IF NOT EXISTS idx_reviewer_capabilities_principal
     ON reviewer_capabilities(issuer, subject);
 
+-- Reviewer administration requests are authored by the authenticated maker.
+-- Approval changes only decision metadata; the requested action and target are immutable.
+CREATE TABLE IF NOT EXISTS reviewer_admin_requests (
+    request_id TEXT PRIMARY KEY,
+    maker_issuer TEXT NOT NULL,
+    maker_subject TEXT NOT NULL,
+    tenant_id TEXT NOT NULL,
+    action TEXT NOT NULL CHECK(action IN ('PROVISION','REVOKE')),
+    target_subject TEXT NOT NULL,
+    capabilities_json TEXT NOT NULL CHECK(json_valid(capabilities_json)),
+    notes TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK(status IN ('PENDING','APPROVED','REJECTED')),
+    created_at TEXT NOT NULL,
+    decided_at TEXT,
+    decided_by_issuer TEXT,
+    decided_by_subject TEXT,
+    FOREIGN KEY(maker_issuer,maker_subject)
+        REFERENCES reviewer_principals(issuer,subject),
+    FOREIGN KEY(decided_by_issuer,decided_by_subject)
+        REFERENCES reviewer_principals(issuer,subject),
+    CHECK(
+        (status='PENDING' AND decided_at IS NULL
+          AND decided_by_issuer IS NULL AND decided_by_subject IS NULL)
+        OR
+        (status<>'PENDING' AND decided_at IS NOT NULL
+          AND decided_by_issuer IS NOT NULL AND decided_by_subject IS NOT NULL)
+    )
+);
+CREATE INDEX IF NOT EXISTS idx_reviewer_admin_requests_pending
+    ON reviewer_admin_requests(status,created_at);
+CREATE TRIGGER IF NOT EXISTS trg_reviewer_admin_requests_immutable
+BEFORE UPDATE ON reviewer_admin_requests
+WHEN OLD.request_id IS NOT NEW.request_id
+  OR OLD.maker_issuer IS NOT NEW.maker_issuer
+  OR OLD.maker_subject IS NOT NEW.maker_subject
+  OR OLD.tenant_id IS NOT NEW.tenant_id
+  OR OLD.action IS NOT NEW.action
+  OR OLD.target_subject IS NOT NEW.target_subject
+  OR OLD.capabilities_json IS NOT NEW.capabilities_json
+  OR OLD.notes IS NOT NEW.notes
+  OR OLD.created_at IS NOT NEW.created_at
+  OR OLD.status <> 'PENDING'
+  OR NEW.status NOT IN ('APPROVED','REJECTED')
+BEGIN
+    SELECT RAISE(ABORT, 'reviewer administration request is immutable or already decided');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_reviewer_admin_requests_no_delete
+BEFORE DELETE ON reviewer_admin_requests
+BEGIN
+    SELECT RAISE(ABORT, 'reviewer administration requests cannot be deleted');
+END;
+
 -- Immutable audit payloads are written in the same DB transaction as the
 -- protected state change. Delivery bookkeeping is isolated in a mutable table.
 CREATE TABLE IF NOT EXISTS audit_outbox_events (
