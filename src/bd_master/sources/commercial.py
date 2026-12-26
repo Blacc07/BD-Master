@@ -10,6 +10,7 @@ from datetime import datetime
 import json
 import math
 import re
+import unicodedata
 from types import MappingProxyType
 from typing import Any, Mapping, Protocol, Sequence
 from urllib.parse import parse_qsl, unquote_plus, urlsplit
@@ -33,6 +34,12 @@ _SECRET_TEXT_PATTERN = re.compile(
     r"signing[\s_-]*key|credentials?|password|token|key)"
     r"\s*[:=]\s*['\"]?[^,\s'\";]{1,}"
 )
+def _normalize_secret_key(value: str) -> str:
+    """Normalize compatibility Unicode and separators before credential matching."""
+    normalized = unicodedata.normalize("NFKC", value).casefold().strip()
+    return re.sub(r"[\s_-]+", "_", normalized)
+
+
 _SECRET_QUERY_KEYS = frozenset({
     "api_key", "apikey", "api_token", "apitoken", "auth_token", "authtoken",
     "bearer_token", "bearertoken", "access_token", "accesstoken",
@@ -137,7 +144,7 @@ class CommercialObservation:
             raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
         decoded_parts = urlsplit(decoded_source_url)
         if any(
-            re.sub(r"[\s_-]+", "_", key.strip().lower()) in _SECRET_URL_KEYS
+            _normalize_secret_key(key) in _SECRET_URL_KEYS
             for component in (decoded_parts.query, decoded_parts.fragment)
             for key, _ in parse_qsl(component, keep_blank_values=True)
         ):
@@ -184,7 +191,7 @@ class CommercialObservation:
                         raise CommercialAdapterError("observation mapping keys must be strings")
                     if len(key) > MAX_OBSERVATION_PAYLOAD_BYTES:
                         raise CommercialAdapterError("observation mapping key exceeds the 64 KiB limit")
-                    if re.sub(r"[\s_-]+", "_", key.strip().lower()) in _SECRET_QUERY_KEYS:
+                    if _normalize_secret_key(key) in _SECRET_QUERY_KEYS:
                         raise CommercialAdapterError("observation payload must not contain credential fields")
                     if _SECRET_TEXT_PATTERN.search(key):
                         raise CommercialAdapterError("observation payload field name contains credential material")
