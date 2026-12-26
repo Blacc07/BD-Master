@@ -695,3 +695,6 @@ Documentation-head CI status (`4a2928b8f51636d75165b85682d0faed5b38c104`): push 
 - This is a GitHub Actions runner provisioning failure, not a test assertion failure. The workflow job never started; the downloaded job log artifact was unavailable (`BlobNotFound`).
 - The latest code/test head remains `d33ae7e48ce3f468533df3a1acaa3cf7b4d40052`; its regression tests have not been executed in the current failing CI sequence.
 - Do not report these security changes as CI-verified. Restore runner execution and obtain exact-head push and PR results before treating the gate as passed.
+
+
+JSON-LD regression coverage now includes full-width Unicode credential assignments, nested credential-bearing values, and bearer-token text. The structured-data parser must discard those JSON-LD blocks before exposing structured data or publication dates. These are regression tests only; CI execution remains blocked by runner provisioning.
