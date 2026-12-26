@@ -99,3 +99,56 @@ def test_maker_checker_still_enforces_capability_after_identity_separation():
             reviewer("checker-subject"), "signal.promote", (ISSUER, SUBJECT),
             lookup_for({"signals:review"}),
         )
+
+def test_maker_checker_rejects_disabled_or_wrong_tenant_maker():
+    def disabled_lookup(principal_id):
+        return {
+            "enabled": False,
+            "issuer": principal_id[0],
+            "subject": principal_id[1],
+            "tenant_id": TENANT,
+            "capabilities": {"companies:promote"},
+        }
+
+    with pytest.raises(ReviewerAuthorizationError, match="disabled, unknown"):
+        authorize_independent_reviewer_operation(
+            reviewer("checker-subject"), "signal.promote", (ISSUER, SUBJECT),
+            disabled_lookup,
+        )
+
+    def wrong_tenant_lookup(principal_id):
+        return {
+            "enabled": True,
+            "issuer": principal_id[0],
+            "subject": principal_id[1],
+            "tenant_id": "99999999-2222-3333-4444-555555555555",
+            "capabilities": {"companies:promote"},
+        }
+
+    with pytest.raises(ReviewerAuthorizationError, match="disabled, unknown"):
+        authorize_independent_reviewer_operation(
+            reviewer("checker-subject"), "signal.promote", (ISSUER, SUBJECT),
+            wrong_tenant_lookup,
+        )
+
+
+def test_maker_checker_rejects_lookup_failure_without_leaking_details():
+    def failed_lookup(_principal_id):
+        raise RuntimeError("sensitive database connection detail")
+
+    with pytest.raises(ReviewerAuthorizationError, match="lookup failed") as error:
+        authorize_independent_reviewer_operation(
+            reviewer("checker-subject"), "signal.promote", (ISSUER, SUBJECT),
+            failed_lookup,
+        )
+    assert "sensitive" not in str(error.value)
+
+
+def test_maker_checker_rejects_maker_from_different_issuer():
+    with pytest.raises(ReviewerAuthorizationError, match="authenticated tenant"):
+        authorize_independent_reviewer_operation(
+            reviewer("checker-subject"), "signal.promote",
+            ("https://other-tenant.example/issuer", SUBJECT),
+            lookup_for({"companies:promote"}),
+        )
+
