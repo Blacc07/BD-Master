@@ -523,3 +523,6 @@ First-party JSON-LD credential filtering was also tightened to reject bare `toke
 ## Credential-like free-text filtering — 2026-12-26
 
 The token/key hardening was extended beyond structured mapping keys and JSON-LD property names. The shared commercial-observation and first-party page-inspection text detectors now recognize bare `token=...` and `key: ...` assignments in addition to named credential variants. First-party HTML extraction omits a title/body text segment when it matches the credential detector, and commercial provenance/value strings are rejected by the observation validator. Added regressions for provenance, nested payload text, and HTML title/body text. The code is committed; its current push workflow is queued and no test result is claimed yet.
+
+
+Latest CI retry status for code/test head `ded5a22efb466cb11128d37bc07706e45390f065` (push run `51914481364`) and docs/branch head `361da272e6759f5e89c98a7496f410d7e7e999da` (push run `51914523033`, PR run `51914527141`): all retry attempts terminated before workflow steps with no runner allocated. No test execution occurred; these are infrastructure failures, not test outcomes.
