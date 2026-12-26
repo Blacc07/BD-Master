@@ -256,3 +256,6 @@ Credential field matching applies Unicode NFKC compatibility normalization and c
 
 
 The Unicode compatibility-form regression matrix also covers first-party URL query validation, confirming the same NFKC normalization is applied at the URL boundary as well as in JSON-LD and commercial observations.
+
+
+Credential-material detection now applies Unicode NFKC compatibility normalization to free-text values before scanning, not just to field names. The same detector protects first-party page text, titles, metadata, links and structured JSON-LD strings, as well as commercial observation text, nested values and provenance. Regression cases include full-width credential assignments in page text, publication metadata and commercial observations.
