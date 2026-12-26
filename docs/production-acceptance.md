@@ -213,3 +213,6 @@ These safeguards do not close operational Gate 3: no live smoke workflow was dis
 
 
 - A regression now asserts first-party and commercial free-text credential detectors remain byte-for-byte identical, preventing future policy drift.
+
+
+- The credential denylist now also rejects compact key spellings (for example, `clientsecret` and `accesstoken`), including empty-valued URL parameters and Unicode-escaped JSON-LD keys.
