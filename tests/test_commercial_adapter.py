@@ -136,6 +136,14 @@ def test_commercial_observation_rejects_credential_material_in_provenance(field,
         observation(**{field: value})
 
 
+def test_commercial_observation_rejects_credentials_embedded_in_payload_keys():
+    with pytest.raises(CommercialAdapterError, match="field name contains credential material"):
+        observation(value={"metadata api_key=leaked-secret": "ordinary value"})
+
+    with pytest.raises(CommercialAdapterError, match="field name contains credential material"):
+        observation(value={"authorization: Bearer abcdefghijklmnop": "metadata"})
+
+
 def test_commercial_observation_rejects_credential_query_parameters():
     with pytest.raises(CommercialAdapterError, match="credential query parameters"):
         observation(source_url="https://research.example/report?access_token=secret-token")
