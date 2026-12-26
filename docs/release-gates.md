@@ -631,3 +631,6 @@ CI for code/test head `7f57c4ed575ea7b631ae5e55e701550c7ad3ec0d`: push run `5193
 
 
 Credential detection also inspects provider-controlled JSON object field names, not only field values and exact denylisted names. This prevents a credential assignment or bearer value embedded in an otherwise arbitrary JSON-LD or commercial-observation key from being serialized into research output. Regressions cover both first-party JSON-LD and commercial adapter payloads.
+
+
+JSON-LD publication metadata now also rejects case-colliding `datePublished` keys. The extractor compares publication-date names case-insensitively, so accepting both `datePublished` and `DATEPUBLISHED` could otherwise publish conflicting dates despite exact duplicate-key rejection. The object-pairs hook now rejects this ambiguity before dictionary construction; a regression verifies the entire block and its dates are omitted.
