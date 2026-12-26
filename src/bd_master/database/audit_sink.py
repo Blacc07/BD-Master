@@ -64,40 +64,6 @@ def _canonical_payload(event: dict) -> tuple[dict, str]:
     return envelope, digest
 
 
-def _verify_remote_object(
-    remote: dict, *, expected_size: int, expected_digest: str,
-    kms_key_id: str, minimum_retention_days: int,
-) -> datetime:
-    if not isinstance(remote, dict):
-        raise RuntimeError("Audit sink returned invalid object metadata")
-    metadata = remote.get("Metadata")
-    if not isinstance(metadata, dict):
-        raise RuntimeError("Audit sink object is missing metadata")
-    try:
-        modified = datetime.fromisoformat(remote["LastModified"].replace("Z", "+00:00"))
-        retain_until = datetime.fromisoformat(
-            remote["ObjectLockRetainUntilDate"].replace("Z", "+00:00")
-        )
-    except (KeyError, AttributeError, TypeError, ValueError) as exc:
-        raise RuntimeError("Audit sink object is missing server retention timestamps") from exc
-    minimum_until = modified + timedelta(days=minimum_retention_days)
-    if (
-        modified.tzinfo is None or retain_until.tzinfo is None
-        or remote.get("ObjectLockMode") != "COMPLIANCE"
-        or retain_until < minimum_until
-        or remote.get("ContentLength") != expected_size
-        or remote.get("ChecksumSHA256") != expected_digest
-        or metadata.get("sha256") != hashlib.sha256(
-            # The metadata digest covers the complete serialized audit envelope.
-            b""
-        ).hexdigest()
-        or remote.get("ServerSideEncryption") != "aws:kms"
-        or remote.get("SSEKMSKeyId") != kms_key_id
-    ):
-        raise RuntimeError("Audit sink object failed integrity, encryption, or COMPLIANCE-retention verification")
-    return retain_until
-
-
 def upload_audit_event_to_s3(
     event: dict,
     destination_uri: str,
