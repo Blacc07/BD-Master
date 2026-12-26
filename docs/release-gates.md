@@ -669,3 +669,6 @@ First-party HTML extraction now performs a second credential scan across concate
 
 
 Commercial provenance review also extended to `company_id`: it is now length-bounded and checked for Unicode-normalized credential material before serialization. Tests cover ASCII and full-width credential assignments in the identifier field.
+
+
+CI availability remains a release blocker. The previous code/test head `01cc91af8b948e467ac9d29aac7cc25dafba2ca8` failed on retry attempt 2 with `runner_id=0` and zero steps for both push and PR runs. The latest company-identifier code/test head `785ded4aef3312712998f15d56b19833c5404f7a` has push run `51936964309` and PR run `51936969937`; attempt 2 was queued at the last check. No new tests have executed on these heads, so the Unicode value scanning and cross-node/identifier regressions remain unverified by CI.
