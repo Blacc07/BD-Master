@@ -246,6 +246,8 @@ def test_commercial_observation_rejects_non_json_or_non_finite_payloads(payload)
         {"description": "Provider returned Bearer abcdefghijklmnop"},
         {"description": "Provider response token=supersecretvalue"},
         {"nested": {"message": "key: anothersecretvalue"}},
+        {"nested": {"message": "api key: x"}},
+        {"nested": {"message": "access token=abc"}},
     ],
 )
 def test_commercial_observation_rejects_credentials_in_structured_payload(payload):
