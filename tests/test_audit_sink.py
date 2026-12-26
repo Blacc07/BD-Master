@@ -28,7 +28,7 @@ def event_record():
     }
 
 
-def remote_metadata(event, kms_key="alias/bd-master-audit"):
+def remote_metadata(event, kms_key="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012"):
     envelope, payload_digest = audit_sink._canonical_payload(event)
     body = json.dumps(
         envelope, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
@@ -77,7 +77,7 @@ def test_s3_audit_sink_writes_and_verifies_versioned_compliance_object(tmp_path,
     monkeypatch.setattr(audit_sink.subprocess, "run", fake_run)
     result = audit_sink.upload_audit_event_to_s3(
         event, "s3://bd-master-audit-archive/prod",
-        kms_key_id="alias/bd-master-audit", minimum_retention_days=365,
+        kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012", minimum_retention_days=365,
     )
 
     assert result["status"] == "AUDIT_EVENT_REMOTE_VERIFIED"
@@ -102,7 +102,7 @@ def test_s3_audit_sink_rejects_remote_integrity_or_retention_mismatch(monkeypatc
     with pytest.raises(RuntimeError, match="integrity"):
         audit_sink.upload_audit_event_to_s3(
             event, "s3://bd-master-audit-archive/prod",
-            kms_key_id="alias/bd-master-audit", minimum_retention_days=365,
+            kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012", minimum_retention_days=365,
         )
 
 
@@ -115,7 +115,7 @@ def test_s3_audit_sink_rejects_missing_configuration_and_invalid_destination():
         )
     with pytest.raises(ValueError, match="destination"):
         audit_sink.upload_audit_event_to_s3(
-            event, "s3://bucket/../escape", kms_key_id="alias/audit",
+            event, "s3://bucket/../escape", kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012",
             minimum_retention_days=365,
         )
 
@@ -147,7 +147,7 @@ def test_audit_worker_acknowledges_only_after_sink_verification(tmp_path, monkey
 
     result = audit_sink.deliver_audit_outbox_batch(
         repo, "s3://audit-archive/prod", worker_id="audit-worker-1",
-        kms_key_id="alias/audit", minimum_retention_days=365,
+        kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012", minimum_retention_days=365,
     )
 
     assert result["acknowledged"] == 1
@@ -169,7 +169,7 @@ def test_audit_worker_retries_without_leaking_sink_error_text(tmp_path, monkeypa
     monkeypatch.setattr(audit_sink, "upload_audit_event_to_s3", fail)
     result = audit_sink.deliver_audit_outbox_batch(
         repo, "s3://audit-archive/prod", worker_id="audit-worker-1",
-        kms_key_id="alias/audit", minimum_retention_days=365,
+        kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012", minimum_retention_days=365,
     )
 
     assert result["retry_scheduled"] == 1
@@ -191,7 +191,7 @@ def test_audit_worker_dead_letters_after_bounded_attempts(tmp_path, monkeypatch)
 
     result = audit_sink.deliver_audit_outbox_batch(
         repo, "s3://audit-archive/prod", worker_id="audit-worker-1",
-        kms_key_id="alias/audit", minimum_retention_days=365,
+        kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012", minimum_retention_days=365,
         max_attempts=1,
     )
 
