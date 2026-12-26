@@ -244,3 +244,6 @@ Credential filtering is applied consistently to first-party and commercial adapt
 
 
 Credential detection also inspects provider-controlled JSON object field names, not only field values and exact denylisted names. This prevents a credential assignment or bearer value embedded in an otherwise arbitrary JSON-LD or commercial-observation key from being serialized into research output. Regressions cover both first-party JSON-LD and commercial adapter payloads.
+
+
+The field-name credential-material checks are recursive: nested JSON-LD objects and nested commercial observation mappings are inspected before structured content is accepted or serialized. Regression cases place credential assignments in nested object keys, not only top-level fields.
