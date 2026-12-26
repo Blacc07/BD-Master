@@ -27,6 +27,10 @@ from bd_master.qualification.rules import qualify
 from bd_master.scoring.score import score_opportunity
 
 
+class IdempotencyConflictError(ValueError):
+    """An idempotency key was reused with a different request or result."""
+
+
 class SQLiteRepository:
     def __init__(self, database_path: str | Path):
         self.database_path = str(database_path)
@@ -244,6 +248,91 @@ class SQLiteRepository:
                 (error_code, now, event_id, worker_id, now, max_attempts),
             )
         return cursor.rowcount == 1
+
+    @staticmethod
+    def reserve_review_idempotency(
+        connection: sqlite3.Connection,
+        *,
+        issuer: str,
+        subject: str,
+        idempotency_key: str,
+        request_payload: Mapping[str, object],
+        now: str,
+    ) -> dict:
+        """Bind a request key to a principal and canonical payload in caller transaction."""
+        if not all(isinstance(value, str) and value.strip() for value in (
+            issuer, subject, idempotency_key, now,
+        )):
+            raise ValueError("Idempotency identity, key and timestamp are required")
+        if not 16 <= len(idempotency_key) <= 128:
+            raise ValueError("Idempotency key must contain 16 to 128 characters")
+        if not isinstance(request_payload, Mapping):
+            raise ValueError("Idempotency request payload must be a mapping")
+        canonical = json.dumps(
+            request_payload, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        )
+        if len(canonical.encode("utf-8")) > 65536:
+            raise ValueError("Idempotency request exceeds the 64 KiB limit")
+        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        connection.execute(
+            """INSERT OR IGNORE INTO review_idempotency_requests(
+                   issuer,subject,idempotency_key,request_sha256,created_at
+               ) VALUES(?,?,?,?,?)""",
+            (issuer, subject, idempotency_key, digest, now),
+        )
+        row = connection.execute(
+            """SELECT request_sha256 FROM review_idempotency_requests
+               WHERE issuer=? AND subject=? AND idempotency_key=?""",
+            (issuer, subject, idempotency_key),
+        ).fetchone()
+        if row is None:
+            raise RuntimeError("Idempotency reservation could not be read back")
+        if row["request_sha256"] != digest:
+            raise IdempotencyConflictError(
+                "Idempotency key was already used with a different request"
+            )
+        result = connection.execute(
+            """SELECT response_json,completed_at FROM review_idempotency_results
+               WHERE issuer=? AND subject=? AND idempotency_key=?""",
+            (issuer, subject, idempotency_key),
+        ).fetchone()
+        return {
+            "replayed": result is not None,
+            "response": json.loads(result["response_json"]) if result else None,
+            "completed_at": result["completed_at"] if result else None,
+            "request_sha256": digest,
+        }
+
+    @staticmethod
+    def complete_review_idempotency(
+        connection: sqlite3.Connection,
+        *,
+        issuer: str,
+        subject: str,
+        idempotency_key: str,
+        response: Mapping[str, object],
+        completed_at: str,
+    ) -> None:
+        """Publish the immutable response in the same transaction as the decision."""
+        if not all(isinstance(value, str) and value.strip() for value in (
+            issuer, subject, idempotency_key, completed_at,
+        )):
+            raise ValueError("Idempotency completion fields are required")
+        if not isinstance(response, Mapping):
+            raise ValueError("Idempotency response must be a mapping")
+        response_json = json.dumps(
+            response, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        )
+        if len(response_json.encode("utf-8")) > 65536:
+            raise ValueError("Idempotency response exceeds the 64 KiB limit")
+        connection.execute(
+            """INSERT INTO review_idempotency_results(
+                   issuer,subject,idempotency_key,response_json,completed_at
+               ) VALUES(?,?,?,?,?)""",
+            (issuer, subject, idempotency_key, response_json, completed_at),
+        )
 
     def get_reviewer_authorization(self, principal_id: tuple[str, str]) -> dict | None:
         """Read current reviewer enablement and capabilities by stable (issuer, subject).
