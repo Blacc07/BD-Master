@@ -226,3 +226,6 @@ These safeguards do not close operational Gate 3: no live smoke workflow was dis
 
 - First-party JSON-LD now rejects all duplicate object keys before dictionary construction, with a regression proving conflicting duplicate publication dates are omitted.
 - Latest CI runs `51934550397` (push) and `51934554587` (PR) failed before steps with `runner_id=0`; this code/test head has not been executed by CI.
+
+
+JSON-LD publication metadata now also rejects case-colliding `datePublished` keys. The extractor compares publication-date names case-insensitively, so accepting both `datePublished` and `DATEPUBLISHED` could otherwise publish conflicting dates despite exact duplicate-key rejection. The object-pairs hook now rejects this ambiguity before dictionary construction; a regression verifies the entire block and its dates are omitted.
