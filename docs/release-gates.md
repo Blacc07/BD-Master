@@ -535,3 +535,10 @@ Static review found a remaining first-party extraction path: article publication
 The test workflow now has an explicit `workflow_dispatch` trigger, read-only `contents: read` token permissions, and a 20-minute job timeout. This is CI hardening and manual trigger availability; it does not resolve hosted-runner provisioning failures.
 
 Latest code/test head: `555db4ece930d4dfb20902fd135ff77a4be76211` (push run `51915077631`, PR run `51915082719`; both failed before any steps with `runner_id=0`, so no tests ran). CI workflow hardening head: `b2924fe4b9c6bbd8cdd1f8b70e15a0afc7376637` (push run `51915118398`, PR run `51915124332`; queued at last check). No current-head test pass is claimed.
+
+
+## First-party link-discovery credential filtering — 2026-12-26
+
+The one-page official-homepage link discovery parser previously retained anchor hrefs and labels without checking for credential-like values. It now omits an anchor entirely when its href or visible label matches the shared credential detector, preventing token/key assignments in query strings or anchor text from entering candidate URL reports. Regression tests cover `token=...` and `api_key=...` in hrefs, `token=...` and `key: ...` in labels, and confirm safe first-party links remain discoverable.
+
+Implementation head `a3bdb564d4569bb2dc0bec2eb2d22d79bd94ebb5` and test head `3040462d4402615014b1eeb8a613a613f8edad56` both triggered push and PR workflows, but the earlier head's runs `51915719675` and `51915722621` failed before steps with `runner_id=0`. The test-head runs `51915736582` and `51915742201` were queued at last check. No current-head test result is claimed.
