@@ -663,3 +663,6 @@ Latest Unicode URL-query regression head `0bf22ecb3e9b937fdcb4b9fb99238774c47b02
 
 
 Credential-material detection now applies Unicode NFKC compatibility normalization to free-text values before scanning, not just to field names. The same detector protects first-party page text, titles, metadata, links and structured JSON-LD strings, as well as commercial observation text, nested values and provenance. Regression cases include full-width credential assignments in page text, publication metadata and commercial observations.
+
+
+First-party HTML extraction now performs a second credential scan across concatenated text-node fragments before returning page text or title. This catches credential syntax split by markup boundaries (for example, `to<b>ken=…</b>`) that cannot be recognized when each HTML text node is inspected independently. If the joined fragments contain credential-like material, that text/title field is omitted in full. Regression coverage includes ASCII and full-width split forms and confirms ordinary text is preserved.
