@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import datetime, timezone
 
 import pytest
@@ -124,7 +125,7 @@ def test_registry_rejects_invalid_database_assignments(tmp_path):
     repo = SQLiteRepository(tmp_path / "reviewers.sqlite3")
     now = datetime.now(timezone.utc).isoformat()
     with repo._connect() as connection:
-        with pytest.raises(Exception):
+        with pytest.raises(sqlite3.IntegrityError):
             connection.execute(
                 """INSERT INTO reviewer_principals(
                        issuer,subject,tenant_id,enabled,created_at,updated_at
