@@ -331,7 +331,7 @@ def test_text_extractor_omits_jsonld_with_bare_credential_fields(credential_key)
     assert parser.publication_dates == []
 
 
-def test_text_extractor_caps_single_jsonld_chunk_before_parsing():
+def test_text_extractor_omits_oversized_malformed_jsonld_chunk():
     from bd_master.research.first_party import _TextExtractor
 
     parser = _TextExtractor()
@@ -341,5 +341,5 @@ def test_text_extractor_caps_single_jsonld_chunk_before_parsing():
         + '</script>'
     )
 
-    assert len(parser.structured_data) == 1
-    assert len(parser.structured_data[0]) == 200_000
+    assert parser.structured_data == []
+    assert parser.publication_dates == []
