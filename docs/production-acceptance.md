@@ -219,3 +219,6 @@ These safeguards do not close operational Gate 3: no live smoke workflow was dis
 
 
 - Credential policy parity regression now checks free-text regex identity and exact equality of JSON-LD field, first-party URL query and commercial URL/payload denylist sets.
+
+
+- First-party and commercial URL validators now parse query/fragment keys from the bounded decoded URL, catching encoded credential key names even when their values are empty.
