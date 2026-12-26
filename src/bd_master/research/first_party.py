@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import http.client
 import ipaddress
+import math
 import json
 import re
 import socket
@@ -48,6 +49,19 @@ _SECRET_JSON_FIELD_NAMES = frozenset({
     "signing_key", "signingkey", "credential", "credentials",
     "secret", "password", "authorization", "token", "key",
 })
+
+
+def _jsonld_float(value: str) -> float:
+    """Reject JSON numbers that overflow the finite numeric domain."""
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError("JSON-LD contains a non-finite number")
+    return parsed
+
+
+def _reject_json_constant(value: str):
+    """Reject Python json extensions NaN and Infinity, which are not JSON."""
+    raise ValueError(f"JSON-LD contains a non-standard numeric constant: {value}")
 
 
 def _jsonld_object_pairs(pairs):
@@ -291,7 +305,12 @@ class _TextExtractor(HTMLParser):
             raw = "".join(self._jsonld_parts).strip()
             if raw and not _contains_secret_material(raw) and not _SECRET_JSON_KEY_PATTERN.search(raw):
                 try:
-                    structured = json.loads(raw, object_pairs_hook=_jsonld_object_pairs)
+                    structured = json.loads(
+                        raw,
+                        object_pairs_hook=_jsonld_object_pairs,
+                        parse_float=_jsonld_float,
+                        parse_constant=_reject_json_constant,
+                    )
                 except (TypeError, ValueError, RecursionError):
                     structured = None
                 if structured is not None and not _jsonld_contains_secret(structured):
