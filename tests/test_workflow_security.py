@@ -33,3 +33,18 @@ def test_feed_health_remains_manual_only():
     workflow = Path(".github/workflows/feed-health.yml").read_text()
     assert "workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
+
+def test_audit_outbox_delivery_is_manual_main_only_and_cross_account():
+    workflow = Path(".github/workflows/audit-outbox-delivery.yml").read_text()
+    assert "workflow_dispatch:" in workflow
+    assert "schedule:" not in workflow
+    assert "if: github.ref == 'refs/heads/main'" in workflow
+    assert "name: production-state" in workflow
+    assert "id-token: write" in workflow
+    assert "aws-actions/configure-aws-credentials@v4" in workflow
+    assert "BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID" in workflow
+    assert "BD_MASTER_AUDIT_KMS_KEY_ARN" in workflow
+    assert "BD_MASTER_PRODUCTION_STATE_KEY" in workflow
+    assert "audit-outbox-deliver" in workflow
+    assert "bd-master-daily-discovery" in workflow
+
