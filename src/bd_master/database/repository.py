@@ -80,6 +80,54 @@ class SQLiteRepository:
                 connection.executescript(schema_path.read_text(encoding="utf-8"))
                 connection.execute("PRAGMA foreign_keys = ON")
 
+    @staticmethod
+    def _insert_audit_outbox_event(
+        connection: sqlite3.Connection,
+        *,
+        event_id: str,
+        event_type: str,
+        actor_issuer: str,
+        actor_subject: str,
+        entity_type: str,
+        entity_id: str,
+        payload: Mapping[str, object],
+        occurred_at: str,
+    ) -> None:
+        """Insert immutable audit payload and delivery state in caller's transaction.
+
+        Protected mutations must call this before committing their own state
+        change, using the same SQLite connection. This helper never opens or
+        commits a transaction itself.
+        """
+        if not all(isinstance(value, str) and value.strip() for value in (
+            event_id, event_type, actor_issuer, actor_subject,
+            entity_type, entity_id, occurred_at,
+        )):
+            raise ValueError("Audit event identity and metadata must be non-empty strings")
+        if not isinstance(payload, Mapping):
+            raise ValueError("Audit payload must be a mapping")
+        payload_json = json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            allow_nan=False,
+        )
+        payload_sha256 = __import__("hashlib").sha256(
+            payload_json.encode("utf-8")
+        ).hexdigest()
+        connection.execute(
+            """INSERT INTO audit_outbox_events(
+                   outbox_event_id,event_type,actor_issuer,actor_subject,
+                   entity_type,entity_id,payload_json,payload_sha256,occurred_at
+               ) VALUES(?,?,?,?,?,?,?,?,?)""",
+            (event_id, event_type, actor_issuer, actor_subject, entity_type,
+             entity_id, payload_json, payload_sha256, occurred_at),
+        )
+        connection.execute(
+            """INSERT INTO audit_outbox_delivery(
+                   outbox_event_id,state,available_at,updated_at
+               ) VALUES(?,'PENDING',?,?)""",
+            (event_id, occurred_at, occurred_at),
+        )
+
     def get_reviewer_authorization(self, principal_id: tuple[str, str]) -> dict | None:
         """Read current reviewer enablement and capabilities by stable (issuer, subject).
 
