@@ -28,7 +28,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-26
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `4fa78bb5666f54bc4b2c641f926ea592a8bb09db`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `42189916139dfe83055f9742d2013dff68f049cb`. PR #56 remains open, draft and unmerged.
 
 The latest code includes:
 - Shared immutable HFT/Crypto Payments hard exclusions and immutable pipeline scoring maps.
@@ -188,3 +188,7 @@ Operational Gate 3 remains open: mocked AWS tests do not prove a real protected 
 The S3 downloader now has a regression test proving that a changed VersionId between HEAD and GET is rejected without publishing a file. Live-smoke and feed-health workflow-security tests ensure both remain manual-only; live-smoke remains dry-run and uses a runner-temporary database. Exact head `be8daef65f06f5bc786ac186a1db91091ba941a6` passed push run #1836 (**699 tests**) and PR run #1837 (**703 tests**), both with GPG AES-256 state-encryption round-trip.
 
 These safeguards do not close operational Gate 3: no live smoke workflow was dispatched, no S3 bucket was configured or used, and no real recovery drill or reviewer authorization service was performed.
+
+
+- First-party link discovery rejects credential-like hrefs and labels after up to three rounds of percent-decoding; tests include encoded and multiply encoded forms.
+- First-party and commercial free-text credential detectors reject non-empty short assignments as well as longer token/key values; new short-value regressions remain unexecuted.
