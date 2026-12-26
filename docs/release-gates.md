@@ -505,3 +505,8 @@ Latest S3 regression coverage now includes both a mismatched PutObject checksum 
 
 
 The queued run was retried once. Attempt 2 again terminated before checkout/setup/test steps with no runner allocated (`runner_id=0`, empty steps). This confirms the current blocker is runner provisioning at the GitHub Actions job boundary; there is still no test pass/fail signal for the code changes.
+
+
+## Commercial observation credential-field hardening — 2026-12-26
+
+Static review found that structured provider payloads rejected fields such as `access_token` and `private-key`, but did not classify bare `token` and `key` keys as credential fields. The payload key denylist now includes both names, using the existing normalization so case and separator variations are also rejected. Regression cases cover top-level and nested token/key fields. This is a fail-closed data-minimization safeguard; current-head CI remains unverified until a runner executes the tests.
