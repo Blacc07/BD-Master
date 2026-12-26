@@ -26,6 +26,7 @@ MAX_OBSERVATION_PAYLOAD_BYTES = 64 * 1024
 MAX_OBSERVATION_NESTING = 16
 MAX_OBSERVATION_NODES = 4096
 MAX_PROVENANCE_TEXT_LENGTH = 4096
+MAX_COMPANY_OBSERVATIONS = 100
 
 _SECRET_TEXT_PATTERN = re.compile(
     r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"
@@ -264,8 +265,14 @@ def validate_company_observations(
         raise CommercialAdapterError("adapter observations must be a list or tuple")
     if not isinstance(company_id, str) or not company_id.strip():
         raise CommercialAdapterError("company_id is required")
+    if len(company_id) > MAX_PROVENANCE_TEXT_LENGTH:
+        raise CommercialAdapterError("company_id exceeds the provenance text limit")
+    if _contains_secret_material(company_id):
+        raise CommercialAdapterError("company_id appears to contain credential material")
     if not isinstance(pipeline, Pipeline):
         raise CommercialAdapterError("pipeline must be a supported Pipeline")
+    if len(observations) > MAX_COMPANY_OBSERVATIONS:
+        raise CommercialAdapterError("adapter returned more than 100 observations for one company")
     validated: list[CommercialObservation] = []
     seen: set[tuple[str, str, str]] = set()
     for item in observations:
