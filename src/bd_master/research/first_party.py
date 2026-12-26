@@ -34,10 +34,17 @@ _SECRET_JSON_FIELD_NAMES = frozenset({
 def _jsonld_object_pairs(pairs):
     """Reject duplicate keys and credential material before object construction."""
     seen = set()
+    seen_publication_key = False
     for key, item in pairs:
         if key in seen:
             raise ValueError("JSON-LD contains duplicate object keys")
         seen.add(key)
+        # Publication extraction deliberately accepts case variants; reject
+        # collisions under that same comparison rule before values are used.
+        if key.casefold() == "datepublished":
+            if seen_publication_key:
+                raise ValueError("JSON-LD contains ambiguous publication date keys")
+            seen_publication_key = True
         normalized_key = re.sub(r"[\s_-]+", "_", key.strip().lower())
         if normalized_key in _SECRET_JSON_FIELD_NAMES:
             raise ValueError("JSON-LD contains a credential field")
