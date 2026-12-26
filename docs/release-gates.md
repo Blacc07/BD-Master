@@ -569,3 +569,6 @@ CI verification update: workflow runs for the docs/test head `768ba6f73024c47373
 ## Credential-label normalization parity — 2026-12-26
 
 Compared the commercial provenance detector with the first-party detector and found the commercial expression recognized underscore/hyphen variants but not spaced labels such as `api key` or `access token`. Aligned the commercial text detector with the first-party whitespace/underscore/hyphen normalization and added provenance regressions for short spaced-label assignments. This affects source URL free text, provider names/groups, excerpts and nested payload strings. Tests are committed but awaiting an executable runner.
+
+
+The credential-label parity regressions also cover nested commercial provider payload strings, not only provenance fields. Nested `api key: ...` and `access token=...` strings are rejected by the same detector before immutable payload snapshots are accepted.
