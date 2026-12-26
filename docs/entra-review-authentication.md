@@ -1,7 +1,7 @@
 # Entra reviewer authentication boundary
 
 Status: initial fail-closed verifier implemented; not yet wired to an HTTP service,
-database authorization registry, or review mutation path. Not production-ready.
+the SQLite authorization registry, or review mutation path. Not production-ready.
 
 ## Required runtime configuration
 
@@ -33,7 +33,10 @@ context. Authentication failures are returned as generic errors to avoid
 leaking token or provider details.
 
 The stable principal key is `(iss, sub)`; email, UPN, display name, and mutable
-usernames are not identity keys.
+usernames are not identity keys. The SQLite registry stores that pair in
+`reviewer_principals` and individual grants in `reviewer_capabilities`. The
+repository exposes a read-only lookup returning current enablement and a frozen
+capability set; it never provisions a principal from a token.
 
 ## Authorization contract
 
@@ -53,8 +56,8 @@ write transactional audit outbox events, or provide an independent immutable
 audit sink. It also does not prove that the tenant has configured Conditional
 Access, MFA, the authentication context, app roles, or client assignments.
 
-Before any review endpoint can be enabled, implement and test the authoritative
-principal registry, capability-to-operation policy, separation of duties,
+Before any review endpoint can be enabled, implement and test a separately authenticated administrative provisioning and
+revocation process, capability-to-operation policy, separation of duties,
 idempotency and concurrency controls, transactional audit outbox, and
 independent audit acknowledgement. Add end-to-end HTTP tests and independent
 security review. Keep all production review mutations disabled until those
