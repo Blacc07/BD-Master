@@ -213,6 +213,27 @@ def test_text_extractor_omits_credential_bearing_jsonld():
 
 
 
+@pytest.mark.parametrize("credential_key", ["token", "key", "TOKEN", "api key"])
+def test_text_extractor_omits_jsonld_with_bare_credential_fields(credential_key):
+    import json
+    from bd_master.research.first_party import _TextExtractor
+
+    payload = {
+        "@type": "Organization",
+        credential_key: "sensitive-provider-value",
+        "datePublished": "2026-12-22T09:00:00Z",
+    }
+    parser = _TextExtractor()
+    parser.feed(
+        '<script type="application/ld+json">'
+        + json.dumps(payload)
+        + '</script>'
+    )
+
+    assert parser.structured_data == []
+    assert parser.publication_dates == []
+
+
 def test_text_extractor_caps_single_jsonld_chunk_before_parsing():
     from bd_master.research.first_party import _TextExtractor
 
