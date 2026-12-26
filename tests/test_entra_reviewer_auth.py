@@ -156,3 +156,17 @@ def test_authorization_lookup_failure_fails_closed():
         raise RuntimeError("database unavailable")
     with pytest.raises(entra.ReviewerAuthorizationError, match="lookup failed"):
         entra.authorize_reviewer(principal(), "review:signals", unavailable)
+
+def test_config_normalizes_guid_client_ids_case_insensitively():
+    configured = entra.EntraReviewerConfig.from_env({
+        "BD_REVIEW_ENTRA_TENANT_ID": TENANT.upper(),
+        "BD_REVIEW_ENTRA_AUDIENCE": AUDIENCE,
+        "BD_REVIEW_ENTRA_ALLOWED_CLIENT_IDS": CLIENT.upper(),
+        "BD_REVIEW_ENTRA_REQUIRED_AUTH_CONTEXT": "c1",
+        "BD_REVIEW_ENTRA_REQUIRED_APP_ROLE": "Reviewer",
+    })
+    assert configured.tenant_id == TENANT
+    assert configured.allowed_client_ids == frozenset({CLIENT})
+    uppercase_client_token = token(claims(azp=CLIENT.upper()))
+    assert authenticator().authenticate(uppercase_client_token).client_id == CLIENT
+
