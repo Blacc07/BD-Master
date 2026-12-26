@@ -101,6 +101,25 @@ def test_text_extractor_omits_credential_like_plain_text_and_title():
     ]
 
 
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        '<meta property="article:published_time" content="token=supersecretvalue">',
+        '<meta property="article:published_time" content="key: anothersecretvalue">',
+        '<time itemprop="datePublished" datetime="token=supersecretvalue"></time>',
+        '<time pubdate datetime="key=anothersecretvalue"></time>',
+    ],
+)
+def test_text_extractor_omits_credential_like_date_metadata(metadata):
+    from bd_master.research.first_party import _TextExtractor
+
+    parser = _TextExtractor()
+    parser.feed("<html><head>" + metadata + "</head><body>Safe text</body></html>")
+
+    assert parser.publication_dates == []
+    assert parser.text_parts == ["Safe text"]
+
+
 def test_text_extractor_reads_article_publication_date_metadata():
     from bd_master.research.first_party import _TextExtractor
 
