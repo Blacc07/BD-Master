@@ -745,3 +745,8 @@ CI status for strict JSON-LD numeric parsing: code/test head `b43df157a0f15cd106
 - Added tests for allowed and denied operation mappings, unknown operation rejection, self-approval denial, and malformed maker identity.
 - Route and persistence integration remains outstanding: maker identity must be recorded at action creation and the independent-review helper called on approval. This policy alone does not enable any production review action.
 - Current code/documentation head before this note: `5efdc92531e1eb62295c416e4c9b01cf50eb6d84`. Tests remain unverified pending a workflow that actually starts steps.
+
+
+## Entra tenant authority canonicalization — 2026-12-26
+
+Static review found that uppercase tenant GUID configuration was validated but retained in the derived issuer and JWKS URLs. The GUID is now canonicalized to lowercase before constructing both URLs, and header mapping validation occurs before reading JWT header fields. Regression coverage asserts canonical issuer/JWKS values for uppercase GUID input. This code and test are committed at `33edaefb7dbba6dc91e6c6a892235c21cab99a2a`; no CI run has yet been returned for that exact head, so execution remains unverified.
