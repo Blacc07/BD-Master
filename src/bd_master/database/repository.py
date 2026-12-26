@@ -80,6 +80,40 @@ class SQLiteRepository:
                 connection.executescript(schema_path.read_text(encoding="utf-8"))
                 connection.execute("PRAGMA foreign_keys = ON")
 
+    def get_reviewer_authorization(self, principal_id: tuple[str, str]) -> dict | None:
+        """Read current reviewer enablement and capabilities by stable (issuer, subject).
+
+        This is deliberately read-only. Provisioning and revocation belong to a
+        separately authenticated administrative process; token claims alone
+        never create a local reviewer assignment.
+        """
+        if (not isinstance(principal_id, tuple) or len(principal_id) != 2
+                or any(not isinstance(value, str) or not value.strip()
+                       for value in principal_id)):
+            raise ValueError("A stable issuer and subject tuple is required")
+        issuer, subject = principal_id
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT issuer,subject,tenant_id,enabled,updated_at
+                   FROM reviewer_principals WHERE issuer=? AND subject=?""",
+                (issuer, subject),
+            ).fetchone()
+            if row is None:
+                return None
+            capabilities = connection.execute(
+                """SELECT capability FROM reviewer_capabilities
+                   WHERE issuer=? AND subject=? ORDER BY capability""",
+                (issuer, subject),
+            ).fetchall()
+        return {
+            "issuer": row["issuer"],
+            "subject": row["subject"],
+            "tenant_id": row["tenant_id"],
+            "enabled": row["enabled"] == 1,
+            "capabilities": frozenset(item["capability"] for item in capabilities),
+            "updated_at": row["updated_at"],
+        }
+
     def save_signals(self, signals, actor: str = "discovery") -> int:
         """Insert signals idempotently; return the number of newly stored signals."""
         inserted = 0
