@@ -647,7 +647,7 @@ END;
 CREATE TRIGGER IF NOT EXISTS trg_audit_outbox_delivery_state_machine
 BEFORE UPDATE ON audit_outbox_delivery
 WHEN
-    (OLD.state IN ('ACKNOWLEDGED','DEAD_LETTER') AND NEW.state <> OLD.state)
+    OLD.state IN ('ACKNOWLEDGED','DEAD_LETTER')
     OR (OLD.state='PENDING' AND NEW.state NOT IN ('PENDING','IN_FLIGHT'))
     OR (OLD.state='RETRY' AND NEW.state NOT IN ('RETRY','IN_FLIGHT'))
     OR (OLD.state='IN_FLIGHT' AND NEW.state NOT IN (
