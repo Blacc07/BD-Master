@@ -151,3 +151,27 @@ def test_revoke_reviewer_cannot_revoke_unknown_or_cross_tenant_principal(tmp_pat
             target_subject="missing-reviewer",
             idempotency_key="reviewer-revoke-key-0002",
         )
+
+def test_revoke_reviewer_rejects_target_bound_to_different_tenant(tmp_path):
+    repo = repository(tmp_path)
+    provision_reviewer(
+        repo, actor(),
+        maker_principal_id=(ISSUER, "requesting-admin"),
+        target_subject="target-cross-tenant",
+        capabilities={"signals:read"},
+        idempotency_key="reviewer-provision-key-0008",
+    )
+    with repo._connect() as connection:
+        connection.execute(
+            "UPDATE reviewer_principals SET tenant_id=? WHERE issuer=? AND subject=?",
+            ("99999999-2222-3333-4444-555555555555", ISSUER, "target-cross-tenant"),
+        )
+
+    with pytest.raises(ValueError, match="different tenant"):
+        revoke_reviewer(
+            repo, actor(),
+            maker_principal_id=(ISSUER, "requesting-admin"),
+            target_subject="target-cross-tenant",
+            idempotency_key="reviewer-revoke-key-0003",
+        )
+
