@@ -387,3 +387,43 @@ def test_reviewer_operation_policy_rejects_request_controlled_unknown_operation(
             principal(), "reviewers:administer", repo.get_reviewer_authorization
         )
 
+def test_audit_outbox_retry_requires_unexpired_current_lease(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox-expired-retry.sqlite3")
+    event_id = str(uuid.uuid4())
+    create_outbox_event(repo, event_id)
+    repo.claim_audit_outbox_batch(
+        worker_id="worker-a", now="2026-12-26T10:01:00+00:00",
+        lease_expires_at="2026-12-26T10:05:00+00:00",
+    )
+
+    assert not repo.retry_audit_outbox_event(
+        event_id=event_id, worker_id="worker-a",
+        available_at="2026-12-26T10:10:00+00:00",
+        now="2026-12-26T10:05:00+00:00", error_code="SINK_TIMEOUT",
+    )
+
+
+def test_audit_outbox_dead_letter_requires_attempt_limit_and_live_lease(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox-dead-letter.sqlite3")
+    event_id = str(uuid.uuid4())
+    create_outbox_event(repo, event_id)
+    repo.claim_audit_outbox_batch(
+        worker_id="worker-a", now="2026-12-26T10:01:00+00:00",
+        lease_expires_at="2026-12-26T10:05:00+00:00",
+    )
+
+    assert not repo.dead_letter_audit_outbox_event(
+        event_id=event_id, worker_id="worker-a",
+        now="2026-12-26T10:02:00+00:00", error_code="SINK_FAILURE",
+        max_attempts=2,
+    )
+    assert repo.dead_letter_audit_outbox_event(
+        event_id=event_id, worker_id="worker-a",
+        now="2026-12-26T10:02:00+00:00", error_code="SINK_FAILURE",
+        max_attempts=1,
+    )
+    assert repo.claim_audit_outbox_batch(
+        worker_id="worker-b", now="2026-12-26T10:03:00+00:00",
+        lease_expires_at="2026-12-26T10:06:00+00:00",
+    ) == []
+
