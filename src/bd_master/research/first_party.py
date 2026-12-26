@@ -112,9 +112,10 @@ def _host(url: str) -> str:
         raise ValueError("Research URLs must use the standard HTTPS port")
     if parts.scheme != "https" or not parts.hostname or parts.username is not None or parts.password is not None:
         raise ValueError("Research URLs must be absolute HTTPS URLs without embedded credentials")
+    decoded_parts = urlparse(decoded_url)
     if any(
         re.sub(r"[\s_-]+", "_", key.strip().lower()) in _SECRET_URL_KEYS
-        for component in (parts.query, parts.fragment)
+        for component in (decoded_parts.query, decoded_parts.fragment)
         for key, _ in parse_qsl(component, keep_blank_values=True)
     ):
         raise ValueError("Research URLs must not contain credential query or fragment parameters")
