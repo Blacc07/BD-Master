@@ -170,3 +170,17 @@ def test_config_normalizes_guid_client_ids_case_insensitively():
     uppercase_client_token = token(claims(azp=CLIENT.upper()))
     assert authenticator().authenticate(uppercase_client_token).client_id == CLIENT
 
+def test_config_normalizes_tenant_guid_in_issuer_and_jwks_urls():
+    configured = entra.EntraReviewerConfig.from_env({
+        "BD_REVIEW_ENTRA_TENANT_ID": TENANT.upper(),
+        "BD_REVIEW_ENTRA_AUDIENCE": AUDIENCE,
+        "BD_REVIEW_ENTRA_ALLOWED_CLIENT_IDS": CLIENT,
+        "BD_REVIEW_ENTRA_REQUIRED_AUTH_CONTEXT": "c1",
+        "BD_REVIEW_ENTRA_REQUIRED_APP_ROLE": "Reviewer",
+    })
+    assert configured.tenant_id == TENANT
+    assert configured.issuer == f"https://login.microsoftonline.com/{TENANT}/v2.0"
+    assert configured.jwks_url == (
+        f"https://login.microsoftonline.com/{TENANT}/discovery/v2.0/keys"
+    )
+
