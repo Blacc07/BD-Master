@@ -510,3 +510,8 @@ The queued run was retried once. Attempt 2 again terminated before checkout/setu
 ## Commercial observation credential-field hardening — 2026-12-26
 
 Static review found that structured provider payloads rejected fields such as `access_token` and `private-key`, but did not classify bare `token` and `key` keys as credential fields. The payload key denylist now includes both names, using the existing normalization so case and separator variations are also rejected. Regression cases cover top-level and nested token/key fields. This is a fail-closed data-minimization safeguard; current-head CI remains unverified until a runner executes the tests.
+
+
+## First-party JSON-LD credential-field hardening — 2026-12-26
+
+A second serialization path had the same gap: the first-party page inspector's JSON-LD secret-key detector blocked explicit access-token/private-key variants but did not recognize bare `token` or `key` properties. The JSON-LD detector now rejects both, case-insensitively, and regression tests cover top-level/nested-style property names including uppercase and spaced API-key variants. A page containing these fields is omitted from structured-data extraction, including publication-date extraction from that contaminated block. Tests are committed but await an executable CI runner.
