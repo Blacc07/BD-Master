@@ -37,7 +37,7 @@ _SECRET_QUERY_KEYS = frozenset({
     "api_key", "apikey", "api_token", "auth_token", "bearer_token",
     "access_token", "refresh_token", "client_secret", "private_key",
     "secret_key", "signing_key", "credential", "credentials",
-    "secret", "password", "authorization",
+    "secret", "password", "authorization", "token", "key",
 })
 _SECRET_URL_KEYS = _SECRET_QUERY_KEYS | {"token", "key"}
 
