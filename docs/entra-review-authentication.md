@@ -62,3 +62,24 @@ idempotency and concurrency controls, transactional audit outbox, and
 independent audit acknowledgement. Add end-to-end HTTP tests and independent
 security review. Keep all production review mutations disabled until those
 gates and real tenant configuration are verified.
+
+
+## Operation authorization and maker-checker policy
+
+The application policy layer maps a closed set of operation identifiers to
+fixed capabilities. Callers must authorize operations such as
+`signal.review` or `first_party_verification.review`; request-supplied
+capability strings are not accepted as operation names. Unknown operations
+fail closed.
+
+For actions requiring independent review, the maker-checker helper compares
+the authenticated reviewer's stable `(iss, sub)` identity with the recorded
+maker identity and rejects self-approval before checking the reviewer's
+capability. The protected route and persistence layer must still record the
+maker identity and call this helper; no production route is enabled by this
+policy module alone.
+
+The operation allowlist and separation helper are an authorization foundation,
+not a completed separation-of-duties deployment. Administrative provisioning,
+operation-specific policy review, route integration, and end-to-end tests
+remain mandatory.
