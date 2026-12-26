@@ -69,7 +69,7 @@ def authorize_independent_reviewer_operation(
                    for value in maker_principal_id)):
         raise ReviewerAuthorizationError("A stable maker identity is required")
     if maker_principal_id[0] != principal.issuer:
-        raise ReviewerAuthorizationError("Maker identity must belong to the authenticated tenant")
+        raise ReviewerAuthorizationError("A valid maker identity must belong to the authenticated tenant")
     if principal.principal_id == maker_principal_id:
         raise ReviewerAuthorizationError("A reviewer cannot approve their own action")
     if not isinstance(operation, str) or operation not in REVIEW_OPERATION_CAPABILITIES:
