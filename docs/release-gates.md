@@ -580,3 +580,6 @@ Static review identified a bypass where JSON-LD credential field names or assign
 
 
 The fail-closed JSON-LD behavior also changes the oversized malformed-chunk regression: invalid/truncated JSON-LD is now omitted rather than retained as structured output. Updated the test to assert both structured data and publication dates remain empty for that input. This keeps the regression suite aligned with the new parse-before-publish security boundary.
+
+
+A final key-normalization review found that repeated underscore separators were not collapsed by the decoded JSON-LD and commercial mapping-key normalizers. They now normalize whitespace, hyphens and one-or-more underscores consistently before credential-key matching. Added tests for Unicode-escaped `access__token`, nested `api___key`, and `access__token` URL query parameters.
