@@ -586,3 +586,6 @@ A final key-normalization review found that repeated underscore separators were 
 
 
 A further JSON parser review found that ordinary `json.loads` collapses duplicate object keys before post-parse inspection. A malicious JSON-LD object could therefore place an escaped credential-bearing value in an earlier duplicate key and overwrite it with a harmless later value. JSON-LD now uses an `object_pairs_hook` that rejects credential field names and credential-like string values before duplicate keys are collapsed; the bounded post-parse traversal remains for nested arrays/strings. Added a duplicate-key regression with a Unicode-escaped assignment separator.
+
+
+Added a direct regression asserting the commercial observation and first-party HTML credential-text regexes remain identical. This prevents future security drift between the two independently used ingestion boundaries.
