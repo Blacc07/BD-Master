@@ -434,6 +434,29 @@ def test_text_extractor_omits_jsonld_with_bare_credential_fields(credential_key)
     assert parser.publication_dates == []
 
 
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"@type": "Organization", "description": "ａｐｉ＿ｋｅｙ＝leakedsecretvalue"},
+        {"@type": "Organization", "profile": {"notes": "ｔｏｋｅｎ＝leakedsecretvalue"}},
+        {"@type": "Organization", "description": "api_key\\u003dleakedsecretvalue"},
+    ],
+)
+def test_text_extractor_omits_jsonld_with_unicode_or_escaped_credential_values(payload):
+    import json
+    from bd_master.research.first_party import _TextExtractor
+
+    parser = _TextExtractor()
+    parser.feed(
+        '<script type="application/ld+json">'
+        + json.dumps(payload, ensure_ascii=True)
+        + '</script>'
+    )
+
+    assert parser.structured_data == []
+    assert parser.publication_dates == []
+
+
 def test_text_extractor_omits_oversized_malformed_jsonld_chunk():
     from bd_master.research.first_party import _TextExtractor
 
