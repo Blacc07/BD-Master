@@ -760,3 +760,13 @@ Static review found that uppercase tenant GUID configuration was validated but r
 - Corrected the Entra tenant normalization regression to use alphabetic hexadecimal GUID characters, so the uppercase-to-lowercase test now exercises a real change.
 - Added regression coverage for terminal delivery immutability, oversized payloads, and oversized sink receipts.
 - Current code/test head: `2ca8d41e40262c2752fd4cdd23935ad118bd705a`. No workflow run has been returned for this exact SHA; tests are not claimed as executed.
+## Reviewer idempotency foundation — 2026-12-26
+
+- Added immutable request reservations scoped to stable reviewer `(issuer, subject)` and a bounded idempotency key.
+- Canonical request JSON is SHA-256 bound; reusing the same key with a changed payload raises a conflict.
+- Added immutable result records so a retry can return the original response instead of creating a duplicate review.
+- Reservation and result helpers accept the caller's transaction connection, allowing them to commit or roll back with the protected decision.
+- Regression tests cover same-payload replay, altered-payload conflict, principal scoping, immutable request/result rows, and transaction rollback.
+- This is still an integration primitive: no HTTP handler currently requires the key, no protected mutation uses the helper, and no optimistic version check is wired. Do not treat replay protection as operationally complete.
+- Current code/test head: `be7978284ee39f4ec54a077f6bb8f2b854a60ab6`; tests are awaiting a successful exact-head CI run.
+
