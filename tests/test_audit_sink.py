@@ -8,6 +8,10 @@ from types import SimpleNamespace
 
 import pytest
 
+APP_ACCOUNT = "111111111111"
+AUDIT_ACCOUNT = "222222222222"
+KMS_KEY = "arn:aws:kms:us-east-1:222222222222:key/12345678-1234-1234-1234-123456789012"
+
 from bd_master.database import audit_sink
 from bd_master.database.repository import SQLiteRepository
 
@@ -77,7 +81,8 @@ def test_s3_audit_sink_writes_and_verifies_versioned_compliance_object(tmp_path,
     monkeypatch.setattr(audit_sink.subprocess, "run", fake_run)
     result = audit_sink.upload_audit_event_to_s3(
         event, "s3://bd-master-audit-archive/prod",
-        kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012", minimum_retention_days=365,
+        kms_key_id=KMS_KEY, application_account_id=APP_ACCOUNT,
+        expected_bucket_owner_account_id=AUDIT_ACCOUNT, minimum_retention_days=365,
     )
 
     assert result["status"] == "AUDIT_EVENT_REMOTE_VERIFIED"
@@ -102,7 +107,8 @@ def test_s3_audit_sink_rejects_remote_integrity_or_retention_mismatch(monkeypatc
     with pytest.raises(RuntimeError, match="integrity"):
         audit_sink.upload_audit_event_to_s3(
             event, "s3://bd-master-audit-archive/prod",
-            kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012", minimum_retention_days=365,
+            kms_key_id=KMS_KEY, application_account_id=APP_ACCOUNT,
+        expected_bucket_owner_account_id=AUDIT_ACCOUNT, minimum_retention_days=365,
         )
 
 
@@ -110,12 +116,12 @@ def test_s3_audit_sink_rejects_missing_configuration_and_invalid_destination():
     event = event_record()
     with pytest.raises(ValueError, match="KMS key"):
         audit_sink.upload_audit_event_to_s3(
-            event, "s3://bucket/audit", kms_key_id="",
-            minimum_retention_days=365,
+            event, "s3://bucket/audit", kms_key_id="", application_account_id=APP_ACCOUNT,
+            expected_bucket_owner_account_id=AUDIT_ACCOUNT, minimum_retention_days=365,
         )
     with pytest.raises(ValueError, match="destination"):
         audit_sink.upload_audit_event_to_s3(
-            event, "s3://bucket/../escape", kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012",
+            event, "s3://bucket/../escape", kms_key_id=KMS_KEY,
             minimum_retention_days=365,
         )
 
@@ -147,7 +153,8 @@ def test_audit_worker_acknowledges_only_after_sink_verification(tmp_path, monkey
 
     result = audit_sink.deliver_audit_outbox_batch(
         repo, "s3://audit-archive/prod", worker_id="audit-worker-1",
-        kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012", minimum_retention_days=365,
+        kms_key_id=KMS_KEY, application_account_id=APP_ACCOUNT,
+        expected_bucket_owner_account_id=AUDIT_ACCOUNT, minimum_retention_days=365,
     )
 
     assert result["acknowledged"] == 1
@@ -169,7 +176,8 @@ def test_audit_worker_retries_without_leaking_sink_error_text(tmp_path, monkeypa
     monkeypatch.setattr(audit_sink, "upload_audit_event_to_s3", fail)
     result = audit_sink.deliver_audit_outbox_batch(
         repo, "s3://audit-archive/prod", worker_id="audit-worker-1",
-        kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012", minimum_retention_days=365,
+        kms_key_id=KMS_KEY, application_account_id=APP_ACCOUNT,
+        expected_bucket_owner_account_id=AUDIT_ACCOUNT, minimum_retention_days=365,
     )
 
     assert result["retry_scheduled"] == 1
@@ -191,7 +199,8 @@ def test_audit_worker_dead_letters_after_bounded_attempts(tmp_path, monkeypatch)
 
     result = audit_sink.deliver_audit_outbox_batch(
         repo, "s3://audit-archive/prod", worker_id="audit-worker-1",
-        kms_key_id="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012", minimum_retention_days=365,
+        kms_key_id=KMS_KEY, application_account_id=APP_ACCOUNT,
+        expected_bucket_owner_account_id=AUDIT_ACCOUNT, minimum_retention_days=365,
         max_attempts=1,
     )
 
