@@ -352,3 +352,38 @@ def test_audit_outbox_retry_releases_only_current_worker_lease(tmp_path):
         lease_expires_at="2026-12-26T10:12:00+00:00",
     )) == 1
 
+def test_reviewer_operation_policy_uses_fixed_capability_mapping(tmp_path):
+    from bd_master.auth.policy import (
+        REVIEW_OPERATION_CAPABILITIES,
+        authorize_reviewer_operation,
+    )
+
+    repo = SQLiteRepository(tmp_path / "reviewer-operation-policy.sqlite3")
+    seed_principal(repo, capabilities=("signals:review",))
+
+    record = authorize_reviewer_operation(
+        principal(), "signal.review", repo.get_reviewer_authorization
+    )
+
+    assert record["capabilities"] == frozenset({"signals:review"})
+    assert REVIEW_OPERATION_CAPABILITIES["signal.review"] == "signals:review"
+    with pytest.raises(ReviewerAuthorizationError, match="lacks the required capability"):
+        authorize_reviewer_operation(
+            principal(), "signal.promote", repo.get_reviewer_authorization
+        )
+    with pytest.raises(ReviewerAuthorizationError, match="operation is not recognized"):
+        authorize_reviewer_operation(
+            principal(), "signals:review", repo.get_reviewer_authorization
+        )
+
+
+def test_reviewer_operation_policy_rejects_request_controlled_unknown_operation(tmp_path):
+    from bd_master.auth.policy import authorize_reviewer_operation
+
+    repo = SQLiteRepository(tmp_path / "reviewer-operation-unknown.sqlite3")
+    seed_principal(repo, capabilities=("reviewers:administer",))
+    with pytest.raises(ReviewerAuthorizationError, match="operation is not recognized"):
+        authorize_reviewer_operation(
+            principal(), "reviewers:administer", repo.get_reviewer_authorization
+        )
+
