@@ -687,3 +687,11 @@ Latest CI checks for code/test head `d33ae7e48ce3f468533df3a1acaa3cf7b4d40052`: 
 
 
 Documentation-head CI status (`4a2928b8f51636d75165b85682d0faed5b38c104`): push run `51938340168` and PR run `51938343128` also failed before runner allocation (`runner_id=0`, zero steps); retries have been requested. The code/test head is `d33ae7e48ce3f468533df3a1acaa3cf7b4d40052`. Neither the latest code/test suite nor the documentation-head workflow has produced an executed test result.
+
+
+## CI runner provisioning status — 2026-12-26
+
+- Rechecked exact documentation head `62218d1628a866b9c3f76f05c3ac12a769924051`: push run `51938490925` and PR run `51938496159` both failed on retry attempt 2 with `runner_id=0` and zero workflow steps.
+- This is a GitHub Actions runner provisioning failure, not a test assertion failure. The workflow job never started; the downloaded job log artifact was unavailable (`BlobNotFound`).
+- The latest code/test head remains `d33ae7e48ce3f468533df3a1acaa3cf7b4d40052`; its regression tests have not been executed in the current failing CI sequence.
+- Do not report these security changes as CI-verified. Restore runner execution and obtain exact-head push and PR results before treating the gate as passed.
