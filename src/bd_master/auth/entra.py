@@ -36,6 +36,7 @@ class EntraReviewerConfig:
     audience: str
     allowed_client_ids: frozenset[str]
     required_auth_context: str
+    required_app_role: str
     jwks_url: str
     issuer: str
 
@@ -49,6 +50,7 @@ class EntraReviewerConfig:
             if item.strip()
         )
         auth_context = env.get("BD_REVIEW_ENTRA_REQUIRED_AUTH_CONTEXT", "").strip()
+        app_role = env.get("BD_REVIEW_ENTRA_REQUIRED_APP_ROLE", "").strip()
         if not _GUID.fullmatch(tenant):
             raise ReviewerAuthenticationError("A valid single-tenant Entra tenant ID is required")
         tenant = tenant.lower()
@@ -58,12 +60,15 @@ class EntraReviewerConfig:
             raise ReviewerAuthenticationError("Authorized client application IDs must be valid GUIDs")
         if not auth_context:
             raise ReviewerAuthenticationError("The required Entra authentication context is required")
+        if not app_role:
+            raise ReviewerAuthenticationError("The required Entra application role is required")
         issuer = f"https://login.microsoftonline.com/{tenant}/v2.0"
         return cls(
             tenant_id=tenant.lower(),
             audience=audience,
             allowed_client_ids=clients,
             required_auth_context=auth_context,
+            required_app_role=app_role,
             jwks_url=f"https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys",
             issuer=issuer,
         )
@@ -147,8 +152,9 @@ class EntraReviewerAuthenticator:
         roles = claims.get("roles")
         contexts = claims.get("acrs")
         if (not isinstance(roles, list) or not roles
-                or any(not isinstance(role, str) or not role for role in roles)):
-            raise ReviewerAuthenticationError("Token has no valid application roles")
+                or any(not isinstance(role, str) or not role for role in roles)
+                or self.config.required_app_role not in roles):
+            raise ReviewerAuthenticationError("Token lacks the required reviewer application role")
         if isinstance(contexts, str):
             contexts = [contexts]
         if (not isinstance(contexts, list)
