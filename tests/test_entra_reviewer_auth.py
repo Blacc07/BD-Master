@@ -134,7 +134,7 @@ def test_authorization_requires_live_enabled_server_record_and_capability():
     seen = []
     def lookup(key):
         seen.append(key)
-        return {"enabled": True, "capabilities": {"review:signals"}}
+        return {"enabled": True, "tenant_id": TENANT, "capabilities": {"review:signals"}}
     record = entra.authorize_reviewer(principal(), "review:signals", lookup)
     assert record["enabled"] is True
     assert seen == [(ISSUER, "stable-subject-opaque")]
