@@ -698,3 +698,6 @@ Documentation-head CI status (`4a2928b8f51636d75165b85682d0faed5b38c104`): push 
 
 
 JSON-LD regression coverage now includes full-width Unicode credential assignments, nested credential-bearing values, and bearer-token text. The structured-data parser must discard those JSON-LD blocks before exposing structured data or publication dates. These are regression tests only; CI execution remains blocked by runner provisioning.
+
+
+First-party JSON-LD parsing now rejects non-standard JSON numeric constants (`NaN`, `Infinity`, `-Infinity`) and numeric values that overflow to non-finite floats (for example `1e999`). The parser uses strict finite-number hooks rather than Python's permissive default JSON extensions. Regression tests assert these blocks are discarded before structured data or publication dates are exposed.
