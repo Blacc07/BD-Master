@@ -621,3 +621,10 @@ Latest integration/docs-head CI: push run `51933985560` and PR run `51933989933`
 
 
 The latest integration/docs-head retries have now completed: push run `51933985560` and PR run `51933989933` both failed on attempt 2 with `runner_id=0` and zero workflow steps. Re-running the jobs did not allocate a runner. The security regression suite therefore remains unexecuted on the latest branch.
+
+
+## Duplicate JSON-LD object keys — 2026-12-26
+
+First-party JSON-LD parsing now rejects every duplicate object key in the `object_pairs_hook`, before dictionary construction. This prevents ambiguous last-value-wins handling of publication metadata and nested structured data, not only credential-field overwrites. The extractor drops the complete JSON-LD block and associated publication dates. Regression coverage verifies conflicting duplicate `datePublished` keys are not published.
+
+CI for code/test head `7f57c4ed575ea7b631ae5e55e701550c7ad3ec0d`: push run `51934550397` and PR run `51934554587` both failed before workflow steps with `runner_id=0`. No test process ran. The implementation and test are committed, but remain unverified by CI.
