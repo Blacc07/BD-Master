@@ -95,11 +95,19 @@ def test_commercial_observation_is_explicitly_non_qualifying():
     "https://research.example/path\x00evil",
     r"https://research.example\evil",
 ])
-def test_commercial_and_first_party_text_credential_detectors_stay_in_sync():
-    from bd_master.research.first_party import _SECRET_TEXT_PATTERN as first_party_pattern
-    from bd_master.sources.commercial import _SECRET_TEXT_PATTERN as commercial_pattern
+def test_commercial_and_first_party_credential_policies_stay_in_sync():
+    from bd_master.research.first_party import (
+        _SECRET_JSON_FIELD_NAMES,
+        _SECRET_TEXT_PATTERN as first_party_pattern,
+        _SECRET_URL_KEYS,
+    )
+    from bd_master.sources.commercial import (
+        _SECRET_QUERY_KEYS,
+        _SECRET_TEXT_PATTERN as commercial_pattern,
+    )
 
     assert commercial_pattern.pattern == first_party_pattern.pattern
+    assert _SECRET_JSON_FIELD_NAMES == _SECRET_QUERY_KEYS == _SECRET_URL_KEYS
 
 
 def test_commercial_observation_rejects_unsafe_source_urls(url):
