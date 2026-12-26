@@ -222,3 +222,7 @@ These safeguards do not close operational Gate 3: no live smoke workflow was dis
 
 
 - First-party and commercial URL validators now parse query/fragment keys from the bounded decoded URL, catching encoded credential key names even when their values are empty.
+
+
+- First-party JSON-LD now rejects all duplicate object keys before dictionary construction, with a regression proving conflicting duplicate publication dates are omitted.
+- Latest CI runs `51934550397` (push) and `51934554587` (PR) failed before steps with `runner_id=0`; this code/test head has not been executed by CI.
