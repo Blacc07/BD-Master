@@ -518,3 +518,8 @@ A second serialization path had the same gap: the first-party page inspector's J
 
 
 First-party JSON-LD credential filtering was also tightened to reject bare `token` and `key` properties (including case variants) and discard contaminated structured-data blocks. Tests are committed but not yet executed.
+
+
+## Credential-like free-text filtering — 2026-12-26
+
+The token/key hardening was extended beyond structured mapping keys and JSON-LD property names. The shared commercial-observation and first-party page-inspection text detectors now recognize bare `token=...` and `key: ...` assignments in addition to named credential variants. First-party HTML extraction omits a title/body text segment when it matches the credential detector, and commercial provenance/value strings are rejected by the observation validator. Added regressions for provenance, nested payload text, and HTML title/body text. The code is committed; its current push workflow is queued and no test result is claimed yet.
