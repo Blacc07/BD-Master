@@ -28,13 +28,15 @@ def _validate_admin_request(
         raise ReviewerAuthorizationError("A stable requesting administrator identity is required")
     target = (actor.issuer, target_subject)
     if (not isinstance(target_subject, str) or not target_subject.strip()
-            or len(target_subject) > 512
+            or target_subject != target_subject.strip() or len(target_subject) > 512
             or any(ord(char) < 32 for char in target_subject)):
         raise ValueError("Target reviewer subject is invalid")
     if actor.principal_id == target or maker_principal_id == target:
         raise ReviewerAuthorizationError("Reviewer administrators cannot provision or revoke themselves or the requester")
     if maker_principal_id == actor.principal_id:
         raise ReviewerAuthorizationError("Reviewer administration requires a distinct requester and checker")
+    if maker_principal_id[0] != actor.issuer:
+        raise ReviewerAuthorizationError("Reviewer administration requester must belong to the configured tenant")
 
 
 def provision_reviewer(
