@@ -717,3 +717,12 @@ CI status for strict JSON-LD numeric parsing: code/test head `b43df157a0f15cd106
 - Added registry tests for provisioned/unprovisioned/disabled identities, malformed identity keys, capability denial, immediate grant revocation, database constraints, and tenant mismatch. Entra client GUID comparison is normalized case-insensitively.
 - Latest implementation head: `ef3aa3c07a69d4a9060dc745e777cebef4d3a8ba`. No GitHub Actions run was returned for this exact head at the time of this update; these new tests are **not verified as executed**.
 - Remaining reviewer blockers: authenticated administrative provisioning/revocation, operation-to-capability policy, separation of duties, transactional audit outbox, independent immutable audit acknowledgement, HTTP integration, real tenant configuration, and independent security review. Production review mutations remain disabled.
+
+
+## Transactional audit outbox foundation — 2026-12-26
+
+- Added immutable `audit_outbox_events` payload records with canonical JSON and SHA-256 digest, plus separate mutable delivery state.
+- Added a repository insertion primitive that accepts the caller's existing SQLite connection; protected state changes can therefore insert their audit event and delivery row in the same transaction.
+- Added tests for payload hashing, immutable event rows, mutable delivery bookkeeping, rollback atomicity, and rejection of non-finite JSON values.
+- This is a foundation only: no protected review mutation currently calls the helper, no delivery worker or lease/retry protocol is wired, and no independent sink has acknowledged an event. Do not treat the external audit gate as passed.
+- Latest implementation head after this work: `1320ce4bbea50d6b74283661f202f68435b07642` (repository import correction follows). Tests have not been executed successfully in CI.
