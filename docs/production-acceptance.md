@@ -216,3 +216,6 @@ These safeguards do not close operational Gate 3: no live smoke workflow was dis
 
 
 - The credential denylist now also rejects compact key spellings (for example, `clientsecret` and `accesstoken`), including empty-valued URL parameters and Unicode-escaped JSON-LD keys.
+
+
+- Credential policy parity regression now checks free-text regex identity and exact equality of JSON-LD field, first-party URL query and commercial URL/payload denylist sets.
