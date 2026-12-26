@@ -427,3 +427,33 @@ def test_audit_outbox_dead_letter_requires_attempt_limit_and_live_lease(tmp_path
         lease_expires_at="2026-12-26T10:06:00+00:00",
     ) == []
 
+def test_reviewer_operation_policy_enforces_maker_checker_separation(tmp_path):
+    from bd_master.auth.policy import authorize_independent_reviewer_operation
+
+    repo = SQLiteRepository(tmp_path / "reviewer-maker-checker.sqlite3")
+    seed_principal(repo, capabilities=("evidence:review",))
+
+    with pytest.raises(ReviewerAuthorizationError, match="cannot approve their own action"):
+        authorize_independent_reviewer_operation(
+            principal(), "first_party_verification.review",
+            principal().principal_id, repo.get_reviewer_authorization,
+        )
+
+    record = authorize_independent_reviewer_operation(
+        principal(), "first_party_verification.review",
+        ("https://issuer.example/tenant", "different-maker"),
+        repo.get_reviewer_authorization,
+    )
+    assert record["enabled"] is True
+
+
+def test_reviewer_operation_policy_requires_valid_maker_identity(tmp_path):
+    from bd_master.auth.policy import authorize_independent_reviewer_operation
+
+    repo = SQLiteRepository(tmp_path / "reviewer-maker-checker-invalid.sqlite3")
+    with pytest.raises(ReviewerAuthorizationError, match="stable maker identity"):
+        authorize_independent_reviewer_operation(
+            principal(), "first_party_verification.review",
+            ("issuer", " "), repo.get_reviewer_authorization,
+        )
+
