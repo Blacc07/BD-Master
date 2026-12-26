@@ -274,3 +274,6 @@ Commercial adapter batch validation now caps each company's observation result a
 
 
 First-party JSON-LD credential regression coverage has been extended to exercise Unicode compatibility characters in credential values, nested provider-controlled values, and bearer-token text. These cases verify that structured data is discarded before either publication-date extraction or evidence return; nested and encoded JSON-LD values do not bypass the same credential boundary applied to HTML prose and metadata.
+
+
+First-party JSON-LD parsing now rejects non-standard JSON numeric constants (`NaN`, `Infinity`, `-Infinity`) and numeric values that overflow to non-finite floats (for example `1e999`). The parser uses strict finite-number hooks rather than Python's permissive default JSON extensions. Regression tests assert these blocks are discarded before structured data or publication dates are exposed.
