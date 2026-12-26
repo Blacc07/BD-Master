@@ -558,3 +558,6 @@ A final regex review found that free-text credential assignments required a valu
 ## Repeated URL decoding at source boundaries — 2026-12-26
 
 Static review found that link-discovery hrefs were checked after up to three percent-decoding rounds, but the official-page URL validator and commercial source URL validator decoded only once. Both source-boundary validators now perform the same bounded three-round decoding before rejecting credential-like assignments and encoded control/backslash characters. Added regressions for a double-encoded token assignment in both URL paths and a triply encoded control character in commercial provenance. The latest push/PR runs for prior code head `70d98cc6bd2727a8ead0a31aa046b777802f747f` failed before any steps with `runner_id=0`; the new regression suite has not executed. No test pass is claimed.
+
+
+A follow-up adversarial review found that a bounded three-round decode alone could leave a fourth-round encoded credential assignment unresolved. Source URL validators now fail closed if percent-encoding remains decodable after the three-round limit; link discovery drops such hrefs. Added four-level encoding regressions across official-page URLs, discovered links and commercial source URLs. This prevents arbitrarily nested percent-encoding from bypassing the bounded detector rather than attempting unbounded decoding.
