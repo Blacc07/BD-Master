@@ -637,3 +637,26 @@ CREATE TABLE IF NOT EXISTS audit_outbox_delivery (
 );
 CREATE INDEX IF NOT EXISTS idx_audit_outbox_delivery_ready
     ON audit_outbox_delivery(state, available_at, updated_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_outbox_delivery_no_delete
+BEFORE DELETE ON audit_outbox_delivery
+BEGIN
+    SELECT RAISE(ABORT, 'audit outbox delivery records cannot be deleted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_outbox_delivery_state_machine
+BEFORE UPDATE ON audit_outbox_delivery
+WHEN
+    (OLD.state IN ('ACKNOWLEDGED','DEAD_LETTER') AND NEW.state <> OLD.state)
+    OR (OLD.state='PENDING' AND NEW.state NOT IN ('PENDING','IN_FLIGHT'))
+    OR (OLD.state='RETRY' AND NEW.state NOT IN ('RETRY','IN_FLIGHT'))
+    OR (OLD.state='IN_FLIGHT' AND NEW.state NOT IN (
+        'IN_FLIGHT','RETRY','ACKNOWLEDGED','DEAD_LETTER'
+    ))
+    OR (NEW.attempt_count < OLD.attempt_count)
+    OR (NEW.attempt_count > OLD.attempt_count + 1)
+    OR (NEW.attempt_count = OLD.attempt_count + 1 AND NEW.state <> 'IN_FLIGHT')
+BEGIN
+    SELECT RAISE(ABORT, 'invalid audit outbox delivery state transition');
+END;
+
