@@ -137,6 +137,14 @@ def test_commercial_observation_rejects_unsafe_source_urls(url):
         ("source_name", "key: ab"),
     ],
 )
+def test_commercial_observation_rejects_credential_material_in_company_id():
+    with pytest.raises(CommercialAdapterError, match="company_id appears to contain credential material"):
+        observation(company_id="api_key=leakedsecretvalue")
+
+    with pytest.raises(CommercialAdapterError, match="company_id appears to contain credential material"):
+        observation(company_id="ａｃｃｅｓｓ＿ｔｏｋｅｎ＝leakedsecretvalue")
+
+
 def test_commercial_observation_rejects_credential_material_in_provenance(field, value):
     with pytest.raises(CommercialAdapterError, match="credential material"):
         observation(**{field: value})
