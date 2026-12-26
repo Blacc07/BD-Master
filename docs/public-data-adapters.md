@@ -241,3 +241,6 @@ Credential filtering is applied consistently to first-party and commercial adapt
 
 
 **Duplicate JSON object keys:** the first-party JSON-LD object-pairs hook now rejects every duplicate key (including repeated publication metadata keys) before Python constructs a dictionary. This prevents last-value-wins ambiguity in structured source metadata, in addition to rejecting credential-bearing field names and values. The extractor drops the entire affected JSON-LD block and its publication dates. A regression covers conflicting duplicate `datePublished` keys.
+
+
+Credential detection also inspects provider-controlled JSON object field names, not only field values and exact denylisted names. This prevents a credential assignment or bearer value embedded in an otherwise arbitrary JSON-LD or commercial-observation key from being serialized into research output. Regressions cover both first-party JSON-LD and commercial adapter payloads.
