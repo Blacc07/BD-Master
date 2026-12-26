@@ -89,7 +89,17 @@ def create_reviewer_admin_request(
             now=now,
         )
         if reservation["replayed"]:
-            return {"replayed": True, "response": reservation["response"]}
+            prior = reservation["response"]
+            prior_row = connection.execute(
+                "SELECT status FROM reviewer_admin_requests WHERE request_id=?",
+                (prior.get("request_id"),),
+            ).fetchone()
+            if prior_row is None:
+                raise RuntimeError("Idempotent reviewer request record is missing")
+            return {
+                "replayed": True,
+                "response": {"request_id": prior["request_id"], "status": prior_row["status"]},
+            }
         connection.execute(
             """INSERT INTO reviewer_admin_requests(
                    request_id,maker_issuer,maker_subject,tenant_id,action,
