@@ -28,6 +28,8 @@ def reviewer(subject=SUBJECT):
 def lookup_for(capabilities):
     return lambda principal_id: {
         "enabled": True,
+        "issuer": principal_id[0],
+        "subject": principal_id[1],
         "tenant_id": TENANT,
         "capabilities": frozenset(capabilities),
     }
