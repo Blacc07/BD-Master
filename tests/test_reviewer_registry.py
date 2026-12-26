@@ -435,6 +435,20 @@ def test_reviewer_operation_policy_enforces_maker_checker_separation(tmp_path):
 
     repo = SQLiteRepository(tmp_path / "reviewer-maker-checker.sqlite3")
     seed_principal(repo, capabilities=("evidence:review",))
+    now = datetime.now(timezone.utc).isoformat()
+    with repo._connect() as connection:
+        connection.execute(
+            """INSERT INTO reviewer_principals(
+                   issuer,subject,tenant_id,enabled,created_at,updated_at
+               ) VALUES(?,?,?,?,?,?)""",
+            (ISSUER, "different-maker", TENANT, 1, now, now),
+        )
+        connection.execute(
+            """INSERT INTO reviewer_capabilities(
+                   issuer,subject,capability,granted_at,granted_by
+               ) VALUES(?,?,?,?,?)""",
+            (ISSUER, "different-maker", "evidence:review", now, "security-admin"),
+        )
 
     with pytest.raises(ReviewerAuthorizationError, match="cannot approve their own action"):
         authorize_independent_reviewer_operation(
@@ -444,7 +458,7 @@ def test_reviewer_operation_policy_enforces_maker_checker_separation(tmp_path):
 
     record = authorize_independent_reviewer_operation(
         principal(), "first_party_verification.review",
-        ("https://issuer.example/tenant", "different-maker"),
+        (ISSUER, "different-maker"),
         repo.get_reviewer_authorization,
     )
     assert record["enabled"] is True
