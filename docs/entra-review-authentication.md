@@ -145,17 +145,3 @@ be circular and unsafe. A controlled bootstrap must be designed and approved
 by the tenant/security administrators before any reviewer can be provisioned.
 Direct SQLite access remains a privileged trust boundary and must be restricted
 to the service/operator host.
-
-### Maker identity provenance limitation
-
-The current service-layer maker-checker helpers validate a supplied stable maker
-identity against the live reviewer registry, including enablement, tenant, and
-capability. However, the provisioning/revocation service currently accepts the
-maker identity as an argument; it does not yet load that identity from a
-separately persisted, authenticated maker request. Therefore this is not yet a
-complete two-person approval workflow: a checker could nominate another
-enabled administrator as the maker. Do not treat reviewer administration as
-production-safe until a pending-request record is created by the authenticated
-maker, becomes immutable, and is independently approved by a different
-authenticated checker with both identities bound inside one transaction.
-
