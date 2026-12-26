@@ -110,6 +110,12 @@ def test_commercial_and_first_party_credential_policies_stay_in_sync():
     assert _SECRET_JSON_FIELD_NAMES == _SECRET_QUERY_KEYS == _SECRET_URL_KEYS
 
 
+def test_commercial_observation_bounds_mapping_key_before_scanning():
+    oversized_key = "x" * (64 * 1024 + 1)
+    with pytest.raises(CommercialAdapterError, match="mapping key exceeds the 64 KiB limit"):
+        observation(value={oversized_key: "ordinary value"})
+
+
 def test_commercial_observation_rejects_unsafe_source_urls(url):
     with pytest.raises(CommercialAdapterError):
         observation(source_url=url)
