@@ -2,7 +2,7 @@
 
 ## Current release status — 2026-12-26
 
-**Gate 1: NOT PASSED.** PR #56 remains open, draft and unmerged on `build/first-party-verification-review`. Latest code/test head: `a343b6e83e920d3871234ef0b78d64c50cc1e847`; documentation changes are tracked on the same open PR.
+**Gate 1: NOT PASSED.** PR #56 remains open, draft and unmerged on `build/first-party-verification-review`. Latest code/test head: `ef3aa3c07a69d4a9060dc745e777cebef4d3a8ba`; documentation changes are tracked on the same open PR.
 
 - Last fully green code/test baseline: `f97a89174ce8be71fe9121a3d021d94fbe1bebb7` — push run `51858165059`: 725 passed; PR run `51858159970`: 721 passed. Both passed the GPG AES-256 round-trip.
 - The earlier code/test head `a343b6e83e920d3871234ef0b78d64c50cc1e847` had push run `51902137858` and PR run `51902133683`; both terminated before any workflow step with `runner_id=0`, no runner name and empty step lists. The latest code/test head `4540877fde8fa1d06c37d45b9283e79ddcda2ab6` has push run `51913454299`, including retry attempt 2; both attempts failed before any step with `runner_id=0`, no runner name and an empty step list. No pytest result is available.
@@ -707,3 +707,13 @@ The strict JSON-LD numeric parser also has a positive regression case: ordinary 
 
 
 CI status for strict JSON-LD numeric parsing: code/test head `b43df157a0f15cd1068aba4903dffa7eb6bb9e1c` push run `51939974604` and PR run `51939982007` both failed on attempt 1 before runner allocation (`runner_id=0`, zero steps). A retry of each is queued as attempt 2. The latest docs head is `7fe034a2a26901a66d7a244834d021085805761d`. No test execution result is available yet; this remains a release blocker.
+
+
+## Reviewer authorization registry foundation — 2026-12-26
+
+- Added SQLite tables for stable OIDC reviewer identities keyed by `(issuer, subject)`, with explicit enabled state and separately stored capability grants.
+- Added a read-only repository lookup. It does not provision identities, trust token roles as local grants, or expose review mutation routes.
+- Wired the lookup contract into the fail-closed authorization helper, including tenant binding and current capability checks.
+- Added registry tests for provisioned/unprovisioned/disabled identities, malformed identity keys, capability denial, immediate grant revocation, database constraints, and tenant mismatch. Entra client GUID comparison is normalized case-insensitively.
+- Latest implementation head: `ef3aa3c07a69d4a9060dc745e777cebef4d3a8ba`. No GitHub Actions run was returned for this exact head at the time of this update; these new tests are **not verified as executed**.
+- Remaining reviewer blockers: authenticated administrative provisioning/revocation, operation-to-capability policy, separation of duties, transactional audit outbox, independent immutable audit acknowledgement, HTTP integration, real tenant configuration, and independent security review. Production review mutations remain disabled.
