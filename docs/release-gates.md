@@ -634,3 +634,8 @@ Credential detection also inspects provider-controlled JSON object field names, 
 
 
 JSON-LD publication metadata now also rejects case-colliding `datePublished` keys. The extractor compares publication-date names case-insensitively, so accepting both `datePublished` and `DATEPUBLISHED` could otherwise publish conflicting dates despite exact duplicate-key rejection. The object-pairs hook now rejects this ambiguity before dictionary construction; a regression verifies the entire block and its dates are omitted.
+
+
+## Offsite upload version-pinning review — 2026-12-26
+
+Rechecked the previously flagged S3 upload race. The current implementation uses `s3api put-object`, captures the returned concrete `VersionId`, and performs `head-object` with that exact `--version-id`; it verifies the returned version, size, SHA-256 metadata/checksum, encryption and per-object COMPLIANCE retention. `test_offsite_upload_heads_the_exact_version_returned_by_put_object` explicitly asserts that the HEAD request is pinned to the upload response's version. The earlier concern about an unpinned post-upload HEAD is therefore already addressed in the current branch and is not an outstanding code defect. Live bucket/upload/restore drills and IAM review remain outstanding.
