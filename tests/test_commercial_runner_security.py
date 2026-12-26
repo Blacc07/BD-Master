@@ -60,6 +60,26 @@ def test_runner_keeps_valid_observations_report_only():
     assert result["persisted"] is False
 
 
+class SecondValidAdapter(ValidAdapter):
+    name = "second-valid-provider"
+
+
+def test_runner_dispatches_multiple_validated_adapters_and_labels_each_result():
+    result = collect_commercial_research(
+        [ValidAdapter(), SecondValidAdapter()],
+        [{"company_id": "company-1"}],
+        [Pipeline.CRYPTO_PAYMENTS],
+    )
+
+    assert result["status"] == "COMPLETED"
+    assert result["attempted_provider_calls"] == 2
+    assert result["observation_count"] == 2
+    assert {item["adapter_name"] for item in result["observations"]} == {
+        "valid-provider", "second-valid-provider",
+    }
+    assert all(item["qualification_usable"] is False for item in result["observations"])
+
+
 
 class InspectCompanyAdapter:
     name = "inspect-company"
