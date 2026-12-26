@@ -645,3 +645,6 @@ CI for code/test head `e645075f16c18ef7eea0291439957806f9c938c4`: push run `5193
 
 
 CI for expanded nested credential-key regression head `58f788ec6c74e70734c556360c1d134b2bef5966`: push run `51935412946` and PR run `51935415208` completed as failures before any workflow steps; the runner allocation remains `runner_id=0`. No tests executed. The regressions now explicitly cover nested JSON-LD and nested commercial payload keys, but require a functioning runner before acceptance.
+
+
+Commercial observation validation now rejects mapping keys larger than 64 KiB before normalization or secret-pattern scanning, and a boundary regression covers the oversized-key case. Code/test head `a1647b3ec20480741498c3d66f7cfff101870433` push run `51935533187` and PR run `51935540065` failed initially before runner allocation; attempt 2 has been requested and was queued at the last check. No test result is claimed while the retry is pending.
