@@ -6,6 +6,7 @@ import ipaddress
 import json
 import re
 import socket
+import unicodedata
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, unquote_plus, urlparse, urljoin, urldefrag
@@ -21,6 +22,12 @@ _SECRET_TEXT_PATTERN = re.compile(
     r"signing[\s_-]*key|credentials?|password|token|key)"
     r"\s*[:=]\s*['\"]?[^,\s'\";]{1,}"
 )
+def _normalize_secret_key(value: str) -> str:
+    """Normalize compatibility Unicode and separators before credential matching."""
+    normalized = unicodedata.normalize("NFKC", value).casefold().strip()
+    return re.sub(r"[\s_-]+", "_", normalized)
+
+
 _SECRET_JSON_FIELD_NAMES = frozenset({
     "api_key", "apikey", "api_token", "apitoken", "auth_token", "authtoken",
     "bearer_token", "bearertoken", "access_token", "accesstoken",
@@ -45,7 +52,7 @@ def _jsonld_object_pairs(pairs):
             if seen_publication_key:
                 raise ValueError("JSON-LD contains ambiguous publication date keys")
             seen_publication_key = True
-        normalized_key = re.sub(r"[\s_-]+", "_", key.strip().lower())
+        normalized_key = _normalize_secret_key(key)
         if normalized_key in _SECRET_JSON_FIELD_NAMES:
             raise ValueError("JSON-LD contains a credential field")
         if _SECRET_TEXT_PATTERN.search(key):
@@ -66,7 +73,7 @@ def _jsonld_contains_secret(value) -> bool:
         visited += 1
         if isinstance(current, dict):
             for key, item in current.items():
-                normalized_key = re.sub(r"[\s_-]+", "_", key.strip().lower())
+                normalized_key = _normalize_secret_key(key)
                 if normalized_key in _SECRET_JSON_FIELD_NAMES:
                     return True
                 if isinstance(item, str) and _SECRET_TEXT_PATTERN.search(item):
@@ -127,7 +134,7 @@ def _host(url: str) -> str:
         raise ValueError("Research URLs must be absolute HTTPS URLs without embedded credentials")
     decoded_parts = urlparse(decoded_url)
     if any(
-        re.sub(r"[\s_-]+", "_", key.strip().lower()) in _SECRET_URL_KEYS
+        _normalize_secret_key(key) in _SECRET_URL_KEYS
         for component in (decoded_parts.query, decoded_parts.fragment)
         for key, _ in parse_qsl(component, keep_blank_values=True)
     ):
