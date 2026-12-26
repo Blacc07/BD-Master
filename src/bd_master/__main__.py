@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
+from bd_master.database.audit_sink import deliver_audit_outbox_batch
 from bd_master.database.offsite import download_verified_backup_from_s3, upload_encrypted_backup_to_s3, verify_s3_backup_bucket_protection
 from bd_master.database.backup import backup_database, backup_database_encrypted, restore_database_encrypted, verify_database, plan_backup_retention
 from bd_master.discovery.config import load_feeds
@@ -1109,6 +1110,21 @@ def build_parser() -> argparse.ArgumentParser:
     db_protection.add_argument("--bucket", required=True)
     db_protection.add_argument("--minimum-retention-days", type=int, default=30)
 
+    audit_delivery = subparsers.add_parser(
+        "audit-outbox-deliver",
+        help="Deliver immutable reviewer audit events to the separately administered S3 Object Lock sink",
+    )
+    audit_delivery.add_argument("--db", default="bd_master.sqlite3")
+    audit_delivery.add_argument("--destination", required=True, help="Dedicated s3://bucket/prefix in the independent audit account")
+    audit_delivery.add_argument("--kms-key-arn", required=True, help="KMS key ARN owned by the independent audit account")
+    audit_delivery.add_argument("--application-account-id", required=True)
+    audit_delivery.add_argument("--audit-bucket-owner-account-id", required=True)
+    audit_delivery.add_argument("--minimum-retention-days", type=int, required=True)
+    audit_delivery.add_argument("--worker-id", required=True)
+    audit_delivery.add_argument("--limit", type=int, default=25)
+    audit_delivery.add_argument("--lease-seconds", type=int, default=120)
+    audit_delivery.add_argument("--max-attempts", type=int, default=8)
+
     db_check = subparsers.add_parser(
         "db-check",
         help="Verify SQLite integrity and foreign-key consistency",
@@ -1249,6 +1265,21 @@ def main(argv: list[str] | None = None) -> None:
             args.bucket, minimum_retention_days=args.minimum_retention_days,
         )
         print(json.dumps(result, indent=2))
+    elif args.command == "audit-outbox-deliver":
+        result = deliver_audit_outbox_batch(
+            _repository(args), args.destination,
+            worker_id=args.worker_id,
+            kms_key_id=args.kms_key_arn,
+            application_account_id=args.application_account_id,
+            expected_bucket_owner_account_id=args.audit_bucket_owner_account_id,
+            minimum_retention_days=args.minimum_retention_days,
+            limit=args.limit,
+            lease_seconds=args.lease_seconds,
+            max_attempts=args.max_attempts,
+        )
+        print(json.dumps(result, indent=2))
+        if result["status"] != "PASS":
+            raise SystemExit(2)
     elif args.command == "db-check":
         print(json.dumps(verify_database(args.db), indent=2))
     elif args.command == "db-backup-prune":
