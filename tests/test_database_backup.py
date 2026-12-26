@@ -384,6 +384,49 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
     assert result["checksum_sha256"] == base64.b64encode(bytes.fromhex(digest)).decode("ascii")
 
 
+def test_offsite_upload_rejects_mismatched_s3_put_checksum_before_head(tmp_path, monkeypatch):
+    import base64
+    import hashlib
+    import json
+    import subprocess
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    backup = tmp_path / "backup.gpg"
+    backup.write_bytes(b"encrypted backup")
+    calls = []
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[1:3] == ["s3api", "get-bucket-versioning"]:
+            return subprocess.CompletedProcess(args, 0, '{"Status":"Enabled"}', "")
+        if args[1:3] == ["s3api", "get-object-lock-configuration"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "ObjectLockConfiguration": {
+                    "ObjectLockEnabled": "Enabled",
+                    "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
+                },
+            }), "")
+        if args[1:3] == ["s3api", "put-object"]:
+            wrong_checksum = base64.b64encode(hashlib.sha256(b"different bytes").digest()).decode("ascii")
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "VersionId": "version-123",
+                "ChecksumSHA256": wrong_checksum,
+            }), "")
+        raise AssertionError("HeadObject must not run after a checksum mismatch")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="upload response checksum does not match"):
+        upload_encrypted_backup_to_s3(
+            backup, "s3://private-backups/prod/backup.gpg",
+        )
+    assert [call[1:3] for call in calls] == [
+        ["s3api", "get-bucket-versioning"],
+        ["s3api", "get-object-lock-configuration"],
+        ["s3api", "put-object"],
+    ]
+
+
 def test_offsite_upload_aborts_if_source_changes_during_put_object(tmp_path, monkeypatch):
     import base64
     import hashlib
