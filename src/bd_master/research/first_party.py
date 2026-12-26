@@ -236,7 +236,7 @@ class _TextExtractor(HTMLParser):
                 self._jsonld_size += len(chunk)
             return
         value = " ".join(data.split())
-        if not value:
+        if not value or _SECRET_TEXT_PATTERN.search(value):
             return
         if self._in_title:
             self.title_parts.append(value)
