@@ -29,7 +29,7 @@ _COMPANY_WEBSITE_SECRET_PATTERN = re.compile(
     r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"
     r"|\b(?:api[_-]?(?:key|token)|auth[_-]?token|bearer[_-]?token|access[_-]?token|"
     r"refresh[_-]?token|client[_-]?secret|private[_-]?key|secret[_-]?key|"
-    r"signing[_-]?key|credentials?|password)"
+    r"signing[_-]?key|credentials?|password|token|key)"
     r"\s*[:=]\s*['\"]?[^,\s'\";]{6,}"
 )
 
