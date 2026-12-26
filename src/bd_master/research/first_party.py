@@ -29,6 +29,17 @@ _SECRET_JSON_FIELD_NAMES = frozenset({
 })
 
 
+def _jsonld_object_pairs(pairs):
+    """Reject credential material before JSON object duplicate keys are collapsed."""
+    for key, item in pairs:
+        normalized_key = re.sub(r"[\\s_-]+", "_", key.strip().lower())
+        if normalized_key in _SECRET_JSON_FIELD_NAMES:
+            raise ValueError("JSON-LD contains a credential field")
+        if isinstance(item, str) and _SECRET_TEXT_PATTERN.search(item):
+            raise ValueError("JSON-LD contains credential material")
+    return dict(pairs)
+
+
 def _jsonld_contains_secret(value) -> bool:
     """Inspect decoded JSON-LD keys and strings with a fail-closed work bound."""
     pending = [value]
@@ -243,7 +254,7 @@ class _TextExtractor(HTMLParser):
             raw = "".join(self._jsonld_parts).strip()
             if raw and not _SECRET_TEXT_PATTERN.search(raw) and not _SECRET_JSON_KEY_PATTERN.search(raw):
                 try:
-                    structured = json.loads(raw)
+                    structured = json.loads(raw, object_pairs_hook=_jsonld_object_pairs)
                 except (TypeError, ValueError, RecursionError):
                     structured = None
                 if structured is not None and not _jsonld_contains_secret(structured):
