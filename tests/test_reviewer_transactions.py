@@ -42,6 +42,19 @@ def repository(tmp_path, capabilities=("signals:review",)):
                    ) VALUES(?,?,?,?,?)""",
                 (ISSUER, SUBJECT, capability, now, "security-admin"),
             )
+        connection.execute(
+            """INSERT INTO reviewer_principals(
+                   issuer,subject,tenant_id,enabled,created_at,updated_at
+               ) VALUES(?,?,?,?,?,?)""",
+            (ISSUER, "different-maker", TENANT, 1, now, now),
+        )
+        for capability in capabilities:
+            connection.execute(
+                """INSERT INTO reviewer_capabilities(
+                       issuer,subject,capability,granted_at,granted_by
+                   ) VALUES(?,?,?,?,?)""",
+                (ISSUER, "different-maker", capability, now, "security-admin"),
+            )
     return repo
 
 
