@@ -597,3 +597,6 @@ Extended the normalized denylist to include compact forms such as `clientsecret`
 
 
 CI update for compact-key regression head `30e02085920afc1ebfbc2dfdb9e9b1a653785f51`: push run `51933280449` and PR run `51933285485` both failed on retry attempt 2 before any steps with `runner_id=0`. No test process started. The runner allocation issue remains external to the test suite; no passing result is claimed.
+
+
+Expanded the credential-policy parity test to assert that the first-party JSON-LD field denylist, first-party URL query denylist and commercial observation query denylist are identical, in addition to matching free-text regexes. This keeps field-name coverage synchronized across all three ingestion boundaries.
