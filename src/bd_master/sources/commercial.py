@@ -135,9 +135,10 @@ class CommercialObservation:
             or port not in (None, 443)
         ):
             raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
+        decoded_parts = urlsplit(decoded_source_url)
         if any(
             re.sub(r"[\s_-]+", "_", key.strip().lower()) in _SECRET_URL_KEYS
-            for component in (parsed.query, parsed.fragment)
+            for component in (decoded_parts.query, decoded_parts.fragment)
             for key, _ in parse_qsl(component, keep_blank_values=True)
         ):
             raise CommercialAdapterError("source_url must not contain credential query parameters or fragments")
