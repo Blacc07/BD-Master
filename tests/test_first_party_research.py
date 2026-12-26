@@ -277,6 +277,22 @@ def test_text_extractor_omits_jsonld_with_unicode_escaped_credentials(raw):
     assert parser.structured_data == []
     assert parser.publication_dates == []
 
+def test_text_extractor_omits_jsonld_with_duplicate_object_keys():
+    from bd_master.research.first_party import _TextExtractor
+
+    parser = _TextExtractor()
+    parser.feed(
+        '<script type="application/ld+json">'
+        '{"datePublished":"2026-12-22T09:00:00Z",'
+        '"datePublished":"2025-01-01T00:00:00Z",'
+        '"description":"ordinary public text"}'
+        '</script>'
+    )
+
+    assert parser.structured_data == []
+    assert parser.publication_dates == []
+
+
 def test_text_extractor_caps_jsonld_publication_date_extraction():
     import json
     from bd_master.research.first_party import _TextExtractor
