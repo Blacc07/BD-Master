@@ -250,3 +250,6 @@ The field-name credential-material checks are recursive: nested JSON-LD objects 
 
 
 Commercial observation mapping keys are length-bounded before normalization or credential-pattern scanning. Oversized provider-controlled keys are rejected at the 64 KiB boundary, keeping validation work aligned with the payload's structural limits; a regression covers the boundary.
+
+
+Credential field matching applies Unicode NFKC compatibility normalization and case folding before separator normalization. This blocks full-width and other compatibility-form spellings of sensitive names (for example, full-width `access_token`) across JSON-LD keys, commercial payload keys and URL query parameters. Regression coverage exercises first-party and commercial inputs.
