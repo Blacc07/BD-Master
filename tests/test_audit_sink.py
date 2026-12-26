@@ -258,3 +258,22 @@ def test_audit_delivery_cli_requires_explicit_cross_account_configuration():
     assert args.minimum_retention_days == 365
     assert args.application_account_id != args.audit_bucket_owner_account_id
 
+def test_claimed_audit_attempt_count_includes_current_lease(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-attempt-count.sqlite3")
+    event = event_record()
+    seed_outbox(repo, event)
+    now = datetime.now(timezone.utc)
+    claimed = repo.claim_audit_outbox_batch(
+        worker_id="audit-worker-1",
+        now=now.isoformat(),
+        lease_expires_at=(now + timedelta(minutes=2)).isoformat(),
+    )
+    assert len(claimed) == 1
+    assert claimed[0]["delivery_attempt_count"] == 1
+    with repo._connect() as connection:
+        row = connection.execute(
+            "SELECT attempt_count FROM audit_outbox_delivery WHERE outbox_event_id=?",
+            (event["outbox_event_id"],),
+        ).fetchone()
+    assert row["attempt_count"] == 1
+
