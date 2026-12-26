@@ -135,6 +135,8 @@ def test_commercial_observation_rejects_credential_query_parameters():
         observation(source_url="https://research.example/report?access%20token=secret-value")
     with pytest.raises(CommercialAdapterError, match="credential material"):
         observation(source_url="https://research.example/report?%2574oken%253Dsecret-value")
+    with pytest.raises(CommercialAdapterError, match="excessive percent-encoding"):
+        observation(source_url="https://research.example/report?%252574oken%25253Dsecret-value")
     with pytest.raises(CommercialAdapterError, match="encoded controls"):
         observation(source_url="https://research.example/report?q=%25250A")
     with pytest.raises(CommercialAdapterError, match="credential material"):
