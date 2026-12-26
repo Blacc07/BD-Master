@@ -223,6 +223,10 @@ def test_commercial_observation_rejects_non_json_or_non_finite_payloads(payload)
     "payload",
     [
         {"access_token": "secret-token-value"},
+        {"token": "secret-token-value"},
+        {"key": "secret-key-material"},
+        {"nested": {"TOKEN": "secret-token-value"}},
+        {"nested": {"api key": "secret-key-value"}},
         {"nested": {"private-key": "secret-key-material"}},
         {" access_token ": "secret-token-value"},
         {"access token": "secret-token-value"},
