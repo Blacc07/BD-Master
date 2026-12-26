@@ -606,3 +606,6 @@ CI update for credential-policy parity code head `846fd52b01ab69af2b753683bcde81
 
 
 The docs-head CI retries also completed without runner allocation: push run `51933450154` and PR run `51933457975` both failed on attempt 2 with `runner_id=0`, before any steps. This confirms that the current CI blockage is not limited to the code/test commit. No workflow test process has run on the recent security changes.
+
+
+CI retry update for current integration/docs head `6517d35865c978d13be480befb2105f4bdaed154`: push run `51933588901` and PR run `51933593564` both failed on attempt 2 with `runner_id=0`, before any steps. No test code executed. The runner-allocation blocker remains unresolved after repeated retries across both code and documentation commits.
