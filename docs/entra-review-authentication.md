@@ -57,17 +57,21 @@ principal-scoped idempotency key, invokes a connection-aware mutation callback,
 writes an immutable local audit-outbox event, and stores the immutable response
 in the same SQLite transaction. Failure rolls all of those writes back. The
 outbox has bounded leases, retries, dead-lettering, and acknowledgement state.
-This is a local transactional foundation only: no HTTP routes, protected
-mutation call sites, authenticated administrator provisioning, live external
-audit sink, or independently acknowledged remote storage is configured. It
+A separate S3 Object Lock COMPLIANCE sink, bounded delivery worker, CLI command,
+and manual-only GitHub Actions workflow are implemented. They require a
+separate audit AWS account, cross-account workload role, versioned Object Lock
+bucket, KMS key, protected GitHub environment, and real live delivery drill;
+none of those resources has been configured or verified. No HTTP routes,
+protected mutation call sites, or authenticated administrator provisioning
+path is enabled. It
 also does not prove that the tenant has configured Conditional Access, MFA,
 the authentication context, app roles, or client assignments.
 
 Before any review endpoint can be enabled, implement and test a separately
 authenticated administrative provisioning and revocation process; wire every
-review mutation through the transaction boundary; configure and test an
-independent immutable audit sink and its real acknowledgement contract; add
-end-to-end HTTP tests; configure the real Entra tenant; and obtain independent
+legacy review mutation through the transaction boundary; configure the real
+Entra tenant; configure the cross-account S3 audit environment and complete a
+live delivery/restore drill; add end-to-end HTTP tests; and obtain independent
 security review. Keep all production review mutations disabled until those
 gates and real tenant configuration are verified.
 
@@ -108,3 +112,15 @@ make those methods a production service boundary. HTTP handlers must be added
 and all protected mutation call sites must be migrated before the service can
 be enabled. Tests exercise transaction commit, replay, conflict, rollback,
 authorization denial, and maker-checker behavior.
+
+
+## Independent audit sink
+
+The local outbox is paired with an S3 Object Lock COMPLIANCE sink and a manual
+delivery workflow. The sink requires a KMS key ARN in the audit account, checks
+the AWS caller identity against the application account, checks that the bucket
+owner is a different account, and verifies the exact object version, checksum,
+KMS encryption, and retention before acknowledging an event. See
+`docs/audit-outbox-delivery.md` for the environment contract and live acceptance
+checklist. The existence of this integration does not mean AWS resources or
+live acknowledgements have been configured.
