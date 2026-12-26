@@ -813,3 +813,10 @@ Static review found that uppercase tenant GUID configuration was validated but r
 - Latest implementation head: `d96f685fa356d4bb7d68ec777fad236de37db8fa`. No push workflow run was returned for this exact SHA. The Actions workflow is configured for `build/**`, but the GitHub integration has not returned a run that can execute or report the test suite. No passing test result is claimed.
 - Remaining blockers: secure first-administrator bootstrap; HTTP/API endpoints and authenticated session/request binding; migration of all legacy review mutation paths to the protected transaction boundary; real Entra configuration; independent AWS audit account/bucket/KMS/OIDC provisioning and live delivery/restore; operational alerting/runbooks; shadow trials; and independent security approval.
 
+## Reviewer request workflow follow-up — 2026-12-26
+
+- Hardened replay semantics: a repeated maker request now returns the current persisted decision status rather than a stale PENDING response. A repeated checker decision by the same checker and idempotency key returns the original immutable result without writing another audit event. A different checker cannot decide an already-decided request.
+- Added a revocation integration test proving that reviewer disablement and grant removal happen only after an independently approved persisted request.
+- Replaced the obsolete maker-provenance warning in the Entra authentication guide with the implemented persisted request workflow description.
+- Latest code/documentation head: `d6498889c645e973c5da8b78949c81d574624d6f`. The GitHub Actions API currently returns no push or pull_request run for this exact SHA. The tests remain unexecuted/unverified through available GitHub evidence.
+
