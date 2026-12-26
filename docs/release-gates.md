@@ -603,3 +603,6 @@ Expanded the credential-policy parity test to assert that the first-party JSON-L
 
 
 CI update for credential-policy parity code head `846fd52b01ab69af2b753683bcde8166b18ea157`: push run `51933415739` and PR run `51933421148` failed again on retry attempt 2 with `runner_id=0` and no workflow steps. The latest docs-head retries (`51933450154`, `51933457975`) are queued at last check. No tests have executed on the current changes.
+
+
+The docs-head CI retries also completed without runner allocation: push run `51933450154` and PR run `51933457975` both failed on attempt 2 with `runner_id=0`, before any steps. This confirms that the current CI blockage is not limited to the code/test commit. No workflow test process has run on the recent security changes.
