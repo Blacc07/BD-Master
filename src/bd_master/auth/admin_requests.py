@@ -146,8 +146,8 @@ def decide_reviewer_admin_request(
             """SELECT * FROM reviewer_admin_requests WHERE request_id=?""",
             (request_id,),
         ).fetchone()
-    if row is None or row["status"] != "PENDING":
-        raise KeyError("Pending reviewer administration request was not found")
+    if row is None:
+        raise KeyError("Reviewer administration request was not found")
     maker_id = (row["maker_issuer"], row["maker_subject"])
     if maker_id == checker.principal_id:
         raise ReviewerAuthorizationError("The requesting maker cannot approve their own request")
