@@ -508,3 +508,121 @@ def test_audit_outbox_bounds_payload_size_and_sink_receipt(tmp_path):
             sink_receipt="r" * 513, now="2026-12-26T10:02:00+00:00",
         )
 
+def test_review_idempotency_returns_original_result_for_same_principal_and_payload(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+
+    repo = SQLiteRepository(tmp_path / "review-idempotency.sqlite3")
+    key = "idempotency-key-0001"
+    request = {"operation": "signal.review", "signal_id": "signal-1", "decision": "DISMISS"}
+    with repo._connect() as connection:
+        reserved = repo.reserve_review_idempotency(
+            connection, issuer=ISSUER, subject=SUBJECT,
+            idempotency_key=key, request_payload=request,
+            now="2026-12-26T10:00:00+00:00",
+        )
+        assert reserved["replayed"] is False
+        repo.complete_review_idempotency(
+            connection, issuer=ISSUER, subject=SUBJECT,
+            idempotency_key=key,
+            response={"review_id": "review-123", "state": "DISMISSED"},
+            completed_at="2026-12-26T10:00:01+00:00",
+        )
+
+    with repo._connect() as connection:
+        replay = repo.reserve_review_idempotency(
+            connection, issuer=ISSUER, subject=SUBJECT,
+            idempotency_key=key, request_payload=request,
+            now="2026-12-26T10:05:00+00:00",
+        )
+
+    assert replay["replayed"] is True
+    assert replay["response"] == {"review_id": "review-123", "state": "DISMISSED"}
+    assert replay["completed_at"] == "2026-12-26T10:00:01+00:00"
+
+
+def test_review_idempotency_rejects_same_key_with_changed_request(tmp_path):
+    from bd_master.database.repository import IdempotencyConflictError
+
+    repo = SQLiteRepository(tmp_path / "review-idempotency-conflict.sqlite3")
+    key = "idempotency-key-0002"
+    with repo._connect() as connection:
+        repo.reserve_review_idempotency(
+            connection, issuer=ISSUER, subject=SUBJECT,
+            idempotency_key=key, request_payload={"decision": "APPROVE"},
+            now="2026-12-26T10:00:00+00:00",
+        )
+    with repo._connect() as connection:
+        with pytest.raises(IdempotencyConflictError, match="different request"):
+            repo.reserve_review_idempotency(
+                connection, issuer=ISSUER, subject=SUBJECT,
+                idempotency_key=key, request_payload={"decision": "REJECT"},
+                now="2026-12-26T10:01:00+00:00",
+            )
+
+
+def test_review_idempotency_scope_includes_authenticated_principal(tmp_path):
+    repo = SQLiteRepository(tmp_path / "review-idempotency-principal.sqlite3")
+    key = "idempotency-key-0003"
+    with repo._connect() as connection:
+        first = repo.reserve_review_idempotency(
+            connection, issuer=ISSUER, subject=SUBJECT,
+            idempotency_key=key, request_payload={"operation": "signal.review"},
+            now="2026-12-26T10:00:00+00:00",
+        )
+    with repo._connect() as connection:
+        second = repo.reserve_review_idempotency(
+            connection, issuer=ISSUER, subject="different-subject",
+            idempotency_key=key, request_payload={"operation": "signal.review"},
+            now="2026-12-26T10:00:00+00:00",
+        )
+    assert first["replayed"] is False
+    assert second["replayed"] is False
+
+
+def test_review_idempotency_request_and_result_are_immutable(tmp_path):
+    repo = SQLiteRepository(tmp_path / "review-idempotency-immutable.sqlite3")
+    key = "idempotency-key-0004"
+    with repo._connect() as connection:
+        repo.reserve_review_idempotency(
+            connection, issuer=ISSUER, subject=SUBJECT,
+            idempotency_key=key, request_payload={"operation": "signal.review"},
+            now="2026-12-26T10:00:00+00:00",
+        )
+        repo.complete_review_idempotency(
+            connection, issuer=ISSUER, subject=SUBJECT,
+            idempotency_key=key, response={"result": "ok"},
+            completed_at="2026-12-26T10:00:01+00:00",
+        )
+    with repo._connect() as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            connection.execute(
+                """UPDATE review_idempotency_requests SET request_sha256=?
+                   WHERE issuer=? AND subject=? AND idempotency_key=?""",
+                ("0" * 64, ISSUER, SUBJECT, key),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            connection.execute(
+                """DELETE FROM review_idempotency_results
+                   WHERE issuer=? AND subject=? AND idempotency_key=?""",
+                (ISSUER, SUBJECT, key),
+            )
+
+
+def test_review_idempotency_reservation_rolls_back_with_parent_transaction(tmp_path):
+    repo = SQLiteRepository(tmp_path / "review-idempotency-rollback.sqlite3")
+    key = "idempotency-key-0005"
+    with pytest.raises(RuntimeError):
+        with repo._connect() as connection:
+            repo.reserve_review_idempotency(
+                connection, issuer=ISSUER, subject=SUBJECT,
+                idempotency_key=key, request_payload={"operation": "signal.review"},
+                now="2026-12-26T10:00:00+00:00",
+            )
+            raise RuntimeError("simulate failed protected operation")
+    with repo._connect() as connection:
+        assert connection.execute(
+            """SELECT 1 FROM review_idempotency_requests
+               WHERE issuer=? AND subject=? AND idempotency_key=?""",
+            (ISSUER, SUBJECT, key),
+        ).fetchone() is None
+
