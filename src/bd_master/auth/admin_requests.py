@@ -9,7 +9,7 @@ from uuid import uuid4
 from bd_master.auth.entra import (
     ReviewerAuthorizationError, ReviewerPrincipal, authorize_reviewer,
 )
-from bd_master.auth.policy import ALLOWED_REVIEWER_CAPABILITIES if False else REVIEW_OPERATION_CAPABILITIES
+from bd_master.auth.policy import REVIEW_OPERATION_CAPABILITIES
 from bd_master.auth.transactions import execute_protected_review_transaction
 from bd_master.database.repository import SQLiteRepository
 
