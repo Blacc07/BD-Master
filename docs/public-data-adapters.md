@@ -238,3 +238,6 @@ First-party JSON-LD blocks that contain common credential-bearing field names or
 
 
 Credential filtering is applied consistently to first-party and commercial adapter inputs. The text detectors share the same expression, and the JSON-LD field denylist, first-party URL query denylist and commercial URL/provider-payload denylist are kept in parity by regression tests. URL validators decode at most three percent-encoding rounds and fail closed if further decoding remains possible; query/fragment keys are checked after decoding, including empty-valued compact credential names. JSON-LD is parsed before publication, inspected after Unicode escape decoding, and checked with an object-pairs hook before duplicate keys can be collapsed. Malformed, over-deep, over-bound or credential-contaminated JSON-LD blocks are omitted, including their publication dates.
+
+
+**Duplicate JSON object keys:** the first-party JSON-LD object-pairs hook now rejects every duplicate key (including repeated publication metadata keys) before Python constructs a dictionary. This prevents last-value-wins ambiguity in structured source metadata, in addition to rejecting credential-bearing field names and values. The extractor drops the entire affected JSON-LD block and its publication dates. A regression covers conflicting duplicate `datePublished` keys.
