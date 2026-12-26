@@ -34,6 +34,11 @@ _SECRET_TEXT_PATTERN = re.compile(
     r"signing[\s_-]*key|credentials?|password|token|key)"
     r"\s*[:=]\s*['\"]?[^,\s'\";]{1,}"
 )
+def _contains_secret_material(value: str) -> bool:
+    """Detect credential-like text after Unicode compatibility normalization."""
+    return bool(_SECRET_TEXT_PATTERN.search(unicodedata.normalize("NFKC", value)))
+
+
 def _normalize_secret_key(value: str) -> str:
     """Normalize compatibility Unicode and separators before credential matching."""
     normalized = unicodedata.normalize("NFKC", value).casefold().strip()
@@ -149,10 +154,10 @@ class CommercialObservation:
             for key, _ in parse_qsl(component, keep_blank_values=True)
         ):
             raise CommercialAdapterError("source_url must not contain credential query parameters or fragments")
-        if _SECRET_TEXT_PATTERN.search(decoded_source_url):
+        if _contains_secret_material(decoded_source_url):
             raise CommercialAdapterError("source_url appears to contain credential material")
         if any(
-            _SECRET_TEXT_PATTERN.search(text)
+            _contains_secret_material(text)
             for text in (self.source_name, self.source_group, self.excerpt)
         ):
             raise CommercialAdapterError("provenance text appears to contain credential material")
@@ -177,7 +182,7 @@ class CommercialObservation:
             if isinstance(item, str):
                 if len(item) > MAX_OBSERVATION_PAYLOAD_BYTES:
                     raise CommercialAdapterError("observation string exceeds the 64 KiB limit")
-                if _SECRET_TEXT_PATTERN.search(item):
+                if _contains_secret_material(item):
                     raise CommercialAdapterError("observation payload appears to contain credential material")
                 return item
             if isinstance(item, float):
@@ -193,7 +198,7 @@ class CommercialObservation:
                         raise CommercialAdapterError("observation mapping key exceeds the 64 KiB limit")
                     if _normalize_secret_key(key) in _SECRET_QUERY_KEYS:
                         raise CommercialAdapterError("observation payload must not contain credential fields")
-                    if _SECRET_TEXT_PATTERN.search(key):
+                    if _contains_secret_material(key):
                         raise CommercialAdapterError("observation payload field name contains credential material")
                     frozen[key] = freeze(nested, depth + 1)
                 return MappingProxyType(frozen)
