@@ -247,3 +247,6 @@ Credential detection also inspects provider-controlled JSON object field names, 
 
 
 The field-name credential-material checks are recursive: nested JSON-LD objects and nested commercial observation mappings are inspected before structured content is accepted or serialized. Regression cases place credential assignments in nested object keys, not only top-level fields.
+
+
+Commercial observation mapping keys are length-bounded before normalization or credential-pattern scanning. Oversized provider-controlled keys are rejected at the 64 KiB boundary, keeping validation work aligned with the payload's structural limits; a regression covers the boundary.
