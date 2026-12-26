@@ -715,7 +715,7 @@ CI status for strict JSON-LD numeric parsing: code/test head `b43df157a0f15cd106
 - Added a read-only repository lookup. It does not provision identities, trust token roles as local grants, or expose review mutation routes.
 - Wired the lookup contract into the fail-closed authorization helper, including tenant binding and current capability checks.
 - Added registry tests for provisioned/unprovisioned/disabled identities, malformed identity keys, capability denial, immediate grant revocation, database constraints, and tenant mismatch. Entra client GUID comparison is normalized case-insensitively.
-- Latest implementation head: `ef3aa3c07a69d4a9060dc745e777cebef4d3a8ba`. No GitHub Actions run was returned for this exact head at the time of this update; these new tests are **not verified as executed**.
+- Latest implementation head: `8ffbc8df5decc39c8a7b5647f1957f48050c4399` (includes later audit-outbox and operation-policy tests); these tests are **not verified as executed**.
 - Remaining reviewer blockers: authenticated administrative provisioning/revocation, operation-to-capability policy, separation of duties, transactional audit outbox, independent immutable audit acknowledgement, HTTP integration, real tenant configuration, and independent security review. Production review mutations remain disabled.
 
 
@@ -725,4 +725,14 @@ CI status for strict JSON-LD numeric parsing: code/test head `b43df157a0f15cd106
 - Added a repository insertion primitive that accepts the caller's existing SQLite connection; protected state changes can therefore insert their audit event and delivery row in the same transaction.
 - Added tests for payload hashing, immutable event rows, mutable delivery bookkeeping, rollback atomicity, and rejection of non-finite JSON values.
 - This is a foundation only: no protected review mutation currently calls the helper, no delivery worker or lease/retry protocol is wired, and no independent sink has acknowledged an event. Do not treat the external audit gate as passed.
-- Latest implementation head after this work: `1320ce4bbea50d6b74283661f202f68435b07642` (repository import correction follows). Tests have not been executed successfully in CI.
+- Latest implementation head after this work: `6209427082d499677921396a6acd23756db707c3`. Tests have not been executed successfully in CI.
+
+
+## Audit delivery and operation policy hardening — 2026-12-26
+
+- Added atomic batch leasing using SQLite `BEGIN IMMEDIATE`, preventing two workers from claiming the same ready event at once.
+- Expired leases can be reclaimed; acknowledgement and retry require the current worker's live lease.
+- Added bounded dead-letter transitions, with sanitized error-code identifiers rather than provider exception text.
+- Added a fixed operation-to-capability allowlist. Unknown operation names fail closed; routes must authorize a declared operation rather than accepting a capability from user input.
+- Regression tests cover exclusive claims, lease expiry/reclaim, stale-worker denial, retry scheduling, dead-letter limits, and fixed operation mapping.
+- These tests are committed but not executed in a functioning CI run. The delivery worker, external sink client, protected-route wiring, and independent sink proof remain outstanding.
