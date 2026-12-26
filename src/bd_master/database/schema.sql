@@ -588,3 +588,52 @@ CREATE TABLE IF NOT EXISTS reviewer_capabilities (
 
 CREATE INDEX IF NOT EXISTS idx_reviewer_capabilities_principal
     ON reviewer_capabilities(issuer, subject);
+
+-- Immutable audit payloads are written in the same DB transaction as the
+-- protected state change. Delivery bookkeeping is isolated in a mutable table.
+CREATE TABLE IF NOT EXISTS audit_outbox_events (
+    outbox_event_id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL CHECK(length(trim(event_type)) > 0),
+    actor_issuer TEXT NOT NULL CHECK(length(trim(actor_issuer)) > 0),
+    actor_subject TEXT NOT NULL CHECK(length(trim(actor_subject)) > 0),
+    entity_type TEXT NOT NULL CHECK(length(trim(entity_type)) > 0),
+    entity_id TEXT NOT NULL CHECK(length(trim(entity_id)) > 0),
+    payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
+    payload_sha256 TEXT NOT NULL CHECK(length(payload_sha256) = 64),
+    occurred_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_outbox_events_no_update
+BEFORE UPDATE ON audit_outbox_events
+BEGIN
+    SELECT RAISE(ABORT, 'audit outbox event payloads are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_audit_outbox_events_no_delete
+BEFORE DELETE ON audit_outbox_events
+BEGIN
+    SELECT RAISE(ABORT, 'audit outbox event payloads are immutable');
+END;
+
+CREATE TABLE IF NOT EXISTS audit_outbox_delivery (
+    outbox_event_id TEXT PRIMARY KEY REFERENCES audit_outbox_events(outbox_event_id),
+    state TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK(state IN ('PENDING','IN_FLIGHT','RETRY','ACKNOWLEDGED','DEAD_LETTER')),
+    attempt_count INTEGER NOT NULL DEFAULT 0 CHECK(attempt_count >= 0),
+    available_at TEXT NOT NULL,
+    lease_owner TEXT,
+    lease_expires_at TEXT,
+    acknowledged_at TEXT,
+    sink_receipt TEXT,
+    last_error_code TEXT,
+    updated_at TEXT NOT NULL,
+    CHECK(
+        (state='IN_FLIGHT' AND lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL)
+        OR (state<>'IN_FLIGHT' AND lease_owner IS NULL AND lease_expires_at IS NULL)
+    ),
+    CHECK(
+        (state='ACKNOWLEDGED' AND acknowledged_at IS NOT NULL AND sink_receipt IS NOT NULL)
+        OR (state<>'ACKNOWLEDGED' AND acknowledged_at IS NULL AND sink_receipt IS NULL)
+    )
+);
+CREATE INDEX IF NOT EXISTS idx_audit_outbox_delivery_ready
+    ON audit_outbox_delivery(state, available_at, updated_at);
