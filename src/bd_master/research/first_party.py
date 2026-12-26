@@ -32,7 +32,7 @@ _SECRET_JSON_FIELD_NAMES = frozenset({
 def _jsonld_object_pairs(pairs):
     """Reject credential material before JSON object duplicate keys are collapsed."""
     for key, item in pairs:
-        normalized_key = re.sub(r"[\\s_-]+", "_", key.strip().lower())
+        normalized_key = re.sub(r"[\s_-]+", "_", key.strip().lower())
         if normalized_key in _SECRET_JSON_FIELD_NAMES:
             raise ValueError("JSON-LD contains a credential field")
         if isinstance(item, str) and _SECRET_TEXT_PATTERN.search(item):
