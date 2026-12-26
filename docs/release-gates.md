@@ -583,3 +583,6 @@ The fail-closed JSON-LD behavior also changes the oversized malformed-chunk regr
 
 
 A final key-normalization review found that repeated underscore separators were not collapsed by the decoded JSON-LD and commercial mapping-key normalizers. They now normalize whitespace, hyphens and one-or-more underscores consistently before credential-key matching. Added tests for Unicode-escaped `access__token`, nested `api___key`, and `access__token` URL query parameters.
+
+
+A further JSON parser review found that ordinary `json.loads` collapses duplicate object keys before post-parse inspection. A malicious JSON-LD object could therefore place an escaped credential-bearing value in an earlier duplicate key and overwrite it with a harmless later value. JSON-LD now uses an `object_pairs_hook` that rejects credential field names and credential-like string values before duplicate keys are collapsed; the bounded post-parse traversal remains for nested arrays/strings. Added a duplicate-key regression with a Unicode-escaped assignment separator.
