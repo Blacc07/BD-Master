@@ -318,6 +318,7 @@ def test_backup_retention_ignores_symlinks_and_rejects_unsafe_options(tmp_path):
 
 
 def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path, monkeypatch):
+    import base64
     import hashlib
     import json
     import os
@@ -346,7 +347,7 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
         if args[1:3] == ["s3api", "put-object"]:
             source_fd = kwargs["pass_fds"][0]
             assert os.lseek(source_fd, 0, os.SEEK_CUR) == 0
-            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123"}), "")
+            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123", "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode("ascii")}), "")
         return subprocess.CompletedProcess(
             args, 0,
             json.dumps({
@@ -354,6 +355,7 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
             "VersionId": "version-123",
                 "LastModified": datetime.now(timezone.utc).isoformat(),
                 "Metadata": {"sha256": digest},
+                "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
                 "ServerSideEncryption": "AES256",
                 "ObjectLockMode": "COMPLIANCE",
                 "ObjectLockRetainUntilDate": (
@@ -380,6 +382,7 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
 
 
 def test_offsite_upload_supports_explicit_kms_and_rejects_remote_mismatch(tmp_path, monkeypatch):
+    import base64
     import hashlib
     import json
     import subprocess
@@ -404,7 +407,7 @@ def test_offsite_upload_supports_explicit_kms_and_rejects_remote_mismatch(tmp_pa
                 },
             }), "")
         if args[1:3] == ["s3api", "put-object"]:
-            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123"}), "")
+            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123", "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode("ascii")}), "")
         return subprocess.CompletedProcess(
             args, 0,
             json.dumps({
@@ -412,6 +415,7 @@ def test_offsite_upload_supports_explicit_kms_and_rejects_remote_mismatch(tmp_pa
             "VersionId": "version-123",
                 "LastModified": datetime.now(timezone.utc).isoformat(),
                 "Metadata": {"sha256": digest},
+                "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
                 "ServerSideEncryption": "aws:kms",
                 "ObjectLockMode": "COMPLIANCE",
                 "ObjectLockRetainUntilDate": (
@@ -1010,6 +1014,7 @@ def test_backup_retention_skips_file_replaced_after_planning(tmp_path, monkeypat
 def test_offsite_upload_rejects_missing_or_weak_object_lock(
     tmp_path, monkeypatch, lock_mode, retention_days,
 ):
+    import base64
     import hashlib
     import json
     import subprocess
@@ -1033,12 +1038,13 @@ def test_offsite_upload_rejects_missing_or_weak_object_lock(
                 },
             }), "")
         if args[1:3] == ["s3api", "put-object"]:
-            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123"}), "")
+            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123", "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode("ascii")}), "")
         metadata = {
             "ContentLength": len(payload),
             "VersionId": "version-123",
                 "LastModified": datetime.now(timezone.utc).isoformat(),
             "Metadata": {"sha256": digest},
+                "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
             "ServerSideEncryption": "AES256",
             "ObjectLockRetainUntilDate": (
                 datetime.now(timezone.utc) + timedelta(days=retention_days)
@@ -1234,6 +1240,7 @@ def test_offsite_download_rejects_null_s3_version_id_before_download(tmp_path, m
 
 
 def test_offsite_upload_rejects_unversioned_s3_object(tmp_path, monkeypatch):
+    import base64
     import hashlib
     import json
     import subprocess
@@ -1257,12 +1264,13 @@ def test_offsite_upload_rejects_unversioned_s3_object(tmp_path, monkeypatch):
                 },
             }), "")
         if args[1:3] == ["s3api", "put-object"]:
-            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123"}), "")
+            return subprocess.CompletedProcess(args, 0, json.dumps({"VersionId": "version-123", "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode("ascii")}), "")
         return subprocess.CompletedProcess(args, 0, json.dumps({
             "VersionId": "null",
             "ContentLength": len(payload),
             "LastModified": datetime.now(timezone.utc).isoformat(),
             "Metadata": {"sha256": digest},
+                "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
             "ServerSideEncryption": "AES256",
             "ObjectLockMode": "COMPLIANCE",
             "ObjectLockRetainUntilDate": (
