@@ -2,6 +2,7 @@ import pytest
 
 from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
 from bd_master.auth.policy import (
+    MAKER_CHECKER_OPERATIONS,
     REVIEW_OPERATION_CAPABILITIES,
     authorize_independent_reviewer_operation,
     authorize_reviewer_operation,
@@ -34,6 +35,10 @@ def lookup_for(capabilities):
 
 @pytest.mark.parametrize("operation,capability", list(REVIEW_OPERATION_CAPABILITIES.items()))
 def test_each_known_operation_maps_to_its_fixed_least_privilege_capability(operation, capability):
+    if operation in MAKER_CHECKER_OPERATIONS:
+        with pytest.raises(ReviewerAuthorizationError, match="requires maker-checker"):
+            authorize_reviewer_operation(reviewer(), operation, lookup_for({capability}))
+        return
     record = authorize_reviewer_operation(
         reviewer(), operation, lookup_for({capability})
     )
