@@ -561,3 +561,6 @@ Static review found that link-discovery hrefs were checked after up to three per
 
 
 A follow-up adversarial review found that a bounded three-round decode alone could leave a fourth-round encoded credential assignment unresolved. Source URL validators now fail closed if percent-encoding remains decodable after the three-round limit; link discovery drops such hrefs. Added four-level encoding regressions across official-page URLs, discovered links and commercial source URLs. This prevents arbitrarily nested percent-encoding from bypassing the bounded detector rather than attempting unbounded decoding.
+
+
+CI verification update: workflow runs for the docs/test head `768ba6f73024c4737353ee9e05f9e70ce0bc9946` (push `51932075125`, PR `51932079871`) failed on both initial and retry attempts before any workflow step, with `runner_id=0`. No test runner was allocated; the code and regression tests have not executed in CI. This remains an infrastructure blocker, not a test failure result.
