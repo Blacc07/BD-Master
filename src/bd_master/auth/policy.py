@@ -68,9 +68,25 @@ def authorize_independent_reviewer_operation(
             or any(not isinstance(value, str) or not value.strip()
                    for value in maker_principal_id)):
         raise ReviewerAuthorizationError("A stable maker identity is required")
+    if maker_principal_id[0] != principal.issuer:
+        raise ReviewerAuthorizationError("Maker identity must belong to the authenticated tenant")
     if principal.principal_id == maker_principal_id:
         raise ReviewerAuthorizationError("A reviewer cannot approve their own action")
     if not isinstance(operation, str) or operation not in REVIEW_OPERATION_CAPABILITIES:
         raise ReviewerAuthorizationError("Reviewer operation is not recognized")
     capability = REVIEW_OPERATION_CAPABILITIES[operation]
+    try:
+        maker_record = principal_lookup(maker_principal_id)
+    except Exception:
+        raise ReviewerAuthorizationError("Maker authorization lookup failed") from None
+    if (not isinstance(maker_record, Mapping)
+            or maker_record.get("enabled") is not True
+            or maker_record.get("issuer") != maker_principal_id[0]
+            or maker_record.get("subject") != maker_principal_id[1]
+            or maker_record.get("tenant_id") != principal.tenant_id):
+        raise ReviewerAuthorizationError("Maker principal is disabled, unknown, or outside the tenant")
+    maker_capabilities = maker_record.get("capabilities")
+    if (not isinstance(maker_capabilities, (set, frozenset, list, tuple))
+            or capability not in maker_capabilities):
+        raise ReviewerAuthorizationError("Maker principal lacks the required operation capability")
     return authorize_reviewer(principal, capability, principal_lookup)
