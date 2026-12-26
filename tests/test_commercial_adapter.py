@@ -254,6 +254,26 @@ def test_company_observation_validation_rejects_duplicate_dimension_source():
         )
 
 
+def test_company_observation_validation_rejects_oversized_result():
+    item = observation()
+    with pytest.raises(CommercialAdapterError, match="more than 100 observations"):
+        validate_company_observations(
+            [item] * 101,
+            company_id="company-1",
+            pipeline=Pipeline.CRYPTO_PAYMENTS,
+        )
+
+
+def test_company_observation_validation_rejects_unsafe_expected_company_id():
+    item = observation()
+    with pytest.raises(CommercialAdapterError, match="credential material"):
+        validate_company_observations(
+            [item],
+            company_id="ａｐｉ＿ｋｅｙ＝leakedsecretvalue",
+            pipeline=Pipeline.CRYPTO_PAYMENTS,
+        )
+
+
 def test_company_observation_validation_accepts_empty_result_and_valid_records():
     item = observation()
     assert validate_company_observations(
