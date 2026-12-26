@@ -34,9 +34,11 @@ _SECRET_TEXT_PATTERN = re.compile(
     r"\s*[:=]\s*['\"]?[^,\s'\";]{1,}"
 )
 _SECRET_QUERY_KEYS = frozenset({
-    "api_key", "apikey", "api_token", "auth_token", "bearer_token",
-    "access_token", "refresh_token", "client_secret", "private_key",
-    "secret_key", "signing_key", "credential", "credentials",
+    "api_key", "apikey", "api_token", "apitoken", "auth_token", "authtoken",
+    "bearer_token", "bearertoken", "access_token", "accesstoken",
+    "refresh_token", "refreshtoken", "client_secret", "clientsecret",
+    "private_key", "privatekey", "secret_key", "secretkey",
+    "signing_key", "signingkey", "credential", "credentials",
     "secret", "password", "authorization", "token", "key",
 })
 _SECRET_URL_KEYS = _SECRET_QUERY_KEYS | {"token", "key"}
