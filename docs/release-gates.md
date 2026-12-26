@@ -553,3 +553,8 @@ URL credential filtering is bounded against repeated percent-encoding: href valu
 ## Short credential assignment detection — 2026-12-26
 
 A final regex review found that free-text credential assignments required a value of at least six characters to trigger filtering. That minimum could allow unusually short credentials to enter research output. The first-party extractor and commercial observation validator now reject any non-empty value after recognized credential labels. Added regressions for short forms such as `token=x` and `key: ab` in link discovery and commercial provenance. These new tests are committed but remain unexecuted while GitHub hosted runners fail allocation.
+
+
+## Repeated URL decoding at source boundaries — 2026-12-26
+
+Static review found that link-discovery hrefs were checked after up to three percent-decoding rounds, but the official-page URL validator and commercial source URL validator decoded only once. Both source-boundary validators now perform the same bounded three-round decoding before rejecting credential-like assignments and encoded control/backslash characters. Added regressions for a double-encoded token assignment in both URL paths and a triply encoded control character in commercial provenance. The latest push/PR runs for prior code head `70d98cc6bd2727a8ead0a31aa046b777802f747f` failed before any steps with `runner_id=0`; the new regression suite has not executed. No test pass is claimed.
