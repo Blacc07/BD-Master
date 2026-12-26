@@ -51,10 +51,11 @@ class EntraReviewerConfig:
         auth_context = env.get("BD_REVIEW_ENTRA_REQUIRED_AUTH_CONTEXT", "").strip()
         if not _GUID.fullmatch(tenant):
             raise ReviewerAuthenticationError("A valid single-tenant Entra tenant ID is required")
+        tenant = tenant.lower()
         if not audience:
             raise ReviewerAuthenticationError("The reviewer API audience is required")
-        if not clients:
-            raise ReviewerAuthenticationError("At least one authorized client application ID is required")
+        if not clients or any(not _GUID.fullmatch(item) for item in clients):
+            raise ReviewerAuthenticationError("Authorized client application IDs must be valid GUIDs")
         if not auth_context:
             raise ReviewerAuthenticationError("The required Entra authentication context is required")
         issuer = f"https://login.microsoftonline.com/{tenant}/v2.0"
@@ -125,11 +126,14 @@ class EntraReviewerAuthenticator:
             # Do not propagate provider/JWT exceptions; they may contain token data.
             raise ReviewerAuthenticationError("Bearer token verification failed") from None
 
-        if header.get("alg") != "RS256" or header.get("typ", "JWT").upper() != "JWT":
+        token_type = header.get("typ", "JWT")
+        if (not isinstance(header, Mapping) or header.get("alg") != "RS256"
+                or not isinstance(token_type, str) or token_type.upper() != "JWT"):
             raise ReviewerAuthenticationError("Unsupported access-token header")
         if claims.get("ver") != "2.0":
             raise ReviewerAuthenticationError("Only Entra v2 access tokens are accepted")
-        if claims.get("tid", "").lower() != self.config.tenant_id:
+        token_tenant = claims.get("tid")
+        if not isinstance(token_tenant, str) or token_tenant.lower() != self.config.tenant_id:
             raise ReviewerAuthenticationError("Token tenant does not match configured tenant")
 
         client_id = claims.get("azp") or claims.get("appid")
