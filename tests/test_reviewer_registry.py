@@ -629,3 +629,33 @@ def test_review_idempotency_reservation_rolls_back_with_parent_transaction(tmp_p
             (ISSUER, SUBJECT, key),
         ).fetchone() is None
 
+def test_audit_outbox_rejects_naive_or_non_future_lease_timestamps(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox-time-validation.sqlite3")
+    with pytest.raises(ValueError, match="timezone"):
+        repo.claim_audit_outbox_batch(
+            worker_id="worker-a", now="2026-12-26T10:00:00",
+            lease_expires_at="2026-12-26T10:05:00+00:00",
+        )
+    with pytest.raises(ValueError, match="later than"):
+        repo.claim_audit_outbox_batch(
+            worker_id="worker-a", now="2026-12-26T10:00:00+00:00",
+            lease_expires_at="2026-12-26T09:59:00+00:00",
+        )
+
+
+@pytest.mark.parametrize("key", [
+    "short",
+    "contains spaces-123",
+    "control\\ncharacter-123",
+    "unicode-ключ-123456",
+])
+def test_review_idempotency_rejects_unsafe_keys(tmp_path, key):
+    repo = SQLiteRepository(tmp_path / "review-idempotency-key-validation.sqlite3")
+    with repo._connect() as connection:
+        with pytest.raises(ValueError, match="safe ASCII"):
+            repo.reserve_review_idempotency(
+                connection, issuer=ISSUER, subject=SUBJECT,
+                idempotency_key=key, request_payload={"operation": "signal.review"},
+                now="2026-12-26T10:00:00+00:00",
+            )
+
