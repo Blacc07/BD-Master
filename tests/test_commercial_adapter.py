@@ -108,6 +108,8 @@ def test_commercial_observation_rejects_unsafe_source_urls(url):
         ("source_group", "password: hunter2-secret"),
         ("excerpt", "private_key=supersecretvalue"),
         ("excerpt", "api_token: abcdefghijkl"),
+        ("excerpt", "token=supersecretvalue"),
+        ("source_name", "key: anothersecretvalue"),
     ],
 )
 def test_commercial_observation_rejects_credential_material_in_provenance(field, value):
