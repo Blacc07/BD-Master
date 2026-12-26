@@ -660,3 +660,46 @@ BEGIN
     SELECT RAISE(ABORT, 'invalid audit outbox delivery state transition');
 END;
 
+-- Idempotency requests bind one key to one authenticated principal and
+-- canonical request digest. Result publication is immutable and one-time.
+CREATE TABLE IF NOT EXISTS review_idempotency_requests (
+    issuer TEXT NOT NULL CHECK(length(trim(issuer)) > 0),
+    subject TEXT NOT NULL CHECK(length(trim(subject)) > 0),
+    idempotency_key TEXT NOT NULL CHECK(length(idempotency_key) BETWEEN 16 AND 128),
+    request_sha256 TEXT NOT NULL CHECK(length(request_sha256) = 64),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(issuer,subject,idempotency_key)
+) WITHOUT ROWID;
+
+CREATE TRIGGER IF NOT EXISTS trg_review_idempotency_requests_no_update
+BEFORE UPDATE ON review_idempotency_requests
+BEGIN
+    SELECT RAISE(ABORT, 'review idempotency requests are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_review_idempotency_requests_no_delete
+BEFORE DELETE ON review_idempotency_requests
+BEGIN
+    SELECT RAISE(ABORT, 'review idempotency requests are immutable');
+END;
+
+CREATE TABLE IF NOT EXISTS review_idempotency_results (
+    issuer TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    response_json TEXT NOT NULL CHECK(json_valid(response_json)),
+    completed_at TEXT NOT NULL,
+    PRIMARY KEY(issuer,subject,idempotency_key),
+    FOREIGN KEY(issuer,subject,idempotency_key)
+        REFERENCES review_idempotency_requests(issuer,subject,idempotency_key)
+) WITHOUT ROWID;
+
+CREATE TRIGGER IF NOT EXISTS trg_review_idempotency_results_no_update
+BEFORE UPDATE ON review_idempotency_results
+BEGIN
+    SELECT RAISE(ABORT, 'review idempotency results are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_review_idempotency_results_no_delete
+BEFORE DELETE ON review_idempotency_results
+BEGIN
+    SELECT RAISE(ABORT, 'review idempotency results are immutable');
+END;
