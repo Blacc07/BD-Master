@@ -83,6 +83,24 @@ def test_text_extractor_preserves_bounded_jsonld_but_not_script_text():
 
 
 
+def test_text_extractor_omits_credential_like_plain_text_and_title():
+    from bd_master.research.first_party import _TextExtractor
+
+    parser = _TextExtractor()
+    parser.feed("""
+        <html><head><title>token=supersecretvalue</title></head>
+        <body><p>Normal company description.</p>
+        <p>key: anothersecretvalue</p>
+        <p>Institutional services and market activity.</p></body></html>
+    """)
+
+    assert parser.title_parts == []
+    assert parser.text_parts == [
+        "Normal company description.",
+        "Institutional services and market activity.",
+    ]
+
+
 def test_text_extractor_reads_article_publication_date_metadata():
     from bd_master.research.first_party import _TextExtractor
 
