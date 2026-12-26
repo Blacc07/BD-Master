@@ -128,12 +128,16 @@ live acknowledgements have been configured.
 
 ## Reviewer administration
 
-`provision_reviewer` and `revoke_reviewer` use the atomic transaction
-boundary and the fixed `reviewer.administer` operation. They require distinct
-requester, checker, and target identities; constrain the target to the configured
-tenant; accept only capabilities from the operation allowlist; and record
-immutable audit-outbox events. Revocation disables the principal and removes
-all capability grants. These service functions are not exposed through HTTP or
+`create_reviewer_admin_request` authenticates the maker against the live
+reviewer registry and persists an immutable request containing the maker's
+stable issuer/subject, tenant, action, target, requested capabilities and notes.
+It does not mutate reviewer grants. `decide_reviewer_admin_request` loads that
+persisted request, requires a distinct authenticated checker with the same
+reviewer-administration capability, rechecks the request inside the protected
+transaction, and atomically applies or rejects it with an audit-outbox event.
+Approval updates the request decision metadata exactly once. The previous
+direct provision/revoke functions are disabled because they accepted a
+caller-supplied maker identity. These services are not exposed through HTTP or
 CLI.
 
 A first administrator cannot be created by these functions because that would
