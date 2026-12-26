@@ -283,7 +283,7 @@ def test_text_extractor_omits_jsonld_with_credentials_embedded_in_keys():
     parser = _TextExtractor()
     parser.feed(
         '<script type="application/ld+json">'
-        '{"metadata api_key=leaked-secret":"ordinary value"}'
+        '{"details":{"nested token=leaked-secret":"metadata"}}'
         '</script>'
     )
 
