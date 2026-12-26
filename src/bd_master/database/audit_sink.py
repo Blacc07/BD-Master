@@ -102,7 +102,7 @@ def upload_audit_event_to_s3(
         raise RuntimeError("AWS CLI v2 is required for the independent audit sink")
 
     retain_until = (
-        datetime.now(timezone.utc) + timedelta(days=minimum_retention_days)
+        datetime.now(timezone.utc) + timedelta(days=minimum_retention_days, minutes=5)
     ).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
     with tempfile.TemporaryDirectory(prefix="bd-master-audit-") as directory:
