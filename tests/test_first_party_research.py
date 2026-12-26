@@ -135,6 +135,7 @@ def test_text_extractor_omits_credential_like_plain_text_and_title():
         <html><head><title>token=supersecretvalue</title></head>
         <body><p>Normal company description.</p>
         <p>key: anothersecretvalue</p>
+        <p>ａｐｉ＿ｋｅｙ＝leakedsecretvalue</p>
         <p>Institutional services and market activity.</p></body></html>
     """)
 
@@ -150,6 +151,7 @@ def test_text_extractor_omits_credential_like_plain_text_and_title():
     [
         '<meta property="article:published_time" content="token=supersecretvalue">',
         '<meta property="article:published_time" content="key: anothersecretvalue">',
+        '<meta property="article:published_time" content="ｔｏｋｅｎ＝supersecretvalue">',
         '<time itemprop="datePublished" datetime="token=supersecretvalue"></time>',
         '<time pubdate datetime="key=anothersecretvalue"></time>',
     ],
