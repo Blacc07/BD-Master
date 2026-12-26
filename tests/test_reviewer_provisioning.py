@@ -39,6 +39,19 @@ def repository(tmp_path):
                ) VALUES(?,?,?,?,?)""",
             (ISSUER, ACTOR_SUBJECT, "reviewers:administer", now, "bootstrap"),
         )
+        for requester in ("requesting-admin", "different-requester"):
+            connection.execute(
+                """INSERT INTO reviewer_principals(
+                       issuer,subject,tenant_id,enabled,created_at,updated_at
+                   ) VALUES(?,?,?,?,?,?)""",
+                (ISSUER, requester, TENANT, 1, now, now),
+            )
+            connection.execute(
+                """INSERT INTO reviewer_capabilities(
+                       issuer,subject,capability,granted_at,granted_by
+                   ) VALUES(?,?,?,?,?)""",
+                (ISSUER, requester, "reviewers:administer", now, "bootstrap"),
+            )
     return repo
 
 
