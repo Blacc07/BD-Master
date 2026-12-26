@@ -657,3 +657,6 @@ First-party and commercial credential-field matching now applies Unicode NFKC co
 
 
 CI for Unicode NFKC credential-normalization code/test head `6ca2e346e09e7ee9632457f4f23016ef458776fb`: push run `51935766820` and PR run `51935770945` both failed on attempt 2 with `runner_id=0` and zero steps. The Unicode credential-key regressions are committed but have not executed in CI.
+
+
+Latest Unicode URL-query regression head `0bf22ecb3e9b937fdcb4b9fb99238774c47b0293` now includes a first-party full-width credential parameter case, ensuring NFKC normalization is exercised before DNS resolution/fetch. Push run `51935912045` and PR run `51935916816` initially failed before runner allocation; attempt 2 was queued at the last check. No test result is claimed while these retries are pending.
