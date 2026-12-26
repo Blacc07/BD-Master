@@ -642,3 +642,6 @@ Rechecked the previously flagged S3 upload race. The current implementation uses
 
 
 CI for code/test head `e645075f16c18ef7eea0291439957806f9c938c4`: push run `51935236091` and PR run `51935242109` both failed on attempt 2 with `runner_id=0` and zero workflow steps. No tests ran. The provider-key and case-colliding publication-date regressions remain committed but unexecuted in GitHub Actions.
+
+
+CI for expanded nested credential-key regression head `58f788ec6c74e70734c556360c1d134b2bef5966`: push run `51935412946` and PR run `51935415208` completed as failures before any workflow steps; the runner allocation remains `runner_id=0`. No tests executed. The regressions now explicitly cover nested JSON-LD and nested commercial payload keys, but require a functioning runner before acceptance.
