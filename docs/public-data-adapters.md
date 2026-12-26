@@ -262,3 +262,6 @@ Credential-material detection now applies Unicode NFKC compatibility normalizati
 
 
 First-party HTML extraction now performs a second credential scan across concatenated text-node fragments before returning page text or title. This catches credential syntax split by markup boundaries (for example, `to<b>ken=…</b>`) that cannot be recognized when each HTML text node is inspected independently. If the joined fragments contain credential-like material, that text/title field is omitted in full. Regression coverage includes ASCII and full-width split forms and confirms ordinary text is preserved.
+
+
+Commercial observation identifiers are included in the credential-material boundary: `company_id` is now length-bounded and scanned using Unicode-normalized credential detection before it can be recorded. Regressions cover both ordinary and full-width credential assignments in this identifier field.
