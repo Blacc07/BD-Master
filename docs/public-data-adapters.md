@@ -265,3 +265,6 @@ First-party HTML extraction now performs a second credential scan across concate
 
 
 Commercial observation identifiers are included in the credential-material boundary: `company_id` is now length-bounded and scanned using Unicode-normalized credential detection before it can be recorded. Regressions cover both ordinary and full-width credential assignments in this identifier field.
+
+
+The HTML credential-splitting regression now exercises the parser end to end: it splits a credential assignment exactly at the `=` delimiter across separate inline elements in both page title and body text. Neither individual text node contains the complete credential pattern; the post-parse aggregate scan must reject both fields. The fixture includes ASCII and full-width Unicode forms.
