@@ -46,7 +46,7 @@ class EntraReviewerConfig:
         tenant = env.get("BD_REVIEW_ENTRA_TENANT_ID", "").strip()
         audience = env.get("BD_REVIEW_ENTRA_AUDIENCE", "").strip()
         clients = frozenset(
-            item.strip() for item in env.get("BD_REVIEW_ENTRA_ALLOWED_CLIENT_IDS", "").split(",")
+            item.strip().lower() for item in env.get("BD_REVIEW_ENTRA_ALLOWED_CLIENT_IDS", "").split(",")
             if item.strip()
         )
         auth_context = env.get("BD_REVIEW_ENTRA_REQUIRED_AUTH_CONTEXT", "").strip()
@@ -142,7 +142,7 @@ class EntraReviewerAuthenticator:
             raise ReviewerAuthenticationError("Token tenant does not match configured tenant")
 
         client_id = claims.get("azp") or claims.get("appid")
-        if not isinstance(client_id, str) or client_id not in self.config.allowed_client_ids:
+        if not isinstance(client_id, str) or client_id.lower() not in self.config.allowed_client_ids:
             raise ReviewerAuthenticationError("Token client application is not authorized")
 
         subject = claims.get("sub")
@@ -166,7 +166,7 @@ class EntraReviewerAuthenticator:
             issuer=self.config.issuer,
             subject=subject,
             tenant_id=self.config.tenant_id,
-            client_id=client_id,
+            client_id=client_id.lower(),
             token_roles=frozenset(roles),
             auth_contexts=frozenset(contexts),
         )
