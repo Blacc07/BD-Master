@@ -526,3 +526,12 @@ The token/key hardening was extended beyond structured mapping keys and JSON-LD 
 
 
 Latest CI retry status for code/test head `ded5a22efb466cb11128d37bc07706e45390f065` (push run `51914481364`) and docs/branch head `361da272e6759f5e89c98a7496f410d7e7e999da` (push run `51914523033`, PR run `51914527141`): all retry attempts terminated before workflow steps with no runner allocated. No test execution occurred; these are infrastructure failures, not test outcomes.
+
+
+## HTML date-metadata credential filtering and CI token minimization — 2026-12-26
+
+Static review found a remaining first-party extraction path: article publication dates from HTML `meta` and `time` attributes were collected without applying the credential-like text detector used for body text and JSON-LD. Both metadata paths now reject values matching the credential detector. Regression tests cover bare `token=...` and `key: ...` values in both `meta content` and `time datetime` attributes.
+
+The test workflow now has an explicit `workflow_dispatch` trigger, read-only `contents: read` token permissions, and a 20-minute job timeout. This is CI hardening and manual trigger availability; it does not resolve hosted-runner provisioning failures.
+
+Latest code/test head: `555db4ece930d4dfb20902fd135ff77a4be76211` (push run `51915077631`, PR run `51915082719`; both failed before any steps with `runner_id=0`, so no tests ran). CI workflow hardening head: `b2924fe4b9c6bbd8cdd1f8b70e15a0afc7376637` (push run `51915118398`, PR run `51915124332`; queued at last check). No current-head test pass is claimed.
