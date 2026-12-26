@@ -113,6 +113,8 @@ class CommercialObservation:
         decoded_source_url = self.source_url
         for _ in range(3):
             decoded_source_url = unquote_plus(decoded_source_url)
+        if unquote_plus(decoded_source_url) != decoded_source_url:
+            raise CommercialAdapterError("source_url uses excessive percent-encoding")
         if any(
             ord(character) < 32 or ord(character) == 127 or character == "\\"
             for character in decoded_source_url
