@@ -26,19 +26,20 @@ readiness. A green unit-test run alone is not a production release.
 | Autonomous evidence verification | PARTIAL; NOT QUALIFICATION-READY | PR #50 adds deterministic first-party domain/identity/freshness/wording assessments and persists them as immutable, UNREVIEWED, non-qualifying audit records. PR #52 adds bounded HFT external-article attribution, freshness, wording and publisher-relationship candidates with immutable storage. These establish provenance and candidate corroboration, not truth or certified editorial independence. No automated promotion into qualification evidence or commercial metrics is allowed; qualification still consumes explicitly reviewed evidence and metrics only. |
 | Default-branch deployment | PASS | PR #45 is merged into `main`; the default-branch regression run passed. Workflows remain manual-only until the durable database and live acceptance gates pass. |
 
-## Current integration branch — 2026-12-25
+## Current integration branch — 2026-12-26
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `f7272d38a65689488115c988cd085d31dec3787d`; the current documentation revision is tracked by PR #56. latest code/test head before that documentation update: `f7272d38a65689488115c988cd085d31dec3787d`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `a343b6e83e920d3871234ef0b78d64c50cc1e847`. PR #56 remains open, draft and unmerged.
 
 The latest code includes:
 - Shared immutable HFT/Crypto Payments hard exclusions and immutable pipeline scoring maps.
 - Pipeline-scoped commercial observation dimensions, bounded provider fan-out, report-only orchestration integration and SQLite isolation tests proving observations cannot become qualification evidence or submissions.
+- Corrected commercial provider dispatch tuple handling, with a two-provider attribution regression.
 - Version-pinned S3 PutObject/HeadObject SHA-256 checksum verification, 5 GB single-request limit, source-descriptor rewind and source-mutation checks during transfer.
 - First-party URL preflight, pinned-IP HTTPS and same-site redirects, bounded JSON-LD parsing, credential filtering and bounded publication-date extraction.
 
-**CI status:** on code/test head `f7272d38a65689488115c988cd085d31dec3787d`, push run `51864823362` and PR run `51864819117` both failed before any workflow step with `runner_id=0`, no runner name and empty step lists. This is runner allocation failure, not a pytest failure or success. The latest docs head's fresh CI is also subject to the same runner issue. Do not treat the last green baseline as verification of later commits.
+**CI status:** on code/test head `a343b6e83e920d3871234ef0b78d64c50cc1e847`, push run `51902137858` and PR run `51902133683` both failed before any workflow step with `runner_id=0`, no runner name and empty step lists. Retry attempts also failed before steps with the same runner-allocation signature. No pytest result exists for this head. This is runner allocation failure, not a pytest failure or success. Do not treat the last green baseline as verification of later commits.
 
-Operational acceptance remains pending: administrator selection and implementation of the authenticated reviewer service/issuer/audience/MFA policy and independent audit destination (issue #58); live commercial-provider configuration; protected production-state environment and secret; a real versioned S3 Object Lock COMPLIANCE bucket and workload identity; live upload/download/decrypt/restore and application reconciliation; manual live-source smoke testing; real-prospect shadow trials for both pipelines; independent security review; and monitoring/runbook verification. No production workflow, schedule, outreach, trading, payment or external action was enabled.
+Operational acceptance remains pending: administrator selection and implementation of the authenticated reviewer service/issuer/audience/MFA policy and independent audit destination (issue #58); live commercial-provider configuration; protected production-state environment and secret; a real versioned S3 Object Lock COMPLIANCE bucket and workload identity; live upload/download/decrypt/restore and application reconciliation; manual live-source smoke testing; real-prospect shadow trials for both pipelines; independent security review; and monitoring/runbook verification. No production workflow, schedule, outreach, trading, payment or external action has been enabled.
 
 ## Safe live smoke test
 
