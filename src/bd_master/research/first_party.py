@@ -337,7 +337,13 @@ class _LinkExtractor(HTMLParser):
         tag = tag.lower()
         if tag == "a" and self._href:
             label = " ".join(" ".join(self._text).split())[:300]
-            self.links.append((self._href, label))
+            href = self._href.strip()
+            if (
+                href
+                and not _SECRET_TEXT_PATTERN.search(href)
+                and not _SECRET_TEXT_PATTERN.search(label)
+            ):
+                self.links.append((href, label))
             self._href = None
             self._text = []
         if tag in {"script", "style", "noscript", "svg"} and self._skip_depth:
