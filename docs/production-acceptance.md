@@ -210,3 +210,6 @@ These safeguards do not close operational Gate 3: no live smoke workflow was dis
 
 
 - JSON-LD parsing rejects credential-bearing duplicate object keys before key collapse, including Unicode-escaped assignment values; a duplicate-key regression is included.
+
+
+- A regression now asserts first-party and commercial free-text credential detectors remain byte-for-byte identical, preventing future policy drift.
