@@ -618,3 +618,6 @@ CI update for the URL-decoding/empty-query-key code head `02b53c6ad41055ac281999
 
 
 Latest integration/docs-head CI: push run `51933985560` and PR run `51933989933` for head `e716326f8de93e6811f474db7c511cd57b0301c2` both failed before steps with `runner_id=0`; retry attempts have been requested. The earlier operator-doc head runs `51933884482` and `51933890172` also failed on attempt 2 with `runner_id=0`. No tests ran on any of these attempts.
+
+
+The latest integration/docs-head retries have now completed: push run `51933985560` and PR run `51933989933` both failed on attempt 2 with `runner_id=0` and zero workflow steps. Re-running the jobs did not allocate a runner. The security regression suite therefore remains unexecuted on the latest branch.
