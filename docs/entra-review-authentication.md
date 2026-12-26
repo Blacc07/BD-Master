@@ -124,3 +124,20 @@ KMS encryption, and retention before acknowledging an event. See
 `docs/audit-outbox-delivery.md` for the environment contract and live acceptance
 checklist. The existence of this integration does not mean AWS resources or
 live acknowledgements have been configured.
+
+
+## Reviewer administration
+
+`provision_reviewer` and `revoke_reviewer` use the atomic transaction
+boundary and the fixed `reviewer.administer` operation. They require distinct
+requester, checker, and target identities; constrain the target to the configured
+tenant; accept only capabilities from the operation allowlist; and record
+immutable audit-outbox events. Revocation disables the principal and removes
+all capability grants. These service functions are not exposed through HTTP or
+CLI.
+
+A first administrator cannot be created by these functions because that would
+be circular and unsafe. A controlled bootstrap must be designed and approved
+by the tenant/security administrators before any reviewer can be provisioned.
+Direct SQLite access remains a privileged trust boundary and must be restricted
+to the service/operator host.
