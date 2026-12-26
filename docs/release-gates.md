@@ -600,3 +600,6 @@ CI update for compact-key regression head `30e02085920afc1ebfbc2dfdb9e9b1a653785
 
 
 Expanded the credential-policy parity test to assert that the first-party JSON-LD field denylist, first-party URL query denylist and commercial observation query denylist are identical, in addition to matching free-text regexes. This keeps field-name coverage synchronized across all three ingestion boundaries.
+
+
+CI update for credential-policy parity code head `846fd52b01ab69af2b753683bcde8166b18ea157`: push run `51933415739` and PR run `51933421148` failed again on retry attempt 2 with `runner_id=0` and no workflow steps. The latest docs-head retries (`51933450154`, `51933457975`) are queued at last check. No tests have executed on the current changes.
