@@ -270,3 +270,85 @@ def test_audit_outbox_rejects_non_json_payload_values(tmp_path):
                 occurred_at=now,
             )
 
+def create_outbox_event(repo, event_id):
+    now = "2026-12-26T10:00:00+00:00"
+    with repo._connect() as connection:
+        repo._insert_audit_outbox_event(
+            connection, event_id=event_id, event_type="review.decision",
+            actor_issuer=ISSUER, actor_subject=SUBJECT, entity_type="company",
+            entity_id="company-123", payload={"decision": "APPROVE"},
+            occurred_at=now,
+        )
+
+
+def test_audit_outbox_claim_is_exclusive_until_lease_expiry(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox-lease.sqlite3")
+    event_id = str(uuid.uuid4())
+    create_outbox_event(repo, event_id)
+
+    first = repo.claim_audit_outbox_batch(
+        worker_id="worker-a", now="2026-12-26T10:01:00+00:00",
+        lease_expires_at="2026-12-26T10:05:00+00:00",
+    )
+    second = repo.claim_audit_outbox_batch(
+        worker_id="worker-b", now="2026-12-26T10:02:00+00:00",
+        lease_expires_at="2026-12-26T10:06:00+00:00",
+    )
+
+    assert [item["outbox_event_id"] for item in first] == [event_id]
+    assert second == []
+
+
+def test_audit_outbox_expired_lease_can_be_reclaimed_and_old_worker_cannot_ack(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox-expiry.sqlite3")
+    event_id = str(uuid.uuid4())
+    create_outbox_event(repo, event_id)
+    repo.claim_audit_outbox_batch(
+        worker_id="worker-a", now="2026-12-26T10:01:00+00:00",
+        lease_expires_at="2026-12-26T10:05:00+00:00",
+    )
+
+    reclaimed = repo.claim_audit_outbox_batch(
+        worker_id="worker-b", now="2026-12-26T10:05:00+00:00",
+        lease_expires_at="2026-12-26T10:09:00+00:00",
+    )
+
+    assert [item["outbox_event_id"] for item in reclaimed] == [event_id]
+    assert not repo.acknowledge_audit_outbox_event(
+        event_id=event_id, worker_id="worker-a",
+        sink_receipt="receipt-a", now="2026-12-26T10:06:00+00:00",
+    )
+    assert repo.acknowledge_audit_outbox_event(
+        event_id=event_id, worker_id="worker-b",
+        sink_receipt="receipt-b", now="2026-12-26T10:06:00+00:00",
+    )
+
+
+def test_audit_outbox_retry_releases_only_current_worker_lease(tmp_path):
+    repo = SQLiteRepository(tmp_path / "audit-outbox-retry.sqlite3")
+    event_id = str(uuid.uuid4())
+    create_outbox_event(repo, event_id)
+    repo.claim_audit_outbox_batch(
+        worker_id="worker-a", now="2026-12-26T10:01:00+00:00",
+        lease_expires_at="2026-12-26T10:05:00+00:00",
+    )
+
+    assert not repo.retry_audit_outbox_event(
+        event_id=event_id, worker_id="worker-b",
+        available_at="2026-12-26T10:10:00+00:00",
+        now="2026-12-26T10:02:00+00:00", error_code="SINK_TIMEOUT",
+    )
+    assert repo.retry_audit_outbox_event(
+        event_id=event_id, worker_id="worker-a",
+        available_at="2026-12-26T10:10:00+00:00",
+        now="2026-12-26T10:02:00+00:00", error_code="SINK_TIMEOUT",
+    )
+    assert repo.claim_audit_outbox_batch(
+        worker_id="worker-b", now="2026-12-26T10:09:00+00:00",
+        lease_expires_at="2026-12-26T10:12:00+00:00",
+    ) == []
+    assert len(repo.claim_audit_outbox_batch(
+        worker_id="worker-b", now="2026-12-26T10:10:00+00:00",
+        lease_expires_at="2026-12-26T10:12:00+00:00",
+    )) == 1
+
