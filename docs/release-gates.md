@@ -478,3 +478,8 @@ The earlier intermediate test head exposed an escaping error in the new validato
 - Latest code/test head: `f7272d38a65689488115c988cd085d31dec3787d`.
 - Push run `51864823362` and PR run `51864819117` both terminated before any workflow step, with `runner_id=0`, no runner name, and empty step lists. This is a GitHub Actions runner-allocation failure; no pytest result exists for this head.
 - The release gate remains unverified until a runner executes the full suite and GPG round-trip. Do not treat these pre-job failures as either a code pass or a code test failure.
+
+
+## Commercial dispatcher correction — 2026-12-26
+
+Static review of the latest unverified branch found a provider-dispatch tuple mismatch: adapter registration stored three values while the dispatch loop unpacked two, which would prevent configured commercial providers from being called. Corrected registration to snapshot only the validated adapter name and callable, and added a two-provider regression asserting both calls and per-provider attribution. This is a code correction with CI pending; it does not change Gate 1 status or make live providers configured.
