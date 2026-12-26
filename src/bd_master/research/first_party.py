@@ -41,6 +41,8 @@ def _jsonld_object_pairs(pairs):
         normalized_key = re.sub(r"[\s_-]+", "_", key.strip().lower())
         if normalized_key in _SECRET_JSON_FIELD_NAMES:
             raise ValueError("JSON-LD contains a credential field")
+        if _SECRET_TEXT_PATTERN.search(key):
+            raise ValueError("JSON-LD contains credential material in a field name")
         if isinstance(item, str) and _SECRET_TEXT_PATTERN.search(item):
             raise ValueError("JSON-LD contains credential material")
     return dict(pairs)
