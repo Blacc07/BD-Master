@@ -46,6 +46,8 @@ def _host(url: str) -> str:
     decoded_url = url
     for _ in range(3):
         decoded_url = unquote_plus(decoded_url)
+    if unquote_plus(decoded_url) != decoded_url:
+        raise ValueError("Research URLs must not use excessive percent-encoding")
     if any(
         ord(character) < 32 or ord(character) == 127 or character == "\\"
         for character in decoded_url
@@ -345,6 +347,7 @@ class _LinkExtractor(HTMLParser):
                 decoded_href = unquote_plus(decoded_href)
             if (
                 href
+                and unquote_plus(decoded_href) == decoded_href
                 and not _SECRET_TEXT_PATTERN.search(decoded_href)
                 and not _SECRET_TEXT_PATTERN.search(label)
             ):
