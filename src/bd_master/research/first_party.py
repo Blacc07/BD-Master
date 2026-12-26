@@ -40,7 +40,7 @@ def _jsonld_contains_secret(value) -> bool:
         visited += 1
         if isinstance(current, dict):
             for key, item in current.items():
-                normalized_key = re.sub(r"[\\s-]+", "_", key.strip().lower())
+                normalized_key = re.sub(r"[\s-]+", "_", key.strip().lower())
                 if normalized_key in _SECRET_JSON_FIELD_NAMES:
                     return True
                 if isinstance(item, str) and _SECRET_TEXT_PATTERN.search(item):
