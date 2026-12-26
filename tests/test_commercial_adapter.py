@@ -109,7 +109,9 @@ def test_commercial_observation_rejects_unsafe_source_urls(url):
         ("excerpt", "private_key=supersecretvalue"),
         ("excerpt", "api_token: abcdefghijkl"),
         ("excerpt", "token=supersecretvalue"),
+        ("excerpt", "token=x"),
         ("source_name", "key: anothersecretvalue"),
+        ("source_name", "key: ab"),
     ],
 )
 def test_commercial_observation_rejects_credential_material_in_provenance(field, value):
