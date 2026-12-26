@@ -32,7 +32,7 @@ def event_record():
     }
 
 
-def remote_metadata(event, kms_key="arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012"):
+def remote_metadata(event, kms_key=KMS_KEY):
     envelope, payload_digest = audit_sink._canonical_payload(event)
     body = json.dumps(
         envelope, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
@@ -69,6 +69,8 @@ def test_s3_audit_sink_writes_and_verifies_versioned_compliance_object(tmp_path,
 
     def fake_run(args, **kwargs):
         calls.append(args)
+        if "sts" in args:
+            return SimpleNamespace(stdout=APP_ACCOUNT + "\\n")
         if "put-object" in args:
             body_path = args[args.index("--body") + 1]
             assert open(body_path, "rb").read()
@@ -99,8 +101,10 @@ def test_s3_audit_sink_rejects_remote_integrity_or_retention_mismatch(monkeypatc
     monkeypatch.setattr(
         audit_sink.subprocess, "run",
         lambda args, **kwargs: SimpleNamespace(
-            stdout=json.dumps({"VersionId": "version-001"})
-            if "put-object" in args else json.dumps(remote)
+            stdout=APP_ACCOUNT + "\\n" if "sts" in args else (
+                json.dumps({"VersionId": "version-001"})
+                if "put-object" in args else json.dumps(remote)
+            )
         ),
     )
 
@@ -122,6 +126,8 @@ def test_s3_audit_sink_rejects_missing_configuration_and_invalid_destination():
     with pytest.raises(ValueError, match="destination"):
         audit_sink.upload_audit_event_to_s3(
             event, "s3://bucket/../escape", kms_key_id=KMS_KEY,
+            application_account_id=APP_ACCOUNT,
+            expected_bucket_owner_account_id=AUDIT_ACCOUNT,
             minimum_retention_days=365,
         )
 
