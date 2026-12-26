@@ -43,7 +43,9 @@ def _host(url: str) -> str:
         or any(character.isspace() or ord(character) <= 32 or ord(character) == 127 or character == "\\" for character in url)
     ):
         raise ValueError("Research URLs must be bounded and contain no whitespace, controls, or backslashes")
-    decoded_url = unquote_plus(url)
+    decoded_url = url
+    for _ in range(3):
+        decoded_url = unquote_plus(decoded_url)
     if any(
         ord(character) < 32 or ord(character) == 127 or character == "\\"
         for character in decoded_url
