@@ -241,3 +241,20 @@ def test_canonical_payload_rejects_unbounded_or_controlled_metadata():
     with pytest.raises(ValueError, match="actor_subject"):
         audit_sink._canonical_payload(event)
 
+def test_audit_delivery_cli_requires_explicit_cross_account_configuration():
+    from bd_master import __main__ as cli
+
+    args = cli.build_parser().parse_args([
+        "audit-outbox-deliver",
+        "--db", "state.sqlite3",
+        "--destination", "s3://audit-archive/prod",
+        "--kms-key-arn", KMS_KEY,
+        "--application-account-id", APP_ACCOUNT,
+        "--audit-bucket-owner-account-id", AUDIT_ACCOUNT,
+        "--minimum-retention-days", "365",
+        "--worker-id", "test-audit-worker",
+    ])
+    assert args.command == "audit-outbox-deliver"
+    assert args.minimum_retention_days == 365
+    assert args.application_account_id != args.audit_bucket_owner_account_id
+
