@@ -681,3 +681,6 @@ The HTML credential-splitting regression now exercises the parser end to end: it
 
 
 Commercial adapter batch validation now caps each company's observation result at 100 records before per-record validation. The expected company identifier is independently length-bounded and checked for Unicode-normalized credential material at the validation boundary. Regression coverage verifies that 101 observations and a credential-bearing expected company ID are rejected.
+
+
+Latest CI checks for code/test head `d33ae7e48ce3f468533df3a1acaa3cf7b4d40052`: push run `51938219907` and PR run `51938225288` failed on retry attempt 2 with `runner_id=0` and zero workflow steps. The parser-level HTML split-credential regression on preceding head `73405f0afef7d9efb89068af4693d491146c38ff` likewise failed before runner allocation on attempt 2. Neither set of tests has executed in GitHub Actions; CI infrastructure remains an explicit release blocker.
