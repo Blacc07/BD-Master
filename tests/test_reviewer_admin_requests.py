@@ -174,3 +174,32 @@ def test_maker_cannot_request_changes_to_self_or_unknown_capability(tmp_path):
             target_subject="new-target", capabilities=["admin:*"],
             idempotency_key="maker-request-key-0003",
         )
+
+def test_authenticated_revocation_request_disables_target_only_after_checker_approval(tmp_path):
+    repo = seeded_repository(tmp_path)
+    now = datetime.now(timezone.utc).isoformat()
+    with repo._connect() as connection:
+        connection.execute(
+            """INSERT INTO reviewer_principals(
+                   issuer,subject,tenant_id,enabled,created_at,updated_at
+               ) VALUES(?,?,?,1,?,?)""",
+            (ISSUER, "existing-reviewer", TENANT, now, now),
+        )
+        connection.execute(
+            """INSERT INTO reviewer_capabilities(
+                   issuer,subject,capability,granted_at,granted_by
+               ) VALUES(?,?,?,?,?)""",
+            (ISSUER, "existing-reviewer", "signals:read", now, "controlled-bootstrap"),
+        )
+    created = create_reviewer_admin_request(
+        repo, principal("requesting-admin"), action="REVOKE",
+        target_subject="existing-reviewer", capabilities=[],
+        idempotency_key="maker-revoke-request-0001",
+    )
+    request_id = created["response"]["request_id"]
+    assert repo.get_reviewer_authorization((ISSUER, "existing-reviewer"))["enabled"] is True
+    decide(repo, request_id, checker="checking-admin")
+    record = repo.get_reviewer_authorization((ISSUER, "existing-reviewer"))
+    assert record["enabled"] is False
+    assert record["capabilities"] == frozenset()
+
