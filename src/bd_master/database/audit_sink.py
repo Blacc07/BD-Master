@@ -69,6 +69,8 @@ def upload_audit_event_to_s3(
     destination_uri: str,
     *,
     kms_key_id: str,
+    application_account_id: str,
+    expected_bucket_owner_account_id: str,
     minimum_retention_days: int,
     timeout_seconds: int = 60,
 ) -> dict:
@@ -78,9 +80,16 @@ def upload_audit_event_to_s3(
     independently administered account. AWS credentials are obtained only
     from the AWS CLI's workload identity chain; no static credentials accepted.
     """
-    if (not isinstance(kms_key_id, str)
-            or not re.fullmatch(r"arn:[a-z0-9-]+:kms:[a-z0-9-]+:\d{12}:key/[0-9a-fA-F-]{36}", kms_key_id)):
+    key_match = re.fullmatch(r"arn:[a-z0-9-]+:kms:[a-z0-9-]+:(\d{12}):key/[0-9a-fA-F-]{36}", kms_key_id) if isinstance(kms_key_id, str) else None
+    if not key_match:
         raise ValueError("A dedicated audit KMS key ARN is required")
+    for label, account in (("application", application_account_id), ("audit bucket owner", expected_bucket_owner_account_id)):
+        if not isinstance(account, str) or not re.fullmatch(r"\d{12}", account):
+            raise ValueError(f"A valid {label} AWS account ID is required")
+    if application_account_id == expected_bucket_owner_account_id:
+        raise ValueError("Audit bucket must be owned by a separate AWS account")
+    if key_match.group(1) != expected_bucket_owner_account_id:
+        raise ValueError("Audit KMS key must be owned by the independent audit account")
     if (not isinstance(minimum_retention_days, int)
             or isinstance(minimum_retention_days, bool)
             or minimum_retention_days < 30):
@@ -101,6 +110,15 @@ def upload_audit_event_to_s3(
     aws = shutil.which("aws")
     if not aws:
         raise RuntimeError("AWS CLI v2 is required for the independent audit sink")
+    try:
+        identity = subprocess.run(
+            [aws, "sts", "get-caller-identity", "--query", "Account", "--output", "text"],
+            check=True, capture_output=True, text=True, timeout=timeout_seconds,
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError("Could not verify the audit worker AWS workload identity") from exc
+    if identity.stdout.strip() != application_account_id:
+        raise RuntimeError("Audit worker AWS identity does not match the configured application account")
 
     retain_until = (
         datetime.now(timezone.utc) + timedelta(days=minimum_retention_days, minutes=5)
@@ -113,6 +131,7 @@ def upload_audit_event_to_s3(
         put_args = [
             aws, "s3api", "put-object",
             "--bucket", bucket, "--key", key, "--body", str(body_path),
+            "--expected-bucket-owner", expected_bucket_owner_account_id,
             "--content-type", "application/json",
             "--checksum-algorithm", "SHA256", "--checksum-sha256", body_checksum,
             "--metadata", f"sha256={body_digest},payload-sha256={payload_digest}",
@@ -139,6 +158,7 @@ def upload_audit_event_to_s3(
         version_id = uploaded.get("VersionId") if isinstance(uploaded, dict) else None
         head_args = [
             aws, "s3api", "head-object", "--bucket", bucket, "--key", key,
+            "--expected-bucket-owner", expected_bucket_owner_account_id,
             "--checksum-mode", "ENABLED",
         ]
         if isinstance(version_id, str) and version_id and version_id != "null":
@@ -200,6 +220,8 @@ def deliver_audit_outbox_batch(
     *,
     worker_id: str,
     kms_key_id: str,
+    application_account_id: str,
+    expected_bucket_owner_account_id: str,
     minimum_retention_days: int,
     limit: int = 25,
     lease_seconds: int = 120,
@@ -232,6 +254,8 @@ def deliver_audit_outbox_batch(
             remote = upload_audit_event_to_s3(
                 dict(event), destination_uri,
                 kms_key_id=kms_key_id,
+                application_account_id=application_account_id,
+                expected_bucket_owner_account_id=expected_bucket_owner_account_id,
                 minimum_retention_days=minimum_retention_days,
             )
             acknowledged = repository.acknowledge_audit_outbox_event(
