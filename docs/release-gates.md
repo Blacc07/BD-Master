@@ -564,3 +564,8 @@ A follow-up adversarial review found that a bounded three-round decode alone cou
 
 
 CI verification update: workflow runs for the docs/test head `768ba6f73024c4737353ee9e05f9e70ce0bc9946` (push `51932075125`, PR `51932079871`) failed on both initial and retry attempts before any workflow step, with `runner_id=0`. No test runner was allocated; the code and regression tests have not executed in CI. This remains an infrastructure blocker, not a test failure result.
+
+
+## Credential-label normalization parity — 2026-12-26
+
+Compared the commercial provenance detector with the first-party detector and found the commercial expression recognized underscore/hyphen variants but not spaced labels such as `api key` or `access token`. Aligned the commercial text detector with the first-party whitespace/underscore/hyphen normalization and added provenance regressions for short spaced-label assignments. This affects source URL free text, provider names/groups, excerpts and nested payload strings. Tests are committed but awaiting an executable runner.
