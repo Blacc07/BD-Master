@@ -1,7 +1,7 @@
 # Entra reviewer authentication boundary
 
-Status: initial fail-closed verifier implemented; not yet wired to an HTTP service,
-the SQLite authorization registry, or review mutation path. Not production-ready.
+Status: fail-closed token verifier and read-only SQLite reviewer lookup implemented;
+not wired to an HTTP service or review mutation path. Not production-ready.
 
 ## Required runtime configuration
 
