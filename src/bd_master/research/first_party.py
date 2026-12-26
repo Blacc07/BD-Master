@@ -40,7 +40,7 @@ def _jsonld_contains_secret(value) -> bool:
         visited += 1
         if isinstance(current, dict):
             for key, item in current.items():
-                normalized_key = re.sub(r"[\s-]+", "_", key.strip().lower())
+                normalized_key = re.sub(r"[\s_-]+", "_", key.strip().lower())
                 if normalized_key in _SECRET_JSON_FIELD_NAMES:
                     return True
                 if isinstance(item, str) and _SECRET_TEXT_PATTERN.search(item):
@@ -98,7 +98,7 @@ def _host(url: str) -> str:
     if parts.scheme != "https" or not parts.hostname or parts.username is not None or parts.password is not None:
         raise ValueError("Research URLs must be absolute HTTPS URLs without embedded credentials")
     if any(
-        re.sub(r"[\s-]+", "_", key.strip().lower()) in _SECRET_URL_KEYS
+        re.sub(r"[\s_-]+", "_", key.strip().lower()) in _SECRET_URL_KEYS
         for component in (parts.query, parts.fragment)
         for key, _ in parse_qsl(component, keep_blank_values=True)
     ):
