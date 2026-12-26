@@ -344,6 +344,21 @@ def test_text_extractor_omits_jsonld_with_credentials_embedded_in_keys():
     assert parser.publication_dates == []
 
 
+def test_text_extractor_preserves_jsonld_with_finite_numeric_values():
+    from bd_master.research.first_party import _TextExtractor
+
+    parser = _TextExtractor()
+    raw = (
+        '<script type="application/ld+json">'
+        '{"@type":"Organization","rating":4.5,"growth":1e-12}'
+        '</script>'
+    )
+    parser.feed(raw)
+
+    assert len(parser.structured_data) == 1
+    assert parser.publication_dates == []
+
+
 @pytest.mark.parametrize(
     "raw",
     [
