@@ -258,6 +258,7 @@ def test_text_extractor_handles_deep_untrusted_jsonld_without_recursion_error():
     [
         r'{"\u0074oken":"sensitive-value","datePublished":"2026-12-22T09:00:00Z"}',
         r'{"nested":{"\u0061pi\u0020key":"sensitive-value"},"datePublished":"2026-12-22T09:00:00Z"}',
+        r'{"access\u005f\u005ftoken":"sensitive-value","datePublished":"2026-12-22T09:00:00Z"}',
         r'{"description":"token\u003dsecret-value","datePublished":"2026-12-22T09:00:00Z"}',
     ],
 )
