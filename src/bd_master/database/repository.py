@@ -204,8 +204,34 @@ class SQLiteRepository:
                 """UPDATE audit_outbox_delivery
                    SET state='RETRY',available_at=?,lease_owner=NULL,
                        lease_expires_at=NULL,last_error_code=?,updated_at=?
-                   WHERE outbox_event_id=? AND state='IN_FLIGHT' AND lease_owner=?""",
-                (available_at, error_code, now, event_id, worker_id),
+                   WHERE outbox_event_id=? AND state='IN_FLIGHT' AND lease_owner=?
+                     AND lease_expires_at > ?""",
+                (available_at, error_code, now, event_id, worker_id, now),
+            )
+        return cursor.rowcount == 1
+
+    def dead_letter_audit_outbox_event(
+        self, *, event_id: str, worker_id: str, now: str,
+        error_code: str, max_attempts: int = 8,
+    ) -> bool:
+        """Terminally quarantine an event after a bounded number of owned attempts."""
+        if not all(isinstance(value, str) and value.strip() for value in (
+            event_id, worker_id, now, error_code,
+        )):
+            raise ValueError("Audit dead-letter fields must be non-empty")
+        if len(error_code) > 64 or not re.fullmatch(r"[A-Z0-9_]+", error_code):
+            raise ValueError("Audit dead-letter error code must be a bounded identifier")
+        if not isinstance(max_attempts, int) or isinstance(max_attempts, bool) or not 1 <= max_attempts <= 100:
+            raise ValueError("Audit maximum attempts must be between 1 and 100")
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """UPDATE audit_outbox_delivery
+                   SET state='DEAD_LETTER',lease_owner=NULL,lease_expires_at=NULL,
+                       last_error_code=?,updated_at=?
+                   WHERE outbox_event_id=? AND state='IN_FLIGHT'
+                     AND lease_owner=? AND lease_expires_at > ?
+                     AND attempt_count >= ?""",
+                (error_code, now, event_id, worker_id, now, max_attempts),
             )
         return cursor.rowcount == 1
 
