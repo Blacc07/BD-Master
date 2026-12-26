@@ -186,3 +186,14 @@ def test_config_normalizes_tenant_guid_in_issuer_and_jwks_urls():
         f"https://login.microsoftonline.com/{normalized_tenant}/discovery/v2.0/keys"
     )
 
+def test_authorization_rejects_registry_record_for_different_subject():
+    record = {
+        "enabled": True,
+        "issuer": ISSUER,
+        "subject": "another-user",
+        "tenant_id": TENANT,
+        "capabilities": {"review:signals"},
+    }
+    with pytest.raises(entra.ReviewerAuthorizationError, match="identity does not match"):
+        entra.authorize_reviewer(principal(), "review:signals", lambda key: record)
+
