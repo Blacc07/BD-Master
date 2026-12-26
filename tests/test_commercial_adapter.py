@@ -95,6 +95,13 @@ def test_commercial_observation_is_explicitly_non_qualifying():
     "https://research.example/path\x00evil",
     r"https://research.example\evil",
 ])
+def test_commercial_and_first_party_text_credential_detectors_stay_in_sync():
+    from bd_master.research.first_party import _SECRET_TEXT_PATTERN as first_party_pattern
+    from bd_master.sources.commercial import _SECRET_TEXT_PATTERN as commercial_pattern
+
+    assert commercial_pattern.pattern == first_party_pattern.pattern
+
+
 def test_commercial_observation_rejects_unsafe_source_urls(url):
     with pytest.raises(CommercialAdapterError):
         observation(source_url=url)
