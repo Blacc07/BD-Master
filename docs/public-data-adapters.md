@@ -253,3 +253,6 @@ Commercial observation mapping keys are length-bounded before normalization or c
 
 
 Credential field matching applies Unicode NFKC compatibility normalization and case folding before separator normalization. This blocks full-width and other compatibility-form spellings of sensitive names (for example, full-width `access_token`) across JSON-LD keys, commercial payload keys and URL query parameters. Regression coverage exercises first-party and commercial inputs.
+
+
+The Unicode compatibility-form regression matrix also covers first-party URL query validation, confirming the same NFKC normalization is applied at the URL boundary as well as in JSON-LD and commercial observations.
