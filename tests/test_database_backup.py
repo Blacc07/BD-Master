@@ -427,6 +427,62 @@ def test_offsite_upload_rejects_mismatched_s3_put_checksum_before_head(tmp_path,
     ]
 
 
+def test_offsite_upload_rejects_head_checksum_mismatch_for_pinned_version(tmp_path, monkeypatch):
+    import base64
+    import hashlib
+    import json
+    import subprocess
+    from datetime import datetime, timedelta, timezone
+    from bd_master.database.offsite import upload_encrypted_backup_to_s3
+
+    payload = b"encrypted backup"
+    backup = tmp_path / "backup.gpg"
+    backup.write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    wrong_checksum = base64.b64encode(hashlib.sha256(b"other object bytes").digest()).decode("ascii")
+    monkeypatch.setattr("bd_master.database.offsite.shutil.which", lambda _: "/usr/bin/aws")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        if args[1:3] == ["s3api", "get-bucket-versioning"]:
+            return subprocess.CompletedProcess(args, 0, '{"Status":"Enabled"}', "")
+        if args[1:3] == ["s3api", "get-object-lock-configuration"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "ObjectLockConfiguration": {
+                    "ObjectLockEnabled": "Enabled",
+                    "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
+                },
+            }), "")
+        if args[1:3] == ["s3api", "put-object"]:
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "VersionId": "version-123",
+                "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
+            }), "")
+        if args[1:3] == ["s3api", "head-object"]:
+            assert "--version-id" in args and args[args.index("--version-id") + 1] == "version-123"
+            return subprocess.CompletedProcess(args, 0, json.dumps({
+                "ContentLength": len(payload),
+                "VersionId": "version-123",
+                "Metadata": {"sha256": digest},
+                "ChecksumSHA256": wrong_checksum,
+                "ServerSideEncryption": "AES256",
+                "ObjectLockMode": "COMPLIANCE",
+                "ObjectLockRetainUntilDate": (
+                    datetime.now(timezone.utc) + timedelta(days=45)
+                ).isoformat(),
+            }), "")
+        raise AssertionError("Unexpected S3 command")
+
+    monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="verification failed"):
+        upload_encrypted_backup_to_s3(
+            backup, "s3://private-backups/prod/backup.gpg",
+        )
+    assert calls[-1][1:3] == ["s3api", "head-object"]
+    assert "--checksum-mode" in calls[-1] and "ENABLED" in calls[-1]
+
+
 def test_offsite_upload_aborts_if_source_changes_during_put_object(tmp_path, monkeypatch):
     import base64
     import hashlib
