@@ -338,9 +338,12 @@ class _LinkExtractor(HTMLParser):
         if tag == "a" and self._href:
             label = " ".join(" ".join(self._text).split())[:300]
             href = self._href.strip()
+            decoded_href = href
+            for _ in range(3):
+                decoded_href = unquote_plus(decoded_href)
             if (
                 href
-                and not _SECRET_TEXT_PATTERN.search(unquote_plus(href))
+                and not _SECRET_TEXT_PATTERN.search(decoded_href)
                 and not _SECRET_TEXT_PATTERN.search(label)
             ):
                 self.links.append((href, label))
