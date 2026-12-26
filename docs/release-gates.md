@@ -577,3 +577,6 @@ The credential-label parity regressions also cover nested commercial provider pa
 ## Decoded JSON-LD credential inspection — 2026-12-26
 
 Static review identified a bypass where JSON-LD credential field names or assignment separators could be represented with JSON Unicode escapes, evading raw-source regex checks before `json.loads` decoded them. Structured-data extraction now parses first, then iteratively inspects decoded object keys and nested string values for credential fields/material under a 10,000-node work bound. It fails closed by omitting malformed, over-deep, over-bound, or contaminated JSON-LD blocks, including their publication dates. Added regressions for Unicode-escaped `token` keys, nested `api key` keys, and escaped assignment separators; the deep-input test now expects omission. These tests have not yet run in CI.
+
+
+The fail-closed JSON-LD behavior also changes the oversized malformed-chunk regression: invalid/truncated JSON-LD is now omitted rather than retained as structured output. Updated the test to assert both structured data and publication dates remain empty for that input. This keeps the regression suite aligned with the new parse-before-publish security boundary.
