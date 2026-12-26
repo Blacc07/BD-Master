@@ -194,6 +194,8 @@ def authorize_reviewer(
         raise ReviewerAuthorizationError("Reviewer authorization lookup failed") from None
     if not isinstance(record, Mapping) or record.get("enabled") is not True:
         raise ReviewerAuthorizationError("Reviewer principal is disabled or unknown")
+    if record.get("issuer") != principal.issuer or record.get("subject") != principal.subject:
+        raise ReviewerAuthorizationError("Reviewer registry identity does not match authenticated principal")
     if record.get("tenant_id") != principal.tenant_id:
         raise ReviewerAuthorizationError("Reviewer registry tenant does not match authenticated principal")
     capabilities = record.get("capabilities")
