@@ -127,6 +127,27 @@ def test_text_extractor_preserves_bounded_jsonld_but_not_script_text():
 
 
 
+@pytest.mark.parametrize(
+    "fragments",
+    [
+        ["to", "ken=supersecretvalue"],
+        ["ａｐｉ＿", "ｋｅｙ＝leakedsecretvalue"],
+        ["safe company text", "access", "_token=leakedsecretvalue"],
+    ],
+)
+def test_safe_text_fragments_rejects_credentials_split_by_html_markup(fragments):
+    from bd_master.research.first_party import _safe_text_fragments
+
+    assert _safe_text_fragments(fragments) == []
+
+
+def test_safe_text_fragments_preserves_unrelated_text():
+    from bd_master.research.first_party import _safe_text_fragments
+
+    fragments = ["Institutional ", "market-making ", "services"]
+    assert _safe_text_fragments(fragments) == fragments
+
+
 def test_text_extractor_omits_credential_like_plain_text_and_title():
     from bd_master.research.first_party import _TextExtractor
 
