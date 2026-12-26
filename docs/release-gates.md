@@ -612,3 +612,6 @@ CI retry update for current integration/docs head `6517d35865c978d13be480befb210
 
 
 A final URL-key review found that query-key denylist checks parsed only the original URL, while credential assignment matching parsed the repeatedly decoded form. Both first-party and commercial URL validators now parse query and fragment keys from the bounded, fully decoded URL too. This catches percent-encoded credential key names even when their values are empty (for example, a double-encoded `access_token=` parameter). Added regressions for both source boundaries.
+
+
+CI update for the URL-decoding/empty-query-key code head `02b53c6ad41055ac281999429cf19ac3aa63267b`: push run `51933779192` and PR run `51933785639` failed on attempt 2 before steps with `runner_id=0`. Operator-doc head `58eeb4d7648e6601a4e15801ea8ab4451fafde7f` push run `51933884482` failed on attempt 2 with `runner_id=0`; PR run `51933890172` also failed before steps on its first attempt and retry requested. No test code ran on these attempts.
