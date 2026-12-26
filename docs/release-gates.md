@@ -736,3 +736,12 @@ CI status for strict JSON-LD numeric parsing: code/test head `b43df157a0f15cd106
 - Added a fixed operation-to-capability allowlist. Unknown operation names fail closed; routes must authorize a declared operation rather than accepting a capability from user input.
 - Regression tests cover exclusive claims, lease expiry/reclaim, stale-worker denial, retry scheduling, dead-letter limits, and fixed operation mapping.
 - These tests are committed but not executed in a functioning CI run. The delivery worker, external sink client, protected-route wiring, and independent sink proof remain outstanding.
+
+
+## Maker-checker policy foundation — 2026-12-26
+
+- Added a closed operation identifier allowlist mapped to fixed least-privilege capabilities.
+- Added a distinct-maker check based on stable `(issuer, subject)` identities; a reviewer cannot approve their own action.
+- Added tests for allowed and denied operation mappings, unknown operation rejection, self-approval denial, and malformed maker identity.
+- Route and persistence integration remains outstanding: maker identity must be recorded at action creation and the independent-review helper called on approval. This policy alone does not enable any production review action.
+- Current code/documentation head before this note: `5efdc92531e1eb62295c416e4c9b01cf50eb6d84`. Tests remain unverified pending a workflow that actually starts steps.
