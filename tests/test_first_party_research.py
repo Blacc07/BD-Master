@@ -63,6 +63,38 @@ def test_rejects_nonstandard_port_for_page_and_redirect():
 
 
 
+@pytest.mark.parametrize(
+    "href,label",
+    [
+        ("/about?token=supersecretvalue", "Company"),
+        ("/about?api_key=anothersecretvalue", "Company"),
+        ("/about", "token=supersecretvalue"),
+        ("/about", "key: anothersecretvalue"),
+    ],
+)
+def test_link_extractor_omits_credential_bearing_links(href, label):
+    from html import escape
+    from bd_master.research.first_party import _LinkExtractor
+
+    parser = _LinkExtractor()
+    parser.feed(
+        '<a href="' + escape(href, quote=True) + '">'
+        + escape(label)
+        + '</a>'
+    )
+
+    assert parser.links == []
+
+
+def test_link_extractor_keeps_safe_first_party_link():
+    from bd_master.research.first_party import _LinkExtractor
+
+    parser = _LinkExtractor()
+    parser.feed('<a href="/leadership">Executive leadership</a>')
+
+    assert parser.links == [("/leadership", "Executive leadership")]
+
+
 def test_text_extractor_preserves_bounded_jsonld_but_not_script_text():
     from bd_master.research.first_party import _TextExtractor
 
