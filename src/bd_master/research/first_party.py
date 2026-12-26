@@ -22,6 +22,11 @@ _SECRET_TEXT_PATTERN = re.compile(
     r"signing[\s_-]*key|credentials?|password|token|key)"
     r"\s*[:=]\s*['\"]?[^,\s'\";]{1,}"
 )
+def _contains_secret_material(value: str) -> bool:
+    """Detect credential-like text after Unicode compatibility normalization."""
+    return bool(_SECRET_TEXT_PATTERN.search(unicodedata.normalize("NFKC", value)))
+
+
 def _normalize_secret_key(value: str) -> str:
     """Normalize compatibility Unicode and separators before credential matching."""
     normalized = unicodedata.normalize("NFKC", value).casefold().strip()
@@ -55,9 +60,9 @@ def _jsonld_object_pairs(pairs):
         normalized_key = _normalize_secret_key(key)
         if normalized_key in _SECRET_JSON_FIELD_NAMES:
             raise ValueError("JSON-LD contains a credential field")
-        if _SECRET_TEXT_PATTERN.search(key):
+        if _contains_secret_material(key):
             raise ValueError("JSON-LD contains credential material in a field name")
-        if isinstance(item, str) and _SECRET_TEXT_PATTERN.search(item):
+        if isinstance(item, str) and _contains_secret_material(item):
             raise ValueError("JSON-LD contains credential material")
     return dict(pairs)
 
@@ -76,13 +81,13 @@ def _jsonld_contains_secret(value) -> bool:
                 normalized_key = _normalize_secret_key(key)
                 if normalized_key in _SECRET_JSON_FIELD_NAMES:
                     return True
-                if isinstance(item, str) and _SECRET_TEXT_PATTERN.search(item):
+                if isinstance(item, str) and _contains_secret_material(item):
                     return True
                 if isinstance(item, (dict, list)):
                     pending.append(item)
         elif isinstance(current, list):
             pending.extend(current)
-        elif isinstance(current, str) and _SECRET_TEXT_PATTERN.search(current):
+        elif isinstance(current, str) and _contains_secret_material(current):
             return True
     return False
 
@@ -121,7 +126,7 @@ def _host(url: str) -> str:
         for character in decoded_url
     ):
         raise ValueError("Research URLs must not contain encoded controls or backslashes")
-    if _SECRET_TEXT_PATTERN.search(decoded_url):
+    if _contains_secret_material(decoded_url):
         raise ValueError("Research URLs must not contain credential material")
     parts = urlparse(url)
     try:
@@ -248,7 +253,7 @@ class _TextExtractor(HTMLParser):
                 content = attributes.get("content")
                 if (
                     isinstance(content, str) and content.strip()
-                    and not _SECRET_TEXT_PATTERN.search(content)
+                    and not _contains_secret_material(content)
                     and len(self.publication_dates) < 100
                 ):
                     self.publication_dates.append(content.strip())
@@ -258,7 +263,7 @@ class _TextExtractor(HTMLParser):
             if (
                 (metadata_name == "datepublished" or "pubdate" in attributes)
                 and isinstance(content, str) and content.strip()
-                and not _SECRET_TEXT_PATTERN.search(content)
+                and not _contains_secret_material(content)
                 and len(self.publication_dates) < 100
             ):
                 self.publication_dates.append(content.strip())
@@ -277,7 +282,7 @@ class _TextExtractor(HTMLParser):
             self._in_title = False
         if tag == "script" and self._capture_jsonld:
             raw = "".join(self._jsonld_parts).strip()
-            if raw and not _SECRET_TEXT_PATTERN.search(raw) and not _SECRET_JSON_KEY_PATTERN.search(raw):
+            if raw and not _contains_secret_material(raw) and not _SECRET_JSON_KEY_PATTERN.search(raw):
                 try:
                     structured = json.loads(raw, object_pairs_hook=_jsonld_object_pairs)
                 except (TypeError, ValueError, RecursionError):
@@ -315,7 +320,7 @@ class _TextExtractor(HTMLParser):
                 self._jsonld_size += len(chunk)
             return
         value = " ".join(data.split())
-        if not value or _SECRET_TEXT_PATTERN.search(value):
+        if not value or _contains_secret_material(value):
             return
         if self._in_title:
             self.title_parts.append(value)
@@ -418,8 +423,8 @@ class _LinkExtractor(HTMLParser):
             if (
                 href
                 and unquote_plus(decoded_href) == decoded_href
-                and not _SECRET_TEXT_PATTERN.search(decoded_href)
-                and not _SECRET_TEXT_PATTERN.search(label)
+                and not _contains_secret_material(decoded_href)
+                and not _contains_secret_material(label)
             ):
                 self.links.append((href, label))
             self._href = None
