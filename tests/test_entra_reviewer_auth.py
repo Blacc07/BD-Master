@@ -25,6 +25,7 @@ def config():
         "BD_REVIEW_ENTRA_AUDIENCE": AUDIENCE,
         "BD_REVIEW_ENTRA_ALLOWED_CLIENT_IDS": CLIENT,
         "BD_REVIEW_ENTRA_REQUIRED_AUTH_CONTEXT": "c1",
+        "BD_REVIEW_ENTRA_REQUIRED_APP_ROLE": "Reviewer",
     })
 
 
@@ -85,6 +86,7 @@ def test_authentication_verifies_real_signature_and_returns_stable_principal():
     {"azp": "unapproved-client"},
     {"roles": []},
     {"roles": "Reviewer"},
+    {"roles": ["Researcher"]},
     {"acrs": ["c2"]},
     {"acrs": None},
     {"sub": " "},
