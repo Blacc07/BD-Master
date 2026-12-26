@@ -378,7 +378,10 @@ def test_offsite_upload_requires_gpg_file_and_verifies_remote_metadata(tmp_path,
     assert calls[1][1:3] == ["s3api", "get-object-lock-configuration"]
     assert calls[2][1:3] == ["s3api", "put-object"]
     assert "--server-side-encryption" in calls[2] and "AES256" in calls[2]
+    assert "--checksum-algorithm" in calls[2] and "SHA256" in calls[2]
     assert calls[3][1:3] == ["s3api", "head-object"]
+    assert "--checksum-mode" in calls[3] and "ENABLED" in calls[3]
+    assert result["checksum_sha256"] == base64.b64encode(bytes.fromhex(digest)).decode("ascii")
 
 
 def test_offsite_upload_supports_explicit_kms_and_rejects_remote_mismatch(tmp_path, monkeypatch):
