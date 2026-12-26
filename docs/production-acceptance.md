@@ -7,7 +7,7 @@ readiness. A green unit-test run alone is not a production release.
 
 | Gate | Status | Evidence / remaining work |
 |---|---|---|
-| Regression suite and state crypto | LAST VERIFIED BASELINE; CURRENT HEAD UNVERIFIED (RUNNER ALLOCATION) | Last fully green code/test head `f97a89174ce8be71fe9121a3d021d94fbe1bebb7`: push run `51858165059` passed 725 tests and PR run `51858159970` passed 721 tests; both passed the GPG AES-256 round-trip. Latest implementation head `2fd81d942e62599fd9f41295f7d08789cffae9fe` has push run `51914251211` and PR run `51914256973`; both failed before test steps because no runner was allocated. Retries requested; no pytest result exists for this head. Recent regressions cover commercial provider dispatch, token/key credential fields in structured commercial observations and JSON-LD, S3 PutObject and version-pinned HeadObject checksum mismatches, and source mutation during upload. These remain unexecuted. No current-head test pass is claimed. CI crypto checks are not a production-state restore drill. Live restore, live-source smoke tests and real-prospect trials remain pending. |
+| Regression suite and state crypto | LAST VERIFIED BASELINE; CURRENT HEAD UNVERIFIED (RUNNER ALLOCATION) | Last fully green code/test head `f97a89174ce8be71fe9121a3d021d94fbe1bebb7`: push run `51858165059` passed 725 tests and PR run `51858159970` passed 721 tests; both passed the GPG AES-256 round-trip. Latest implementation head `ded5a22efb466cb11128d37bc07706e45390f065` has push run `51914481364` queued at last check. No pytest result exists for this head. Recent regressions cover commercial provider dispatch; token/key credential fields and assignments in structured commercial observations, JSON-LD, and first-party HTML text; S3 PutObject and version-pinned HeadObject checksum mismatches; and source mutation during upload. These remain unexecuted. No current-head test pass is claimed. CI crypto checks are not a production-state restore drill. Live restore, live-source smoke tests and real-prospect trials remain pending. |
 | Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, JSON-LD identity, and external-corroboration candidates remain unreviewed and non-qualifying. Explicit analyst approval is required to onboard a new company; the resulting pipeline opportunity starts `REVIEW_REQUIRED`. |
 | Stale evidence and metric handling | PASS in automated tests | Stale facts are excluded; a later ineligible decision supersedes an earlier eligible submission. |
@@ -28,7 +28,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-26
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `2fd81d942e62599fd9f41295f7d08789cffae9fe`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `ded5a22efb466cb11128d37bc07706e45390f065`. PR #56 remains open, draft and unmerged.
 
 The latest code includes:
 - Shared immutable HFT/Crypto Payments hard exclusions and immutable pipeline scoring maps.
@@ -36,6 +36,7 @@ The latest code includes:
 - Corrected commercial provider dispatch tuple handling, with a two-provider attribution regression.
 - Structured commercial observation payloads reject credential keys including normalized `token` and `key` fields, with nested/top-level regression cases.
 - First-party JSON-LD extraction rejects bare `token` and `key` properties (including case variants) and discards contaminated structured-data blocks.
+- First-party HTML title/body text and commercial observation provenance/payload strings reject credential-like bare `token=...` and `key: ...` assignments.
 - Version-pinned S3 PutObject/HeadObject SHA-256 checksum verification, 5 GB single-request limit, source-descriptor rewind and source-mutation checks during transfer.
 - First-party URL preflight, pinned-IP HTTPS and same-site redirects, bounded JSON-LD parsing, credential filtering and bounded publication-date extraction.
 
