@@ -203,3 +203,15 @@ def test_authenticated_revocation_request_disables_target_only_after_checker_app
     assert record["enabled"] is False
     assert record["capabilities"] == frozenset()
 
+def test_checker_decision_retry_returns_original_result_idempotently(tmp_path):
+    repo = seeded_repository(tmp_path)
+    request_id = request(repo)["response"]["request_id"]
+    first = decide(repo, request_id)
+    second = decide(repo, request_id)
+    assert first["response"] == second["response"]
+    assert second["replayed"] is True
+    with repo._connect() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM audit_outbox_events"
+        ).fetchone()[0] == 2
+
