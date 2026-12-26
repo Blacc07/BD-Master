@@ -785,3 +785,13 @@ Static review found that uppercase tenant GUID configuration was validated but r
 - This is still an integration primitive: no HTTP handler currently requires the key, no protected mutation uses the helper, and no optimistic version check is wired. Do not treat replay protection as operationally complete.
 - Current code/test head: `be7978284ee39f4ec54a077f6bb8f2b854a60ab6`; tests are awaiting a successful exact-head CI run.
 
+## Reviewer administration and audit delivery hardening — 2026-12-26
+
+- Added maker-checker reviewer provisioning and revocation service functions. Provisioning constrains grants to the fixed operation capability allowlist; both the requesting maker and checking administrator must be enabled same-tenant principals with the reviewer-administration capability. The target cannot be either administrator. Revocation disables the principal and removes its grants atomically with an audit outbox event.
+- Added regression fixtures and tests for distinct requester/checker/target identities, authorized maker and checker, idempotent provisioning, grant validation, revocation, and tenant mismatch.
+- Static review found an off-by-one in the audit worker's claimed attempt count: the selected row exposed the pre-increment count even though the lease claim incremented the database count. The projection now reports the count including the current lease, and a regression test asserts the value.
+- The Entra verifier now rejects authorization lookup records whose issuer or subject does not exactly match the authenticated principal. Maker-checker authorization also verifies the maker is currently enabled, same-tenant, and holds the operation's required capability.
+- Latest implementation head for these changes: `d29bae5483f2dc299270947ebb27e5f842d96876`.
+- CI remains unverified. The most recent run for the preceding head, run `2924`, completed with a failed pytest job that exposed no steps and no downloadable logs; rerunning it produced another empty failed job. No workflow run has yet been returned for the current head. This is not evidence that the tests passed or that pytest itself failed.
+- Remaining blockers include first-administrator bootstrap, HTTP/API integration, wiring all existing legacy review mutation paths through the protected transaction boundary, live Entra tenant/app configuration, independent AWS account/bucket/KMS/OIDC setup, real sink delivery and restore drill, operational alerting/runbooks, prospect shadow trials, and independent security approval. No production review mutation is enabled.
+
