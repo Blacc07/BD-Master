@@ -99,6 +99,44 @@ def load_service_catalogue(path: str | Path = DEFAULT_CATALOGUE_PATH) -> list[di
     return validated
 
 
+
+_LIQUIDITY_PARTNER_CHANNEL_PATTERNS = (
+    r"\\b(?:market[ -]maker|liquidity provider) (?:program|programme)\\b",
+    r"\\b(?:seeking|inviting|welcoming|accepting) (?:applications? from )?(?:professional )?(?:market[ -]makers?|liquidity providers?)\\b",
+    r"\\b(?:apply|application) (?:to join|for) (?:our|the) (?:market[ -]maker|liquidity provider) (?:program|programme)\\b",
+    r"\\b(?:professional )?(?:market[ -]making|liquidity) partners? (?:are )?(?:invited|welcome|encouraged) to apply\\b",
+    r"\\b(?:onboard|onboarding) (?:external )?(?:market[ -]makers?|liquidity providers?)\\b",
+)
+
+_LIQUIDITY_INTERNAL_BUILD_PATTERNS = (
+    r"\\b(?:hiring|recruiting) (?:a |an )?(?:quantitative trader|market maker|liquidity trader|trading engineer)\\b",
+    r"\\b(?:build|building|expand|expanding) (?:our|its|the) (?:in[ -]house )?(?:market[ -]making|liquidity|quantitative trading) (?:team|desk|capability)\\b",
+)
+
+_LIQUIDITY_PROVIDER_ACTIVITY_PATTERNS = (
+    r"\\b(?:we|our company|our team)\\s+(?:provide|offers?|delivers?|operates?)\\b.{0,100}\\b(?:market[ -]making|liquidity provision|liquidity management)\\b",
+)
+
+
+def classify_liquidity_opportunity_signal(excerpt: str) -> str:
+    """Classify liquidity-related evidence without conflating partner onboarding with paid buyer intent.
+
+    Returns one of: partner_channel, internal_build, provider_activity, or unclassified.
+    This is a research triage label, not a qualification decision.
+    """
+    if not isinstance(excerpt, str) or not excerpt.strip():
+        return "unclassified"
+    text = excerpt.strip()
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_INTERNAL_BUILD_PATTERNS):
+        return "internal_build"
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_PROVIDER_ACTIVITY_PATTERNS):
+        return "provider_activity"
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_PARTNER_CHANNEL_PATTERNS):
+        return "partner_channel"
+    return "unclassified"
+
+
+
 def match_services_to_qualified_decision(
     decision: dict[str, Any],
     catalogue: list[dict[str, Any]],
