@@ -420,6 +420,8 @@ def decide_review_action_request(
         raise ReviewerAuthorizationError("The requesting maker cannot approve their own action")
     if row["tenant_id"] != checker.tenant_id or row["maker_issuer"] != checker.issuer:
         raise ReviewerAuthorizationError("Review action request belongs to another tenant")
+    if operation == "signal.promote" and decision == "APPROVE" and not notes.strip():
+        raise ValueError("Checker decision notes are required for signal promotion")
     payload = json.loads(row["payload_json"])
     if not isinstance(payload, dict):
         raise ReviewerAuthorizationError("Persisted review request payload is invalid")
@@ -503,7 +505,9 @@ def decide_review_action_request(
     if operation == "evidence.create":
         return create_pipeline_evidence(repository, checker, **common, **payload)
     if operation == "signal.promote":
-        return promote_discovery_signal(repository, checker, **common, **payload)
+        return promote_discovery_signal(
+            repository, checker, checker_notes=notes.strip(), **common, **payload,
+        )
     if operation == "first_party_verification.review":
         return review_first_party_verification(repository, checker, **common, **payload)
     if operation == "hft_independent_evidence.review":
