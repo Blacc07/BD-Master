@@ -161,3 +161,12 @@ The separate two-person bootstrap command authenticates two distinct Entra princ
 - Disabled-by-default systemd/Nginx deployment templates and an operator runbook cover service isolation, TLS ingress, rate/size limits, two-person bootstrap, activation and rollback. They remain templates; no production host installation or configuration validation has been evidenced.
 - Latest integration head 5a10a8ad0f520a7cc8fa557249c769db95ab6d9f. Exact-head push run #3666 and PR run #3667 both completed with runner_id=0, empty runner names and empty step lists; no workflow step or pytest execution occurred. No current-head test pass is established.
 - Production blockers remain: real Entra tenant/app/Conditional Access configuration; trusted live commercial data provider under an authorized data-access model; live cross-account S3 Object Lock/KMS configuration and off-host restore drill; real-prospect shadow trials; retirement or permanent blocking of all legacy direct mutation paths; monitoring/alerting; independent security review and operational sign-off. Production activation, scheduled discovery and outreach remain disabled.
+
+
+## Current verification snapshot — 2026-12-27
+
+- Current integration head before this documentation-only update: `5add0fe4087ebee9bf590ffc752a521d8cd22d5e`.
+- Exact-head push run #3682 (`52067620124`) and pull-request run #3683 (`52067624725`) both completed as failures before allocating a runner. GitHub job metadata reports `runner_id=0`, empty runner name and `steps=[]` for both jobs. Failed-job reruns were requested, but no test steps executed.
+- Therefore this is an infrastructure/runner-allocation blocker, not evidence that pytest passed or that application tests failed. No current-head test pass is established.
+- The next code change or documentation change requires new exact-head push and pull-request checks. Acceptance requires actual successful dependency installation, full pytest execution and GPG/AES-256 state round-trip steps.
+- PR #56 remains open, draft and unmerged. Production activation remains NO-GO.
