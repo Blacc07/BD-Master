@@ -23,6 +23,8 @@ There are two research pipelines and exactly three service opportunities:
 
 The pipeline controls source/evidence boundaries. The service opportunity controls need detection, buyer-role targeting, service-fit scoring and the pitch brief. Deduplicate the company once, but preserve separate opportunity records when multiple services are evidenced.
 
+The commercial catalogue remains exactly three sellable services, but the prospect engine distinguishes four evidence-backed opportunity types: `hft`, `market_making`, `cex_dex_liquidity`, and `crypto_payments_integration`. HFT and market-making share the HFT & Market Making service line while retaining separate evidence, fit scores and stable opportunity IDs.
+
 ## 1. HFT & Market Making
 
 ### Target companies
