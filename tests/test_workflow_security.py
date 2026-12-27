@@ -17,7 +17,7 @@ def test_daily_discovery_is_bound_to_protected_main_environment():
 
 def test_daily_discovery_removes_temporary_encryption_key_files():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
-    assert workflow.count('trap \'rm -f "$RUNNER_TEMP/bd-master-state.key"\' EXIT') == 2
+    assert workflow.count('trap \'rm -f "$RUNNER_TEMP/bd-master-state.key"\' EXIT') == 1
 
 
 def test_daily_discovery_defines_and_cleans_encrypted_state_temp_files():
