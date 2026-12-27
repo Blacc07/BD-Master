@@ -386,9 +386,21 @@ def test_service_prospect_opportunities_persist_idempotently_with_audit(tmp_path
             "evidence_dispositions": [{
                 "claim": "buying_signals",
                 "source_url": "https://venue.example/market-maker-program",
+                "source_name": "Official venue programme",
+                "excerpt": "We invite professional market makers to apply.",
+                "observed_at": "2026-12-27T10:00:00+00:00",
+                "source_reliability": 0.95,
                 "disposition": "partner_channel",
             }],
         },
+        "excluded_evidence": [{
+            "claim": "buying_signals",
+            "source_url": "https://venue.example/market-maker-program",
+            "source_name": "Official venue programme",
+            "excerpt": "We invite professional market makers to apply.",
+            "observed_at": "2026-12-27T10:00:00+00:00",
+            "source_reliability": 0.95,
+        }],
         "stale_evidence": [{"claim": "buying_signals", "reason": "OBSERVATION_EXCEEDS_MAXIMUM_AGE"}],
         "stale_metrics": [{"metric": "buying_signals", "reason": "METRIC_SOURCE_EVIDENCE_STALE"}],
         "unavailable_sources": [{"source_url": "https://source.example", "reason": "TIMEOUT"}],
@@ -426,6 +438,9 @@ def test_service_prospect_opportunities_persist_idempotently_with_audit(tmp_path
     assert stored_recommendation["research_context"]["stale_evidence"][0]["reason"] == "OBSERVATION_EXCEEDS_MAXIMUM_AGE"
     assert stored_recommendation["research_context"]["stale_metrics"][0]["reason"] == "METRIC_SOURCE_EVIDENCE_STALE"
     assert stored_recommendation["evidence_dispositions"][0]["disposition"] == "partner_channel"
+    assert stored_recommendation["evidence_dispositions"][0]["excerpt"] == "We invite professional market makers to apply."
+    assert stored_recommendation["excluded_evidence"][0]["source_url"] == "https://venue.example/market-maker-program"
+    assert stored_recommendation["excluded_evidence"][0]["observed_at"] == "2026-12-27T10:00:00+00:00"
     assert stored_recommendation["research_context"]["unavailable_sources"][0]["reason"] == "TIMEOUT"
     assert discovered_count == 1
     assert refreshed_count == 1
@@ -721,6 +736,8 @@ def test_service_prospect_csv_exports_stale_and_unavailable_research_context(tmp
     assert "OBSERVATION_EXCEEDS_MAXIMUM_AGE" in row["stale_evidence_json"]
     assert "METRIC_SOURCE_EVIDENCE_STALE" in row["stale_metrics_json"]
     assert "TIMEOUT" in row["unavailable_sources_json"]
+    assert "excluded_evidence_json" in row
+    assert "market-maker-program" in row["excluded_evidence_json"]
 
 
 def test_liquidity_wording_does_not_suppress_separate_payment_intent_claim(monkeypatch, tmp_path):
