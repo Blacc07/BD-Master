@@ -91,6 +91,13 @@ jobs:
           mkdir -p data
           if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
             git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
+            state_paths="$(git ls-tree -r --name-only origin/bd-master-state)"
+            state_metadata="$(git ls-tree origin/bd-master-state -- bd_master.sqlite3.gpg | cut -d' ' -f1,2)"
+            if [ "$state_paths" != "bd_master.sqlite3.gpg" ] ||
+               [ "$state_metadata" != "100644 blob" ]; then
+              echo "::error::Encrypted state branch must contain exactly one regular file: bd_master.sqlite3.gpg."
+              exit 1
+            fi
             git show origin/bd-master-state:bd_master.sqlite3.gpg > "$encrypted"
             gpg --batch --yes --pinentry-mode loopback \
               --passphrase-file "$keyfile" \
@@ -141,7 +148,7 @@ jobs:
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
       - name: Generate read-only portfolio readiness report
         run: |
-          python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json
+          python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json 2> "$RUNNER_TEMP/portfolio-readiness.stderr"
       - name: Encrypt and persist SQLite state on encrypted state branch
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
