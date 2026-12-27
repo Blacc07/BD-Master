@@ -63,3 +63,15 @@ def test_daily_discovery_fails_closed_when_repository_is_public():
     setup_python = workflow.index("actions/setup-python@v5")
     restore = workflow.index("Restore encrypted SQLite state")
     assert private_guard < setup_python < restore
+
+
+def test_audit_delivery_requires_private_repository_for_audit_reports():
+    workflow = Path(".github/workflows/audit-outbox-delivery.yml").read_text()
+    assert "Require private repository before handling audit reports" in workflow
+    assert 'REPOSITORY_PRIVATE: ${{ github.event.repository.private }}' in workflow
+    assert 'if [ "$REPOSITORY_PRIVATE" != "true" ]; then' in workflow
+    assert "Make this repository private before running delivery." in workflow
+    privacy_guard = workflow.index("Require private repository before handling audit reports")
+    setup_python = workflow.index("actions/setup-python@v5")
+    restore = workflow.index("Restore encrypted production state")
+    assert privacy_guard < setup_python < restore
