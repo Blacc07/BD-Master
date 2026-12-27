@@ -72,12 +72,13 @@ def test_config_requires_single_tenant_and_all_runtime_values():
 
 
 def test_authentication_verifies_real_signature_and_returns_stable_principal():
-    principal = authenticator().authenticate(token())
+    raw_token = token()
+    principal = authenticator().authenticate(raw_token)
     assert principal.principal_id == (ISSUER, "stable-subject-opaque")
     assert principal.token_roles == frozenset({"Reviewer"})
     assert principal.auth_contexts == frozenset({"c1"})
     import hashlib
-    assert principal.token_fingerprint == hashlib.sha256(token().encode("utf-8")).hexdigest()
+    assert principal.token_fingerprint == hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
     assert len(principal.token_fingerprint) == 64
 
 
