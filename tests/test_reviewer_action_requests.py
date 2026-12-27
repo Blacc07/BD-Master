@@ -89,6 +89,12 @@ def test_checker_approval_commits_domain_mutation_and_request_decision_atomicall
         repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
         idempotency_key="checker-approval-key-0001",
     )
+    replay = decide_review_action_request(
+        repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
+        idempotency_key="checker-approval-key-0001",
+    )
+    assert replay["replayed"] is True
+    assert replay["response"] == result["response"]
     assert result["response"]["status"] == "REVIEW_REQUIRED"
     with repo._connect() as connection:
         request_row = connection.execute(
