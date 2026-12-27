@@ -137,7 +137,8 @@ def test_contact_review_request_approval_completes_request_with_contact_atomical
     request_id = created["response"]["request_id"]
     result = decide_review_action_request(
         repo, principal("contact-checker"), request_id=request_id,
-        decision="APPROVE", idempotency_key="contact-checker-decision-0001",
+        decision="APPROVE", notes="Checker verified this is an explicitly published professional contact.",
+        idempotency_key="contact-checker-decision-0001",
     )
     assert result["response"]["contact_inserted"] is True
     with repo._connect() as connection:
