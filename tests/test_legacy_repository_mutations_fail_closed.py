@@ -32,6 +32,17 @@ from bd_master.database.repository import (
         ("crypto payment claim review", lambda repo: repo.review_crypto_payment_metric_claim(
             "company-1", 1, "REJECT", "forged-actor",
         )),
+        ("pipeline evidence creation", lambda repo: repo.add_evidence(
+            "company-1", "market_making_hft", None, "forged-actor",
+        )),
+        ("public contact creation", lambda repo: repo.add_contact(
+            "company-1", None, "forged-actor",
+        )),
+        ("reviewed commercial metric creation", lambda repo: repo.save_reviewed_commercial_metric(
+            "company-1", "market_making_hft", "market_activity", 50,
+            "https://example.com/market", "2026-12-25T10:00:00+00:00",
+            "test method", "forged-reviewer",
+        )),
     ],
 )
 def test_actor_label_repository_review_methods_are_disabled(tmp_path, operation, invoke):
