@@ -176,6 +176,14 @@ jobs:
             commit -m "chore(state): update encrypted BD Master database"
           git push origin HEAD:refs/heads/bd-master-state
 
+      - name: Build report integrity manifest
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: python scripts/build_report_manifest.py --directory data
+
       - name: Encrypt lead and readiness reports for public-repository storage
         env:
           BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}
@@ -197,7 +205,8 @@ jobs:
           printf '%s' "$BD_MASTER_REPORT_ENCRYPTION_KEY" > "$keyfile"
           chmod 600 "$keyfile"
           for report in portfolio-readiness.json service-prospects.csv \
-            service-prospects-run-report.json autonomous-run-report.json; do
+            service-prospects-run-report.json autonomous-run-report.json \
+            report-manifest.json; do
             if [ ! -f "data/$report" ] || [ -L "data/$report" ] || [ ! -s "data/$report" ]; then
               echo "::error::Required lead report is missing, empty, or not a regular file: $report"
               exit 1
@@ -207,7 +216,8 @@ jobs:
             portfolio-readiness.json \
             service-prospects.csv \
             service-prospects-run-report.json \
-            autonomous-run-report.json
+            autonomous-run-report.json \
+            report-manifest.json
           gpg --batch --yes --pinentry-mode loopback \
             --passphrase-file "$keyfile" --symmetric --cipher-algo AES256 \
             --output "$encrypted" "$archive"
@@ -216,7 +226,8 @@ jobs:
           cmp "$archive" "$verified"
           test -s "$encrypted"
           rm -f data/portfolio-readiness.json data/service-prospects.csv \
-            data/service-prospects-run-report.json data/autonomous-run-report.json
+            data/service-prospects-run-report.json data/autonomous-run-report.json \
+            data/report-manifest.json
 
       - name: Publish encrypted lead report artifact
         uses: actions/upload-artifact@v4
