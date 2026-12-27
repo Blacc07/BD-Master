@@ -26,7 +26,7 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
             "company_id", "company_name", "website", "country", "pipeline", "status",
             "opportunity_score", "evidence_confidence", "evaluated_at",
             "submission_eligible", "outreach_authorized", "reviewed_evidence_count",
-            "decision_maker_count", "next_action", "score_breakdown_json",
+            "decision_maker_count", "contact_research_status", "next_action", "score_breakdown_json",
             "decision_makers_json", "business_opportunities_json", "service_recommendations_json",
         ])
         for item in submissions:
@@ -45,6 +45,7 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
                 _spreadsheet_safe(item.get("outreach_authorized", False)),
                 _spreadsheet_safe(item.get("reviewed_evidence_count", "")),
                 _spreadsheet_safe(item.get("decision_maker_count", len(contacts))),
+                _spreadsheet_safe(item.get("contact_research_status", "")),
                 _spreadsheet_safe(item.get("next_action", "")),
                 json.dumps(item.get("score_breakdown", {}), ensure_ascii=False, sort_keys=True),
                 json.dumps(contacts, ensure_ascii=False, sort_keys=True),
