@@ -244,13 +244,6 @@ def build_reviewed_evidence_payload(
                 "reason": "MISSING_EXPLICIT_HFT_INDEPENDENT_REVIEW",
             })
             continue
-        if int(row.get("evidence_id", -1)) not in protected_specialized_evidence_ids:
-            stale_evidence.append({
-                "claim": claim, "source_url": source_url,
-                "observed_at": row["observed_at"],
-                "reason": "MISSING_PROTECTED_REVIEW_OUTBOX_EVENT",
-            })
-            continue
         parsed = urlparse(source_url)
         if claim == "verified_payment_activity" and _same_official_domain(source_url, company["website"]):
             stale_evidence.append({
@@ -266,6 +259,13 @@ def build_reviewed_evidence_payload(
                 "claim": claim, "source_url": source_url,
                 "observed_at": row["observed_at"],
                 "reason": "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW",
+            })
+            continue
+        if int(row.get("evidence_id", -1)) not in protected_specialized_evidence_ids:
+            stale_evidence.append({
+                "claim": claim, "source_url": source_url,
+                "observed_at": row["observed_at"],
+                "reason": "MISSING_PROTECTED_REVIEW_OUTBOX_EVENT",
             })
             continue
         try:
