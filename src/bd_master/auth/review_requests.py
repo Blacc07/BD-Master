@@ -61,8 +61,7 @@ _PAYLOAD_FIELDS = {
     "hft_corroboration.review": (
         {"company_id", "corroboration_id", "decision"},
         {"company_id", "corroboration_id", "decision", "claim_category", "metric_name",
-         "metric_value", "method", "evidence_confidence", "company_attribution_confirmed",
-         "activity_claim_attribution_confirmed", "independent_publisher_confirmed", "notes"},
+         "metric_value", "method", "evidence_confidence", "notes"},
     ),
 }
 _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
