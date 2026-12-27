@@ -35,15 +35,15 @@ jobs:
             echo "Production state access is restricted to refs/heads/main."
             exit 1
           fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
       - name: Validate all production secrets before any discovery or state mutation
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
           BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}
           BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}
         run: python scripts/validate_production_secrets.py
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
       - name: Install BD Master
         run: python -m pip install -e .
       - name: Restore encrypted SQLite state
