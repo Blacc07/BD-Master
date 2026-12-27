@@ -52,7 +52,7 @@ or role/capability fields.
 
 The WSGI application is `bd_master.api:ReviewerAPI`. Startup fails unless `BD_MASTER_DB_PATH`, `BD_REVIEW_API_ENABLED=true`, and all Entra configuration values above are present. Reviewer routes are disabled by default. The built-in development server additionally refuses non-loopback bind addresses. For local smoke checks, `python -m bd_master.api` binds to `127.0.0.1:8765`; it is not a production server. For production process serving, install `.[server]`, explicitly set `BD_REVIEW_API_ENABLED=true` only after release approval, and run `gunicorn --workers 2 --bind 127.0.0.1:8765 'bd_master.api:create_app()'` behind an approved TLS-terminating reverse proxy with access controls, rate limits, request logging, and health monitoring. The application health endpoint verifies database connectivity. No permissive CORS policy is enabled.
 
-Mutation requests require a verified bearer token, `Content-Type: application/json`, a bounded body (64 KiB maximum), duplicate-key-free JSON object, and an `Idempotency-Key` header (8–128 characters). Responses use `Cache-Control: no-store` and generic error bodies. Routes are limited to signal review/promotion, HFT independent-evidence review, public-contact candidate review, first-party verification review, and reviewer-admin request/decision. Each route invokes a fixed protected service; request payloads cannot select capabilities or operation identifiers.
+Mutation requests require a verified bearer token, `Content-Type: application/json`, a bounded body (64 KiB maximum), duplicate-key-free JSON object, and an `Idempotency-Key` header (8–128 characters). Responses use `Cache-Control: no-store` and generic error bodies. Routes are limited to direct signal-state review, persisted maker-authored review requests, checker decisions on those persisted requests, and reviewer-admin request/decision. Maker-checker operations cannot accept a caller-supplied maker identity: the request stores the authenticated maker's stable identity and immutable operation payload, and the checker decision loads that identity from the database. The domain mutation, request decision, idempotency response, and audit-outbox event commit in one protected transaction.
 
 The first reviewer administrators are bootstrapped offline from the protected application host using two separately authenticated Entra access tokens:
 
@@ -68,10 +68,8 @@ Both tokens must satisfy the same tenant, client allowlist, app-role, and authen
 Available endpoints (all POST except `/health`):
 
 - `/v1/reviews/signals/{signal_id}`
-- `/v1/reviews/signals/{signal_id}/promote`
-- `/v1/reviews/hft-independent-evidence`
-- `/v1/reviews/public-contact-candidates/{candidate_id}`
-- `/v1/reviews/first-party-verifications/{assessment_id}`
+- `/v1/review-requests` (maker submits a fixed operation and operation-specific payload)
+- `/v1/review-requests/{request_id}/decision` (checker approves or rejects the persisted maker request)
 - `/v1/reviewer-admin/requests`
 - `/v1/reviewer-admin/requests/{request_id}/decision`
 
@@ -154,3 +152,10 @@ direct provision/revoke functions are disabled because they accepted a
 caller-supplied maker identity. These services are exposed through the reviewer API; deployment and live-tenant verification remain outstanding.
 
 The separate two-person bootstrap command authenticates two distinct Entra principals and creates the initial administrators only when the registry is empty. Direct SQLite access remains a privileged trust boundary and must be restricted to the service/operator host.
+
+
+## Persisted maker-checker requests
+
+Maker-checker operations are not exposed as direct checker calls with a supplied maker subject. A maker creates a pending request using `/v1/review-requests`, with one of the fixed operations `signal.promote`, `first_party_verification.review`, `hft_independent_evidence.review`, or `public_contact.review`. The server derives the maker identity from the verified Entra token, checks the corresponding capability, validates the operation-specific payload shape, and stores the immutable request plus an audit-outbox event. The maker request does not perform the business mutation.
+
+A different reviewer submits `/v1/review-requests/{request_id}/decision`. The API loads the maker identity and operation from the persisted row. Approval dispatches only to the matching protected service; the service changes the request to APPROVED inside the same transaction as the business mutation, idempotency response, and audit-outbox event. Rejection changes only the request state and audit outbox. A caller cannot replace the stored maker identity, change the operation, or alter the request payload at decision time.
