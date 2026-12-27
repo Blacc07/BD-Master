@@ -2516,32 +2516,63 @@ class SQLiteRepository:
                                 ),
                             }
                     evidence = payload.get("evidence", [])
-                    confidence = (
-                        round(sum(item["source_reliability"] for item in evidence) / len(evidence) * 100, 2)
-                        if evidence else 0.0
-                    )
-                    prospects.append({
-                        "company_id": company["company_id"],
-                        "name": company["name"],
-                        "website": company["website"],
-                        "country": company.get("country"),
-                        "pipeline": pipeline_value,
-                        "status": "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
-                        "submission_eligible": False,
-                        "outreach_authorized": False,
-                        "opportunity_score": None,
-                        "evidence_confidence": confidence,
-                        "reviewed_evidence_count": len(evidence),
-                        "score_breakdown": score_breakdown,
-                        "service_recommendations": matches,
-                        "contacts": contacts,
-                        "decision_maker_count": len(contacts),
-                        "contact_research_status": "VERIFIED_PUBLIC_CONTACTS_AVAILABLE" if contacts else "DECISION_MAKER_RESEARCH_REQUIRED",
-                        "next_action": (
-                            "Review service need, confirm timing and buyer role, then approve the "
-                            "prospect through the protected business-development workflow."
-                        ),
-                    })
+                    # Emit one durable opportunity per service, not one blended
+                    # company score. The company remains deduplicated by company_id.
+                    for recommendation in matches:
+                        relevant_claims = set(recommendation.get("matched_claims", []))
+                        relevant_evidence = [
+                            item for item in evidence
+                            if item.get("claim") in relevant_claims
+                            and isinstance(item.get("source_reliability"), (int, float))
+                            and not isinstance(item.get("source_reliability"), bool)
+                        ]
+                        confidence = (
+                            round(sum(item["source_reliability"] for item in relevant_evidence)
+                                  / len(relevant_evidence) * 100, 2)
+                            if relevant_evidence else 0.0
+                        )
+                        service_contacts = rank_service_contacts(
+                            recommendation["service_id"], contact_refs,
+                        )
+                        recommendation["pitch_brief"]["decision_maker"] = {
+                            "status": "SOURCE_ATTRIBUTED_PUBLIC_CONTACTS_AVAILABLE" if service_contacts
+                            else "DECISION_MAKER_RESEARCH_REQUIRED",
+                            "contacts": service_contacts,
+                            "selection_guidance": (
+                                "Prioritise a published role aligned to this service. "
+                                "A title alone does not establish buying authority."
+                            ),
+                        }
+                        opportunity_id = hashlib.sha256(
+                            f"{company['company_id']}:{recommendation['service_id']}".encode("utf-8")
+                        ).hexdigest()
+                        prospects.append({
+                            "opportunity_id": opportunity_id,
+                            "company_id": company["company_id"],
+                            "name": company["name"],
+                            "website": company["website"],
+                            "country": company.get("country"),
+                            "pipeline": pipeline_value,
+                            "service_id": recommendation["service_id"],
+                            "service_name": recommendation["service_name"],
+                            "status": "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
+                            "submission_eligible": False,
+                            "outreach_authorized": False,
+                            "opportunity_score": None,
+                            "evidence_confidence": confidence,
+                            "reviewed_evidence_count": len(relevant_evidence),
+                            "score_breakdown": recommendation["matched_metrics"],
+                            "service_recommendation": recommendation,
+                            "service_recommendations": [recommendation],
+                            "contacts": service_contacts,
+                            "decision_maker_count": len(service_contacts),
+                            "contact_research_status": "VERIFIED_PUBLIC_CONTACTS_AVAILABLE" if service_contacts
+                            else "DECISION_MAKER_RESEARCH_REQUIRED",
+                            "next_action": (
+                                "Review this service opportunity, confirm timing and buyer role, "
+                                "then approve it through the protected business-development workflow."
+                            ),
+                        })
                 except (KeyError, ValueError, TypeError, sqlite3.Error):
                     # A missing or malformed company/pipeline record must not
                     # stop the rest of the prospect queue from being evaluated.
