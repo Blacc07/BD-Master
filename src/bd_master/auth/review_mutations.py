@@ -881,6 +881,7 @@ def review_crypto_payment_external_corroboration(
         raise ValueError("Crypto payment corroboration decision is invalid")
     if not isinstance(notes, str) or len(notes) > 2000:
         raise ValueError("Review notes must be bounded text")
+    now_dt = datetime.now(timezone.utc)
     if decision == "APPROVE_AS_METRIC":
         if isinstance(claim_index, bool) or not isinstance(claim_index, int) or claim_index < 0:
             raise ValueError("A non-negative claim index is required")
@@ -903,7 +904,6 @@ def review_crypto_payment_external_corroboration(
         if published.tzinfo is None or published.utcoffset() is None:
             raise ValueError("Published-at date must include a timezone")
         published = published.astimezone(timezone.utc)
-        now_dt = datetime.now(timezone.utc)
         if published > now_dt + timedelta(minutes=5):
             raise ValueError("Publication date is materially in the future")
         if now_dt - published > timedelta(days=90):
@@ -960,6 +960,8 @@ def review_crypto_payment_external_corroboration(
             ).fetchone()
             if company is None:
                 raise KeyError("Company was not found")
+            if candidate.get("company_official_website") != company["website"]:
+                raise ValueError("External candidate official website does not match the registered company")
             if (candidate.get("identity_match") not in {
                     "EXACT_COMPANY_NAME", "EXACT_COMPANY_NAME_AND_DOMAIN",
                     "EXACT_OFFICIAL_DOMAIN",
@@ -1027,7 +1029,7 @@ def review_crypto_payment_external_corroboration(
                 stored = json.loads(first_party["claim_json"]) if first_party else {}
                 if (first_party is None
                         or first_party["claim_type"] != selected_claim["claim_type"]
-                        or first_party["normalized_numeric_value"] != str(normalized)
+                        or Decimal(str(first_party["normalized_numeric_value"])) != metric_value
                         or first_party["unit"] != selected_claim["unit"]
                         or stored.get("reporting_period_status") != "EXPLICIT"
                         or stored.get("reporting_period_text") != selected_claim["reporting_period_text"]):
