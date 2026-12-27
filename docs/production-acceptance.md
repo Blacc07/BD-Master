@@ -293,14 +293,15 @@ production schedule, external outreach, trading or payments are authorized.
 
 ## Commercial signal and audit hardening update — 2026-12-27
 
-The liquidity-signal boundary now preserves full source attribution for all
+The liquidity and crypto-payment signal boundaries now preserve full source attribution for all
 dispositions, including excluded partner-channel, internal-build and
 provider-activity evidence. The persisted opportunity recommendation and CSV
 export retain excluded excerpts, source names, URLs, observation times and
 reliability values; matching exclusions do not erase evidence from the audit
 trail. Regression coverage includes mixed independent HFT need plus a venue
-partner programme, and internal HFT hiring that must not enter the paid-buyer
-queue.
+partner programme, internal HFT hiring that must not enter the paid-buyer
+queue, payment partner roadmaps that remain review-required, and existing
+stablecoin payment providers that must not enter the buyer queue.
 
 The commercial shadow-trial research has identified:
 - Lido DAO / Lido Ecosystem Foundation: a first-party, budget-authorized but
