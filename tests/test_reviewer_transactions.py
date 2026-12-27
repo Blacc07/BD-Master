@@ -60,7 +60,7 @@ def repository(tmp_path, capabilities=("companies:promote",)):
 
 
 def execute(repo, *, key="review-transaction-key-0001", mutation=None,
-            request=None, maker=None):
+            request=None, maker=(ISSUER, "different-maker")):
     def default_mutation(connection):
         connection.execute(
             """INSERT INTO companies(company_id,name,website,created_at)
