@@ -376,3 +376,15 @@ Both companies belong in a high-intent integration/partnership watchlist, not th
 | AttuneTrade | Proprietary trading partnership / capital provider | Public recruiting account, not a verified buyer or procurement officer | Company website and public recruiting post | Partner-channel only; no paid-service outreach until legal/capital diligence |
 
 **Contact policy:** A public executive identity, recruiter, governance delegate, forum poster or role hypothesis is not automatically the service buyer. Store only source-attributed public business contacts. Never convert a role hypothesis into a named person, infer an email format, or treat a public recruitment address as a procurement channel.
+
+
+### KSNET — existing stablecoin payment integration provider / ecosystem partner, not paid buyer
+
+- **First-party company profile:** https://cms.ksnet.co.kr/ksnet
+- **Circle Alliance listing:** https://partners.circle.com/partner/ksnet
+- **First-party POC announcement:** https://www.ksnet.co.kr/ksnet/newsletter/1a44bd0e-8752-4605-a431-a201a8e91e5d (2026-09-30)
+- **First-party stablecoin checkout POC:** https://cms.ksnet.co.kr/ksnet/newsletter/e253be7d-8903-4ed6-89bd-23b216756a2a (2026-10-19)
+- **Observed activity:** KSNET is a Korean VAN/PG provider with a 300,000-merchant network and 900 agencies. It joined the Circle Alliance, partnered with Lambda256 on stablecoin payment infrastructure and conducted a stablecoin payment POC. On 2026-10-19 it announced completion of a Crypto.com Pay stablecoin checkout POC with Shinhan Bank, validating foreign-tourist payment and KRW merchant settlement in K-beauty/medical merchants. A further 2026-09-30 POC demonstrated stablecoin payment integrated into its existing merchant network and KRW settlement.
+- **Public business contact:** KSNET's official 2026-09-30 release lists Blockchain Business Team Lead Kim Seong-hyeon (김성현), business phone 02-3420-5908. This is a source-attributed project/partnership contact, not evidence he is seeking an external supplier.
+- **Disposition:** `provider_activity; partner_channel`. KSNET is already building, testing and operating stablecoin payment integrations with named partners. Do not count it as a crypto-payment integration buyer based on this activity. It may be a channel for complementary integration, merchant distribution or ecosystem partnerships if a distinct need is identified.
+- **Missing gates:** Verify current production rollout, which networks/assets and merchant sectors are supported, partner scope/exclusivity, and whether KSNET has a separate unmet integration or vendor requirement. No supplier procurement is evidenced by the POC announcements.
