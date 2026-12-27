@@ -271,8 +271,8 @@ Current exact integration head: `69ce1d94f7023b766645ea17b1ff9204f8a5fb5c`. PR #
 
 ## Current verification snapshot — 2026-12-27
 
-- Current PR #56 head at this snapshot: `c72f8f8ad633dda6b35ea483e117e3eb77008155`.
-- Exact-head pull-request run [#4409](https://github.com/Blacc07/BD-Master/actions/runs/52107139918) completed successfully: **1,194 passed, 0 failed**. The GPG AES-256 encryption/decryption round-trip and SQLite integrity check also passed.
+- Current PR #56 head at this snapshot: `60e84590acdf91e8fab848270e4795ed385af8ca`.
+- Exact-head pull-request run [#4409](https://github.com/Blacc07/BD-Master/actions/runs/52107139918) completed successfully: **1,194 passed, 0 failed**. The subsequent exact-head push run [#4410](https://github.com/Blacc07/BD-Master/actions/runs/52107329771) also completed successfully: **1,190 passed, 0 failed**. Both runs passed the GPG AES-256 encryption/decryption round-trip.
 - Recovery coverage now includes tests of the actual `db-restore` CLI: successful restore to a separate target, recovered company data, and wrong-key rejection without publishing a destination. The protected restore-drill workflow invokes this same CLI against the encrypted production-state branch, verifies byte-for-byte parity and SQLite integrity, and checks wrong-key non-publication. The protected workflow itself has not been run against production state.
 - The GitHub repository is still public (`private=false`). Daily discovery, live smoke, restore drill and audit-outbox delivery are guarded against running while public. A repository administrator must make it private before any live run.
 - Live-source smoke tests, genuine-prospect shadow trials, production environment/secrets, Entra/TLS reviewer deployment, monitoring/alerting, restricted host access and accountable-owner/security sign-off remain open gates.
