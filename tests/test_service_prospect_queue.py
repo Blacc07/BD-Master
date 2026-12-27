@@ -509,3 +509,79 @@ def test_hft_and_market_making_use_distinct_buyer_role_rankings():
     assert market_making[0]["full_name"] == "Sam Listings"
     assert market_making[0]["service_role_alignment"] == "HIGH"
     assert all(item["buying_authority_established"] is False for item in hft + market_making)
+
+
+def test_hft_buyer_side_signal_finds_firms_seeking_external_hft_capability():
+    from bd_master.qualification.service_matching import (
+        load_service_catalogue,
+        match_services_to_prospect_evidence,
+    )
+
+    evidence = [
+        {
+            "claim": "company_identity_and_first_party_presence",
+            "source_url": "https://quant.example/about",
+            "excerpt": "Example Quant operates a digital-asset trading business.",
+        },
+        {
+            "claim": "buying_signals",
+            "source_url": "https://quant.example/careers",
+            "excerpt": "We are hiring low-latency engineers to build our high-frequency trading infrastructure.",
+        },
+        {
+            "claim": "institutional_or_professional_presence",
+            "source_url": "https://independent-research.example/coverage/example-quant",
+            "excerpt": "Example Quant is an institutional digital-asset trading firm.",
+        },
+    ]
+
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft",
+        evidence,
+        {"buying_signals": 82.0, "professional_maturity": 76.0,
+         "commercial_capacity": 72.0},
+        load_service_catalogue(),
+    )
+
+    hft = [item for item in matches if item["opportunity_type"] == "hft"]
+    assert len(hft) == 1
+    assert hft[0]["service_id"] == "hft-market-making"
+    assert hft[0]["service_fit_score"] == 76.7
+    assert hft[0]["submission_eligible"] if "submission_eligible" in hft[0] else True
+    assert "buying_signals" in hft[0]["matched_claims"]
+    assert len(hft[0]["independent_required_source_groups"]) >= 2
+
+
+def test_hft_activity_alone_does_not_create_a_buyer_prospect():
+    from bd_master.qualification.service_matching import (
+        load_service_catalogue,
+        match_services_to_prospect_evidence,
+    )
+
+    evidence = [
+        {
+            "claim": "company_identity_and_first_party_presence",
+            "source_url": "https://quant.example/about",
+            "excerpt": "Example Quant operates a digital-asset trading business.",
+        },
+        {
+            "claim": "hft_activity",
+            "source_url": "https://quant.example/about",
+            "excerpt": "Example Quant operates high-frequency trading strategies.",
+        },
+        {
+            "claim": "institutional_or_professional_presence",
+            "source_url": "https://independent-research.example/coverage/example-quant",
+            "excerpt": "Example Quant is an institutional digital-asset trading firm.",
+        },
+    ]
+
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft",
+        evidence,
+        {"buying_signals": 90.0, "professional_maturity": 90.0,
+         "commercial_capacity": 90.0},
+        load_service_catalogue(),
+    )
+
+    assert not [item for item in matches if item["service_id"] == "hft-market-making"]
