@@ -252,6 +252,7 @@ def _validate_application_database_path(database_path: str) -> str:
         try:
             with sqlite3.connect(database_uri, uri=True) as connection:
                 integrity = [row[0] for row in connection.execute("PRAGMA quick_check(1)")]
+                foreign_key_violations = list(connection.execute("PRAGMA foreign_key_check"))
                 tables = {
                     row[0] for row in connection.execute(
                         "SELECT name FROM sqlite_master WHERE type='table'"
@@ -259,7 +260,8 @@ def _validate_application_database_path(database_path: str) -> str:
                 }
         except sqlite3.DatabaseError:
             raise RuntimeError("BD_MASTER_DB_PATH is not a readable SQLite database") from None
-        if integrity != ["ok"] or not {"companies", "evidence"}.issubset(tables):
+        if (integrity != ["ok"] or foreign_key_violations
+                or not {"companies", "evidence"}.issubset(tables)):
             raise RuntimeError("BD_MASTER_DB_PATH is not an intact BD Master state database")
     except OSError:
         raise RuntimeError("BD_MASTER_DB_PATH could not be safely inspected") from None
