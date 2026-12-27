@@ -10,7 +10,7 @@ Create or use the GitHub Actions environment named `production-state`, restrict 
 - `BD_MASTER_REPORT_ENCRYPTION_KEY`: a separate high-entropy key used only for report bundles.
 - `BD_MASTER_ANALYST_KEY`: HMAC key used to authenticate autonomous qualification decisions.
 
-Use different randomly generated values for the state and report keys; the daily workflow rejects either key if it is shorter than 32 characters and rejects identical values. Keep recovery copies in an approved password manager or offline secret store. Never put secret values in source, workflow arguments, issue comments, logs, artifacts or this document.
+Use three independently generated high-entropy values. The production preflight rejects any missing key, any key shorter than 32 UTF-8 bytes, line breaks or NUL characters, and any reused value across the state, report and analyst keys. Keep recovery copies in an approved password manager or offline secret store. Never put secret values in source, workflow arguments, issue comments, logs, artifacts or this document.
 
 ## What is public and what is protected
 
