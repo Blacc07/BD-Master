@@ -47,7 +47,11 @@ outbox, and idempotency changes roll back together on failure.
 `main`. It shares the state-writer concurrency group with daily discovery,
 restores the encrypted SQLite state, verifies it, assumes an AWS role through
 GitHub OIDC, runs the worker, verifies the database, and persists the updated
-encrypted state branch. It does not schedule itself.
+encrypted state branch. It does not schedule itself. It supports the public
+repository operating model: event-level delivery output is redirected to the
+ephemeral runner workspace, never printed to Actions logs or uploaded as a
+public artifact; only the encrypted state branch and independently protected
+Object Lock sink retain authoritative event details.
 
 Before dispatch, an administrator must pre-create and protect the
 `production-state` GitHub environment, restrict it to the default branch,
