@@ -366,6 +366,91 @@ def review_hft_independent_evidence(
 
 
 
+
+def create_public_contact(
+    repository: SQLiteRepository,
+    principal: ReviewerPrincipal,
+    *,
+    maker_principal_id: tuple[str, str],
+    company_id: str,
+    full_name: str,
+    role: str,
+    source_url: str,
+    publicly_listed: bool,
+    email: str | None = None,
+    notes: str,
+    review_request_id: str | None = None,
+    idempotency_key: str,
+) -> dict:
+    """Create a directly submitted public professional contact after maker-checker review."""
+    if not isinstance(company_id, str) or not company_id.strip():
+        raise ValueError("A company ID is required")
+    for value, label, limit in (
+        (full_name, "Contact full name", 256),
+        (role, "Contact role", 256),
+    ):
+        if not isinstance(value, str) or not value.strip() or len(value) > limit:
+            raise ValueError(f"{label} must be bounded non-empty text")
+    if publicly_listed is not True:
+        raise ValueError("Only explicitly publicly listed professional contacts may be created")
+    _safe_public_https_url(source_url, "Public contact source URL")
+    if email is not None and (
+        not isinstance(email, str) or len(email) > 254 or "@" not in email
+        or any(char.isspace() for char in email)
+    ):
+        raise ValueError("Contact email must be an explicitly sourced address or null")
+    if not isinstance(notes, str) or not notes.strip() or len(notes) > 2000:
+        raise ValueError("Checker contact-review notes are required and must be bounded")
+    request = {
+        "company_id": company_id, "full_name": full_name.strip(),
+        "role": role.strip(), "source_url": source_url,
+        "publicly_listed": True, "email": email, "notes": notes.strip(),
+    }
+    if review_request_id is not None:
+        request["review_request_id"] = review_request_id
+
+    def mutation(connection: Any) -> dict:
+        if connection.execute(
+            "SELECT 1 FROM companies WHERE company_id=?", (company_id,),
+        ).fetchone() is None:
+            raise KeyError(f"Unknown company: {company_id}")
+        cursor = connection.execute(
+            """INSERT OR IGNORE INTO contacts(
+                   company_id,full_name,role,source_url,publicly_listed,email
+               ) VALUES(?,?,?,?,1,?)""",
+            (company_id, full_name.strip(), role.strip(), source_url, email),
+        )
+        inserted = bool(cursor.rowcount)
+        if not inserted:
+            existing = connection.execute(
+                """SELECT 1 FROM contacts
+                   WHERE company_id=? AND full_name=? AND role=? AND source_url=?
+                     AND publicly_listed=1 AND email IS ?""",
+                (company_id, full_name.strip(), role.strip(), source_url, email),
+            ).fetchone()
+            if existing is None:
+                raise ValueError("A conflicting public contact already exists")
+        if review_request_id is not None:
+            _complete_review_action_request(
+                connection, request_id=review_request_id, operation="contact.create",
+                maker_principal_id=maker_principal_id, checker=principal,
+            )
+        return {
+            "company_id": company_id, "full_name": full_name.strip(),
+            "role": role.strip(), "source_url": source_url,
+            "inserted": inserted, "created_by": principal.subject,
+            "qualification_effect": "NONE",
+        }
+
+    return execute_protected_review_transaction(
+        repository, principal, "contact.create",
+        idempotency_key=idempotency_key, request_payload=request,
+        event_type="public_contact.created", entity_type="company",
+        entity_id=company_id, audit_payload=request, mutation=mutation,
+        maker_principal_id=maker_principal_id,
+    )
+
+
 def review_public_contact_candidate(
     repository: SQLiteRepository,
     principal: ReviewerPrincipal,
