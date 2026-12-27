@@ -238,3 +238,24 @@ def test_service_prospect_export_includes_review_and_outreach_gates(tmp_path):
     assert evidence[0]["claim"] == "crypto_payment_integration_intent"
     assert evidence[0]["source_url"] == "https://market.example/payments"
     assert evidence[0]["observed_at"] == "2026-12-27T09:00:00+00:00"
+
+
+def test_submission_export_preserves_evidence_disposition_audit_trail(tmp_path):
+    import json
+
+    destination = tmp_path / "dispositions.csv"
+    dispositions = [{
+        "claim": "buying_signals",
+        "source_url": "https://venue.example/market-maker-program",
+        "disposition": "partner_channel",
+    }]
+    export_submissions([{
+        "company_id": "co-channel",
+        "name": "Venue Example",
+        "evidence_dispositions": dispositions,
+        "contacts": [],
+    }], destination)
+
+    with destination.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert json.loads(rows[0]["evidence_dispositions_json"]) == dispositions
