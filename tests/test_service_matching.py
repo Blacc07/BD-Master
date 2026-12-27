@@ -48,6 +48,10 @@ def test_market_making_hft_pipeline_matches_the_two_distinct_liquidity_services(
         assert item["matched_claims"] and item["evidence_sources"] and item["matched_metrics"]
         assert item["pitch_brief"]["business_need_to_validate"]
         assert item["pitch_brief"]["recommended_service"] == item["service_name"]
+        assert item["service_fit_score"] == round(sum(
+            metric["value"] for metric in item["matched_metrics"].values()
+        ) / len(item["matched_metrics"]), 1)
+        assert item["service_fit_score_method"].startswith("ARITHMETIC_MEAN")
 
 
 def test_crypto_payment_pipeline_matches_only_crypto_payment_infrastructure():
