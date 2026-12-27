@@ -161,17 +161,22 @@ def test_review_decision_route_dispatches_persisted_request(tmp_path, monkeypatc
     def fake_decide(repository, checker, **kwargs):
         seen["checker"] = checker.subject
         seen["request_id"] = kwargs["request_id"]
+        seen["confirmations"] = kwargs["confirmations"]
         return {"replayed": False, "response": {"status": "APPROVED"}}
     monkeypatch.setattr(api_module, "decide_review_action_request", fake_decide)
     app = ReviewerAPI(SQLiteRepository(tmp_path / "api-review-decision.sqlite3"), FakeAuthenticator())
     result, response = invoke(
         app, path="/v1/review-requests/11111111-2222-3333-4444-555555555555/decision",
-        body=b'{"decision":"APPROVE","notes":"Independent check"}',
+        body=b'{"decision":"APPROVE","notes":"Independent check","confirmations":{"source_identity_confirmed":true,"claim_attribution_confirmed":true}}',
     )
     assert result["status"] == "200 OK"
     assert response["response"]["status"] == "APPROVED"
     assert seen["checker"] == "reviewer-1"
     assert seen["request_id"] == "11111111-2222-3333-4444-555555555555"
+    assert seen["confirmations"] == {
+        "source_identity_confirmed": True,
+        "claim_attribution_confirmed": True,
+    }
 
 
 def test_request_body_over_limit_is_rejected(tmp_path):
