@@ -221,3 +221,24 @@ def test_database_operation_constraint_matches_service_allowlist(tmp_path):
         if f"'{operation}'" in schema
     }
     assert constrained == set(_SUPPORTED)
+
+
+
+def test_maker_cannot_supply_checker_only_hft_attestations(tmp_path):
+    repo = seeded_repository(tmp_path)
+    with pytest.raises(ValueError, match="unsupported fields"):
+        create_review_action_request(
+            repo, principal(MAKER), operation="hft_corroboration.review",
+            payload={
+                "company_id": "company-1",
+                "corroboration_id": 7,
+                "decision": "APPROVE_AS_EVIDENCE",
+                "claim_category": "MARKET_MAKING",
+                "metric_name": "liquidity_and_trading_activity",
+                "metric_value": 84,
+                "method": "Independent analyst rubric review.",
+                "evidence_confidence": 0.88,
+                "company_attribution_confirmed": True,
+            },
+            idempotency_key="hft-maker-attestation-denied-01",
+        )
