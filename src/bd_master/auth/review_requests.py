@@ -420,8 +420,8 @@ def decide_review_action_request(
         raise ReviewerAuthorizationError("The requesting maker cannot approve their own action")
     if row["tenant_id"] != checker.tenant_id or row["maker_issuer"] != checker.issuer:
         raise ReviewerAuthorizationError("Review action request belongs to another tenant")
-    if operation == "signal.promote" and decision == "APPROVE" and not notes.strip():
-        raise ValueError("Checker decision notes are required for signal promotion")
+    if operation == "signal.promote" and decision == "APPROVE" and len(notes.strip()) < 10:
+        raise ValueError("Checker decision notes must contain at least 10 characters for signal promotion")
     payload = json.loads(row["payload_json"])
     if not isinstance(payload, dict):
         raise ReviewerAuthorizationError("Persisted review request payload is invalid")
