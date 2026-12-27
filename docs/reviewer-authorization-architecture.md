@@ -32,6 +32,15 @@ Required checks:
 
 The service derives identity from validated claims. Request-body reviewer strings are rejected or ignored; they can never establish identity. The supported maker/checker operations include signal promotion, evidence creation, first-party verification review, HFT independent-evidence review, HFT external-corroboration review, public-contact review and reviewed metric creation. Audit outbox events record issuer, subject, client identifier, validated authentication contexts, and a SHA-256 fingerprint of the exact bearer token for correlation; raw bearer tokens are never stored. The fingerprint is not an authentication credential and must not be accepted as one.
 
+## Deployment templates
+
+Reference deployment files are provided under `deploy/`:
+- `systemd/bd-master-reviewer-api.service.example` runs the API as a dedicated unprivileged service account with a private state directory and systemd filesystem/kernel hardening.
+- `systemd/reviewer-api.env.example` is a placeholder-only environment template and leaves `BD_REVIEW_API_ENABLED=false`.
+- `nginx/reviewer-api.conf.example` terminates TLS, limits request size/rate/concurrency, and proxies only to the loopback API listener.
+
+These are deployment templates, not evidence of a live production deployment. Replace all placeholders, create the service account and protected state directory, configure trusted proxy ingress and certificate renewal, restrict the environment file to root and the service group, and validate the Nginx/systemd configuration on the target OS. Do not change the API activation flag to true until Entra app registration, tenant policy, reviewer bootstrap and the operational release gates are verified. The built-in WSGI server must remain loopback-only.
+
 ## Authorization policy
 
 Use deny-by-default role-based authorization. Define separate capabilities, at minimum:
