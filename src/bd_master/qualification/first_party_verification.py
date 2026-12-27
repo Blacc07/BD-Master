@@ -254,7 +254,8 @@ def verify_first_party_page(
             "reason": "EXACT_RECORDED_COMPANY_NAME_NOT_FOUND_ON_OFFICIAL_PAGE",
         }
 
-    claims = _find_claims(combined, pipeline)
+    # Company names/page titles are identity evidence, not proof of commercial activity.
+    claims = _find_claims(page_text, pipeline)
     if pipeline == "market_making_hft":
         # Only accept an explicit first-party Binance symbol declaration. Random
         # uppercase tickers or mentions of Binance are not attribution evidence.
