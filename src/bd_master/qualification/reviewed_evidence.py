@@ -97,8 +97,12 @@ def _protected_specialized_evidence_ids(repository, company_id: str) -> set[int]
                 """SELECT event_type,payload_json FROM audit_outbox_events
                    WHERE entity_type='company' AND entity_id=?
                      AND event_type IN (
+                       'pipeline_evidence.created',
                        'first_party_verification.reviewed',
-                       'hft_independent_evidence.reviewed'
+                       'hft_independent_evidence.reviewed',
+                       'hft_external_corroboration.reviewed',
+                       'crypto_payment_metric_claim.reviewed',
+                       'crypto_payment_external_corroboration.reviewed'
                      )""",
                 (company_id,),
             ).fetchall()
@@ -120,13 +124,43 @@ def _protected_specialized_evidence_ids(repository, company_id: str) -> set[int]
                         int(value) for value in values
                         if isinstance(value, int) and not isinstance(value, bool)
                     )
-            elif row["event_type"] == "hft_independent_evidence.reviewed":
+            else:
                 value = details.get("evidence_id")
                 if isinstance(value, int) and not isinstance(value, bool):
                     evidence_ids.add(value)
         except (TypeError, ValueError, json.JSONDecodeError):
             continue
     return evidence_ids
+
+
+def _protected_reviewed_metric_ids(repository, company_id: str) -> set[int]:
+    """Return metric IDs created by protected reviewer transactions only."""
+    try:
+        with repository._connect() as connection:
+            rows = connection.execute(
+                """SELECT payload_json FROM audit_outbox_events
+                   WHERE entity_type='company' AND entity_id=?
+                     AND event_type IN (
+                       'commercial_metric.reviewed',
+                       'crypto_payment_metric_claim.reviewed',
+                       'hft_external_corroboration.reviewed',
+                       'crypto_payment_external_corroboration.reviewed'
+                     )""",
+                (company_id,),
+            ).fetchall()
+    except sqlite3.Error:
+        return set()
+    metric_ids: set[int] = set()
+    for row in rows:
+        try:
+            payload = json.loads(row["payload_json"])
+            details = payload.get("details", {})
+            value = details.get("metric_id") if isinstance(details, dict) else None
+            if isinstance(value, int) and not isinstance(value, bool):
+                metric_ids.add(value)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+    return metric_ids
 
 def _approved_crypto_payment_review_ids(repository, company_id: str) -> tuple[set[int], set[int]]:
     """Fail closed unless evidence and metrics are linked to an approved external review."""
@@ -173,6 +207,7 @@ def build_reviewed_evidence_payload(
     protected_specialized_evidence_ids = _protected_specialized_evidence_ids(
         repository, company_id,
     )
+    protected_metric_ids = _protected_reviewed_metric_ids(repository, company_id)
     evidence = []
     stale_evidence = []
     all_https_urls = set()
@@ -181,6 +216,13 @@ def build_reviewed_evidence_payload(
     for row in rows:
         source_url = row["source_url"]
         claim = row["claim"]
+        if int(row.get("evidence_id", -1)) not in protected_specialized_evidence_ids:
+            stale_evidence.append({
+                "claim": claim, "source_url": source_url,
+                "observed_at": row["observed_at"],
+                "reason": "MISSING_PROTECTED_REVIEW_OUTBOX_EVENT",
+            })
+            continue
         if (claim == IDENTITY_CLAIM
                 and int(row.get("evidence_id", -1)) not in protected_specialized_evidence_ids):
             stale_evidence.append({
@@ -268,6 +310,13 @@ def build_reviewed_evidence_payload(
             stale_metrics.append({
                 "metric": name,
                 "reason": "INVALID_METRIC_RECORD",
+            })
+            continue
+        metric_id = metric.get("metric_id")
+        if (metric_id is not None and int(metric_id) not in protected_metric_ids):
+            stale_metrics.append({
+                "metric": name, "source_url": metric.get("source_url"),
+                "reason": "MISSING_PROTECTED_REVIEW_OUTBOX_EVENT",
             })
             continue
         if (pipeline == "crypto_payments" and name == "payment_activity"
