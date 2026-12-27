@@ -287,7 +287,7 @@ def test_cex_dex_liquidity_accepts_explicit_external_provider_requirement():
     evidence = [
         {"claim": "market_quality_need", "source_url": "https://token.example/markets",
          "excerpt": "Observed thin market depth on the token's primary pair."},
-        {"claim": "buying_signals", "source_url": "https://token.example/news",
+        {"claim": "buying_signals", "source_url": "https://foundation.example/news",
          "excerpt": "The foundation is seeking an external liquidity provider for its token markets."},
     ]
     metrics = {"market_quality_need": 80.0, "buying_signals": 80.0}
