@@ -685,7 +685,7 @@ def test_hft_buyer_side_signal_finds_firms_seeking_external_hft_capability():
         {
             "claim": "buying_signals",
             "source_url": "https://quant.example/careers",
-            "excerpt": "We are hiring low-latency engineers to build our high-frequency trading infrastructure.",
+            "excerpt": "We intend to engage an external low-latency execution provider for our trading infrastructure.",
         },
         {
             "claim": "institutional_or_professional_presence",
