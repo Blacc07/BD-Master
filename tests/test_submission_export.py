@@ -197,6 +197,8 @@ def test_service_prospect_export_includes_review_and_outreach_gates(tmp_path):
         "decision_maker_count": 1,
         "next_action": "Review buyer role and timing.",
         "score_breakdown": {"crypto_payment_fit": 75.0},
+        "service_fit_score": 73.3,
+        "service_fit_score_method": "ARITHMETIC_MEAN_OF_CONFIGURED_SERVICE_METRICS_V1; NOT A PROBABILITY",
         "contacts": [{"full_name": "Alex Example", "role": "Head of Payments"}],
         "service_recommendations": [{"service_id": "crypto-payment-infrastructure"}],
     }], destination)
@@ -210,5 +212,7 @@ def test_service_prospect_export_includes_review_and_outreach_gates(tmp_path):
     assert rows[0]["submission_eligible"] == "False"
     assert rows[0]["outreach_authorized"] == "False"
     assert rows[0]["reviewed_evidence_count"] == "4"
+    assert rows[0]["service_fit_score"] == "73.3"
+    assert rows[0]["service_fit_score_method"].endswith("NOT A PROBABILITY")
     assert rows[0]["next_action"] == "Review buyer role and timing."
     assert json.loads(rows[0]["score_breakdown_json"]) == {"crypto_payment_fit": 75.0}
