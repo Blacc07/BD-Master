@@ -25,6 +25,10 @@ OPPORTUNITY_RULES = {
         ),
     },
     "crypto_payments": {
+        "crypto_payment_integration_intent": (
+            "Crypto payment integration buyer opportunity",
+            "The company explicitly indicates an intention to add crypto or stablecoin payment methods to its platform.",
+        ),
         "crypto_payment_product_or_infrastructure": (
             "Crypto and stablecoin payment infrastructure",
             "The company explicitly describes crypto-payment products or payment rails.",
