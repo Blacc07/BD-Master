@@ -114,6 +114,9 @@ def test_service_prospects_cli_exports_candidate_queue(monkeypatch, tmp_path, ca
     from bd_master import __main__ as cli
 
     class FakeRepository:
+        def save_service_prospect_opportunities(self, prospects):
+            return len(prospects)
+
         def list_service_prospect_candidates(self, pipeline):
             assert pipeline == "crypto_payments"
             return [{
