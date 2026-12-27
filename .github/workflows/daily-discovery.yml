@@ -64,7 +64,7 @@ jobs:
             git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
             git show origin/bd-master-state:bd_master.sqlite3.gpg > "$RUNNER_TEMP/bd-master-state.gpg"
             gpg --batch --yes --pinentry-mode loopback \
-              --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
+              --passphrase-file "$keyfile" \
               --decrypt --output data/bd_master.sqlite3 \
               "$RUNNER_TEMP/bd-master-state.gpg"
           else
@@ -138,7 +138,7 @@ jobs:
             --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
             --symmetric --cipher-algo AES256 \
             --output "$encrypted" \
-            "$RUNNER_TEMP/bd_master.sqlite3"
+            "$plaintext"
           gpg --batch --yes --pinentry-mode loopback \
             --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
             --decrypt --output "$verified" \
