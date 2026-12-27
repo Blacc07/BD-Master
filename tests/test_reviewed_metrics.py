@@ -225,7 +225,7 @@ def test_metric_cli_add_fails_closed_but_list_remains_read_only(tmp_path, capsys
     repo = SQLiteRepository(database)
     company = Company("Metric Maker Ltd", "https://maker.example")
     repo.save_company(company)
-    with pytest.raises(SystemExit):
+    with pytest.raises(ValueError, match="legacy CLI"):
         cli.main([
             "metric", "add", company.company_id,
             "--pipeline", "market_making_hft",
