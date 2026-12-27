@@ -60,6 +60,11 @@ jobs:
           mkdir -p data
           if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
             git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
+            state_files="$(git ls-tree --name-only origin/bd-master-state)"
+            if [ "$state_files" != "bd_master.sqlite3.gpg" ]; then
+              echo "::error::Encrypted state branch must contain only bd_master.sqlite3.gpg."
+              exit 1
+            fi
             git show origin/bd-master-state:bd_master.sqlite3.gpg > "$encrypted"
             gpg --batch --yes --pinentry-mode loopback \
               --passphrase-file "$keyfile" \
@@ -166,6 +171,7 @@ jobs:
       - name: Encrypt lead and readiness reports for public-repository storage
         env:
           BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
         shell: bash
         run: |
           set -euo pipefail
@@ -177,8 +183,16 @@ jobs:
             rm -f "$keyfile" "$archive" "$verified"
           }
           trap cleanup EXIT
-          if [ -z "${BD_MASTER_REPORT_ENCRYPTION_KEY:-}" ]; then
-            echo "::error::BD_MASTER_REPORT_ENCRYPTION_KEY is required; refusing to publish plaintext prospect reports."
+          if [ -z "${BD_MASTER_REPORT_ENCRYPTION_KEY:-}" ] || [ "${#BD_MASTER_REPORT_ENCRYPTION_KEY}" -lt 32 ]; then
+            echo "::error::BD_MASTER_REPORT_ENCRYPTION_KEY must be configured with at least 32 characters."
+            exit 1
+          fi
+          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ] || [ "${#BD_MASTER_PRODUCTION_STATE_KEY}" -lt 32 ]; then
+            echo "::error::BD_MASTER_PRODUCTION_STATE_KEY must be configured with at least 32 characters."
+            exit 1
+          fi
+          if [ "$BD_MASTER_REPORT_ENCRYPTION_KEY" = "$BD_MASTER_PRODUCTION_STATE_KEY" ]; then
+            echo "::error::Report and database encryption keys must be different."
             exit 1
           fi
           printf '%s' "$BD_MASTER_REPORT_ENCRYPTION_KEY" > "$keyfile"
