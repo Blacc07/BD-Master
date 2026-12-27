@@ -394,6 +394,37 @@ CREATE TABLE IF NOT EXISTS crypto_payment_external_corroboration (
 CREATE INDEX IF NOT EXISTS idx_crypto_payment_external_corroboration_company
     ON crypto_payment_external_corroboration(company_id, retrieved_at);
 
+CREATE TABLE IF NOT EXISTS crypto_payment_external_corroboration_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    corroboration_id INTEGER NOT NULL UNIQUE
+        REFERENCES crypto_payment_external_corroboration(corroboration_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    decision TEXT NOT NULL CHECK(decision IN ('APPROVE_AS_METRIC','REJECT')),
+    selected_claim_index INTEGER,
+    evidence_id INTEGER REFERENCES evidence(evidence_id),
+    metric_id INTEGER REFERENCES reviewed_commercial_metrics(metric_id),
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    review_json TEXT NOT NULL CHECK(json_valid(review_json)),
+    CHECK(
+        (decision='REJECT' AND evidence_id IS NULL AND metric_id IS NULL)
+        OR
+        (decision='APPROVE_AS_METRIC' AND selected_claim_index IS NOT NULL
+          AND evidence_id IS NOT NULL AND metric_id IS NOT NULL)
+    )
+);
+CREATE TRIGGER IF NOT EXISTS trg_crypto_payment_external_corroboration_reviews_no_update
+BEFORE UPDATE ON crypto_payment_external_corroboration_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'crypto payment corroboration reviews are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_crypto_payment_external_corroboration_reviews_no_delete
+BEFORE DELETE ON crypto_payment_external_corroboration_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'crypto payment corroboration reviews cannot be deleted');
+END;
+
 
 -- Publicly disclosed decision-makers remain unreviewed candidates until an
 -- analyst explicitly confirms the record. They are not contacts or evidence.
