@@ -121,6 +121,7 @@ def promote_discovery_signal(
     first_party_evidence_url: str,
     first_party_evidence_excerpt: str,
     country: str | None,
+    checker_notes: str = "",
     review_request_id: str | None = None,
     idempotency_key: str,
 ) -> dict:
@@ -144,6 +145,8 @@ def promote_discovery_signal(
             raise ValueError(f"A non-empty {label} is required")
     if country is not None and not isinstance(country, str):
         raise ValueError("Country must be text or None")
+    if not isinstance(checker_notes, str) or len(checker_notes) > 2000:
+        raise ValueError("Checker decision notes must be bounded text")
     website_parts = urlparse(website)
     evidence_parts = urlparse(first_party_evidence_url)
     try:
@@ -166,6 +169,7 @@ def promote_discovery_signal(
         "website": website, "first_party_evidence_url": first_party_evidence_url,
         "first_party_evidence_excerpt": first_party_evidence_excerpt.strip(),
         "country": country,
+        "checker_notes": checker_notes.strip(),
     }
     if review_request_id is not None:
         request["review_request_id"] = review_request_id
@@ -208,7 +212,8 @@ def promote_discovery_signal(
                    reviewed_at=?,review_notes=? WHERE signal_id=?""",
             (SignalReviewState.PROMOTED_TO_COMPANY.value, company_id,
              principal.subject, now,
-             "Promoted through authenticated maker-checker review", signal_id),
+             checker_notes.strip() or "Promoted through authenticated maker-checker review",
+             signal_id),
         )
         result = {"company_id": company_id, "signal_id": signal_id,
                   "status": DecisionStatus.REVIEW_REQUIRED.value}
