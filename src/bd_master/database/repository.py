@@ -2767,10 +2767,25 @@ class SQLiteRepository:
                     or isinstance(evidence_count, bool) or not isinstance(evidence_count, int)
                     or evidence_count < 0):
                 raise ValueError("Service prospect confidence or evidence count is invalid")
+            research_context = {}
+            for field in ("stale_evidence", "stale_metrics", "unavailable_sources"):
+                records = item.get(field, [])
+                if not isinstance(records, list) or len(records) > 500:
+                    raise ValueError(f"Service prospect {field} must be a bounded list")
+                if any(not isinstance(record, dict) for record in records):
+                    raise ValueError(f"Service prospect {field} entries must be objects")
+                research_context[field] = records
+            recommendation_payload = item.get("service_recommendation", {})
+            if not isinstance(recommendation_payload, dict):
+                raise ValueError("Service prospect recommendation must be an object")
+            recommendation_payload = {
+                **recommendation_payload,
+                "research_context": research_context,
+            }
             payloads = [
                 json.dumps(item.get("score_breakdown", {}), sort_keys=True,
                            separators=(",", ":"), ensure_ascii=False, allow_nan=False),
-                json.dumps(item.get("service_recommendation", {}), sort_keys=True,
+                json.dumps(recommendation_payload, sort_keys=True,
                            separators=(",", ":"), ensure_ascii=False, allow_nan=False),
                 json.dumps(item.get("contacts", []), sort_keys=True,
                            separators=(",", ":"), ensure_ascii=False, allow_nan=False),
