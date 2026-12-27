@@ -204,3 +204,17 @@ def test_review_request_api_rejects_unknown_outer_fields(tmp_path):
     result, response = invoke(app, path="/v1/review-requests", body=body)
     assert result["status"] == "400 Bad Request"
     assert response == {"error": "invalid_request"}
+
+def test_pending_review_queue_route_requires_verified_principal(tmp_path, monkeypatch):
+    import bd_master.api as api_module
+    from bd_master.database.repository import SQLiteRepository
+    seen = {}
+    def fake_list(repository, reviewer):
+        seen["subject"] = reviewer.subject
+        return {"requests": [], "count": 0, "limit": 50}
+    monkeypatch.setattr(api_module, "list_pending_review_action_requests", fake_list)
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-queue.sqlite3"), FakeAuthenticator())
+    result, body = invoke(app, method="GET", path="/v1/review-requests", body=b"")
+    assert result["status"] == "200 OK"
+    assert body["count"] == 0
+    assert seen["subject"] == "reviewer-1"
