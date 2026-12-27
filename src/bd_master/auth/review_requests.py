@@ -520,22 +520,28 @@ def list_pending_review_action_requests(
     """List only pending requests for operations the authenticated reviewer may check."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
         raise ValueError("Review request page size must be between 1 and 100")
-    record = repository.get_reviewer_authorization(reviewer.principal_id)
-    if not isinstance(record, Mapping):
-        raise ReviewerAuthorizationError("Reviewer principal is disabled or unknown")
-    capabilities = record.get("capabilities")
-    if not isinstance(capabilities, (set, frozenset, list, tuple)):
-        raise ReviewerAuthorizationError("Reviewer capability record is invalid")
-    allowed_operations = {
-        operation for operation in _SUPPORTED
-        if REVIEW_OPERATION_CAPABILITIES[operation] in capabilities
-    }
-    if not allowed_operations:
-        raise ReviewerAuthorizationError("Reviewer has no capability to inspect pending review requests")
-    required_capability = REVIEW_OPERATION_CAPABILITIES[sorted(allowed_operations)[0]]
-    authorize_reviewer(reviewer, required_capability, repository.get_reviewer_authorization)
-    placeholders = ",".join("?" for _ in allowed_operations)
     with repository._connect() as connection:
+        # Keep the live grant check and queue read in one SQLite snapshot so a
+        # concurrent revocation cannot race the authorization decision.
+        connection.execute("BEGIN")
+        record = _lookup(connection, reviewer.principal_id)
+        if not isinstance(record, Mapping):
+            raise ReviewerAuthorizationError("Reviewer principal is disabled or unknown")
+        capabilities = record.get("capabilities")
+        if not isinstance(capabilities, (set, frozenset, list, tuple)):
+            raise ReviewerAuthorizationError("Reviewer capability record is invalid")
+        allowed_operations = {
+            operation for operation in _SUPPORTED
+            if REVIEW_OPERATION_CAPABILITIES[operation] in capabilities
+        }
+        if not allowed_operations:
+            raise ReviewerAuthorizationError("Reviewer has no capability to inspect pending review requests")
+        required_capability = REVIEW_OPERATION_CAPABILITIES[sorted(allowed_operations)[0]]
+        authorize_reviewer(
+            reviewer, required_capability,
+            lambda principal_id: _lookup(connection, principal_id),
+        )
+        placeholders = ",".join("?" for _ in allowed_operations)
         rows = connection.execute(
             f"""SELECT request_id,maker_subject,tenant_id,operation,payload_json,
                        notes,status,created_at
