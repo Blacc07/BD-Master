@@ -48,7 +48,7 @@ required pull requests are integrated into `main`.
 
 ## Required evidence to retain
 
-For each pipeline, record:
+For each of the three service opportunities, record:
 
 - Company identity and official-domain verification.
 - Every hard-gate result, source excerpt, URL and timestamp.
@@ -61,7 +61,7 @@ For each pipeline, record:
 
 ## Pass/fail rules
 
-The trial passes only if both real prospects are processed without cross-pipeline
+The trial passes only if all three real service prospects are processed without cross-pipeline
 contamination, unsupported evidence, stale-source acceptance, duplicate
 submission, silent processing errors, or external actions. All hard gates,
 commercial metric requirements, evidence-confidence limits and qualification
