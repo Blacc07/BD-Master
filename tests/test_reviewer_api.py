@@ -125,28 +125,53 @@ def test_signal_review_route_calls_protected_service_with_verified_principal(tmp
     assert seen["subject"] == "reviewer-1"
     assert seen["kwargs"]["idempotency_key"] == "request-key-0001"
 
-def test_maker_checker_route_uses_authenticated_checker_and_registry_subject(tmp_path, monkeypatch):
+def test_review_request_route_persists_maker_payload_under_verified_identity(tmp_path, monkeypatch):
     import bd_master.api as api_module
     from bd_master.database.repository import SQLiteRepository
     seen = {}
-    def fake_promote(repository, principal, **kwargs):
-        seen["checker"] = principal.subject
-        seen["maker"] = kwargs["maker_principal_id"]
-        return {"replayed": False, "response": {"company_id": "company-1"}}
-    monkeypatch.setattr(api_module, "promote_discovery_signal", fake_promote)
-    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-maker-checker.sqlite3"), FakeAuthenticator())
+    def fake_create(repository, maker, **kwargs):
+        seen["maker"] = maker.subject
+        seen["operation"] = kwargs["operation"]
+        seen["payload"] = kwargs["payload"]
+        return {"replayed": False, "response": {"request_id": "11111111-2222-3333-4444-555555555555", "status": "PENDING"}}
+    monkeypatch.setattr(api_module, "create_review_action_request", fake_create)
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-review-request.sqlite3"), FakeAuthenticator())
     body = json.dumps({
-        "maker_subject": "maker-1", "company_name": "Example",
-        "website": "https://example.com",
-        "first_party_evidence_url": "https://example.com/about",
-        "first_party_evidence_excerpt": "Exact official statement",
+        "operation": "signal.promote",
+        "payload": {
+            "signal_id": "signal-1", "company_name": "Example",
+            "website": "https://example.com",
+            "first_party_evidence_url": "https://example.com/about",
+            "first_party_evidence_excerpt": "Exact official statement",
+        },
+        "notes": "Request independent approval",
     }).encode()
+    result, response = invoke(app, path="/v1/review-requests", body=body)
+    assert result["status"] == "200 OK"
+    assert response["response"]["status"] == "PENDING"
+    assert seen["maker"] == "reviewer-1"
+    assert seen["operation"] == "signal.promote"
+    assert seen["payload"]["signal_id"] == "signal-1"
+
+
+def test_review_decision_route_dispatches_persisted_request(tmp_path, monkeypatch):
+    import bd_master.api as api_module
+    from bd_master.database.repository import SQLiteRepository
+    seen = {}
+    def fake_decide(repository, checker, **kwargs):
+        seen["checker"] = checker.subject
+        seen["request_id"] = kwargs["request_id"]
+        return {"replayed": False, "response": {"status": "APPROVED"}}
+    monkeypatch.setattr(api_module, "decide_review_action_request", fake_decide)
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-review-decision.sqlite3"), FakeAuthenticator())
     result, response = invoke(
-        app, path="/v1/reviews/signals/signal-1/promote", body=body,
+        app, path="/v1/review-requests/11111111-2222-3333-4444-555555555555/decision",
+        body=b'{"decision":"APPROVE","notes":"Independent check"}',
     )
     assert result["status"] == "200 OK"
+    assert response["response"]["status"] == "APPROVED"
     assert seen["checker"] == "reviewer-1"
-    assert seen["maker"] == (FakeAuthenticator().authenticate("valid").issuer, "maker-1")
+    assert seen["request_id"] == "11111111-2222-3333-4444-555555555555"
 
 
 def test_request_body_over_limit_is_rejected(tmp_path):
