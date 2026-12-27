@@ -24,6 +24,9 @@ def test_live_smoke_remains_manual_and_read_only():
     workflow = Path(".github/workflows/live-smoke.yml").read_text()
     assert "workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
+    assert "Require private repository before exposing prospect smoke results" in workflow
+    assert 'REPOSITORY_PRIVATE: ${{ github.event.repository.private }}' in workflow
+    assert 'if [ "$REPOSITORY_PRIVATE" != "true" ]; then' in workflow
     assert "--persist" not in workflow
     assert "--autonomous" not in workflow
     assert '"$RUNNER_TEMP/bd-master-live-smoke.sqlite3"' in workflow
