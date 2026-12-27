@@ -1,6 +1,6 @@
 # Production reviewer authorization architecture
 
-**Status:** architecture approved as the implementation target; Microsoft Entra ID selected as the default OIDC provider. Service implementation, tenant registration, security approval, and production activation are still outstanding. See [identity-provider-decision.md](identity-provider-decision.md).  
+**Status:** Entra token verification, fail-closed WSGI API, one-time bootstrap, reviewer registry, maker-checker requests, fixed operation policy, protected review transactions and route-facing mutation services are implemented on PR #56. Production tenant registration, deployment hardening, independent audit sink activation, legacy direct-method retirement and operational/security acceptance remain outstanding. See [identity-provider-decision.md](identity-provider-decision.md).  
 **Related:** issue #58; umbrella integration PR #56.
 
 ## Decision
@@ -19,7 +19,7 @@ Do not expose the SQLite file, repository Python API, or a caller-supplied `revi
 
 ## Authentication contract
 
-The future HTTP API accepts a bearer access token from the approved issuer. Token validation must use a maintained OIDC/JWT library and issuer JWKS; do not implement cryptographic JWT verification manually.
+The WSGI reviewer API accepts a bearer access token from the approved issuer. The current API exposes read-only health and pending-request reads, plus authenticated maker/checker request creation and decisions; domain mutations are dispatched only from persisted review requests. Token validation must use a maintained OIDC/JWT library and issuer JWKS; do not implement cryptographic JWT verification manually.
 
 Required checks:
 - Exact allow-listed issuer and API audience.
@@ -30,7 +30,7 @@ Required checks:
 - Current user active status and no revocation / disablement according to the configured identity lifecycle policy.
 - Strict maximum token age and TLS-only transport.
 
-The service derives identity from validated claims. Request-body reviewer strings are rejected or ignored; they can never establish identity. Record issuer, subject, client identifier, authentication context, and token identifier (or a privacy-preserving token hash) for audit correlation. Never store bearer tokens.
+The service derives identity from validated claims. Request-body reviewer strings are rejected or ignored; they can never establish identity. The supported maker/checker operations include signal promotion, evidence creation, first-party verification review, HFT independent-evidence review, HFT external-corroboration review, public-contact review and reviewed metric creation. Record issuer, subject, client identifier, authentication context, and token identifier (or a privacy-preserving token hash) for audit correlation. Never store bearer tokens.
 
 ## Authorization policy
 
@@ -66,6 +66,17 @@ The stable identity key is `(principal_issuer, principal_subject)`. Existing `re
 
 Use a transactional outbox written in the same DB transaction as the review decision. A separate worker delivers signed audit events to an independently administered append-only destination (for example, a cloud audit/logging account with retention lock / WORM policy). The sink must have separate credentials, administration, retention, and restore procedures from the application host. Alert on delivery lag and failures. Define whether a decision remains pending until sink acknowledgement; the recommended policy is to persist as pending and withhold qualification effect until audit delivery is confirmed.
 
+## Implemented API surface
+
+- `GET /health` (read-only liveness check)
+- `GET /v1/review-requests` (capability-filtered pending maker requests)
+- `POST /v1/review-requests` (persist an immutable maker proposal)
+- `POST /v1/review-requests/{request_id}/decision` (independent checker approval/rejection)
+- `GET /v1/reviewer-admin/requests` and `POST /v1/reviewer-admin/requests` (reviewer administration queue/proposals)
+- `POST /v1/reviewer-admin/requests/{request_id}/decision` (independent administrator decision)
+
+All state-changing POST requests require a validated Entra bearer token, JSON content type and a principal-scoped `Idempotency-Key`. Domain-specific maker payloads are constrained by a closed operation schema; the checker identity is taken from the bearer token and the maker identity is loaded from the persisted request.
+
 ## Operational controls
 
 - Run the service under a dedicated non-interactive service identity.
@@ -99,7 +110,7 @@ Use a transactional outbox written in the same DB transaction as the review deci
 
 ## Delivery plan and gates
 
-1. **Provider and threat-model selection:** administrator selects the approved IdP, application registration, audience, MFA/authentication-context requirement, user lifecycle/revocation source, and audit sink. Security reviewer approves the threat model.
+1. **Provider and threat-model selection:** Entra ID is the selected single-tenant provider; production tenant and Conditional Access configuration remain to be completed.* administrator selects the approved IdP, application registration, audience, MFA/authentication-context requirement, user lifecycle/revocation source, and audit sink. Security reviewer approves the threat model.
 2. **Service skeleton:** implement the API and token-verification adapter using maintained libraries; keep all review routes disabled until configuration is validated.
 3. **Authorization and persistence:** implement capability policy, principal schema, idempotency, concurrency checks, and transactional outbox. Keep existing CLI route non-production.
 4. **Independent audit:** implement sink delivery, retention lock, monitoring, export verification, and isolated restore drills.
