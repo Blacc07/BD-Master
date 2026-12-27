@@ -25,7 +25,8 @@ audit-outbox insertion to `execute_protected_review_transaction`.
 | Repository method | Mutation | Required protected operation |
 | --- | --- | --- |
 | `promote_signal` | Creates company, evidence and opportunity; links discovery signal | `promote_discovery_signal` now provides the protected path; legacy method still must be removed or blocked |
-| `review_hft_independent_evidence` | Creates immutable HFT evidence attestation | Protected service now exists; legacy repository method still must be removed or blocked |
+| `review_hft_independent_evidence` | Creates immutable HFT evidence attestation | Protected service and persisted maker-checker request exist; legacy repository method still must be removed or blocked |
+| `review_hft_external_corroboration` | Reviews external article corroboration and may persist evidence/metrics | No protected route-facing service yet; legacy CLI command now fails closed; implement or permanently disable |
 | `review_first_party_verification` | Legacy actor-string wrapper remains for compatibility; protected service is now available | `first_party_verification.review` with maker-checker |
 | `review_public_contact_candidate` | Records decision and may create contact | `public_contact.review` with maker-checker |
 | `add_contact` | Creates public contact | Restrict to reviewed-candidate approval path; remove direct route access |
@@ -47,4 +48,4 @@ private/fail-closed.
 
 This file and the authenticated signal-review, maker-checker promotion, HFT independent-evidence, public-contact, and first-party-verification services are implementation steps, not
 proof that legacy methods are inaccessible. There is no production HTTP
-service yet, so the new service is not externally reachable. The listed legacy repository methods remain a Gate 2 security blocker until migrated or blocked. The user-facing CLI mutation handlers now fail closed rather than calling these methods; read-only CLI paths remain available. The HTTP API routes maker-checker operations through persisted review requests and does not expose direct checker endpoints that accept a maker identity from the request.
+service yet, so the new service is not externally reachable. The listed legacy repository methods remain a Gate 2 security blocker until migrated or blocked. The HFT external-corroboration review is explicitly blocked in the CLI and is not exposed by the API until a protected service is implemented. The user-facing CLI mutation handlers now fail closed rather than calling these methods; read-only CLI paths remain available. The HTTP API routes maker-checker operations through persisted review requests and does not expose direct checker endpoints that accept a maker identity from the request.
