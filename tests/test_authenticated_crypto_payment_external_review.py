@@ -91,7 +91,8 @@ def test_external_payment_corroboration_requires_independent_checker_and_explici
     request_id = created["response"]["request_id"]
     result = decide_review_action_request(
         repo, principal("external-checker"), request_id=request_id,
-        decision="APPROVE", idempotency_key="external-payment-checker-decision",
+        decision="APPROVE", notes="Checker independently verified the publisher, period, amount, and company attribution.",
+        idempotency_key="external-payment-checker-decision",
         confirmations={
             "company_attribution_confirmed": True,
             "period_match_confirmed": True,
