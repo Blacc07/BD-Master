@@ -53,12 +53,13 @@ _SECRET_QUERY_KEYS = frozenset({
     "private_key", "privatekey", "secret_key", "secretkey",
     "signing_key", "signingkey", "credential", "credentials",
     "secret", "password", "authorization", "token", "key",
+})
+_SECRET_URL_KEYS = _SECRET_QUERY_KEYS | {
     "signature", "sig", "oauth_signature",
     "x_amz_signature", "x_amz_credential", "x_amz_security_token",
     "x_goog_signature", "x_goog_credential",
     "se", "sp", "sv", "st", "spr", "sr", "skoid", "sktid", "skt", "ske", "sks", "skv",
-})
-_SECRET_URL_KEYS = _SECRET_QUERY_KEYS
+}
 
 COMMERCIAL_DIMENSIONS = MappingProxyType({
     Pipeline.MARKET_MAKING_HFT: frozenset({
