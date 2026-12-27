@@ -18,7 +18,7 @@ Use different randomly generated values for the state and report keys; the daily
 - The `bd-master-state` branch must contain only `bd_master.sqlite3.gpg`; the discovery workflow checks this allowlist before restoring state, and its contents are encrypted with AES-256.
 - The daily workflow redirects prospect-bearing command output away from Actions logs.
 - It packages the CSV and JSON lead/readiness reports, encrypts the archive with AES-256, verifies the decrypt/compare round-trip, deletes plaintext report files from the workspace, and uploads only the encrypted `.gpg` artifact.
-- Public visitors may download that ciphertext artifact. Without the separate report key, they must not be able to read its contents.
+- Public visitors may download that ciphertext artifact. Without the separate report key, they must not be able to read its contents. The workflow retains the artifact for 30 days; download it promptly if a durable business copy is required.
 - Live smoke tests do not upload prospect output or print the dry-run report.
 - Do not add `cat`, `tee`, debug dumps, plaintext artifact paths or unredacted prospect output to public workflows.
 
@@ -48,7 +48,7 @@ tar -xzf "$archive" -C bd-master-reports
 rm -f "$archive"
 ```
 
-The extracted bundle contains the CSV lead report, service-prospect run summary, autonomous qualification run summary and portfolio-readiness report. Treat the extracted directory as confidential business data and store it only in an access-controlled location. Remove local plaintext copies when no longer needed.
+The extracted bundle contains `service-prospects.csv`, `service-prospects-run-report.json`, `autonomous-run-report.json` and `portfolio-readiness.json`. Treat the extracted directory as confidential business data and store it only in an access-controlled location. Remove local plaintext copies when no longer needed.
 
 ## Key rotation and incident response
 
