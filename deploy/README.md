@@ -45,10 +45,10 @@ environment secrets. Keep the API disabled until every release gate in
 
 1. Confirm the database is the restored production database and that the
    reviewer registry is empty.
-2. Run the one-time bootstrap command from a protected administrator terminal
-   under the service account. It prompts for two separately authenticated
-   Entra access tokens without echo; do not pass tokens as arguments,
-   environment variables, shell history, or workflow inputs.
+2. Run python -m bd_master.bootstrap_reviewers from a protected administrator
+   terminal under the service account. It prompts for two separately
+   authenticated Entra access tokens without echo; do not pass tokens as
+   arguments, environment variables, shell history, or workflow inputs.
 3. Use the dedicated bootstrap app role and required authentication context.
    The two tokens must resolve to distinct human principals in the same tenant.
 4. Verify exactly two initial administrators and their minimum capabilities
