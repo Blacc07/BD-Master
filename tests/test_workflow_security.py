@@ -44,6 +44,10 @@ def test_live_smoke_remains_manual_and_read_only():
     feed_check = workflow.index("Validate live public RSS and Atom feeds")
     assert setup_python < feed_check
     assert '"$RUNNER_TEMP/bd-master-live-smoke.sqlite3"' in workflow
+    assert "set -euo pipefail" in workflow
+    assert "trap cleanup EXIT" in workflow
+    assert '2>&1' in workflow
+    assert "rm -f \"$report\"" in workflow
 
 
 def test_feed_health_remains_manual_only():
