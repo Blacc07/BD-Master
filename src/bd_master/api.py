@@ -227,7 +227,8 @@ def _validate_application_database_path(database_path: str) -> str:
         if not parent.is_dir() or parent.resolve(strict=True) != parent:
             raise RuntimeError("BD_MASTER_DB_PATH parent must be an existing non-symlink directory")
         parent_metadata = os.stat(parent, follow_symlinks=False)
-        if (parent_metadata.st_uid != os.geteuid()
+        if (not stat.S_ISDIR(parent_metadata.st_mode)
+                or parent_metadata.st_uid != os.geteuid()
                 or parent_metadata.st_mode & 0o022):
             raise RuntimeError("SQLite state directory must be service-owned and not group/world writable")
         try:
