@@ -225,3 +225,54 @@ def match_services_to_prospect_evidence(
     return match_services_to_qualified_decision(
         candidate, catalogue, allow_prospect=True,
     )
+
+
+_SERVICE_BUYER_ROLE_PATTERNS = {
+    "hft-market-making": (
+        r"\b(?:CEO|chief executive officer|founder|co-founder|CIO|chief investment officer)\b",
+        r"\b(?:CTO|chief technology officer|head of trading|head of execution|head of markets)\b",
+        r"\b(?:head of liquidity|liquidity director|head of quantitative research|head of quant)\b",
+        r"\b(?:institutional trading|digital assets director|trading director)\b",
+    ),
+    "cex-dex-liquidity-management": (
+        r"\b(?:CEO|chief executive officer|founder|co-founder|COO|chief operating officer)\b",
+        r"\b(?:head of liquidity|liquidity director|head of markets|market structure)\b",
+        r"\b(?:head of listings|exchange partnerships|tokenomics|treasury)\b",
+        r"\b(?:ecosystem director|protocol operations|business development)\b",
+    ),
+    "crypto-payment-infrastructure": (
+        r"\b(?:CEO|chief executive officer|founder|co-founder|COO|chief operating officer)\b",
+        r"\b(?:CTO|chief technology officer|chief product officer|CPO)\b",
+        r"\b(?:head of payments|payments director|payment partnerships|payment integrations)\b",
+        r"\b(?:head of engineering|integrations director|treasury|finance director|global expansion)\b",
+    ),
+}
+
+
+def rank_service_contacts(service_id: str, contacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rank only source-attributed public contacts by published role alignment, never authority."""
+    patterns = _SERVICE_BUYER_ROLE_PATTERNS.get(service_id)
+    if patterns is None or not isinstance(contacts, list):
+        return []
+    ranked = []
+    for contact in contacts:
+        if not isinstance(contact, dict):
+            continue
+        role = contact.get("role")
+        if not isinstance(role, str) or not role.strip():
+            continue
+        alignment = "HIGH" if any(
+            re.search(pattern, role, re.IGNORECASE) for pattern in patterns
+        ) else "UNRANKED"
+        ranked.append({
+            **contact,
+            "service_role_alignment": alignment,
+            "selection_basis": (
+                "Published role title matches the service's target buyer-role patterns."
+                if alignment == "HIGH"
+                else "No direct service-role pattern match; retain as an unranked public contact."
+            ),
+            "buying_authority_established": False,
+        })
+    ranked.sort(key=lambda item: (item["service_role_alignment"] != "HIGH", item["role"].casefold(), item["full_name"].casefold()))
+    return ranked
