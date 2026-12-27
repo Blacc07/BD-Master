@@ -61,6 +61,9 @@ def bootstrap_initial_reviewers(
                     "bootstrap": "two_person_console",
                     "peer_subject": peer.subject,
                     "capabilities": list(_INITIAL_CAPABILITIES),
+                    "client_id": principal.client_id,
+                    "auth_contexts": sorted(principal.auth_contexts),
+                    "token_fingerprint": principal.token_fingerprint,
                 },
                 occurred_at=now,
             )
