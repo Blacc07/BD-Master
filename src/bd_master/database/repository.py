@@ -674,6 +674,83 @@ class SQLiteRepository:
         schema_path = Path(__file__).with_name("schema.sql")
         with self._connect() as connection:
             connection.executescript(schema_path.read_text(encoding="utf-8"))
+            # CREATE TABLE IF NOT EXISTS does not update CHECK constraints on
+            # existing production databases. Migrate the operation allowlist
+            # explicitly so contact.create works after an in-place upgrade.
+            action_request_schema = connection.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='review_action_requests'"
+            ).fetchone()
+            if action_request_schema is not None and "'contact.create'" not in action_request_schema["sql"]:
+                connection.commit()
+                connection.execute("PRAGMA foreign_keys = OFF")
+                connection.executescript("""
+                    BEGIN IMMEDIATE;
+                    DROP TRIGGER IF EXISTS trg_review_action_requests_immutable;
+                    DROP TRIGGER IF EXISTS trg_review_action_requests_no_delete;
+                    DROP INDEX IF EXISTS idx_review_action_requests_pending;
+                    CREATE TABLE review_action_requests_migrated (
+                        request_id TEXT PRIMARY KEY,
+                        maker_issuer TEXT NOT NULL,
+                        maker_subject TEXT NOT NULL,
+                        tenant_id TEXT NOT NULL,
+                        operation TEXT NOT NULL CHECK(operation IN (
+                            'signal.promote','evidence.create','reviewed_metric.create',
+                            'payment_claim.review','hft_corroboration.review',
+                            'crypto_payment_corroboration.review','first_party_verification.review',
+                            'hft_independent_evidence.review','public_contact.review','contact.create'
+                        )),
+                        payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
+                        notes TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL DEFAULT 'PENDING'
+                            CHECK(status IN ('PENDING','APPROVED','REJECTED')),
+                        created_at TEXT NOT NULL,
+                        decided_at TEXT,
+                        decided_by_issuer TEXT,
+                        decided_by_subject TEXT,
+                        FOREIGN KEY(maker_issuer,maker_subject)
+                            REFERENCES reviewer_principals(issuer,subject),
+                        FOREIGN KEY(decided_by_issuer,decided_by_subject)
+                            REFERENCES reviewer_principals(issuer,subject),
+                        CHECK(
+                            (status='PENDING' AND decided_at IS NULL
+                              AND decided_by_issuer IS NULL AND decided_by_subject IS NULL)
+                            OR
+                            (status<>'PENDING' AND decided_at IS NOT NULL
+                              AND decided_by_issuer IS NOT NULL AND decided_by_subject IS NOT NULL)
+                        )
+                    );
+                    INSERT INTO review_action_requests_migrated
+                    SELECT request_id,maker_issuer,maker_subject,tenant_id,operation,
+                           payload_json,notes,status,created_at,decided_at,
+                           decided_by_issuer,decided_by_subject
+                    FROM review_action_requests;
+                    DROP TABLE review_action_requests;
+                    ALTER TABLE review_action_requests_migrated RENAME TO review_action_requests;
+                    CREATE INDEX idx_review_action_requests_pending
+                        ON review_action_requests(status,created_at);
+                    CREATE TRIGGER trg_review_action_requests_immutable
+                    BEFORE UPDATE ON review_action_requests
+                    WHEN OLD.request_id IS NOT NEW.request_id
+                      OR OLD.maker_issuer IS NOT NEW.maker_issuer
+                      OR OLD.maker_subject IS NOT NEW.maker_subject
+                      OR OLD.tenant_id IS NOT NEW.tenant_id
+                      OR OLD.operation IS NOT NEW.operation
+                      OR OLD.payload_json IS NOT NEW.payload_json
+                      OR OLD.notes IS NOT NEW.notes
+                      OR OLD.created_at IS NOT NEW.created_at
+                      OR OLD.status <> 'PENDING'
+                      OR NEW.status NOT IN ('APPROVED','REJECTED')
+                    BEGIN
+                        SELECT RAISE(ABORT, 'review action request is immutable or already decided');
+                    END;
+                    CREATE TRIGGER trg_review_action_requests_no_delete
+                    BEFORE DELETE ON review_action_requests
+                    BEGIN
+                        SELECT RAISE(ABORT, 'review action requests cannot be deleted');
+                    END;
+                    COMMIT;
+                """)
+                connection.execute("PRAGMA foreign_keys = ON")
             evidence_columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(evidence)").fetchall()
             }
