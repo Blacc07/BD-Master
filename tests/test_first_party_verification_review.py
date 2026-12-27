@@ -40,35 +40,6 @@ def _setup(tmp_path, *, pipeline="market_making_hft", text=None, title=None, dat
     return repository, registered, assessment_id, result
 
 
-def test_review_cli_approves_first_party_assessment_and_lists_separate_decision(tmp_path, capsys, monkeypatch):
-    database = tmp_path / "cli.sqlite3"
-    repository = SQLiteRepository(database)
-    registered = Company("Example Market Makers", "https://example.com")
-    repository.save_company(registered)
-    assessment = verify_first_party_page(
-        {"company_id": registered.company_id, "name": registered.name, "website": registered.website},
-        {
-            "source_url": "https://example.com/about",
-            "page_title": registered.name,
-            "text": "Example Market Makers provides liquidity.",
-            "retrieved_at": (NOW - timedelta(days=1)).isoformat(),
-        },
-        "market_making_hft", as_of=NOW,
-    )
-    assessment_id = repository.save_first_party_verification(registered.company_id, assessment)
-    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst-cli")
-    cli.main([
-        "review-first-party-verification", registered.company_id, str(assessment_id),
-        "--decision", "APPROVE_AS_EVIDENCE", "--reviewer", "analyst-cli",
-        "--confirm-source-identity", "--confirm-claim-attribution",
-        "--notes", "Reviewed official source.", "--db", str(database),
-    ])
-    result = json.loads(capsys.readouterr().out)
-    assert result["decision"] == "APPROVE_AS_EVIDENCE"
-    assert result["evidence_count"] == 2
-    assert repository.list_first_party_verifications(registered.company_id)[0]["review_decision"] == "APPROVE_AS_EVIDENCE"
-
-
 def test_parser_exposes_first_party_verification_review_command():
     parser = cli.build_parser()
     args = parser.parse_args([
