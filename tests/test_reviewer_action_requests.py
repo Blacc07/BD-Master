@@ -272,3 +272,12 @@ def test_review_payload_operation_schema_has_no_duplicate_keys():
     )
     keys = [key.value for key in assignment.value.keys if isinstance(key, ast.Constant)]
     assert len(keys) == len(set(keys))
+
+
+
+def test_every_persisted_review_operation_has_maker_checker_policy():
+    from bd_master.auth.policy import MAKER_CHECKER_OPERATIONS, REVIEW_OPERATION_CAPABILITIES
+    from bd_master.auth.review_requests import _SUPPORTED
+
+    assert set(_SUPPORTED).issubset(REVIEW_OPERATION_CAPABILITIES)
+    assert set(_SUPPORTED).issubset(MAKER_CHECKER_OPERATIONS)
