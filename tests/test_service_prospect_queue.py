@@ -711,3 +711,26 @@ def test_service_prospect_csv_exports_stale_and_unavailable_research_context(tmp
     assert "OBSERVATION_EXCEEDS_MAXIMUM_AGE" in row["stale_evidence_json"]
     assert "METRIC_SOURCE_EVIDENCE_STALE" in row["stale_metrics_json"]
     assert "TIMEOUT" in row["unavailable_sources_json"]
+
+
+def test_partner_channel_excerpt_is_not_treated_as_crypto_payment_buyer_intent(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "partner-channel.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [{
+        "company_id": "co-channel",
+        "name": "Venue Example",
+        "website": "https://venue.example",
+        "country": "US",
+    }])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    payload = _payment_payload()
+    intent = next(item for item in payload["evidence"] if item["claim"] == "crypto_payment_integration_intent")
+    intent["excerpt"] = "We are actively seeking professional market makers globally."
+    monkeypatch.setattr(repository_module, "build_reviewed_evidence_payload", lambda *args: payload)
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
+        "operational_maturity": {"value": 65.0},
+        "crypto_payment_fit": {"value": 75.0},
+        "expansion_and_adoption": {"value": 65.0},
+        "ability_to_pay": {"value": 80.0},
+    })
+
+    assert repo.list_service_prospect_candidates("crypto_payments") == []
