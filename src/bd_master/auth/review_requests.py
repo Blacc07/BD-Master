@@ -219,3 +219,55 @@ def decide_review_action_request(
     if operation == "public_contact.review":
         return review_public_contact_candidate(repository, checker, **common, **payload)
     raise ReviewerAuthorizationError("Review action operation is not supported")
+
+
+def list_pending_review_action_requests(
+    repository: SQLiteRepository,
+    reviewer: ReviewerPrincipal,
+    *,
+    limit: int = 50,
+) -> dict:
+    """List only pending requests for operations the authenticated reviewer may check."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ValueError("Review request page size must be between 1 and 100")
+    record = repository.get_reviewer_authorization(reviewer.principal_id)
+    if not isinstance(record, Mapping):
+        raise ReviewerAuthorizationError("Reviewer principal is disabled or unknown")
+    capabilities = record.get("capabilities")
+    if not isinstance(capabilities, (set, frozenset, list, tuple)):
+        raise ReviewerAuthorizationError("Reviewer capability record is invalid")
+    allowed_operations = {
+        operation for operation in _SUPPORTED
+        if REVIEW_OPERATION_CAPABILITIES[operation] in capabilities
+    }
+    if not allowed_operations:
+        raise ReviewerAuthorizationError("Reviewer has no capability to inspect pending review requests")
+    required_capability = REVIEW_OPERATION_CAPABILITIES[sorted(allowed_operations)[0]]
+    authorize_reviewer(reviewer, required_capability, repository.get_reviewer_authorization)
+    placeholders = ",".join("?" for _ in allowed_operations)
+    with repository._connect() as connection:
+        rows = connection.execute(
+            f"""SELECT request_id,maker_subject,tenant_id,operation,payload_json,
+                       notes,status,created_at
+                FROM review_action_requests
+                WHERE tenant_id=? AND status='PENDING'
+                  AND operation IN ({placeholders})
+                ORDER BY created_at,request_id LIMIT ?""",
+            (reviewer.tenant_id, *sorted(allowed_operations), limit),
+        ).fetchall()
+    return {
+        "requests": [
+            {
+                "request_id": row["request_id"],
+                "maker_subject": row["maker_subject"],
+                "operation": row["operation"],
+                "payload": json.loads(row["payload_json"]),
+                "notes": row["notes"],
+                "status": row["status"],
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ],
+        "count": len(rows),
+        "limit": limit,
+    }
