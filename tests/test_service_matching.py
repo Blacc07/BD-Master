@@ -325,6 +325,26 @@ def test_catalogue_rejects_invalid_metric_and_duplicate_service_ids(tmp_path):
         load_service_catalogue(path)
 
 
+def test_generic_liquidity_channel_partnership_is_not_buyer_intent():
+    evidence = _decision()["evidence"]
+    evidence = [
+        {
+            **item,
+            "excerpt": "We are seeking liquidity partners to distribute our execution technology to exchanges.",
+        } if item["claim"] == "buying_signals" else item
+        for item in evidence
+    ]
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence,
+        {"liquidity_and_trading_activity": 82.0, "market_quality_need": 74.0,
+         "professional_maturity": 80.0, "buying_signals": 85.0, "ability_to_pay": 80.0},
+        load_service_catalogue(),
+    )
+    assert not {
+        item["service_id"] for item in matches
+    }.intersection({"hft-market-making", "cex-dex-liquidity-management"})
+
+
 def test_service_match_requires_two_independent_required_claim_source_groups():
     decision = _decision()
     decision["evidence"] = [
