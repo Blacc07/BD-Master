@@ -177,7 +177,10 @@ CSV export as `evidence_dispositions_json`.
 Evidence classified as a partner channel, internal build, or existing provider
 activity is excluded from the evidence passed into paid-service prospect
 matching. It remains visible in the disposition audit metadata, but it cannot
-supply paid-buyer intent. Unclassified evidence remains subject to the existing
-claim, identity, independent-source, metric, analyst-review, and submission
-gates. This is a conservative triage rule, not an autonomous qualification or
-outreach authorization.
+supply paid-buyer intent. Explicit procurement language (for example, seeking
+an external market maker, an RFP, a mandate, or a contracted liquidity provider)
+takes precedence over broad partner-channel wording and remains unclassified so
+the existing paid-buyer matcher can evaluate it. Unclassified evidence remains
+subject to the existing claim, identity, independent-source, metric,
+analyst-review, and submission gates. This is a conservative triage rule, not
+an autonomous qualification or outreach authorization.
