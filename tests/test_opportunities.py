@@ -68,3 +68,16 @@ def test_opportunity_builder_rejects_unknown_pipeline_and_bad_evidence():
         build_business_opportunities({"pipeline": "unknown", "evidence": []})
     with pytest.raises(ValueError, match="must be a list"):
         build_business_opportunities({"pipeline": "crypto_payments", "evidence": {}})
+
+
+def test_crypto_payment_integration_intent_creates_buyer_opportunity():
+    opportunities = build_business_opportunities({
+        "pipeline": "crypto_payments",
+        "evidence": [{
+            "claim": "crypto_payment_integration_intent",
+            "source_url": "https://commerce.example/payments",
+            "excerpt": "Plans to integrate stablecoin payments at checkout.",
+        }],
+    })
+    assert opportunities[0]["opportunity"] == "Crypto payment integration buyer opportunity"
+    assert opportunities[0]["evidence_source"] == "https://commerce.example/payments"
