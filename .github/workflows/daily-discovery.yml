@@ -174,7 +174,7 @@ jobs:
           encrypted="$RUNNER_TEMP/bd-master-reports.tar.gz.gpg"
           verified="$RUNNER_TEMP/bd-master-reports.verify.tar.gz"
           cleanup() {
-            rm -f "$keyfile" "$archive" "$encrypted" "$verified"
+            rm -f "$keyfile" "$archive" "$verified"
           }
           trap cleanup EXIT
           if [ -z "${BD_MASTER_REPORT_ENCRYPTION_KEY:-}" ]; then
@@ -206,3 +206,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           overwrite: true
+      - name: Remove encrypted report bundle from runner workspace
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bd-master-reports.tar.gz.gpg"
