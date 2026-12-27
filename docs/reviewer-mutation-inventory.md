@@ -73,3 +73,8 @@ The `review set-state` and `review promote` legacy CLI commands now reject the a
 ## HFT legacy research-command guard ordering
 
 The `research hft-review-corroboration` legacy CLI branch now checks the protected-reviewer API requirement before opening the repository or loading the company record. This aligns it with the other disabled reviewer CLI commands and prevents database initialization or read-side effects on a command that must fail closed. Regression coverage makes repository construction fatal if reached. This does not replace the authenticated HTTP workflow; it only closes the CLI ordering gap.
+
+
+## First-party verification read route
+
+The first-party verification assessment GET route now resolves the reviewer registry record and `evidence:review` capability and reads the requested assessment page within one SQLite transaction. This prevents a concurrent capability revocation from racing between authorization and data retrieval. The API tests cover both missing-capability and disabled-reviewer denial, plus a permitted read. The separate legacy repository mutation methods remain blocked from the CLI but are not yet universally inaccessible to trusted in-process callers; this distinction remains an explicit release gate.
