@@ -53,14 +53,14 @@ def seeded_repository(tmp_path, *, with_evidence=True):
     return repo
 
 
-def make_request(repo):
+def make_request(repo, *, source_url="https://example.com/market-making"):
     observed = datetime.now(timezone.utc).isoformat()
     return create_review_action_request(
         repo, principal("metric-maker"), operation="reviewed_metric.create",
         payload={
             "company_id": "company-1", "pipeline": "market_making_hft",
             "metric_name": "liquidity_and_trading_activity", "value": 82.5,
-            "source_url": "https://example.com/market-making",
+            "source_url": source_url,
             "observed_at": observed,
             "method": "Reviewer-calculated activity index from the cited evidence.",
         },
@@ -132,3 +132,13 @@ def test_generic_metric_request_cannot_create_payment_activity_metric(tmp_path):
             },
             idempotency_key="metric-payment-activity-001",
         )
+
+
+
+def test_metric_maker_request_rejects_signed_source_url_before_persistence(tmp_path):
+    repo = seeded_repository(tmp_path)
+    with pytest.raises(ValueError, match="credential or signed-URL"):
+        make_request(repo, source_url="https://publisher.example/report?X-Goog-Signature=private-value")
+    with repo._connect() as connection:
+        assert connection.execute("SELECT count(*) FROM review_action_requests").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 0
