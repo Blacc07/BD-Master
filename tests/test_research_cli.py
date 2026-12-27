@@ -122,6 +122,7 @@ def test_research_cli_persists_people_as_candidates_only(monkeypatch, capsys):
     assert result["candidate_records_persisted"] == 1
     assert result["persisted"] is True
     assert result["qualification_effect"] == "NONE"
+    assert result["actor"] == "research_automation"
 
 
 def test_research_cli_lists_public_people_candidates(monkeypatch, capsys):
