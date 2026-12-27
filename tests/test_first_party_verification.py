@@ -336,8 +336,8 @@ def test_current_crypto_acceptance_is_not_misclassified_as_integration_intent():
 
 def test_extracts_hft_activity_as_a_distinct_reviewed_claim():
     result = verify_first_party_page(
-        _company(),
-        _page("Example Market Makers operates high-frequency trading and low-latency trading systems."),
+        {"company_id": "co_hft", "name": "Example Quant Firm", "website": "https://quant.example"},
+        _page("Example Quant Firm operates high-frequency trading and low-latency trading systems.", title="Example Quant Firm"),
         "market_making_hft",
         as_of=NOW,
     )
