@@ -35,3 +35,9 @@ def test_existing_crypto_payment_provider_activity_is_not_mislabeled_as_buyer_in
     result = _observe("Our payment gateway processes cryptocurrency payments for merchants.")
     assert result["business_payment_language_found"] is True
     assert result["buyer_fit_status"] == "NO_BUYER_SIGNAL_FOUND"
+
+
+def test_current_crypto_payment_acceptance_is_not_future_integration_intent():
+    result = _observe("We accept cryptocurrency at checkout today and already process stablecoin payments.")
+    assert result["business_payment_language_found"] is True
+    assert result["buyer_fit_status"] == "NO_BUYER_SIGNAL_FOUND"
