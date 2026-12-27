@@ -36,7 +36,8 @@ audit-outbox insertion to `execute_protected_review_transaction`.
 | `add_contact` | Legacy actor-string method creates public contact | Protected candidate approval now creates contacts; direct legacy method remains unexposed |
 | `add_evidence` | Legacy actor-string method creates pipeline evidence | `evidence.create` protected service and persisted maker-checker request; legacy method remains unexposed |
 | `save_reviewed_commercial_metric` | Legacy actor-string method creates evidence-backed metric | `reviewed_metric.create` protected service and persisted maker-checker request; legacy method remains unexposed |
-| `review_crypto_payment_metric_claim` | Legacy actor-string method may create reviewed evidence and commercial metric | `payment_claim.review` protected service and persisted maker-checker request; legacy method remains unexposed |
+| `review_crypto_payment_metric_claim` | Legacy actor-string method may create first-party reviewed evidence and commercial metric | `payment_claim.review` protected service and persisted maker-checker request; legacy method remains unexposed |
+| Crypto-payment external corroboration decision | External publisher candidates are persisted as unreviewed, non-qualifying records | No protected checker decision service yet; `payment_activity` remains impossible to establish through manual evidence/metric creation; implement before production crypto-payment qualification |
 | `qualify_opportunity` | Recalculates and persists opportunity decision | Separate deterministic system-principal operation; never trust actor string |
 | Other reviewer-labelled methods | May persist human decisions or evidence | Inventory and classify before route exposure |
 
