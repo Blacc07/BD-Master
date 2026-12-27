@@ -9,12 +9,57 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import json
+import re
 from typing import Any
+from urllib.parse import parse_qsl, unquote_plus, urlsplit
 
 from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
 from bd_master.auth.transactions import execute_protected_review_transaction
 from bd_master.database.repository import SQLiteRepository
 from bd_master.discovery.review import validate_transition
+
+
+_SECRET_URL_KEYS = frozenset({
+    "api_key", "apikey", "api_token", "auth_token", "bearer_token",
+    "access_token", "refresh_token", "client_secret", "private_key",
+    "secret_key", "signing_key", "credential", "credentials", "secret",
+    "password", "authorization", "token", "key", "signature", "sig",
+    "x_amz_signature", "x_amz_credential", "x_amz_security_token",
+    "x_goog_signature", "x_goog_credential",
+    "se", "sp", "sv", "st", "spr", "sr", "skoid", "sktid", "skt", "ske", "sks", "skv",
+})
+
+
+def _safe_public_https_url(value: str, label: str):
+    """Parse a public evidence URL without accepting credentials or signed URLs."""
+    if (not isinstance(value, str) or not value or len(value) > 4096
+            or any(character.isspace() or ord(character) <= 32
+                   or ord(character) == 127 or character == "\\" for character in value)):
+        raise ValueError(f"{label} must be a bounded public HTTPS URL without controls or backslashes")
+    decoded = value
+    for _ in range(4):
+        decoded = unquote_plus(decoded)
+    if unquote_plus(decoded) != decoded or any(
+        ord(character) < 32 or ord(character) == 127 or character == "\\"
+        for character in decoded
+    ):
+        raise ValueError(f"{label} contains encoded controls, backslashes, or excessive encoding")
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+        decoded_parts = urlsplit(decoded)
+    except (TypeError, ValueError):
+        raise ValueError(f"{label} must be a credential-free standard-port HTTPS URL") from None
+    if (parsed.scheme != "https" or not parsed.hostname
+            or parsed.username is not None or parsed.password is not None
+            or port not in (None, 443)):
+        raise ValueError(f"{label} must be a credential-free standard-port HTTPS URL")
+    for component in (decoded_parts.query, decoded_parts.fragment):
+        for key, _ in parse_qsl(component, keep_blank_values=True):
+            normalized = re.sub(r"[\\s_-]+", "_", key.strip().casefold())
+            if normalized in _SECRET_URL_KEYS:
+                raise ValueError(f"{label} must not contain credential or signed-URL parameters")
+    return parsed
 
 
 def _complete_review_action_request(
@@ -130,7 +175,6 @@ def promote_discovery_signal(
     The maker is the persisted identity from the approved review request. The
     checker is the verified principal supplied by the authentication layer.
     """
-    from urllib.parse import urlparse
     from uuid import uuid4
 
     from bd_master.models import DecisionStatus, Pipeline
@@ -147,17 +191,8 @@ def promote_discovery_signal(
         raise ValueError("Country must be text or None")
     if not isinstance(checker_notes, str) or len(checker_notes.strip()) < 10 or len(checker_notes) > 2000:
         raise ValueError("Checker decision notes must contain 10-2000 characters")
-    website_parts = urlparse(website)
-    evidence_parts = urlparse(first_party_evidence_url)
-    try:
-        valid_ports = website_parts.port in (None, 443) and evidence_parts.port in (None, 443)
-    except ValueError:
-        valid_ports = False
-    if (website_parts.scheme != "https" or not website_parts.hostname
-            or website_parts.username or website_parts.password
-            or evidence_parts.scheme != "https" or not evidence_parts.hostname
-            or evidence_parts.username or evidence_parts.password or not valid_ports):
-        raise ValueError("Company website and evidence must be standard-port absolute HTTPS URLs")
+    website_parts = _safe_public_https_url(website, "Company website")
+    evidence_parts = _safe_public_https_url(first_party_evidence_url, "First-party evidence URL")
     website_host = website_parts.hostname.lower().removeprefix("www.")
     evidence_host = evidence_parts.hostname.lower().removeprefix("www.")
     if evidence_host != website_host and not evidence_host.endswith("." + website_host):
