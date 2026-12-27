@@ -24,7 +24,7 @@ _PATTERNS = {
             r"\bprovide(?:s|d|ing)? liquidity\b",
             r"\bliquidity provision\b",
             r"\bhigh[ -]frequency trading\b",
-            r"\bHFT\b",
+            r"\bHFT (?:trading|strategies|systems|infrastructure|firm)\b",
             r"\blow[ -]latency trading\b",
             r"\bquantitative trading\b",
             r"\balgorithmic trading\b",
