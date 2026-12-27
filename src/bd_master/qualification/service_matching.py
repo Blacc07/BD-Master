@@ -101,9 +101,15 @@ def load_service_catalogue(path: str | Path = DEFAULT_CATALOGUE_PATH) -> list[di
 def match_services_to_qualified_decision(
     decision: dict[str, Any],
     catalogue: list[dict[str, Any]],
+    *,
+    allow_prospect: bool = False,
 ) -> list[dict[str, Any]]:
-    """Recommend services only for eligible decisions with matching claims and metric floors."""
-    if not isinstance(decision, dict) or decision.get("submission_eligible") is not True:
+    """Recommend services only for eligible decisions or explicitly admitted prospect evidence."""
+    if not isinstance(decision, dict):
+        return []
+    if decision.get("submission_eligible") is not True and not (
+        allow_prospect and decision.get("prospect_eligible") is True
+    ):
         return []
     pipeline = decision.get("pipeline")
     evidence = decision.get("evidence", [])
@@ -192,3 +198,30 @@ def match_services_to_qualified_decision(
             },
         })
     return matches
+
+
+def match_services_to_prospect_evidence(
+    pipeline: str,
+    evidence: list[dict[str, Any]],
+    metrics: dict[str, float],
+    catalogue: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Match reviewed, source-backed buyer evidence without requiring legacy activity qualification.
+
+    This creates a distinct service-prospect queue. It does not mark a company as
+    a qualified submission, approve outreach, or bypass identity/evidence review.
+    """
+    if pipeline not in PIPELINE_DIMENSIONS:
+        return []
+    if not isinstance(evidence, list) or not isinstance(metrics, dict):
+        return []
+    candidate = {
+        "pipeline": pipeline,
+        "prospect_eligible": True,
+        "submission_eligible": False,
+        "evidence": evidence,
+        "score_breakdown": metrics,
+    }
+    return match_services_to_qualified_decision(
+        candidate, catalogue, allow_prospect=True,
+    )
