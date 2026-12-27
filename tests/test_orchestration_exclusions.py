@@ -342,4 +342,4 @@ def test_sqlite_reviewed_cycle_never_qualifies_report_only_commercial_observatio
     ) == {}
     assert repo.list_reviewed_commercial_metrics(
         company.company_id, Pipeline.CRYPTO_PAYMENTS.value,
-    ) == {}
+    ) == []
