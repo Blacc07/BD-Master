@@ -89,9 +89,16 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
     assert "Require private repository before handling lead reports" not in workflow
     assert "BD_MASTER_REPORT_ENCRYPTION_KEY" in workflow
-    assert "Report and database encryption keys must be different." in workflow
-    assert '[ "${#BD_MASTER_REPORT_ENCRYPTION_KEY}" -lt 32 ]' in workflow
-    assert '[ "${#BD_MASTER_PRODUCTION_STATE_KEY}" -lt 32 ]' in workflow
+    assert "Validate all production secrets before any discovery or state mutation" in workflow
+    assert "State, report and analyst secrets must be three distinct values." in workflow
+    assert 'if [ "${#value}" -lt 32 ]; then' in workflow
+    assert "BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}" in workflow
+    assert "BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}" in workflow
+    assert "BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}" in workflow
+    preflight = workflow.index("Validate all production secrets before any discovery or state mutation")
+    setup_python = workflow.index("actions/setup-python@v5")
+    restore = workflow.index("Restore encrypted SQLite state")
+    assert preflight < setup_python < restore
     assert 'state_files="$(git ls-tree --name-only origin/bd-master-state)"' in workflow
     assert 'if [ "$state_files" != "bd_master.sqlite3.gpg" ]; then' in workflow
     assert "Encrypt lead and readiness reports for public-repository storage" in workflow
