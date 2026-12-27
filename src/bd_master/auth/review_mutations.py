@@ -540,7 +540,6 @@ def create_pipeline_evidence(
     idempotency_key: str,
 ) -> dict:
     """Create one pipeline-scoped evidence record after independent review."""
-    from urllib.parse import urlparse
     from bd_master.models import Pipeline, DecisionStatus
 
     selected_pipeline = Pipeline(pipeline).value
@@ -569,7 +568,7 @@ def create_pipeline_evidence(
         raise ValueError("Evidence claim is not allowed for the selected pipeline")
     if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
         raise ValueError("Evidence confidence must be between zero and one")
-    parsed = _safe_public_https_url(source_url, "Evidence source URL")
+    _safe_public_https_url(source_url, "Evidence source URL")
     try:
         observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
     except (AttributeError, TypeError, ValueError) as exc:
@@ -661,7 +660,6 @@ def create_reviewed_commercial_metric(
     idempotency_key: str,
 ) -> dict:
     """Persist one evidence-backed metric after independent reviewer approval."""
-    from urllib.parse import urlparse
     from bd_master.database.repository import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS
     from bd_master.models import Pipeline
 
@@ -676,7 +674,7 @@ def create_reviewed_commercial_metric(
         raise ValueError("Commercial metric value must be between zero and one hundred")
     if not isinstance(method, str) or not method.strip() or len(method) > 1024:
         raise ValueError("A bounded reviewer-authored metric method is required")
-    parsed = _safe_public_https_url(source_url, "Metric source URL")
+    _safe_public_https_url(source_url, "Metric source URL")
     try:
         observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
     except (AttributeError, TypeError, ValueError) as exc:
