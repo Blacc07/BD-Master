@@ -1,0 +1,197 @@
+"""Persisted maker-authored review requests and checker decisions."""
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal, authorize_reviewer
+from bd_master.auth.policy import MAKER_CHECKER_OPERATIONS, REVIEW_OPERATION_CAPABILITIES
+from bd_master.auth.transactions import execute_protected_review_transaction
+from bd_master.database.repository import SQLiteRepository
+
+
+_SUPPORTED = frozenset({
+    "signal.promote",
+    "first_party_verification.review",
+    "hft_independent_evidence.review",
+    "public_contact.review",
+})
+
+
+def _lookup(connection, principal_id):
+    row = connection.execute(
+        """SELECT issuer,subject,tenant_id,enabled,updated_at
+           FROM reviewer_principals WHERE issuer=? AND subject=?""",
+        principal_id,
+    ).fetchone()
+    if row is None:
+        return None
+    grants = connection.execute(
+        """SELECT capability FROM reviewer_capabilities
+           WHERE issuer=? AND subject=? ORDER BY capability""",
+        principal_id,
+    ).fetchall()
+    return {
+        "issuer": row["issuer"], "subject": row["subject"],
+        "tenant_id": row["tenant_id"], "enabled": row["enabled"] == 1,
+        "updated_at": row["updated_at"],
+        "capabilities": frozenset(item["capability"] for item in grants),
+    }
+
+
+def create_review_action_request(
+    repository: SQLiteRepository,
+    maker: ReviewerPrincipal,
+    *,
+    operation: str,
+    payload: Mapping[str, object],
+    notes: str = "",
+    idempotency_key: str,
+) -> dict:
+    """Persist an immutable maker proposal; never perform the review mutation."""
+    if not isinstance(maker, ReviewerPrincipal):
+        raise ReviewerAuthorizationError("An authenticated maker principal is required")
+    if operation not in _SUPPORTED or operation not in MAKER_CHECKER_OPERATIONS:
+        raise ReviewerAuthorizationError("Review request operation is not supported")
+    if not isinstance(payload, Mapping) or not isinstance(notes, str) or len(notes) > 2000:
+        raise ValueError("Review request payload or notes are invalid")
+    if any(key in payload for key in ("maker_subject", "maker_issuer", "review_request_id", "idempotency_key")):
+        raise ValueError("Review request payload contains reserved fields")
+    try:
+        serialized = json.dumps(dict(payload), sort_keys=True, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError):
+        raise ValueError("Review request payload must contain finite JSON values") from None
+    if len(serialized.encode("utf-8")) > 16_384:
+        raise ValueError("Review request payload exceeds the 16 KiB limit")
+
+    request_id = str(uuid4())
+    now = datetime.now(timezone.utc).isoformat()
+    request_payload = {"operation": operation, "payload": json.loads(serialized), "notes": notes.strip()}
+    with repository._connect() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        authorize_reviewer(
+            maker, REVIEW_OPERATION_CAPABILITIES[operation],
+            lambda principal_id: _lookup(connection, principal_id),
+        )
+        reservation = repository.reserve_review_idempotency(
+            connection, issuer=maker.issuer, subject=maker.subject,
+            idempotency_key=idempotency_key,
+            request_payload={"operation": "review_action.request", "payload": request_payload},
+            now=now,
+        )
+        if reservation["replayed"]:
+            prior = reservation["response"]
+            row = connection.execute(
+                "SELECT status FROM review_action_requests WHERE request_id=?",
+                (prior.get("request_id"),),
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("Idempotent review request record is missing")
+            return {"replayed": True, "response": {
+                "request_id": prior["request_id"], "status": row["status"],
+            }}
+        connection.execute(
+            """INSERT INTO review_action_requests(
+                   request_id,maker_issuer,maker_subject,tenant_id,operation,
+                   payload_json,notes,status,created_at
+               ) VALUES(?,?,?,?,?,?,?,'PENDING',?)""",
+            (request_id, maker.issuer, maker.subject, maker.tenant_id,
+             operation, serialized, notes.strip(), now),
+        )
+        repository._insert_audit_outbox_event(
+            connection, event_id=str(uuid4()), event_type="review_action.requested",
+            actor_issuer=maker.issuer, actor_subject=maker.subject,
+            entity_type="review_action_request", entity_id=request_id,
+            payload=request_payload, occurred_at=now,
+        )
+        response = {"request_id": request_id, "status": "PENDING", "operation": operation}
+        repository.complete_review_idempotency(
+            connection, issuer=maker.issuer, subject=maker.subject,
+            idempotency_key=idempotency_key, response=response, completed_at=now,
+        )
+        return {"replayed": False, "response": response}
+
+
+def decide_review_action_request(
+    repository: SQLiteRepository,
+    checker: ReviewerPrincipal,
+    *,
+    request_id: str,
+    decision: str,
+    idempotency_key: str,
+    notes: str = "",
+) -> dict:
+    """Dispatch a checker decision using the maker identity persisted at request time."""
+    if not isinstance(checker, ReviewerPrincipal):
+        raise ReviewerAuthorizationError("An authenticated checker principal is required")
+    if decision not in {"APPROVE", "REJECT"}:
+        raise ValueError("Review request decision must be APPROVE or REJECT")
+    if not isinstance(notes, str) or len(notes) > 2000:
+        raise ValueError("Review request decision notes are invalid")
+    with repository._connect() as connection:
+        row = connection.execute(
+            "SELECT * FROM review_action_requests WHERE request_id=?", (request_id,),
+        ).fetchone()
+    if row is None:
+        raise KeyError("Review action request was not found")
+    maker_id = (row["maker_issuer"], row["maker_subject"])
+    operation = row["operation"]
+    if operation not in _SUPPORTED:
+        raise ReviewerAuthorizationError("Persisted review operation is not supported")
+    if maker_id == checker.principal_id:
+        raise ReviewerAuthorizationError("The requesting maker cannot approve their own action")
+    if row["tenant_id"] != checker.tenant_id or row["maker_issuer"] != checker.issuer:
+        raise ReviewerAuthorizationError("Review action request belongs to another tenant")
+    payload = json.loads(row["payload_json"])
+    if not isinstance(payload, dict):
+        raise ReviewerAuthorizationError("Persisted review request payload is invalid")
+
+    if decision == "REJECT":
+        request_payload = {
+            "request_id": request_id, "decision": decision, "operation": operation,
+            "maker_issuer": maker_id[0], "maker_subject": maker_id[1],
+            "notes": notes.strip(),
+        }
+
+        def reject(connection):
+            cursor = connection.execute(
+                """UPDATE review_action_requests
+                   SET status='REJECTED',decided_at=?,decided_by_issuer=?,decided_by_subject=?
+                   WHERE request_id=? AND status='PENDING'""",
+                (datetime.now(timezone.utc).isoformat(), checker.issuer,
+                 checker.subject, request_id),
+            )
+            if cursor.rowcount != 1:
+                raise ReviewerAuthorizationError("Review action request is no longer pending")
+            return {"request_id": request_id, "status": "REJECTED", "operation": operation}
+
+        return execute_protected_review_transaction(
+            repository, checker, operation,
+            idempotency_key=idempotency_key, request_payload=request_payload,
+            event_type="review_action.rejected", entity_type="review_action_request",
+            entity_id=request_id, audit_payload=request_payload, mutation=reject,
+            maker_principal_id=maker_id,
+        )
+
+    from bd_master.auth.review_mutations import (
+        promote_discovery_signal,
+        review_first_party_verification,
+        review_hft_independent_evidence,
+        review_public_contact_candidate,
+    )
+    common = {
+        "maker_principal_id": maker_id,
+        "review_request_id": request_id,
+        "idempotency_key": idempotency_key,
+    }
+    if operation == "signal.promote":
+        return promote_discovery_signal(repository, checker, **common, **payload)
+    if operation == "first_party_verification.review":
+        return review_first_party_verification(repository, checker, **common, **payload)
+    if operation == "hft_independent_evidence.review":
+        return review_hft_independent_evidence(repository, checker, **common, **payload)
+    if operation == "public_contact.review":
+        return review_public_contact_candidate(repository, checker, **common, **payload)
+    raise ReviewerAuthorizationError("Review action operation is not supported")
