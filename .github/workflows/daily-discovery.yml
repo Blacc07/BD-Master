@@ -2,6 +2,8 @@ name: daily-discovery
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"
 
 permissions:
   contents: read
@@ -72,13 +74,24 @@ jobs:
           else
             echo "No prior state exists; the first run will initialize a new database."
           fi
-      - name: Run autonomous research cycle and persist unreviewed candidates
+      - name: Run autonomous research, evidence verification, and signed qualification
+        env:
+          BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}
         run: |
+          set -euo pipefail
+          if [ -z "${BD_MASTER_ANALYST_KEY:-}" ]; then
+            echo "Environment secret BD_MASTER_ANALYST_KEY is required for authenticated autonomous qualification."
+            exit 1
+          fi
           mkdir -p data
-          python -m bd_master run-cycle --db data/bd_master.sqlite3 --config config/sources.toml --persist --max-research-companies 10 --max-corroboration-articles 5
-      - name: Re-evaluate companies from reviewed evidence and metrics
-        run: |
-          python -m bd_master evaluate-ready --db data/bd_master.sqlite3 --actor scheduled_qualification --fail-on-error
+          python -m bd_master run-cycle \
+            --db data/bd_master.sqlite3 \
+            --config config/sources.toml \
+            --persist \
+            --autonomous \
+            --max-research-companies 10 \
+            --max-corroboration-articles 5 \
+            | tee data/autonomous-run-report.json
       - name: Build and persist service-specific prospect opportunities
         run: |
           python -m bd_master service-prospects \
@@ -97,6 +110,7 @@ jobs:
           path: |
             data/portfolio-readiness.json
             data/service-prospects.csv
+            data/autonomous-run-report.json
           if-no-files-found: error
           retention-days: 30
           overwrite: true
