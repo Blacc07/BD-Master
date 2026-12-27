@@ -138,12 +138,14 @@ def classify_liquidity_opportunity_signal(excerpt: str) -> str:
     if not isinstance(excerpt, str) or not excerpt.strip():
         return "unclassified"
     text = excerpt.strip()
+    # A concrete external procurement mandate takes precedence over broad
+    # internal-build/provider descriptions in the same excerpt.
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_BUYER_PROCUREMENT_PATTERNS):
+        return "unclassified"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_INTERNAL_BUILD_PATTERNS):
         return "internal_build"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_PROVIDER_ACTIVITY_PATTERNS):
         return "provider_activity"
-    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_BUYER_PROCUREMENT_PATTERNS):
-        return "unclassified"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_PARTNER_CHANNEL_PATTERNS):
         return "partner_channel"
     return "unclassified"
