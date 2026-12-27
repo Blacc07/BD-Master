@@ -76,12 +76,13 @@ def seeded_repository(tmp_path, *, grant_checker=True, filename="first-party-rev
 
 
 def review(repo, *, decision="APPROVE_AS_EVIDENCE", key="first-party-review-key-0001",
-           checker=CHECKER, maker=(ISSUER, MAKER)):
+           checker=CHECKER, maker=(ISSUER, MAKER),
+           notes="Official source identity and claim attribution independently checked."):
     return review_first_party_verification(
         repo, principal(checker), maker_principal_id=maker,
         company_id="company-1", assessment_id=1, decision=decision,
         source_identity_confirmed=True, claim_attribution_confirmed=True,
-        notes="Official source identity and claim attribution independently checked.",
+        notes=notes,
         idempotency_key=key,
     )
 
@@ -195,3 +196,15 @@ def test_first_party_approval_requires_checker_notes_not_maker_notes(tmp_path):
         ).fetchone()[0] == "PENDING"
         assert connection.execute("SELECT count(*) FROM evidence").fetchone()[0] == 0
         assert connection.execute("SELECT count(*) FROM first_party_verification_reviews").fetchone()[0] == 0
+
+
+
+@pytest.mark.parametrize("notes", ["too short", "x" * 2001])
+def test_first_party_review_rejects_missing_or_oversized_checker_rationale(tmp_path, notes):
+    repo = seeded_repository(tmp_path)
+    with pytest.raises(ValueError, match="between 20 and 2000 characters"):
+        review(repo, notes=notes)
+    with repo._connect() as connection:
+        assert connection.execute("SELECT count(*) FROM first_party_verification_reviews").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM evidence").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 0
