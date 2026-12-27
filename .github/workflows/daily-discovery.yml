@@ -94,10 +94,12 @@ jobs:
             | tee data/autonomous-run-report.json
       - name: Build and persist service-specific prospect opportunities
         run: |
+          set -euo pipefail
           python -m bd_master service-prospects \
             --db data/bd_master.sqlite3 \
             --research-contacts --max-contact-companies 10 \
-            --export-csv data/service-prospects.csv
+            --export-csv data/service-prospects.csv \
+            | tee data/service-prospects-run-report.json
       - name: Verify SQLite state after discovery and qualification
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
       - name: Generate read-only portfolio readiness report
@@ -110,6 +112,7 @@ jobs:
           path: |
             data/portfolio-readiness.json
             data/service-prospects.csv
+            data/service-prospects-run-report.json
             data/autonomous-run-report.json
           if-no-files-found: error
           retention-days: 30
