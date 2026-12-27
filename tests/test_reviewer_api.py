@@ -124,3 +124,35 @@ def test_signal_review_route_calls_protected_service_with_verified_principal(tmp
     assert body["response"]["signal_id"] == "signal-1"
     assert seen["subject"] == "reviewer-1"
     assert seen["kwargs"]["idempotency_key"] == "request-key-0001"
+
+def test_maker_checker_route_uses_authenticated_checker_and_registry_subject(tmp_path, monkeypatch):
+    import bd_master.api as api_module
+    from bd_master.database.repository import SQLiteRepository
+    seen = {}
+    def fake_promote(repository, principal, **kwargs):
+        seen["checker"] = principal.subject
+        seen["maker"] = kwargs["maker_principal_id"]
+        return {"replayed": False, "response": {"company_id": "company-1"}}
+    monkeypatch.setattr(api_module, "promote_discovery_signal", fake_promote)
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-maker-checker.sqlite3"), FakeAuthenticator())
+    body = json.dumps({
+        "maker_subject": "maker-1", "company_name": "Example",
+        "website": "https://example.com",
+        "first_party_evidence_url": "https://example.com/about",
+        "first_party_evidence_excerpt": "Exact official statement",
+    }).encode()
+    result, response = invoke(
+        app, path="/v1/reviews/signals/signal-1/promote", body=body,
+    )
+    assert result["status"] == "200 OK"
+    assert seen["checker"] == "reviewer-1"
+    assert seen["maker"] == (FakeAuthenticator().authenticate("valid").issuer, "maker-1")
+
+
+def test_request_body_over_limit_is_rejected(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-size.sqlite3"), FakeAuthenticator())
+    body = b"x" * 65_537
+    result, response = invoke(app, body=body)
+    assert result["status"] == "400 Bad Request"
+    assert response == {"error": "invalid_request"}
