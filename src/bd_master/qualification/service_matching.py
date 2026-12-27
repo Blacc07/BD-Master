@@ -432,9 +432,27 @@ _SERVICE_BUYER_ROLE_PATTERNS = {
 }
 
 
-def rank_service_contacts(service_id: str, contacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+_OPPORTUNITY_BUYER_ROLE_PATTERNS = {
+    "hft": (
+        r"\b(?:CEO|chief executive officer|founder|co-founder|CIO|chief investment officer)\b",
+        r"\b(?:CTO|chief technology officer|head of trading|head of execution|head of quant|quantitative research)\b",
+        r"\b(?:low[ -]latency|trading infrastructure|execution systems)\b",
+    ),
+    "market_making": (
+        r"\b(?:CEO|chief executive officer|founder|co-founder|COO|chief operating officer)\b",
+        r"\b(?:head of liquidity|liquidity director|head of markets|market structure)\b",
+        r"\b(?:head of listings|exchange partnerships|tokenomics|treasury|ecosystem director)\b",
+    ),
+}
+
+
+def rank_service_contacts(service_id: str, contacts: list[dict[str, Any]], opportunity_type: str | None = None) -> list[dict[str, Any]]:
     """Rank only source-attributed public contacts by published role alignment, never authority."""
-    patterns = _SERVICE_BUYER_ROLE_PATTERNS.get(service_id)
+    patterns = (
+        _OPPORTUNITY_BUYER_ROLE_PATTERNS.get(opportunity_type)
+        if service_id == "hft-market-making" and opportunity_type in _OPPORTUNITY_BUYER_ROLE_PATTERNS
+        else _SERVICE_BUYER_ROLE_PATTERNS.get(service_id)
+    )
     if patterns is None or not isinstance(contacts, list):
         return []
     ranked = []
