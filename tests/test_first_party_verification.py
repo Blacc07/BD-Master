@@ -344,3 +344,19 @@ def test_extracts_hft_activity_as_a_distinct_reviewed_claim():
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "hft_activity" in claims
     assert "market_making_activity" not in claims
+
+
+def test_company_name_or_page_title_does_not_prove_market_making_activity():
+    result = verify_first_party_page(
+        _company(),
+        _page(
+            "We are a software research company building analytics tools.",
+            title="Example Market Makers",
+        ),
+        "market_making_hft",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "company_identity_and_first_party_presence" in claims
+    assert "market_making_activity" not in claims
+    assert "market_making_or_hft_activity" not in claims
