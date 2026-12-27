@@ -382,6 +382,8 @@ def test_subdomains_of_same_publisher_do_not_count_as_independent():
         ("We are seeking an external market maker.", "unclassified"),
         ("Hiring a quantitative trader to build our in-house market-making desk.", "internal_build"),
         ("We provide market-making services to exchanges.", "provider_activity"),
+        ("We provide market-making services, but are seeking an external market maker under an RFP.", "unclassified"),
+        ("Hiring a quantitative trader while seeking an external liquidity provider.", "unclassified"),
         ("The exchange is expanding strategic partnerships.", "unclassified"),
         ("", "unclassified"),
         (None, "unclassified"),
