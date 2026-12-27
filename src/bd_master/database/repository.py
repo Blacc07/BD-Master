@@ -1188,8 +1188,8 @@ class SQLiteRepository:
 
 
     def add_evidence(self, company_id: str, pipeline: str, evidence: Evidence, actor: str) -> bool:
-        _reject_legacy_reviewer_mutation("add_evidence")
         """Attach human-reviewed evidence to one pipeline only."""
+        _reject_legacy_reviewer_mutation("add_evidence")
         if not actor.strip():
             raise ValueError("An actor label is required")
         pipeline_value = Pipeline(pipeline)
@@ -1990,8 +1990,8 @@ class SQLiteRepository:
         }
 
     def add_contact(self, company_id: str, contact: Contact, actor: str) -> bool:
-        _reject_legacy_reviewer_mutation("add_contact")
         """Store only explicitly sourced, publicly listed professional contacts."""
+        _reject_legacy_reviewer_mutation("add_contact")
         if not actor.strip():
             raise ValueError("An actor label is required")
         if not contact.publicly_listed:
@@ -2032,8 +2032,8 @@ class SQLiteRepository:
         return [dict(row) for row in rows]
 
     def qualify_opportunity(self, company_id: str, pipeline: str, actor: str) -> dict:
-        _reject_legacy_reviewer_mutation("qualify_opportunity")
         """Recalculate hard-gate status and informational score from pipeline-scoped evidence."""
+        _reject_legacy_reviewer_mutation("qualify_opportunity")
         if not actor.strip():
             raise ValueError("An actor label is required")
         pipeline_value = Pipeline(pipeline)
@@ -2216,8 +2216,8 @@ class SQLiteRepository:
         self, company_id: str, pipeline: str, metric_name: str, value: float,
         source_url: str, observed_at: str, method: str, reviewer: str,
     ) -> int:
-        _reject_legacy_reviewer_mutation("save_reviewed_commercial_metric")
         """Persist one explicit metric review tied to claim-specific reviewed evidence."""
+        _reject_legacy_reviewer_mutation("save_reviewed_commercial_metric")
         selected_pipeline = Pipeline(pipeline).value
         if metric_name not in PIPELINE_DIMENSIONS[selected_pipeline]:
             raise ValueError(f"Unsupported commercial metric for {selected_pipeline}: {metric_name}")
