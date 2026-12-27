@@ -204,7 +204,7 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
             }
             if payload["pipeline"] == "market_making_hft"
             else shared_claims | {
-                "crypto_payment_product_or_infrastructure", "verified_payment_activity",
+                "crypto_payment_product_or_infrastructure",
                 "business_customer_or_merchant_focus",
             }
         )
