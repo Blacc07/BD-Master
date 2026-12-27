@@ -35,6 +35,14 @@ jobs:
             echo "Production state access is restricted to refs/heads/main."
             exit 1
           fi
+      - name: Require private repository before handling lead reports
+        env:
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if [ "$REPOSITORY_PRIVATE" != "true" ]; then
+            echo "::error::BD Master reports contain confidential prospect and decision-maker research. Make this repository private before running discovery."
+            exit 1
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
