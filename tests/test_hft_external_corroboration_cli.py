@@ -54,7 +54,7 @@ def test_hft_corroboration_cli_fetches_and_persists_nonqualifying_candidates(mon
     assert result["qualification_usable"] is False
     assert result["candidates"][0]["candidate"]["freshness"] == "FRESH"
     assert result["candidates"][0]["corroboration_id"] == 7
-    assert repo.saved[0][2] == "test-runner"
+    assert repo.saved[0][2] == "research_automation"
 
 
 def test_hft_corroboration_cli_lists_saved_candidates(monkeypatch, capsys):
