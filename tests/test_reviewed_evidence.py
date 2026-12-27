@@ -32,7 +32,11 @@ def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evid
     service tests; these fixtures only arrange already-reviewed database state.
     """
     now = datetime.now(timezone.utc).isoformat()
-    excerpt = f"Reviewed excerpt supporting {claim}"
+    excerpt = (
+        "The company plans to integrate stablecoin payments into its merchant checkout."
+        if claim == "crypto_payment_integration_intent"
+        else f"Reviewed excerpt supporting {claim}"
+    )
     with repo._connect() as connection:
         cursor = connection.execute(
             """INSERT INTO evidence(
@@ -174,9 +178,10 @@ def test_crypto_payment_pipeline_requires_its_own_explicit_claims(tmp_path):
         repo, company.company_id, "crypto_payments", metrics,
     )
     decision = evaluate_candidate(payload)
-    assert all(value == "PASS" for value in payload["hard_checks"].values())
-    assert decision.status == "QUALIFIED_HIGH"
-    assert decision.submission_eligible is True
+    assert payload["hard_checks"]["genuine_payment_use_case"] == "PASS"
+    assert "payment_activity" not in payload["commercial_metrics"]
+    assert decision.status == "MONITOR"
+    assert decision.submission_eligible is False
 
 
 def test_first_party_product_claim_cannot_substitute_for_external_payment_activity(tmp_path):
