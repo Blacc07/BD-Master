@@ -7,7 +7,7 @@ required pull requests are integrated into `main`.
 ## Preconditions
 
 - Integrate and validate the required PR dependency chains on `main`.
-- Keep the repository private and production schedules disabled.
+- Keep production schedules disabled. Public-repository operation is supported: use the ciphertext-only report/state workflow, keep all three distinct high-entropy keys in the `production-state` environment restricted to `main`, and never expose plaintext prospect output in logs or artifacts.
 - Configure and verify the encrypted-state secret and restore procedure.
 - Run the manual live public-source smoke test successfully.
 - Use an isolated trial database copied from a verified backup. Do not risk
