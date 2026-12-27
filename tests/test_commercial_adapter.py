@@ -152,7 +152,7 @@ def test_commercial_observation_rejects_credential_material_in_provenance(field,
 
 def test_commercial_observation_rejects_unicode_compatibility_credential_values():
     with pytest.raises(CommercialAdapterError, match="credential material"):
-        observation(text="ａｐｉ＿ｋｅｙ＝leakedsecretvalue")
+        observation(excerpt="ａｐｉ＿ｋｅｙ＝leakedsecretvalue")
 
     with pytest.raises(CommercialAdapterError, match="credential material"):
         observation(value={"description": "ｔｏｋｅｎ＝leakedsecretvalue"})
