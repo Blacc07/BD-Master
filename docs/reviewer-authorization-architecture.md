@@ -110,14 +110,14 @@ All state-changing POST requests require a validated Entra bearer token, JSON co
 
 ## Delivery plan and gates
 
-1. **Provider and threat-model selection:** Entra ID is the selected single-tenant provider; production tenant and Conditional Access configuration remain to be completed.* administrator selects the approved IdP, application registration, audience, MFA/authentication-context requirement, user lifecycle/revocation source, and audit sink. Security reviewer approves the threat model.
-2. **Service skeleton:** implement the API and token-verification adapter using maintained libraries; keep all review routes disabled until configuration is validated.
-3. **Authorization and persistence:** implement capability policy, principal schema, idempotency, concurrency checks, and transactional outbox. Keep existing CLI route non-production.
-4. **Independent audit:** implement sink delivery, retention lock, monitoring, export verification, and isolated restore drills.
-5. **Adversarial testing:** execute the full test matrix, penetration review, secret-rotation test, user-revocation test, and host-replacement recovery drill.
-6. **Shadow mode:** run with real authenticated reviewers but no qualification effect; compare service decisions and audit records against controlled manual review.
-7. **Release approval:** require independent security approval, operational owner sign-off, and explicit release acceptance before enabling production review actions.
+1. **Provider and threat-model selection:** Microsoft Entra ID is selected as the single-tenant provider. The production tenant, app registration, Conditional Access, MFA/authentication context, app roles, client assignments and lifecycle controls still require administrator configuration and verification.
+2. **Service and token boundary:** implemented on PR #56 using PyJWT/JWKS validation and a bounded WSGI API. Production TLS proxy, deployment identity, ingress policy, rate limits and real-tenant end-to-end validation remain pending.
+3. **Authorization and persistence:** reviewer registry, fixed operation policy, persisted maker-checker requests, idempotency and transactional outbox are implemented. Remaining direct repository methods must be retired or made inaccessible; all domain mutations must be invoked only through protected services.
+4. **Independent audit:** transactional outbox and delivery worker are implemented. The separate audit AWS account, workload role, Object Lock bucket, KMS key, protected environment, alerting and live delivery/restore drill remain unconfigured.
+5. **Adversarial testing:** automated tests exist for token verification, registry authorization, maker-checker, idempotency, API request handling and protected mutations. The latest integration head still needs a successful full CI run and the real-tenant adversarial test matrix, penetration review, secret-rotation test, revocation test and host-replacement recovery drill.
+6. **Shadow mode:** run with real authenticated reviewers and genuine prospects in an isolated environment, with no qualification effect; reconcile decisions and audit records against controlled manual review.
+7. **Release approval:** require independent security approval, operational owner sign-off, successful backup/restore and audit-sink drills, real-prospect shadow-trial acceptance, and explicit release approval before enabling production mutations.
 
 ## Current implementation boundary
 
-PR #56 currently contains CLI-level `gh api user` identity resolution. It is not the service described here: it does not provide OIDC token verification, role-based authorization, trusted service-only DB access, idempotency, or an independent audit sink. Until the delivery plan is complete, treat every existing reviewer label as non-authoritative historical metadata and keep production review actions disabled.
+PR #56 contains the Entra verifier, WSGI reviewer API, reviewer registry and bootstrap workflow, fixed operation policy, persisted maker-checker requests, protected mutation services and transactional audit outbox. This is a substantial implementation foundation, not a production deployment. The service remains disabled unless explicit runtime configuration is present. Do not enable production review actions or merge the integration PR until the outstanding tenant, infrastructure, legacy-path, CI, audit, recovery, shadow-trial and independent-approval gates are evidenced.
