@@ -12,12 +12,28 @@ from bd_master.auth.transactions import execute_protected_review_transaction
 from bd_master.database.repository import SQLiteRepository
 
 
-_SUPPORTED = frozenset({
-    "signal.promote",
-    "first_party_verification.review",
-    "hft_independent_evidence.review",
-    "public_contact.review",
-})
+_PAYLOAD_FIELDS = {
+    "signal.promote": (
+        {"signal_id", "company_name", "website", "first_party_evidence_url",
+         "first_party_evidence_excerpt"},
+        {"signal_id", "company_name", "website", "first_party_evidence_url",
+         "first_party_evidence_excerpt", "country"},
+    ),
+    "first_party_verification.review": (
+        {"company_id", "assessment_id", "decision"},
+        {"company_id", "assessment_id", "decision", "source_identity_confirmed",
+         "claim_attribution_confirmed", "notes"},
+    ),
+    "hft_independent_evidence.review": (
+        {"company_id", "pipeline", "claim", "source_url", "notes"},
+        {"company_id", "pipeline", "claim", "source_url", "notes"},
+    ),
+    "public_contact.review": (
+        {"company_id", "candidate_id", "decision", "notes"},
+        {"company_id", "candidate_id", "decision", "notes"},
+    ),
+}
+_SUPPORTED = frozenset(_PAYLOAD_FIELDS)
 
 
 def _lookup(connection, principal_id):
@@ -57,7 +73,13 @@ def create_review_action_request(
         raise ReviewerAuthorizationError("Review request operation is not supported")
     if not isinstance(payload, Mapping) or not isinstance(notes, str) or len(notes) > 2000:
         raise ValueError("Review request payload or notes are invalid")
-    if any(key in payload for key in ("maker_subject", "maker_issuer", "review_request_id", "idempotency_key")):
+    required_fields, allowed_fields = _PAYLOAD_FIELDS[operation]
+    if not required_fields.issubset(payload) or not set(payload).issubset(allowed_fields):
+        raise ValueError("Review request payload has missing or unsupported fields")
+    if any(key in payload for key in (
+        "maker_subject", "maker_issuer", "maker_principal_id",
+        "review_request_id", "idempotency_key",
+    )):
         raise ValueError("Review request payload contains reserved fields")
     try:
         serialized = json.dumps(dict(payload), sort_keys=True, separators=(",", ":"), allow_nan=False)
