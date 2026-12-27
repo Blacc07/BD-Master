@@ -261,11 +261,14 @@ def list_pending_reviewer_admin_requests(
     """List pending administrator requests for an authorized reviewer administrator."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
         raise ValueError("Reviewer administration page size must be between 1 and 100")
-    authorize_reviewer(
-        reviewer, ADMIN_CAPABILITY,
-        lambda principal_id: repository.get_reviewer_authorization(principal_id),
-    )
     with repository._connect() as connection:
+        # Authorization and queue retrieval share one read snapshot; a grant
+        # revocation cannot race a previously completed out-of-transaction check.
+        connection.execute("BEGIN")
+        authorize_reviewer(
+            reviewer, ADMIN_CAPABILITY,
+            lambda principal_id: _registry_lookup(connection, principal_id),
+        )
         rows = connection.execute(
             """SELECT request_id,maker_subject,tenant_id,action,target_subject,
                       capabilities_json,notes,status,created_at
