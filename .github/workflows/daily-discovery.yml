@@ -53,11 +53,13 @@ jobs:
               echo "::error::Production environment secret must contain at least 32 characters: $name"
               exit 1
             fi
-            newline="$(printf '\n')"
-            carriage_return="$(printf '\r')"
             case "$value" in
-              *"$newline"*|*"$carriage_return"*)
+              *$'\n'*|*$'\r'*)
                 echo "::error::Production environment secret must be a single line: $name"
+                exit 1
+                ;;
+            esac
+
                 exit 1
                 ;;
             esac
