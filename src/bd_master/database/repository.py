@@ -2588,6 +2588,103 @@ class SQLiteRepository:
         )
         return prospects
 
+    def save_service_prospect_opportunities(self, prospects: list[dict]) -> int:
+        """Persist current service-specific prospect opportunities without enabling outreach."""
+        if not isinstance(prospects, list):
+            raise ValueError("Service prospect records must be a list")
+        now = datetime.now(timezone.utc).isoformat()
+        allowed = {
+            "hft-market-making": Pipeline.MARKET_MAKING_HFT.value,
+            "cex-dex-liquidity-management": Pipeline.MARKET_MAKING_HFT.value,
+            "crypto-payment-infrastructure": Pipeline.CRYPTO_PAYMENTS.value,
+        }
+        prepared = []
+        seen = set()
+        for item in prospects:
+            if not isinstance(item, dict):
+                raise ValueError("Each service prospect must be an object")
+            company_id = item.get("company_id")
+            service_id = item.get("service_id")
+            pipeline = item.get("pipeline")
+            opportunity_id = item.get("opportunity_id")
+            if (not isinstance(company_id, str) or not company_id.strip()
+                    or service_id not in allowed or pipeline != allowed[service_id]
+                    or not isinstance(opportunity_id, str)
+                    or opportunity_id != hashlib.sha256(
+                        f"{company_id}:{service_id}".encode("utf-8")
+                    ).hexdigest()):
+                raise ValueError("Service prospect identity, service, or pipeline is invalid")
+            if opportunity_id in seen:
+                raise ValueError("Duplicate service opportunity in prospect batch")
+            seen.add(opportunity_id)
+            if item.get("outreach_authorized") is not False or item.get("submission_eligible") is not False:
+                raise ValueError("Prospect discovery cannot authorize outreach or submission")
+            confidence = item.get("evidence_confidence")
+            evidence_count = item.get("reviewed_evidence_count")
+            if (isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+                    or not 0 <= confidence <= 100
+                    or isinstance(evidence_count, bool) or not isinstance(evidence_count, int)
+                    or evidence_count < 0):
+                raise ValueError("Service prospect confidence or evidence count is invalid")
+            payloads = [
+                json.dumps(item.get("score_breakdown", {}), sort_keys=True,
+                           separators=(",", ":"), ensure_ascii=False, allow_nan=False),
+                json.dumps(item.get("service_recommendation", {}), sort_keys=True,
+                           separators=(",", ":"), ensure_ascii=False, allow_nan=False),
+                json.dumps(item.get("contacts", []), sort_keys=True,
+                           separators=(",", ":"), ensure_ascii=False, allow_nan=False),
+            ]
+            prepared.append((
+                opportunity_id, company_id, pipeline, service_id,
+                "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
+                float(confidence), evidence_count, *payloads, now, now,
+            ))
+        saved = 0
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            for record in prepared:
+                opportunity_id, company_id, pipeline, service_id = record[:4]
+                if connection.execute(
+                    "SELECT 1 FROM companies WHERE company_id=?", (company_id,),
+                ).fetchone() is None:
+                    raise KeyError(f"Unknown service prospect company: {company_id}")
+                existing = connection.execute(
+                    "SELECT first_seen_at FROM service_prospect_opportunities WHERE opportunity_id=?",
+                    (opportunity_id,),
+                ).fetchone()
+                connection.execute(
+                    """INSERT INTO service_prospect_opportunities(
+                           opportunity_id,company_id,pipeline,service_id,status,
+                           evidence_confidence,reviewed_evidence_count,score_breakdown_json,
+                           recommendation_json,contacts_json,first_seen_at,last_seen_at
+                       ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(opportunity_id) DO UPDATE SET
+                           status=excluded.status,
+                           evidence_confidence=excluded.evidence_confidence,
+                           reviewed_evidence_count=excluded.reviewed_evidence_count,
+                           score_breakdown_json=excluded.score_breakdown_json,
+                           recommendation_json=excluded.recommendation_json,
+                           contacts_json=excluded.contacts_json,
+                           last_seen_at=excluded.last_seen_at""",
+                    (*record[:10], existing["first_seen_at"] if existing else now, now),
+                )
+                if existing is None:
+                    connection.execute(
+                        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                           VALUES(?,?,?,?,?)""",
+                        (
+                            opportunity_id, "service_prospect_opportunity_discovered",
+                            "prospect_discovery",
+                            json.dumps({"company_id": company_id, "pipeline": pipeline,
+                                        "service_id": service_id,
+                                        "outreach_authorized": False},
+                                       sort_keys=True, separators=(",", ":")),
+                            now,
+                        ),
+                    )
+                saved += 1
+        return saved
+
     def save_research_page_observations(
         self, company_id: str, pages: list[dict], actor: str = "research_automation"
     ) -> int:
