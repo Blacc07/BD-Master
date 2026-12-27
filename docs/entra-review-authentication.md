@@ -60,10 +60,11 @@ The first reviewer administrators are bootstrapped offline from the protected ap
 BD_MASTER_DB_PATH=/protected/path/bd_master.sqlite3 \\
 BD_REVIEW_BOOTSTRAP_FIRST_TOKEN="$FIRST_ADMIN_ACCESS_TOKEN" \\
 BD_REVIEW_BOOTSTRAP_SECOND_TOKEN="$SECOND_ADMIN_ACCESS_TOKEN" \\
+BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE="ReviewerBootstrapAdmin" \\
 python -m bd_master.bootstrap_reviewers
 ```
 
-Both tokens must satisfy the same tenant, client allowlist, app-role, and authentication-context policy as normal API requests. The bootstrap requires two distinct subjects in the same tenant, runs only when the reviewer registry is empty, inserts both administrators with the minimal `reviewers:administer`, `signals:read`, and `audit:read` grants, and writes two outbox events atomically. The command removes both token variables from its process environment before authentication. It cannot be repeated after any reviewer exists. The two administrators can then use the maker/checker admin-request API to provision other reviewers. Restrict bootstrap to an approved console session and remove token material from the shell/session immediately after use.
+Both tokens must satisfy the same tenant, client allowlist, and authentication-context policy as normal API requests, and must carry the dedicated Entra app role named by `BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE` (separate from the normal reviewer role). Assign that bootstrap role only to the two designated administrators and remove the assignments after the initial bootstrap if the tenant policy requires. The bootstrap requires two distinct subjects in the same tenant, runs only when the reviewer registry is empty, inserts both administrators with the minimal `reviewers:administer`, `signals:read`, and `audit:read` grants, and writes two outbox events atomically. The command removes both token variables from its process environment before authentication. It cannot be repeated after any reviewer exists. The two administrators can then use the maker/checker admin-request API to provision other reviewers. Restrict bootstrap to an approved console session and remove token material from the shell/session immediately after use.
 
 Available endpoints (`GET` is read-only; mutations use `POST`):
 
