@@ -26,7 +26,7 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
             "opportunity_id", "company_id", "company_name", "website", "country", "pipeline", "service_id", "service_name", "status",
             "opportunity_score", "service_fit_score", "service_fit_score_method", "evidence_confidence", "evaluated_at",
             "submission_eligible", "outreach_authorized", "reviewed_evidence_count",
-            "decision_maker_count", "contact_research_status", "contact_research_next_step", "next_action", "score_breakdown_json", "service_recommendation_json",
+            "decision_maker_count", "decision_maker_candidate_count", "contact_research_status", "contact_research_next_step", "decision_maker_candidates_json", "next_action", "score_breakdown_json", "service_recommendation_json",
             "decision_makers_json", "business_opportunities_json", "service_recommendations_json",
         ])
         for item in submissions:
@@ -50,8 +50,10 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
                 _spreadsheet_safe(item.get("outreach_authorized", False)),
                 _spreadsheet_safe(item.get("reviewed_evidence_count", "")),
                 _spreadsheet_safe(item.get("decision_maker_count", len(contacts))),
+                _spreadsheet_safe(item.get("decision_maker_candidate_count", 0)),
                 _spreadsheet_safe(item.get("contact_research_status", "")),
                 _spreadsheet_safe(item.get("contact_research_next_step", "")),
+                json.dumps(item.get("decision_maker_candidates", []), ensure_ascii=False, sort_keys=True),
                 _spreadsheet_safe(item.get("next_action", "")),
                 json.dumps(item.get("score_breakdown", {}), ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("service_recommendation", {}), ensure_ascii=False, sort_keys=True),
