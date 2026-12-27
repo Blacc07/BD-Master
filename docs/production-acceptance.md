@@ -55,7 +55,7 @@ After the workflow is integrated into the default branch, manually run
 2. Checks live enabled RSS/Atom endpoints.
 3. Runs the dual-pipeline discovery cycle in dry-run mode against a temporary
    database.
-4. Uploads a short-lived report artifact.
+4. Encrypts the complete lead/readiness bundle and uploads only the AES-256 ciphertext artifact; the artifact remains publicly downloadable ciphertext.
 
 The live smoke test does not persist prospects, create decisions, send
 outreach, trade, or move funds. The manual `daily-discovery` workflow additionally
