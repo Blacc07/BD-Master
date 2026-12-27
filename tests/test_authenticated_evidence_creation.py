@@ -124,3 +124,21 @@ def test_evidence_creation_rejects_self_approval(tmp_path):
             request_id=created["response"]["request_id"], decision="APPROVE",
             idempotency_key="evidence-self-approval-decision",
         )
+
+
+def test_generic_evidence_request_cannot_assert_verified_payment_activity(tmp_path):
+    repo = seeded_repository(tmp_path)
+    observed = datetime.now(timezone.utc).isoformat()
+    with pytest.raises(ValueError, match="not recognized"):
+        create_review_action_request(
+            repo, principal("evidence-maker"), operation="evidence.create",
+            payload={
+                "company_id": "company-1", "pipeline": "crypto_payments",
+                "source_name": "Company payment page",
+                "source_url": "https://example.com/payments",
+                "claim": "verified_payment_activity",
+                "excerpt": "This would incorrectly claim payment activity.",
+                "observed_at": observed, "confidence": 0.9,
+            },
+            idempotency_key="evidence-payment-activity-001",
+        )
