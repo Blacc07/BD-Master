@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 
 from bd_master.auth.entra import ReviewerPrincipal
 from bd_master.auth.review_requests import create_review_action_request, decide_review_action_request
@@ -50,7 +51,7 @@ def seeded_repository(tmp_path):
                ) VALUES(?,?,?,?,?,?,?,?,?)""",
             ("company-1", "https://example.com/payments", "PAYMENT_VALUE_CLAIM",
              "Stablecoin payment infrastructure", "1", "product", now,
-             __import__("json").dumps(claim), now),
+             json.dumps(claim), now),
         )
     return repo, now
 
