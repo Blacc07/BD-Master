@@ -78,6 +78,8 @@ def authorize_independent_reviewer_operation(
         raise ReviewerAuthorizationError("A reviewer cannot approve their own action")
     if not isinstance(operation, str) or operation not in REVIEW_OPERATION_CAPABILITIES:
         raise ReviewerAuthorizationError("Reviewer operation is not recognized")
+    if operation not in MAKER_CHECKER_OPERATIONS:
+        raise ReviewerAuthorizationError("Reviewer operation does not permit maker-checker mutation")
     capability = REVIEW_OPERATION_CAPABILITIES[operation]
     try:
         maker_record = principal_lookup(maker_principal_id)
