@@ -846,3 +846,251 @@ def review_crypto_payment_claim(
         entity_id=company_id, audit_payload=request, mutation=mutation,
         maker_principal_id=maker_principal_id,
     )
+
+
+def review_crypto_payment_external_corroboration(
+    repository: SQLiteRepository,
+    principal: ReviewerPrincipal,
+    *,
+    maker_principal_id: tuple[str, str],
+    company_id: str,
+    corroboration_id: int,
+    decision: str,
+    claim_index: int | None = None,
+    published_at: str | None = None,
+    method: str | None = None,
+    evidence_confidence: float | None = None,
+    company_attribution_confirmed: bool = False,
+    period_match_confirmed: bool = False,
+    independent_publisher_confirmed: bool = False,
+    publication_date_confirmed: bool = False,
+    notes: str = "",
+    review_request_id: str | None = None,
+    idempotency_key: str,
+) -> dict:
+    """Approve only independently corroborated, period-matched payment activity."""
+    import math
+    from decimal import Decimal, InvalidOperation
+    from urllib.parse import urlparse
+
+    if not isinstance(company_id, str) or not company_id.strip():
+        raise ValueError("A company ID is required")
+    if isinstance(corroboration_id, bool) or not isinstance(corroboration_id, int) or corroboration_id < 1:
+        raise ValueError("A positive external corroboration ID is required")
+    if decision not in {"APPROVE_AS_METRIC", "REJECT"}:
+        raise ValueError("Crypto payment corroboration decision is invalid")
+    if not isinstance(notes, str) or len(notes) > 2000:
+        raise ValueError("Review notes must be bounded text")
+    if decision == "APPROVE_AS_METRIC":
+        if isinstance(claim_index, bool) or not isinstance(claim_index, int) or claim_index < 0:
+            raise ValueError("A non-negative claim index is required")
+        if not all(value is True for value in (
+            company_attribution_confirmed, period_match_confirmed,
+            independent_publisher_confirmed, publication_date_confirmed,
+        )):
+            raise ValueError("Company, period, publisher-independence, and publication-date confirmations are required")
+        if not isinstance(method, str) or not method.strip() or len(method) > 1024:
+            raise ValueError("A bounded reviewer method is required")
+        if (isinstance(evidence_confidence, bool)
+                or not isinstance(evidence_confidence, (int, float))
+                or not math.isfinite(float(evidence_confidence))
+                or not 0 <= evidence_confidence <= 1):
+            raise ValueError("Evidence confidence must be finite and between zero and one")
+        try:
+            published = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Published-at date must be ISO-8601") from exc
+        if published.tzinfo is None or published.utcoffset() is None:
+            raise ValueError("Published-at date must include a timezone")
+        published = published.astimezone(timezone.utc)
+        now_dt = datetime.now(timezone.utc)
+        if published > now_dt + timedelta(minutes=5):
+            raise ValueError("Publication date is materially in the future")
+        if now_dt - published > timedelta(days=90):
+            raise ValueError("External payment activity source is older than the 90-day freshness window")
+        published_iso = published.isoformat()
+    else:
+        published_iso = None
+
+    request = {
+        "company_id": company_id, "corroboration_id": corroboration_id,
+        "decision": decision, "claim_index": claim_index,
+        "published_at": published_iso, "method": method,
+        "evidence_confidence": evidence_confidence,
+        "company_attribution_confirmed": company_attribution_confirmed,
+        "period_match_confirmed": period_match_confirmed,
+        "independent_publisher_confirmed": independent_publisher_confirmed,
+        "publication_date_confirmed": publication_date_confirmed,
+        "notes": notes.strip(),
+    }
+    if review_request_id is not None:
+        request["review_request_id"] = review_request_id
+
+    def mutation(connection: Any) -> dict:
+        candidate_row = connection.execute(
+            """SELECT source_url,publisher_domain,retrieved_at,candidate_json,
+                      review_status,qualification_usable
+               FROM crypto_payment_external_corroboration
+               WHERE corroboration_id=? AND company_id=?""",
+            (corroboration_id, company_id),
+        ).fetchone()
+        if candidate_row is None:
+            raise KeyError("External payment corroboration candidate was not found")
+        if candidate_row["review_status"] != "UNREVIEWED" or candidate_row["qualification_usable"] != 0:
+            raise ValueError("External payment corroboration candidate is not reviewable")
+        existing_review = connection.execute(
+            "SELECT 1 FROM crypto_payment_external_corroboration_reviews WHERE corroboration_id=?",
+            (corroboration_id,),
+        ).fetchone()
+        if existing_review is not None:
+            raise ValueError("External payment corroboration candidate has already been reviewed")
+        candidate = json.loads(candidate_row["candidate_json"])
+        if (candidate.get("record_type") != "CRYPTO_PAYMENT_EXTERNAL_CORROBORATION_CANDIDATE"
+                or candidate.get("company_id") != company_id
+                or candidate.get("review_status") != "UNREVIEWED"
+                or candidate.get("qualification_usable") is not False):
+            raise ValueError("External payment corroboration candidate payload is invalid")
+
+        evidence_id = None
+        metric_id = None
+        selected_claim = None
+        if decision == "APPROVE_AS_METRIC":
+            company = connection.execute(
+                "SELECT name,website FROM companies WHERE company_id=?", (company_id,),
+            ).fetchone()
+            if company is None:
+                raise KeyError("Company was not found")
+            if (candidate.get("identity_match") not in {
+                    "EXACT_COMPANY_NAME", "EXACT_COMPANY_NAME_AND_DOMAIN",
+                    "EXACT_OFFICIAL_DOMAIN",
+                }
+                    or candidate.get("publisher_domain_differs_from_company") is not True):
+                raise ValueError("Exact company attribution and a different publisher domain are required")
+            if candidate.get("content_duplicate_status") != "NO_EXACT_DUPLICATE_FOUND":
+                raise ValueError("Duplicate or syndicated article content cannot establish independent corroboration")
+            if candidate.get("independence_assessment") != "DIFFERENT_DOMAIN_INDEPENDENCE_UNVERIFIED":
+                raise ValueError("Publisher affiliation or independence status is not acceptable for review")
+            provenance = candidate.get("source_provenance")
+            if (not isinstance(provenance, dict)
+                    or provenance.get("relationship_status") != "DIFFERENT_DOMAIN_INDEPENDENCE_UNVERIFIED"):
+                raise ValueError("Publisher source provenance is not eligible for independent review")
+            parsed = urlparse(candidate_row["source_url"])
+            official = urlparse(company["website"])
+            try:
+                valid_ports = parsed.port in (None, 443) and official.port in (None, 443)
+            except ValueError:
+                valid_ports = False
+            publisher = (parsed.hostname or "").lower().removeprefix("www.").rstrip(".")
+            official_host = (official.hostname or "").lower().removeprefix("www.").rstrip(".")
+            same_site = (
+                publisher == official_host or publisher.endswith("." + official_host)
+                or official_host.endswith("." + publisher)
+            ) if publisher and official_host else True
+            if (parsed.scheme != "https" or official.scheme != "https" or not valid_ports
+                    or parsed.username or parsed.password or same_site
+                    or publisher != candidate_row["publisher_domain"]):
+                raise ValueError("External publisher must be standard-port HTTPS and outside the company domain")
+            claims = candidate.get("claims")
+            if not isinstance(claims, list) or claim_index >= len(claims):
+                raise ValueError("Selected external payment claim does not exist")
+            selected_claim = claims[claim_index]
+            if not isinstance(selected_claim, dict):
+                raise ValueError("Selected external payment claim is invalid")
+            if (selected_claim.get("claim_type") != "PAYMENT_VALUE_CLAIM"
+                    or selected_claim.get("unit") != "USD"
+                    or selected_claim.get("corroboration_status") != "EXTERNAL_CLAIM_MATCHES_FIRST_PARTY_CLAIM"
+                    or selected_claim.get("first_party_claim_match_status")
+                       != "EXACT_AMOUNT_UNIT_AND_EXPLICIT_PERIOD_MATCH_CANDIDATE"
+                    or selected_claim.get("reporting_period_status") != "EXPLICIT"
+                    or not isinstance(selected_claim.get("reporting_period_text"), str)
+                    or not selected_claim.get("reporting_period_text").strip()):
+                raise ValueError("Payment claim must exactly match a first-party USD amount and explicit reporting period")
+            matching_ids = selected_claim.get("matching_first_party_claim_ids")
+            if not isinstance(matching_ids, list) or not matching_ids:
+                raise ValueError("A matching first-party claim reference is required")
+            normalized = selected_claim.get("normalized_numeric_value")
+            try:
+                metric_value = Decimal(str(normalized))
+            except (InvalidOperation, ValueError):
+                raise ValueError("External payment claim amount is invalid") from None
+            if not metric_value.is_finite() or metric_value <= 0:
+                raise ValueError("External payment claim amount must be finite and positive")
+            for first_party_id in matching_ids:
+                if isinstance(first_party_id, bool) or not isinstance(first_party_id, int):
+                    raise ValueError("First-party claim reference must be an integer")
+                first_party = connection.execute(
+                    """SELECT claim_type,normalized_numeric_value,unit,claim_json
+                       FROM crypto_payment_metric_claims
+                       WHERE claim_id=? AND company_id=?""",
+                    (first_party_id, company_id),
+                ).fetchone()
+                stored = json.loads(first_party["claim_json"]) if first_party else {}
+                if (first_party is None
+                        or first_party["claim_type"] != selected_claim["claim_type"]
+                        or first_party["normalized_numeric_value"] != str(normalized)
+                        or first_party["unit"] != selected_claim["unit"]
+                        or stored.get("reporting_period_status") != "EXPLICIT"
+                        or stored.get("reporting_period_text") != selected_claim["reporting_period_text"]):
+                    raise ValueError("Referenced first-party claim does not match amount, unit, and explicit period")
+            excerpt = selected_claim.get("excerpt")
+            if not isinstance(excerpt, str) or not excerpt.strip():
+                raise ValueError("External payment claim excerpt is required")
+            evidence_cursor = connection.execute(
+                """INSERT INTO evidence(
+                       company_id,pipeline,source_name,source_url,claim,excerpt,
+                       observed_at,confidence
+                   ) VALUES(?,?,?,?,?,?,?,?)""",
+                (company_id, "crypto_payments", publisher, candidate_row["source_url"],
+                 "verified_payment_activity", excerpt.strip(), published_iso,
+                 float(evidence_confidence)),
+            )
+            evidence_id = int(evidence_cursor.lastrowid)
+            metric_cursor = connection.execute(
+                """INSERT INTO reviewed_commercial_metrics(
+                       company_id,pipeline,metric_name,value,source_url,observed_at,
+                       method,reviewed_by,reviewed_at,created_at
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (company_id, "crypto_payments", "payment_activity", float(metric_value),
+                 candidate_row["source_url"], published_iso, method.strip(),
+                 principal.subject, now_dt.isoformat(), now_dt.isoformat()),
+            )
+            metric_id = int(metric_cursor.lastrowid)
+
+        review_json = {
+            **request,
+            "reviewer": principal.subject,
+            "selected_claim": selected_claim,
+            "evidence_id": evidence_id,
+            "metric_id": metric_id,
+        }
+        review_cursor = connection.execute(
+            """INSERT INTO crypto_payment_external_corroboration_reviews(
+                   corroboration_id,company_id,decision,selected_claim_index,
+                   evidence_id,metric_id,reviewer,reviewed_at,notes,review_json
+               ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (corroboration_id, company_id, decision, claim_index,
+             evidence_id, metric_id, principal.subject, now_dt.isoformat(),
+             notes.strip(), json.dumps(review_json, sort_keys=True)),
+        )
+        if review_request_id is not None:
+            _complete_review_action_request(
+                connection, request_id=review_request_id,
+                operation="crypto_payment_corroboration.review",
+                maker_principal_id=maker_principal_id, checker=principal,
+            )
+        return {
+            "review_id": int(review_cursor.lastrowid),
+            "corroboration_id": corroboration_id,
+            "decision": decision, "evidence_id": evidence_id,
+            "metric_id": metric_id, "reviewed_by": principal.subject,
+            "reviewed_at": now_dt.isoformat(),
+        }
+
+    return execute_protected_review_transaction(
+        repository, principal, "crypto_payment_corroboration.review",
+        idempotency_key=idempotency_key, request_payload=request,
+        event_type="crypto_payment_external_corroboration.reviewed",
+        entity_type="company", entity_id=company_id,
+        audit_payload=request, mutation=mutation,
+        maker_principal_id=maker_principal_id,
+    )
