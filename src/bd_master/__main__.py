@@ -757,7 +757,10 @@ def _run_service_prospects(args) -> None:
         contact_status_counts[contact_status] = contact_status_counts.get(contact_status, 0) + 1
     candidate_company_count = len({item.get("company_id") for item in prospects})
     result = {
-        "run_status": "PARTIAL" if discovery_diagnostics.get("processing_errors") else "COMPLETED",
+        "run_status": "PARTIAL" if (
+            discovery_diagnostics.get("processing_errors")
+            or (contact_research is not None and contact_research.get("failures", 0))
+        ) else "COMPLETED",
         "pipeline_filter": args.pipeline,
         "discovery_diagnostics": discovery_diagnostics,
         "companies_scanned": companies_scanned,
@@ -787,6 +790,8 @@ def _run_service_prospects(args) -> None:
     else:
         result["opportunities"] = prospects
     print(json.dumps(result, indent=2, ensure_ascii=False))
+    if args.fail_on_error and result["run_status"] != "COMPLETED":
+        raise SystemExit(2)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -984,6 +989,7 @@ def build_parser() -> argparse.ArgumentParser:
     cycle.add_argument("--actor", default="pipeline_automation")
     cycle.add_argument("--qualified-only", action="store_true", help="Return only the latest qualified leads; suppress internal candidate and research details")
     cycle.add_argument("--autonomous", action="store_true", help="Run discovery, signed evidence promotion, automated scoring and qualification without a human-review gate")
+    cycle.add_argument("--fail-on-error", action="store_true", help="Exit non-zero after emitting the complete run report if any pipeline stage records an error")
 
     new_domains = subparsers.add_parser(
         "new-company-domains",
@@ -1041,6 +1047,7 @@ def build_parser() -> argparse.ArgumentParser:
     service_prospects.add_argument("--export-csv", help="Export service-specific prospect candidates to CSV")
     service_prospects.add_argument("--research-contacts", action="store_true", help="Fetch one official team page per eligible company and save unreviewed public contact candidates")
     service_prospects.add_argument("--max-contact-companies", type=int, default=10, help="Maximum unique companies for optional contact research (1-50)")
+    service_prospects.add_argument("--fail-on-error", action="store_true", help="Exit non-zero after emitting the report if prospect evaluation or contact research has errors")
 
     research = subparsers.add_parser("research", help="Inspect one explicitly supplied first-party company page")
     research.add_argument("company_id")
@@ -1305,10 +1312,19 @@ def main(argv: list[str] | None = None) -> None:
             evaluate_reviewed=(args.evaluate_reviewed or args.autonomous),
             autonomous=args.autonomous,
         )
-        if args.qualified_only or args.autonomous:
+        if args.qualified_only:
             print(json.dumps(_repository(args).list_submissions(args.pipeline), indent=2, ensure_ascii=False))
         else:
+            # Preserve the complete stage/error report in autonomous mode. The
+            # qualified lead list is an additional report section, not a
+            # replacement for discovery diagnostics and pipeline outcomes.
+            if args.autonomous:
+                submissions = _repository(args).list_submissions(args.pipeline)
+                result["qualified_submissions"] = submissions
+                result["qualified_submission_count"] = len(submissions)
             print(json.dumps(result, indent=2, ensure_ascii=False))
+        if args.fail_on_error and result.get("errors"):
+            raise SystemExit(2)
     elif args.command == "new-company-domains":
         _repository(args)  # Ensure the core database schema exists before scanning.
         if args.action == "scan":
