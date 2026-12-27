@@ -166,8 +166,8 @@ The separate two-person bootstrap command authenticates two distinct Entra princ
 
 ## Current verification snapshot — 2026-12-27
 
-- Verified integration commit: `223f4fc62328bed35a51a739d04f284b0082e8e4`.
-- Exact-head push run #52103209328 and pull-request run #52103214959 both completed successfully. Each installed dependencies, ran the full suite (**1,187 passed, 0 failed**) and passed the GPG AES-256 encryption/decryption round-trip.
-- A subsequent test-fixture-only change lengthened the deliberately invalid HS256 key to remove a PyJWT short-key warning. Exact-head push run #52103381436 and pull-request run #52103384134 are validating that newer commit; results are pending at the time of this snapshot.
+- Verified integration commit: `d111a0cd0b928c7eb3ffd29b6916dcb5b6a1b8b0`.
+- Exact-head push run #52103479055 completed successfully. It installed dependencies, ran the full suite (**1,183 passed, 0 failed**) and passed the GPG AES-256 encryption/decryption round-trip.
+- The test suite completed without the prior PyJWT short-HMAC-key warning after the invalid-algorithm test fixture was lengthened. No production credential or authentication policy was weakened.
 - This green CI result does not establish production readiness. Entra tenant configuration, deployment/TLS, provider entitlements and live source smoke tests, protected production secrets/environment, encrypted-state restore drill, real-prospect shadow trials, monitoring/alerting, legacy mutation closure and accountable-owner/security sign-off remain open gates.
 - PR #56 remains open, draft and unmerged. Production activation remains NO-GO.
