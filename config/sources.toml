@@ -104,6 +104,14 @@ enabled = true
 max_items = 50
 
 [[feeds]]
+name = "Google News — Payment Integration and Stablecoin Hiring"
+pipeline = "crypto_payments"
+url = "https://news.google.com/rss/search?q=(%22payment+integration%22+OR+%22stablecoin+payments%22+OR+%22crypto+payments%22)+(%22hiring%22+OR+%22partnership%22+OR+%22API+integration%22)+fintech+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["payment integration", "stablecoin payments", "crypto payments", "hiring", "API integration", "payment partnership"]
+enabled = true
+max_items = 50
+
+[[feeds]]
 name = "Google News — Cross-Border and Stablecoin Payment Expansion"
 pipeline = "crypto_payments"
 url = "https://news.google.com/rss/search?q=%28cross-border+payments+OR+merchant+checkout+OR+global+payouts+OR+remittance+OR+stablecoin+settlement%29+fintech+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
