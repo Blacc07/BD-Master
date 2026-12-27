@@ -1160,11 +1160,18 @@ def review_crypto_payment_external_corroboration(
                 raise ValueError("A matching first-party claim reference is required")
             normalized = selected_claim.get("normalized_numeric_value")
             try:
-                metric_value = Decimal(str(normalized))
+                claim_amount = Decimal(str(normalized))
             except (InvalidOperation, ValueError):
                 raise ValueError("External payment claim amount is invalid") from None
-            if not metric_value.is_finite() or metric_value <= 0:
+            if not claim_amount.is_finite() or claim_amount <= 0:
                 raise ValueError("External payment claim amount must be finite and positive")
+            metric_value = payload.get("metric_value")
+            if (
+                isinstance(metric_value, bool)
+                or not isinstance(metric_value, (int, float))
+                or not 0 <= metric_value <= 100
+            ):
+                raise ValueError("Reviewed payment activity score must be between zero and one hundred")
             for first_party_id in matching_ids:
                 if isinstance(first_party_id, bool) or not isinstance(first_party_id, int):
                     raise ValueError("First-party claim reference must be an integer")
@@ -1177,7 +1184,7 @@ def review_crypto_payment_external_corroboration(
                 stored = json.loads(first_party["claim_json"]) if first_party else {}
                 if (first_party is None
                         or first_party["claim_type"] != selected_claim["claim_type"]
-                        or Decimal(str(first_party["normalized_numeric_value"])) != metric_value
+                        or Decimal(str(first_party["normalized_numeric_value"])) != claim_amount
                         or first_party["unit"] != selected_claim["unit"]
                         or stored.get("reporting_period_status") != "EXPLICIT"
                         or stored.get("reporting_period_text") != selected_claim["reporting_period_text"]):
