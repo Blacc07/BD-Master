@@ -60,7 +60,11 @@ jobs:
           source_db="$RUNNER_TEMP/bd-master-source.sqlite3"
           restored_db="$RUNNER_TEMP/bd-master-restored.sqlite3"
           wrong_target="$RUNNER_TEMP/bd-master-wrong-key.sqlite3"
-          trap 'rm -f "$keyfile" "$wrong_keyfile"' EXIT
+          cleanup() {
+            rm -f "$keyfile" "$wrong_keyfile" "$encrypted" \
+              "$source_db" "$restored_db" "$wrong_target"
+          }
+          trap cleanup EXIT
 
           if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
             echo "::error::BD_MASTER_PRODUCTION_STATE_KEY is required in the protected production-state environment."
