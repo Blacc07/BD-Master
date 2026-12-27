@@ -260,7 +260,9 @@ def rank_service_contacts(service_id: str, contacts: list[dict[str, Any]]) -> li
         if not isinstance(contact, dict):
             continue
         role = contact.get("role")
-        if not isinstance(role, str) or not role.strip():
+        full_name = contact.get("full_name")
+        if (not isinstance(role, str) or not role.strip()
+                or not isinstance(full_name, str) or not full_name.strip()):
             continue
         alignment = "HIGH" if any(
             re.search(pattern, role, re.IGNORECASE) for pattern in patterns
