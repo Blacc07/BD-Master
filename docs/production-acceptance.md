@@ -28,7 +28,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-27
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test commit: `eaf17f8c5317c43909acdacd05e345bdb3f4e289`; latest code-only credential-key hardening: `fdd6719d6daf3e85df8af8cea582cf979433dd8e`; current integration head: `ad6cd02c489e93baa487d5e99d7c057c39aa5cb5`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Current integration head at this acceptance review: `1698898828b0056f3f3e0317edebb49b17b1a938`. PR #56 remains open, draft and unmerged.
 
 Recent reviewer-security implementation on this branch:
 - Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
@@ -40,7 +40,7 @@ Recent reviewer-security implementation on this branch:
 - Added disabled-by-default systemd and Nginx deployment templates plus a host deployment runbook covering protected state restoration, no-echo two-person bootstrap, activation, rollback and monitoring. Templates only; they have not been installed or validated on a production host.
 - Updated reviewer mutation inventory, API architecture and HFT corroboration operating documentation.
 
-**CI status:** Exact current integration head `ad6cd02c489e93baa487d5e99d7c057c39aa5cb5` push run #3668 (`52063291202`) completed as failure before any workflow step; the job returned `steps=null` and no retrievable logs. A job-only rerun was requested. Recent exact-head push/PR jobs expose runner_id=0 and no runner name. This is a GitHub runner-allocation failure, not evidence of a code test failure; however, no pytest execution or pass is established for this head. Historical green runs do not verify this head.
+**CI status (2026-12-27):** Exact current integration head `1698898828b0056f3f3e0317edebb49b17b1a938` has push run #3735 (`52073786056`) and PR run #3736 (`52073791728`). Both were rerun (attempt 3) and both again failed before any workflow step: job `runner_id=0`, empty `steps`, and no retrievable job logs. This is consistent with GitHub hosted-runner allocation failure, not a pytest failure; however, no pytest execution or pass is established for this head. The workflow definition itself requests `ubuntu-latest`, Python 3.11, editable dev install, full `pytest`, and a GPG/AES-256 round-trip. An administrator must investigate Actions policy, hosted-runner availability/usage limits, concurrency and billing/plan restrictions; rerun once a runner can be allocated. Historical green runs do not verify this head.
 
 **Operational acceptance remains pending:** real Entra tenant/app registration and Conditional Access/MFA configuration; production TLS proxy and service identity; retirement or blocking of all remaining direct repository mutation paths; independent S3 Object Lock audit sink configuration and live acknowledgement drill; protected production-state environment/secret; real upload/download/decrypt/restore and application reconciliation; live-source smoke test; real-prospect shadow trials for both pipelines; monitoring/runbook verification; successful full CI on the exact release head; independent security review and operational sign-off. No production workflow or schedule has been activated.
 
