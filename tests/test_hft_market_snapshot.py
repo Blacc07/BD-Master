@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.models import Company, Evidence
+from bd_master.models import Company
 from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
 
 
@@ -29,12 +29,17 @@ def _company_with_evidence(tmp_path, *, claim="company_exchange_symbol_attributi
     repo = SQLiteRepository(tmp_path / "market-observation.sqlite3")
     company = Company("Example Market Maker", "https://example.com")
     repo.save_company(company, actor="reviewer")
-    repo.add_evidence(
-        company.company_id, "market_making_hft",
-        Evidence("Official markets page", source_url, claim, excerpt,
-                 observed_at=datetime.fromisoformat(observed_at), confidence=0.95),
-        actor="reviewer",
-    )
+    # Seed persisted source evidence directly: this test exercises the
+    # read-only market snapshot attribution path, not reviewer authorization.
+    with repo._connect() as connection:
+        connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,
+                   observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company.company_id, "market_making_hft", "Official markets page",
+             source_url, claim, excerpt, observed_at, 0.95),
+        )
     return repo, company
 
 
