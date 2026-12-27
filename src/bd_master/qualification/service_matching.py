@@ -165,6 +165,55 @@ def classify_liquidity_opportunity_signal(excerpt: str) -> str:
 
 
 
+_PAYMENT_BUYER_PROCUREMENT_PATTERNS = (
+    r"\b(?:RFP|request for proposal|vendor selection|procurement|tender)\b.{0,120}\b(?:crypto|stablecoin|digital[ -]asset) payment (?:provider|processor|gateway|integration|infrastructure)\b",
+    r"\b(?:seeking|looking for|need|needs|require|requires|appoint|engage|select|onboard|contract)\w* .{0,100}\b(?:external|third[ -]party) (?:crypto|stablecoin|digital[ -]asset) payment (?:provider|processor|gateway|integration)\b",
+    r"\b(?:seeking|looking for|need|needs|require|requires)\b.{0,80}\b(?:crypto|stablecoin|digital[ -]asset) payment (?:provider|processor|gateway|integration)\b",
+)
+
+_PAYMENT_PROVIDER_ACTIVITY_PATTERNS = (
+    r"\b(?:we|our company|our platform|our app) (?:provide|offers?|process|accept|support|enable|power)\w* .{0,100}\b(?:crypto|stablecoin|digital[ -]asset) payments?\b",
+    r"\b(?:already|currently) (?:accept|process|support|offer|provide)\w* .{0,60}\b(?:crypto|stablecoin|digital[ -]asset) payments?\b",
+    r"\b(?:launched|launching|rolled out|rollout of|introduced|introducing) (?:its )?(?:crypto|stablecoin|digital[ -]asset) payment (?:service|platform|product|infrastructure)\b",
+    r"\b(?:stablecoin[ -]based|crypto) payment (?:service|platform|product|infrastructure) (?:is|are) (?:live|available|launched)\b",
+)
+
+_PAYMENT_PARTNER_CHANNEL_PATTERNS = (
+    r"\b(?:joined|joins|joining) (?:the )?(?:Circle Alliance(?: Program)?|Circle Payments Network|x402 Foundation)\b",
+    r"\b(?:MOU|memorandum of understanding|strategic alliance|strategic partnership)\b.{0,120}\b(?:Circle|Fireblocks|Bridge|BVNK|stablecoin|crypto payment)\b",
+    r"\bpartner(?:ed|ing)? with (?:Circle|Fireblocks|Bridge|BVNK)\b",
+)
+
+_PAYMENT_INTERNAL_BUILD_PATTERNS = (
+    r"\b(?:build|building|develop|developing|launch|launching|create|creating|implement|implementing)\b.{0,100}\b(?:stablecoin[ -]based|crypto|digital[ -]asset) (?:domestic )?payments? (?:services?|platform|infrastructure|capabilit\w*)\b",
+    r"\bconnect\w* (?:a |the )?(?:global )?stablecoin network (?:to|with) (?:its |their )?(?:existing )?(?:mobile )?(?:payment|payments|PG) infrastructure\b",
+    r"\b(?:in[ -]house|internally) (?:build|develop|operate)\w* .{0,100}\b(?:stablecoin|crypto) payments?\b",
+)
+
+
+def classify_crypto_payment_opportunity_signal(excerpt: str) -> str:
+    """Distinguish payment buyers from internal product builds and existing providers.
+
+    Returns partner_channel, internal_build, provider_activity or unclassified.
+    Explicit supplier procurement takes precedence and remains eligible for the
+    buyer matcher. Internal-build and partner signals remain reviewable
+    integration candidates; existing provider activity is not a buyer signal.
+    """
+    if not isinstance(excerpt, str) or not excerpt.strip():
+        return "unclassified"
+    text = excerpt.strip()
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _PAYMENT_BUYER_PROCUREMENT_PATTERNS):
+        return "unclassified"
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _PAYMENT_PROVIDER_ACTIVITY_PATTERNS):
+        return "provider_activity"
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _PAYMENT_PARTNER_CHANNEL_PATTERNS):
+        return "partner_channel"
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _PAYMENT_INTERNAL_BUILD_PATTERNS):
+        return "internal_build"
+    return "unclassified"
+
+
+
 def match_services_to_qualified_decision(
     decision: dict[str, Any],
     catalogue: list[dict[str, Any]],
