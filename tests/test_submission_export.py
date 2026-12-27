@@ -34,6 +34,7 @@ def test_submission_export_includes_qualified_company_and_approved_contacts(tmp_
     assert rows[0]["pipeline"] == "market_making_hft"
     assert rows[0]["decision_maker_count"] == "1"
     assert "Alex Example" in rows[0]["decision_makers_json"]
+    assert rows[0]["service_recommendations_json"] == "[]"
 
 
 def test_submission_export_creates_header_for_empty_list(tmp_path):
@@ -150,3 +151,26 @@ def test_submission_export_neutralizes_formula_prefixes_in_all_textual_columns(t
     assert rows[0]["evidence_confidence"] == "'+1"
     assert rows[0]["evaluated_at"] == "'@NOW()"
     assert rows[0]["decision_maker_count"] == "'-1+1"
+
+
+def test_submission_export_includes_service_recommendations(tmp_path):
+    import json
+
+    destination = tmp_path / "service-leads.csv"
+    recommendations = [{
+        "service_id": "cex-dex-liquidity-management",
+        "service_name": "CEX/DEX Liquidity Management",
+        "reason": "Verified listing and liquidity-provider request signals.",
+        "evidence_sources": [{"source_url": "https://project.example/markets"}],
+    }]
+    export_submissions([{
+        "company_id": "co-1",
+        "name": "Example Protocol",
+        "pipeline": "market_making_hft",
+        "contacts": [],
+        "service_recommendations": recommendations,
+    }], destination)
+
+    with destination.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert json.loads(rows[0]["service_recommendations_json"]) == recommendations
