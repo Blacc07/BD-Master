@@ -2212,10 +2212,10 @@ class SQLiteRepository:
             )
 
     def save_reviewed_commercial_metric(
-        _reject_legacy_reviewer_mutation("save_reviewed_commercial_metric")
         self, company_id: str, pipeline: str, metric_name: str, value: float,
         source_url: str, observed_at: str, method: str, reviewer: str,
     ) -> int:
+        _reject_legacy_reviewer_mutation("save_reviewed_commercial_metric")
         """Persist one explicit metric review tied to claim-specific reviewed evidence."""
         selected_pipeline = Pipeline(pipeline).value
         if metric_name not in PIPELINE_DIMENSIONS[selected_pipeline]:
