@@ -976,6 +976,8 @@ def review_crypto_payment_external_corroboration(
                 raise ValueError("Duplicate or syndicated article content cannot establish independent corroboration")
             if candidate.get("independence_assessment") != "DIFFERENT_DOMAIN_INDEPENDENCE_UNVERIFIED":
                 raise ValueError("Publisher affiliation or independence status is not acceptable for review")
+            official = urlparse(company["website"])
+            official_host = (official.hostname or "").lower().removeprefix("www.").rstrip(".")
             provenance = candidate.get("source_provenance")
             if (not isinstance(provenance, dict)
                     or provenance.get("relationship_status") != "DIFFERENT_DOMAIN_INDEPENDENCE_UNVERIFIED"
@@ -983,7 +985,6 @@ def review_crypto_payment_external_corroboration(
                     or provenance.get("official_company_domain") != official_host):
                 raise ValueError("Publisher source provenance is not eligible for independent review")
             parsed = urlparse(candidate_row["source_url"])
-            official = urlparse(company["website"])
             try:
                 valid_ports = parsed.port in (None, 443) and official.port in (None, 443)
             except ValueError:
