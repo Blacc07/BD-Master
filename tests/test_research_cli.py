@@ -1,6 +1,8 @@
 import argparse
 import json
 
+import pytest
+
 from bd_master import __main__ as cli
 
 
@@ -12,7 +14,7 @@ class FakeRepository:
     def save_public_contact_candidates(self, company_id, result, actor):
         assert company_id == "company-123"
         assert result["record_type"] == "PUBLIC_DECISION_MAKER_CANDIDATES"
-        assert actor == "test-runner"
+        assert actor == "research_automation"
         return len(result["candidates"])
 
     def list_public_contact_candidates(self, company_id):
@@ -146,20 +148,15 @@ def test_parser_exposes_people_fetch_and_candidate_listing():
 
 
 
-def test_contact_cli_explicitly_reviews_public_people_candidate(monkeypatch, capsys):
-    monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
-    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst")
-    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst")
+def test_contact_cli_review_candidate_fails_closed_without_authenticated_reviewer_api(monkeypatch):
+    monkeypatch.setattr(cli, "_repository", lambda args: pytest.fail("disabled CLI must not open the database"))
     args = argparse.Namespace(
         db="test.sqlite3", contact_command="review-candidate", company_id="company-123",
         candidate_id=42, decision="APPROVE_AS_CONTACT", actor="analyst",
         notes="Confirmed from official leadership page",
     )
-    cli._run_contacts(args)
-    result = json.loads(capsys.readouterr().out)
-    assert result["candidate_id"] == 42
-    assert result["contact_inserted"] is True
-    assert result["qualification_effect"] == "NONE"
+    with pytest.raises(ValueError, match="legacy CLI"):
+        cli._run_contacts(args)
 
 
 def test_parser_exposes_explicit_candidate_review_command():
