@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import sqlite3
 
 import pytest
 
@@ -153,7 +154,7 @@ def test_request_creation_is_idempotent_and_payload_is_immutable(tmp_path):
     assert replay["replayed"] is True
     assert replay["response"]["request_id"] == first["response"]["request_id"]
     with repo._connect() as connection:
-        with pytest.raises(Exception):
+        with pytest.raises(sqlite3.IntegrityError):
             connection.execute(
                 "UPDATE review_action_requests SET payload_json='{}' WHERE request_id=?",
                 (first["response"]["request_id"],),
