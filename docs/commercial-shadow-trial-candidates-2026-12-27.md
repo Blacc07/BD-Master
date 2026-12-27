@@ -192,3 +192,14 @@ These current first-party or employer-hosted sources are useful for testing buye
 ### Negative-control conclusion
 
 These sources demonstrate why the engine must distinguish buyer intent from internal hiring and provider activity. The Flowdesk, OKX and Blockchain.com listings should not be turned into paid HFT/market-making prospects simply because they mention HFT, liquidity, or execution. Fireblocks, Marqeta and PPRO should not be turned into crypto-payment buyers merely because they discuss stablecoin payments. They can remain in a separate competitor, provider or ecosystem-monitoring view, with no paid-buyer score contribution unless independent procurement evidence appears.
+
+
+### Digital Garage / JCB — stablecoin payments platform already being built and rolled out
+
+- **First-party sources:**
+  - https://www.garage.co.jp/en/pr/release/20260810/
+  - https://www.garage.co.jp/en/pr/release/20261110/
+  - https://www.garage.co.jp/en/pr/release/20261214/
+  - https://www.global.jcb/en/press/2026/202608191300_products.html
+- **Observed signal:** Digital Garage launched the commercial rollout of DG Stablecoin Payment Service (DG SPS) in August 2026, initially deploying it to JCB and its payment subsidiary DG Financial Technology. Its later November release describes an MOU with Circle and planned Arc support. Its December release documents a live PoC with JCB, Canal Payment Service and Matsuya, including stablecoin payment and merchant settlement roles.
+- **Disposition:** `provider_activity` / active ecosystem integration and commercial rollout. These companies are building, deploying and testing their own stablecoin payment stack with named partners. Do not count them as crypto-payment integration buyers based on this evidence. They may be ecosystem/partner-channel candidates only if a separately evidenced complementary integration need appears.
