@@ -24,6 +24,7 @@ _SECRET_URL_KEYS = frozenset({
     "access_token", "refresh_token", "client_secret", "private_key",
     "secret_key", "signing_key", "credential", "credentials", "secret",
     "password", "authorization", "token", "key", "signature", "sig",
+    "auth_code", "oauth_code", "id_token", "jwt", "session", "session_id", "cookie",
     "x_amz_signature", "x_amz_credential", "x_amz_security_token",
     "x_goog_signature", "x_goog_credential",
     "se", "sp", "sv", "st", "spr", "sr", "skoid", "sktid", "skt", "ske", "sks", "skv",
