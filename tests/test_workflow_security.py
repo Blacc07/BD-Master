@@ -79,6 +79,9 @@ def test_daily_discovery_restores_state_with_defined_encryption_keyfile():
     assert 'printf \'%s\' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"' in restore
     assert '--passphrase-file "$keyfile"' in restore
     assert 'git show origin/bd-master-state:bd_master.sqlite3.gpg > "$encrypted"' in restore
+    assert 'state_paths="$(git ls-tree -r --name-only origin/bd-master-state)"' in restore
+    assert 'state_paths" != "bd_master.sqlite3.gpg"' in restore
+    assert 'state_metadata%% *' in restore
     assert 'trap cleanup EXIT' in restore
     assert 'rm -f "$keyfile" "$encrypted"' in restore
 
@@ -104,6 +107,9 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     assert "tee data/autonomous-run-report.json" not in workflow
     assert "tee data/service-prospects-run-report.json" not in workflow
     assert "cat data/autonomous-run-report.json" not in workflow
+    assert '2> "$RUNNER_TEMP/autonomous-run.stderr"' in workflow
+    assert '2> "$RUNNER_TEMP/service-prospects-run.stderr"' in workflow
+    assert '2> "$RUNNER_TEMP/portfolio-readiness.stderr"' in workflow
     encryption = workflow.index("Encrypt lead and readiness reports for public-repository storage")
     artifact = workflow.index("Publish encrypted lead report artifact")
     assert encryption < artifact
