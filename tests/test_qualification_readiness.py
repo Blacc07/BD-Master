@@ -3,45 +3,37 @@ import json
 from datetime import datetime, timezone
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.models import Company, Evidence
+from bd_master.models import Company
 from bd_master.qualification.readiness import qualification_readiness
 
 
 def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evidence"):
-    repo.add_evidence(
-        company_id, pipeline,
-        Evidence(
-            "Reviewed source", source_url, claim,
-            f"Explicit reviewed excerpt for {claim}",
-            observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc),
-            confidence=0.95,
-        ),
-        actor="reviewer",
-    )
-    if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
-        repo.review_hft_independent_evidence(
-            company_id, pipeline, claim, source_url, "reviewer",
-            company_attribution_confirmed=True, claim_attribution_confirmed=True,
-            source_independence_confirmed=True,
-            notes="Reviewed source identity, exact company attribution and underlying claim.",
+    observed = datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc).isoformat()
+    with repo._connect() as connection:
+        cursor = connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company_id, pipeline, "Reviewed source", source_url, claim,
+             f"Explicit reviewed excerpt for {claim}", observed, 0.95),
         )
-
-
-def _hft_metrics(value=80):
-    return {
-        name: {
-            "value": value,
-            "source_url": "https://example.com/evidence",
-            "observed_at": "2026-12-23T10:00:00+00:00",
-            "method": "Explicit analyst rubric",
-        }
-        for name in (
-            "liquidity_and_trading_activity",
-            "market_quality_need",
-            "professional_maturity",
+        evidence_id = int(cursor.lastrowid)
+        event_type = ("first_party_verification.reviewed"
+                      if claim == "company_identity_and_first_party_presence"
+                      else "pipeline_evidence.created")
+        details = ({"decision":"APPROVE_AS_EVIDENCE","evidence_ids":[evidence_id]}
+                   if claim == "company_identity_and_first_party_presence"
+                   else {"evidence_id":evidence_id})
+        repo._insert_audit_outbox_event(
+            connection, event_id=f"fixture-{company_id}-{evidence_id}",
+            event_type=event_type, actor_issuer="https://fixture-issuer",
+            actor_subject="fixture-reviewer", entity_type="company",
+            entity_id=company_id,
+            payload={"operation":"test.fixture","details":details,
+                     "maker_principal_id":["https://fixture-issuer","fixture-maker"]},
+            occurred_at=observed,
         )
-    }
-
+    return evidence_id
 
 def test_readiness_reports_missing_gates_and_metrics_without_writes(tmp_path):
     database = tmp_path / "readiness.sqlite3"
