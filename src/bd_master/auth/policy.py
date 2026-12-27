@@ -18,6 +18,7 @@ REVIEW_OPERATION_CAPABILITIES: Mapping[str, str] = {
     "signal.read": "signals:read",
     "signal.review": "signals:review",
     "signal.promote": "companies:promote",
+    "evidence.create": "evidence:review",
     "first_party_verification.review": "evidence:review",
     "commercial_metric.review": "metrics:review",
     "hft_corroboration.review": "evidence:review",
@@ -32,6 +33,7 @@ REVIEW_OPERATION_CAPABILITIES: Mapping[str, str] = {
 
 MAKER_CHECKER_OPERATIONS = frozenset({
     "signal.promote",
+    "evidence.create",
     "first_party_verification.review",
     "commercial_metric.review",
     "hft_corroboration.review",
