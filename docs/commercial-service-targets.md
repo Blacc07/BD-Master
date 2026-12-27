@@ -16,7 +16,7 @@ No additional commercial offering may be introduced without explicit approval fr
 
 ## Pipeline and service model
 
-There are two research pipelines and exactly three service opportunities:
+There are two research pipelines, three sellable service lines and four distinct opportunity types:
 
 - `market_making_hft` → HFT & Market Making; CEX/DEX Liquidity Management.
 - `crypto_payments` → Crypto Payment Infrastructure.
