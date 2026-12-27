@@ -22,7 +22,12 @@ def main():
         raise SystemExit("BD_MASTER_DB_PATH is required")
     if not first_token or not second_token:
         raise SystemExit("Two separately authenticated bootstrap access tokens are required")
-    config = EntraReviewerConfig.from_env()
+    bootstrap_role = os.environ.get("BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE", "").strip()
+    if not bootstrap_role:
+        raise SystemExit("BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE must name the dedicated bootstrap app role")
+    bootstrap_env = dict(os.environ)
+    bootstrap_env["BD_REVIEW_ENTRA_REQUIRED_APP_ROLE"] = bootstrap_role
+    config = EntraReviewerConfig.from_env(bootstrap_env)
     authenticator = EntraReviewerAuthenticator(config)
     first = authenticator.authenticate(first_token)
     second = authenticator.authenticate(second_token)
