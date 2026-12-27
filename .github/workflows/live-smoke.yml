@@ -30,10 +30,11 @@ jobs:
         run: |
           set -euo pipefail
           report="$RUNNER_TEMP/bd-master-live-smoke.json"
-          cleanup() { rm -f "$report"; }
+          db="$RUNNER_TEMP/bd-master-live-smoke.sqlite3"
+          cleanup() { rm -f "$report" "$db" "$db-wal" "$db-shm"; }
           trap cleanup EXIT
           python -m bd_master run-cycle \
-            --db "$RUNNER_TEMP/bd-master-live-smoke.sqlite3" \
+            --db "$db" \
             --config config/sources.toml \
             --max-research-companies 1 \
             --max-corroboration-articles 1 \
