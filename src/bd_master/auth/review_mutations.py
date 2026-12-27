@@ -513,7 +513,7 @@ def create_pipeline_evidence(
         }
         if selected_pipeline == Pipeline.MARKET_MAKING_HFT.value
         else shared_claims | {
-            "crypto_payment_product_or_infrastructure", "verified_payment_activity",
+            "crypto_payment_product_or_infrastructure",
             "business_customer_or_merchant_focus",
         }
     )
@@ -634,6 +634,8 @@ def create_reviewed_commercial_metric(
         raise ValueError("A company ID is required")
     if metric_name not in PIPELINE_DIMENSIONS[selected_pipeline]:
         raise ValueError("Commercial metric is not supported for the selected pipeline")
+    if selected_pipeline == "crypto_payments" and metric_name == "payment_activity":
+        raise ValueError("Payment activity requires independent external corroboration and cannot be manually created")
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
         raise ValueError("Commercial metric value must be between zero and one hundred")
     if not isinstance(method, str) or not method.strip() or len(method) > 1024:
