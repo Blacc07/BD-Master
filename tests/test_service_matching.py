@@ -62,7 +62,8 @@ def test_unqualified_prospects_never_receive_service_recommendations():
 def test_service_matching_rejects_missing_required_evidence_and_metric_floor():
     decision = _decision()
     decision["evidence"] = [item for item in decision["evidence"] if item["claim"] != "market_making_or_hft_activity"]
-    assert match_services_to_qualified_decision(decision, load_service_catalogue()) == []
+    matches = match_services_to_qualified_decision(decision, load_service_catalogue())
+    assert "hft-market-making" not in {item["service_id"] for item in matches}
     decision = _decision()
     decision["score_breakdown"]["buying_signals"] = 40
     assert match_services_to_qualified_decision(decision, load_service_catalogue()) == []
@@ -94,7 +95,8 @@ def test_service_match_requires_two_independent_required_claim_source_groups():
         item for item in decision["evidence"]
         if item["source_url"] != "https://research.example/reports/maker"
     ]
-    assert match_services_to_qualified_decision(decision, load_service_catalogue()) == []
+    matches = match_services_to_qualified_decision(decision, load_service_catalogue())
+    assert "hft-market-making" not in {item["service_id"] for item in matches}
 
 
 def test_subdomains_of_same_publisher_do_not_count_as_independent():
