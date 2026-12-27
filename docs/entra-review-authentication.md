@@ -50,7 +50,7 @@ or role/capability fields.
 
 ## Reviewer API and controlled bootstrap
 
-The WSGI application is `bd_master.api:ReviewerAPI` and can be started with `python -m bd_master.api`. Startup fails unless `BD_MASTER_DB_PATH` and all Entra configuration values above are present. The development server binds to `127.0.0.1:8765` by default; it is not a TLS server and must remain behind an approved TLS-terminating reverse proxy with access controls, rate limits, request logging, and health monitoring. No permissive CORS policy is enabled.
+The WSGI application is `bd_master.api:ReviewerAPI`. Startup fails unless `BD_MASTER_DB_PATH` and all Entra configuration values above are present. For local smoke checks, `python -m bd_master.api` binds to `127.0.0.1:8765`; it is not a production server. For production process serving, install `.[server]` and run `gunicorn --workers 2 --bind 127.0.0.1:8765 'bd_master.api:create_app()'` behind an approved TLS-terminating reverse proxy with access controls, rate limits, request logging, and health monitoring. The application health endpoint verifies database connectivity. No permissive CORS policy is enabled.
 
 Mutation requests require a verified bearer token, `Content-Type: application/json`, a bounded body (64 KiB maximum), duplicate-key-free JSON object, and an `Idempotency-Key` header (8–128 characters). Responses use `Cache-Control: no-store` and generic error bodies. Routes are limited to signal review/promotion, HFT independent-evidence review, public-contact candidate review, first-party verification review, and reviewer-admin request/decision. Each route invokes a fixed protected service; request payloads cannot select capabilities or operation identifiers.
 
