@@ -29,10 +29,19 @@ def _contains_secret_material(value: str) -> bool:
 
 
 def _safe_text_fragments(parts: list[str]) -> list[str]:
-    """Drop fragmented text when markup splitting could conceal credential syntax."""
+    """Drop fragments whose combined visible text could conceal credential syntax.
+
+    HTMLParser treats title contents as raw text, so malformed-but-common inline
+    markup can remain embedded in a title fragment. Remove bounded tag-shaped
+    markup for the security check while preserving the original safe fragments.
+    """
+    combined = " ".join(parts)
+    without_markup = re.sub(r"<[^>]{0,512}>", " ", combined)
+    joined = re.sub(r"<[^>]{0,512}>", "", "".join(parts))
     if (
-        _contains_secret_material(" ".join(parts))
-        or _contains_secret_material("".join(parts))
+        _contains_secret_material(combined)
+        or _contains_secret_material(without_markup)
+        or _contains_secret_material(joined)
     ):
         return []
     return parts
