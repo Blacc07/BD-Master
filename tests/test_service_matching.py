@@ -174,6 +174,50 @@ def test_explicit_external_provider_mandates_are_recognized_as_buyer_intent(
     )
 
 
+def test_contingent_governance_authorized_market_making_mandate_is_buyer_signal():
+    evidence = [
+        {
+            "claim": "company_identity_and_first_party_presence",
+            "source_url": "https://lido.fi/about",
+            "excerpt": "Lido is a decentralized staking protocol governed by Lido DAO.",
+        },
+        {
+            "claim": "institutional_or_professional_presence",
+            "source_url": "https://research.example/profiles/lido",
+            "excerpt": "Independent research identifies Lido as an institutional DeFi protocol.",
+        },
+        {
+            "claim": "market_quality_need",
+            "source_url": "https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839",
+            "excerpt": "The proposal cites declining trading volume and risk of LDO pair degradation or delisting on centralized exchanges.",
+        },
+        {
+            "claim": "buying_signals",
+            "source_url": "https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839",
+            "excerpt": (
+                "This proposal asks Lido DAO to authorize a contingent LDO CEX liquidity "
+                "market-making mandate and authorizes the Growth Committee to negotiate "
+                "with professional market makers if liquidity becomes insufficient."
+            ),
+        },
+    ]
+    metrics = {
+        "buying_signals": 82.0,
+        "market_quality_need": 80.0,
+        "professional_maturity": 85.0,
+        "commercial_capacity": 90.0,
+        "liquidity_and_trading_activity": 80.0,
+    }
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence, metrics, load_service_catalogue(),
+    )
+    assert any(
+        item["service_id"] == "hft-market-making"
+        and item["opportunity_type"] == "market_making"
+        for item in matches
+    )
+
+
 def test_provider_self_promotion_is_not_mistaken_for_a_buyer_mandate():
     evidence = [
         {
