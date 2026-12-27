@@ -120,6 +120,9 @@ _LIQUIDITY_INTERNAL_BUILD_PATTERNS = (
 
 _LIQUIDITY_PROVIDER_ACTIVITY_PATTERNS = (
     r"\b(?:we|our company|our team)\s+(?:provide|offers?|delivers?|operates?)\b.{0,100}\b(?:market[ -]making|liquidity provision|liquidity management)\b",
+    r"\b(?:we|our company|our team) (?:are|is) (?:a|an) (?:professional )?(?:crypto )?(?:market[ -]maker|liquidity provider)\b",
+    r"\b(?:market[ -]making|liquidity provision|liquidity management) as a service\b",
+    r"\b(?:market[ -]making|liquidity provision) services? (?:provider|company|firm)\b",
 )
 
 # Explicit procurement language must remain eligible for the paid-buyer
