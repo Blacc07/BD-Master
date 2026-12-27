@@ -68,6 +68,13 @@ _PATTERNS = {
             r"\bbusiness payouts?\b",
             r"\bpayment API\b",
         ),
+        "crypto_payment_integration_intent": (
+            r"\bintegrat(?:e|ing|ion) (?:crypto|cryptocurrency|stablecoin) payments?\b",
+            r"\baccept(?:ing)? (?:crypto|cryptocurrency|stablecoin) payments?\b",
+            r"\bcrypto payments? (?:at|for) checkout\b",
+            r"\badd(?:ing)? (?:crypto|cryptocurrency|stablecoin) as a payment method\b",
+            r"\bstablecoin payment integration\b",
+        ),
         "business_customer_or_merchant_focus": (
             r"\bmerchants?\b",
             r"\bbusiness customers?\b",
