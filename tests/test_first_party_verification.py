@@ -299,3 +299,19 @@ def test_verifies_explicit_crypto_payment_integration_intent_for_buyer_qualifica
     assert "crypto_payment_integration_intent" in claims
     assert "business_customer_or_merchant_focus" in claims
     assert "crypto_payment_product_or_infrastructure" not in claims
+
+
+def test_verifies_explicit_hft_and_low_latency_activity_and_hiring_signals():
+    result = verify_first_party_page(
+        {"company_id": "co-hft", "name": "Example Quant Trading", "website": "https://quant.example"},
+        _page(
+            "Example Quant Trading operates high-frequency trading strategies and is hiring low-latency engineers.",
+            url="https://quant.example/careers",
+            title="Example Quant Trading",
+        ),
+        "market_making_hft",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "market_making_or_hft_activity" in claims
+    assert "buying_signals" in claims
