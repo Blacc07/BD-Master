@@ -119,6 +119,11 @@ def execute_protected_review_transaction(
                 "request_sha256": reservation["request_sha256"],
                 "details": dict(audit_payload),
                 "maker_principal_id": list(maker_principal_id) if maker_principal_id else None,
+                "authentication": {
+                    "client_id": principal.client_id,
+                    "auth_contexts": sorted(principal.auth_contexts),
+                    "token_fingerprint": principal.token_fingerprint,
+                },
             },
             occurred_at=now,
         )
