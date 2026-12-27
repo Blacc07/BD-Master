@@ -358,7 +358,7 @@ def create_review_action_request(
             if row is None:
                 raise RuntimeError("Idempotent review request record is missing")
             return {"replayed": True, "response": {
-                "request_id": prior["request_id"], "status": row["status"],
+                **prior, "status": row["status"],
             }}
         connection.execute(
             """INSERT INTO review_action_requests(
