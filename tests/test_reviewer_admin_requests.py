@@ -55,6 +55,7 @@ def decide(repo, request_id, *, checker="checking-admin", decision="APPROVE"):
     return decide_reviewer_admin_request(
         repo, principal(checker), request_id=request_id, decision=decision,
         idempotency_key="checker-decision-key-0001",
+        notes="Checker independently reviewed this reviewer access request.",
     )
 
 
