@@ -35,7 +35,7 @@ def test_hft_cli_verification_hands_off_to_explicit_evidence_review(tmp_path, ca
     assessment_id = created["assessment_id"]
     assert created["verification"]["status"] == "SOURCE_AND_IDENTITY_VERIFIED"
     assert any(
-        item["claim"] == "market_making_or_hft_activity"
+        item["claim"] == "hft_activity"
         for item in created["verification"]["verified_claims"]
     )
     assert created["qualification_usable"] is False
