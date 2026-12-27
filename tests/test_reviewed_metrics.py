@@ -49,6 +49,14 @@ def add_evidence(repo, company_id, claim, url, pipeline="market_making_hft"):
 
 def add_metric(repo, company_id, pipeline, name, value, url, observed, method):
     with repo._connect() as connection:
+        existing = connection.execute(
+            """SELECT metric_id FROM reviewed_commercial_metrics
+               WHERE company_id=? AND pipeline=? AND metric_name=?
+                 AND source_url=? AND observed_at=?""",
+            (company_id, pipeline, name, url, observed),
+        ).fetchone()
+        if existing is not None:
+            return int(existing["metric_id"])
         now = datetime.now(timezone.utc).isoformat()
         cursor = connection.execute(
             """INSERT INTO reviewed_commercial_metrics(
@@ -100,10 +108,15 @@ def test_reviewed_metric_storage_is_audited_and_latest_observation_wins(tmp_path
     assert second == duplicate
     assert metrics["liquidity_and_trading_activity"]["value"] == 82
     assert metrics["liquidity_and_trading_activity"]["metric_id"] == second
-    actions = [
-        event["action"] for event in repo.list_audit_events(company.company_id)
-    ]
-    assert actions.count("reviewed_commercial_metric_saved") == 2
+    with repo._connect() as connection:
+        events = connection.execute(
+            """SELECT event_type,payload_json FROM audit_outbox_events
+               WHERE entity_type='company' AND entity_id=?""",
+            (company.company_id,),
+        ).fetchall()
+    metric_events = [event for event in events
+                     if event["event_type"] == "commercial_metric.reviewed"]
+    assert len(metric_events) == 2
 
 
 def test_metric_storage_requires_evidence_for_the_metric_specific_claim(tmp_path):
