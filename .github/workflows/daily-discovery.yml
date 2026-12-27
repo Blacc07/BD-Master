@@ -51,8 +51,8 @@ jobs:
             rm -f "$keyfile" "$encrypted"
           }
           trap cleanup EXIT
-          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
-            echo "::error::Environment secret BD_MASTER_PRODUCTION_STATE_KEY is required; refusing to run without encryption."
+          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ] || [ "${#BD_MASTER_PRODUCTION_STATE_KEY}" -lt 32 ]; then
+            echo "::error::BD_MASTER_PRODUCTION_STATE_KEY must be configured with at least 32 characters."
             exit 1
           fi
           printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"
@@ -130,8 +130,8 @@ jobs:
             rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"
           }
           trap cleanup EXIT
-          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
-            echo "::error::BD_MASTER_PRODUCTION_STATE_KEY is required; refusing to publish state."
+          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ] || [ "${#BD_MASTER_PRODUCTION_STATE_KEY}" -lt 32 ]; then
+            echo "::error::BD_MASTER_PRODUCTION_STATE_KEY must be configured with at least 32 characters; refusing to publish state."
             exit 1
           fi
           cp data/bd_master.sqlite3 "$plaintext"
