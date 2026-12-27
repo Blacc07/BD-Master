@@ -680,6 +680,9 @@ def test_first_party_assessment_read_returns_authorized_records(tmp_path):
     from bd_master.database.repository import SQLiteRepository
     repository = SQLiteRepository(tmp_path / "first-party-read-allowed.sqlite3")
     _seed_first_party_read_access(repository)
+    repository.get_reviewer_authorization = lambda _principal_id: pytest.fail(
+        "assessment read must use the same connection for authorization and data access"
+    )
     app = ReviewerAPI(repository, FakeAuthenticator())
     result, body = invoke(
         app, method="GET",
