@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from bd_master import __main__ as cli
 
 
@@ -85,14 +87,8 @@ def test_parser_exposes_hft_external_corroboration_commands():
     assert args.research_command == "hft-corroboration"
 
 
-def test_hft_corroboration_review_cli_passes_explicit_attestations(monkeypatch, capsys):
-    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst-1")
-    class ReviewRepository(FakeRepository):
-        def review_hft_external_corroboration(self, company_id, candidate_id, decision, reviewer, **kwargs):
-            self.review = (company_id, candidate_id, decision, reviewer, kwargs)
-            return {"review_id": 4, "corroboration_id": candidate_id, "decision": decision}
-
-    repo = ReviewRepository()
+def test_hft_corroboration_review_cli_fails_closed_without_authenticated_api(monkeypatch):
+    repo = FakeRepository()
     monkeypatch.setattr(cli, "_repository", lambda args: repo)
     args = type("Args", (), {
         "db": "test.sqlite3",
@@ -111,13 +107,8 @@ def test_hft_corroboration_review_cli_passes_explicit_attestations(monkeypatch, 
         "confirm_independent_publisher": True,
         "notes": "Publisher and company checked.",
     })()
-    cli._run_research(args)
-    result = json.loads(capsys.readouterr().out)
-    assert result["decision"] == "APPROVE_AS_EVIDENCE"
-    assert repo.review[1] == 7
-    assert repo.review[4]["company_attribution_confirmed"] is True
-    assert repo.review[4]["activity_claim_attribution_confirmed"] is True
-    assert repo.review[4]["independent_publisher_confirmed"] is True
+    with pytest.raises(ValueError, match="disabled in the legacy CLI"):
+        cli._run_research(args)
 
 
 def test_parser_exposes_hft_corroboration_review_command():
