@@ -30,7 +30,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-27
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Current integration PR head at this acceptance review: `a4c7a43890141cdfe78d54010ce6d36c1aca20b3` (exact-head PR CI run #4553 passed with 1,195 tests). PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Earlier acceptance snapshot referenced `a4c7a43890141cdfe78d54010ce6d36c1aca20b3`; the current integration head is tracked by PR #56 and exact-head CI must be rechecked after every subsequent commit. PR #56 remains open, draft and unmerged.
 
 Recent reviewer-security implementation on this branch:
 - Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
