@@ -5,6 +5,7 @@ from bd_master.auth.review_requests import create_review_action_request, decide_
 from bd_master.database.repository import SQLiteRepository
 from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
+from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 
 
 ISSUER = "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0"
@@ -123,6 +124,12 @@ def test_external_payment_corroboration_requires_independent_checker_and_explici
         assert metric["value"] == 2_500_000
         assert metric["reviewed_by"] == "external-checker"
         assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
+    qualification_payload = build_reviewed_evidence_payload(
+        repo, "company-1", "crypto_payments",
+        repo.list_reviewed_commercial_metrics("company-1", "crypto_payments"),
+    )
+    assert "payment_activity" in qualification_payload["commercial_metrics"]
+    assert any(item["claim"] == "verified_payment_activity" for item in qualification_payload["evidence"])
 
 
 def test_external_payment_corroboration_rejects_without_creating_evidence_or_metric(tmp_path):
@@ -147,3 +154,41 @@ def test_external_payment_corroboration_rejects_without_creating_evidence_or_met
         assert connection.execute(
             "SELECT status FROM review_action_requests WHERE request_id=?", (request_id,)
         ).fetchone()[0] == "APPROVED"
+
+
+def test_unlinked_direct_payment_activity_rows_cannot_pass_qualification(tmp_path):
+    repo, _ = seeded_repository(tmp_path)
+    now = datetime.now(timezone.utc).isoformat()
+    source_url = "https://news.example.org/story"
+    with repo._connect() as connection:
+        connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            ("company-1", "crypto_payments", "news.example.org", source_url,
+             "verified_payment_activity",
+             "Example Pay Services processed USD 2.5 million in merchant payments.",
+             now, 0.9),
+        )
+        connection.execute(
+            """INSERT INTO reviewed_commercial_metrics(
+                   company_id,pipeline,metric_name,value,source_url,observed_at,
+                   method,reviewed_by,reviewed_at,created_at
+               ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            ("company-1", "crypto_payments", "payment_activity", 2_500_000,
+             source_url, now, "legacy direct insert", "forged-reviewer",
+             now, now),
+        )
+    payload = build_reviewed_evidence_payload(
+        repo, "company-1", "crypto_payments",
+        repo.list_reviewed_commercial_metrics("company-1", "crypto_payments"),
+    )
+    assert "payment_activity" not in payload["commercial_metrics"]
+    assert any(
+        item["reason"] == "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW"
+        for item in payload["stale_evidence"]
+    )
+    assert any(
+        item["reason"] == "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW"
+        for item in payload["stale_metrics"]
+    )
