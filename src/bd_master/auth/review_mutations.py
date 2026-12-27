@@ -38,9 +38,7 @@ def _safe_public_https_url(value: str, label: str):
             or any(character.isspace() or ord(character) <= 32
                    or ord(character) == 127 or character == "\\" for character in value)):
         raise ValueError(f"{label} must be a bounded public HTTPS URL without controls or backslashes")
-    decoded = value
-    for _ in range(4):
-        decoded = unquote_plus(decoded)
+    decoded = unquote_plus(value)
     if unquote_plus(decoded) != decoded or any(
         ord(character) < 32 or ord(character) == 127 or character == "\\"
         for character in decoded
