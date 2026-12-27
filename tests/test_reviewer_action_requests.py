@@ -4,7 +4,10 @@ import sqlite3
 import pytest
 
 from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
-from bd_master.auth.review_requests import create_review_action_request, decide_review_action_request
+from bd_master.auth.review_requests import (
+    create_review_action_request, decide_review_action_request,
+    list_pending_review_action_requests,
+)
 from bd_master.database.repository import SQLiteRepository
 
 
@@ -176,3 +179,25 @@ def test_request_rejects_unknown_or_reserved_payload_fields(tmp_path):
             },
             idempotency_key="invalid-request-key-001",
         )
+
+def test_pending_request_queue_is_filtered_by_reviewer_capability(tmp_path):
+    repo = seeded_repository(tmp_path)
+    created = request(repo)
+    queue = list_pending_review_action_requests(repo, principal(CHECKER))
+    assert queue["count"] == 1
+    assert queue["requests"][0]["request_id"] == created["response"]["request_id"]
+    assert queue["requests"][0]["maker_subject"] == MAKER
+
+
+def test_pending_request_queue_rejects_reviewer_without_operation_capability(tmp_path):
+    repo = seeded_repository(tmp_path)
+    now = datetime.now(timezone.utc).isoformat()
+    with repo._connect() as connection:
+        connection.execute(
+            """INSERT INTO reviewer_principals(
+                   issuer,subject,tenant_id,enabled,created_at,updated_at
+               ) VALUES(?,?,?,1,?,?)""",
+            (ISSUER, "read-only", TENANT, now, now),
+        )
+    with pytest.raises(ReviewerAuthorizationError, match="no capability"):
+        list_pending_review_action_requests(repo, principal("read-only"))
