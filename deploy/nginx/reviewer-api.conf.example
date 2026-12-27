@@ -4,8 +4,7 @@ limit_req_zone $binary_remote_addr zone=bd_master_review_rate:10m rate=5r/s;
 limit_conn_zone $binary_remote_addr zone=bd_master_review_conn:10m;
 
 server {
-    listen 443 ssl;
-    http2 on;
+    listen 443 ssl http2;
     server_name reviewer.example.com;
 
     ssl_certificate     /etc/letsencrypt/live/reviewer.example.com/fullchain.pem;
