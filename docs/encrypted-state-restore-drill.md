@@ -82,14 +82,19 @@ database path. Never restore over the only state copy.
   destination database is published or overwritten.
 - Record the backup identifier, restore target, timestamps and outcome.
 
-## 5. Off-site backup and recovery
+## 5. Independent backup and recovery
 
-The code supports verified encrypted S3 upload/download, but no live bucket,
-workload role or credentials are configured by this repository change. Before
-sustained production, configure a private bucket, least-privilege workload
-identity, encryption policy, versioning/retention, audit logs, and a separate
-restore drill. Do not treat the private Git branch as the only disaster
-recovery copy.
+An independent recovery copy is required before sustained production, but AWS
+or S3 is not a mandatory deployment dependency. Use an existing access-
+controlled off-site backup location or approved encrypted removable/offline
+storage, with a separate recovery credential and a documented retention policy.
+Do not treat the public Git repository's encrypted state branch as the only
+disaster-recovery copy.
+
+BD Master also supports verified S3 upload/download as an optional future
+integration. If you choose S3, use a private bucket, least-privilege workload
+identity, encryption policy, versioning/retention, audit logs and a separate
+restore drill. Do not provision AWS solely to satisfy this release gate.
 
 ## Acceptance criteria
 
