@@ -320,6 +320,40 @@ def test_payment_integration_accepts_explicit_platform_integration_intent():
     assert [item["service_id"] for item in matches] == ["crypto-payment-infrastructure"]
 
 
+def test_payment_matching_recognizes_stablecoin_network_integration_into_existing_pg():
+    evidence = [
+        {
+            "claim": "crypto_payment_integration_intent",
+            "source_url": "https://kgfinancial.example/news/stablecoin",
+            "excerpt": (
+                "KG Financial plans to develop stablecoin-based domestic payment services "
+                "and connect the global stablecoin network with its existing mobile payment "
+                "and PG infrastructure."
+            ),
+        },
+        {
+            "claim": "operational_business",
+            "source_url": "https://kgfinancial.example/about",
+            "excerpt": "KG Financial operates mobile payment and electronic payment gateway services.",
+        },
+        {
+            "claim": "business_customer_or_merchant_focus",
+            "source_url": "https://industry.example/profile/kg-financial",
+            "excerpt": "The company serves merchants through its payment gateway network.",
+        },
+    ]
+    metrics = {
+        "operational_maturity": 80.0,
+        "crypto_payment_fit": 85.0,
+        "expansion_and_adoption": 78.0,
+        "ability_to_pay": 80.0,
+    }
+    matches = match_services_to_prospect_evidence(
+        "crypto_payments", evidence, metrics, load_service_catalogue(),
+    )
+    assert [item["service_id"] for item in matches] == ["crypto-payment-infrastructure"]
+
+
 def test_cex_dex_liquidity_requires_specific_buyer_signal_not_generic_partnerships():
     evidence = [
         {"claim": "market_quality_need", "source_url": "https://exchange.example/markets",
