@@ -25,12 +25,14 @@ daily production reports, and pre-deployment acceptance checks.
 
 ## Scheduled private report
 
-The private `daily-discovery` GitHub Actions workflow runs the bounded
-autonomous `run-cycle --persist` research process for both pipelines, runs
+The `daily-discovery` GitHub Actions workflow runs the bounded autonomous
+`run-cycle --persist` research process for both pipelines, runs
 `evaluate-ready --fail-on-error` against stored reviewed evidence and metric
-observations, then generates `data/portfolio-readiness.json`. SQLite state and
-the readiness report are uploaded as private GitHub Actions artifacts with
-30-day retention; neither is committed to Git history. Before each run, the
+observations, then generates `data/portfolio-readiness.json`. The workflow now
+fails closed before state restore or research unless the repository is private,
+because lead reports, decision-maker research and workflow logs are sensitive.
+After repository privacy is verified, reports are uploaded as GitHub Actions
+artifacts with 30-day retention; neither is committed to Git history. Before each run, the
 workflow restores the latest unexpired state artifact. If state is missing
 after a previous run, the workflow fails rather than silently resetting the
 database. The research cycle stores only unreviewed candidates and does not
