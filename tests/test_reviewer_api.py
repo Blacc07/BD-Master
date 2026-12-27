@@ -399,3 +399,28 @@ def test_create_app_requires_normalized_absolute_database_path():
             "BD_MASTER_DB_PATH": "relative/bd_master.sqlite3",
             "BD_REVIEW_API_ENABLED": "true",
         })
+
+
+
+def test_create_app_rejects_symlinked_sqlite_wal_sidecar(tmp_path):
+    target = tmp_path / "sidecar-target"
+    target.write_bytes(b"wal")
+    database = tmp_path / "application.sqlite3"
+    (tmp_path / "application.sqlite3-wal").symlink_to(target)
+    with pytest.raises(RuntimeError, match="regular, singly-linked"):
+        create_app({
+            "BD_MASTER_DB_PATH": str(database),
+            "BD_REVIEW_API_ENABLED": "true",
+        })
+
+
+def test_create_app_rejects_symlinked_database_parent(tmp_path):
+    real_directory = tmp_path / "real-state"
+    real_directory.mkdir()
+    linked_directory = tmp_path / "linked-state"
+    linked_directory.symlink_to(real_directory, target_is_directory=True)
+    with pytest.raises(RuntimeError, match="non-symlink directory"):
+        create_app({
+            "BD_MASTER_DB_PATH": str(linked_directory / "application.sqlite3"),
+            "BD_REVIEW_API_ENABLED": "true",
+        })
