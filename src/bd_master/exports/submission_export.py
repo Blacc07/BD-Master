@@ -27,7 +27,7 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
             "opportunity_score", "service_fit_score", "service_fit_score_method", "evidence_confidence", "evaluated_at",
             "submission_eligible", "outreach_authorized", "reviewed_evidence_count",
             "decision_maker_count", "decision_maker_candidate_count", "contact_research_status", "contact_research_next_step", "decision_maker_candidates_json", "next_action", "score_breakdown_json", "service_recommendation_json",
-            "decision_makers_json", "business_opportunities_json", "service_recommendations_json",
+            "decision_makers_json", "business_opportunities_json", "service_recommendations_json", "matched_evidence_json",
         ])
         for item in submissions:
             contacts = item.get("contacts", [])
@@ -61,5 +61,6 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
                 json.dumps(contacts, ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("business_opportunities", []), ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("service_recommendations", []), ensure_ascii=False, sort_keys=True),
+                json.dumps(item.get("evidence", []), ensure_ascii=False, sort_keys=True),
             ])
     return path
