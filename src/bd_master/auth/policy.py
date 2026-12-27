@@ -27,6 +27,7 @@ REVIEW_OPERATION_CAPABILITIES: Mapping[str, str] = MappingProxyType({
     "hft_independent_evidence.review": "evidence:review",
     "payment_claim.review": "metrics:review",
     "public_contact.review": "contacts:review",
+    "contact.create": "contacts:review",
     "reviewed_metric.create": "metrics:review",
     "audit.read": "audit:read",
     "reviewer.administer": "reviewers:administer",
@@ -43,6 +44,7 @@ MAKER_CHECKER_OPERATIONS = frozenset({
     "hft_independent_evidence.review",
     "payment_claim.review",
     "public_contact.review",
+    "contact.create",
     "reviewed_metric.create",
     "reviewer.administer",
 })
