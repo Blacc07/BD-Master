@@ -29,6 +29,10 @@ def test_live_smoke_remains_manual_and_read_only():
     assert 'if [ "$REPOSITORY_PRIVATE" != "true" ]; then' in workflow
     assert "--persist" not in workflow
     assert "--autonomous" not in workflow
+    privacy_guard = workflow.index("Require private repository before exposing prospect smoke results")
+    setup_python = workflow.index("actions/setup-python@v5")
+    feed_check = workflow.index("Validate live public RSS and Atom feeds")
+    assert privacy_guard < setup_python < feed_check
     assert '"$RUNNER_TEMP/bd-master-live-smoke.sqlite3"' in workflow
 
 
