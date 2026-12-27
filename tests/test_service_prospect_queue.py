@@ -399,3 +399,68 @@ def test_service_prospect_exposes_unreviewed_public_contacts_without_promoting_t
     assert prospect["decision_maker_candidates"][0]["service_role_alignment"] == "HIGH"
     assert prospect["decision_maker_candidates"][0]["review_status"] == "UNREVIEWED"
     assert prospect["outreach_authorized"] is False
+
+
+def test_bounded_contact_research_uses_official_team_page_and_persists_candidates_only(monkeypatch):
+    from bd_master import __main__ as cli
+
+    class FakeRepository:
+        def __init__(self):
+            self.saved = []
+
+        def list_contacts(self, company_id):
+            return []
+
+        def list_public_contact_candidates(self, company_id):
+            return []
+
+        def save_public_contact_candidates(self, company_id, result):
+            self.saved.append((company_id, result))
+            return result["candidate_count"]
+
+    repo = FakeRepository()
+    calls = []
+    monkeypatch.setattr(cli, "discover_first_party_research_links", lambda website, max_candidates: {
+        "candidate_urls": {"decision_makers": [{"url": website + "/team", "match_score": 3}]}
+    })
+    monkeypatch.setattr(cli, "discover_public_people", lambda **kwargs: {
+        "record_type": "PUBLIC_DECISION_MAKER_CANDIDATES",
+        "persisted": False,
+        "qualification_effect": "NONE",
+        "candidate_count": 1,
+        "candidates": [{"full_name": "Taylor Example", "role": "Head of Payments"}],
+        **kwargs,
+    })
+    result = cli._research_public_contacts_for_service_prospects(repo, [{
+        "company_id": "co-1",
+        "name": "Example Commerce",
+        "website": "https://commerce.example",
+    }], max_companies=1)
+
+    assert result["companies_researched"] == 1
+    assert result["candidates_saved"] == 1
+    assert result["safety"]["official_domain_only"] is True
+    assert result["safety"]["contacts_promoted"] == 0
+    assert result["safety"]["outreach_authorized"] is False
+    assert repo.saved[0][0] == "co-1"
+
+
+def test_bounded_contact_research_skips_existing_contact_candidates(monkeypatch):
+    from bd_master import __main__ as cli
+
+    class FakeRepository:
+        def list_contacts(self, company_id):
+            return []
+
+        def list_public_contact_candidates(self, company_id):
+            return [{"candidate_id": 9, "review_status": "UNREVIEWED"}]
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("No source fetch should occur when candidates already exist")
+
+    monkeypatch.setattr(cli, "discover_first_party_research_links", unexpected)
+    result = cli._research_public_contacts_for_service_prospects(FakeRepository(), [{
+        "company_id": "co-1", "name": "Example", "website": "https://example.com",
+    }], max_companies=1)
+    assert result["companies_skipped"] == 1
+    assert result["companies_researched"] == 0
