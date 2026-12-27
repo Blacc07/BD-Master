@@ -7,6 +7,7 @@ intentionally not queried here.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import json
 import sqlite3
 from urllib.parse import urlparse
 
@@ -87,6 +88,46 @@ def _freshness(value: str, *, now: datetime, max_age_days: int) -> tuple[bool, s
 
 
 
+
+def _protected_specialized_evidence_ids(repository, company_id: str) -> set[int]:
+    """Return evidence IDs backed by protected first-party or HFT review outbox events."""
+    try:
+        with repository._connect() as connection:
+            rows = connection.execute(
+                """SELECT event_type,payload_json FROM audit_outbox_events
+                   WHERE entity_type='company' AND entity_id=?
+                     AND event_type IN (
+                       'first_party_verification.reviewed',
+                       'hft_independent_evidence.reviewed'
+                     )""",
+                (company_id,),
+            ).fetchall()
+    except sqlite3.Error:
+        return set()
+    evidence_ids: set[int] = set()
+    for row in rows:
+        try:
+            payload = json.loads(row["payload_json"])
+            details = payload.get("details", {})
+            if not isinstance(details, dict):
+                continue
+            if row["event_type"] == "first_party_verification.reviewed":
+                if details.get("decision") != "APPROVE_AS_EVIDENCE":
+                    continue
+                values = details.get("evidence_ids", [])
+                if isinstance(values, list):
+                    evidence_ids.update(
+                        int(value) for value in values
+                        if isinstance(value, int) and not isinstance(value, bool)
+                    )
+            elif row["event_type"] == "hft_independent_evidence.reviewed":
+                value = details.get("evidence_id")
+                if isinstance(value, int) and not isinstance(value, bool):
+                    evidence_ids.add(value)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+    return evidence_ids
+
 def _approved_crypto_payment_review_ids(repository, company_id: str) -> tuple[set[int], set[int]]:
     """Fail closed unless evidence and metrics are linked to an approved external review."""
     try:
@@ -129,6 +170,9 @@ def build_reviewed_evidence_payload(
         _approved_crypto_payment_review_ids(repository, company_id)
         if pipeline == "crypto_payments" else (set(), set())
     )
+    protected_specialized_evidence_ids = _protected_specialized_evidence_ids(
+        repository, company_id,
+    )
     evidence = []
     stale_evidence = []
     all_https_urls = set()
@@ -137,6 +181,14 @@ def build_reviewed_evidence_payload(
     for row in rows:
         source_url = row["source_url"]
         claim = row["claim"]
+        if (claim == IDENTITY_CLAIM
+                and int(row.get("evidence_id", -1)) not in protected_specialized_evidence_ids):
+            stale_evidence.append({
+                "claim": claim, "source_url": source_url,
+                "observed_at": row["observed_at"],
+                "reason": "MISSING_PROTECTED_FIRST_PARTY_REVIEW_OUTBOX_EVENT",
+            })
+            continue
         if (pipeline == "market_making_hft"
                 and claim in {
                     "company_exchange_account_control",
@@ -148,6 +200,7 @@ def build_reviewed_evidence_payload(
                     or row.get("company_attribution_confirmed") != 1
                     or row.get("claim_attribution_confirmed") != 1
                     or row.get("source_independence_confirmed") != 1
+                    or int(row.get("evidence_id", -1)) not in protected_specialized_evidence_ids
                 )):
             stale_evidence.append({
                 "claim": claim,
