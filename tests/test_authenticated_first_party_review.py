@@ -140,8 +140,6 @@ def test_first_party_review_request_persists_maker_and_checker_in_atomic_decisio
         payload={
             "company_id": "company-1", "assessment_id": 1,
             "decision": "APPROVE_AS_EVIDENCE",
-            "source_identity_confirmed": True,
-            "claim_attribution_confirmed": True,
         },
         notes="Maker confirms official identity and claim attribution for independent review.",
         idempotency_key="first-party-maker-request-001",
