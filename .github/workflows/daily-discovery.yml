@@ -79,6 +79,11 @@ jobs:
       - name: Re-evaluate companies from reviewed evidence and metrics
         run: |
           python -m bd_master evaluate-ready --db data/bd_master.sqlite3 --actor scheduled_qualification --fail-on-error
+      - name: Build and persist service-specific prospect opportunities
+        run: |
+          python -m bd_master service-prospects \
+            --db data/bd_master.sqlite3 \
+            --export-csv data/service-prospects.csv
       - name: Verify SQLite state after discovery and qualification
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
       - name: Generate read-only portfolio readiness report
@@ -88,7 +93,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bd-master-readiness-report
-          path: data/portfolio-readiness.json
+          path: |
+            data/portfolio-readiness.json
+            data/service-prospects.csv
           if-no-files-found: error
           retention-days: 30
           overwrite: true
