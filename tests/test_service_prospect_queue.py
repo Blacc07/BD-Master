@@ -1,4 +1,5 @@
 from bd_master.database.repository import SQLiteRepository
+from bd_master.models import Company
 import bd_master.database.repository as repository_module
 
 
@@ -263,3 +264,68 @@ def test_company_with_two_service_fits_emits_two_distinct_opportunities(monkeypa
     }
     assert all(item["submission_eligible"] is False for item in opportunities)
     assert all(item["outreach_authorized"] is False for item in opportunities)
+
+
+def test_service_prospect_opportunities_persist_idempotently_with_audit(tmp_path):
+    import sqlite3
+
+    repo = SQLiteRepository(tmp_path / "persisted-prospects.sqlite3")
+    repo.save_company(Company(
+        company_id="co-persist", name="Persistent Protocol",
+        website="https://persistent.example",
+    ))
+    opportunity_id = __import__("hashlib").sha256(
+        b"co-persist:cex-dex-liquidity-management"
+    ).hexdigest()
+    prospect = {
+        "opportunity_id": opportunity_id,
+        "company_id": "co-persist",
+        "pipeline": "market_making_hft",
+        "service_id": "cex-dex-liquidity-management",
+        "status": "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
+        "submission_eligible": False,
+        "outreach_authorized": False,
+        "evidence_confidence": 88.0,
+        "reviewed_evidence_count": 3,
+        "score_breakdown": {"buying_signals": {"value": 80.0}},
+        "service_recommendation": {"service_id": "cex-dex-liquidity-management"},
+        "contacts": [],
+    }
+
+    assert repo.save_service_prospect_opportunities([prospect]) == 1
+    with sqlite3.connect(tmp_path / "persisted-prospects.sqlite3") as connection:
+        first_seen = connection.execute(
+            "SELECT first_seen_at FROM service_prospect_opportunities WHERE opportunity_id=?",
+            (opportunity_id,),
+        ).fetchone()[0]
+    assert repo.save_service_prospect_opportunities([prospect]) == 1
+    with sqlite3.connect(tmp_path / "persisted-prospects.sqlite3") as connection:
+        row = connection.execute(
+            "SELECT status,first_seen_at,last_seen_at FROM service_prospect_opportunities WHERE opportunity_id=?",
+            (opportunity_id,),
+        ).fetchone()
+        audit_count = connection.execute(
+            "SELECT COUNT(*) FROM audit_events WHERE entity_id=? AND action='service_prospect_opportunity_discovered'",
+            (opportunity_id,),
+        ).fetchone()[0]
+    assert row[0] == "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW"
+    assert row[1] == first_seen
+    assert row[2] >= first_seen
+    assert audit_count == 1
+
+
+def test_service_prospect_persistence_rejects_pipeline_service_mismatch(tmp_path):
+    repo = SQLiteRepository(tmp_path / "invalid-prospect.sqlite3")
+    invalid = {
+        "opportunity_id": "wrong",
+        "company_id": "co",
+        "pipeline": "crypto_payments",
+        "service_id": "cex-dex-liquidity-management",
+        "submission_eligible": False,
+        "outreach_authorized": False,
+        "evidence_confidence": 80,
+        "reviewed_evidence_count": 1,
+    }
+    import pytest
+    with pytest.raises(ValueError, match="identity, service, or pipeline"):
+        repo.save_service_prospect_opportunities([invalid])
