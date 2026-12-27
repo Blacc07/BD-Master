@@ -22,6 +22,7 @@ def principal(subject=SUBJECT):
         client_id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
         token_roles=frozenset({"Reviewer"}),
         auth_contexts=frozenset({"c1"}),
+        token_fingerprint="f" * 64,
     )
 
 
@@ -95,7 +96,13 @@ def test_protected_transaction_commits_mutation_audit_and_idempotency_together(t
     assert event["event_type"] == "signal.reviewed"
     assert event["actor_issuer"] == ISSUER
     assert event["actor_subject"] == SUBJECT
-    assert json.loads(event["payload_json"])["operation"] == "signal.review"
+    event_payload = json.loads(event["payload_json"])
+    assert event_payload["operation"] == "signal.review"
+    assert event_payload["authentication"] == {
+        "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        "auth_contexts": ["c1"],
+        "token_fingerprint": "f" * 64,
+    }
     assert delivery["state"] == "PENDING"
     assert json.loads(idem["response_json"]) == result["response"]
 
