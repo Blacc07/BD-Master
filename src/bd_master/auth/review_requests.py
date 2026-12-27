@@ -16,7 +16,7 @@ _PAYLOAD_FIELDS = {
     "crypto_payment_corroboration.review": (
         {"company_id", "corroboration_id", "decision"},
         {"company_id", "corroboration_id", "decision", "claim_index", "published_at",
-         "method", "evidence_confidence", "notes"},
+         "method", "evidence_confidence", "metric_value", "notes"},
     ),
     "hft_corroboration.review": (
         {"company_id", "corroboration_id", "decision"},
@@ -102,6 +102,9 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
             confidence = payload.get("evidence_confidence")
             if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
                 raise ValueError("evidence_confidence must be between zero and one")
+            metric_value = payload.get("metric_value")
+            if isinstance(metric_value, bool) or not isinstance(metric_value, (int, float)) or not 0 <= metric_value <= 100:
+                raise ValueError("metric_value must be a separately assessed score from zero to one hundred")
             if not isinstance(payload.get("method"), str) or not payload["method"].strip():
                 raise ValueError("method must be non-empty text")
             if not isinstance(payload.get("published_at"), str) or not payload["published_at"].strip():
