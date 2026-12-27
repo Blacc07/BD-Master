@@ -110,7 +110,7 @@ Qualification is deterministic and auditable. It only evaluates evidence assigne
 
 ## Autonomous qualification (Version 1.1)
 
-The autonomous decision engine is the normal decision path. It evaluates structured results supplied by research and metric adapters; it does not guess facts from article headlines or unstructured text. The two service lines use separate mandatory checks and commercial scoring dimensions.
+The autonomous decision engine is the normal decision path. It evaluates structured results supplied by research and metric adapters; it does not guess facts from article headlines or unstructured text. The three service opportunities use service-specific matching and separate commercial scoring dimensions within their two research pipelines.
 
 ### Decision outcomes
 
@@ -127,7 +127,7 @@ Identity is a separate gate. A high commercial score cannot compensate for unkno
 
 ### Scoring
 
-Commercial opportunity is scored independently from evidence confidence. Market Making & HFT uses liquidity/trading activity, market-quality need, professional maturity, buying signals, and ability to pay. Crypto Payments uses operational maturity, payment activity, expansion/adoption, crypto-payment fit, and ability to pay. The configured weights are visible in `src/bd_master/qualification/decision.py`.
+Commercial opportunity is scored independently from evidence confidence. HFT & Market Making and CEX/DEX Liquidity Management use the market-making/HFT evidence boundary, with separate service-specific claims and metric floors. Crypto Payment Infrastructure uses operational maturity, crypto-payment fit, expansion/adoption, payment activity where independently verified, and ability to pay. The configured weights are visible in `src/bd_master/qualification/decision.py`.
 
 Confidence is an internal 0–100 heuristic based on recorded source reliability (55%), mandatory-check completeness (25%), and independent source-domain breadth (20%). These are operating thresholds, not statistically calibrated probabilities. Confidence below 75 blocks submission; 75–89 and 90–100 are both eligible only when every other gate passes. The score breakdown and component calculations are persisted.
 
