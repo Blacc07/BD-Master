@@ -71,6 +71,22 @@ def test_audit_outbox_delivery_is_manual_main_only_and_cross_account():
 
 
 
+
+def test_daily_discovery_restores_state_with_defined_private_keyfile():
+    workflow = Path(".github/workflows/daily-discovery.yml").read_text()
+    restore = workflow.split("Restore encrypted SQLite state", 1)[1].split(
+        "Verify restored SQLite state before use", 1
+    )[0]
+    assert "set -euo pipefail" in restore
+    assert 'keyfile="$RUNNER_TEMP/bd-master-state.key"' in restore
+    assert 'encrypted="$RUNNER_TEMP/bd-master-state.gpg"' in restore
+    assert 'printf \'%s\' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"' in restore
+    assert '--passphrase-file "$keyfile"' in restore
+    assert 'git show origin/bd-master-state:bd_master.sqlite3.gpg > "$encrypted"' in restore
+    assert 'trap cleanup EXIT' in restore
+    assert 'rm -f "$keyfile" "$encrypted"' in restore
+
+
 def test_daily_discovery_fails_closed_when_repository_is_public():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
     assert "Require private repository before handling lead reports" in workflow
