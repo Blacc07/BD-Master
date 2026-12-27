@@ -253,3 +253,17 @@ These sources demonstrate why the engine must distinguish buyer intent from inte
 - **Current official treasury status:** https://dao.gnosis.io/docs/Treasury
 - **Observed signal:** GnosisDAO issued a broad treasury-management RFP in January 2026 that included Gnosis Chain multi-currency liquidity, DeFi liquidity, bridges, solver incentives, and ongoing operations. The official docs state that NOCA (Noctua) was selected in February 2026 and is the current treasury manager.
 - **Disposition:** `provider_activity` / awarded incumbent mandate. Do not treat the historical RFP as an open CEX/DEX liquidity buyer opportunity. It is useful for competitor and market-structure monitoring only; any new opportunity would require a fresh scope or renewal signal.
+
+
+## Shadow-trial coverage status by sellable opportunity type
+
+This is a research coverage statement, not a claim that all four services have qualified buyers.
+
+| Opportunity type | Current evidence status | Treatment |
+| --- | --- | --- |
+| HFT | No verified external HFT procurement buyer identified in this research pass. Flowdesk, OKX and Blockchain.com are negative controls for internal hiring / infrastructure build. Temporal / Supermassive remains an inferred potential need only. | Do not count a paid HFT buyer until an external mandate, procurement request or named third-party execution requirement is found. |
+| Market making | Lido DAO / Lido Ecosystem Foundation has a first-party, budget-authorized but contingent CEX market-making mandate. Activation and provider selection remain unverified. | High-confidence market-making buyer signal; review-required, not an active live mandate. |
+| CEX/DEX liquidity management | No currently open first-party external-provider procurement mandate verified in this pass. GnosisDAO's 2026 liquidity/treasury RFP was awarded to NOCA in February 2026; venue market-maker programmes remain partner channels. | Do not reuse the historical Gnosis RFP or venue onboarding programmes as current paid buyer opportunities. Continue monitoring for fresh DAO/protocol RFPs and independent DEX liquidity mandates. |
+| Crypto payment infrastructure | KG Financial has a current stablecoin payments and wallet/PG integration roadmap, but public evidence describes Circle Alliance collaboration rather than an external supplier RFP. Luno remains a weaker payments-roadmap signal. | High-intent integration/partnership candidate; review-required until external supplier demand, budget and decision owner are verified. |
+
+The shadow trial must not manufacture one buyer per category to satisfy a coverage target. A missing buyer is an honest research result and should remain visible in diagnostics; it must not be converted into a low-confidence paid prospect.
