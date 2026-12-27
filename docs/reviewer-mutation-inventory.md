@@ -13,6 +13,7 @@ audit-outbox insertion to `execute_protected_review_transaction`.
 ## Converted route-facing operation
 
 - `review_discovery_signal` implements the `signal.review` operation.
+- `promote_discovery_signal` implements `signal.promote` with an independently authorized maker/checker pair. It creates the company, first-party presence evidence, REVIEW_REQUIRED opportunity, signal linkage and audit-outbox event atomically. Replays return the original company result.
 - The server supplies a verified Entra principal and an idempotency key.
 - The transaction performs live registry authorization and executes the
   transition, state update, and audit-outbox write atomically.
@@ -26,7 +27,7 @@ audit-outbox insertion to `execute_protected_review_transaction`.
 
 | Repository method | Mutation | Required protected operation |
 | --- | --- | --- |
-| `promote_signal` | Creates company, evidence and opportunity; links discovery signal | `signal.promote` with maker-checker |
+| `promote_signal` | Creates company, evidence and opportunity; links discovery signal | `promote_discovery_signal` now provides the protected path; legacy method still must be removed or blocked |
 | `review_hft_independent_evidence` | Creates immutable HFT evidence attestation | `hft_independent_evidence.review` with maker-checker |
 | `review_first_party_verification` | Records decision and may publish evidence | `first_party_verification.review` with maker-checker |
 | `review_public_contact_candidate` | Records decision and may create contact | `public_contact.review` with maker-checker |
@@ -47,7 +48,7 @@ private/fail-closed.
 
 ## Release status
 
-This file and the new signal-review service are an implementation step, not
+This file and the authenticated signal-review and maker-checker promotion services are implementation steps, not
 proof that legacy methods are inaccessible. There is no production HTTP
 service yet, so the new service is not externally reachable. The listed
 legacy methods remain a Gate 2 security blocker until migrated or blocked.
