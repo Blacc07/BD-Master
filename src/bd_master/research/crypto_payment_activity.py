@@ -13,10 +13,10 @@ _PATTERNS = {
     "CRYPTO_PAYMENT_PROCESSING": (
         r"\bcrypto payment gateway\b", r"\bcryptocurrency payment processing\b",
         r"\bcrypto payment processing\b", r"\bpayment processor for (?:crypto|digital assets)\b",
-        r"\bprocess(?:es|ing)? crypto payments\b",
+        r"\bprocess(?:es|ing)? (?:crypto|cryptocurrency) payments?\b",
     ),
     "MERCHANT_CRYPTO_ACCEPTANCE": (
-        r"\baccept(?:s|ing)? crypto payments?\b",
+        r"\baccept(?:s|ing)? (?:crypto|cryptocurrency) payments?\b",
         r"\bmerchant(?:s)? accept crypto\b",
         r"\bcrypto payments? for merchants\b",
         r"\bmerchant payment checkout\b",
@@ -34,6 +34,7 @@ _PATTERNS = {
     "PAYMENT_API_INFRASTRUCTURE": (
         r"\bpayment API\b", r"\bpayments? infrastructure\b",
         r"\bstablecoin payment rails?\b", r"\bcrypto payment orchestration\b",
+        r"\bcrypto payment integration (?:for|to) (?:merchants|businesses|clients)\b",
     ),
     "CONSUMER_WALLET_OR_EXCHANGE_ONLY": (
         r"\bpersonal crypto wallet\b", r"\bretail crypto exchange\b",
