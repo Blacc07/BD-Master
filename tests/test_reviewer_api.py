@@ -604,3 +604,16 @@ def test_first_party_verification_queue_limit_is_bounded(tmp_path):
         repo.list_first_party_verifications("company-1", limit=101)
     with pytest.raises(ValueError, match="page size"):
         repo.list_first_party_verifications("company-1", limit=True)
+
+
+
+@pytest.mark.parametrize("body", [
+    b'{"target_state":"IN_REVIEW","notes":"\\ud800"}',
+    b'{"\\udfff":"value","target_state":"IN_REVIEW"}',
+])
+def test_unpaired_unicode_surrogates_are_rejected_as_bad_requests(tmp_path, body):
+    from bd_master.database.repository import SQLiteRepository
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-surrogate.sqlite3"), FakeAuthenticator())
+    result, response = invoke(app, body=body)
+    assert result["status"] == "400 Bad Request"
+    assert response == {"error": "invalid_request"}
