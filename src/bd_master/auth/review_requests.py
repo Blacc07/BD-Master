@@ -440,11 +440,12 @@ def decide_review_action_request(
         raise ValueError("Checker confirmations are not accepted for this operation or decision")
     if operation == "signal.promote":
         payload.setdefault("country", None)
-    if operation in {
-        "first_party_verification.review", "hft_corroboration.review",
-        "payment_claim.review", "crypto_payment_corroboration.review",
-    }:
-        payload.setdefault("notes", row["notes"])
+    if decision == "APPROVE" and "notes" in _PAYLOAD_FIELDS[operation][1]:
+        if not notes.strip():
+            raise ValueError("Checker decision notes are required for this review operation")
+        # Maker notes remain immutable in the request record. Domain review notes
+        # and the operation's idempotency/audit payload must come from the checker.
+        payload["notes"] = notes.strip()
 
     if decision == "REJECT":
         request_payload = {
