@@ -53,8 +53,8 @@ def test_pipeline_qualification_requires_all_required_claims(tmp_path):
 
     repo.add_evidence(
         company_id, Pipeline.CRYPTO_PAYMENTS.value,
-        evidence("https://example.com/product", "crypto_payment_product_or_infrastructure",
-                 "The company provides stablecoin settlement infrastructure."),
+        evidence("https://example.com/product", "crypto_payment_integration_intent",
+                 "The company plans to integrate stablecoin payments."),
         actor="analyst",
     )
     partial = repo.qualify_opportunity(company_id, Pipeline.CRYPTO_PAYMENTS.value, actor="analyst")
@@ -67,9 +67,15 @@ def test_pipeline_qualification_requires_all_required_claims(tmp_path):
                  "The platform serves merchants and business payment providers."),
         actor="analyst",
     )
+    repo.add_evidence(
+        company_id, Pipeline.CRYPTO_PAYMENTS.value,
+        evidence("https://example.com/operations", "operational_business",
+                 "The company is currently serving merchants."),
+        actor="analyst",
+    )
     qualified = repo.qualify_opportunity(company_id, Pipeline.CRYPTO_PAYMENTS.value, actor="analyst")
     assert qualified["status"] == "QUALIFIED"
-    assert qualified["evidence_count"] == 3
+    assert qualified["evidence_count"] == 4
     assert qualified["score"] > 0
 
 
