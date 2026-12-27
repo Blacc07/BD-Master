@@ -23,6 +23,7 @@ from bd_master.research.first_party import (
 )
 from bd_master.research.people_discovery import extract_public_people_candidates
 from bd_master.research.hft_activity import assess_hft_first_party_observation
+from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.hft_external_corroboration import (
     assess_hft_external_article, classify_external_corroboration_candidate,
 )
@@ -347,6 +348,8 @@ def run_cycle(
     public_decision_maker_candidates_persisted = 0
     public_decision_maker_contacts_promoted = 0
     public_decision_maker_candidates_rejected = 0
+    liquidity_need_candidates = 0
+    crypto_payment_buyer_signal_candidates = 0
     first_party_verifications: list[dict] = []
     first_party_verifications_persisted = 0
     first_party_evidence_promoted = 0
@@ -389,6 +392,11 @@ def run_cycle(
                 assessment = assess_hft_first_party_observation(
                     observation, official_website=company["website"],
                 )
+                liquidity_candidate = detect_liquidity_need_candidate(
+                    observation, official_website=company["website"],
+                )
+                assessment["liquidity_need_candidate"] = liquidity_candidate
+                liquidity_need_candidates += liquidity_candidate["finding_count"]
                 if persist:
                     repository.save_hft_activity_assessment(
                         company_id, assessment, actor=actor,
@@ -398,6 +406,7 @@ def run_cycle(
                 assessment = assess_crypto_payment_first_party_observation(
                     observation, official_website=company["website"],
                 )
+                crypto_payment_buyer_signal_candidates += assessment.get("buyer_fit_signal_count", 0)
                 if persist:
                     repository.save_crypto_payment_assessment(
                         company_id, assessment, actor=actor,
@@ -455,6 +464,11 @@ def run_cycle(
                                     assessment = assess_hft_first_party_observation(
                                         page_observation, official_website=company["website"],
                                     )
+                                    liquidity_candidate = detect_liquidity_need_candidate(
+                                        page_observation, official_website=company["website"],
+                                    )
+                                    assessment["liquidity_need_candidate"] = liquidity_candidate
+                                    liquidity_need_candidates += liquidity_candidate["finding_count"]
                                     if persist:
                                         repository.save_hft_activity_assessment(
                                             company_id, assessment, actor=actor,
@@ -465,6 +479,7 @@ def run_cycle(
                                     assessment = assess_crypto_payment_first_party_observation(
                                         page_observation, official_website=company["website"],
                                     )
+                                    crypto_payment_buyer_signal_candidates += assessment.get("buyer_fit_signal_count", 0)
                                     if persist:
                                         repository.save_crypto_payment_assessment(
                                             company_id, assessment, actor=actor,
@@ -910,6 +925,8 @@ def run_cycle(
             "companies_queued_for_first_party_research": queued_research_companies,
             "specialized_first_party_pages_fetched": specialized_pages_fetched,
             "public_decision_maker_candidates": public_decision_maker_candidates,
+            "liquidity_need_signal_candidates": liquidity_need_candidates,
+            "crypto_payment_buyer_signal_candidates": crypto_payment_buyer_signal_candidates,
             "public_decision_maker_candidates_persisted": public_decision_maker_candidates_persisted,
             "public_decision_maker_contacts_promoted": public_decision_maker_contacts_promoted,
             "public_decision_maker_candidates_rejected": public_decision_maker_candidates_rejected,
