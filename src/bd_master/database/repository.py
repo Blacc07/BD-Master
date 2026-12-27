@@ -234,12 +234,12 @@ def _review_first_party_verification_on_connection(
     )
     review_id = int(cursor.lastrowid)
 
-        return {
-    "review_id": review_id, "assessment_id": assessment_id,
-    "decision": decision, "evidence_ids": evidence_ids,
-    "evidence_count": len(evidence_ids), "reviewed_by": reviewer.strip(),
-    "reviewed_at": reviewed_at,
-        }
+    return {
+        "review_id": review_id, "assessment_id": assessment_id,
+        "decision": decision, "evidence_ids": evidence_ids,
+        "evidence_count": len(evidence_ids), "reviewed_by": reviewer.strip(),
+        "reviewed_at": reviewed_at,
+    }
 
 
 class SQLiteRepository:
