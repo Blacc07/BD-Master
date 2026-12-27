@@ -258,3 +258,10 @@ Still outstanding:
 The current code/test head is `2ca8d41e40262c2752fd4cdd23935ad118bd705a`.
 No successful CI execution is established for it. Production review mutations
 remain disabled.
+
+
+## Authoritative owner handoff — 2026-12-27
+
+See [production-owner-handoff.md](production-owner-handoff.md) for the concrete owner-by-owner inputs, exact Entra variable contract, provider entitlement requirements, protected GitHub environment, cross-account AWS audit configuration, host deployment, direct-mutation closure, runner recovery, shadow trials, and final evidence/sign-off pack. That document distinguishes work implementable in this repository from external access/authorization that must be supplied by the responsible owners.
+
+Current exact integration head: `69ce1d94f7023b766645ea17b1ff9204f8a5fb5c`. PR #56 remains open, draft and unmerged. A push workflow was queued for this exact head (run #3674); a PR-event run was not yet present at the time this note was prepared. Do not treat queued or empty-step jobs as tests. Production remains NO-GO until the owner handoff gates are evidenced and exact-head push and PR CI actually execute and pass.
