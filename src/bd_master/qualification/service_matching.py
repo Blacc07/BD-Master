@@ -152,6 +152,9 @@ def match_services_to_qualified_decision(
             for name, threshold in minimums.items()
         ):
             continue
+        service_fit_score = round(
+            sum(float(metrics[name]) for name in minimums) / len(minimums), 1
+        ) if minimums else None
         matched_claims = list(dict.fromkeys(
             required + [claim for claim in service.get("supporting_claims", [])
                         if claim in evidence_by_claim]
@@ -169,6 +172,8 @@ def match_services_to_qualified_decision(
             "service_name": service["name"],
             "description": service["description"],
             "fit": "STRONG" if len(matched_claims) >= len(required) + 1 else "DIRECT",
+            "service_fit_score": service_fit_score,
+            "service_fit_score_method": "ARITHMETIC_MEAN_OF_CONFIGURED_SERVICE_METRICS_V1; NOT A PROBABILITY",
             "matched_claims": matched_claims,
             "independent_required_source_groups": sorted(source_groups),
             "matched_metrics": {
