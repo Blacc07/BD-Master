@@ -99,3 +99,44 @@ def test_service_prospect_queue_does_not_match_existing_provider_without_buyer_i
     })
 
     assert repo.list_service_prospect_candidates("crypto_payments") == []
+
+
+def test_service_prospects_cli_exports_candidate_queue(monkeypatch, tmp_path, capsys):
+    import json
+    from bd_master import __main__ as cli
+
+    class FakeRepository:
+        def list_service_prospect_candidates(self, pipeline):
+            assert pipeline == "crypto_payments"
+            return [{
+                "company_id": "co-1",
+                "name": "Example Commerce",
+                "pipeline": pipeline,
+                "status": "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
+                "submission_eligible": False,
+                "outreach_authorized": False,
+                "contacts": [],
+                "service_recommendations": [{"service_id": "crypto-payment-infrastructure"}],
+            }]
+
+    monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
+    destination = tmp_path / "service-prospects.csv"
+    cli.main([
+        "service-prospects", "--pipeline", "crypto_payments",
+        "--export-csv", str(destination),
+    ])
+    result = json.loads(capsys.readouterr().out)
+    assert result["exported"] is True
+    assert result["prospect_count"] == 1
+    assert result["outreach_authorized"] is False
+    assert destination.exists()
+
+
+def test_service_prospects_parser_supports_pipeline_filter():
+    from bd_master import __main__ as cli
+
+    args = cli.build_parser().parse_args([
+        "service-prospects", "--pipeline", "market_making_hft",
+    ])
+    assert args.command == "service-prospects"
+    assert args.pipeline == "market_making_hft"
