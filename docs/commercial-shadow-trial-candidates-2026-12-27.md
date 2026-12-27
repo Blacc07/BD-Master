@@ -10,18 +10,17 @@ Status: research shortlist only. These records are not qualified leads and do no
 - No personal contact details are inferred. Buyer roles are role hypotheses only unless a named person and role are verified on a first-party source.
 - No outreach, trading or payment action is authorized.
 
-## Candidate 1 — HFT opportunity
+## Candidate 1 — HFT / market-making venue partner channel (not a paid buyer)
 
 **Company / product:** Temporal — Supermassive perpetual-futures exchange  
-**Opportunity type:** `hft`  
-**Official identity/domain:** Temporal is named as the project issuer in the announcement; official domain and legal entity still need direct first-party verification.  
-**Source:** https://www.globenewswire.com/news-release/2026/11/18/3405345/0/en/temporal-unveils-supermassive-a-perpetual-futures-exchange-that-brings-solana-s-spot-market-structure-to-derivatives.html  
-**Published:** 2026-11-17 (as stated in the release).  
-**Observed signal:** Supermassive is described as an on-chain perpetual-futures exchange on Solana; its architecture lets numerous venues and market makers compete for each order, with a single clearinghouse backing positions. Mainnet launch was planned for January 2027.  
-**Why this maps to HFT:** A new derivatives venue with competitive market-maker participation creates a plausible need for latency-sensitive quoting, execution, connectivity and strategy capacity. This is an inferred opportunity, not an explicit request to buy HFT services.  
-**Buyer-role hypotheses:** CEO/founder; Head of Markets; Head of Trading; Head of Market Structure; Head of Liquidity; technical lead responsible for market-maker connectivity. No named contact verified.  
-**Missing / contradictions:** Verify the company and official domain; verify whether launch timing remains current; identify the market-maker onboarding process; establish whether external HFT/market-making providers are being engaged; no evidence yet of a procurement process, budget or committed vendor search.  
-**Disposition:** `REVIEW_REQUIRED`; do not qualify on this announcement alone.
+**Opportunity type:** `partner_channel` (potential HFT/market-making venue integration; not a paid-service buyer record)  
+**Official sources:** https://supermassive.trade/ and https://docs.temporal.exchange/docs/earn  
+**Launch announcement:** https://www.globenewswire.com/news-release/2026/11/18/3405345/0/en/temporal-unveils-supermassive-a-perpetual-futures-exchange-that-brings-solana-s-spot-market-structure-to-derivatives.html  
+**Observed signal:** Supermassive is a Solana perpetual-futures venue designed for multiple venues and market makers to compete for orders. The launch announcement names HumidiFi as its first professional market maker and says any market maker, exchange, wallet or application can plug in. Temporal's maker documentation describes a custom interface for makers bringing their own pricing and risk systems, and a venue-run quoting path for other participants. The public Supermassive site currently describes a waitlist / planned 2027 launch.  
+**Why it maps to HFT:** The maker interface offers a potential distribution and venue-integration path for latency-sensitive quoting, execution and strategy capacity. It does not show that Temporal is purchasing an external HFT service; a professional market maker is already named, and the venue is designed to onboard independent makers.  
+**Buyer-role hypotheses:** Market-maker integrations / institutional partnerships; Head of Markets; Head of Market Structure. No named procurement owner verified.  
+**Missing / contradictions:** Confirm current launch/onboarding status, legal entity and supported jurisdictions; determine whether independent market makers are being accepted beyond the first named provider; establish API/latency requirements, maker economics, risk limits and any commercial or incentive arrangement.  
+**Disposition:** `PARTNER_CHANNEL; REVIEW_REQUIRED`; do not count as a paid HFT buyer or manufacture an HFT service recommendation from the venue launch alone.
 
 ## Candidate 2 — Market-making opportunity
 
@@ -62,7 +61,7 @@ Status: research shortlist only. These records are not qualified leads and do no
 
 | Opportunity | Candidate signal | Source quality | Critical unresolved gate |
 |---|---|---|---|
-| HFT — Temporal / Supermassive | New derivatives venue designed for competitive market-maker participation | Syndicated launch release; first-party confirmation required | Explicit need for an external HFT/market-making partner |
+| HFT — Temporal / Supermassive | Open market-maker integration path for a new derivatives venue | First-party product/docs plus launch announcement | Paid HFT procurement not evidenced; partner channel only |
 | Market making — GoDark / GoQuant | Liquidity lead role owns market-maker relationships and launch-day depth | GoQuant identity source is first-party; role listing is third-party | First-party role confirmation and vendor intent |
 | CEX/DEX liquidity — Quidax | Hiring for order-book depth, spreads, LP relationships and liquidity operations | Employer job portal | External-provider need, not merely internal hiring |
 | Crypto payments — Luno / GTXN | Payment roadmap, provider selection, new corridors and stablecoin relevance | First-party company careers page | Explicit crypto-payment integration intent and provider scope |
@@ -261,7 +260,7 @@ This is a research coverage statement, not a claim that all four services have q
 
 | Opportunity type | Current evidence status | Treatment |
 | --- | --- | --- |
-| HFT | No verified external HFT procurement buyer identified in this research pass. Flowdesk, OKX and Blockchain.com are negative controls for internal hiring / infrastructure build. Temporal / Supermassive remains an inferred potential need only. | Do not count a paid HFT buyer until an external mandate, procurement request or named third-party execution requirement is found. |
+| HFT | No verified external HFT procurement buyer identified in this research pass. Flowdesk, OKX and Blockchain.com are negative controls for internal hiring / infrastructure build. Temporal / Supermassive is a venue-integration partner channel, not a paid HFT buyer. | Do not count a paid HFT buyer until an external mandate, procurement request or named third-party execution requirement is found. |
 | Market making | Lido DAO / Lido Ecosystem Foundation has a first-party, budget-authorized but contingent CEX market-making mandate. Activation and provider selection remain unverified. | High-confidence market-making buyer signal; review-required, not an active live mandate. |
 | CEX/DEX liquidity management | No currently open first-party external-provider procurement mandate verified in this pass. GnosisDAO's 2026 liquidity/treasury RFP was awarded to NOCA in February 2026; HPP's current DEX liquidity incentives and named Camelot grant are a partner/LP channel rather than an open managed-liquidity RFP; venue market-maker programmes remain partner channels. | Do not reuse the historical Gnosis RFP or venue onboarding programmes as current paid buyer opportunities. Continue monitoring for fresh DAO/protocol RFPs and independent DEX liquidity mandates. |
 | Crypto payment infrastructure | KG Financial has a current stablecoin payments and wallet/PG integration roadmap, but public evidence describes Circle Alliance collaboration rather than an external supplier RFP. Luno remains a weaker payments-roadmap signal. | High-intent integration/partnership candidate; review-required until external supplier demand, budget and decision owner are verified. |
