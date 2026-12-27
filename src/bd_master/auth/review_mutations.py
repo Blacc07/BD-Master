@@ -185,3 +185,88 @@ def promote_discovery_signal(
         entity_id=signal_id, audit_payload=request, mutation=mutation,
         maker_principal_id=maker_principal_id,
     )
+
+
+def review_hft_independent_evidence(
+    repository: SQLiteRepository,
+    principal: ReviewerPrincipal,
+    *,
+    maker_principal_id: tuple[str, str],
+    company_id: str,
+    pipeline: str,
+    claim: str,
+    source_url: str,
+    notes: str,
+    idempotency_key: str,
+) -> dict:
+    """Attest to an exact independent HFT evidence row with maker-checker control."""
+    from urllib.parse import urlparse
+
+    from bd_master.models import Pipeline
+
+    allowed = {
+        "company_exchange_account_control",
+        "verified_company_trading_activity",
+    }
+    if pipeline != Pipeline.MARKET_MAKING_HFT.value or claim not in allowed:
+        raise ValueError("Only the two independent HFT evidence claims can be reviewed here")
+    if not isinstance(notes, str) or len(notes.strip()) < 20:
+        raise ValueError("Review notes must contain at least 20 characters")
+    source = urlparse(source_url)
+    try:
+        standard_port = source.port in (None, 443)
+    except ValueError:
+        standard_port = False
+    if (source.scheme != "https" or not source.hostname or source.username
+            or source.password or not standard_port):
+        raise ValueError("Independent evidence source must be standard-port HTTPS")
+    request = {
+        "company_id": company_id, "pipeline": pipeline, "claim": claim,
+        "source_url": source_url, "notes": notes.strip(),
+        "company_attribution_confirmed": True,
+        "claim_attribution_confirmed": True,
+        "source_independence_confirmed": True,
+    }
+
+    def mutation(connection: Any) -> dict:
+        row = connection.execute(
+            """SELECT e.evidence_id,e.source_url,e.claim,e.pipeline,c.website
+               FROM evidence e JOIN companies c ON c.company_id=e.company_id
+               WHERE e.company_id=? AND e.pipeline=? AND e.claim=? AND e.source_url=?""",
+            (company_id, pipeline, claim, source_url),
+        ).fetchone()
+        if row is None:
+            raise KeyError("The exact company, pipeline, claim and source evidence row must exist before review")
+        official = urlparse(row["website"])
+        official_host = (official.hostname or "").lower().removeprefix("www.")
+        source_host = source.hostname.lower().removeprefix("www.")
+        if (not official_host or official.scheme != "https"
+                or source_host == official_host
+                or source_host.endswith("." + official_host)
+                or official_host.endswith("." + source_host)):
+            raise ValueError("Independent evidence must be hosted outside the company's official domain")
+        if connection.execute(
+            "SELECT 1 FROM hft_independent_evidence_reviews WHERE evidence_id=?",
+            (row["evidence_id"],),
+        ).fetchone():
+            raise ValueError("This HFT evidence row already has an immutable review")
+        now = datetime.now(timezone.utc).isoformat()
+        cursor = connection.execute(
+            """INSERT INTO hft_independent_evidence_reviews(
+                   evidence_id,company_id,pipeline,claim,source_url,reviewer,reviewed_at,
+                   company_attribution_confirmed,claim_attribution_confirmed,
+                   source_independence_confirmed,notes
+               ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+            (row["evidence_id"], company_id, pipeline, claim, source_url,
+             principal.subject, now, 1, 1, 1, notes.strip()),
+        )
+        return {"review_id": int(cursor.lastrowid), "evidence_id": row["evidence_id"],
+                "company_id": company_id, "claim": claim, "reviewed_at": now}
+
+    return execute_protected_review_transaction(
+        repository, principal, "hft_independent_evidence.review",
+        idempotency_key=idempotency_key, request_payload=request,
+        event_type="hft_independent_evidence.reviewed", entity_type="company",
+        entity_id=company_id, audit_payload=request, mutation=mutation,
+        maker_principal_id=maker_principal_id,
+    )
