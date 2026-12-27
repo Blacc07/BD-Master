@@ -20,7 +20,7 @@ readiness. A green unit-test run alone is not a production release.
 | Live public-source smoke test | PENDING | Manual-only `live-smoke` workflow validates configured RSS/Atom feeds and runs both discovery pipelines in dry-run mode. It must be run after the workflow is present on the default branch. |
 | Real-prospect end-to-end trial | PENDING | Follow [`docs/real-prospect-shadow-trial.md`](real-prospect-shadow-trial.md) using four genuine, currently operating prospects in an isolated database: HFT, market making, CEX/DEX liquidity management and crypto-payment infrastructure. Verify identity, every hard gate, all required metrics, decision provenance, dedupe and internal submission behavior. No synthetic company may count as this trial. |
 | Approved-company research queue | PASS in automated tests | Analyst-approved `REVIEW_REQUIRED` opportunities are automatically queued for their first pipeline-specific homepage assessment on the next cycle, even without a fresh RSS mention. HFT and crypto-payment queues are isolated; already assessed opportunities leave the initial-research queue. |
-| Three-service revenue prospect queue | IMPLEMENTED IN PR #56; EXACT-HEAD CI PASS; SHADOW TRIAL PENDING | Three sellable service lines map to four opportunity types: HFT, market making, CEX/DEX liquidity and crypto-payment integration. HFT/market-making buyer matching is driven by explicit partner requests or HFT infrastructure hiring, not a requirement that the prospect already operates the service. Identity-verified, fresh, source-attributed reviewed evidence drives separate stable opportunity IDs, service-fit scores and audit records. The CLI exports one CRM row per opportunity type and can research one same-site team page for up to ten companies, storing only unreviewed public contact candidates. The public-repository workflow encrypts report bundles before artifact upload; no plaintext lead report is written to Actions logs or public artifacts. Outreach remains disabled. |
+| Three-service revenue prospect queue | IMPLEMENTED IN PR #56; EXACT-HEAD CI PASS; SHADOW TRIAL PENDING | Three sellable service lines map to four opportunity types: HFT, market making, CEX/DEX liquidity and crypto-payment integration. HFT/market-making buyer matching is driven by explicit external-provider procurement or mandate signals, not internal HFT/liquidity hiring. Internal low-latency engineering, quantitative trading and liquidity-platform recruitment is classified as `internal_build` and excluded from paid-buyer matching. Venue market-maker application programmes remain `partner_channel` unless a separate company-specific procurement mandate is evidenced. Identity-verified, fresh, source-attributed reviewed evidence drives separate stable opportunity IDs, service-fit scores and audit records. The CLI exports one CRM row per opportunity type and can research one same-site team page for up to ten companies, storing only unreviewed public contact candidates. The public-repository workflow encrypts report bundles before artifact upload; no plaintext lead report is written to Actions logs or public artifacts. Outreach remains disabled. |
 | HFT multi-day market-context trend | PASS IN AUTOMATED TESTS; CONTEXT ONLY | PR #52 adds a CLI report for repeated attributed-symbol snapshots. It requires three distinct UTC days across at least 48 hours, uses a seven-day lookback and 48-hour latest-data freshness, rejects mixed symbols and unverified attribution, and isolates stale/malformed records. It reports exchange context only and cannot establish company activity or generate commercial metrics. |
 | Explicit HFT article review workflow | PASS IN AUTOMATED TESTS; ANALYST CONTROLLED | PR #55 adds one-time immutable approval/rejection for fresh HFT article candidates. Approval requires analyst attestation of exact company attribution, claim-level attribution of the selected excerpt, and independent publisher ownership/editorial control, plus a reviewer-supplied score/method/confidence and valid publication date. It atomically creates HFT-scoped reviewed evidence, a commercial metric and audit record; stale, affiliated, same-publisher and duplicate candidates are blocked. |
 | HFT external article corroboration | PASS IN AUTOMATED TESTS; NOT QUALIFICATION-READY | PR #52 adds bounded linked-article fetching, exact company attribution, 90-day freshness, explicit HFT activity phrase checks, publisher/duplicate-content warnings, immutable audit storage, CLI and run-cycle integration. **477 tests passed** on PR #52 head `7f1fb60c9889b43970f04b7549220b955622ce9e` in push CI; the PR-event run against the current #50 base remains unverified. Results remain unreviewed and non-qualifying; editorial independence and current trading activity are not certified. |
@@ -289,3 +289,34 @@ an independent backup is demonstrated, the live-source smoke test passes, and
 four genuine commercial prospect trials are completed. Entra/TLS reviewer API
 deployment and monitoring/alerting remain separate operational gates. No
 production schedule, external outreach, trading or payments are authorized.
+
+
+## Commercial signal and audit hardening update — 2026-12-27
+
+The liquidity-signal boundary now preserves full source attribution for all
+dispositions, including excluded partner-channel, internal-build and
+provider-activity evidence. The persisted opportunity recommendation and CSV
+export retain excluded excerpts, source names, URLs, observation times and
+reliability values; matching exclusions do not erase evidence from the audit
+trail. Regression coverage includes mixed independent HFT need plus a venue
+partner programme, and internal HFT hiring that must not enter the paid-buyer
+queue.
+
+The commercial shadow-trial research has identified:
+- Lido DAO / Lido Ecosystem Foundation: a first-party, budget-authorized but
+  contingent CEX market-making mandate. It is a genuine buyer signal, but
+  activation, current availability and named contracting decision-maker remain
+  unverified.
+- KG Financial: a current stablecoin payments and wallet/PG integration
+  roadmap, but public evidence describes Circle Alliance collaboration rather
+  than an external supplier RFP. Treat as high-intent integration/partnership
+  development, not confirmed paid outsourcing.
+- No verified external HFT procurement buyer or currently open CEX/DEX
+  liquidity procurement buyer has been established in this research pass.
+  Internal hiring, awarded RFPs and venue partner programmes are explicitly
+  excluded from paid-buyer counts.
+
+These are research candidates and negative controls, not a completed four-type
+real-prospect shadow trial. The trial gate remains pending until four genuine,
+current opportunities have source-verified identities, appropriate evidence,
+decision-maker/contact provenance, and all pipeline-specific hard gates.
