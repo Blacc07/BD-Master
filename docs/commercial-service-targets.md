@@ -225,3 +225,10 @@ activity is excluded from paid-buyer matching, while internal-build and partner
 signals can remain review-required integration/partnership candidates. This
 keeps high-intent roadmap companies visible without presenting them as
 confirmed outsourced-service buyers.
+
+
+CEX/DEX liquidity-management buying signals include an explicit request to
+appoint, engage or select an external liquidity manager for a named CEX/DEX,
+on-chain pool or venue, including a formal RFP. A generic venue LP-reward
+programme or DAO-owned treasury liquidity proposal remains a partner/internal
+signal rather than a managed-liquidity procurement mandate.
