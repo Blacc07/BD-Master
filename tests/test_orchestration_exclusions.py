@@ -4,7 +4,72 @@ import pytest
 
 from bd_master import orchestration
 from bd_master.database.repository import SQLiteRepository
-from bd_master.models import Company, Evidence, Pipeline
+from bd_master.models import Company, Pipeline
+
+
+def _seed_reviewed_evidence(repo, company_id, pipeline, source_url, claim, excerpt,
+                            observed_at, confidence=0.99):
+    timestamp = observed_at.isoformat() if hasattr(observed_at, "isoformat") else observed_at
+    with repo._connect() as connection:
+        cursor = connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company_id, pipeline, "Reviewed acceptance source", source_url,
+             claim, excerpt, timestamp, confidence),
+        )
+        evidence_id = int(cursor.lastrowid)
+        event_type = ("first_party_verification.reviewed"
+                      if claim == "company_identity_and_first_party_presence"
+                      else "pipeline_evidence.created")
+        details = ({"decision":"APPROVE_AS_EVIDENCE","evidence_ids":[evidence_id]}
+                   if claim == "company_identity_and_first_party_presence"
+                   else {"evidence_id":evidence_id})
+        if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+            connection.execute(
+                """INSERT INTO hft_independent_evidence_reviews(
+                       evidence_id,company_id,pipeline,claim,source_url,reviewer,reviewed_at,
+                       company_attribution_confirmed,claim_attribution_confirmed,
+                       source_independence_confirmed,notes
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (evidence_id, company_id, pipeline, claim, source_url, "fixture-reviewer",
+                 timestamp, 1, 1, 1,
+                 "Fixture confirms company attribution, claim attribution and source independence."),
+            )
+            event_type = "hft_independent_evidence.reviewed"
+        repo._insert_audit_outbox_event(
+            connection, event_id=f"fixture-evidence-{company_id}-{evidence_id}",
+            event_type=event_type, actor_issuer="https://fixture-issuer",
+            actor_subject="fixture-reviewer", entity_type="company", entity_id=company_id,
+            payload={"operation":"test.fixture","details":details,
+                     "maker_principal_id":["https://fixture-issuer","fixture-maker"]},
+            occurred_at=timestamp,
+        )
+
+
+def _seed_reviewed_metric(repo, company_id, pipeline, metric_name, value,
+                          source_url, observed_at, method):
+    timestamp = observed_at.isoformat() if hasattr(observed_at, "isoformat") else observed_at
+    with repo._connect() as connection:
+        now = datetime.now(timezone.utc).isoformat()
+        cursor = connection.execute(
+            """INSERT INTO reviewed_commercial_metrics(
+                   company_id,pipeline,metric_name,value,source_url,observed_at,
+                   method,reviewed_by,reviewed_at,created_at
+               ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (company_id, pipeline, metric_name, value, source_url, timestamp,
+             method, "fixture-reviewer", now, now),
+        )
+        metric_id = int(cursor.lastrowid)
+        repo._insert_audit_outbox_event(
+            connection, event_id=f"fixture-metric-{company_id}-{metric_id}",
+            event_type="commercial_metric.reviewed",
+            actor_issuer="https://fixture-issuer", actor_subject="fixture-reviewer",
+            entity_type="company", entity_id=company_id,
+            payload={"operation":"test.fixture","details":{"metric_id":metric_id},
+                     "maker_principal_id":["https://fixture-issuer","fixture-maker"]},
+            occurred_at=now,
+        )
 
 
 @pytest.mark.parametrize(
@@ -78,32 +143,15 @@ def test_sqlite_run_cycle_rejects_reviewed_exclusion_even_with_complete_positive
     observed_at = datetime.now(timezone.utc).isoformat()
 
     for claim, source_url in claims.items():
-        repo.add_evidence(
-            company.company_id, pipeline.value,
-            Evidence(
-                "Reviewed acceptance source", source_url, claim,
-                f"Reviewed acceptance excerpt for {claim}.",
-                observed_at=datetime.fromisoformat(observed_at), confidence=0.99,
-            ),
-            actor="reviewer",
+        _seed_reviewed_evidence(
+            repo, company.company_id, pipeline.value, source_url, claim,
+            f"Reviewed acceptance excerpt for {claim}.", observed_at, 0.99,
         )
-        if claim in {
-            "company_exchange_account_control",
-            "verified_company_trading_activity",
-        }:
-            repo.review_hft_independent_evidence(
-                company.company_id, pipeline.value, claim, source_url, "reviewer",
-                company_attribution_confirmed=True,
-                claim_attribution_confirmed=True,
-                source_independence_confirmed=True,
-                notes="Acceptance fixture explicitly attests attribution and independence.",
-            )
 
     for metric_name, source_url in metrics.items():
-        repo.save_reviewed_commercial_metric(
-            company.company_id, pipeline.value, metric_name, 85,
+        _seed_reviewed_metric(
+            repo, company.company_id, pipeline.value, metric_name, 85,
             source_url, observed_at, "Explicit acceptance-test rubric.",
-            reviewer="reviewer",
         )
 
     result = orchestration.run_cycle(
@@ -147,14 +195,10 @@ def test_sqlite_run_cycle_keeps_incomplete_prospect_ineligible(monkeypatch, tmp_
     company = Company("Incomplete Test Firm", "https://example.com")
     repo.save_company(company, actor="acceptance-setup")
     now = datetime.now(timezone.utc)
-    repo.add_evidence(
-        company.company_id, Pipeline.CRYPTO_PAYMENTS.value,
-        Evidence(
-            "Official company website", "https://example.com/about",
-            "company_identity_and_first_party_presence",
-            "Official company identity statement.", observed_at=now, confidence=0.99,
-        ),
-        actor="reviewer",
+    _seed_reviewed_evidence(
+        repo, company.company_id, Pipeline.CRYPTO_PAYMENTS.value,
+        "https://example.com/about", "company_identity_and_first_party_presence",
+        "Official company identity statement.", now, 0.99,
     )
 
     result = orchestration.run_cycle(
@@ -205,26 +249,16 @@ def test_sqlite_run_cycle_reports_stale_evidence_and_keeps_candidate_ineligible(
     company = Company("Stale Evidence Firm", "https://example.com")
     repo.save_company(company, actor="acceptance-setup")
     now = datetime.now(timezone.utc)
-    repo.add_evidence(
-        company.company_id, pipeline.value,
-        Evidence(
-            "Official company website", "https://example.com/about",
-            "company_identity_and_first_party_presence",
-            "Current official company identity statement.",
-            observed_at=now, confidence=0.99,
-        ),
-        actor="reviewer",
+    _seed_reviewed_evidence(
+        repo, company.company_id, pipeline.value, "https://example.com/about",
+        "company_identity_and_first_party_presence",
+        "Current official company identity statement.", now, 0.99,
     )
-    repo.add_evidence(
-        company.company_id, pipeline.value,
-        Evidence(
-            "Old commercial activity report", "https://independent.example/activity",
-            stale_claim,
-            "Historical commercial activity statement.",
-            observed_at=now - timedelta(days=91),
-            confidence=0.99,
-        ),
-        actor="reviewer",
+    _seed_reviewed_evidence(
+        repo, company.company_id, pipeline.value,
+        "https://independent.example/activity", stale_claim,
+        "Historical commercial activity statement.",
+        now - timedelta(days=91), 0.99,
     )
 
     result = orchestration.run_cycle(
