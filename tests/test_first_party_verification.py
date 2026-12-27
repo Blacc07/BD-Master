@@ -287,7 +287,7 @@ def test_verifies_explicit_crypto_payment_integration_intent_for_buyer_qualifica
     result = verify_first_party_page(
         {"company_id": "co_4", "name": "Example Commerce", "website": "https://commerce.example"},
         _page(
-            "Example Commerce is an e-commerce marketplace currently serving business customers. "
+            "Example Commerce is an e-commerce marketplace currently serving merchants. "
             "We plan to integrate stablecoin payments at checkout.",
             url="https://commerce.example/about",
             title="Example Commerce",
