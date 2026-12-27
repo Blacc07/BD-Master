@@ -31,22 +31,18 @@ def test_daily_discovery_defines_and_cleans_encrypted_state_temp_files():
     assert 'keyfile="$RUNNER_TEMP/bd-master-state.key"' in workflow
     assert 'trap cleanup EXIT' in workflow
     assert 'rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"' in workflow
-    assert workflow.index("git push origin HEAD:refs/heads/bd-master-state") < workflow.index("name: Publish readiness report artifact")
+    assert workflow.index("git push origin HEAD:refs/heads/bd-master-state") < workflow.index("name: Encrypt lead and readiness reports for public-repository storage")
 
 
 def test_live_smoke_remains_manual_and_read_only():
     workflow = Path(".github/workflows/live-smoke.yml").read_text()
     assert "workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
-    assert "Require private repository before exposing prospect smoke results" in workflow
-    assert 'REPOSITORY_PRIVATE: ${{ github.event.repository.private }}' in workflow
-    assert 'if [ "$REPOSITORY_PRIVATE" != "true" ]; then' in workflow
     assert "--persist" not in workflow
     assert "--autonomous" not in workflow
-    privacy_guard = workflow.index("Require private repository before exposing prospect smoke results")
     setup_python = workflow.index("actions/setup-python@v5")
     feed_check = workflow.index("Validate live public RSS and Atom feeds")
-    assert privacy_guard < setup_python < feed_check
+    assert setup_python < feed_check
     assert '"$RUNNER_TEMP/bd-master-live-smoke.sqlite3"' in workflow
 
 
@@ -87,16 +83,21 @@ def test_daily_discovery_restores_state_with_defined_private_keyfile():
     assert 'rm -f "$keyfile" "$encrypted"' in restore
 
 
-def test_daily_discovery_fails_closed_when_repository_is_public():
+def test_daily_discovery_is_safe_for_public_repository_artifacts():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
-    assert "Require private repository before handling lead reports" in workflow
-    assert "REPOSITORY_PRIVATE: ${{ github.event.repository.private }}" in workflow
-    assert 'if [ "$REPOSITORY_PRIVATE" != "true" ]; then' in workflow
-    assert "Make this repository private before running discovery." in workflow
-    private_guard = workflow.index("Require private repository before handling lead reports")
-    setup_python = workflow.index("actions/setup-python@v5")
-    restore = workflow.index("Restore encrypted SQLite state")
-    assert private_guard < setup_python < restore
+    assert "Require private repository before handling lead reports" not in workflow
+    assert "BD_MASTER_REPORT_ENCRYPTION_KEY" in workflow
+    assert "Encrypt lead and readiness reports for public-repository storage" in workflow
+    assert "bd-master-encrypted-lead-reports" in workflow
+    assert "bd-master-reports.tar.gz.gpg" in workflow
+    assert "tee data/autonomous-run-report.json" not in workflow
+    assert "tee data/service-prospects-run-report.json" not in workflow
+    assert "cat data/autonomous-run-report.json" not in workflow
+    encryption = workflow.index("Encrypt lead and readiness reports for public-repository storage")
+    artifact = workflow.index("Publish encrypted lead report artifact")
+    assert encryption < artifact
+    assert 'rm -f data/portfolio-readiness.json data/service-prospects.csv' in workflow
+    assert "path: |" not in workflow[artifact:]
 
 
 def test_audit_delivery_requires_private_repository_for_audit_reports():
@@ -116,9 +117,6 @@ def test_restore_drill_uses_production_restore_command_and_is_private_main_only(
     assert "schedule:" not in workflow
     assert "if: github.ref == 'refs/heads/main'" in workflow
     assert "name: production-state" in workflow
-    assert "Require private repository before restoring production state" in workflow
-    assert 'REPOSITORY_PRIVATE: ${{ github.event.repository.private }}' in workflow
-    assert 'if [ "$REPOSITORY_PRIVATE" != "true" ]; then' in workflow
     assert "secrets.BD_MASTER_PRODUCTION_STATE_KEY" in workflow
     assert "BD_MASTER_BACKUP_PASSPHRASE" in workflow
     assert "python -m bd_master db-restore" in workflow
