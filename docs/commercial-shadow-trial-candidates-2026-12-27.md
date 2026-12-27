@@ -244,3 +244,12 @@ These sources demonstrate why the engine must distinguish buyer intent from inte
 **Public contact route:** Circle Alliance Directory company listing and KG Financial's official corporate contact route. The directory exposes a contact-email control, but the email address was not independently verified in the public page content reviewed; do not infer or fabricate it.
 **Missing gates:** Confirm the legal contracting entity and current company name; verify the live product and supported stablecoin/network/payment rails; clarify whether KG Financial wants a complementary external integration provider or is only exploring Circle ecosystem relationships; establish the decision owner, integration timeline, budget, regulatory permissions, and KYC/AML/custody division of responsibility in South Korea.
 **Disposition:** `HIGH_INTENT_INTEGRATION; PARTNER_ECOSYSTEM; REVIEW_REQUIRED`. Retain as a crypto-payment integration candidate, but do not call it an active paid buyer until external supplier demand and commercial authority are confirmed.
+
+
+### GnosisDAO GIP-148 — historical liquidity-management RFP, already awarded
+
+- **First-party RFP:** https://forum.gnosis.io/t/gip-148-request-for-proposals-treasury-management-services-for-gnosis-dao/11957
+- **First-party award confirmation:** https://forum.gnosis.io/t/gip-148-treasury-mandate-thank-you/12129
+- **Current official treasury status:** https://dao.gnosis.io/docs/Treasury
+- **Observed signal:** GnosisDAO issued a broad treasury-management RFP in January 2026 that included Gnosis Chain multi-currency liquidity, DeFi liquidity, bridges, solver incentives, and ongoing operations. The official docs state that NOCA (Noctua) was selected in February 2026 and is the current treasury manager.
+- **Disposition:** `provider_activity` / awarded incumbent mandate. Do not treat the historical RFP as an open CEX/DEX liquidity buyer opportunity. It is useful for competitor and market-structure monitoring only; any new opportunity would require a fresh scope or renewal signal.
