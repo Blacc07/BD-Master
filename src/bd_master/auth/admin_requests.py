@@ -145,8 +145,8 @@ def decide_reviewer_admin_request(
         raise ValueError("Reviewer administration request ID is invalid")
     if decision not in {"APPROVE", "REJECT"}:
         raise ValueError("Reviewer administration decision is invalid")
-    if not isinstance(notes, str) or len(notes) > 2000 or not notes.strip():
-        raise ValueError("Reviewer administration decision notes are required bounded text")
+    if not isinstance(notes, str) or len(notes.strip()) < 10 or len(notes) > 2000:
+        raise ValueError("Reviewer administration decision notes must contain 10-2000 characters")
 
     with repository._connect() as connection:
         row = connection.execute(
