@@ -87,7 +87,7 @@ def test_checker_approval_commits_domain_mutation_and_request_decision_atomicall
     request_id = created["response"]["request_id"]
     result = decide_review_action_request(
         repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
-        idempotency_key="checker-approval-key-0001",
+        idempotency_key="checker-approval-key-0001", notes="Checker independently reviewed the promotion evidence and request.",
     )
     replay = decide_review_action_request(
         repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
@@ -118,7 +118,7 @@ def test_maker_cannot_approve_own_persisted_request(tmp_path):
     with pytest.raises(ReviewerAuthorizationError, match="cannot approve their own"):
         decide_review_action_request(
             repo, principal(MAKER), request_id=request_id, decision="APPROVE",
-            idempotency_key="self-approval-key-0001",
+            idempotency_key="self-approval-key-0001", notes="Checker independently reviewed the promotion evidence and request.",
         )
     with repo._connect() as connection:
         assert connection.execute(
@@ -148,12 +148,12 @@ def test_approved_request_cannot_be_decided_by_a_different_checker(tmp_path):
     request_id = request(repo)["response"]["request_id"]
     decide_review_action_request(
         repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
-        idempotency_key="checker-approval-key-0002",
+        idempotency_key="checker-approval-key-0002", notes="Checker independently reviewed the promotion evidence and request.",
     )
     with pytest.raises(ReviewerAuthorizationError, match="no longer pending"):
         decide_review_action_request(
             repo, principal("other-checker"), request_id=request_id, decision="APPROVE",
-            idempotency_key="different-checker-key-0001",
+            idempotency_key="different-checker-key-0001", notes="Checker independently reviewed the promotion evidence and request.",
         )
 
 def test_request_creation_is_idempotent_and_payload_is_immutable(tmp_path):
