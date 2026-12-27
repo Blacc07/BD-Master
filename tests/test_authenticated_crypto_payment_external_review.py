@@ -179,7 +179,7 @@ def test_unlinked_direct_payment_activity_rows_cannot_pass_qualification(tmp_pat
                    company_id,pipeline,metric_name,value,source_url,observed_at,
                    method,reviewed_by,reviewed_at,created_at
                ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
-            ("company-1", "crypto_payments", "payment_activity", 2_500_000,
+            ("company-1", "crypto_payments", "payment_activity", 85,
              source_url, now, "legacy direct insert", "forged-reviewer",
              now, now),
         )
