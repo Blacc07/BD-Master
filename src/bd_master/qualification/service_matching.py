@@ -117,6 +117,17 @@ _LIQUIDITY_PROVIDER_ACTIVITY_PATTERNS = (
     r"\b(?:we|our company|our team)\s+(?:provide|offers?|delivers?|operates?)\b.{0,100}\b(?:market[ -]making|liquidity provision|liquidity management)\b",
 )
 
+# Explicit procurement language must remain eligible for the paid-buyer
+# matcher even when the same excerpt also contains "seeking market makers".
+_LIQUIDITY_BUYER_PROCUREMENT_PATTERNS = (
+    r"\bseeking (?:an? )?(?:external )?(?:market maker|liquidity provider)\b",
+    r"\bseeking (?:a )?liquidity partners? for (?:its )?(?:(?:new|additional) )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
+    r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market maker|liquidity provider)\b",
+    r"\b(?:market[ -]making|liquidity) (?:services? )?(?:RFP|request for proposal|mandate)\b",
+    r"\b(?:need|needs|require|requires|looking for) (?:an? )?(?:external )?(?:market maker|liquidity provider|liquidity support)\b",
+    r"\b(?:improv(?:e|ing)|strengthen(?:ing)?|expand(?:ing)?) (?:its )?(?:market )?liquidity (?:depth|coverage|across venues)\b",
+)
+
 
 def classify_liquidity_opportunity_signal(excerpt: str) -> str:
     """Classify liquidity-related evidence without conflating partner onboarding with paid buyer intent.
@@ -131,6 +142,8 @@ def classify_liquidity_opportunity_signal(excerpt: str) -> str:
         return "internal_build"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_PROVIDER_ACTIVITY_PATTERNS):
         return "provider_activity"
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_BUYER_PROCUREMENT_PATTERNS):
+        return "unclassified"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_PARTNER_CHANNEL_PATTERNS):
         return "partner_channel"
     return "unclassified"
