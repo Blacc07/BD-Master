@@ -281,3 +281,21 @@ def test_hft_requires_account_control_and_trading_activity_from_distinct_externa
 
     assert decision.status == "QUALIFIED_HIGH"
     assert decision.submission_eligible is True
+
+
+def test_verifies_explicit_crypto_payment_integration_intent_for_buyer_qualification():
+    result = verify_first_party_page(
+        {"company_id": "co_4", "name": "Example Commerce", "website": "https://commerce.example"},
+        _page(
+            "Example Commerce is an e-commerce marketplace serving business customers. "
+            "We plan to integrate stablecoin payments at checkout.",
+            url="https://commerce.example/about",
+            title="Example Commerce",
+        ),
+        "crypto_payments",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "crypto_payment_integration_intent" in claims
+    assert "business_customer_or_merchant_focus" in claims
+    assert "crypto_payment_product_or_infrastructure" not in claims
