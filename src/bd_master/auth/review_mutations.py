@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import json
 from typing import Any
 
-from bd_master.auth.entra import ReviewerPrincipal
+from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
 from bd_master.auth.transactions import execute_protected_review_transaction
 from bd_master.database.repository import SQLiteRepository
 from bd_master.discovery.review import validate_transition
