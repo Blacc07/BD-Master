@@ -26,7 +26,7 @@ def principal(subject=SUBJECT):
     )
 
 
-def repository(tmp_path, capabilities=("signals:review",)):
+def repository(tmp_path, capabilities=("companies:promote",)):
     repo = SQLiteRepository(tmp_path / "review-transaction.sqlite3")
     now = datetime.now(timezone.utc).isoformat()
     with repo._connect() as connection:
@@ -70,9 +70,9 @@ def execute(repo, *, key="review-transaction-key-0001", mutation=None,
         return {"company_id": "company-1", "status": "REVIEW_REQUIRED"}
 
     return execute_protected_review_transaction(
-        repo, principal(), "signal.review",
+        repo, principal(), "signal.promote",
         idempotency_key=key,
-        request_payload=request or {"signal_id": "signal-1", "decision": "DISMISS"},
+        request_payload=request or {"signal_id": "signal-1", "decision": "PROMOTE"},
         event_type="signal.reviewed",
         entity_type="signal",
         entity_id="signal-1",
