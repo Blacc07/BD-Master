@@ -267,6 +267,11 @@ def match_services_to_prospect_evidence(
         r"\bmarket[ -]making partner(?:ship)?\b",
         r"\bliquidity partner(?:ship)?\b",
         r"\b(?:need|needs|require|requires) (?:a )?(?:market maker|liquidity provider)\b",
+        r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market maker|liquidity provider)\b",
+        r"\b(?:external|third[ -]party|outsourced) (?:market[ -]making|liquidity provider)\b",
+        r"\b(?:market[ -]making|liquidity) (?:services? )?(?:RFP|request for proposal|mandate)\b",
+        r"\binvit(?:e|ing) (?:proposals?|bids?) (?:for|from) (?:market[ -]making|liquidity)\b",
+        r"\boutsourc\w* (?:its |our )?(?:market[ -]making|liquidity management)\b",
     )
     market_launch_patterns = (
         r"\btoken generation event\b", r"\bTGE\b", r"\btoken launch\b",
@@ -277,6 +282,9 @@ def match_services_to_prospect_evidence(
         r"\bseeking (?:HFT|high[ -]frequency trading|low[ -]latency) (?:technology|infrastructure|partners?|execution)\b",
         r"\bbuilding (?:an? )?(?:HFT|high[ -]frequency trading) (?:team|infrastructure|platform|desk)\b",
         r"\bexpanding (?:its )?(?:HFT|high[ -]frequency trading|low[ -]latency trading) (?:team|infrastructure|operations)\b",
+        r"\b(?:engage|appoint|select|onboard|contract)\w* (?:an? )?(?:external )?(?:HFT|high[ -]frequency trading|low[ -]latency execution) (?:provider|partner|team|specialist)\b",
+        r"\b(?:external|third[ -]party|outsourced) (?:HFT|high[ -]frequency trading|low[ -]latency execution) (?:services?|provider|partner|capability)\b",
+        r"\boutsourc\w* (?:its |our )?(?:HFT|high[ -]frequency trading|low[ -]latency execution)\b",
     )
 
     def build_buyer_match(
