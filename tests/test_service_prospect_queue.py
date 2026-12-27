@@ -464,3 +464,13 @@ def test_bounded_contact_research_skips_existing_contact_candidates(monkeypatch)
     }], max_companies=1)
     assert result["companies_skipped"] == 1
     assert result["companies_researched"] == 0
+
+
+def test_service_prospects_parser_supports_bounded_contact_research():
+    from bd_master import __main__ as cli
+
+    args = cli.build_parser().parse_args([
+        "service-prospects", "--research-contacts", "--max-contact-companies", "7",
+    ])
+    assert args.research_contacts is True
+    assert args.max_contact_companies == 7
