@@ -607,3 +607,107 @@ def create_pipeline_evidence(
         entity_id=company_id, audit_payload=request, mutation=mutation,
         maker_principal_id=maker_principal_id,
     )
+
+
+def create_reviewed_commercial_metric(
+    repository: SQLiteRepository,
+    principal: ReviewerPrincipal,
+    *,
+    maker_principal_id: tuple[str, str],
+    company_id: str,
+    pipeline: str,
+    metric_name: str,
+    value: float,
+    source_url: str,
+    observed_at: str,
+    method: str,
+    review_request_id: str | None = None,
+    idempotency_key: str,
+) -> dict:
+    """Persist one evidence-backed metric after independent reviewer approval."""
+    from urllib.parse import urlparse
+    from bd_master.database.repository import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS
+    from bd_master.models import Pipeline
+
+    selected_pipeline = Pipeline(pipeline).value
+    if not isinstance(company_id, str) or not company_id.strip():
+        raise ValueError("A company ID is required")
+    if metric_name not in PIPELINE_DIMENSIONS[selected_pipeline]:
+        raise ValueError("Commercial metric is not supported for the selected pipeline")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
+        raise ValueError("Commercial metric value must be between zero and one hundred")
+    if not isinstance(method, str) or not method.strip() or len(method) > 1024:
+        raise ValueError("A bounded reviewer-authored metric method is required")
+    parsed = urlparse(source_url) if isinstance(source_url, str) else None
+    try:
+        standard_port = parsed.port in (None, 443) if parsed else False
+    except ValueError:
+        standard_port = False
+    if (not parsed or parsed.scheme != "https" or not parsed.hostname
+            or parsed.username or parsed.password or not standard_port):
+        raise ValueError("Metric source URL must be credential-free standard-port HTTPS")
+    try:
+        observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("Metric observation time must be ISO-8601") from exc
+    if observed.tzinfo is None or observed.utcoffset() is None:
+        raise ValueError("Metric observation time must include a timezone")
+    now_dt = datetime.now(timezone.utc)
+    if observed > now_dt + timedelta(minutes=5):
+        raise ValueError("Metric observation time is materially in the future")
+    normalized_observed = observed.astimezone(timezone.utc).isoformat()
+    required_claims = METRIC_EVIDENCE_CLAIMS[selected_pipeline][metric_name]
+    request = {
+        "company_id": company_id, "pipeline": selected_pipeline,
+        "metric_name": metric_name, "value": float(value),
+        "source_url": source_url, "observed_at": normalized_observed,
+        "method": method.strip(),
+    }
+    if review_request_id is not None:
+        request["review_request_id"] = review_request_id
+
+    def mutation(connection: Any) -> dict:
+        if connection.execute(
+            "SELECT 1 FROM companies WHERE company_id=?", (company_id,),
+        ).fetchone() is None:
+            raise KeyError(f"Unknown company: {company_id}")
+        placeholders = ",".join("?" for _ in required_claims)
+        evidence = connection.execute(
+            f"""SELECT 1 FROM evidence
+                WHERE company_id=? AND pipeline=? AND source_url=?
+                  AND claim IN ({placeholders}) LIMIT 1""",
+            (company_id, selected_pipeline, source_url, *sorted(required_claims)),
+        ).fetchone()
+        if evidence is None:
+            raise ValueError("Metric source lacks the required pipeline-scoped reviewed evidence")
+        now = now_dt.isoformat()
+        cursor = connection.execute(
+            """INSERT OR IGNORE INTO reviewed_commercial_metrics(
+                   company_id,pipeline,metric_name,value,source_url,observed_at,
+                   method,reviewed_by,reviewed_at,created_at
+               ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (company_id, selected_pipeline, metric_name, float(value), source_url,
+             normalized_observed, method.strip(), principal.subject, now, now),
+        )
+        if not cursor.rowcount:
+            raise ValueError("A reviewed metric already exists for this observation")
+        metric_id = int(cursor.lastrowid)
+        if review_request_id is not None:
+            _complete_review_action_request(
+                connection, request_id=review_request_id, operation="reviewed_metric.create",
+                maker_principal_id=maker_principal_id, checker=principal,
+            )
+        return {
+            "metric_id": metric_id, "company_id": company_id,
+            "pipeline": selected_pipeline, "metric_name": metric_name,
+            "value": float(value), "reviewed_by": principal.subject,
+            "observed_at": normalized_observed,
+        }
+
+    return execute_protected_review_transaction(
+        repository, principal, "reviewed_metric.create",
+        idempotency_key=idempotency_key, request_payload=request,
+        event_type="commercial_metric.reviewed", entity_type="company",
+        entity_id=company_id, audit_payload=request, mutation=mutation,
+        maker_principal_id=maker_principal_id,
+    )
