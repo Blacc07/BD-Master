@@ -165,3 +165,29 @@ def test_hft_corroboration_runs_through_persisted_maker_checker_request(tmp_path
         assert request["status"] == "APPROVED"
         assert request["decided_by_subject"] == CHECKER
         assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
+
+
+def test_hft_maker_request_rejects_approval_without_explicit_independence_confirmation(tmp_path):
+    repository, registered, candidate_id = setup_candidate(tmp_path)
+    with pytest.raises(ValueError, match="independent-publisher confirmations"):
+        create_review_action_request(
+            repository, principal(MAKER), operation="hft_corroboration.review",
+            payload={
+                "company_id": registered.company_id,
+                "corroboration_id": candidate_id,
+                "decision": "APPROVE_AS_EVIDENCE",
+                "claim_category": "MARKET_MAKING",
+                "metric_name": "liquidity_and_trading_activity",
+                "metric_value": 84,
+                "method": "Independent analyst rubric review of the public article.",
+                "evidence_confidence": 0.88,
+                "company_attribution_confirmed": True,
+                "activity_claim_attribution_confirmed": True,
+                "independent_publisher_confirmed": False,
+                "notes": "Publisher ownership and company attribution checked.",
+            },
+            idempotency_key="hft-invalid-maker-proposal-01",
+        )
+    with repository._connect() as connection:
+        assert connection.execute("SELECT count(*) FROM review_action_requests").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 0
