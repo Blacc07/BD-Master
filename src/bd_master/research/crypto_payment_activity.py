@@ -116,6 +116,53 @@ def assess_crypto_payment_first_party_observation(
             break
 
     business = any(item["business_payment_language"] for item in findings)
+    buyer_fit_findings = []
+    buyer_seen = set()
+    buyer_patterns = {
+        "MERCHANT_OR_MARKETPLACE_PLATFORM": (
+            r"\bmarketplace\b", r"\be[ -]?commerce platform\b",
+            r"\bmerchant platform\b", r"\bonline retailers?\b",
+            r"\bmerchant acquiring\b",
+        ),
+        "CROSS_BORDER_PAYMENT_FLOWS": (
+            r"\bcross[ -]border payments?\b", r"\binternational payments?\b",
+            r"\bglobal payouts?\b", r"\binternational remittance\b",
+            r"\bforeign exchange payments?\b",
+        ),
+        "PAYMENT_INTEGRATION_INTENT": (
+            r"\b(?:looking|seeking|plans?|planning|announced|launching) to (?:integrate|add|support|accept) (?:crypto|cryptocurrency|stablecoin) payments?\b",
+            r"\bcrypto payment integration\b", r"\bstablecoin payment integration\b",
+            r"\baccept(?:ing)? cryptocurrency at checkout\b",
+            r"\badd(?:ing)? crypto as a payment method\b",
+        ),
+    }
+    for category, patterns in buyer_patterns.items():
+        for pattern in patterns:
+            for match in re.finditer(pattern, text, re.IGNORECASE):
+                start, end = match.span()
+                if _NEGATION.search(text[max(0, start - 100):start]):
+                    continue
+                key = (category, start, end)
+                if key in buyer_seen:
+                    continue
+                buyer_seen.add(key)
+                left, right = max(0, start - 180), min(len(text), end + 180)
+                buyer_fit_findings.append({
+                    "signal_category": category,
+                    "signal_phrase": match.group(0),
+                    "excerpt": " ".join(text[left:right].split()),
+                    "character_start": start,
+                    "character_end": end,
+                    "review_status": "UNREVIEWED",
+                    "qualification_usable": False,
+                })
+                if len(buyer_fit_findings) >= max_findings:
+                    break
+            if len(buyer_fit_findings) >= max_findings:
+                break
+        if len(buyer_fit_findings) >= max_findings:
+            break
+
     consumer_only = bool(findings) and not business
     return {
         "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE",
@@ -124,6 +171,9 @@ def assess_crypto_payment_first_party_observation(
         "retrieved_at": retrieved_at,
         "finding_count": len(findings),
         "findings": findings,
+        "buyer_fit_signal_count": len(buyer_fit_findings),
+        "buyer_fit_signals": buyer_fit_findings,
+        "buyer_fit_status": "POTENTIAL_BUYER_REQUIRES_REVIEW" if buyer_fit_findings else "NO_BUYER_SIGNAL_FOUND",
         "business_payment_language_found": business,
         "consumer_or_exchange_language_only": consumer_only,
         "assessment": (
@@ -138,6 +188,8 @@ def assess_crypto_payment_first_party_observation(
             "Business payment wording does not establish merchant adoption, payment volume, revenue, or commercial capacity.",
             "Consumer wallet or exchange language alone is not a business crypto-payment use case.",
             "Absence of a phrase is not evidence that the company does not provide payment infrastructure.",
+            "Buyer-fit signals identify possible customers of crypto payment infrastructure; they do not establish intent unless an explicit integration-intent phrase is present.",
+            "Buyer-fit signals are separate from evidence that a company already sells crypto-payment services.",
             "This assessment does not change qualification scores, hard gates, or internal submissions.",
         ],
     }
