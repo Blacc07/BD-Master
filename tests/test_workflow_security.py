@@ -17,9 +17,10 @@ def test_daily_discovery_is_bound_to_protected_main_environment():
 
 def test_daily_discovery_removes_temporary_encryption_key_files():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
-    assert 'trap \'rm -f "$RUNNER_TEMP/bd-master-state.key"\' EXIT' not in workflow
-    assert 'trap cleanup EXIT' in workflow
-    assert 'rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"' in workflow
+    persistence = workflow.split("Encrypt and persist SQLite state on private state branch", 1)[1]
+    assert 'trap \'rm -f "$RUNNER_TEMP/bd-master-state.key"\' EXIT' not in persistence
+    assert 'trap cleanup EXIT' in persistence
+    assert 'rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"' in persistence
 
 
 def test_daily_discovery_defines_and_cleans_encrypted_state_temp_files():
