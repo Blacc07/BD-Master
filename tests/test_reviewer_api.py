@@ -590,6 +590,8 @@ def test_first_party_verification_queue_is_company_scoped_and_authenticated(tmp_
         path="/v1/companies/company-1/first-party-verifications", body=b"",
     )
     assert result["status"] == "200 OK"
+    assert result["headers"]["Cache-Control"] == "no-store"
+    assert result["headers"]["X-Content-Type-Options"] == "nosniff"
     assert body == {"assessments": []}
 
 
