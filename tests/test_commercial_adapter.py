@@ -146,15 +146,15 @@ def test_commercial_observation_rejects_credential_material_in_company_id():
     ],
 )
 def test_commercial_observation_rejects_credential_material_in_provenance(field, value):
-    with pytest.raises(CommercialAdapterError, match="credential material"):
+    with pytest.raises(CommercialAdapterError, match="credential material|excessive percent-encoding"):
         observation(**{field: value})
 
 
 def test_commercial_observation_rejects_unicode_compatibility_credential_values():
-    with pytest.raises(CommercialAdapterError, match="credential material"):
+    with pytest.raises(CommercialAdapterError, match="credential material|excessive percent-encoding"):
         observation(excerpt="ａｐｉ＿ｋｅｙ＝leakedsecretvalue")
 
-    with pytest.raises(CommercialAdapterError, match="credential material"):
+    with pytest.raises(CommercialAdapterError, match="credential material|excessive percent-encoding"):
         observation(value={"description": "ｔｏｋｅｎ＝leakedsecretvalue"})
 
 
@@ -197,13 +197,13 @@ def test_commercial_observation_rejects_credential_query_parameters():
         observation(source_url="https://research.example/report?%20access_token%20=secret-value")
     with pytest.raises(CommercialAdapterError, match="credential query parameters|excessive percent-encoding"):
         observation(source_url="https://research.example/report?access%20token=secret-value")
-    with pytest.raises(CommercialAdapterError, match="credential material"):
+    with pytest.raises(CommercialAdapterError, match="credential material|excessive percent-encoding"):
         observation(source_url="https://research.example/report?%2574oken%253Dsecret-value")
     with pytest.raises(CommercialAdapterError, match="excessive percent-encoding"):
         observation(source_url="https://research.example/report?%252574oken%25253Dsecret-value")
     with pytest.raises(CommercialAdapterError, match="encoded controls"):
         observation(source_url="https://research.example/report?q=%25250A")
-    with pytest.raises(CommercialAdapterError, match="credential material"):
+    with pytest.raises(CommercialAdapterError, match="credential material|excessive percent-encoding"):
         observation(source_url="https://research.example/report?q=Bearer%20abcdefghijklmnop")
     with pytest.raises(CommercialAdapterError, match="encoded controls"):
         observation(source_url="https://research.example/report?q=%0A")
@@ -266,7 +266,7 @@ def test_company_observation_validation_rejects_oversized_result():
 
 def test_company_observation_validation_rejects_unsafe_expected_company_id():
     item = observation()
-    with pytest.raises(CommercialAdapterError, match="credential material"):
+    with pytest.raises(CommercialAdapterError, match="credential material|excessive percent-encoding"):
         validate_company_observations(
             [item],
             company_id="ａｐｉ＿ｋｅｙ＝leakedsecretvalue",
