@@ -89,6 +89,7 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
         "market_making_or_hft_activity",
         "institutional_or_professional_presence",
         "commercial_capacity",
+        "buying_signals",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
     _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control",
