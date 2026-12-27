@@ -192,3 +192,6 @@ remains a partner-channel signal. Unclassified evidence remains
 subject to the existing claim, identity, independent-source, metric,
 analyst-review, and submission gates. This is a conservative triage rule, not
 an autonomous qualification or outreach authorization.
+
+
+Payment intent may also be expressed as an explicit plan to build stablecoin-based payment services or connect a stablecoin network to an existing mobile-payment / payment-gateway platform. Such language can surface an integration candidate, but does not by itself establish an external supplier mandate, budget, or decision-maker; keep the record review-required.
