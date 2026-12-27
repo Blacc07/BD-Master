@@ -28,7 +28,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-27
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test commit and current integration head: `204b6e6f0398d6ea00ede2842e346e917f46ea67`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test commit: `204b6e6f0398d6ea00ede2842e346e917f46ea67`; current integration head: `396861079c98874060ac596921eaa4f0b7480c31` (documentation-only update after the code/test commit). PR #56 remains open, draft and unmerged.
 
 Recent reviewer-security implementation on this branch:
 - Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
@@ -39,7 +39,7 @@ Recent reviewer-security implementation on this branch:
 - CLI human-review mutation commands fail closed; legacy repository actor-string methods remain a migration blocker and must not be exposed by production routes.
 - Updated reviewer mutation inventory, API architecture and HFT corroboration operating documentation.
 
-**CI status:** Push run #3423 (`52059614216`) for exact head `204b6e6f0398d6ea00ede2842e346e917f46ea67` completed as failure before any job steps; the job returned `steps=null` and no retrievable logs. A job-only rerun was requested. Earlier exact-head runs #3390–#3419 show the same zero-step failure pattern. No pytest execution or pass is established for the current integration. Historical green runs do not verify this head.
+**CI status:** Current documentation head `396861079c98874060ac596921eaa4f0b7480c31` has no associated push or PR workflow run yet. Latest code/test head `204b6e6f0398d6ea00ede2842e346e917f46ea67` push run #3423 (`52059614216`) completed as failure before any job steps; the job returned `steps=null` and no retrievable logs. A job-only rerun was requested. Earlier exact-head runs #3390–#3419 show the same zero-step failure pattern. No pytest execution or pass is established for the current integration. Historical green runs do not verify this head.
 
 **Operational acceptance remains pending:** real Entra tenant/app registration and Conditional Access/MFA configuration; production TLS proxy and service identity; retirement or blocking of all remaining direct repository mutation paths; independent S3 Object Lock audit sink configuration and live acknowledgement drill; protected production-state environment/secret; real upload/download/decrypt/restore and application reconciliation; live-source smoke test; real-prospect shadow trials for both pipelines; monitoring/runbook verification; successful full CI on the exact release head; independent security review and operational sign-off. No production workflow or schedule has been activated.
 
