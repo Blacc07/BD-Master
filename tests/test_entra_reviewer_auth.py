@@ -116,7 +116,7 @@ def test_authentication_rejects_wrong_signature_and_unsupported_algorithm():
     with pytest.raises(entra.ReviewerAuthenticationError):
         authenticator().authenticate(token(key=other_key))
     with pytest.raises(entra.ReviewerAuthenticationError):
-        authenticator().authenticate(token(algorithm="HS256", key="shared-secret"))
+        authenticator().authenticate(token(algorithm="HS256", key="test-only-shared-secret-material-at-least-32-bytes"))
 
 
 def test_authentication_hides_jwks_and_jwt_errors():
