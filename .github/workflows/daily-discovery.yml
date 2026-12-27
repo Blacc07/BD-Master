@@ -46,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           keyfile="$RUNNER_TEMP/bd-master-state.key"
-          encrypted="$encrypted"
+          encrypted="$RUNNER_TEMP/bd-master-state.gpg"
           cleanup() {
             rm -f "$keyfile" "$encrypted"
           }
@@ -111,7 +111,7 @@ jobs:
       - name: Generate read-only portfolio readiness report
         run: |
           python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json
-      - name: Encrypt and persist SQLite state on private state branch
+      - name: Encrypt and persist SQLite state on encrypted state branch
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
         shell: bash
