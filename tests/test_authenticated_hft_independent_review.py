@@ -55,12 +55,13 @@ def seeded_repository(tmp_path):
     return repo
 
 
-def review(repo, *, maker=(ISSUER, MAKER), key="hft-independent-review-key-0001"):
+def review(repo, *, maker=(ISSUER, MAKER), key="hft-independent-review-key-0001",
+           source_url="https://exchange.example/proof"):
     return review_hft_independent_evidence(
         repo, principal(), maker_principal_id=maker,
         company_id="company-1", pipeline="market_making_hft",
         claim="company_exchange_account_control",
-        source_url="https://exchange.example/proof",
+        source_url=source_url,
         notes="Independent source and exact company attribution checked.",
         company_attribution_confirmed=True,
         claim_attribution_confirmed=True,
@@ -168,3 +169,13 @@ def test_hft_independent_review_request_approval_completes_persisted_maker_actio
         assert request_row["decided_by_subject"] == CHECKER
         assert review_row["reviewer"] == CHECKER
         assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
+
+
+
+def test_hft_independent_review_rejects_signed_source_url_before_audit(tmp_path):
+    repo = seeded_repository(tmp_path)
+    with pytest.raises(ValueError, match="credential or signed-URL"):
+        review(repo, source_url="https://exchange.example/proof?access_token=private-value")
+    with repo._connect() as connection:
+        assert connection.execute("SELECT count(*) FROM hft_independent_evidence_reviews").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 0
