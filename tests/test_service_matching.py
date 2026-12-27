@@ -108,6 +108,102 @@ def test_crypto_payment_pipeline_matches_only_crypto_payment_infrastructure():
     matches = match_services_to_qualified_decision(_decision(pipeline="crypto_payments"), load_service_catalogue())
     assert [item["service_id"] for item in matches] == ["crypto-payment-infrastructure"]
 
+@pytest.mark.parametrize(
+    ("opportunity_type", "excerpt", "metrics"),
+    [
+        (
+            "market_making",
+            "The foundation is inviting proposals for an external market-making mandate.",
+            {"buying_signals": 78.0, "market_quality_need": 74.0,
+             "professional_maturity": 72.0, "commercial_capacity": 70.0},
+        ),
+        (
+            "market_making",
+            "We intend to appoint an external liquidity provider for the new token markets.",
+            {"buying_signals": 78.0, "market_quality_need": 74.0,
+             "professional_maturity": 72.0, "commercial_capacity": 70.0},
+        ),
+        (
+            "hft",
+            "We intend to appoint an external low-latency execution provider.",
+            {"buying_signals": 78.0, "professional_maturity": 72.0,
+             "commercial_capacity": 70.0},
+        ),
+        (
+            "hft",
+            "The company is outsourcing its high-frequency trading infrastructure.",
+            {"buying_signals": 78.0, "professional_maturity": 72.0,
+             "commercial_capacity": 70.0},
+        ),
+    ],
+)
+def test_explicit_external_provider_mandates_are_recognized_as_buyer_intent(
+    opportunity_type, excerpt, metrics,
+):
+    evidence = [
+        {
+            "claim": "company_identity_and_first_party_presence",
+            "source_url": "https://company.example/about",
+            "excerpt": "Example company operates a digital-asset business.",
+        },
+        {
+            "claim": "institutional_or_professional_presence",
+            "source_url": "https://independent.example/profile/company",
+            "excerpt": "Independent coverage identifies Example as a professional digital-asset business.",
+        },
+        {
+            "claim": "buying_signals",
+            "source_url": "https://company.example/news",
+            "excerpt": excerpt,
+        },
+    ]
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence, metrics, load_service_catalogue(),
+    )
+    assert any(
+        item["service_id"] == "hft-market-making"
+        and item["opportunity_type"] == opportunity_type
+        for item in matches
+    )
+
+
+def test_provider_self_promotion_is_not_mistaken_for_a_buyer_mandate():
+    evidence = [
+        {
+            "claim": "company_identity_and_first_party_presence",
+            "source_url": "https://provider.example/about",
+            "excerpt": "Example provides digital-asset execution services.",
+        },
+        {
+            "claim": "institutional_or_professional_presence",
+            "source_url": "https://independent.example/profile/provider",
+            "excerpt": "Independent coverage identifies Example as a trading technology provider.",
+        },
+        {
+            "claim": "buying_signals",
+            "source_url": "https://provider.example/services",
+            "excerpt": "We provide outsourced high-frequency trading infrastructure to exchanges.",
+        },
+        {
+            "claim": "hft_activity",
+            "source_url": "https://provider.example/services",
+            "excerpt": "Our team operates HFT systems for clients.",
+        },
+    ]
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence,
+        {"buying_signals": 95.0, "professional_maturity": 95.0,
+         "commercial_capacity": 95.0},
+        load_service_catalogue(),
+    )
+    assert not [
+        item for item in matches
+        if item["service_id"] == "hft-market-making"
+        and item["opportunity_type"] == "hft"
+    ]
+
+
+
 
 def test_unqualified_prospects_never_receive_service_recommendations():
     assert match_services_to_qualified_decision(_decision(eligible=False), load_service_catalogue()) == []
