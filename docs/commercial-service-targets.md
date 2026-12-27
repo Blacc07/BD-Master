@@ -203,3 +203,10 @@ low-latency/HFT infrastructure engineers, and internal liquidity platforms as
 `internal_build`; those excerpts are retained in the evidence audit but
 excluded from paid-service matching unless separate procurement evidence is
 present.
+
+
+Explicit statements such as "need market-making as a service" or "need HFT as a
+service" are treated as buyer intent, while provider descriptions such as "we
+provide market-making as a service" are classified as provider activity. This
+distinction prevents service-category wording alone from turning a provider
+into a prospect or suppressing a genuine outsourcing request.
