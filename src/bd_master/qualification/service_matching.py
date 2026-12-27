@@ -110,6 +110,8 @@ _LIQUIDITY_PARTNER_CHANNEL_PATTERNS = (
 
 _LIQUIDITY_INTERNAL_BUILD_PATTERNS = (
     r"\b(?:hiring|recruiting) (?:a |an )?(?:(?:senior|staff|lead|principal) )?(?:quantitative trader|market maker|liquidity trader|trading engineer|low[ -]latency engineer|(?:low[ -]latency|HFT|high[ -]frequency trading) infrastructure engineer)\b",
+    r"\b(?:hiring|recruiting) (?:a |an )?(?:head|director|lead|manager) of (?:liquidity|market structure|trading and liquidity)\b",
+    r"\b(?:hiring|recruiting) (?:a |an )?(?:trading and liquidity strategy lead|liquidity strategy lead|market structure lead)\b",
     r"\b(?:hiring|recruiting) (?:(?:senior[ /-]+staff|senior|staff|lead|principal) )?(?:software|systems|backend|infrastructure) engineers? (?:for|to join) (?:our|its|the) liquidity platform\b",
     r"\b(?:build|building|expand|expanding) (?:our|its|the) (?:in[ -]house )?(?:HFT|high[ -]frequency trading|low[ -]latency trading|market[ -]making|liquidity|quantitative trading) (?:execution )?(?:team|desk|capability|platform|infrastructure)\b",
 )
