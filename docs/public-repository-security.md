@@ -48,7 +48,13 @@ tar -xzf "$archive" -C bd-master-reports
 rm -f "$archive"
 ```
 
-The extracted bundle contains `service-prospects.csv`, `service-prospects-run-report.json`, `autonomous-run-report.json`, `portfolio-readiness.json` and `report-manifest.json`. Verify each report against the manifest before importing or sharing it; for example, from the extracted directory run `sha256sum -c <(python -c 'import json; m=json.load(open("report-manifest.json")); print("".join(f"{x[\"sha256\"]}  {x[\"path\"]}\\n" for x in m["files"]))')`. Confirm the manifest commit SHA and workflow-run ID match the Actions run you downloaded. Treat the extracted directory as confidential business data and store it only in an access-controlled location. Remove local plaintext copies when no longer needed.
+The extracted bundle contains `service-prospects.csv`, `service-prospects-run-report.json`, `autonomous-run-report.json`, `portfolio-readiness.json` and `report-manifest.json`. Verify every report hash before importing or sharing it; from the extracted directory run:
+
+```bash
+python -c 'import json,hashlib,pathlib; m=json.load(open("report-manifest.json")); assert all(hashlib.sha256(pathlib.Path(x["path"]).read_bytes()).hexdigest()==x["sha256"] for x in m["files"]); print("Report hashes verified")'
+```
+
+Confirm the manifest commit SHA and workflow-run ID match the Actions run you downloaded. Treat the extracted directory as confidential business data and store it only in an access-controlled location. Remove local plaintext copies when no longer needed.
 
 ## Key rotation and incident response
 
