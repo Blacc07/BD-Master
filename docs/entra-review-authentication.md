@@ -68,7 +68,8 @@ Both tokens must satisfy the same tenant, client allowlist, app-role, and authen
 Available endpoints (all POST except `/health`):
 
 - `/v1/reviews/signals/{signal_id}`
-- `/v1/review-requests` (maker submits a fixed operation and operation-specific payload)
+- `GET /v1/review-requests` (list pending requests only for operations covered by the caller's current capabilities)
+- `POST /v1/review-requests` (maker submits a fixed operation and operation-specific payload)
 - `/v1/review-requests/{request_id}/decision` (checker approves or rejects the persisted maker request)
 - `/v1/reviewer-admin/requests`
 - `/v1/reviewer-admin/requests/{request_id}/decision`
@@ -156,6 +157,6 @@ The separate two-person bootstrap command authenticates two distinct Entra princ
 
 ## Persisted maker-checker requests
 
-Maker-checker operations are not exposed as direct checker calls with a supplied maker subject. A maker creates a pending request using `/v1/review-requests`, with one of the fixed operations `signal.promote`, `first_party_verification.review`, `hft_independent_evidence.review`, or `public_contact.review`. The server derives the maker identity from the verified Entra token, checks the corresponding capability, validates the operation-specific payload shape, and stores the immutable request plus an audit-outbox event. The maker request does not perform the business mutation.
+Maker-checker operations are not exposed as direct checker calls with a supplied maker subject. A maker creates a pending request using `POST /v1/review-requests`, with one of the fixed operations `signal.promote`, `first_party_verification.review`, `hft_independent_evidence.review`, or `public_contact.review`. The server derives the maker identity from the verified Entra token, checks the corresponding capability, validates the operation-specific payload shape, and stores the immutable request plus an audit-outbox event. The maker request does not perform the business mutation.
 
-A different reviewer submits `/v1/review-requests/{request_id}/decision`. The API loads the maker identity and operation from the persisted row. Approval dispatches only to the matching protected service; the service changes the request to APPROVED inside the same transaction as the business mutation, idempotency response, and audit-outbox event. Rejection changes only the request state and audit outbox. A caller cannot replace the stored maker identity, change the operation, or alter the request payload at decision time.
+A different reviewer can inspect capability-filtered pending requests using `GET /v1/review-requests`, then submits `/v1/review-requests/{request_id}/decision`. The API loads the maker identity and operation from the persisted row. Approval dispatches only to the matching protected service; the service changes the request to APPROVED inside the same transaction as the business mutation, idempotency response, and audit-outbox event. Rejection changes only the request state and audit outbox. A caller cannot replace the stored maker identity, change the operation, or alter the request payload at decision time.
