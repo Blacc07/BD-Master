@@ -118,7 +118,7 @@ Apply hard gates before scoring:
 5. Confirm the exact use case and avoid duplicate opportunities.
 6. Keep unknown facts unknown; missing data never passes a gate.
 
-Score each service opportunity independently. A high generic crypto-company score must never compensate for absent service fit. Keep evidence confidence separate from commercial attractiveness. Public contacts improve actionability but must never be invented.
+Each service-fit score is the arithmetic mean of that service's configured evidence-backed metric dimensions and is labelled as a rubric score, not a probability or guaranteed conversion likelihood. Evidence confidence is reported separately. Buying-signal strength, operational maturity, market-quality need, payment fit and ability-to-pay indicators must remain individually visible; missing dimensions never become zero-valued facts or silently pass a gate. The same company may have three independent service-opportunity records, each with its own stable ID, evidence set, score, buyer-role ranking and next action.\n\nScore each service opportunity independently. A high generic crypto-company score must never compensate for absent service fit. Keep evidence confidence separate from commercial attractiveness. Public contacts improve actionability but must never be invented.
 
 ## Business-development output and measurement
 
