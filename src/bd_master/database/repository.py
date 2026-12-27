@@ -21,7 +21,10 @@ from bd_master.qualification.automated_analyst import (
 from bd_master.qualification.opportunities import build_business_opportunities
 from bd_master.qualification.service_matching import (
     load_service_catalogue, match_services_to_qualified_decision,
+    match_services_to_prospect_evidence,
 )
+from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
+from bd_master.qualification.automated_metrics import build_automated_commercial_metrics
 from bd_master.qualification.first_party_verification import SOURCE_RELIABILITY
 from bd_master.qualification.rules import qualify
 from bd_master.scoring.score import score_opportunity
@@ -2445,6 +2448,113 @@ class SQLiteRepository:
                     }
             result.append(item)
         return result
+
+    def list_service_prospect_candidates(self, pipeline: str | None = None) -> list[dict]:
+        """Return identity-verified prospects whose reviewed evidence matches a sellable service.
+
+        This queue is deliberately separate from qualified submissions: it can
+        surface a token/project liquidity need or a payment-integration buyer
+        without asserting the company itself already operates HFT or crypto
+        payment infrastructure.
+        """
+        selected = [Pipeline(pipeline)] if pipeline else list(Pipeline)
+        catalogue = load_service_catalogue()
+        prospects = []
+        for company in self.list_companies():
+            for selected_pipeline in selected:
+                pipeline_value = selected_pipeline.value
+                try:
+                    reviewed_metrics = self.list_reviewed_commercial_metrics(
+                        company["company_id"], pipeline_value,
+                    )
+                    base_payload = build_reviewed_evidence_payload(
+                        self, company["company_id"], pipeline_value, reviewed_metrics,
+                    )
+                    automated_metrics = build_automated_commercial_metrics(
+                        pipeline_value, base_payload.get("evidence", []),
+                    )
+                    combined_metrics = {**automated_metrics, **reviewed_metrics}
+                    payload = (
+                        build_reviewed_evidence_payload(
+                            self, company["company_id"], pipeline_value, combined_metrics,
+                        )
+                        if combined_metrics != reviewed_metrics else base_payload
+                    )
+                    if payload.get("identity_status") != "VERIFIED":
+                        continue
+                    score_breakdown = {
+                        name: float(record["value"])
+                        for name, record in payload.get("commercial_metrics", {}).items()
+                        if isinstance(record, dict)
+                        and isinstance(record.get("value"), (int, float))
+                        and not isinstance(record.get("value"), bool)
+                    }
+                    matches = match_services_to_prospect_evidence(
+                        pipeline_value, payload.get("evidence", []),
+                        score_breakdown, catalogue,
+                    )
+                    if not matches:
+                        continue
+                    contacts = self.list_contacts(company["company_id"])
+                    contact_refs = [
+                        {
+                            "full_name": contact["full_name"],
+                            "role": contact["role"],
+                            "source_url": contact["source_url"],
+                            "email": contact.get("email"),
+                        }
+                        for contact in contacts
+                    ]
+                    for recommendation in matches:
+                        if contact_refs:
+                            recommendation["pitch_brief"]["decision_maker"] = {
+                                "status": "SOURCE_ATTRIBUTED_PUBLIC_CONTACTS_AVAILABLE",
+                                "contacts": contact_refs,
+                                "selection_guidance": (
+                                    "Select a contact whose published role matches this service. "
+                                    "A title alone does not establish buying authority."
+                                ),
+                            }
+                    evidence = payload.get("evidence", [])
+                    confidence = (
+                        round(sum(item["source_reliability"] for item in evidence) / len(evidence) * 100, 2)
+                        if evidence else 0.0
+                    )
+                    prospects.append({
+                        "company_id": company["company_id"],
+                        "name": company["name"],
+                        "website": company["website"],
+                        "country": company.get("country"),
+                        "pipeline": pipeline_value,
+                        "status": "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
+                        "submission_eligible": False,
+                        "outreach_authorized": False,
+                        "opportunity_score": None,
+                        "evidence_confidence": confidence,
+                        "reviewed_evidence_count": len(evidence),
+                        "score_breakdown": score_breakdown,
+                        "service_recommendations": matches,
+                        "contacts": contacts,
+                        "decision_maker_count": len(contacts),
+                        "next_action": (
+                            "Review service need, confirm timing and buyer role, then approve the "
+                            "prospect through the protected business-development workflow."
+                        ),
+                    })
+                except (KeyError, ValueError, TypeError, sqlite3.Error):
+                    # A missing or malformed company/pipeline record must not
+                    # stop the rest of the prospect queue from being evaluated.
+                    continue
+        prospects.sort(
+            key=lambda item: (
+                max((match.get("matched_metrics", {}).get("buying_signals", {}).get("value", 0)
+                     for match in item["service_recommendations"]), default=0),
+                item["evidence_confidence"],
+                item["name"].casefold(),
+            ),
+            reverse=True,
+        )
+        return prospects
 
     def save_research_page_observations(
         self, company_id: str, pages: list[dict], actor: str = "research_automation"
