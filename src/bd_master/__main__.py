@@ -738,9 +738,75 @@ def _run_submissions(args) -> None:
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
+def _research_public_contacts_for_service_prospects(repo, prospects, max_companies: int = 10) -> dict:
+    """Research one official team page per bounded set of prospects; save candidates only."""
+    if isinstance(max_companies, bool) or not isinstance(max_companies, int) or not 1 <= max_companies <= 50:
+        raise ValueError("max_contact_companies must be an integer from 1 to 50")
+    companies = {}
+    for item in prospects:
+        companies.setdefault(item["company_id"], item)
+    researched = inserted = skipped = failed = 0
+    outcomes = []
+    for company_id, item in list(companies.items())[:max_companies]:
+        if repo.list_contacts(company_id) or repo.list_public_contact_candidates(company_id):
+            skipped += 1
+            outcomes.append({"company_id": company_id, "status": "CONTACTS_OR_CANDIDATES_ALREADY_EXIST"})
+            continue
+        researched += 1
+        try:
+            links = discover_first_party_research_links(item["website"], max_candidates=10)
+            candidates = links.get("candidate_urls", {}).get("decision_makers", [])
+            if not candidates:
+                outcomes.append({"company_id": company_id, "status": "NO_OFFICIAL_DECISION_MAKER_PAGE_FOUND"})
+                continue
+            selected = candidates[0]
+            people = discover_public_people(
+                official_website=item["website"],
+                page_url=selected["url"],
+                company_name=item["name"],
+            )
+            saved = repo.save_public_contact_candidates(company_id, people)
+            inserted += saved
+            outcomes.append({
+                "company_id": company_id,
+                "status": "UNREVIEWED_PUBLIC_CONTACT_CANDIDATES_SAVED" if saved
+                else "NO_EXPLICIT_PERSON_JSON_LD_FOUND",
+                "candidate_count": saved,
+                "source_url": people.get("source_url"),
+            })
+        except Exception as exc:
+            failed += 1
+            outcomes.append({
+                "company_id": company_id,
+                "status": "RESEARCH_FAILED",
+                "error": type(exc).__name__,
+            })
+    return {
+        "companies_researched": researched,
+        "companies_skipped": skipped,
+        "candidates_saved": inserted,
+        "failures": failed,
+        "outcomes": outcomes,
+        "safety": {
+            "official_domain_only": True,
+            "maximum_team_pages_per_company": 1,
+            "unreviewed_candidates_only": True,
+            "contacts_promoted": 0,
+            "outreach_authorized": False,
+        },
+    }
+
+
 def _run_service_prospects(args) -> None:
     repo = _repository(args)
     prospects = repo.list_service_prospect_candidates(args.pipeline)
+    contact_research = (
+        _research_public_contacts_for_service_prospects(
+            repo, prospects, args.max_contact_companies,
+        ) if args.research_contacts else None
+    )
+    if contact_research is not None:
+        prospects = repo.list_service_prospect_candidates(args.pipeline)
     persisted = repo.save_service_prospect_opportunities(prospects)
     if args.export_csv:
         destination = export_submissions(prospects, args.export_csv)
@@ -750,6 +816,7 @@ def _run_service_prospects(args) -> None:
             "opportunity_count": len(prospects),
             "company_count": len({item.get("company_id") for item in prospects}),
             "persisted_opportunities": persisted,
+            "contact_research": contact_research,
             "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in prospects),
             "outreach_sent": False,
             "outreach_authorized": False,
@@ -760,6 +827,7 @@ def _run_service_prospects(args) -> None:
             "opportunity_count": len(prospects),
             "company_count": len({item.get("company_id") for item in prospects}),
             "persisted_opportunities": persisted,
+            "contact_research": contact_research,
             "outreach_authorized": False,
         }
     print(json.dumps(result, indent=2, ensure_ascii=False))
@@ -1015,6 +1083,8 @@ def build_parser() -> argparse.ArgumentParser:
     service_prospects.add_argument("--db", default="bd_master.sqlite3")
     service_prospects.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     service_prospects.add_argument("--export-csv", help="Export service-specific prospect candidates to CSV")
+    service_prospects.add_argument("--research-contacts", action="store_true", help="Fetch one official team page per eligible company and save unreviewed public contact candidates")
+    service_prospects.add_argument("--max-contact-companies", type=int, default=10, help="Maximum unique companies for optional contact research (1-50)")
 
     research = subparsers.add_parser("research", help="Inspect one explicitly supplied first-party company page")
     research.add_argument("company_id")
