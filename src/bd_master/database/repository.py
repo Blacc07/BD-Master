@@ -22,6 +22,7 @@ from bd_master.qualification.opportunities import build_business_opportunities
 from bd_master.qualification.service_matching import (
     load_service_catalogue, match_services_to_qualified_decision,
     match_services_to_prospect_evidence, rank_service_contacts,
+    classify_liquidity_opportunity_signal,
 )
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.automated_metrics import build_automated_commercial_metrics
@@ -2578,8 +2579,25 @@ class SQLiteRepository:
                         and isinstance(record.get("value"), (int, float))
                         and not isinstance(record.get("value"), bool)
                     }
+                    source_evidence = payload.get("evidence", [])
+                    evidence_dispositions = [
+                        {
+                            "claim": item.get("claim"),
+                            "source_url": item.get("source_url"),
+                            "disposition": classify_liquidity_opportunity_signal(item.get("excerpt", "")),
+                        }
+                        for item in source_evidence if isinstance(item, dict)
+                    ]
+                    excluded_liquidity_dispositions = {
+                        "partner_channel", "internal_build", "provider_activity",
+                    }
+                    buyer_evidence = [
+                        item for item in source_evidence
+                        if classify_liquidity_opportunity_signal(item.get("excerpt", ""))
+                        not in excluded_liquidity_dispositions
+                    ]
                     matches = match_services_to_prospect_evidence(
-                        pipeline_value, payload.get("evidence", []),
+                        pipeline_value, buyer_evidence,
                         score_breakdown, catalogue,
                     )
                     if not matches:
@@ -2611,7 +2629,7 @@ class SQLiteRepository:
                                     "A title alone does not establish buying authority."
                                 ),
                             }
-                    evidence = payload.get("evidence", [])
+                    evidence = buyer_evidence
                     # Emit one durable opportunity per service, not one blended
                     # company score. The company remains deduplicated by company_id.
                     for recommendation in matches:
@@ -2688,8 +2706,15 @@ class SQLiteRepository:
                             "unavailable_sources": payload.get("unavailable_sources", []),
                             "score_breakdown": score_breakdown,
                             "matched_metrics": recommendation["matched_metrics"],
-                            "service_recommendation": recommendation,
-                            "service_recommendations": [recommendation],
+                            "service_recommendation": {
+                                **recommendation,
+                                "evidence_dispositions": evidence_dispositions,
+                            },
+                            "service_recommendations": [{
+                                **recommendation,
+                                "evidence_dispositions": evidence_dispositions,
+                            }],
+                            "evidence_dispositions": evidence_dispositions,
                             "contacts": service_contacts,
                             "decision_maker_count": len(service_contacts),
                             "decision_maker_candidate_count": len(pending_candidates),
