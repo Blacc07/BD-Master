@@ -78,3 +78,10 @@ The `research hft-review-corroboration` legacy CLI branch now checks the protect
 ## First-party verification read route
 
 The first-party verification assessment GET route now resolves the reviewer registry record and `evidence:review` capability and reads the requested assessment page within one SQLite transaction. This prevents a concurrent capability revocation from racing between authorization and data retrieval. The API tests cover both missing-capability and disabled-reviewer denial, plus a permitted read. The separate legacy repository mutation methods remain blocked from the CLI but are not yet universally inaccessible to trusted in-process callers; this distinction remains an explicit release gate.
+
+
+## Direct actor-label decision methods disabled
+
+The public `SQLiteRepository` methods that previously accepted caller-supplied actor strings for reviewer decisions now fail immediately with `LegacyReviewerMutationDisabled`: signal state changes, signal promotion, HFT independent-evidence review, first-party verification review, public-contact candidate review, HFT external-corroboration review, and crypto-payment claim review. The authenticated service layer already implements these decisions using verified principals, live registry authorization, operation policy, maker-checker controls where required, idempotency, and transactional audit outbox writes; it uses connection-scoped SQL rather than these legacy actor-string wrappers.
+
+Regression coverage asserts every disabled method fails closed before touching repository state. Legacy tests that exercised those actor-string decision wrappers and disabled CLI routes were removed in favour of the authenticated service tests and the new fail-closed regression. This is a material closure of the decision-method exposure, but the wider repository mutation inventory must still be audited for actor-labelled creation/qualification methods (including `add_evidence`, `add_contact`, `qualify_opportunity`, and `save_reviewed_commercial_metric`) before gate 1 can be declared complete.
