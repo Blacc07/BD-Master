@@ -106,6 +106,7 @@ jobs:
             --config config/sources.toml \
             --persist \
             --autonomous \
+            --fail-on-error \
             --max-research-companies 10 \
             --max-corroboration-articles 5 \
             > data/autonomous-run-report.json 2> "$RUNNER_TEMP/autonomous-run.stderr"
@@ -115,6 +116,7 @@ jobs:
           python -m bd_master service-prospects \
             --db data/bd_master.sqlite3 \
             --research-contacts --max-contact-companies 10 \
+            --fail-on-error \
             --export-csv data/service-prospects.csv \
             > data/service-prospects-run-report.json 2> "$RUNNER_TEMP/service-prospects-run.stderr"
       - name: Verify SQLite state after discovery and qualification
