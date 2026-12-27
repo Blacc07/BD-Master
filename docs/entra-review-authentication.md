@@ -65,14 +65,15 @@ python -m bd_master.bootstrap_reviewers
 
 Both tokens must satisfy the same tenant, client allowlist, app-role, and authentication-context policy as normal API requests. The bootstrap requires two distinct subjects in the same tenant, runs only when the reviewer registry is empty, inserts both administrators with the minimal `reviewers:administer`, `signals:read`, and `audit:read` grants, and writes two outbox events atomically. The command removes both token variables from its process environment before authentication. It cannot be repeated after any reviewer exists. The two administrators can then use the maker/checker admin-request API to provision other reviewers. Restrict bootstrap to an approved console session and remove token material from the shell/session immediately after use.
 
-Available endpoints (all POST except `/health`):
+Available endpoints (`GET` is read-only; mutations use `POST`):
 
-- `/v1/reviews/signals/{signal_id}`
+- `POST /v1/reviews/signals/{signal_id}`
 - `GET /v1/review-requests` (list pending requests only for operations covered by the caller's current capabilities)
 - `POST /v1/review-requests` (maker submits a fixed operation and operation-specific payload)
-- `/v1/review-requests/{request_id}/decision` (checker approves or rejects the persisted maker request)
-- `/v1/reviewer-admin/requests`
-- `/v1/reviewer-admin/requests/{request_id}/decision`
+- `POST /v1/review-requests/{request_id}/decision` (checker approves or rejects the persisted maker request)
+- `GET /v1/reviewer-admin/requests` (list pending administration requests for authorized reviewer administrators)
+- `POST /v1/reviewer-admin/requests`
+- `POST /v1/reviewer-admin/requests/{request_id}/decision`
 
 ## Deliberate non-goals and remaining blockers
 
@@ -107,10 +108,7 @@ capability. The protected route and persistence layer must still record the
 maker identity and call this helper; no production route is enabled by this
 policy module alone.
 
-The operation allowlist and separation helper are an authorization foundation,
-not a completed separation-of-duties deployment. Administrative provisioning,
-operation-specific policy review, route integration, and end-to-end tests
-remain mandatory.
+The operation allowlist is enforced by the API and persisted request workflow. The real tenant configuration, deployment controls, operation-specific security review, and end-to-end tests remain mandatory.
 
 
 ## Atomic review transaction boundary
@@ -123,7 +121,7 @@ audit-outbox event plus immutable response in the same `BEGIN IMMEDIATE`
 transaction. The callback must use only the supplied SQLite connection.
 Failures roll back all state, audit, and idempotency writes together.
 
-The primitive is not called by every legacy repository method. The CLI mutation handlers now fail closed; direct Python repository calls remain a privileged bypass until the remaining legacy methods are removed or made fail-closed. The WSGI API is the supported protected entry point, but it is not enabled in production until deployment and real-tenant acceptance gates pass. Tests exercise transaction commit, replay, conflict, rollback,
+The primitive is not called by every legacy repository method. The CLI mutation handlers now fail closed; direct Python repository calls remain a privileged bypass until the remaining legacy methods are removed or made fail-closed. The WSGI API routes maker-checker actions through immutable persisted requests and updates request status in the same transaction as the protected mutation. It is not enabled in production until deployment and real-tenant acceptance gates pass. Tests exercise transaction commit, replay, conflict, rollback,
 authorization denial, and maker-checker behavior.
 
 
