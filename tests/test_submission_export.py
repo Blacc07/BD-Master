@@ -206,6 +206,14 @@ def test_service_prospect_export_includes_review_and_outreach_gates(tmp_path):
         "service_fit_score_method": "ARITHMETIC_MEAN_OF_CONFIGURED_SERVICE_METRICS_V1; NOT A PROBABILITY",
         "contacts": [{"full_name": "Alex Example", "role": "Head of Payments"}],
         "service_recommendations": [{"service_id": "crypto-payment-infrastructure"}],
+        "evidence": [{
+            "claim": "crypto_payment_integration_intent",
+            "source_name": "Official company page",
+            "source_url": "https://market.example/payments",
+            "excerpt": "Plans to integrate stablecoin payments.",
+            "observed_at": "2026-12-27T09:00:00+00:00",
+            "source_reliability": 0.9,
+        }],
     }], destination)
 
     with destination.open(encoding="utf-8", newline="") as handle:
@@ -225,3 +233,7 @@ def test_service_prospect_export_includes_review_and_outreach_gates(tmp_path):
     assert rows[0]["service_fit_score_method"].endswith("NOT A PROBABILITY")
     assert rows[0]["next_action"] == "Review buyer role and timing."
     assert json.loads(rows[0]["score_breakdown_json"]) == {"crypto_payment_fit": 75.0}
+    evidence = json.loads(rows[0]["matched_evidence_json"])
+    assert evidence[0]["claim"] == "crypto_payment_integration_intent"
+    assert evidence[0]["source_url"] == "https://market.example/payments"
+    assert evidence[0]["observed_at"] == "2026-12-27T09:00:00+00:00"
