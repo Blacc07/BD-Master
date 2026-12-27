@@ -220,7 +220,7 @@ def test_sqlite_run_cycle_keeps_incomplete_prospect_ineligible(monkeypatch, tmp_
     ("pipeline", "stale_claim"),
     [
         (Pipeline.MARKET_MAKING_HFT, "market_making_or_hft_activity"),
-        (Pipeline.CRYPTO_PAYMENTS, "verified_payment_activity"),
+        (Pipeline.CRYPTO_PAYMENTS, "crypto_payment_product_or_infrastructure"),
     ],
 )
 def test_sqlite_run_cycle_reports_stale_evidence_and_keeps_candidate_ineligible(
@@ -339,7 +339,7 @@ def test_sqlite_reviewed_cycle_never_qualifies_report_only_commercial_observatio
     assert repo.list_submissions(Pipeline.CRYPTO_PAYMENTS.value) == []
     assert repo.list_pipeline_evidence(
         company.company_id, Pipeline.CRYPTO_PAYMENTS.value,
-    ) == []
+    ) == {}
     assert repo.list_reviewed_commercial_metrics(
         company.company_id, Pipeline.CRYPTO_PAYMENTS.value,
     ) == {}
