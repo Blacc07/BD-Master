@@ -6,6 +6,7 @@ stable (issuer, subject) principal against current server-side assignments.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import time
@@ -85,6 +86,7 @@ class ReviewerPrincipal:
     client_id: str
     token_roles: frozenset[str]
     auth_contexts: frozenset[str]
+    token_fingerprint: str | None = None
 
     @property
     def principal_id(self) -> tuple[str, str]:
@@ -179,6 +181,7 @@ class EntraReviewerAuthenticator:
             client_id=client_id.lower(),
             token_roles=frozenset(roles),
             auth_contexts=frozenset(contexts),
+            token_fingerprint=hashlib.sha256(token.encode("utf-8")).hexdigest(),
         )
 
 
