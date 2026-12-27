@@ -53,13 +53,14 @@ def seeded_repository(tmp_path):
     return repo
 
 
-def request(repo, *, key="maker-request-key-0001"):
+def request(repo, *, key="maker-request-key-0001", website="https://example.com",
+            evidence_url="https://example.com/about"):
     return create_review_action_request(
         repo, principal(MAKER), operation="signal.promote",
         payload={
             "signal_id": "signal-1", "company_name": "Example Markets",
-            "website": "https://example.com",
-            "first_party_evidence_url": "https://example.com/about",
+            "website": website,
+            "first_party_evidence_url": evidence_url,
             "first_party_evidence_excerpt": "The official company page identifies Example Markets.",
             "country": "NG",
         },
@@ -303,3 +304,13 @@ def test_signal_promotion_approval_requires_checker_authored_notes(tmp_path):
         ).fetchone()["status"] == "PENDING"
         assert connection.execute("SELECT count(*) FROM companies").fetchone()[0] == 0
         assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 1
+
+
+
+def test_maker_request_rejects_signed_urls_before_audit_or_persistence(tmp_path):
+    repo = seeded_repository(tmp_path)
+    with pytest.raises(ValueError, match="credential or signed-URL"):
+        request(repo, website="https://example.com/?access_token=private-value")
+    with repo._connect() as connection:
+        assert connection.execute("SELECT count(*) FROM review_action_requests").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 0
