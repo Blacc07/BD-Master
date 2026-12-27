@@ -40,7 +40,7 @@ CHECK_CLAIMS = {
     },
     "crypto_payments": {
         "operational_business": "operational_business",
-        "genuine_payment_use_case": "crypto_payment_product_or_infrastructure",
+        "genuine_payment_use_case": "crypto_payment_integration_intent",
         "business_customer_or_merchant_focus": "business_customer_or_merchant_focus",
         "commercial_capacity": "commercial_capacity",
     },
