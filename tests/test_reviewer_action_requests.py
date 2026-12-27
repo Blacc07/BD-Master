@@ -92,6 +92,7 @@ def test_checker_approval_commits_domain_mutation_and_request_decision_atomicall
     replay = decide_review_action_request(
         repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
         idempotency_key="checker-approval-key-0001",
+        notes="Checker independently reviewed the promotion evidence and request.",
     )
     assert replay["replayed"] is True
     assert replay["response"] == result["response"]
