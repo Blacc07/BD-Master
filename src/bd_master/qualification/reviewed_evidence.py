@@ -23,6 +23,7 @@ MAX_EVIDENCE_AGE_DAYS = {
     "institutional_or_professional_presence": 180,
     "operational_business": 180,
     "crypto_payment_product_or_infrastructure": 90,
+    "crypto_payment_integration_intent": 90,
     "verified_payment_activity": 90,
     "business_customer_or_merchant_focus": 180,
     "commercial_capacity": 180,
