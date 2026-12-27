@@ -44,6 +44,12 @@ _PAYLOAD_FIELDS = {
         {"company_id", "candidate_id", "decision", "notes"},
         {"company_id", "candidate_id", "decision", "notes"},
     ),
+    "hft_corroboration.review": (
+        {"company_id", "corroboration_id", "decision"},
+        {"company_id", "corroboration_id", "decision", "claim_category", "metric_name",
+         "metric_value", "method", "evidence_confidence", "company_attribution_confirmed",
+         "activity_claim_attribution_confirmed", "independent_publisher_confirmed", "notes"},
+    ),
 }
 _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
 
@@ -142,6 +148,26 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
             raise ValueError("public contact review decision is invalid")
         if not isinstance(payload.get("notes"), str):
             raise ValueError("public contact review notes must be text")
+    elif operation == "hft_corroboration.review":
+        if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
+            raise ValueError("company_id must be non-empty text")
+        candidate_id = payload.get("corroboration_id")
+        if isinstance(candidate_id, bool) or not isinstance(candidate_id, int) or candidate_id < 1:
+            raise ValueError("corroboration_id must be a positive integer")
+        if payload.get("decision") not in {"APPROVE_AS_EVIDENCE", "REJECT"}:
+            raise ValueError("HFT corroboration review decision is invalid")
+        for field in ("company_attribution_confirmed", "activity_claim_attribution_confirmed", "independent_publisher_confirmed"):
+            if field in payload and not isinstance(payload[field], bool):
+                raise ValueError(f"{field} must be boolean")
+        if payload["decision"] == "APPROVE_AS_EVIDENCE" and any(
+            payload.get(field) is not True for field in (
+                "company_attribution_confirmed", "activity_claim_attribution_confirmed",
+                "independent_publisher_confirmed",
+            )
+        ):
+            raise ValueError("HFT approval requires company, claim and independent-publisher confirmations")
+        if "notes" in payload and not isinstance(payload["notes"], str):
+            raise ValueError("notes must be text")
 
 
 def _lookup(connection, principal_id):
@@ -317,6 +343,7 @@ def decide_review_action_request(
         review_first_party_verification,
         review_hft_independent_evidence,
         review_public_contact_candidate,
+        review_hft_external_corroboration,
     )
     common = {
         "maker_principal_id": maker_id,
@@ -335,6 +362,8 @@ def decide_review_action_request(
         return review_hft_independent_evidence(repository, checker, **common, **payload)
     if operation == "public_contact.review":
         return review_public_contact_candidate(repository, checker, **common, **payload)
+    if operation == "hft_corroboration.review":
+        return review_hft_external_corroboration(repository, checker, **common, **payload)
     raise ReviewerAuthorizationError("Review action operation is not supported")
 
 
