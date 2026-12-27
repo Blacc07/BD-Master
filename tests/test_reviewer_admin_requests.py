@@ -238,3 +238,25 @@ def test_pending_admin_queue_immediately_respects_revoked_admin_grant(tmp_path):
         )
     with pytest.raises(ReviewerAuthorizationError):
         list_pending_reviewer_admin_requests(repo, principal("checking-admin"))
+
+
+
+def test_reviewer_admin_decision_requires_checker_authored_notes(tmp_path):
+    repo = seeded_repository(tmp_path)
+    created = request(repo)
+    request_id = created["response"]["request_id"]
+    with pytest.raises(ValueError, match="decision notes are required"):
+        decide_reviewer_admin_request(
+            repo, principal("checking-admin"), request_id=request_id,
+            decision="APPROVE", idempotency_key="checker-empty-notes-0001",
+            notes="   ",
+        )
+    with repo._connect() as connection:
+        row = connection.execute(
+            "SELECT status FROM reviewer_admin_requests WHERE request_id=?",
+            (request_id,),
+        ).fetchone()
+        assert row["status"] == "PENDING"
+        assert connection.execute(
+            "SELECT count(*) FROM audit_outbox_events"
+        ).fetchone()[0] == 1
