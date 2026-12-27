@@ -1,108 +1,52 @@
-from datetime import datetime, timezone
+"""Legacy database migration and qualification-policy invariants.
 
+The actor-label repository qualification API is deliberately retired. Current
+production qualification uses reviewed-evidence payloads and the signed
+automated decision engine; hard-gate policy itself is covered in
+test_qualification.py and decision scoring tests.
+"""
 import pytest
 
-from bd_master.database.repository import SQLiteRepository
-from bd_master.discovery.signals import DiscoverySignal
-from bd_master.models import Evidence, Pipeline
+from bd_master.database.repository import SQLiteRepository, LegacyReviewerMutationDisabled
+from bd_master.models import Company, Evidence, Opportunity, Pipeline
+from bd_master.qualification.rules import qualify
+from bd_master.scoring.score import score_opportunity
 
 
-def make_signal(article_url):
-    return DiscoverySignal(
-        pipeline=Pipeline.CRYPTO_PAYMENTS,
-        source_name="News feed",
-        feed_url="https://publisher.example/rss",
-        article_url=article_url,
-        title="Stablecoin merchant payments",
-        summary="News about payment infrastructure.",
-        publisher="Publisher",
-        published_at="2026-12-22T10:00:00Z",
-        matched_terms=("stablecoin", "merchant"),
-        observed_at=datetime.now(timezone.utc),
-    )
-
-
-def create_reviewed_company(repo):
-    signal = make_signal("https://publisher.example/story-qualify")
-    repo.save_signals([signal])
-    repo.update_signal_review(signal.signal_id, "IN_REVIEW", actor="analyst")
-    company_id = repo.promote_signal(
-        signal.signal_id,
-        "Example Payments",
-        "https://example.com",
-        "https://example.com/about",
-        "Example Payments operates this company and product.",
-        actor="analyst",
-    )
-    return company_id
-
-
-def evidence(url, claim, excerpt):
-    return Evidence(
-        source_name="Official company website",
-        source_url=url,
-        claim=claim,
-        excerpt=excerpt,
-        confidence=0.8,
-    )
-
-
-def test_pipeline_qualification_requires_all_required_claims(tmp_path):
+def test_repository_manual_qualification_actor_label_api_fails_closed(tmp_path):
     repo = SQLiteRepository(tmp_path / "qualification.sqlite3")
-    company_id = create_reviewed_company(repo)
-
-    repo.add_evidence(
-        company_id, Pipeline.CRYPTO_PAYMENTS.value,
-        evidence("https://example.com/product", "crypto_payment_integration_intent",
-                 "The company plans to integrate stablecoin payments."),
-        actor="analyst",
-    )
-    partial = repo.qualify_opportunity(company_id, Pipeline.CRYPTO_PAYMENTS.value, actor="analyst")
-    assert partial["status"] == "REVIEW_REQUIRED"
-    assert any("business_customer_or_merchant_focus" in reason for reason in partial["reasons"])
-
-    repo.add_evidence(
-        company_id, Pipeline.CRYPTO_PAYMENTS.value,
-        evidence("https://example.com/business", "business_customer_or_merchant_focus",
-                 "The platform serves merchants and business payment providers."),
-        actor="analyst",
-    )
-    repo.add_evidence(
-        company_id, Pipeline.CRYPTO_PAYMENTS.value,
-        evidence("https://example.com/operations", "operational_business",
-                 "The company is currently serving merchants."),
-        actor="analyst",
-    )
-    qualified = repo.qualify_opportunity(company_id, Pipeline.CRYPTO_PAYMENTS.value, actor="analyst")
-    assert qualified["status"] == "QUALIFIED"
-    assert qualified["evidence_count"] == 4
-    assert qualified["score"] > 0
+    company = Company("Example Payments", "https://example.com")
+    repo.save_company(company)
+    with pytest.raises(LegacyReviewerMutationDisabled, match="authenticated reviewer mutation service"):
+        repo.qualify_opportunity(company.company_id, Pipeline.CRYPTO_PAYMENTS.value, actor="analyst")
 
 
-def test_evidence_is_scoped_to_pipeline_and_exclusions_reject(tmp_path):
-    repo = SQLiteRepository(tmp_path / "pipeline-scope.sqlite3")
-    company_id = create_reviewed_company(repo)
-    repo.add_evidence(
-        company_id, Pipeline.CRYPTO_PAYMENTS.value,
-        evidence("https://example.com/product", "crypto_payment_product_or_infrastructure",
-                 "Stablecoin settlement for merchants."),
-        actor="analyst",
+def test_pipeline_hard_gates_remain_available_as_pure_policy():
+    partial = Opportunity(
+        Pipeline.CRYPTO_PAYMENTS,
+        evidence=[
+            Evidence("Company website", "https://example.com/product",
+                    "crypto_payment_integration_intent", "Plans to integrate stablecoin payments.")
+        ],
     )
-    crypto = repo.qualify_opportunity(company_id, Pipeline.CRYPTO_PAYMENTS.value, actor="analyst")
-    hft = repo.qualify_opportunity(company_id, Pipeline.MARKET_MAKING_HFT.value, actor="analyst")
-    assert crypto["status"] == "REVIEW_REQUIRED"
-    assert hft["status"] == "REVIEW_REQUIRED"
-    assert any("market_making_or_hft_activity" in reason for reason in hft["reasons"])
+    qualify(partial)
+    score_opportunity(partial)
+    assert partial.status.value == "REVIEW_REQUIRED"
+    assert any("business_customer_or_merchant_focus" in reason for reason in partial.reasons)
 
-    repo.add_evidence(
-        company_id, Pipeline.CRYPTO_PAYMENTS.value,
-        evidence("https://example.com/consumer", "consumer_only_signal",
-                 "This product is consumer-only."),
-        actor="analyst",
+    complete = Opportunity(
+        Pipeline.CRYPTO_PAYMENTS,
+        evidence=[
+            Evidence("Company website", "https://example.com/product",
+                    "crypto_payment_integration_intent", "Plans to integrate stablecoin payments."),
+            Evidence("Company website", "https://example.com/business",
+                    "business_customer_or_merchant_focus", "Serves merchants."),
+            Evidence("Company website", "https://example.com/operations",
+                    "operational_business", "Currently operating merchant services."),
+        ],
     )
-    rejected = repo.qualify_opportunity(company_id, Pipeline.CRYPTO_PAYMENTS.value, actor="analyst")
-    assert rejected["status"] == "REJECTED"
-    assert any("Hard exclusion" in reason for reason in rejected["reasons"])
+    qualify(complete)
+    assert complete.status.value == "QUALIFIED"
 
 
 def test_old_evidence_schema_migrates_to_pipeline_scope(tmp_path):
