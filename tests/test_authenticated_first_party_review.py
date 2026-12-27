@@ -167,3 +167,31 @@ def test_first_party_review_request_persists_maker_and_checker_in_atomic_decisio
         assert review_row["reviewer"] == CHECKER
         assert review_row["notes"].startswith("Checker independently reviewed")
         assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
+
+
+
+def test_first_party_approval_requires_checker_notes_not_maker_notes(tmp_path):
+    repo = seeded_repository(tmp_path, filename="first-party-checker-notes.sqlite3")
+    created = create_review_action_request(
+        repo, principal(MAKER), operation="first_party_verification.review",
+        payload={"company_id": "company-1", "assessment_id": 1,
+                 "decision": "APPROVE_AS_EVIDENCE"},
+        notes="Maker-provided narrative must not become checker review notes.",
+        idempotency_key="first-party-maker-notes-001",
+    )
+    request_id = created["response"]["request_id"]
+    with pytest.raises(ValueError, match="Checker decision notes are required"):
+        decide_review_action_request(
+            repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
+            idempotency_key="first-party-no-checker-notes-01",
+            confirmations={
+                "source_identity_confirmed": True,
+                "claim_attribution_confirmed": True,
+            },
+        )
+    with repo._connect() as connection:
+        assert connection.execute(
+            "SELECT status FROM review_action_requests WHERE request_id=?", (request_id,)
+        ).fetchone()[0] == "PENDING"
+        assert connection.execute("SELECT count(*) FROM evidence").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM first_party_verification_reviews").fetchone()[0] == 0
