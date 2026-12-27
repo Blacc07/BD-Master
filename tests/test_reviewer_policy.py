@@ -62,7 +62,7 @@ def test_unknown_or_request_supplied_capability_is_not_an_operation(operation):
 
 
 def test_known_operation_fails_without_its_exact_capability():
-    with pytest.raises(ReviewerAuthorizationError, match="lacks the required capability"):
+    with pytest.raises(ReviewerAuthorizationError, match="maker-checker"):
         authorize_reviewer_operation(
             reviewer(), "signal.promote", lookup_for({"signals:review"})
         )
@@ -94,7 +94,7 @@ def test_maker_checker_allows_distinct_enabled_reviewer_with_capability():
 
 
 def test_maker_checker_still_enforces_capability_after_identity_separation():
-    with pytest.raises(ReviewerAuthorizationError, match="lacks the required capability"):
+    with pytest.raises(ReviewerAuthorizationError, match="Maker principal lacks the required operation capability"):
         authorize_independent_reviewer_operation(
             reviewer("checker-subject"), "signal.promote", (ISSUER, SUBJECT),
             lookup_for({"signals:review"}),
