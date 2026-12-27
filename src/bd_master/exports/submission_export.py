@@ -27,7 +27,7 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
             "opportunity_score", "service_fit_score", "service_fit_score_method", "evidence_confidence", "evaluated_at",
             "submission_eligible", "outreach_authorized", "reviewed_evidence_count",
             "decision_maker_count", "decision_maker_candidate_count", "contact_research_status", "contact_research_next_step", "decision_maker_candidates_json", "next_action", "score_breakdown_json", "service_recommendation_json",
-            "decision_makers_json", "business_opportunities_json", "service_recommendations_json", "matched_evidence_json", "evidence_dispositions_json",
+            "decision_makers_json", "business_opportunities_json", "service_recommendations_json", "matched_evidence_json", "evidence_dispositions_json", "excluded_evidence_json",
             "stale_evidence_json", "stale_metrics_json", "unavailable_sources_json",
         ])
         for item in submissions:
@@ -71,6 +71,7 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
                 json.dumps(item.get("service_recommendations", []), ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("evidence", []), ensure_ascii=False, sort_keys=True),
                 json.dumps(evidence_dispositions, ensure_ascii=False, sort_keys=True),
+                json.dumps(item.get("excluded_evidence", item.get("service_recommendation", {}).get("excluded_evidence", [])), ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("stale_evidence", []), ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("stale_metrics", []), ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("unavailable_sources", []), ensure_ascii=False, sort_keys=True),
