@@ -366,3 +366,10 @@ gh auth status
 ```
 
 If GitHub CLI is missing, unauthenticated, or the supplied label differs from the verified login, the review command fails closed. This is a CLI-level identity binding, not a complete multi-user authorization service: repository methods can still be called directly by trusted Python code, and anyone with unrestricted database-file access can bypass application-level controls. Production deployment must run reviews through a controlled service identity boundary, restrict direct database access, enforce reviewer roles, and retain independently protected audit backups.
+
+
+## Human Telegram lead handoff
+
+The current operational endpoint is a human-operated Telegram group, not a sales dashboard. After service-prospect opportunities are saved to SQLite and exported, the discovery workflow sends each new opportunity to the configured Telegram group. Successful deliveries are recorded in SQLite to prevent repeat messages on later runs. The bot never contacts prospects; every handoff is marked as requiring human review and does not authorize outreach. Telegram remains optional until the group exists: see [Telegram human handoff](docs/telegram-human-handoff.md) for setup and the two environment secrets. Without those secrets, discovery, database persistence and CSV export continue normally.
+
+No operational sales dashboard is part of the current release scope.
