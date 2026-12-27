@@ -59,6 +59,14 @@ terms = ["payment", "payments", "stablecoin", "merchant", "checkout"]
 enabled = false
 max_items = 50
 
+[[feeds]]
+name = "Google News — HFT and Quantitative Trading Hiring"
+pipeline = "market_making_hft"
+url = "https://news.google.com/rss/search?q=(%22low-latency+engineer%22+OR+%22quantitative+researcher%22+OR+%22systematic+trader%22+OR+%22execution+trader%22+OR+%22HFT+infrastructure%22)+crypto+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["low-latency engineer", "quantitative researcher", "systematic trader", "execution trader", "HFT infrastructure"]
+enabled = true
+max_items = 50
+
 # Buyer-intent and market-need feeds. These are candidate discovery only.
 # They intentionally search for evidence that a prospective customer may need
 # one of BD Master's three services; they do not establish company qualification.
