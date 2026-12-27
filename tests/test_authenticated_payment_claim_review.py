@@ -75,7 +75,8 @@ def test_payment_claim_review_request_approval_creates_evidence_metric_and_revie
     request_id = created["response"]["request_id"]
     result = decide_review_action_request(
         repo, principal("payment-checker"), request_id=request_id,
-        decision="APPROVE", idempotency_key="payment-checker-decision-0001",
+        decision="APPROVE", notes="Checker independently reviewed the first-party payment claim and its evidence.",
+        idempotency_key="payment-checker-decision-0001",
     )
     assert result["response"]["decision"] == "APPROVE_AS_METRIC"
     with repo._connect() as connection:
