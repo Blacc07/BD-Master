@@ -4,6 +4,7 @@ from bd_master.qualification.service_matching import (
     ServiceCatalogueError,
     load_service_catalogue,
     match_services_to_qualified_decision,
+    match_services_to_prospect_evidence,
 )
 
 
@@ -52,6 +53,31 @@ def test_market_making_hft_pipeline_matches_the_two_distinct_liquidity_services(
             metric["value"] for metric in item["matched_metrics"].values()
         ) / len(item["matched_metrics"]), 1)
         assert item["service_fit_score_method"].startswith("ARITHMETIC_MEAN")
+
+
+def test_hft_and_market_making_are_separate_opportunity_types_under_one_service():
+    decision = _decision()
+    decision["evidence"].extend([
+        {"claim": "market_making_activity", "source_url": "https://maker.example/markets",
+         "excerpt": "Provides market making across multiple venues."},
+        {"claim": "hft_activity", "source_url": "https://maker.example/technology",
+         "excerpt": "Operates high-frequency trading and low-latency execution systems."},
+    ])
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", decision["evidence"], decision["score_breakdown"],
+        load_service_catalogue(),
+    )
+    market_opportunities = [
+        item for item in matches if item["service_id"] == "hft-market-making"
+    ]
+    assert {item["opportunity_type"] for item in market_opportunities} == {
+        "market_making", "hft",
+    }
+    assert len({item["service_fit_score"] for item in market_opportunities}) == 2
+    assert all(item["opportunity_type_claim"] in {
+        "market_making_activity", "hft_activity",
+    } for item in market_opportunities)
+    assert any(item["opportunity_type"] == "cex_dex_liquidity" for item in matches)
 
 
 def test_crypto_payment_pipeline_matches_only_crypto_payment_infrastructure():
