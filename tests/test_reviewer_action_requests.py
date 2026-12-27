@@ -291,7 +291,7 @@ def test_signal_promotion_approval_requires_checker_authored_notes(tmp_path):
     repo = seeded_repository(tmp_path)
     created = request(repo)
     request_id = created["response"]["request_id"]
-    with pytest.raises(ValueError, match="Checker decision notes are required"):
+    with pytest.raises(ValueError, match="at least 10 characters"):
         decide_review_action_request(
             repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
             idempotency_key="checker-no-notes-key-0001",
