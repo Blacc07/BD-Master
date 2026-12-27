@@ -43,6 +43,211 @@ def _normalize_aware_utc_timestamp(value: str, label: str) -> str:
     return parsed.astimezone(timezone.utc).isoformat()
 
 
+
+def _review_first_party_verification_on_connection(
+    connection: sqlite3.Connection,
+    company_id: str,
+    assessment_id: int,
+    decision: str,
+    reviewer: str,
+    *,
+    source_identity_confirmed: bool = False,
+    claim_attribution_confirmed: bool = False,
+    notes: str = "",
+    reviewed_at: str | None = None,
+) -> dict:
+    """Apply first-party review validation and writes on the caller's transaction."""
+    if not isinstance(reviewer, str) or not reviewer.strip():
+        raise ValueError("A reviewer identity is required")
+    if decision not in {"APPROVE_AS_EVIDENCE", "REJECT"}:
+        raise ValueError("Decision must be APPROVE_AS_EVIDENCE or REJECT")
+    if not isinstance(notes, str):
+        raise ValueError("Review notes must be text")
+    reviewed_at = reviewed_at or datetime.now(timezone.utc).isoformat()
+    row = connection.execute(
+        """SELECT a.assessment_id,a.company_id,a.pipeline,a.source_url,
+                  a.retrieved_at,a.assessment_status,a.verified_claim_count,
+                  a.assessment_json,a.review_status,a.qualification_usable,
+                  co.name,co.website
+           FROM first_party_verification_assessments a
+           JOIN companies co ON co.company_id=a.company_id
+           WHERE a.assessment_id=? AND a.company_id=?""",
+        (assessment_id, company_id),
+    ).fetchone()
+    if row is None:
+        raise KeyError(f"Unknown first-party verification assessment: {assessment_id}")
+    if row["review_status"] != "UNREVIEWED" or row["qualification_usable"] != 0:
+        raise ValueError("Only unreviewed, non-qualifying first-party assessments can be reviewed")
+    if connection.execute(
+        "SELECT 1 FROM first_party_verification_reviews WHERE assessment_id=?",
+        (assessment_id,),
+    ).fetchone():
+        raise ValueError("First-party verification assessment already has an immutable review decision")
+
+    assessment = json.loads(row["assessment_json"])
+    review_payload = {
+        "assessment_id": assessment_id, "company_id": company_id,
+        "pipeline": row["pipeline"], "decision": decision,
+        "reviewer": reviewer.strip(), "reviewed_at": reviewed_at,
+        "notes": notes.strip(),
+    }
+    evidence_ids = []
+
+    if decision == "APPROVE_AS_EVIDENCE":
+        if source_identity_confirmed is not True:
+            raise ValueError("Analyst must explicitly confirm the official source and exact company identity")
+        if claim_attribution_confirmed is not True:
+            raise ValueError("Analyst must explicitly confirm every selected claim refers to this company")
+        if (assessment.get("status") != "SOURCE_AND_IDENTITY_VERIFIED"
+                or row["assessment_status"] != "SOURCE_AND_IDENTITY_VERIFIED"
+                or assessment.get("qualification_usable") is not False
+                or assessment.get("commercial_metrics") != {}):
+            raise ValueError("Only verified, non-qualifying first-party assessments without metrics can be approved")
+        if assessment.get("company_id") != company_id or assessment.get("pipeline") != row["pipeline"]:
+            raise ValueError("Assessment identity or pipeline does not match its stored record")
+        pipeline = row["pipeline"]
+        allowed_claims = {
+            "company_identity_and_first_party_presence",
+            *(
+                {"market_making_or_hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity", "company_exchange_symbol_attribution"}
+                if pipeline == Pipeline.MARKET_MAKING_HFT.value else
+                {"crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
+                 "operational_business", "commercial_capacity"}
+            ),
+        }
+        source = urlparse(row["source_url"])
+        official = urlparse(row["website"])
+        try:
+            valid_ports = source.port in (None, 443) and official.port in (None, 443)
+        except ValueError:
+            valid_ports = False
+        source_host = (source.hostname or "").lower().removeprefix("www.")
+        official_host = (official.hostname or "").lower().removeprefix("www.")
+        if (source.scheme != "https" or official.scheme != "https"
+                or not valid_ports or not source_host or not official_host
+                or (source_host != official_host and not source_host.endswith("." + official_host))):
+            raise ValueError("Assessment source must remain on the recorded official HTTPS domain")
+        try:
+            retrieved = datetime.fromisoformat(row["retrieved_at"].replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("Assessment retrieval timestamp must be timezone-aware ISO-8601") from exc
+        if retrieved.tzinfo is None or retrieved.utcoffset() is None:
+            raise ValueError("Assessment retrieval timestamp must include a timezone")
+        retrieved = retrieved.astimezone(timezone.utc)
+        now_dt = datetime.now(timezone.utc)
+        if retrieved > now_dt + timedelta(minutes=5) or now_dt - retrieved > timedelta(days=90):
+            raise ValueError("First-party assessment must be within the 90-day evidence freshness window")
+        if assessment.get("source_url") != row["source_url"]:
+            raise ValueError("Assessment source URL does not match its persisted record")
+        claims = assessment.get("verified_claims")
+        if not isinstance(claims, list) or not claims:
+            raise ValueError("Verified first-party claims are required")
+        if not any(
+            isinstance(item, dict)
+            and item.get("claim") == "company_identity_and_first_party_presence"
+            for item in claims
+        ):
+            raise ValueError("Verified first-party assessment must include the identity claim")
+
+        for item in claims:
+            if not isinstance(item, dict) or item.get("claim") not in allowed_claims:
+                raise ValueError("Assessment contains a claim not allowed for this pipeline")
+            if (item.get("source_url") != row["source_url"]
+                    or not isinstance(item.get("excerpt"), str) or not item["excerpt"].strip()
+                    or item.get("source_name") != "Recorded company first-party website"):
+                raise ValueError("Every verified claim must retain its exact official source and excerpt")
+            expected_basis = (
+                "Exact recorded company name on recorded official HTTPS domain"
+                if item["claim"] == "company_identity_and_first_party_presence"
+                else "Explicit non-negated first-party wording; claim remains a company disclosure"
+            )
+            if item.get("verification_basis") != expected_basis:
+                raise ValueError("Verified claim has a forged or unsupported verification basis")
+            if item["claim"] == "company_exchange_symbol_attribution":
+                symbol = item.get("symbol")
+                if (pipeline != Pipeline.MARKET_MAKING_HFT.value
+                        or item.get("exchange") != "Binance"
+                        or not isinstance(symbol, str)
+                        or re.fullmatch(r"[A-Z0-9]{5,20}", symbol) is None
+                        or re.search(
+                            r"\bBinance\s+(?:spot\s+)?(?:trading\s+)?symbol\s*(?:is|:)\s*"
+                            + re.escape(symbol) + r"\b",
+                            item.get("excerpt", ""),
+                        ) is None):
+                    raise ValueError("HFT symbol attribution must retain an explicit Binance symbol declaration")
+            try:
+                observed = datetime.fromisoformat(item.get("observed_at", "").replace("Z", "+00:00"))
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("Verified claim timestamp must be timezone-aware ISO-8601") from exc
+            if observed.tzinfo is None or observed.utcoffset() is None:
+                raise ValueError("Verified claim timestamp must include a timezone")
+            observed = observed.astimezone(timezone.utc)
+            if observed != retrieved:
+                raise ValueError("Verified claim timestamp must match the page retrieval time")
+            reliability = item.get("source_reliability")
+            if (isinstance(reliability, bool) or not isinstance(reliability, (int, float))
+                    or abs(float(reliability) - SOURCE_RELIABILITY) > 1e-9):
+                raise ValueError("Verified claim source reliability must match the configured verifier value")
+            evidence_claim = item["claim"]
+            existing = connection.execute(
+                """SELECT evidence_id,confidence,observed_at FROM evidence
+                   WHERE company_id=? AND pipeline=? AND source_url=? AND claim=? AND excerpt=?""",
+                (company_id, pipeline, row["source_url"], evidence_claim, item["excerpt"]),
+            ).fetchone()
+            normalized_observed = observed.isoformat()
+            if existing is not None:
+                if (abs(float(existing["confidence"]) - float(reliability)) > 1e-9
+                        or existing["observed_at"] != normalized_observed):
+                    raise ValueError("Existing first-party evidence conflicts with this assessment")
+                evidence_id = int(existing["evidence_id"])
+            else:
+                connection.execute(
+                    """INSERT INTO evidence(
+                       company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+                       ) VALUES(?,?,?,?,?,?,?,?)""",
+                    (company_id, pipeline, item["source_name"], row["source_url"],
+                     evidence_claim, item["excerpt"], normalized_observed, float(reliability)),
+                )
+                evidence_row = connection.execute(
+                    """SELECT evidence_id FROM evidence
+                       WHERE company_id=? AND pipeline=? AND source_url=? AND claim=? AND excerpt=?""",
+                    (company_id, pipeline, row["source_url"], evidence_claim, item["excerpt"]),
+                ).fetchone()
+                evidence_id = int(evidence_row["evidence_id"])
+            evidence_ids.append(evidence_id)
+
+        review_payload.update({
+            "source_identity_confirmed": True,
+            "claim_attribution_confirmed": True,
+            "source_url": row["source_url"],
+            "evidence_ids": evidence_ids,
+            "evidence_count": len(evidence_ids),
+        })
+
+    cursor = connection.execute(
+        """INSERT INTO first_party_verification_reviews(
+           assessment_id,company_id,decision,evidence_count,reviewer,
+           reviewed_at,notes,review_json) VALUES(?,?,?,?,?,?,?,?)""",
+        (assessment_id, company_id, decision, len(evidence_ids),
+         reviewer.strip(), reviewed_at, notes.strip(),
+         json.dumps(review_payload, sort_keys=True)),
+    )
+    review_id = int(cursor.lastrowid)
+    connection.execute(
+        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+           VALUES(?,?,?,?,?)""",
+        (company_id, "first_party_verification_reviewed", reviewer.strip(),
+         json.dumps(review_payload, sort_keys=True), reviewed_at),
+    )
+
+        return {
+    "review_id": review_id, "assessment_id": assessment_id,
+    "decision": decision, "evidence_ids": evidence_ids,
+    "evidence_count": len(evidence_ids), "reviewed_by": reviewer.strip(),
+    "reviewed_at": reviewed_at,
+        }
+
+
 class SQLiteRepository:
     def __init__(self, database_path: str | Path):
         self.database_path = str(database_path)
@@ -998,198 +1203,14 @@ class SQLiteRepository:
         claim_attribution_confirmed: bool = False,
         notes: str = "",
     ) -> dict:
-        """Record a one-time analyst decision and atomically promote verified claims into evidence."""
-        if not isinstance(reviewer, str) or not reviewer.strip():
-            raise ValueError("A reviewer identity is required")
-        if decision not in {"APPROVE_AS_EVIDENCE", "REJECT"}:
-            raise ValueError("Decision must be APPROVE_AS_EVIDENCE or REJECT")
-        if not isinstance(notes, str):
-            raise ValueError("Review notes must be text")
-        reviewed_at = datetime.now(timezone.utc).isoformat()
-
+        """Legacy actor-string entry point; protected routes must use auth service."""
         with self._connect() as connection:
-            row = connection.execute(
-                """SELECT a.assessment_id,a.company_id,a.pipeline,a.source_url,
-                          a.retrieved_at,a.assessment_status,a.verified_claim_count,
-                          a.assessment_json,a.review_status,a.qualification_usable,
-                          co.name,co.website
-                   FROM first_party_verification_assessments a
-                   JOIN companies co ON co.company_id=a.company_id
-                   WHERE a.assessment_id=? AND a.company_id=?""",
-                (assessment_id, company_id),
-            ).fetchone()
-            if row is None:
-                raise KeyError(f"Unknown first-party verification assessment: {assessment_id}")
-            if row["review_status"] != "UNREVIEWED" or row["qualification_usable"] != 0:
-                raise ValueError("Only unreviewed, non-qualifying first-party assessments can be reviewed")
-            if connection.execute(
-                "SELECT 1 FROM first_party_verification_reviews WHERE assessment_id=?",
-                (assessment_id,),
-            ).fetchone():
-                raise ValueError("First-party verification assessment already has an immutable review decision")
-
-            assessment = json.loads(row["assessment_json"])
-            review_payload = {
-                "assessment_id": assessment_id, "company_id": company_id,
-                "pipeline": row["pipeline"], "decision": decision,
-                "reviewer": reviewer.strip(), "reviewed_at": reviewed_at,
-                "notes": notes.strip(),
-            }
-            evidence_ids = []
-
-            if decision == "APPROVE_AS_EVIDENCE":
-                if source_identity_confirmed is not True:
-                    raise ValueError("Analyst must explicitly confirm the official source and exact company identity")
-                if claim_attribution_confirmed is not True:
-                    raise ValueError("Analyst must explicitly confirm every selected claim refers to this company")
-                if (assessment.get("status") != "SOURCE_AND_IDENTITY_VERIFIED"
-                        or row["assessment_status"] != "SOURCE_AND_IDENTITY_VERIFIED"
-                        or assessment.get("qualification_usable") is not False
-                        or assessment.get("commercial_metrics") != {}):
-                    raise ValueError("Only verified, non-qualifying first-party assessments without metrics can be approved")
-                if assessment.get("company_id") != company_id or assessment.get("pipeline") != row["pipeline"]:
-                    raise ValueError("Assessment identity or pipeline does not match its stored record")
-                pipeline = row["pipeline"]
-                allowed_claims = {
-                    "company_identity_and_first_party_presence",
-                    *(
-                        {"market_making_or_hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity", "company_exchange_symbol_attribution"}
-                        if pipeline == Pipeline.MARKET_MAKING_HFT.value else
-                        {"crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
-                         "operational_business", "commercial_capacity"}
-                    ),
-                }
-                source = urlparse(row["source_url"])
-                official = urlparse(row["website"])
-                try:
-                    valid_ports = source.port in (None, 443) and official.port in (None, 443)
-                except ValueError:
-                    valid_ports = False
-                source_host = (source.hostname or "").lower().removeprefix("www.")
-                official_host = (official.hostname or "").lower().removeprefix("www.")
-                if (source.scheme != "https" or official.scheme != "https"
-                        or not valid_ports or not source_host or not official_host
-                        or (source_host != official_host and not source_host.endswith("." + official_host))):
-                    raise ValueError("Assessment source must remain on the recorded official HTTPS domain")
-                try:
-                    retrieved = datetime.fromisoformat(row["retrieved_at"].replace("Z", "+00:00"))
-                except (AttributeError, TypeError, ValueError) as exc:
-                    raise ValueError("Assessment retrieval timestamp must be timezone-aware ISO-8601") from exc
-                if retrieved.tzinfo is None or retrieved.utcoffset() is None:
-                    raise ValueError("Assessment retrieval timestamp must include a timezone")
-                retrieved = retrieved.astimezone(timezone.utc)
-                now_dt = datetime.now(timezone.utc)
-                if retrieved > now_dt + timedelta(minutes=5) or now_dt - retrieved > timedelta(days=90):
-                    raise ValueError("First-party assessment must be within the 90-day evidence freshness window")
-                if assessment.get("source_url") != row["source_url"]:
-                    raise ValueError("Assessment source URL does not match its persisted record")
-                claims = assessment.get("verified_claims")
-                if not isinstance(claims, list) or not claims:
-                    raise ValueError("Verified first-party claims are required")
-                if not any(
-                    isinstance(item, dict)
-                    and item.get("claim") == "company_identity_and_first_party_presence"
-                    for item in claims
-                ):
-                    raise ValueError("Verified first-party assessment must include the identity claim")
-
-                for item in claims:
-                    if not isinstance(item, dict) or item.get("claim") not in allowed_claims:
-                        raise ValueError("Assessment contains a claim not allowed for this pipeline")
-                    if (item.get("source_url") != row["source_url"]
-                            or not isinstance(item.get("excerpt"), str) or not item["excerpt"].strip()
-                            or item.get("source_name") != "Recorded company first-party website"):
-                        raise ValueError("Every verified claim must retain its exact official source and excerpt")
-                    expected_basis = (
-                        "Exact recorded company name on recorded official HTTPS domain"
-                        if item["claim"] == "company_identity_and_first_party_presence"
-                        else "Explicit non-negated first-party wording; claim remains a company disclosure"
-                    )
-                    if item.get("verification_basis") != expected_basis:
-                        raise ValueError("Verified claim has a forged or unsupported verification basis")
-                    if item["claim"] == "company_exchange_symbol_attribution":
-                        symbol = item.get("symbol")
-                        if (pipeline != Pipeline.MARKET_MAKING_HFT.value
-                                or item.get("exchange") != "Binance"
-                                or not isinstance(symbol, str)
-                                or re.fullmatch(r"[A-Z0-9]{5,20}", symbol) is None
-                                or re.search(
-                                    r"\bBinance\s+(?:spot\s+)?(?:trading\s+)?symbol\s*(?:is|:)\s*"
-                                    + re.escape(symbol) + r"\b",
-                                    item.get("excerpt", ""),
-                                ) is None):
-                            raise ValueError("HFT symbol attribution must retain an explicit Binance symbol declaration")
-                    try:
-                        observed = datetime.fromisoformat(item.get("observed_at", "").replace("Z", "+00:00"))
-                    except (AttributeError, TypeError, ValueError) as exc:
-                        raise ValueError("Verified claim timestamp must be timezone-aware ISO-8601") from exc
-                    if observed.tzinfo is None or observed.utcoffset() is None:
-                        raise ValueError("Verified claim timestamp must include a timezone")
-                    observed = observed.astimezone(timezone.utc)
-                    if observed != retrieved:
-                        raise ValueError("Verified claim timestamp must match the page retrieval time")
-                    reliability = item.get("source_reliability")
-                    if (isinstance(reliability, bool) or not isinstance(reliability, (int, float))
-                            or abs(float(reliability) - SOURCE_RELIABILITY) > 1e-9):
-                        raise ValueError("Verified claim source reliability must match the configured verifier value")
-                    evidence_claim = item["claim"]
-                    existing = connection.execute(
-                        """SELECT evidence_id,confidence,observed_at FROM evidence
-                           WHERE company_id=? AND pipeline=? AND source_url=? AND claim=? AND excerpt=?""",
-                        (company_id, pipeline, row["source_url"], evidence_claim, item["excerpt"]),
-                    ).fetchone()
-                    normalized_observed = observed.isoformat()
-                    if existing is not None:
-                        if (abs(float(existing["confidence"]) - float(reliability)) > 1e-9
-                                or existing["observed_at"] != normalized_observed):
-                            raise ValueError("Existing first-party evidence conflicts with this assessment")
-                        evidence_id = int(existing["evidence_id"])
-                    else:
-                        connection.execute(
-                            """INSERT INTO evidence(
-                               company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
-                               ) VALUES(?,?,?,?,?,?,?,?)""",
-                            (company_id, pipeline, item["source_name"], row["source_url"],
-                             evidence_claim, item["excerpt"], normalized_observed, float(reliability)),
-                        )
-                        evidence_row = connection.execute(
-                            """SELECT evidence_id FROM evidence
-                               WHERE company_id=? AND pipeline=? AND source_url=? AND claim=? AND excerpt=?""",
-                            (company_id, pipeline, row["source_url"], evidence_claim, item["excerpt"]),
-                        ).fetchone()
-                        evidence_id = int(evidence_row["evidence_id"])
-                    evidence_ids.append(evidence_id)
-
-                review_payload.update({
-                    "source_identity_confirmed": True,
-                    "claim_attribution_confirmed": True,
-                    "source_url": row["source_url"],
-                    "evidence_ids": evidence_ids,
-                    "evidence_count": len(evidence_ids),
-                })
-
-            cursor = connection.execute(
-                """INSERT INTO first_party_verification_reviews(
-                   assessment_id,company_id,decision,evidence_count,reviewer,
-                   reviewed_at,notes,review_json) VALUES(?,?,?,?,?,?,?,?)""",
-                (assessment_id, company_id, decision, len(evidence_ids),
-                 reviewer.strip(), reviewed_at, notes.strip(),
-                 json.dumps(review_payload, sort_keys=True)),
+            return _review_first_party_verification_on_connection(
+                connection, company_id, assessment_id, decision, reviewer,
+                source_identity_confirmed=source_identity_confirmed,
+                claim_attribution_confirmed=claim_attribution_confirmed,
+                notes=notes,
             )
-            review_id = int(cursor.lastrowid)
-            connection.execute(
-                """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
-                   VALUES(?,?,?,?,?)""",
-                (company_id, "first_party_verification_reviewed", reviewer.strip(),
-                 json.dumps(review_payload, sort_keys=True), reviewed_at),
-            )
-
-        return {
-            "review_id": review_id, "assessment_id": assessment_id,
-            "decision": decision, "evidence_ids": evidence_ids,
-            "evidence_count": len(evidence_ids), "reviewed_by": reviewer.strip(),
-            "reviewed_at": reviewed_at,
-        }
 
     def list_first_party_verifications(
         self, company_id: str, pipeline: str | None = None
