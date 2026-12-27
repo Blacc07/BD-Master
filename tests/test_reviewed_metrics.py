@@ -119,36 +119,36 @@ def test_reviewed_metric_storage_is_audited_and_latest_observation_wins(tmp_path
     assert len(metric_events) == 2
 
 
-def test_metric_storage_requires_evidence_for_the_metric_specific_claim(tmp_path):
-    import pytest
+def test_legacy_metric_repository_write_fails_closed(tmp_path):
+    from bd_master.database.repository import LegacyReviewerMutationDisabled
 
-    repo = SQLiteRepository(tmp_path / "reviewed-metric-provenance.sqlite3")
+    repo = SQLiteRepository(tmp_path / "reviewed-metric-legacy.sqlite3")
     company = Company("Metric Maker Ltd", "https://maker.example")
     repo.save_company(company)
-    add_evidence(repo, company.company_id, "company_identity_and_first_party_presence",
-                 "https://maker.example/about")
-    with pytest.raises(ValueError, match="reviewed evidence for claim"):
-        add_hft_metric(
-            repo, company.company_id, "ability_to_pay", 80,
-            "https://maker.example/about",
+    with pytest.raises(LegacyReviewerMutationDisabled):
+        repo.save_reviewed_commercial_metric(
+            company.company_id, "market_making_hft", "liquidity_and_trading_activity",
+            80, "https://maker.example/markets",
+            datetime.now(timezone.utc).isoformat(), "Legacy actor-label write", "analyst",
         )
 
 
-def test_metric_storage_rejects_naive_time_and_nonstandard_https_port(tmp_path):
-    import pytest
+def test_legacy_metric_validation_entrypoint_fails_closed_before_database_mutation(tmp_path):
+    from bd_master.database.repository import LegacyReviewerMutationDisabled
 
     repo = SQLiteRepository(tmp_path / "reviewed-metric-validation.sqlite3")
     company = Company("Metric Maker Ltd", "https://maker.example")
     repo.save_company(company)
-    add_evidence(repo, company.company_id, "market_making_or_hft_activity",
-                 "https://maker.example/markets")
-    with pytest.raises(ValueError, match="include a timezone"):
-        add_hft_metric(repo, company.company_id, "liquidity_and_trading_activity",
-                       70, "https://maker.example/markets", "2026-12-23T10:00:00")
-    with pytest.raises(ValueError, match="standard-port HTTPS"):
-        add_hft_metric(repo, company.company_id, "liquidity_and_trading_activity",
-                       70, "https://maker.example:8443/markets",
-                       "2026-12-23T10:00:00+00:00")
+    with pytest.raises(LegacyReviewerMutationDisabled):
+        repo.save_reviewed_commercial_metric(
+            company.company_id, "market_making_hft", "liquidity_and_trading_activity",
+            70, "https://maker.example:8443/markets",
+            "2026-12-23T10:00:00", "Legacy actor-label write", "analyst",
+        )
+    assert repo.list_reviewed_commercial_metrics(
+        company.company_id, "market_making_hft",
+    ) == {}
+
 
 
 def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_idempotent(tmp_path, capsys, monkeypatch):
