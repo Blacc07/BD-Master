@@ -46,3 +46,13 @@ def test_metric_mutation_cli_paths_fail_closed(command):
     args = argparse.Namespace(metric_command=command, db="unused.sqlite3")
     with pytest.raises(ValueError, match="legacy CLI"):
         cli._run_metric_command(args)
+
+def test_first_party_review_cli_path_fails_closed(monkeypatch):
+    monkeypatch.setattr(cli, "_repository", lambda args: object())
+    args = argparse.Namespace(
+        command="review-first-party-verification", company_id="company-1",
+        assessment_id=1, decision="APPROVE_AS_EVIDENCE", reviewer="forged",
+        confirm_source_identity=True, confirm_claim_attribution=True, notes="review",
+    )
+    with pytest.raises(ValueError, match="legacy CLI"):
+        cli._require_protected_reviewer_api("First-party verification review")
