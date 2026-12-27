@@ -191,3 +191,29 @@ def test_hft_maker_request_rejects_approval_without_explicit_independence_confir
     with repository._connect() as connection:
         assert connection.execute("SELECT count(*) FROM review_action_requests").fetchone()[0] == 0
         assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 0
+
+
+def test_hft_corroboration_metric_conflict_rolls_back_prior_evidence_insert_and_outbox(tmp_path):
+    repository, registered, candidate_id = setup_candidate(tmp_path)
+    with repository._connect() as connection:
+        connection.execute(
+            """INSERT INTO reviewed_commercial_metrics(
+                   company_id,pipeline,metric_name,value,source_url,observed_at,
+                   method,reviewed_by,reviewed_at,created_at
+               ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (
+                registered.company_id, "market_making_hft",
+                "liquidity_and_trading_activity", 10,
+                "https://industry.example.net/story/example-markets",
+                "2026-12-22T09:00:00+00:00", "Conflicting legacy metric",
+                "legacy-reviewer", "2026-12-23T00:00:00+00:00",
+                "2026-12-23T00:00:00+00:00",
+            ),
+        )
+    with pytest.raises(ValueError, match="metric conflicts"):
+        perform(repository, registered, candidate_id)
+    with repository._connect() as connection:
+        assert connection.execute("SELECT count(*) FROM evidence").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM hft_external_corroboration_reviews").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM reviewed_commercial_metrics").fetchone()[0] == 1
