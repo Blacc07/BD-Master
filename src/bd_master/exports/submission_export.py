@@ -32,6 +32,13 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
         ])
         for item in submissions:
             contacts = item.get("contacts", [])
+            evidence_dispositions = item.get("evidence_dispositions")
+            if not isinstance(evidence_dispositions, list):
+                recommendation = item.get("service_recommendation")
+                evidence_dispositions = (
+                    recommendation.get("evidence_dispositions", [])
+                    if isinstance(recommendation, dict) else []
+                )
             writer.writerow([
                 _spreadsheet_safe(item.get("opportunity_id", "")),
                 _spreadsheet_safe(item.get("company_id", "")),
@@ -63,7 +70,7 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
                 json.dumps(item.get("business_opportunities", []), ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("service_recommendations", []), ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("evidence", []), ensure_ascii=False, sort_keys=True),
-                json.dumps(item.get("evidence_dispositions", item.get("service_recommendation", {}).get("evidence_dispositions", [])), ensure_ascii=False, sort_keys=True),
+                json.dumps(evidence_dispositions, ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("stale_evidence", []), ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("stale_metrics", []), ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("unavailable_sources", []), ensure_ascii=False, sort_keys=True),
