@@ -477,3 +477,129 @@ def review_first_party_verification(
         entity_id=company_id, audit_payload=request, mutation=mutation,
         maker_principal_id=maker_principal_id,
     )
+
+
+def create_pipeline_evidence(
+    repository: SQLiteRepository,
+    principal: ReviewerPrincipal,
+    *,
+    maker_principal_id: tuple[str, str],
+    company_id: str,
+    pipeline: str,
+    source_name: str,
+    source_url: str,
+    claim: str,
+    excerpt: str,
+    observed_at: str,
+    confidence: float,
+    review_request_id: str | None = None,
+    idempotency_key: str,
+) -> dict:
+    """Create one pipeline-scoped evidence record after independent review."""
+    from urllib.parse import urlparse
+    from bd_master.models import Pipeline, DecisionStatus
+
+    selected_pipeline = Pipeline(pipeline).value
+    shared_claims = {
+        "company_identity_and_first_party_presence", "buying_signals",
+        "commercial_capacity", "retail_only_signal", "consumer_only_signal",
+        "unsupported_entity", "operational_business",
+    }
+    pipeline_claims = (
+        shared_claims | {
+            "market_making_or_hft_activity", "institutional_or_professional_presence",
+            "company_exchange_account_control", "verified_company_trading_activity",
+            "market_quality_need", "company_exchange_symbol_attribution",
+        }
+        if selected_pipeline == Pipeline.MARKET_MAKING_HFT.value
+        else shared_claims | {
+            "crypto_payment_product_or_infrastructure", "verified_payment_activity",
+            "business_customer_or_merchant_focus",
+        }
+    )
+    if not isinstance(company_id, str) or not company_id.strip():
+        raise ValueError("A company ID is required")
+    if not isinstance(source_name, str) or not source_name.strip() or len(source_name) > 512:
+        raise ValueError("Evidence source name must be bounded non-empty text")
+    if not isinstance(excerpt, str) or not excerpt.strip() or len(excerpt) > 4096:
+        raise ValueError("Evidence excerpt must be bounded non-empty text")
+    if claim not in pipeline_claims:
+        raise ValueError("Evidence claim is not allowed for the selected pipeline")
+    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+        raise ValueError("Evidence confidence must be between zero and one")
+    parsed = urlparse(source_url) if isinstance(source_url, str) else None
+    try:
+        standard_port = parsed.port in (None, 443) if parsed else False
+    except ValueError:
+        standard_port = False
+    if (not parsed or parsed.scheme != "https" or not parsed.hostname
+            or parsed.username or parsed.password or not standard_port):
+        raise ValueError("Evidence source URL must be credential-free standard-port HTTPS")
+    try:
+        observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("Evidence observation time must be ISO-8601") from exc
+    if observed.tzinfo is None or observed.utcoffset() is None:
+        raise ValueError("Evidence observation time must include a timezone")
+    observed = observed.astimezone(timezone.utc)
+    now_dt = datetime.now(timezone.utc)
+    if observed > now_dt + timedelta(minutes=5):
+        raise ValueError("Evidence observation time is materially in the future")
+    normalized_observed = observed.isoformat()
+    request = {
+        "company_id": company_id, "pipeline": selected_pipeline,
+        "source_name": source_name.strip(), "source_url": source_url,
+        "claim": claim, "excerpt": excerpt.strip(),
+        "observed_at": normalized_observed, "confidence": float(confidence),
+    }
+    if review_request_id is not None:
+        request["review_request_id"] = review_request_id
+
+    def mutation(connection: Any) -> dict:
+        if connection.execute(
+            "SELECT 1 FROM companies WHERE company_id=?", (company_id,),
+        ).fetchone() is None:
+            raise KeyError(f"Unknown company: {company_id}")
+        cursor = connection.execute(
+            """INSERT OR IGNORE INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company_id, selected_pipeline, source_name.strip(), source_url,
+             claim, excerpt.strip(), normalized_observed, float(confidence)),
+        )
+        inserted = bool(cursor.rowcount)
+        if inserted:
+            evidence_id = int(cursor.lastrowid)
+        else:
+            existing = connection.execute(
+                """SELECT evidence_id FROM evidence
+                   WHERE company_id=? AND pipeline=? AND source_url=? AND claim=? AND excerpt=?""",
+                (company_id, selected_pipeline, source_url, claim, excerpt.strip()),
+            ).fetchone()
+            if existing is None:
+                raise RuntimeError("Evidence uniqueness conflict could not be resolved")
+            evidence_id = int(existing["evidence_id"])
+        connection.execute(
+            """INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
+               VALUES(?,?,?,?,?) ON CONFLICT(company_id,pipeline) DO NOTHING""",
+            (company_id, selected_pipeline, DecisionStatus.REVIEW_REQUIRED.value, 0.0,
+             json.dumps(["Evidence added; qualification has not yet been run"])),
+        )
+        if review_request_id is not None:
+            _complete_review_action_request(
+                connection, request_id=review_request_id, operation="evidence.create",
+                maker_principal_id=maker_principal_id, checker=principal,
+            )
+        return {
+            "evidence_id": evidence_id, "company_id": company_id,
+            "pipeline": selected_pipeline, "claim": claim,
+            "inserted": inserted, "observed_at": normalized_observed,
+        }
+
+    return execute_protected_review_transaction(
+        repository, principal, "evidence.create",
+        idempotency_key=idempotency_key, request_payload=request,
+        event_type="pipeline_evidence.created", entity_type="company",
+        entity_id=company_id, audit_payload=request, mutation=mutation,
+        maker_principal_id=maker_principal_id,
+    )
