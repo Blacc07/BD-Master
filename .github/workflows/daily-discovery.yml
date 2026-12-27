@@ -183,6 +183,7 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: python -m bd_master.exports.report_manifest --directory data
+        run: python -m bd_master.exports.report_manifest --directory data --verify
 
       - name: Encrypt lead and readiness reports for public-repository storage
         env:
