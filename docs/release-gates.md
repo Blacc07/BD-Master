@@ -12,6 +12,13 @@
 
 
 
+## Reviewer security and independent audit foundation — 2026-12-27
+
+- Added a connection-aware first-party verification review helper and protected route-facing service. Evidence publication, immutable decision, idempotency response, and audit-outbox event share the protected transaction. Legacy repository wrapper preserves its historical audit_events behavior for compatibility.
+- Disabled legacy CLI reviewer mutation commands that relied on actor strings or local GitHub CLI identity. These now fail closed until a real Entra-authenticated API is configured; read-only commands remain available.
+- Added regression tests for the CLI fail-closed boundary and first-party authenticated review behavior. These new tests are committed but not yet confirmed executed.
+- Exact latest code head at this update is pending CI confirmation; no green result is claimed for these commits.
+
 ## Reviewer security and independent audit foundation — 2026-12-26
 
 - Added a stable OIDC reviewer registry with current enabled state and separate capability grants; authorization reads the registry on each protected transaction.
