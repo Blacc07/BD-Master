@@ -10,12 +10,12 @@ Create or use the GitHub Actions environment named `production-state`, restrict 
 - `BD_MASTER_REPORT_ENCRYPTION_KEY`: a separate high-entropy key used only for report bundles.
 - `BD_MASTER_ANALYST_KEY`: HMAC key used to authenticate autonomous qualification decisions.
 
-Use different randomly generated values for the state and report keys. Keep recovery copies in an approved password manager or offline secret store. Never put secret values in source, workflow arguments, issue comments, logs, artifacts or this document.
+Use different randomly generated values for the state and report keys; the daily workflow rejects either key if it is shorter than 32 characters and rejects identical values. Keep recovery copies in an approved password manager or offline secret store. Never put secret values in source, workflow arguments, issue comments, logs, artifacts or this document.
 
 ## What is public and what is protected
 
 - Source code, workflow definitions, commit metadata, artifact names and artifact sizes are public.
-- The `bd-master-state` branch must contain only `bd_master.sqlite3.gpg`; its contents are encrypted with AES-256.
+- The `bd-master-state` branch must contain only `bd_master.sqlite3.gpg`; the discovery workflow checks this allowlist before restoring state, and its contents are encrypted with AES-256.
 - The daily workflow redirects prospect-bearing command output away from Actions logs.
 - It packages the CSV and JSON lead/readiness reports, encrypts the archive with AES-256, verifies the decrypt/compare round-trip, deletes plaintext report files from the workspace, and uploads only the encrypted `.gpg` artifact.
 - Public visitors may download that ciphertext artifact. Without the separate report key, they must not be able to read its contents.
