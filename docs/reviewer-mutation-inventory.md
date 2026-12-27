@@ -12,17 +12,11 @@ audit-outbox insertion to `execute_protected_review_transaction`.
 
 ## Converted route-facing operation
 
-- `review_discovery_signal` implements the `signal.review` operation.
-- `promote_discovery_signal` implements `signal.promote` with an independently authorized maker/checker pair. It creates the company, first-party presence evidence, REVIEW_REQUIRED opportunity, signal linkage and audit-outbox event atomically. Replays return the original company result.
+- `review_discovery_signal` implements `signal.review`.
+- `promote_discovery_signal` implements `signal.promote` with an independently authorized maker/checker pair. Company creation, first-party presence evidence, REVIEW_REQUIRED opportunity, signal linkage, idempotency and audit-outbox event are atomic.
 - `review_hft_independent_evidence` implements `hft_independent_evidence.review` with maker-checker authorization. It requires the exact existing company/pipeline/claim/source evidence row, confirms the source is outside the company's official domain, and atomically inserts the immutable attestation plus outbox event.
-- The server supplies a verified Entra principal and an idempotency key.
-- The transaction performs live registry authorization and executes the
-  transition, state update, and audit-outbox write atomically.
-- The actor stored in `discovery_signals.reviewed_by` is the authenticated
-  principal subject, never a request-supplied display name.
-- Replays with the same principal/key/payload return the persisted response;
-  key reuse with a different payload is rejected by the shared idempotency
-  repository primitive.
+- `review_public_contact_candidate` implements `public_contact.review` with maker-checker authorization. Approval creates the public contact; rejection does not. The immutable review, optional contact insertion, idempotency response and audit-outbox event share one protected transaction. Qualification effect remains `NONE`.
+- All route-facing services require a verified Entra principal and fixed operation name. They use live registry grants, stable issuer/subject attribution, idempotency and the transactional audit outbox.
 
 ## Remaining legacy mutation surfaces
 
