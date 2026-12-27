@@ -53,8 +53,22 @@ jobs:
               echo "::error::Production environment secret must contain at least 32 characters: $name"
               exit 1
             fi
+            newline="$(printf '\\n')"
+            carriage_return="$(printf '\\r')"
             case "$value" in
-              *      - name: Install BD Master
+              *"$newline"*|*"$carriage_return"*)
+                echo "::error::Production environment secret must be a single line: $name"
+                exit 1
+                ;;
+            esac
+          done
+          if [ "$BD_MASTER_PRODUCTION_STATE_KEY" = "$BD_MASTER_REPORT_ENCRYPTION_KEY" ] ||
+             [ "$BD_MASTER_PRODUCTION_STATE_KEY" = "$BD_MASTER_ANALYST_KEY" ] ||
+             [ "$BD_MASTER_REPORT_ENCRYPTION_KEY" = "$BD_MASTER_ANALYST_KEY" ]; then
+            echo "::error::State, report and analyst secrets must be three distinct values."
+            exit 1
+          fi
+            - name: Install BD Master
         run: python -m pip install -e .
       - name: Restore encrypted SQLite state
         env:
