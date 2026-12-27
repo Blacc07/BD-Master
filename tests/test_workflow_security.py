@@ -48,3 +48,15 @@ def test_audit_outbox_delivery_is_manual_main_only_and_cross_account():
     assert "audit-outbox-deliver" in workflow
     assert "bd-master-daily-discovery" in workflow
 
+
+
+def test_daily_discovery_fails_closed_when_repository_is_public():
+    workflow = Path(".github/workflows/daily-discovery.yml").read_text()
+    assert "Require private repository before handling lead reports" in workflow
+    assert "REPOSITORY_PRIVATE: ${{ github.event.repository.private }}" in workflow
+    assert 'if [ "$REPOSITORY_PRIVATE" != "true" ]; then' in workflow
+    assert "Make this repository private before running discovery." in workflow
+    private_guard = workflow.index("Require private repository before handling lead reports")
+    setup_python = workflow.index("actions/setup-python@v5")
+    restore = workflow.index("Restore encrypted SQLite state")
+    assert private_guard < setup_python < restore
