@@ -35,14 +35,6 @@ jobs:
             echo "Production state access is restricted to refs/heads/main."
             exit 1
           fi
-      - name: Require private repository before handling lead reports
-        env:
-          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
-        run: |
-          if [ "$REPOSITORY_PRIVATE" != "true" ]; then
-            echo "::error::BD Master reports contain confidential prospect and decision-maker research. Make this repository private before running discovery."
-            exit 1
-          fi
       - name: Validate all production secrets before any discovery or state mutation
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
@@ -88,7 +80,7 @@ jobs:
             gpg --batch --yes --pinentry-mode loopback \
               --passphrase-file "$keyfile" \
               --decrypt --output data/bd_master.sqlite3 \
-              "$RUNNER_TEMP/bd-master-state.gpg"
+              "$encrypted"
           else
             lookup_status=$?
             if [ "$lookup_status" -ne 2 ]; then
@@ -121,7 +113,7 @@ jobs:
             --autonomous \
             --max-research-companies 10 \
             --max-corroboration-articles 5 \
-            | tee data/autonomous-run-report.json
+            > data/autonomous-run-report.json 2> "$RUNNER_TEMP/autonomous-run.stderr"
       - name: Build and persist service-specific prospect opportunities
         run: |
           set -euo pipefail
@@ -129,13 +121,13 @@ jobs:
             --db data/bd_master.sqlite3 \
             --research-contacts --max-contact-companies 10 \
             --export-csv data/service-prospects.csv \
-            | tee data/service-prospects-run-report.json
+            > data/service-prospects-run-report.json 2> "$RUNNER_TEMP/service-prospects-run.stderr"
       - name: Verify SQLite state after discovery and qualification
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
       - name: Generate read-only portfolio readiness report
         run: |
           python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json
-      - name: Encrypt and persist SQLite state on private state branch
+      - name: Encrypt and persist SQLite state on encrypted state branch
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
         shell: bash
@@ -187,18 +179,52 @@ jobs:
             commit -m "chore(state): update encrypted BD Master database"
           git push origin HEAD:refs/heads/bd-master-state
 
-      - name: Publish readiness report artifact
+      - name: Encrypt lead and readiness reports for public-repository storage
+        env:
+          BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          keyfile="$RUNNER_TEMP/bd-master-report.key"
+          archive="$RUNNER_TEMP/bd-master-reports.tar.gz"
+          encrypted="$RUNNER_TEMP/bd-master-reports.tar.gz.gpg"
+          verified="$RUNNER_TEMP/bd-master-reports.verify.tar.gz"
+          cleanup() {
+            rm -f "$keyfile" "$archive" "$verified"
+          }
+          trap cleanup EXIT
+          if [ -z "${BD_MASTER_REPORT_ENCRYPTION_KEY:-}" ]; then
+            echo "::error::BD_MASTER_REPORT_ENCRYPTION_KEY is required; refusing to publish plaintext prospect reports."
+            exit 1
+          fi
+          printf '%s' "$BD_MASTER_REPORT_ENCRYPTION_KEY" > "$keyfile"
+          chmod 600 "$keyfile"
+          tar -czf "$archive" -C data \
+            portfolio-readiness.json \
+            service-prospects.csv \
+            service-prospects-run-report.json \
+            autonomous-run-report.json
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$keyfile" --symmetric --cipher-algo AES256 \
+            --output "$encrypted" "$archive"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$keyfile" --decrypt --output "$verified" "$encrypted"
+          cmp "$archive" "$verified"
+          test -s "$encrypted"
+          rm -f data/portfolio-readiness.json data/service-prospects.csv \
+            data/service-prospects-run-report.json data/autonomous-run-report.json
+
+      - name: Publish encrypted lead report artifact
         uses: actions/upload-artifact@v4
         with:
-          name: bd-master-readiness-report
-          path: |
-            data/portfolio-readiness.json
-            data/service-prospects.csv
-            data/service-prospects-run-report.json
-            data/autonomous-run-report.json
+          name: bd-master-encrypted-lead-reports
+          path: ${{ runner.temp }}/bd-master-reports.tar.gz.gpg
           if-no-files-found: error
           retention-days: 30
           overwrite: true
+      - name: Remove encrypted report bundle from runner workspace
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bd-master-reports.tar.gz.gpg"
 \n'*|*      - name: Install BD Master
         run: python -m pip install -e .
       - name: Restore encrypted SQLite state
@@ -225,7 +251,7 @@ jobs:
             gpg --batch --yes --pinentry-mode loopback \
               --passphrase-file "$keyfile" \
               --decrypt --output data/bd_master.sqlite3 \
-              "$RUNNER_TEMP/bd-master-state.gpg"
+              "$encrypted"
           else
             lookup_status=$?
             if [ "$lookup_status" -ne 2 ]; then
@@ -258,7 +284,7 @@ jobs:
             --autonomous \
             --max-research-companies 10 \
             --max-corroboration-articles 5 \
-            | tee data/autonomous-run-report.json
+            > data/autonomous-run-report.json 2> "$RUNNER_TEMP/autonomous-run.stderr"
       - name: Build and persist service-specific prospect opportunities
         run: |
           set -euo pipefail
@@ -266,13 +292,13 @@ jobs:
             --db data/bd_master.sqlite3 \
             --research-contacts --max-contact-companies 10 \
             --export-csv data/service-prospects.csv \
-            | tee data/service-prospects-run-report.json
+            > data/service-prospects-run-report.json 2> "$RUNNER_TEMP/service-prospects-run.stderr"
       - name: Verify SQLite state after discovery and qualification
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
       - name: Generate read-only portfolio readiness report
         run: |
           python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json
-      - name: Encrypt and persist SQLite state on private state branch
+      - name: Encrypt and persist SQLite state on encrypted state branch
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
         shell: bash
@@ -324,18 +350,52 @@ jobs:
             commit -m "chore(state): update encrypted BD Master database"
           git push origin HEAD:refs/heads/bd-master-state
 
-      - name: Publish readiness report artifact
+      - name: Encrypt lead and readiness reports for public-repository storage
+        env:
+          BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          keyfile="$RUNNER_TEMP/bd-master-report.key"
+          archive="$RUNNER_TEMP/bd-master-reports.tar.gz"
+          encrypted="$RUNNER_TEMP/bd-master-reports.tar.gz.gpg"
+          verified="$RUNNER_TEMP/bd-master-reports.verify.tar.gz"
+          cleanup() {
+            rm -f "$keyfile" "$archive" "$verified"
+          }
+          trap cleanup EXIT
+          if [ -z "${BD_MASTER_REPORT_ENCRYPTION_KEY:-}" ]; then
+            echo "::error::BD_MASTER_REPORT_ENCRYPTION_KEY is required; refusing to publish plaintext prospect reports."
+            exit 1
+          fi
+          printf '%s' "$BD_MASTER_REPORT_ENCRYPTION_KEY" > "$keyfile"
+          chmod 600 "$keyfile"
+          tar -czf "$archive" -C data \
+            portfolio-readiness.json \
+            service-prospects.csv \
+            service-prospects-run-report.json \
+            autonomous-run-report.json
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$keyfile" --symmetric --cipher-algo AES256 \
+            --output "$encrypted" "$archive"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$keyfile" --decrypt --output "$verified" "$encrypted"
+          cmp "$archive" "$verified"
+          test -s "$encrypted"
+          rm -f data/portfolio-readiness.json data/service-prospects.csv \
+            data/service-prospects-run-report.json data/autonomous-run-report.json
+
+      - name: Publish encrypted lead report artifact
         uses: actions/upload-artifact@v4
         with:
-          name: bd-master-readiness-report
-          path: |
-            data/portfolio-readiness.json
-            data/service-prospects.csv
-            data/service-prospects-run-report.json
-            data/autonomous-run-report.json
+          name: bd-master-encrypted-lead-reports
+          path: ${{ runner.temp }}/bd-master-reports.tar.gz.gpg
           if-no-files-found: error
           retention-days: 30
           overwrite: true
+      - name: Remove encrypted report bundle from runner workspace
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bd-master-reports.tar.gz.gpg"
 \r'*)
                 echo "::error::Production environment secret must be a single line: $name"
                 exit 1
@@ -377,7 +437,7 @@ jobs:
             gpg --batch --yes --pinentry-mode loopback \
               --passphrase-file "$keyfile" \
               --decrypt --output data/bd_master.sqlite3 \
-              "$RUNNER_TEMP/bd-master-state.gpg"
+              "$encrypted"
           else
             lookup_status=$?
             if [ "$lookup_status" -ne 2 ]; then
@@ -410,7 +470,7 @@ jobs:
             --autonomous \
             --max-research-companies 10 \
             --max-corroboration-articles 5 \
-            | tee data/autonomous-run-report.json
+            > data/autonomous-run-report.json 2> "$RUNNER_TEMP/autonomous-run.stderr"
       - name: Build and persist service-specific prospect opportunities
         run: |
           set -euo pipefail
@@ -418,13 +478,13 @@ jobs:
             --db data/bd_master.sqlite3 \
             --research-contacts --max-contact-companies 10 \
             --export-csv data/service-prospects.csv \
-            | tee data/service-prospects-run-report.json
+            > data/service-prospects-run-report.json 2> "$RUNNER_TEMP/service-prospects-run.stderr"
       - name: Verify SQLite state after discovery and qualification
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
       - name: Generate read-only portfolio readiness report
         run: |
           python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json
-      - name: Encrypt and persist SQLite state on private state branch
+      - name: Encrypt and persist SQLite state on encrypted state branch
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
         shell: bash
@@ -476,15 +536,49 @@ jobs:
             commit -m "chore(state): update encrypted BD Master database"
           git push origin HEAD:refs/heads/bd-master-state
 
-      - name: Publish readiness report artifact
+      - name: Encrypt lead and readiness reports for public-repository storage
+        env:
+          BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          keyfile="$RUNNER_TEMP/bd-master-report.key"
+          archive="$RUNNER_TEMP/bd-master-reports.tar.gz"
+          encrypted="$RUNNER_TEMP/bd-master-reports.tar.gz.gpg"
+          verified="$RUNNER_TEMP/bd-master-reports.verify.tar.gz"
+          cleanup() {
+            rm -f "$keyfile" "$archive" "$verified"
+          }
+          trap cleanup EXIT
+          if [ -z "${BD_MASTER_REPORT_ENCRYPTION_KEY:-}" ]; then
+            echo "::error::BD_MASTER_REPORT_ENCRYPTION_KEY is required; refusing to publish plaintext prospect reports."
+            exit 1
+          fi
+          printf '%s' "$BD_MASTER_REPORT_ENCRYPTION_KEY" > "$keyfile"
+          chmod 600 "$keyfile"
+          tar -czf "$archive" -C data \
+            portfolio-readiness.json \
+            service-prospects.csv \
+            service-prospects-run-report.json \
+            autonomous-run-report.json
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$keyfile" --symmetric --cipher-algo AES256 \
+            --output "$encrypted" "$archive"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$keyfile" --decrypt --output "$verified" "$encrypted"
+          cmp "$archive" "$verified"
+          test -s "$encrypted"
+          rm -f data/portfolio-readiness.json data/service-prospects.csv \
+            data/service-prospects-run-report.json data/autonomous-run-report.json
+
+      - name: Publish encrypted lead report artifact
         uses: actions/upload-artifact@v4
         with:
-          name: bd-master-readiness-report
-          path: |
-            data/portfolio-readiness.json
-            data/service-prospects.csv
-            data/service-prospects-run-report.json
-            data/autonomous-run-report.json
+          name: bd-master-encrypted-lead-reports
+          path: ${{ runner.temp }}/bd-master-reports.tar.gz.gpg
           if-no-files-found: error
           retention-days: 30
           overwrite: true
+      - name: Remove encrypted report bundle from runner workspace
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bd-master-reports.tar.gz.gpg"
