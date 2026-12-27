@@ -12,8 +12,7 @@ required pull requests are integrated into `main`.
 - Run the manual live public-source smoke test successfully.
 - Use an isolated trial database copied from a verified backup. Do not risk
   the only production-state copy during acceptance.
-- Select one genuine, currently operating prospect for each pipeline:
-  Market Making & HFT and Crypto Payment Infrastructure. Record the exact
+- Select four genuine, currently operating prospects, one for each opportunity type: HFT, Market Making, CEX/DEX Liquidity Management and Crypto Payment Infrastructure. HFT and Market Making share the `market_making_hft` pipeline but must be tested as distinct opportunity records. Record the exact
   public source URLs and retrieval/publication timestamps. Do not use synthetic
   companies, invented facts, guessed contacts, or unsupported aliases.
 
@@ -48,7 +47,7 @@ required pull requests are integrated into `main`.
 
 ## Required evidence to retain
 
-For each of the three service opportunities, record:
+For each of the four opportunity types, record:
 
 - Company identity and official-domain verification.
 - Every hard-gate result, source excerpt, URL and timestamp.
@@ -61,7 +60,7 @@ For each of the three service opportunities, record:
 
 ## Pass/fail rules
 
-The trial passes only if all three real service prospects are processed without cross-pipeline
+The trial passes only if all four real opportunity types are processed without cross-service or cross-pipeline
 contamination, unsupported evidence, stale-source acceptance, duplicate
 submission, silent processing errors, or external actions. All hard gates,
 commercial metric requirements, evidence-confidence limits and qualification
