@@ -230,6 +230,73 @@ def test_payment_service_matching_rejects_missing_service_specific_claims():
     assert match_services_to_qualified_decision(decision, load_service_catalogue()) == []
 
 
+def test_payment_integration_requires_explicit_buyer_intent_in_excerpt():
+    evidence = [
+        {"claim": "crypto_payment_integration_intent",
+         "source_url": "https://pay.example/product",
+         "excerpt": "We support stablecoin payments for our existing merchants."},
+        {"claim": "operational_business",
+         "source_url": "https://pay.example/about",
+         "excerpt": "We operate a payments platform."},
+        {"claim": "business_customer_or_merchant_focus",
+         "source_url": "https://industry.example/profile",
+         "excerpt": "The platform serves business merchants."},
+    ]
+    metrics = {"operational_maturity": 80.0, "crypto_payment_fit": 85.0,
+               "expansion_and_adoption": 78.0}
+    assert match_services_to_prospect_evidence(
+        "crypto_payments", evidence, metrics, load_service_catalogue(),
+    ) == []
+
+
+def test_payment_integration_accepts_explicit_platform_integration_intent():
+    evidence = [
+        {"claim": "crypto_payment_integration_intent",
+         "source_url": "https://pay.example/roadmap",
+         "excerpt": "The platform plans to integrate stablecoin payments into checkout."},
+        {"claim": "operational_business",
+         "source_url": "https://pay.example/about",
+         "excerpt": "We operate a payments platform."},
+        {"claim": "business_customer_or_merchant_focus",
+         "source_url": "https://industry.example/profile",
+         "excerpt": "The platform serves business merchants."},
+    ]
+    metrics = {"operational_maturity": 80.0, "crypto_payment_fit": 85.0,
+               "expansion_and_adoption": 78.0}
+    matches = match_services_to_prospect_evidence(
+        "crypto_payments", evidence, metrics, load_service_catalogue(),
+    )
+    assert [item["service_id"] for item in matches] == ["crypto-payment-infrastructure"]
+
+
+def test_cex_dex_liquidity_requires_specific_buyer_signal_not_generic_partnerships():
+    evidence = [
+        {"claim": "market_quality_need", "source_url": "https://exchange.example/markets",
+         "excerpt": "Observed thin market depth on listed pairs."},
+        {"claim": "buying_signals", "source_url": "https://exchange.example/news",
+         "excerpt": "The exchange is expanding strategic partnerships."},
+    ]
+    metrics = {"market_quality_need": 80.0, "buying_signals": 80.0}
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence, metrics, load_service_catalogue(),
+    )
+    assert "cex-dex-liquidity-management" not in {item["service_id"] for item in matches}
+
+
+def test_cex_dex_liquidity_accepts_explicit_external_provider_requirement():
+    evidence = [
+        {"claim": "market_quality_need", "source_url": "https://token.example/markets",
+         "excerpt": "Observed thin market depth on the token's primary pair."},
+        {"claim": "buying_signals", "source_url": "https://token.example/news",
+         "excerpt": "The foundation is seeking an external liquidity provider for its token markets."},
+    ]
+    metrics = {"market_quality_need": 80.0, "buying_signals": 80.0}
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence, metrics, load_service_catalogue(),
+    )
+    assert "cex-dex-liquidity-management" in {item["service_id"] for item in matches}
+
+
 def test_catalogue_rejects_invalid_metric_and_duplicate_service_ids(tmp_path):
     path = tmp_path / "invalid-services.toml"
     path.write_text(
