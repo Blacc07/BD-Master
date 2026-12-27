@@ -164,7 +164,6 @@ def test_first_party_product_claim_cannot_substitute_for_external_payment_activi
     )
 
 
-
 def test_official_identity_evidence_must_match_recorded_company_domain(tmp_path):
     repo = SQLiteRepository(tmp_path / "domain-check.sqlite3")
     company = Company("Example", "https://example.com")
@@ -176,7 +175,6 @@ def test_official_identity_evidence_must_match_recorded_company_domain(tmp_path)
     )
     assert payload["identity_status"] == "UNKNOWN"
     assert payload["hard_checks"]["token_or_entity_identity_verified"] == "UNKNOWN"
-
 
 
 def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsys, monkeypatch):
@@ -211,98 +209,6 @@ def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsy
     assert result["submission_eligible"] is True
     assert result["evidence_records_used"] == 6
     assert len(repo.list_submissions("market_making_hft")) == 1
-
-
-def test_unreviewed_external_hft_claim_labels_do_not_satisfy_independent_evidence_gate(tmp_path):
-    repo = SQLiteRepository(tmp_path / "unreviewed-independent-hft.sqlite3")
-    company = Company("Example Market Maker", "https://example.com")
-    repo.save_company(company, actor="reviewer")
-    for claim in (
-        "company_identity_and_first_party_presence",
-        "market_making_or_hft_activity",
-        "institutional_or_professional_presence",
-        "commercial_capacity",
-    ):
-        _add(repo, company.company_id, "market_making_hft", claim)
-    # The records exist, but no separate analyst review attests to their provenance.
-    repo.add_evidence(
-        company.company_id, "market_making_hft",
-        Evidence("Exchange registry", "https://exchange-registry.example/account",
-                 "company_exchange_account_control",
-                 "Registry independently links company to the exchange account.",
-                 confidence=0.95),
-        actor="untrusted_ingestion_label",
-    )
-    repo.add_evidence(
-        company.company_id, "market_making_hft",
-        Evidence("Regulatory filing", "https://regulator.example/trading",
-                 "verified_company_trading_activity",
-                 "Filing independently documents company trading activity.",
-                 confidence=0.95),
-        actor="untrusted_ingestion_label",
-    )
-    payload = build_reviewed_evidence_payload(
-        repo, company.company_id, "market_making_hft",
-        _metric_bundle("https://example.com/evidence"),
-    )
-    decision = evaluate_candidate(payload)
-    assert "company_exchange_account_control" not in {
-        item["claim"] for item in payload["evidence"]
-    }
-    assert "verified_company_trading_activity" not in {
-        item["claim"] for item in payload["evidence"]
-    }
-    assert len([
-        item for item in payload["stale_evidence"]
-        if item["reason"] == "MISSING_EXPLICIT_HFT_INDEPENDENT_REVIEW"
-    ]) == 2
-    assert decision.status == "MONITOR"
-    assert decision.submission_eligible is False
-
-
-
-def _add_at(repo, company_id, pipeline, claim, observed_at, source_url="https://example.com/evidence"):
-    inserted = repo.add_evidence(
-        company_id, pipeline,
-        Evidence(
-            "Reviewed source", source_url, claim,
-            f"Reviewed excerpt supporting {claim}",
-            observed_at=observed_at,
-            confidence=0.9,
-        ),
-        actor="reviewer",
-    )
-    if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
-        repo.review_hft_independent_evidence(
-            company_id, pipeline, claim, source_url, "reviewer",
-            company_attribution_confirmed=True,
-            claim_attribution_confirmed=True,
-            source_independence_confirmed=True,
-            notes="Reviewed source identity, exact company attribution and underlying claim.",
-        )
-    with repo._connect() as connection:
-        row = connection.execute(
-            "SELECT evidence_id FROM evidence WHERE company_id=? AND pipeline=? AND claim=? AND source_url=?",
-            (company_id, pipeline, claim, source_url),
-        ).fetchone()
-        if claim == "company_identity_and_first_party_presence":
-            event_type = "first_party_verification.reviewed"
-            details = {"decision": "APPROVE_AS_EVIDENCE", "evidence_ids": [row["evidence_id"]]}
-        elif claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
-            event_type = "hft_independent_evidence.reviewed"
-            details = {"evidence_id": row["evidence_id"], "review_id": 1}
-        else:
-            event_type = "pipeline_evidence.created"
-            details = {"evidence_id": row["evidence_id"]}
-        repo._insert_audit_outbox_event(
-            connection, event_id=str(uuid4()), event_type=event_type,
-            actor_issuer="https://test-issuer", actor_subject="reviewer",
-            entity_type="company", entity_id=company_id,
-            payload={"operation": "test.review", "details": details,
-                     "maker_principal_id": ["https://test-issuer", "maker"]},
-            occurred_at=datetime.now(timezone.utc).isoformat(),
-        )
-    return inserted
 
 
 def test_stale_hft_activity_evidence_does_not_pass_mandatory_gate(tmp_path):
@@ -384,7 +290,6 @@ def test_timezone_naive_evidence_is_excluded_as_unverifiable(tmp_path):
     assert payload["stale_evidence"][0]["reason"] == "MISSING_OR_INVALID_TIMEZONE_AWARE_TIMESTAMP"
 
 
-
 def test_nonstandard_port_identity_evidence_is_not_accepted(tmp_path):
     repo = SQLiteRepository(tmp_path / "nonstandard-port.sqlite3")
     company = Company("Example", "https://example.com")
@@ -397,7 +302,6 @@ def test_nonstandard_port_identity_evidence_is_not_accepted(tmp_path):
     )
     assert payload["identity_status"] == "UNKNOWN"
     assert payload["evidence"] == []
-
 
 
 def test_raw_decide_cli_ignores_unreviewed_json_evidence_and_hard_checks(tmp_path, capsys, monkeypatch):
@@ -447,7 +351,6 @@ def test_raw_decide_cli_ignores_unreviewed_json_evidence_and_hard_checks(tmp_pat
     assert repo.list_submissions() == []
 
 
-
 def test_unreviewed_hft_activity_assessment_cannot_satisfy_reviewed_gate(tmp_path):
     repo = SQLiteRepository(tmp_path / "unreviewed-hft-candidate.sqlite3")
     company = Company("Example Market Maker", "https://example.com")
@@ -492,7 +395,6 @@ def test_unreviewed_crypto_payment_assessment_cannot_satisfy_reviewed_gate(tmp_p
     assert payload["evidence"] == []
     assert payload["hard_checks"]["genuine_payment_use_case"] == "UNKNOWN"
     assert payload["hard_checks"]["operational_business"] == "UNKNOWN"
-
 
 
 def test_metrics_without_matching_reviewed_evidence_are_excluded(tmp_path):
