@@ -384,6 +384,7 @@ def decide_review_action_request(
         )
 
     from bd_master.auth.review_mutations import (
+        review_crypto_payment_claim,
         create_pipeline_evidence,
         create_reviewed_commercial_metric,
         promote_discovery_signal,
@@ -397,6 +398,8 @@ def decide_review_action_request(
         "review_request_id": request_id,
         "idempotency_key": idempotency_key,
     }
+    if operation == "payment_claim.review":
+        return review_crypto_payment_claim(repository, checker, **common, **payload)
     if operation == "reviewed_metric.create":
         return create_reviewed_commercial_metric(repository, checker, **common, **payload)
     if operation == "evidence.create":
