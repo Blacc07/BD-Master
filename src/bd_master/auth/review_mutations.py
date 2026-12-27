@@ -167,6 +167,8 @@ def promote_discovery_signal(
         "first_party_evidence_excerpt": first_party_evidence_excerpt.strip(),
         "country": country,
     }
+    if review_request_id is not None:
+        request["review_request_id"] = review_request_id
 
     def mutation(connection: Any) -> dict:
         signal = connection.execute(
@@ -267,6 +269,8 @@ def review_hft_independent_evidence(
         "claim_attribution_confirmed": True,
         "source_independence_confirmed": True,
     }
+    if review_request_id is not None:
+        request["review_request_id"] = review_request_id
 
     def mutation(connection: Any) -> dict:
         row = connection.execute(
@@ -349,6 +353,8 @@ def review_public_contact_candidate(
         "notes": notes.strip(),
         "qualification_effect": "NONE",
     }
+    if review_request_id is not None:
+        request["review_request_id"] = review_request_id
 
     def mutation(connection: Any) -> dict:
         candidate = connection.execute(
@@ -444,6 +450,8 @@ def review_first_party_verification(
         "claim_attribution_confirmed": claim_attribution_confirmed,
         "notes": notes.strip(),
     }
+    if review_request_id is not None:
+        request["review_request_id"] = review_request_id
 
     def mutation(connection: Any) -> dict:
         from bd_master.database.repository import _review_first_party_verification_on_connection
