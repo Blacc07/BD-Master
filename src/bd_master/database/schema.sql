@@ -657,7 +657,7 @@ CREATE TABLE IF NOT EXISTS review_action_requests (
     tenant_id TEXT NOT NULL,
     operation TEXT NOT NULL CHECK(operation IN (
         'signal.promote','evidence.create','reviewed_metric.create','payment_claim.review','hft_corroboration.review','crypto_payment_corroboration.review','first_party_verification.review',
-        'hft_independent_evidence.review','public_contact.review'
+        'hft_independent_evidence.review','public_contact.review','contact.create'
     )),
     payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
     notes TEXT NOT NULL DEFAULT '',
