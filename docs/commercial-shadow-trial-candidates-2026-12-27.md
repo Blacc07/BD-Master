@@ -267,3 +267,12 @@ This is a research coverage statement, not a claim that all four services have q
 | Crypto payment infrastructure | KG Financial has a current stablecoin payments and wallet/PG integration roadmap, but public evidence describes Circle Alliance collaboration rather than an external supplier RFP. Luno remains a weaker payments-roadmap signal. | High-intent integration/partnership candidate; review-required until external supplier demand, budget and decision owner are verified. |
 
 The shadow trial must not manufacture one buyer per category to satisfy a coverage target. A missing buyer is an honest research result and should remain visible in diagnostics; it must not be converted into a low-confidence paid prospect.
+
+
+### AttuneTrade — HFT strategy / capital partnership channel, not paid buyer
+
+- **Public company/partner source:** https://attunetrade.com/ (linked as company website from the public AttuneTrade LinkedIn profile)
+- **Public post / role evidence:** https://nl.linkedin.com/in/jingyi-lu-975a2328a and https://nl.linkedin.com/jobs/view/experienced-quantitative-trader-at-attunetrade-4495284836
+- **Observed signal:** AttuneTrade publicly describes an Amsterdam-based crypto proprietary trading operation. Its posts invite HFT/quantitative traders to collaborate; the firm says it supplies trading capital, institutional exchange access, low-latency infrastructure, market data and risk systems, while the partner contributes a systematic strategy and receives PnL-share compensation. A current quantitative-trader role similarly offers firm capital and infrastructure to strategy owners.
+- **Disposition:** `partner_channel` / capital-and-strategy collaboration, not a paid HFT services buyer. The offer is not a fixed-fee outsourced HFT procurement request; it is a performance-share trading partnership.
+- **Due diligence:** Verify legal entity, licensing/registration, beneficial ownership, exchange relationships, capital source, custody/account structure, risk allocation, profit calculation, termination, IP ownership and whether the offer is still active before any commercial engagement. Do not send strategy code, credentials, funds or proprietary research before legal and security review.
