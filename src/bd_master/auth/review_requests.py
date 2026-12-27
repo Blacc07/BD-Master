@@ -58,6 +58,10 @@ _PAYLOAD_FIELDS = {
         {"company_id", "candidate_id", "decision", "notes"},
         {"company_id", "candidate_id", "decision", "notes"},
     ),
+    "contact.create": (
+        {"company_id", "full_name", "role", "source_url", "publicly_listed", "notes"},
+        {"company_id", "full_name", "role", "source_url", "publicly_listed", "email", "notes"},
+    ),
 }
 _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
 _CHECKER_CONFIRMATIONS = {
@@ -261,6 +265,20 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
             raise ValueError("public contact review decision is invalid")
         if not isinstance(payload.get("notes"), str):
             raise ValueError("public contact review notes must be text")
+    elif operation == "contact.create":
+        for field, limit in (("company_id", 128), ("full_name", 256), ("role", 256), ("notes", 2000)):
+            value = payload.get(field)
+            if not isinstance(value, str) or not value.strip() or len(value) > limit:
+                raise ValueError(f"{field} must be bounded non-empty text")
+        if payload.get("publicly_listed") is not True:
+            raise ValueError("Only explicitly publicly listed professional contacts may be created")
+        if "email" in payload and payload["email"] is not None:
+            email = payload["email"]
+            if (not isinstance(email, str) or len(email) > 254 or "@" not in email
+                    or any(char.isspace() for char in email)):
+                raise ValueError("email must be an explicitly sourced address or null")
+        from bd_master.auth.review_mutations import _safe_public_https_url
+        _safe_public_https_url(payload.get("source_url"), "Public contact source URL")
     elif operation == "hft_corroboration.review":
         if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
             raise ValueError("company_id must be non-empty text")
@@ -503,6 +521,7 @@ def decide_review_action_request(
         review_first_party_verification,
         review_hft_independent_evidence,
         review_public_contact_candidate,
+        create_public_contact,
     )
     common = {
         "maker_principal_id": maker_id,
@@ -529,6 +548,8 @@ def decide_review_action_request(
         return review_hft_independent_evidence(repository, checker, **common, **payload)
     if operation == "public_contact.review":
         return review_public_contact_candidate(repository, checker, **common, **payload)
+    if operation == "contact.create":
+        return create_public_contact(repository, checker, **common, **payload)
     raise ReviewerAuthorizationError("Review action operation is not supported")
 
 
