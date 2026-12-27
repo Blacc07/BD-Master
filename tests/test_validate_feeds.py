@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 import runpy
 from pathlib import Path
 from types import SimpleNamespace
