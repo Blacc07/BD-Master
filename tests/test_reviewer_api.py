@@ -378,3 +378,24 @@ def test_api_rejects_idempotency_keys_shorter_than_database_contract(tmp_path, k
     result, body = invoke(app, idempotency=key)
     assert result["status"] == "400 Bad Request"
     assert body == {"error": "invalid_request"}
+
+
+
+def test_create_app_rejects_symlinked_database_path(tmp_path):
+    real_database = tmp_path / "real.sqlite3"
+    real_database.write_bytes(b"")
+    linked_database = tmp_path / "linked.sqlite3"
+    linked_database.symlink_to(real_database)
+    with pytest.raises(RuntimeError, match="regular, singly-linked"):
+        create_app({
+            "BD_MASTER_DB_PATH": str(linked_database),
+            "BD_REVIEW_API_ENABLED": "true",
+        })
+
+
+def test_create_app_requires_normalized_absolute_database_path():
+    with pytest.raises(RuntimeError, match="normalized absolute path"):
+        create_app({
+            "BD_MASTER_DB_PATH": "relative/bd_master.sqlite3",
+            "BD_REVIEW_API_ENABLED": "true",
+        })
