@@ -101,7 +101,7 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
         repo, company.company_id, "market_making_hft", _hft_metrics(),
         as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
     )
-    assert result["readiness_status"] == "READY_FOR_DECISION"
+    assert result["readiness_status"] == "READY_FOR_SUBMISSION_REVIEW"
     assert result["decision_preview"]["submission_eligible"] is True
     assert result["decision_persisted"] is False
     assert result["submission_created"] is False
