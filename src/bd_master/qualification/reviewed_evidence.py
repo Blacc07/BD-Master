@@ -89,8 +89,8 @@ def _freshness(value: str, *, now: datetime, max_age_days: int) -> tuple[bool, s
 
 
 
-def _protected_specialized_evidence_ids(repository, company_id: str) -> set[int]:
-    """Return evidence IDs backed by protected first-party or HFT review outbox events."""
+def _protected_evidence_ids(repository, company_id: str) -> set[int]:
+    """Return evidence IDs backed by protected review outbox events."""
     try:
         with repository._connect() as connection:
             rows = connection.execute(
@@ -204,7 +204,7 @@ def build_reviewed_evidence_payload(
         _approved_crypto_payment_review_ids(repository, company_id)
         if pipeline == "crypto_payments" else (set(), set())
     )
-    protected_specialized_evidence_ids = _protected_specialized_evidence_ids(
+    protected_evidence_ids = _protected_evidence_ids(
         repository, company_id,
     )
     protected_metric_ids = _protected_reviewed_metric_ids(repository, company_id)
@@ -217,7 +217,7 @@ def build_reviewed_evidence_payload(
         source_url = row["source_url"]
         claim = row["claim"]
         if (claim == IDENTITY_CLAIM
-                and int(row.get("evidence_id", -1)) not in protected_specialized_evidence_ids):
+                and int(row.get("evidence_id", -1)) not in protected_evidence_ids):
             stale_evidence.append({
                 "claim": claim, "source_url": source_url,
                 "observed_at": row["observed_at"],
@@ -235,7 +235,7 @@ def build_reviewed_evidence_payload(
                     or row.get("company_attribution_confirmed") != 1
                     or row.get("claim_attribution_confirmed") != 1
                     or row.get("source_independence_confirmed") != 1
-                    or int(row.get("evidence_id", -1)) not in protected_specialized_evidence_ids
+                    or int(row.get("evidence_id", -1)) not in protected_evidence_ids
                 )):
             stale_evidence.append({
                 "claim": claim,
@@ -261,7 +261,7 @@ def build_reviewed_evidence_payload(
                 "reason": "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW",
             })
             continue
-        if int(row.get("evidence_id", -1)) not in protected_specialized_evidence_ids:
+        if int(row.get("evidence_id", -1)) not in protected_evidence_ids:
             stale_evidence.append({
                 "claim": claim, "source_url": source_url,
                 "observed_at": row["observed_at"],
