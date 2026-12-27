@@ -136,7 +136,7 @@ class CommercialObservation:
             raise CommercialAdapterError("source_url must not contain whitespace or backslashes")
         decoded_source_url = unquote_plus(self.source_url)
         if unquote_plus(decoded_source_url) != decoded_source_url:
-            raise CommercialAdapterError("source_url uses excessive percent-encoding")
+            raise CommercialAdapterError("source_url uses excessive percent-encoding or contains credential query parameters")
         if any(
             ord(character) < 32 or ord(character) == 127 or character == "\\"
             for character in decoded_source_url
