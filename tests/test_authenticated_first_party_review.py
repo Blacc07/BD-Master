@@ -5,6 +5,7 @@ import pytest
 
 from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
 from bd_master.auth.review_mutations import review_first_party_verification
+from bd_master.auth.review_requests import create_review_action_request, decide_review_action_request
 from bd_master.database.repository import SQLiteRepository
 from bd_master.qualification.first_party_verification import SOURCE_RELIABILITY
 
@@ -130,3 +131,37 @@ def test_first_party_review_requires_distinct_maker_checker_and_live_capability(
     repo2 = seeded_repository(tmp_path, grant_checker=False, filename="first-party-no-grant.sqlite3")
     with pytest.raises(ReviewerAuthorizationError):
         review(repo2)
+
+
+def test_first_party_review_request_persists_maker_and_checker_in_atomic_decision(tmp_path):
+    repo = seeded_repository(tmp_path, filename="first-party-request.sqlite3")
+    created = create_review_action_request(
+        repo, principal(MAKER), operation="first_party_verification.review",
+        payload={
+            "company_id": "company-1", "assessment_id": 1,
+            "decision": "APPROVE_AS_EVIDENCE",
+            "source_identity_confirmed": True,
+            "claim_attribution_confirmed": True,
+        },
+        notes="Maker confirms official identity and claim attribution for independent review.",
+        idempotency_key="first-party-maker-request-001",
+    )
+    request_id = created["response"]["request_id"]
+    result = decide_review_action_request(
+        repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
+        idempotency_key="first-party-checker-decision-001",
+    )
+    assert result["response"]["evidence_count"] == 1
+    with repo._connect() as connection:
+        request_row = connection.execute(
+            "SELECT status,decided_by_subject FROM review_action_requests WHERE request_id=?",
+            (request_id,),
+        ).fetchone()
+        review_row = connection.execute(
+            "SELECT reviewer,notes FROM first_party_verification_reviews"
+        ).fetchone()
+        assert request_row["status"] == "APPROVED"
+        assert request_row["decided_by_subject"] == CHECKER
+        assert review_row["reviewer"] == CHECKER
+        assert review_row["notes"].startswith("Maker confirms")
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
