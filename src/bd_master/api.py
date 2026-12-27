@@ -6,6 +6,7 @@ binds to loopback by default and is not a production TLS server.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from wsgiref.simple_server import make_server
@@ -30,6 +31,7 @@ from bd_master.auth.review_requests import (
 from bd_master.database.repository import IdempotencyConflictError, SQLiteRepository
 
 
+_LOG = logging.getLogger("bd_master.reviewer_api")
 _MAX_BODY_BYTES = 65_536
 _IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
 
@@ -191,17 +193,21 @@ class ReviewerAPI:
             result = self._dispatch(path, payload, principal, key)
             return self._response(start_response, "200 OK", result)
         except ReviewerAuthenticationError:
+            _LOG.warning("reviewer_authentication_denied method=%s", method)
             return self._response(start_response, "401 Unauthorized", {"error": "invalid_token"})
         except ReviewerAuthorizationError:
+            _LOG.warning("reviewer_authorization_denied method=%s", method)
             return self._response(start_response, "403 Forbidden", {"error": "forbidden"})
         except LookupError:
             return self._response(start_response, "404 Not Found", {"error": "not_found"})
         except IdempotencyConflictError:
+            _LOG.warning("reviewer_idempotency_conflict method=%s", method)
             return self._response(start_response, "409 Conflict", {"error": "idempotency_conflict"})
         except (ValueError, TypeError, KeyError):
             return self._response(start_response, "400 Bad Request", {"error": "invalid_request"})
         except Exception:
-            # No exception text, database path, token, or provider detail is returned.
+            # Log a bounded event code only; never log tokens, payloads, paths, or exception text.
+            _LOG.error("reviewer_api_internal_error method=%s", method)
             return self._response(start_response, "500 Internal Server Error", {"error": "internal_error"})
 
 
