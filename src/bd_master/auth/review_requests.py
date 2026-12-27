@@ -483,7 +483,6 @@ def decide_review_action_request(
         review_first_party_verification,
         review_hft_independent_evidence,
         review_public_contact_candidate,
-        review_hft_external_corroboration,
     )
     common = {
         "maker_principal_id": maker_id,
@@ -508,8 +507,6 @@ def decide_review_action_request(
         return review_hft_independent_evidence(repository, checker, **common, **payload)
     if operation == "public_contact.review":
         return review_public_contact_candidate(repository, checker, **common, **payload)
-    if operation == "hft_corroboration.review":
-        return review_hft_external_corroboration(repository, checker, **common, **payload)
     raise ReviewerAuthorizationError("Review action operation is not supported")
 
 
