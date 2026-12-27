@@ -1165,10 +1165,10 @@ def review_crypto_payment_external_corroboration(
                 raise ValueError("External payment claim amount is invalid") from None
             if not claim_amount.is_finite() or claim_amount <= 0:
                 raise ValueError("External payment claim amount must be finite and positive")
-            metric_value = payload.get("metric_value")
             if (
                 isinstance(metric_value, bool)
                 or not isinstance(metric_value, (int, float))
+                or not math.isfinite(float(metric_value))
                 or not 0 <= metric_value <= 100
             ):
                 raise ValueError("Reviewed payment activity score must be between zero and one hundred")
