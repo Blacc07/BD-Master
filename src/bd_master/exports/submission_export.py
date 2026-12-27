@@ -23,20 +23,23 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow([
-            "company_id", "company_name", "website", "country", "pipeline", "status",
+            "opportunity_id", "company_id", "company_name", "website", "country", "pipeline", "service_id", "service_name", "status",
             "opportunity_score", "evidence_confidence", "evaluated_at",
             "submission_eligible", "outreach_authorized", "reviewed_evidence_count",
-            "decision_maker_count", "contact_research_status", "next_action", "score_breakdown_json",
+            "decision_maker_count", "contact_research_status", "next_action", "score_breakdown_json", "service_recommendation_json",
             "decision_makers_json", "business_opportunities_json", "service_recommendations_json",
         ])
         for item in submissions:
             contacts = item.get("contacts", [])
             writer.writerow([
+                _spreadsheet_safe(item.get("opportunity_id", "")),
                 _spreadsheet_safe(item.get("company_id", "")),
                 _spreadsheet_safe(item.get("name", "")),
                 _spreadsheet_safe(item.get("website", "")),
                 _spreadsheet_safe(item.get("country", "")),
                 _spreadsheet_safe(item.get("pipeline", "")),
+                _spreadsheet_safe(item.get("service_id", "")),
+                _spreadsheet_safe(item.get("service_name", "")),
                 _spreadsheet_safe(item.get("status", "")),
                 _spreadsheet_safe(item.get("opportunity_score", "")),
                 _spreadsheet_safe(item.get("evidence_confidence", "")),
@@ -48,6 +51,7 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
                 _spreadsheet_safe(item.get("contact_research_status", "")),
                 _spreadsheet_safe(item.get("next_action", "")),
                 json.dumps(item.get("score_breakdown", {}), ensure_ascii=False, sort_keys=True),
+                json.dumps(item.get("service_recommendation", {}), ensure_ascii=False, sort_keys=True),
                 json.dumps(contacts, ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("business_opportunities", []), ensure_ascii=False, sort_keys=True),
                 json.dumps(item.get("service_recommendations", []), ensure_ascii=False, sort_keys=True),
