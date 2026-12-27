@@ -250,3 +250,44 @@ def decide_reviewer_admin_request(
         mutation=mutation,
         maker_principal_id=maker_id,
     )
+
+
+def list_pending_reviewer_admin_requests(
+    repository: SQLiteRepository,
+    reviewer: ReviewerPrincipal,
+    *,
+    limit: int = 50,
+) -> dict:
+    """List pending administrator requests for an authorized reviewer administrator."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ValueError("Reviewer administration page size must be between 1 and 100")
+    authorize_reviewer(
+        reviewer, ADMIN_CAPABILITY,
+        lambda principal_id: repository.get_reviewer_authorization(principal_id),
+    )
+    with repository._connect() as connection:
+        rows = connection.execute(
+            """SELECT request_id,maker_subject,tenant_id,action,target_subject,
+                      capabilities_json,notes,status,created_at
+               FROM reviewer_admin_requests
+               WHERE tenant_id=? AND status='PENDING'
+               ORDER BY created_at,request_id LIMIT ?""",
+            (reviewer.tenant_id, limit),
+        ).fetchall()
+    return {
+        "requests": [
+            {
+                "request_id": row["request_id"],
+                "maker_subject": row["maker_subject"],
+                "action": row["action"],
+                "target_subject": row["target_subject"],
+                "capabilities": json.loads(row["capabilities_json"]),
+                "notes": row["notes"],
+                "status": row["status"],
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ],
+        "count": len(rows),
+        "limit": limit,
+    }
