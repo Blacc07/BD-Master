@@ -18,11 +18,15 @@ The manual `restore-drill` workflow is available on `main` when the protected `p
 3. Restrict deployment branches/tags for that environment to the `main`
    branch only. If available, require an independent reviewer for deployments.
 4. In the `production-state` environment's secrets, add the exact name
-   `BD_MASTER_PRODUCTION_STATE_KEY` and paste the passphrase into the
+   `BD_MASTER_PRODUCTION_STATE_KEY` and paste its unique passphrase into the
    secret-value field.
-5. Do **not** create a repository-level secret with that name. The workflow
-   must receive the key only from the protected environment.
-6. Save and independently verify the environment's deployment policy and
+5. Add `BD_MASTER_REPORT_ENCRYPTION_KEY` and `BD_MASTER_ANALYST_KEY` to the
+   same environment. Generate three distinct high-entropy values, each at
+   least 32 UTF-8 bytes. The report key protects public lead-report artifacts;
+   the analyst key authenticates autonomous qualification decisions.
+6. Do **not** create repository-level secrets with any of these names. The
+   workflows must receive all three keys only from the protected environment.
+7. Save and independently verify the environment's deployment policy and
    secret scope in GitHub Settings before dispatching the workflow.
 
 Do not put the passphrase in source files, workflow inputs, issue comments,
@@ -102,8 +106,10 @@ The operational gate passes only when:
 
 - The pre-created `production-state` environment restricts deployments to
   `main` only.
-- `BD_MASTER_PRODUCTION_STATE_KEY` is configured as an environment secret,
-  with no repository-level secret of the same name.
+- All three distinct, high-entropy keys
+  (`BD_MASTER_PRODUCTION_STATE_KEY`, `BD_MASTER_REPORT_ENCRYPTION_KEY`,
+  `BD_MASTER_ANALYST_KEY`) are configured as environment secrets, each at
+  least 32 UTF-8 bytes, with no repository-level secret of the same names.
 - Two consecutive manual `main` workflow runs prove restore and republish.
 - The `bd-master-state` branch contains ciphertext only.
 - A separate-target restore passes integrity and foreign-key checks.
