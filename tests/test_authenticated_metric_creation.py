@@ -115,3 +115,20 @@ def test_metric_request_rejects_self_approval(tmp_path):
             repo, principal("metric-maker"), request_id=request_id,
             decision="APPROVE", idempotency_key="metric-self-approval-0001",
         )
+
+
+def test_generic_metric_request_cannot_create_payment_activity_metric(tmp_path):
+    repo = seeded_repository(tmp_path)
+    observed = datetime.now(timezone.utc).isoformat()
+    with pytest.raises(ValueError, match="external corroboration"):
+        create_review_action_request(
+            repo, principal("metric-maker"), operation="reviewed_metric.create",
+            payload={
+                "company_id": "company-1", "pipeline": "crypto_payments",
+                "metric_name": "payment_activity", "value": 90,
+                "source_url": "https://example.com/payments",
+                "observed_at": observed,
+                "method": "Manual reviewer calculation from the source.",
+            },
+            idempotency_key="metric-payment-activity-001",
+        )
