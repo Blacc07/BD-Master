@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 import sqlite3
@@ -53,11 +54,18 @@ def _reject_non_finite(value):
     raise ValueError("Non-finite JSON numbers are not accepted")
 
 
+def _finite_float(value):
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError("Non-finite JSON numbers are not accepted")
+    return parsed
+
+
 def _json_object(raw: bytes) -> dict:
     try:
         value = json.loads(
             raw.decode("utf-8"), object_pairs_hook=_unique_object,
-            parse_constant=_reject_non_finite,
+            parse_constant=_reject_non_finite, parse_float=_finite_float,
         )
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("Request body must be valid UTF-8 JSON") from exc
