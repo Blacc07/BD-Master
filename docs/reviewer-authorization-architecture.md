@@ -39,7 +39,7 @@ Reference deployment files are provided under `deploy/`:
 - `systemd/reviewer-api.env.example` is a placeholder-only environment template and leaves `BD_REVIEW_API_ENABLED=false`.
 - `nginx/reviewer-api.conf.example` terminates TLS, limits request size/rate/concurrency, and proxies only to the loopback API listener.
 
-These are deployment templates, not evidence of a live production deployment. Replace all placeholders, create the service account and protected state directory, configure trusted proxy ingress and certificate renewal, restrict the environment file to root and the service group, and validate the Nginx/systemd configuration on the target OS. Do not change the API activation flag to true until Entra app registration, tenant policy, reviewer bootstrap and the operational release gates are verified. The built-in WSGI server must remain loopback-only.
+These are deployment templates, not evidence of a live production deployment. The step-by-step host setup, two-person bootstrap, activation gate and operational checks are in [the deployment runbook](../deploy/README.md). Replace all placeholders, create the service account and protected state directory, configure trusted proxy ingress and certificate renewal, restrict the environment file to root and the service group, and validate the Nginx/systemd configuration on the target OS. Do not change the API activation flag to true until Entra app registration, tenant policy, reviewer bootstrap and the operational release gates are verified. The built-in WSGI server must remain loopback-only.
 
 ## Authorization policy
 
