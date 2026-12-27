@@ -224,6 +224,10 @@ def _validate_application_database_path(database_path: str) -> str:
         parent = path.parent
         if not parent.is_dir() or parent.resolve(strict=True) != parent:
             raise RuntimeError("BD_MASTER_DB_PATH parent must be an existing non-symlink directory")
+        parent_metadata = os.stat(parent, follow_symlinks=False)
+        if (parent_metadata.st_uid != os.geteuid()
+                or parent_metadata.st_mode & 0o022):
+            raise RuntimeError("SQLite state directory must be service-owned and not group/world writable")
         for candidate in (
             path, Path(f"{path}-wal"), Path(f"{path}-shm"), Path(f"{path}-journal"),
         ):
@@ -231,8 +235,9 @@ def _validate_application_database_path(database_path: str) -> str:
                 metadata = os.lstat(candidate)
             except FileNotFoundError:
                 continue
-            if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
-                raise RuntimeError("SQLite database and sidecar paths must be regular, singly-linked files")
+            if (not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1
+                    or metadata.st_uid != os.geteuid() or metadata.st_mode & 0o077):
+                raise RuntimeError("SQLite database and sidecars must be private service-owned regular files")
     except OSError:
         raise RuntimeError("BD_MASTER_DB_PATH could not be safely inspected") from None
     return str(path)
