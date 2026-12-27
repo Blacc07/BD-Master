@@ -1,4 +1,4 @@
-"""CSV export for the latest qualified internal lead submissions."""
+"""CSV export for internal qualified leads and service-prospect candidates."""
 from __future__ import annotations
 
 import csv
@@ -17,7 +17,7 @@ def _spreadsheet_safe(value):
 
 
 def export_submissions(submissions: list[dict], destination: str | Path) -> Path:
-    """Write only the supplied qualified-submission records to an internal CSV."""
+    """Write supplied internal lead/prospect records to CSV without authorizing outreach."""
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as handle:
