@@ -160,7 +160,7 @@ def test_protected_transaction_fails_closed_without_live_capability(tmp_path):
         invoked = True
         return {"ok": True}
 
-    with pytest.raises(ReviewerAuthorizationError, match="lacks the required capability"):
+    with pytest.raises(ReviewerAuthorizationError, match="lacks the required operation capability"):
         execute(repo, mutation=mutation)
     assert invoked is False
     with repo._connect() as connection:
