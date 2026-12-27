@@ -135,12 +135,12 @@ class CommercialObservation:
         if any(character.isspace() or ord(character) <= 32 or ord(character) == 127 or character == "\\" for character in self.source_url):
             raise CommercialAdapterError("source_url must not contain whitespace or backslashes")
         decoded_source_url = unquote_plus(self.source_url)
-        if unquote_plus(decoded_source_url) != decoded_source_url:
-            raise CommercialAdapterError("source_url uses excessive percent-encoding or contains credential query parameters")
+        twice_decoded_source_url = unquote_plus(decoded_source_url)
         if any(
             ord(character) < 32 or ord(character) == 127 or character == "\\"
-            for character in decoded_source_url
-        ):
+            for candidate in (decoded_source_url, twice_decoded_source_url)
+            for character in candidate
+        ) or re.search(r"%(?:0[0-9a-f]|1[0-9a-f]|7f|5c)", twice_decoded_source_url, re.IGNORECASE):
             raise CommercialAdapterError("source_url must not contain encoded controls or backslashes")
         try:
             parsed = urlsplit(self.source_url)
@@ -155,15 +155,17 @@ class CommercialObservation:
             or port not in (None, 443)
         ):
             raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
-        decoded_parts = urlsplit(decoded_source_url)
+        if _contains_secret_material(twice_decoded_source_url):
+            raise CommercialAdapterError("source_url appears to contain credential material")
+        decoded_parts = urlsplit(twice_decoded_source_url)
         if any(
             _normalize_secret_key(key) in _SECRET_URL_KEYS
             for component in (decoded_parts.query, decoded_parts.fragment)
             for key, _ in parse_qsl(component, keep_blank_values=True)
         ):
             raise CommercialAdapterError("source_url contains credential material in credential query parameters or fragments")
-        if _contains_secret_material(decoded_source_url):
-            raise CommercialAdapterError("source_url appears to contain credential material")
+        if twice_decoded_source_url != decoded_source_url:
+            raise CommercialAdapterError("source_url uses excessive percent-encoding")
         if any(
             _contains_secret_material(text)
             for text in (self.source_name, self.source_group, self.excerpt)
