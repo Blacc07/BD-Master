@@ -118,9 +118,13 @@ def test_hft_payload_uses_only_pipeline_scoped_reviewed_evidence(tmp_path):
     )
     decision = evaluate_candidate(payload)
     assert payload["identity_status"] == "VERIFIED"
-    assert all(value == "PASS" for value in payload["hard_checks"].values())
-    assert decision.status == "QUALIFIED_HIGH"
-    assert decision.submission_eligible is True
+    assert payload["hard_checks"]["genuine_payment_use_case"] == "PASS"
+    assert "payment_activity" not in payload["commercial_metrics"]
+    assert any(
+        item["reason"] == "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW"
+        for item in payload["stale_evidence"]
+    )
+    assert decision.submission_eligible is False
 
 
 def test_missing_identity_or_commercial_capacity_fails_closed(tmp_path):
