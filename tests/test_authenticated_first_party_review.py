@@ -148,6 +148,10 @@ def test_first_party_review_request_persists_maker_and_checker_in_atomic_decisio
     result = decide_review_action_request(
         repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
         idempotency_key="first-party-checker-decision-001",
+        confirmations={
+            "source_identity_confirmed": True,
+            "claim_attribution_confirmed": True,
+        },
     )
     assert result["response"]["evidence_count"] == 1
     with repo._connect() as connection:
