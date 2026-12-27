@@ -165,5 +165,5 @@ def test_first_party_review_request_persists_maker_and_checker_in_atomic_decisio
         assert request_row["status"] == "APPROVED"
         assert request_row["decided_by_subject"] == CHECKER
         assert review_row["reviewer"] == CHECKER
-        assert review_row["notes"].startswith("Maker confirms")
+        assert review_row["notes"].startswith("Checker independently reviewed")
         assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
