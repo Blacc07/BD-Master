@@ -122,6 +122,7 @@ _LIQUIDITY_PROVIDER_ACTIVITY_PATTERNS = (
 _LIQUIDITY_BUYER_PROCUREMENT_PATTERNS = (
     r"\bseeking (?:an? )external (?:market[ -]makers?|liquidity providers?)\b",
     r"\bseeking (?:a )?liquidity partners? for (?:its )?(?:(?:new|additional) )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
+    r"\bseeking (?:professional )?(?:market[ -]makers?|liquidity providers?) for (?:its )?(?:(?:new|additional) )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
     r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market[ -]makers?|liquidity provider)\b",
     r"\b(?:market[ -]making|liquidity) (?:services? )?(?:RFP|request for proposal|mandate)\b",
     r"\b(?:need|needs|require|requires|looking for) (?:an? )?(?:external )?(?:market[ -]makers?|liquidity provider|liquidity support)\b",
