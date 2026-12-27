@@ -303,14 +303,7 @@ def review_hft_independent_evidence(
         source_independence_confirmed,
     )):
         raise ValueError("Checker must explicitly confirm company attribution, claim attribution, and source independence")
-    source = urlparse(source_url)
-    try:
-        standard_port = source.port in (None, 443)
-    except ValueError:
-        standard_port = False
-    if (source.scheme != "https" or not source.hostname or source.username
-            or source.password or not standard_port):
-        raise ValueError("Independent evidence source must be standard-port HTTPS")
+    source = _safe_public_https_url(source_url, "Independent evidence source URL")
     request = {
         "company_id": company_id, "pipeline": pipeline, "claim": claim,
         "source_url": source_url, "notes": notes.strip(),
@@ -576,14 +569,7 @@ def create_pipeline_evidence(
         raise ValueError("Evidence claim is not allowed for the selected pipeline")
     if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
         raise ValueError("Evidence confidence must be between zero and one")
-    parsed = urlparse(source_url) if isinstance(source_url, str) else None
-    try:
-        standard_port = parsed.port in (None, 443) if parsed else False
-    except ValueError:
-        standard_port = False
-    if (not parsed or parsed.scheme != "https" or not parsed.hostname
-            or parsed.username or parsed.password or not standard_port):
-        raise ValueError("Evidence source URL must be credential-free standard-port HTTPS")
+    parsed = _safe_public_https_url(source_url, "Evidence source URL")
     try:
         observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
     except (AttributeError, TypeError, ValueError) as exc:
@@ -690,14 +676,7 @@ def create_reviewed_commercial_metric(
         raise ValueError("Commercial metric value must be between zero and one hundred")
     if not isinstance(method, str) or not method.strip() or len(method) > 1024:
         raise ValueError("A bounded reviewer-authored metric method is required")
-    parsed = urlparse(source_url) if isinstance(source_url, str) else None
-    try:
-        standard_port = parsed.port in (None, 443) if parsed else False
-    except ValueError:
-        standard_port = False
-    if (not parsed or parsed.scheme != "https" or not parsed.hostname
-            or parsed.username or parsed.password or not standard_port):
-        raise ValueError("Metric source URL must be credential-free standard-port HTTPS")
+    parsed = _safe_public_https_url(source_url, "Metric source URL")
     try:
         observed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
     except (AttributeError, TypeError, ValueError) as exc:
