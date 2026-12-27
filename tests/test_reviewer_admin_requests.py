@@ -4,6 +4,7 @@ import pytest
 
 from bd_master.auth.admin_requests import (
     create_reviewer_admin_request, decide_reviewer_admin_request,
+    list_pending_reviewer_admin_requests,
 )
 from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
 from bd_master.database.repository import SQLiteRepository
@@ -215,3 +216,11 @@ def test_checker_decision_retry_returns_original_result_idempotently(tmp_path):
             "SELECT count(*) FROM audit_outbox_events"
         ).fetchone()[0] == 2
 
+
+def test_pending_admin_request_queue_requires_admin_capability(tmp_path):
+    repo = seeded_repository(tmp_path)
+    request_id = request(repo)["response"]["request_id"]
+    queue = list_pending_reviewer_admin_requests(repo, principal("checking-admin"))
+    assert queue["count"] == 1
+    assert queue["requests"][0]["request_id"] == request_id
+    assert queue["requests"][0]["maker_subject"] == "requesting-admin"
