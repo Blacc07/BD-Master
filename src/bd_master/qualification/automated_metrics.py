@@ -21,7 +21,7 @@ _RULES = {
         "operational_maturity": ("operational_business", 65, "explicit operating-business disclosure"),
         "payment_activity": ("verified_payment_activity", 70, "independently corroborated company payment activity"),
         "expansion_and_adoption": ("business_customer_or_merchant_focus", 65, "explicit merchant or business-customer focus"),
-        "crypto_payment_fit": ("crypto_payment_integration_intent", 75, "explicit crypto/stablecoin payment integration intent"),
+        "crypto_payment_fit": ("crypto_payment_product_or_infrastructure", 75, "explicit crypto/stablecoin payment product or infrastructure fit"),
         "ability_to_pay": ("commercial_capacity", 65, "explicit commercial-capacity disclosure"),
     },
 }
