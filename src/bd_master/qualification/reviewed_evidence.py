@@ -268,13 +268,6 @@ def build_reviewed_evidence_payload(
                 "reason": "MISSING_PROTECTED_REVIEW_OUTBOX_EVENT",
             })
             continue
-        if int(row.get("evidence_id", -1)) not in protected_specialized_evidence_ids:
-            stale_evidence.append({
-                "claim": claim, "source_url": source_url,
-                "observed_at": row["observed_at"],
-                "reason": "MISSING_PROTECTED_REVIEW_OUTBOX_EVENT",
-            })
-            continue
         try:
             standard_port = parsed.port in (None, 443)
         except ValueError:
@@ -325,12 +318,6 @@ def build_reviewed_evidence_payload(
             stale_metrics.append({
                 "metric": name, "source_url": metric.get("source_url"),
                 "reason": "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW",
-            })
-            continue
-        if (metric_id is not None and int(metric_id) not in protected_metric_ids):
-            stale_metrics.append({
-                "metric": name, "source_url": metric.get("source_url"),
-                "reason": "MISSING_PROTECTED_REVIEW_OUTBOX_EVENT",
             })
             continue
         if (metric_id is not None and int(metric_id) not in protected_metric_ids):
