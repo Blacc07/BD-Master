@@ -60,9 +60,6 @@ jobs:
                 ;;
             esac
 
-                exit 1
-                ;;
-            esac
           done
           if [ "$BD_MASTER_PRODUCTION_STATE_KEY" = "$BD_MASTER_REPORT_ENCRYPTION_KEY" ] ||
              [ "$BD_MASTER_PRODUCTION_STATE_KEY" = "$BD_MASTER_ANALYST_KEY" ] ||
