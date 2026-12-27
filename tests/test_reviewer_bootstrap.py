@@ -122,3 +122,18 @@ def test_bootstrap_cli_refuses_noninteractive_token_entry(tmp_path, monkeypatch)
     )
     with pytest.raises(SystemExit, match="interactive terminal"):
         cli.main()
+
+
+
+def test_bootstrap_cli_refuses_missing_database_before_prompting(tmp_path, monkeypatch):
+    import bd_master.bootstrap_reviewers as cli
+
+    missing_database = tmp_path / "missing.sqlite3"
+    monkeypatch.setenv("BD_MASTER_DB_PATH", str(missing_database))
+    monkeypatch.setattr(
+        cli.getpass, "getpass",
+        lambda _prompt: (_ for _ in ()).throw(AssertionError("bootstrap must not prompt")),
+    )
+    with pytest.raises(SystemExit, match="existing restored SQLite database"):
+        cli.main()
+    assert not missing_database.exists()
