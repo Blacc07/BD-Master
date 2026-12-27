@@ -57,17 +57,13 @@ def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evid
             else:
                 event_type = "pipeline_evidence.created"
                 details = {"evidence_id": row["evidence_id"]}
-            connection.execute(
-                """INSERT INTO audit_outbox_events(
-                       event_id,event_type,actor_issuer,actor_subject,
-                       entity_type,entity_id,payload_json,occurred_at
-                   ) VALUES(?,?,?,?,?,?,?,?)""",
-                (str(uuid4()),
-                 event_type,
-                 "https://test-issuer", "reviewer", "company", company_id,
-                 json.dumps({"operation": "test.review", "details": details,
-                             "maker_principal_id": ["https://test-issuer", "maker"]}),
-                 datetime.now(timezone.utc).isoformat()),
+            repo._insert_audit_outbox_event(
+                connection, event_id=str(uuid4()), event_type=event_type,
+                actor_issuer="https://test-issuer", actor_subject="reviewer",
+                entity_type="company", entity_id=company_id,
+                payload={"operation": "test.review", "details": details,
+                         "maker_principal_id": ["https://test-issuer", "maker"]},
+                occurred_at=datetime.now(timezone.utc).isoformat(),
             )
     return inserted
 
@@ -298,16 +294,13 @@ def _add_at(repo, company_id, pipeline, claim, observed_at, source_url="https://
         else:
             event_type = "pipeline_evidence.created"
             details = {"evidence_id": row["evidence_id"]}
-        connection.execute(
-            """INSERT INTO audit_outbox_events(
-                   event_id,event_type,actor_issuer,actor_subject,
-                   entity_type,entity_id,payload_json,occurred_at
-               ) VALUES(?,?,?,?,?,?,?,?)""",
-            (str(uuid4()), event_type, "https://test-issuer", "reviewer",
-             "company", company_id,
-             json.dumps({"operation": "test.review", "details": details,
-                         "maker_principal_id": ["https://test-issuer", "maker"]}),
-             datetime.now(timezone.utc).isoformat()),
+        repo._insert_audit_outbox_event(
+            connection, event_id=str(uuid4()), event_type=event_type,
+            actor_issuer="https://test-issuer", actor_subject="reviewer",
+            entity_type="company", entity_id=company_id,
+            payload={"operation": "test.review", "details": details,
+                     "maker_principal_id": ["https://test-issuer", "maker"]},
+            occurred_at=datetime.now(timezone.utc).isoformat(),
         )
     return inserted
 
