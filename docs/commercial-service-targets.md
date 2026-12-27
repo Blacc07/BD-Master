@@ -210,3 +210,15 @@ service" are treated as buyer intent, while provider descriptions such as "we
 provide market-making as a service" are classified as provider activity. This
 distinction prevents service-category wording alone from turning a provider
 into a prospect or suppressing a genuine outsourcing request.
+
+
+Crypto-payment intent is also disposition-labeled. Explicit supplier procurement
+(RFP, external processor/provider request or vendor selection) remains eligible;
+Circle/Fireblocks/other strategic alliance evidence is `partner_channel`;
+a company building its own stablecoin payment service or connecting its own
+payment gateway is `internal_build`; and an organisation already providing
+stablecoin payment processing is `provider_activity`. Existing provider
+activity is excluded from paid-buyer matching, while internal-build and partner
+signals can remain review-required integration/partnership candidates. This
+keeps high-intent roadmap companies visible without presenting them as
+confirmed outsourced-service buyers.
