@@ -28,18 +28,18 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-27
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test commit: `987c0f7c2357f67fd9ee5da45f5befba75df35ff`; current integration head: `b5e9b86f8ef295fe48438cba530650f1cd6d2c88` (documentation-only commit after the code/test change). PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test commit and current integration head: `204b6e6f0398d6ea00ede2842e346e917f46ea67`. PR #56 remains open, draft and unmerged.
 
 Recent reviewer-security implementation on this branch:
 - Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
-- Reviewer registry, fixed operation-to-capability policy, one-time administrator bootstrap, persisted maker-checker requests and live authorization checks.
-- Bounded WSGI reviewer API with strict JSON parsing, request-size limits, bearer authentication, principal-scoped idempotency keys and explicit runtime activation guard.
+- Reviewer registry, fixed operation-to-capability policy, two-person one-time administrator bootstrap, persisted maker-checker requests, checker-owned approval notes, and snapshot-consistent live authorization for pending-review queues.
+- Bounded WSGI reviewer API with strict JSON parsing, duplicate-key/non-finite-number rejection, ASCII decimal content-length validation, request-size limits, bearer authentication, principal-scoped idempotency keys and explicit runtime activation guard.
 - Protected signal review/promotion, public-contact review, first-party verification review, HFT independent-evidence review, HFT external-corroboration review, evidence creation and reviewed metric services.
 - First-party and HFT external-corroboration evidence publication, immutable review decision, idempotency response and audit-outbox event now share one SQLite transaction. HFT corroboration maker requests enforce publisher independence, company attribution, publication freshness, allowed claim/metric pairing and reviewer-supplied metric method/score/confidence.
 - CLI human-review mutation commands fail closed; legacy repository actor-string methods remain a migration blocker and must not be exposed by production routes.
 - Updated reviewer mutation inventory, API architecture and HFT corroboration operating documentation.
 
-**CI status:** Push run #3285 (`52056722266`) for code/test commit `987c0f7c2357f67fd9ee5da45f5befba75df35ff` completed as failure before any job steps; the job returned an empty step list and no retrievable logs. A job-only rerun was requested. Earlier exact-head push/PR runs #3252 and #3253 and their job-only reruns failed the same way. No pytest execution or pass is established for the current integration. Prior zero-step runner-allocation failures and historical green runs do not verify this head.
+**CI status:** Push run #3423 (`52059614216`) for exact head `204b6e6f0398d6ea00ede2842e346e917f46ea67` completed as failure before any job steps; the job returned `steps=null` and no retrievable logs. A job-only rerun was requested. Earlier exact-head runs #3390–#3419 show the same zero-step failure pattern. No pytest execution or pass is established for the current integration. Historical green runs do not verify this head.
 
 **Operational acceptance remains pending:** real Entra tenant/app registration and Conditional Access/MFA configuration; production TLS proxy and service identity; retirement or blocking of all remaining direct repository mutation paths; independent S3 Object Lock audit sink configuration and live acknowledgement drill; protected production-state environment/secret; real upload/download/decrypt/restore and application reconciliation; live-source smoke test; real-prospect shadow trials for both pipelines; monitoring/runbook verification; successful full CI on the exact release head; independent security review and operational sign-off. No production workflow or schedule has been activated.
 
