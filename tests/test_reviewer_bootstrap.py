@@ -23,6 +23,8 @@ def test_bootstrap_creates_two_distinct_minimal_admins_and_audit_events(tmp_path
     repo = SQLiteRepository(tmp_path / "bootstrap.sqlite3")
     result = bootstrap_initial_reviewers(repo, principal("admin-a"), principal("admin-b"))
     assert result["status"] == "BOOTSTRAPPED"
+    assert {item["subject"] for item in result["reviewers"]} == {"admin-a", "admin-b"}
+    assert all(item["capabilities"] == ["reviewers:administer", "signals:read", "audit:read"] for item in result["reviewers"])
     assert len(result["reviewers"]) == 2
     with repo._connect() as connection:
         assert connection.execute("SELECT count(*) FROM reviewer_principals WHERE enabled=1").fetchone()[0] == 2
