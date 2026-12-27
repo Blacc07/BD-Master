@@ -13,6 +13,12 @@ from bd_master.database.repository import SQLiteRepository
 
 
 _PAYLOAD_FIELDS = {
+    "reviewed_metric.create": (
+        {"company_id", "pipeline", "metric_name", "value", "source_url",
+         "observed_at", "method"},
+        {"company_id", "pipeline", "metric_name", "value", "source_url",
+         "observed_at", "method"},
+    ),
     "evidence.create": (
         {"company_id", "pipeline", "source_name", "source_url", "claim",
          "excerpt", "observed_at", "confidence"},
@@ -43,7 +49,22 @@ _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
 
 
 def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
-    if operation == "evidence.create":
+    if operation == "reviewed_metric.create":
+        from bd_master.database.repository import PIPELINE_DIMENSIONS
+        if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
+            raise ValueError("company_id must be non-empty text")
+        pipeline = payload.get("pipeline")
+        if pipeline not in PIPELINE_DIMENSIONS:
+            raise ValueError("Commercial metric pipeline is invalid")
+        if payload.get("metric_name") not in PIPELINE_DIMENSIONS[pipeline]:
+            raise ValueError("Commercial metric is not supported for the selected pipeline")
+        value = payload.get("value")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
+            raise ValueError("Commercial metric value must be between zero and one hundred")
+        for field in ("source_url", "observed_at", "method"):
+            if not isinstance(payload.get(field), str) or not payload[field].strip():
+                raise ValueError(f"{field} must be non-empty text")
+    elif operation == "evidence.create":
         for field in ("company_id", "source_name", "source_url", "claim", "excerpt", "observed_at"):
             value = payload.get(field)
             if not isinstance(value, str) or not value.strip():
