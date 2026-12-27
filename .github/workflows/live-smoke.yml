@@ -16,14 +16,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Require private repository before exposing prospect smoke results
-        env:
-          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
-        run: |
-          if [ "$REPOSITORY_PRIVATE" != "true" ]; then
-            echo "::error::Live smoke output includes prospect research. Make this repository private before running the smoke workflow."
-            exit 1
-          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -40,12 +32,5 @@ jobs:
             --config config/sources.toml \
             --max-research-companies 1 \
             --max-corroboration-articles 1 \
-            > "$RUNNER_TEMP/bd-master-live-smoke.json"
-          cat "$RUNNER_TEMP/bd-master-live-smoke.json"
-      - name: Upload live-smoke report
-        uses: actions/upload-artifact@v4
-        with:
-          name: bd-master-live-smoke-report
-          path: ${{ runner.temp }}/bd-master-live-smoke.json
-          if-no-files-found: error
-          retention-days: 7
+            > "$RUNNER_TEMP/bd-master-live-smoke.json" 2>&1
+          rm -f "$RUNNER_TEMP/bd-master-live-smoke.json"
