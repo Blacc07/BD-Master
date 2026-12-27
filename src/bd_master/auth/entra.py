@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from dataclasses import dataclass
 from typing import Callable, Mapping, Any
 
@@ -20,6 +21,7 @@ _GUID = re.compile(
 )
 _MAX_TOKEN_LENGTH = 32_768
 _CLOCK_SKEW_SECONDS = 60
+_MAX_TOKEN_AGE_SECONDS = 90 * 60
 
 
 class ReviewerAuthenticationError(ValueError):
@@ -140,6 +142,10 @@ class EntraReviewerAuthenticator:
             raise ReviewerAuthenticationError("Unsupported access-token header")
         if claims.get("ver") != "2.0":
             raise ReviewerAuthenticationError("Only Entra v2 access tokens are accepted")
+        issued_at = claims.get("iat")
+        if (isinstance(issued_at, bool) or not isinstance(issued_at, (int, float))
+                or time.time() - issued_at > _MAX_TOKEN_AGE_SECONDS):
+            raise ReviewerAuthenticationError("Bearer token exceeds the maximum permitted age")
         token_tenant = claims.get("tid")
         if not isinstance(token_tenant, str) or token_tenant.lower() != self.config.tenant_id:
             raise ReviewerAuthenticationError("Token tenant does not match configured tenant")
