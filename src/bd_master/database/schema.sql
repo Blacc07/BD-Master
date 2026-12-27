@@ -105,6 +105,9 @@ CREATE TABLE IF NOT EXISTS service_prospect_opportunities (
     service_id TEXT NOT NULL CHECK(service_id IN (
         'hft-market-making','cex-dex-liquidity-management','crypto-payment-infrastructure'
     )),
+    opportunity_type TEXT NOT NULL CHECK(opportunity_type IN (
+        'market_making','hft','cex_dex_liquidity','crypto_payments_integration'
+    )),
     status TEXT NOT NULL CHECK(status IN (
         'SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW','NO_LONGER_MATCHED'
     )),
@@ -115,7 +118,7 @@ CREATE TABLE IF NOT EXISTS service_prospect_opportunities (
     contacts_json TEXT NOT NULL,
     first_seen_at TEXT NOT NULL,
     last_seen_at TEXT NOT NULL,
-    UNIQUE(company_id, service_id),
+    UNIQUE(company_id, service_id, opportunity_type),
     UNIQUE(opportunity_id, company_id, service_id)
 );
 CREATE INDEX IF NOT EXISTS idx_service_prospect_opportunities_service_status
