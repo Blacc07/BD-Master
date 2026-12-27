@@ -55,7 +55,7 @@ def test_submissions_command_returns_only_qualified_records(monkeypatch, capsys)
 
 
 
-def test_autonomous_mode_runs_persisted_qualification_and_emits_only_leads(monkeypatch, capsys):
+def test_autonomous_mode_preserves_run_report_and_includes_qualified_leads(monkeypatch, capsys):
     monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     qualified = [{
         "company_id": "company-3",
@@ -71,7 +71,12 @@ def test_autonomous_mode_runs_persisted_qualification_and_emits_only_leads(monke
 
     def fake_cycle(repository, **kwargs):
         calls.update(kwargs)
-        return {"internal_candidates": ["hidden"], "qualification_errors": []}
+        return {
+            "internal_candidates": ["diagnostic candidate"],
+            "qualification_errors": [],
+            "errors": [],
+            "stages": {"rss_discovery": "COMPLETED"},
+        }
 
     monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
     monkeypatch.setattr(cli, "run_cycle", fake_cycle)
@@ -81,8 +86,10 @@ def test_autonomous_mode_runs_persisted_qualification_and_emits_only_leads(monke
 
     assert calls["persist"] is True
     assert calls["evaluate_reviewed"] is True
-    assert output == qualified
-    assert "internal_candidates" not in json.dumps(output)
+    assert output["qualified_submissions"] == qualified
+    assert output["qualified_submission_count"] == 1
+    assert output["internal_candidates"] == ["diagnostic candidate"]
+    assert output["stages"]["rss_discovery"] == "COMPLETED"
 
 
 def test_autonomous_mode_requires_authenticated_analyst_credential(monkeypatch):
