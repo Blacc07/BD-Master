@@ -265,3 +265,12 @@ remain disabled.
 See [production-owner-handoff.md](production-owner-handoff.md) for the concrete owner-by-owner inputs, exact Entra variable contract, provider entitlement requirements, protected GitHub environment, cross-account AWS audit configuration, host deployment, direct-mutation closure, runner recovery, shadow trials, and final evidence/sign-off pack. That document distinguishes work implementable in this repository from external access/authorization that must be supplied by the responsible owners.
 
 Current exact integration head: `69ce1d94f7023b766645ea17b1ff9204f8a5fb5c`. PR #56 remains open, draft and unmerged. A push workflow was queued for this exact head (run #3674); a PR-event run was not yet present at the time this note was prepared. Do not treat queued or empty-step jobs as tests. Production remains NO-GO until the owner handoff gates are evidenced and exact-head push and PR CI actually execute and pass.
+
+
+## Current verification snapshot — 2026-12-27
+
+- Current integration head before this documentation-only update: `5add0fe4087ebee9bf590ffc752a521d8cd22d5e`.
+- Exact-head push run #3682 (`52067620124`) and pull-request run #3683 (`52067624725`) both completed as failures before allocating a runner. GitHub job metadata reports `runner_id=0`, empty runner name and `steps=[]` for both jobs. Failed-job reruns were requested, but no test steps executed.
+- Therefore this is an infrastructure/runner-allocation blocker, not evidence that pytest passed or that application tests failed. No current-head test pass is established.
+- The next code change or documentation change requires new exact-head push and pull-request checks. Acceptance requires actual successful dependency installation, full pytest execution and GPG/AES-256 state round-trip steps.
+- PR #56 remains open, draft and unmerged. Production activation remains NO-GO.
