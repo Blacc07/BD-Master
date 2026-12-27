@@ -99,6 +99,17 @@ def test_hft_independent_review_idempotent_replay_does_not_duplicate_attestation
 
 def test_hft_independent_review_rejects_self_approval_and_wrong_source_domain(tmp_path):
     repo = seeded_repository(tmp_path)
+    now = datetime.now(timezone.utc).isoformat()
+    with repo._connect() as connection:
+        connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,
+                   observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            ("company-1", "market_making_hft", "Independent source",
+             "https://sub.example.com/proof", "company_exchange_account_control",
+             "Public independent evidence for account control.", now, 0.8),
+        )
     with pytest.raises(ReviewerAuthorizationError, match="cannot approve their own"):
         review(repo, maker=(ISSUER, CHECKER))
     with pytest.raises(ValueError, match="outside the company's official domain"):
@@ -149,6 +160,7 @@ def test_hft_independent_review_request_approval_completes_persisted_maker_actio
     request_id = created["response"]["request_id"]
     result = decide_review_action_request(
         repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
+        notes="Checker independently verifies company, claim, and source independence.",
         idempotency_key="hft-checker-decision-0001",
         confirmations={
             "company_attribution_confirmed": True,
