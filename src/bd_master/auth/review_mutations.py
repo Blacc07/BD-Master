@@ -594,6 +594,7 @@ def create_pipeline_evidence(
                 connection, request_id=review_request_id, operation="evidence.create",
                 maker_principal_id=maker_principal_id, checker=principal,
             )
+        request["evidence_id"] = evidence_id
         return {
             "evidence_id": evidence_id, "company_id": company_id,
             "pipeline": selected_pipeline, "claim": claim,
@@ -694,6 +695,7 @@ def create_reviewed_commercial_metric(
         if not cursor.rowcount:
             raise ValueError("A reviewed metric already exists for this observation")
         metric_id = int(cursor.lastrowid)
+        request["metric_id"] = metric_id
         if review_request_id is not None:
             _complete_review_action_request(
                 connection, request_id=review_request_id, operation="reviewed_metric.create",
@@ -769,6 +771,9 @@ def review_hft_external_corroboration(
             independent_publisher_confirmed=independent_publisher_confirmed,
             notes=notes,
         )
+        request["review_id"] = result.get("review_id")
+        request["evidence_id"] = result.get("evidence_id")
+        request["metric_id"] = result.get("metric_id")
         if review_request_id is not None:
             _complete_review_action_request(
                 connection, request_id=review_request_id,
@@ -832,6 +837,9 @@ def review_crypto_payment_claim(
             method=method, evidence_confidence=evidence_confidence, notes=notes,
         )
         result.pop("review_payload", None)
+        request["review_id"] = result.get("review_id")
+        request["evidence_id"] = result.get("evidence_id")
+        request["metric_id"] = result.get("metric_id")
         if review_request_id is not None:
             _complete_review_action_request(
                 connection, request_id=review_request_id, operation="payment_claim.review",
@@ -1081,6 +1089,9 @@ def review_crypto_payment_external_corroboration(
              evidence_id, metric_id, principal.subject, now_dt.isoformat(),
              notes.strip(), json.dumps(review_json, sort_keys=True)),
         )
+        request["review_id"] = int(review_cursor.lastrowid)
+        request["evidence_id"] = evidence_id
+        request["metric_id"] = metric_id
         if review_request_id is not None:
             _complete_review_action_request(
                 connection, request_id=review_request_id,
