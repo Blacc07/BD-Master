@@ -143,6 +143,62 @@ def test_service_prospect_queue_finds_payment_buyers_without_legacy_qualificatio
     assert ranked_contact["buying_authority_established"] is False
 
 
+def test_internal_hft_hiring_is_not_treated_as_paid_hft_buyer_intent(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "internal-hft-build.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [{
+        "company_id": "co-internal-hft",
+        "name": "Internal Trading Venue",
+        "website": "https://venue.example",
+        "country": "US",
+    }])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    monkeypatch.setattr(repo, "list_contacts", lambda company_id: [])
+    payload = {
+        "identity_status": "VERIFIED",
+        "evidence": [
+            {
+                "claim": "company_identity_and_first_party_presence",
+                "source_name": "Official company website",
+                "source_url": "https://venue.example/about",
+                "excerpt": "Internal Trading Venue operates a digital-asset trading platform.",
+                "source_reliability": 0.95,
+                "observed_at": "2026-12-27T10:00:00+00:00",
+            },
+            {
+                "claim": "institutional_or_professional_presence",
+                "source_name": "Independent industry profile",
+                "source_url": "https://research.example/venue",
+                "excerpt": "The company serves professional digital-asset traders.",
+                "source_reliability": 0.85,
+                "observed_at": "2026-12-27T10:00:00+00:00",
+            },
+            {
+                "claim": "buying_signals",
+                "source_name": "Official careers page",
+                "source_url": "https://venue.example/careers",
+                "excerpt": "Hiring a low-latency engineer to build our internal HFT infrastructure.",
+                "source_reliability": 0.95,
+                "observed_at": "2026-12-27T10:00:00+00:00",
+            },
+        ],
+        "commercial_metrics": {},
+        "stale_evidence": [],
+        "stale_metrics": [],
+        "unavailable_sources": [],
+    }
+    monkeypatch.setattr(
+        repository_module, "build_reviewed_evidence_payload",
+        lambda _repo, _company, _pipeline, metrics: {**payload, "commercial_metrics": metrics},
+    )
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
+        "buying_signals": {"value": 90.0},
+        "professional_maturity": {"value": 90.0},
+        "commercial_capacity": {"value": 90.0},
+    })
+
+    assert repo.list_service_prospect_candidates("market_making_hft") == []
+
+
 def test_service_prospect_queue_does_not_match_existing_provider_without_buyer_intent(monkeypatch, tmp_path):
     repo = SQLiteRepository(tmp_path / "prospects.sqlite3")
     monkeypatch.setattr(repo, "list_companies", lambda: [{
