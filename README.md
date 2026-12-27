@@ -63,7 +63,21 @@ python -m bd_master discover --dry-run
 ```
 
 Signals are stored with source/feed URL, article URL, publisher, publication date, matched terms, and observed timestamp. Repeated runs are idempotent. The default review state is `NEW`.
-\n## Service-specific prospect queue\n\nAfter company identity and evidence have been reviewed, list prospects matched to the three sellable services independently of the legacy company-activity qualification:\n\n```bash\npython -m bd_master service-prospects --db bd_master.sqlite3\npython -m bd_master service-prospects --pipeline market_making_hft --db bd_master.sqlite3\npython -m bd_master service-prospects --pipeline crypto_payments --db bd_master.sqlite3\npython -m bd_master service-prospects --export-csv exports/service-prospects.csv --db bd_master.sqlite3\n```\n\nThis queue requires identity-verified companies and protected, fresh, source-attributed evidence. It can identify CEX/DEX liquidity needs and crypto-payment integration buyers without requiring a company to already be an HFT firm or crypto-payment provider. Each match includes the relevant service, evidence, metric thresholds and any separately verified public contacts. These are service-prospect candidates, not automatically qualified submissions: submission_eligible and outreach_authorized remain false until the separate analyst and production workflows approve them. No outreach is sent.\n
+
+
+## Service-specific prospect queue
+
+After company identity and evidence have been reviewed, list prospects matched to the three sellable services independently of the legacy company-activity qualification:
+
+```bash
+python -m bd_master service-prospects --db bd_master.sqlite3
+python -m bd_master service-prospects --pipeline market_making_hft --db bd_master.sqlite3
+python -m bd_master service-prospects --pipeline crypto_payments --db bd_master.sqlite3
+python -m bd_master service-prospects --export-csv exports/service-prospects.csv --db bd_master.sqlite3
+```
+
+This queue requires identity-verified companies and protected, fresh, source-attributed evidence. It can identify CEX/DEX liquidity needs and crypto-payment integration buyers without requiring a company to already be an HFT firm or crypto-payment provider. It emits one durable opportunity per service, so one deduplicated company can have separate HFT/market-making, CEX/DEX liquidity and payment-integration opportunities. Running the command upserts records into `service_prospect_opportunities`, preserves first-seen time, updates last-seen time and appends an audit event on first discovery. CSV export produces one CRM row per service opportunity with its pitch brief, evidence-backed metrics and role-ranked public contacts. A published role is not proof of buying authority. All records remain analyst-review candidates: `submission_eligible=false` and `outreach_authorized=false`; no outreach is sent.
+
 The configured feeds are split by pipeline and now include buyer-intent searches: liquidity-provider requests, thin market depth, token launches/listings and CEX/DEX expansion for liquidity management; crypto-payment integration intent, cross-border payments, merchant checkout and stablecoin settlement for payment infrastructure. Existing HFT/electronic-trading and payments industry feeds remain supplementary discovery sources. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that is currently manual-only.
 
 ## Production release ownership and acceptance
