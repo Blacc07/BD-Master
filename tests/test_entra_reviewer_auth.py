@@ -76,6 +76,9 @@ def test_authentication_verifies_real_signature_and_returns_stable_principal():
     assert principal.principal_id == (ISSUER, "stable-subject-opaque")
     assert principal.token_roles == frozenset({"Reviewer"})
     assert principal.auth_contexts == frozenset({"c1"})
+    import hashlib
+    assert principal.token_fingerprint == hashlib.sha256(token().encode("utf-8")).hexdigest()
+    assert len(principal.token_fingerprint) == 64
 
 
 @pytest.mark.parametrize("overrides", [
