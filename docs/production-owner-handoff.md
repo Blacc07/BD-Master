@@ -1,0 +1,67 @@
+# Production owner handoff and evidence pack
+
+**Status: NO-GO / NOT PRODUCTION READY.** This document makes every external gate assignable. It does not claim that a tenant, cloud account, provider contract, production host, customer trial or independent approval exists.
+
+Keep PR #56 draft and unmerged, reviewer API disabled, discovery manual-only, and outreach/trading/payment actions disabled until every gate below has evidence tied to the exact release SHA.
+
+## 1. Entra tenant administrator
+
+Provide/configure a dedicated single-tenant Entra API registration, exact API audience, allowlisted calling-client IDs, required app role, authentication-context ID backed by Conditional Access/MFA, and a separate temporary bootstrap app role assigned to two distinct administrators.
+
+Canonical runtime variables used by the current code:
+- `BD_REVIEW_ENTRA_TENANT_ID`
+- `BD_REVIEW_ENTRA_AUDIENCE`
+- `BD_REVIEW_ENTRA_ALLOWED_CLIENT_IDS`
+- `BD_REVIEW_ENTRA_REQUIRED_AUTH_CONTEXT`
+- `BD_REVIEW_ENTRA_REQUIRED_APP_ROLE`
+- `BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE` (one-time bootstrap)
+- `BD_MASTER_DB_PATH`
+- `BD_REVIEW_API_ENABLED` (keep false until explicit release approval)
+
+Evidence: redacted app registration/policy configuration; successful token tests for two distinct admins; negative tests for wrong tenant/audience/client, missing role/auth context, expired token, disabled user and self-approval. Never guess GUIDs or role values. The current bootstrap CLI uses no-echo interactive token prompts; do not export tokens into shell variables or pass them in command arguments. Do not send tokens/secrets to ChatGPT, issues or commits.
+
+## 2. Host and deployment owner
+
+Supply an approved Linux/container host, DNS, TLS certificate, dedicated service identity, private persistent database path, secret manager, patch owner and on-call owner. Deploy the WSGI API behind TLS termination, loopback/private bind, request-size/rate limits and health monitoring. Restrict SQLite and host access to the service/operator identity. Run the existing production DB validator against a verified restored database; never initialize an empty live database.
+
+Evidence: hardened host record, TLS scan, service permissions, restart/rollback test, health and alert test, log-redaction check, backup/restore test. Keep `BD_REVIEW_API_ENABLED=false` until canary approval.
+
+## 3. Commercial data provider owner
+
+Select a provider only after the business owner supplies an account and written entitlement for commercial prospecting, storage and derived-data use. Approve exact endpoints/fields, geography, attribution, retention/deletion, rate limits, SLA, DPA/privacy terms and credential rotation. No provider account or licence is available here, so vendor selection and API credentials cannot be fabricated.
+
+Implementation acceptance: typed adapter isolated from qualification logic; read-only least-privilege credentials in a secret manager; bounded response size/pagination/timeouts/retries; schema and timestamp validation; source URL/provider/version/retrieval provenance; fixture and malformed/oversize/rate-limit tests; live read-only smoke test; proof that data cannot bypass pipeline separation, freshness, review or maker-checker controls.
+
+## 4. GitHub protected state environment
+
+Create `production-state` under repository Settings → Environments. Restrict it to `main`, require independent reviewers where available, and add `BD_MASTER_PRODUCTION_STATE_KEY` as an environment-only secret. Never create a repository-level secret with that name. Keep schedules disabled. Follow `docs/encrypted-state-restore-drill.md`: two consecutive manual state runs, separate-target restore, wrong-key rejection and application-level reconciliation. Confirm the state branch contains ciphertext only.
+
+## 5. Independent AWS audit sink
+
+Follow `docs/audit-outbox-delivery.md`. The audit bucket and customer-managed KMS key must belong to a separate AWS account. The application role must be OIDC-federated and limited to this repository/environment/main branch. Configure bucket versioning, Object Lock, COMPLIANCE retention approved by legal/compliance, cross-account bucket/KMS policies, and GitHub environment variables documented in that runbook.
+
+Evidence: independent ownership; bucket/versioning/Object Lock and CMK policy review; denied delete/retention-bypass test; real event upload/read-back by exact version; checksum/digest/KMS/COMPLIANCE verification; duplicate retry, failure/dead-letter and acknowledgement persistence; restore showing acknowledgement survives.
+
+## 6. Direct-mutation closure
+
+Use `docs/reviewer-mutation-inventory.md` to inspect every route, CLI command and repository mutation call site. Prove every untrusted path goes through the authenticated transaction boundary or fails closed. Static inventory alone is not closure. Remove or permanently block legacy actor-string mutation methods before production network exposure.
+
+Evidence: complete call-site inventory, negative tests for each legacy path, API route-to-service mapping, reviewer authorization tests, maker/checker and revocation tests, independent code review.
+
+## 7. Exact-head CI recovery
+
+Jobs with `runner_id=0`, empty runner name and no steps did not execute pytest. They are neither code test failures nor passes. A repository/organization administrator must check GitHub Actions service status, Actions policy, hosted-runner availability, usage/billing limits, concurrency restrictions and any self-hosted-runner requirement. Re-run only when an actual runner is allocated. Require successful push and PR checks on the exact final SHA, with dependency install, full pytest and GPG/AES-256 round-trip steps and logs. If needed, use an isolated ephemeral patched least-privilege self-hosted runner, never a personal workstation or persistent privileged runner.
+
+## 8. Real-prospect shadow trial
+
+Follow `docs/real-prospect-shadow-trial.md` using an isolated copy of verified state. Use one genuine operating prospect for Market Making & HFT and one for Crypto Payments. Preserve identity/domain verification, exact source excerpts/URLs/timestamps, publisher relationships, pipeline hard gates, supported metrics, reviewer provenance, dedupe, freshness, decision explanations, audit records and internal submission results. Unknown evidence stays unresolved; do not lower thresholds. No email, messaging, trading, payment or other external action is permitted.
+
+## 9. Independent security and operations sign-off
+
+Security reviewer must assess threat model, code, deployment, Entra policies, legacy mutation closure, audit sink, backup/restore and adversarial HTTP tests; record findings, severity disposition and retest evidence. Operations owner must name on-call, backup, audit-alert and incident owners; approve retention and RTO/RPO; test alert delivery, rollback and restore.
+
+## 10. Final release record
+
+Attach (never secrets): exact release SHA and successful push/PR run URLs; redacted Entra policy/auth evidence; host/TLS review; provider contract entitlement and live read-only smoke result; protected state two-run/separate-target/wrong-key/reconciliation results; independent audit live delivery/retention/retry/restore evidence; both shadow-trial records; monitoring/alert and RTO/RPO sign-off; independent security review and explicit accountable-owner approval.
+
+**Release rule:** every gate must be PASS with evidence tied to the exact release SHA and deployed configuration. UNKNOWN, NOT RUN, PARTIAL or missing owner approval means NO-GO. Do not merge, activate the API, schedule discovery or initiate outreach to bypass missing evidence.
