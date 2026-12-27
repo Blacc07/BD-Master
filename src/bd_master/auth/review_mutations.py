@@ -8,6 +8,7 @@ docs/reviewer-mutation-inventory.md.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
 from typing import Any
 
 from bd_master.auth.entra import ReviewerPrincipal
