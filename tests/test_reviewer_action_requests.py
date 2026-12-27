@@ -255,3 +255,20 @@ def test_pending_review_queue_rechecks_live_capability_grants(tmp_path):
         )
     with pytest.raises(ReviewerAuthorizationError):
         list_pending_review_action_requests(repo, principal(CHECKER))
+
+
+
+def test_review_payload_operation_schema_has_no_duplicate_keys():
+    import ast
+    import inspect
+    import bd_master.auth.review_requests as review_requests
+
+    module = ast.parse(inspect.getsource(review_requests))
+    assignment = next(
+        node for node in module.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "_PAYLOAD_FIELDS"
+                for target in node.targets)
+    )
+    keys = [key.value for key in assignment.value.keys if isinstance(key, ast.Constant)]
+    assert len(keys) == len(set(keys))
