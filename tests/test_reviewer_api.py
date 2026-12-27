@@ -238,12 +238,14 @@ def test_admin_request_queue_route_requires_verified_principal(tmp_path, monkeyp
     assert body["count"] == 0
     assert seen["subject"] == "reviewer-1"
 
-def test_non_finite_json_numbers_are_rejected(tmp_path):
+@pytest.mark.parametrize("number", [b"NaN", b"Infinity", b"1e9999"])
+def test_non_finite_json_numbers_are_rejected(tmp_path, number):
     from bd_master.database.repository import SQLiteRepository
     app = ReviewerAPI(SQLiteRepository(tmp_path / "api-nan.sqlite3"), FakeAuthenticator())
-    result, body = invoke(app, body=b'{"target_state":"IN_REVIEW","notes":NaN}')
+    body = b'{"target_state":"IN_REVIEW","notes":' + number + b'}'
+    result, response = invoke(app, body=body)
     assert result["status"] == "400 Bad Request"
-    assert body == {"error": "invalid_request"}
+    assert response == {"error": "invalid_request"}
 
 def test_api_checker_approval_uses_persisted_maker_and_commits_review_atomically(tmp_path):
     from datetime import datetime, timezone
