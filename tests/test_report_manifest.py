@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from scripts.build_report_manifest import REPORT_FILES, build_report_manifest, write_report_manifest
+from bd_master.exports.report_manifest import REPORT_FILES, build_report_manifest, write_report_manifest
 
 
 def _reports(directory):
