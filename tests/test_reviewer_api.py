@@ -299,7 +299,7 @@ def test_api_checker_approval_uses_persisted_maker_and_commits_review_atomically
     app = ReviewerAPI(repository, FakeAuthenticator())
     result, body = invoke(
         app, path=f"/v1/review-requests/{request_id}/decision",
-        body=b'{"decision":"APPROVE"}',
+        body=b'{"decision":"APPROVE","notes":"Checker independently reviewed the promotion evidence and request."}',
         idempotency="api-checker-decision-0001",
     )
     assert result["status"] == "200 OK"
