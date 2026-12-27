@@ -161,3 +161,9 @@ def test_maker_checker_authorization_rejects_read_only_operations():
             reviewer("checker-subject"), "audit.read", (ISSUER, SUBJECT),
             lookup_for({"audit:read"}),
         )
+
+
+
+def test_operation_capability_policy_cannot_be_mutated_at_runtime():
+    with pytest.raises(TypeError):
+        REVIEW_OPERATION_CAPABILITIES["signal.review"] = "companies:promote"
