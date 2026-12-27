@@ -6,7 +6,7 @@ from bd_master.models import AuditEvent, Company, Contact, Evidence, Opportunity
 from bd_master.qualification.rules import qualify
 
 
-def test_hft_cli_verification_hands_off_to_explicit_evidence_review(tmp_path, capsys, monkeypatch):
+def test_hft_cli_verification_hands_off_without_enabling_legacy_review(tmp_path, capsys, monkeypatch):
     from bd_master import __main__ as cli
 
     database = tmp_path / "hft-first-party-review.sqlite3"
@@ -19,12 +19,11 @@ def test_hft_cli_verification_hands_off_to_explicit_evidence_review(tmp_path, ca
         lambda official, url, purpose: {
             "source_url": url,
             "page_title": "Example Markets | Liquidity",
-            "text": "Example Markets provides market-making services to institutional clients. Our Binance spot trading symbol is ABCUSDT.",
+            "text": "Example Markets provides market-making services to institutional clients.",
             "retrieved_at": "2026-12-25T10:00:00+00:00",
             "purpose": purpose,
         },
     )
-    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "reviewer-verified")
 
     cli.main([
         "research", company.company_id, "--db", str(database), "hft-verify",
@@ -35,28 +34,21 @@ def test_hft_cli_verification_hands_off_to_explicit_evidence_review(tmp_path, ca
     assessment_id = created["assessment_id"]
     assert created["verification"]["status"] == "SOURCE_AND_IDENTITY_VERIFIED"
     assert any(
-        item["claim"] == "hft_activity"
+        item["claim"] in {"hft_activity", "market_making_or_hft_activity"}
         for item in created["verification"]["verified_claims"]
     )
     assert created["qualification_usable"] is False
     assert created["review_command"] is not None
     assert repo.list_pipeline_evidence(company.company_id, "market_making_hft") == []
 
-    cli.main([
-        "review-first-party-verification", company.company_id, str(assessment_id),
-        "--decision", "APPROVE_AS_EVIDENCE",
-        "--confirm-source-identity", "--confirm-claim-attribution",
-        "--db", str(database),
-    ])
-    reviewed = json.loads(capsys.readouterr().out)
-    assert reviewed["decision"] == "APPROVE_AS_EVIDENCE"
-    evidence = repo.list_pipeline_evidence(company.company_id, "market_making_hft")
-    assert any(item["claim"] == "market_making_or_hft_activity" for item in evidence)
-    symbol_evidence = next(
-        item for item in evidence
-        if item["claim"] == "company_exchange_symbol_attribution"
-    )
-    assert "ABCUSDT" in symbol_evidence["excerpt"]
+    with pytest.raises(ValueError, match="legacy CLI"):
+        cli.main([
+            "review-first-party-verification", company.company_id, str(assessment_id),
+            "--decision", "APPROVE_AS_EVIDENCE",
+            "--confirm-source-identity", "--confirm-claim-attribution",
+            "--db", str(database),
+        ])
+    assert repo.list_pipeline_evidence(company.company_id, "market_making_hft") == []
     assert repo.list_reviewed_commercial_metrics(company.company_id, "market_making_hft") == {}
 
 
