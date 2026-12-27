@@ -156,3 +156,7 @@ def test_request_body_over_limit_is_rejected(tmp_path):
     result, response = invoke(app, body=body)
     assert result["status"] == "400 Bad Request"
     assert response == {"error": "invalid_request"}
+
+def test_create_app_requires_explicit_activation(tmp_path):
+    with pytest.raises(RuntimeError, match="BD_REVIEW_API_ENABLED"):
+        create_app({"BD_MASTER_DB_PATH": str(tmp_path / "disabled.sqlite3")})
