@@ -25,6 +25,7 @@ def principal(subject=CHECKER):
 
 
 def setup_candidate(tmp_path, *, grant_checker=True):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     repository = SQLiteRepository(tmp_path / "protected-hft-corroboration.sqlite3")
     registered = Company("Example Markets", "https://company.example.com")
     repository.save_company(registered)
