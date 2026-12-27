@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 
 import pytest
 
@@ -73,7 +74,7 @@ def test_signal_promotion_requires_distinct_enabled_maker_and_checker(tmp_path):
             "SELECT name,website,country FROM companies WHERE company_id=?", (company_id,)
         ).fetchone()
         signal = connection.execute(
-            "SELECT review_state,company_id,reviewed_by FROM discovery_signals WHERE signal_id='signal-1'"
+            "SELECT review_state,company_id,reviewed_by,review_notes FROM discovery_signals WHERE signal_id='signal-1'"
         ).fetchone()
         evidence = connection.execute(
             "SELECT claim FROM evidence WHERE company_id=?", (company_id,)
@@ -87,10 +88,12 @@ def test_signal_promotion_requires_distinct_enabled_maker_and_checker(tmp_path):
     assert signal["review_state"] == "PROMOTED_TO_COMPANY"
     assert signal["company_id"] == company_id
     assert signal["reviewed_by"] == CHECKER
+    assert signal["review_notes"] == "Checker independently verified company identity and official-domain evidence."
     assert evidence["claim"] == "company_identity_and_first_party_presence"
     assert opportunity["status"] == "REVIEW_REQUIRED"
     assert event["actor_subject"] == CHECKER
     assert event["entity_id"] == "signal-1"
+    assert json.loads(event["payload_json"])["details"]["checker_notes"] == signal["review_notes"]
 
 
 def test_signal_promotion_replay_returns_original_company_without_duplicate_rows(tmp_path):
