@@ -86,6 +86,8 @@ jobs:
             --research-contacts --max-contact-companies 10 \
             --export-csv data/service-prospects.csv
       - name: Hand off new service prospects to the human Telegram group when configured
+        id: telegram_handoff
+        continue-on-error: true
         env:
           BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}
           BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}
@@ -148,3 +150,8 @@ jobs:
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "chore(state): update encrypted BD Master database"
           git push origin HEAD:refs/heads/bd-master-state
+      - name: Report Telegram handoff failure after saving the delivery ledger
+        if: steps.telegram_handoff.outcome == 'failure'
+        run: |
+          echo "Telegram handoff failed. The encrypted database and successful-delivery ledger were saved; the next run will resume remaining leads."
+          exit 1
