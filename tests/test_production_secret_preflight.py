@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import runpy
+from pathlib import Path
+
 import pytest
 
-from scripts.validate_production_secrets import (
-    SECRET_NAMES,
-    validate_production_secrets,
+_module = runpy.run_path(
+    str(Path(__file__).resolve().parents[1] / "scripts" / "validate_production_secrets.py")
 )
+SECRET_NAMES = _module["SECRET_NAMES"]
+validate_production_secrets = _module["validate_production_secrets"]
 
 
 def valid_environment() -> dict[str, str]:
