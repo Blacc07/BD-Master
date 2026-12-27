@@ -2032,6 +2032,7 @@ class SQLiteRepository:
         return [dict(row) for row in rows]
 
     def qualify_opportunity(self, company_id: str, pipeline: str, actor: str) -> dict:
+        _reject_legacy_reviewer_mutation("qualify_opportunity")
         """Recalculate hard-gate status and informational score from pipeline-scoped evidence."""
         if not actor.strip():
             raise ValueError("An actor label is required")
