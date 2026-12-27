@@ -59,3 +59,17 @@ def test_first_party_review_cli_path_fails_closed(monkeypatch):
     )
     with pytest.raises(ValueError, match="legacy CLI"):
         cli._run_first_party_verification_review(args)
+
+
+
+def test_hft_external_corroboration_cli_path_fails_before_database_open(monkeypatch):
+    def unexpected_repository_open(_args):
+        pytest.fail("disabled HFT reviewer CLI must fail before opening or initializing SQLite")
+
+    monkeypatch.setattr(cli, "_repository", unexpected_repository_open)
+    args = argparse.Namespace(
+        research_command="hft-review-corroboration",
+        db="unused.sqlite3", company_id="company-1",
+    )
+    with pytest.raises(ValueError, match="legacy CLI"):
+        cli._run_research(args)
