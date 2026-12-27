@@ -224,3 +224,16 @@ def test_pending_admin_request_queue_requires_admin_capability(tmp_path):
     assert queue["count"] == 1
     assert queue["requests"][0]["request_id"] == request_id
     assert queue["requests"][0]["maker_subject"] == "requesting-admin"
+
+
+
+def test_pending_admin_queue_immediately_respects_revoked_admin_grant(tmp_path):
+    repo = seeded_repository(tmp_path)
+    request(repo)
+    with repo._connect() as connection:
+        connection.execute(
+            "DELETE FROM reviewer_capabilities WHERE issuer=? AND subject=?",
+            (ISSUER, "checking-admin"),
+        )
+    with pytest.raises(ReviewerAuthorizationError):
+        list_pending_reviewer_admin_requests(repo, principal("checking-admin"))
