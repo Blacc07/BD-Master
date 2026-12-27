@@ -232,3 +232,10 @@ def test_admin_request_queue_route_requires_verified_principal(tmp_path, monkeyp
     assert result["status"] == "200 OK"
     assert body["count"] == 0
     assert seen["subject"] == "reviewer-1"
+
+def test_non_finite_json_numbers_are_rejected(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-nan.sqlite3"), FakeAuthenticator())
+    result, body = invoke(app, body=b'{"target_state":"IN_REVIEW","notes":NaN}')
+    assert result["status"] == "400 Bad Request"
+    assert body == {"error": "invalid_request"}
