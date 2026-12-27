@@ -106,6 +106,8 @@ _LIQUIDITY_PARTNER_CHANNEL_PATTERNS = (
     r"\b(?:apply|application) (?:to join|for) (?:our|the) (?:market[ -]maker|liquidity provider) (?:program|programme)\b",
     r"\b(?:professional )?(?:market[ -]making|liquidity) partners? (?:are )?(?:invited|welcome|encouraged) to apply\b",
     r"\b(?:onboard|onboarding) (?:external )?(?:market[ -]makers?|liquidity providers?)\b",
+    r"\b(?:eligible|professional|institutional) market makers? (?:from other exchanges )?(?:may|can|are invited to) (?:migrate|join|participate)\b",
+    r"\b(?:maker|fee) rebates? (?:for|to) (?:eligible )?(?:market[ -]makers?|liquidity providers?)\b",
 )
 
 _LIQUIDITY_INTERNAL_BUILD_PATTERNS = (
