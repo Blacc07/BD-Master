@@ -484,3 +484,29 @@ def test_create_app_accepts_existing_private_restored_database(tmp_path):
         "BD_REVIEW_ENTRA_REQUIRED_APP_ROLE": "Reviewer",
     })
     assert isinstance(app, ReviewerAPI)
+
+
+
+def test_create_app_rejects_valid_but_empty_sqlite_file(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "empty.sqlite3"
+    with sqlite3.connect(database):
+        pass
+    database.chmod(0o600)
+    with pytest.raises(RuntimeError, match="intact BD Master state database"):
+        create_app({
+            "BD_MASTER_DB_PATH": str(database),
+            "BD_REVIEW_API_ENABLED": "true",
+        })
+
+
+def test_create_app_rejects_non_sqlite_database_file(tmp_path):
+    database = tmp_path / "not-sqlite.sqlite3"
+    database.write_bytes(b"not a sqlite database")
+    database.chmod(0o600)
+    with pytest.raises(RuntimeError, match="not a readable SQLite database"):
+        create_app({
+            "BD_MASTER_DB_PATH": str(database),
+            "BD_REVIEW_API_ENABLED": "true",
+        })
