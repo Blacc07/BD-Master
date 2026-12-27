@@ -346,3 +346,13 @@ def test_api_accepts_hft_corroboration_as_a_closed_maker_request_operation(tmp_p
     assert seen["operation"] == "hft_corroboration.review"
     assert seen["subject"] == "reviewer-1"
     assert seen["idempotency_key"] == "request-key-0001"
+
+
+def test_authentication_denial_emits_secret_safe_security_log(tmp_path, caplog):
+    from bd_master.database.repository import SQLiteRepository
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-auth-log.sqlite3"), FakeAuthenticator())
+    result, body = invoke(app, token="sensitive-invalid-token")
+    assert result["status"] == "401 Unauthorized"
+    assert body == {"error": "invalid_token"}
+    assert "reviewer_authentication_denied" in caplog.text
+    assert "sensitive-invalid-token" not in caplog.text
