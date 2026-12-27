@@ -1,0 +1,34 @@
+"""One-time two-person bootstrap of the first reviewer administrators.
+
+Both access tokens must be Entra v2 tokens satisfying the same tenant, client,
+app-role, and authentication-context policy as the reviewer API. Run only from
+the protected application host, then remove both token environment variables.
+"""
+from __future__ import annotations
+
+import json
+import os
+
+from bd_master.auth.bootstrap import bootstrap_initial_reviewers
+from bd_master.auth.entra import EntraReviewerAuthenticator, EntraReviewerConfig
+from bd_master.database.repository import SQLiteRepository
+
+
+def main():
+    database_path = os.environ.get("BD_MASTER_DB_PATH", "").strip()
+    first_token = os.environ.pop("BD_REVIEW_BOOTSTRAP_FIRST_TOKEN", "")
+    second_token = os.environ.pop("BD_REVIEW_BOOTSTRAP_SECOND_TOKEN", "")
+    if not database_path:
+        raise SystemExit("BD_MASTER_DB_PATH is required")
+    if not first_token or not second_token:
+        raise SystemExit("Two separately authenticated bootstrap access tokens are required")
+    config = EntraReviewerConfig.from_env()
+    authenticator = EntraReviewerAuthenticator(config)
+    first = authenticator.authenticate(first_token)
+    second = authenticator.authenticate(second_token)
+    result = bootstrap_initial_reviewers(SQLiteRepository(database_path), first, second)
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
