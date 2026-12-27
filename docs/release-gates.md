@@ -151,3 +151,13 @@ direct provision/revoke functions are disabled because they accepted a
 caller-supplied maker identity. These services are exposed through the reviewer API; deployment and live-tenant verification remain outstanding.
 
 The separate two-person bootstrap command authenticates two distinct Entra principals and creates the initial administrators only when the registry is empty. Direct SQLite access remains a privileged trust boundary and must be restricted to the service/operator host.
+
+## Security/deployment follow-up — 2026-12-27
+
+- The Entra principal now bounds subject length and rejects control characters. Audit-outbox events retain the verified client ID, authentication contexts, and a SHA-256 fingerprint of the exact bearer token; raw access tokens are never persisted.
+- Reviewer operation-to-capability policy is immutable at runtime. Maker-checker authorization is restricted to the explicit maker-checker operation set. Reviewer-admin decisions and signal promotions require meaningful checker-authored rationale.
+- A shared production SQLite path validator is used by API startup and first-admin bootstrap. It requires an existing restored BD Master database, a normalized absolute path, a service-owned non-group/world-writable directory, private singly-linked database/sidecar files, SQLite quick-check success, no foreign-key violations, and core BD Master tables. It rejects symlink/hard-link redirection and refuses to create an empty production database.
+- Protected evidence and signal-promotion request paths reject signed/credential-bearing URLs, encoded controls and ambiguous URL syntax before maker payloads or audit events are persisted.
+- Disabled-by-default systemd/Nginx deployment templates and an operator runbook cover service isolation, TLS ingress, rate/size limits, two-person bootstrap, activation and rollback. They remain templates; no production host installation or configuration validation has been evidenced.
+- Latest integration head 07b77e7687ef08c22ee479e080e19a60547f8cf1. Push/PR jobs continue to fail before workflow steps with empty step lists and no retrievable logs. No current-head pytest execution or pass is established.
+- Production blockers remain: real Entra tenant/app/Conditional Access configuration; trusted live commercial data provider under an authorized data-access model; live cross-account S3 Object Lock/KMS configuration and off-host restore drill; real-prospect shadow trials; retirement or permanent blocking of all legacy direct mutation paths; monitoring/alerting; independent security review and operational sign-off. Production activation, scheduled discovery and outreach remain disabled.
