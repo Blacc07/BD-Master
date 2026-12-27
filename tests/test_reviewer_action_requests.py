@@ -25,7 +25,7 @@ def seeded_repository(tmp_path):
     repo = SQLiteRepository(tmp_path / "review-requests.sqlite3")
     now = datetime.now(timezone.utc).isoformat()
     with repo._connect() as connection:
-        for subject in (MAKER, CHECKER):
+        for subject in (MAKER, CHECKER, "other-checker"):
             connection.execute(
                 """INSERT INTO reviewer_principals(
                        issuer,subject,tenant_id,enabled,created_at,updated_at
