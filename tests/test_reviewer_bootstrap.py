@@ -97,3 +97,22 @@ def test_bootstrap_cli_reads_access_tokens_without_environment_variables(tmp_pat
 
     cli.main()
     assert "BOOTSTRAPPED" in capsys.readouterr().out
+
+
+
+def test_bootstrap_cli_refuses_noninteractive_token_entry(tmp_path, monkeypatch):
+    import bd_master.bootstrap_reviewers as cli
+
+    monkeypatch.setenv("BD_MASTER_DB_PATH", str(tmp_path / "cli-bootstrap.sqlite3"))
+    monkeypatch.setenv("BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE", "BootstrapReviewer")
+    class NonInteractive:
+        def isatty(self):
+            return False
+    monkeypatch.setattr(cli.sys, "stdin", NonInteractive())
+    monkeypatch.setattr(cli.sys, "stderr", NonInteractive())
+    monkeypatch.setattr(
+        cli.getpass, "getpass",
+        lambda _prompt: (_ for _ in ()).throw(AssertionError("token prompt must not fall back")),
+    )
+    with pytest.raises(SystemExit, match="interactive terminal"):
+        cli.main()
