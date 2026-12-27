@@ -102,7 +102,7 @@ def load_service_catalogue(path: str | Path = DEFAULT_CATALOGUE_PATH) -> list[di
 
 _LIQUIDITY_PARTNER_CHANNEL_PATTERNS = (
     r"\\b(?:market[ -]maker|liquidity provider) (?:program|programme)\\b",
-    r"\\b(?:seeking|inviting|welcoming|accepting) (?:applications? from )?(?:professional )?(?:market[ -]makers?|liquidity providers?)\\b",
+    r"\\b(?:actively )?(?:seeking|inviting|welcoming|accepting) (?:applications? from )?(?:professional )?(?:market[ -]makers?|liquidity providers?)\\b",
     r"\\b(?:apply|application) (?:to join|for) (?:our|the) (?:market[ -]maker|liquidity provider) (?:program|programme)\\b",
     r"\\b(?:professional )?(?:market[ -]making|liquidity) partners? (?:are )?(?:invited|welcome|encouraged) to apply\\b",
     r"\\b(?:onboard|onboarding) (?:external )?(?:market[ -]makers?|liquidity providers?)\\b",
