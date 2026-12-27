@@ -2657,7 +2657,9 @@ class SQLiteRepository:
                 ).fetchone() is None:
                     raise KeyError(f"Unknown service prospect company: {company_id}")
                 existing = connection.execute(
-                    "SELECT first_seen_at FROM service_prospect_opportunities WHERE opportunity_id=?",
+                    """SELECT first_seen_at,status,evidence_confidence,reviewed_evidence_count,
+                              score_breakdown_json,recommendation_json,contacts_json
+                       FROM service_prospect_opportunities WHERE opportunity_id=?""",
                     (opportunity_id,),
                 ).fetchone()
                 connection.execute(
@@ -2676,17 +2678,37 @@ class SQLiteRepository:
                            last_seen_at=excluded.last_seen_at""",
                     (*record[:10], existing["first_seen_at"] if existing else now, now),
                 )
-                if existing is None:
+                new_snapshot = tuple(record[4:10])
+                old_snapshot = (
+                    tuple(existing[key] for key in (
+                        "status", "evidence_confidence", "reviewed_evidence_count",
+                        "score_breakdown_json", "recommendation_json", "contacts_json",
+                    )) if existing else None
+                )
+                if existing is None or old_snapshot != new_snapshot:
+                    old_digest = (
+                        hashlib.sha256(json.dumps(old_snapshot, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+                        if old_snapshot is not None else None
+                    )
+                    new_digest = hashlib.sha256(
+                        json.dumps(new_snapshot, sort_keys=True, default=str).encode("utf-8")
+                    ).hexdigest()
                     connection.execute(
                         """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
                            VALUES(?,?,?,?,?)""",
                         (
-                            opportunity_id, "service_prospect_opportunity_discovered",
+                            opportunity_id,
+                            "service_prospect_opportunity_discovered" if existing is None
+                            else "service_prospect_opportunity_refreshed",
                             "prospect_discovery",
-                            json.dumps({"company_id": company_id, "pipeline": pipeline,
-                                        "service_id": service_id,
-                                        "outreach_authorized": False},
-                                       sort_keys=True, separators=(",", ":")),
+                            json.dumps({
+                                "company_id": company_id,
+                                "pipeline": pipeline,
+                                "service_id": service_id,
+                                "previous_snapshot_sha256": old_digest,
+                                "current_snapshot_sha256": new_digest,
+                                "outreach_authorized": False,
+                            }, sort_keys=True, separators=(",", ":")),
                             now,
                         ),
                     )
