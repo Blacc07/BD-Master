@@ -168,7 +168,7 @@ class CommercialObservation:
                 and secret_query_keys == {"token"}
                 and _contains_secret_material(twice_decoded_source_url)
             ):
-                raise CommercialAdapterError("source_url appears to contain credential material")
+                raise CommercialAdapterError("source_url appears to contain credential material in credential query parameters or URL text")
             raise CommercialAdapterError("source_url contains credential material in credential query parameters or fragments")
         if _contains_secret_material(twice_decoded_source_url):
             raise CommercialAdapterError("source_url appears to contain credential material")
