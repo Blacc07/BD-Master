@@ -5,7 +5,7 @@ import pytest
 
 from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
 from bd_master.auth.review_requests import (
-    create_review_action_request, decide_review_action_request,
+    _SUPPORTED, create_review_action_request, decide_review_action_request,
     list_pending_review_action_requests,
 )
 from bd_master.database.repository import SQLiteRepository
@@ -207,3 +207,17 @@ def test_pending_request_queue_rejects_reviewer_without_operation_capability(tmp
         )
     with pytest.raises(ReviewerAuthorizationError, match="no capability"):
         list_pending_review_action_requests(repo, principal("read-only"))
+
+
+
+def test_database_operation_constraint_matches_service_allowlist(tmp_path):
+    repo = seeded_repository(tmp_path)
+    with repo._connect() as connection:
+        schema = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='review_action_requests'"
+        ).fetchone()["sql"]
+    constrained = {
+        operation for operation in _SUPPORTED
+        if f"'{operation}'" in schema
+    }
+    assert constrained == set(_SUPPORTED)
