@@ -96,6 +96,8 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
             raise ValueError("Commercial metric pipeline is invalid")
         if payload.get("metric_name") not in PIPELINE_DIMENSIONS[pipeline]:
             raise ValueError("Commercial metric is not supported for the selected pipeline")
+        if pipeline == "crypto_payments" and payload.get("metric_name") == "payment_activity":
+            raise ValueError("Payment activity requires independent external corroboration")
         value = payload.get("value")
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
             raise ValueError("Commercial metric value must be between zero and one hundred")
