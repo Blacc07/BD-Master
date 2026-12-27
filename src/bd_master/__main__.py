@@ -745,7 +745,8 @@ def _run_service_prospects(args) -> None:
         result = {
             "exported": True,
             "path": str(destination),
-            "prospect_count": len(prospects),
+            "opportunity_count": len(prospects),
+            "company_count": len({item.get("company_id") for item in prospects}),
             "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in prospects),
             "outreach_sent": False,
             "outreach_authorized": False,
