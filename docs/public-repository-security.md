@@ -17,7 +17,7 @@ Use three independently generated high-entropy values. The production preflight 
 - Source code, workflow definitions, commit metadata, artifact names and artifact sizes are public.
 - The `bd-master-state` branch must contain only `bd_master.sqlite3.gpg`; the discovery workflow checks this allowlist before restoring state, and its contents are encrypted with AES-256.
 - The daily workflow redirects prospect-bearing command output away from Actions logs.
-- It packages the CSV and JSON lead/readiness reports, encrypts the archive with AES-256, verifies the decrypt/compare round-trip, deletes plaintext report files from the workspace, and uploads only the encrypted `.gpg` artifact.
+- It creates a `report-manifest.json` containing SHA-256 hashes, byte sizes, repository, exact commit SHA and workflow-run identity for every report; it then packages the manifest with the CSV and JSON lead/readiness reports, encrypts the archive with AES-256, verifies the decrypt/compare round-trip, deletes plaintext report files from the workspace, and uploads only the encrypted `.gpg` artifact.
 - Public visitors may download that ciphertext artifact. Without the separate report key, they must not be able to read its contents. The workflow retains the artifact for 30 days; download it promptly if a durable business copy is required.
 - Live smoke tests do not upload prospect output or print the dry-run report.
 - Do not add `cat`, `tee`, debug dumps, plaintext artifact paths or unredacted prospect output to public workflows.
@@ -48,7 +48,7 @@ tar -xzf "$archive" -C bd-master-reports
 rm -f "$archive"
 ```
 
-The extracted bundle contains `service-prospects.csv`, `service-prospects-run-report.json`, `autonomous-run-report.json` and `portfolio-readiness.json`. Treat the extracted directory as confidential business data and store it only in an access-controlled location. Remove local plaintext copies when no longer needed.
+The extracted bundle contains `service-prospects.csv`, `service-prospects-run-report.json`, `autonomous-run-report.json`, `portfolio-readiness.json` and `report-manifest.json`. Verify each report against the manifest before importing or sharing it; for example, from the extracted directory run `sha256sum -c <(python -c 'import json; m=json.load(open("report-manifest.json")); print("".join(f"{x[\"sha256\"]}  {x[\"path\"]}\\n" for x in m["files"]))')`. Confirm the manifest commit SHA and workflow-run ID match the Actions run you downloaded. Treat the extracted directory as confidential business data and store it only in an access-controlled location. Remove local plaintext copies when no longer needed.
 
 ## Key rotation and incident response
 
