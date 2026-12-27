@@ -905,6 +905,72 @@ def test_excluded_liquidity_partner_signal_remains_auditable_beside_independent_
                for item in hft["evidence"])
 
 
+def test_circle_alliance_payment_integration_candidate_is_labeled_partner_channel(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "payment-partner-channel.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [{
+        "company_id": "co-payment-partner",
+        "name": "KG Financial",
+        "website": "https://kgfinancial.example",
+        "country": "KR",
+    }])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    payload = _payment_payload()
+    intent = next(item for item in payload["evidence"] if item["claim"] == "crypto_payment_integration_intent")
+    intent["excerpt"] = (
+        "KG Financial joined the Circle Alliance Program and plans to develop "
+        "stablecoin-based domestic payment services, connecting the global "
+        "stablecoin network with its existing mobile payment and PG infrastructure."
+    )
+    monkeypatch.setattr(
+        repository_module, "build_reviewed_evidence_payload",
+        lambda _repo, _company, _pipeline, metrics: {**payload, "commercial_metrics": metrics},
+    )
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
+        "operational_maturity": {"value": 75.0},
+        "crypto_payment_fit": {"value": 82.0},
+        "expansion_and_adoption": {"value": 75.0},
+        "ability_to_pay": {"value": 78.0},
+    })
+
+    prospects = repo.list_service_prospect_candidates("crypto_payments")
+    assert len(prospects) == 1
+    candidate = prospects[0]
+    assert candidate["service_id"] == "crypto-payment-infrastructure"
+    payment_disposition = next(
+        item for item in candidate["evidence_dispositions"]
+        if item["claim"] == "crypto_payment_integration_intent"
+    )
+    assert payment_disposition["disposition"] == "partner_channel"
+    assert candidate["submission_eligible"] is False
+    assert candidate["outreach_authorized"] is False
+
+
+def test_existing_stablecoin_payment_provider_is_not_a_payment_buyer(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "payment-provider-activity.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [{
+        "company_id": "co-payment-provider",
+        "name": "Existing Payment Provider",
+        "website": "https://provider.example",
+        "country": "US",
+    }])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    payload = _payment_payload()
+    intent = next(item for item in payload["evidence"] if item["claim"] == "crypto_payment_integration_intent")
+    intent["excerpt"] = "We provide stablecoin payment processing to merchants."
+    monkeypatch.setattr(
+        repository_module, "build_reviewed_evidence_payload",
+        lambda _repo, _company, _pipeline, metrics: {**payload, "commercial_metrics": metrics},
+    )
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
+        "operational_maturity": {"value": 75.0},
+        "crypto_payment_fit": {"value": 82.0},
+        "expansion_and_adoption": {"value": 75.0},
+        "ability_to_pay": {"value": 78.0},
+    })
+
+    assert repo.list_service_prospect_candidates("crypto_payments") == []
+
+
 def test_partner_channel_excerpt_is_not_treated_as_crypto_payment_buyer_intent(monkeypatch, tmp_path):
     repo = SQLiteRepository(tmp_path / "partner-channel.sqlite3")
     monkeypatch.setattr(repo, "list_companies", lambda: [{
