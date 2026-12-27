@@ -93,3 +93,22 @@ def test_audit_delivery_requires_private_repository_for_audit_reports():
     setup_python = workflow.index("actions/setup-python@v5")
     restore = workflow.index("Restore encrypted production state")
     assert privacy_guard < setup_python < restore
+
+def test_restore_drill_uses_production_restore_command_and_is_private_main_only():
+    workflow = Path(".github/workflows/restore-drill.yml").read_text()
+    assert "workflow_dispatch:" in workflow
+    assert "schedule:" not in workflow
+    assert "if: github.ref == 'refs/heads/main'" in workflow
+    assert "name: production-state" in workflow
+    assert "Require private repository before restoring production state" in workflow
+    assert 'REPOSITORY_PRIVATE: ${{ github.event.repository.private }}' in workflow
+    assert 'if [ "$REPOSITORY_PRIVATE" != "true" ]; then' in workflow
+    assert "secrets.BD_MASTER_PRODUCTION_STATE_KEY" in workflow
+    assert "BD_MASTER_BACKUP_PASSPHRASE" in workflow
+    assert "python -m bd_master db-restore" in workflow
+    assert "python scripts/verify_sqlite_state.py \"$restored_db\"" in workflow
+    assert 'cmp "$source_db" "$restored_db"' in workflow
+    assert "deliberately incorrect restore-drill key" in workflow
+    assert 'if [ -e "$wrong_target" ]; then' in workflow
+    assert 'trap cleanup EXIT' in workflow
+    assert 'cp "$source_db" "$restored_db"' not in workflow
