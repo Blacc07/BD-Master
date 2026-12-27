@@ -1,11 +1,13 @@
 """One-time two-person bootstrap of the first reviewer administrators.
 
 Both access tokens must be Entra v2 tokens satisfying the same tenant, client,
-app-role, and authentication-context policy as the reviewer API. Run only from
-the protected application host, then remove both token environment variables.
+app-role, and authentication-context policy as the reviewer API. Tokens are
+read with no-echo terminal prompts, never environment variables or command-line
+arguments. Run only from the protected application host.
 """
 from __future__ import annotations
 
+import getpass
 import json
 import os
 
@@ -16,10 +18,10 @@ from bd_master.database.repository import SQLiteRepository
 
 def main():
     database_path = os.environ.get("BD_MASTER_DB_PATH", "").strip()
-    first_token = os.environ.pop("BD_REVIEW_BOOTSTRAP_FIRST_TOKEN", "")
-    second_token = os.environ.pop("BD_REVIEW_BOOTSTRAP_SECOND_TOKEN", "")
     if not database_path:
         raise SystemExit("BD_MASTER_DB_PATH is required")
+    first_token = getpass.getpass("First bootstrap administrator access token: ").strip()
+    second_token = getpass.getpass("Second bootstrap administrator access token: ").strip()
     if not first_token or not second_token:
         raise SystemExit("Two separately authenticated bootstrap access tokens are required")
     bootstrap_role = os.environ.get("BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE", "").strip()
