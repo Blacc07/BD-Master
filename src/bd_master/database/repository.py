@@ -31,6 +31,17 @@ class IdempotencyConflictError(ValueError):
     """An idempotency key was reused with a different request or result."""
 
 
+class LegacyReviewerMutationDisabled(PermissionError):
+    """Raised when an unauthenticated actor-label repository mutation is invoked."""
+
+
+def _reject_legacy_reviewer_mutation(operation: str) -> None:
+    raise LegacyReviewerMutationDisabled(
+        f"{operation} is disabled on the legacy repository API; "
+        "use the authenticated reviewer mutation service"
+    )
+
+
 def _normalize_aware_utc_timestamp(value: str, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{label} must be an ISO-8601 timestamp")
@@ -1048,6 +1059,7 @@ class SQLiteRepository:
     def update_signal_review(
         self, signal_id: str, target_state: str, actor: str, notes: str | None = None
     ) -> None:
+        _reject_legacy_reviewer_mutation("Signal review")
         if not actor.strip():
             raise ValueError("A reviewer actor label is required")
         with self._connect() as connection:
@@ -1081,6 +1093,7 @@ class SQLiteRepository:
         actor: str,
         country: str | None = None,
     ) -> str:
+        _reject_legacy_reviewer_mutation("Signal promotion")
         """Create a REVIEW_REQUIRED company record from explicit human-verified details."""
         if not company_name.strip() or not first_party_evidence_excerpt.strip():
             raise ValueError("Company name and first-party evidence excerpt are required")
@@ -1214,6 +1227,7 @@ class SQLiteRepository:
         claim_attribution_confirmed: bool, source_independence_confirmed: bool,
         notes: str,
     ) -> int:
+        _reject_legacy_reviewer_mutation("HFT independent evidence review")
         """Attest to exact company attribution and source independence for one HFT evidence row."""
         allowed = {
             "company_exchange_account_control",
@@ -1600,6 +1614,7 @@ class SQLiteRepository:
         claim_attribution_confirmed: bool = False,
         notes: str = "",
     ) -> dict:
+        _reject_legacy_reviewer_mutation("First-party verification review")
         """Legacy actor-string entry point; protected routes must use auth service."""
         with self._connect() as connection:
             result = _review_first_party_verification_on_connection(
@@ -1758,6 +1773,7 @@ class SQLiteRepository:
         self, company_id: str, candidate_id: int, decision: str,
         actor: str, notes: str = "",
     ) -> dict:
+        _reject_legacy_reviewer_mutation("Public contact candidate review")
         """Record an explicit analyst decision; approval creates a normal public contact."""
         if not isinstance(actor, str) or not actor.strip():
             raise ValueError("An actor label is required")
@@ -2923,6 +2939,7 @@ class SQLiteRepository:
         activity_claim_attribution_confirmed: bool = False,
         independent_publisher_confirmed: bool = False, notes: str = "",
     ) -> dict:
+        _reject_legacy_reviewer_mutation("HFT external corroboration review")
         """Legacy actor-string wrapper; protected routes must use auth service."""
         with self._connect() as connection:
             result = _review_hft_external_corroboration_on_connection(
@@ -3227,6 +3244,7 @@ class SQLiteRepository:
         evidence_confidence: float | None = None,
         notes: str = "",
     ) -> dict:
+        _reject_legacy_reviewer_mutation("Crypto payment claim review")
         """Legacy actor-string wrapper; protected routes use the auth service."""
         with self._connect() as connection:
             result = _review_crypto_payment_metric_claim_on_connection(
