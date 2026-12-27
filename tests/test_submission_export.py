@@ -181,11 +181,15 @@ def test_service_prospect_export_includes_review_and_outreach_gates(tmp_path):
 
     destination = tmp_path / "prospects.csv"
     export_submissions([{
+        "opportunity_id": "opp-9",
         "company_id": "co-9",
         "name": "Example Marketplace",
         "website": "https://market.example",
         "country": "SG",
         "pipeline": "crypto_payments",
+        "service_id": "crypto-payment-infrastructure",
+        "service_name": "Crypto Payment Infrastructure",
+        "service_recommendation": {"service_id": "crypto-payment-infrastructure"},
         "status": "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
         "submission_eligible": False,
         "outreach_authorized": False,
@@ -199,6 +203,9 @@ def test_service_prospect_export_includes_review_and_outreach_gates(tmp_path):
 
     with destination.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
+    assert rows[0]["opportunity_id"] == "opp-9"
+    assert rows[0]["service_id"] == "crypto-payment-infrastructure"
+    assert json.loads(rows[0]["service_recommendation_json"]) == {"service_id": "crypto-payment-infrastructure"}
     assert rows[0]["country"] == "SG"
     assert rows[0]["submission_eligible"] == "False"
     assert rows[0]["outreach_authorized"] == "False"
