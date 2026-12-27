@@ -171,6 +171,8 @@ def decide_review_action_request(
         raise ReviewerAuthorizationError("Persisted review request payload is invalid")
     if operation == "signal.promote":
         payload.setdefault("country", None)
+    if operation == "first_party_verification.review":
+        payload.setdefault("notes", row["notes"])
 
     if decision == "REJECT":
         request_payload = {
