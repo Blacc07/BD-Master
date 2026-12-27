@@ -207,14 +207,17 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     ])
     decision = sign_automated_decision(evaluate_candidate(payload).to_dict())
     repo.save_automated_decision(company.company_id, decision, actor=ANALYST_PRINCIPAL)
-    repo.add_contact(
-        company.company_id,
-        Contact(
-            full_name="Alex Example", role="Head of Trading",
-            source_url="https://example.com/team", email="alex@example.com",
-        ),
-        actor="analyst",
-    )
+    # This test seeds an already-reviewed public contact as fixture data. The
+    # legacy actor-label write API is intentionally disabled; production writes
+    # must use the authenticated maker-checker mutation service.
+    with sqlite3.connect(repo.path) as connection:
+        connection.execute(
+            """INSERT INTO contacts(
+                   company_id,full_name,role,source_url,publicly_listed,email
+               ) VALUES(?,?,?,?,?,?)""",
+            (company.company_id, "Alex Example", "Head of Trading",
+             "https://example.com/team", 1, "alex@example.com"),
+        )
     submissions = repo.list_submissions()
     assert len(submissions) == 1
     assert submissions[0]["company_id"] == company.company_id
