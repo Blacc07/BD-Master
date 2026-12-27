@@ -690,3 +690,18 @@ def test_first_party_assessment_read_returns_authorized_records(tmp_path):
     assert len(body["assessments"]) == 1
     assert body["assessments"][0]["company_id"] == "company-read-1"
     assert body["assessments"][0]["qualification_usable"] is False
+
+
+
+def test_first_party_assessment_read_rejects_disabled_reviewer(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    repository = SQLiteRepository(tmp_path / "first-party-read-disabled.sqlite3")
+    _seed_first_party_read_access(repository, enabled=False)
+    app = ReviewerAPI(repository, FakeAuthenticator())
+    result, body = invoke(
+        app, method="GET",
+        path="/v1/companies/company-read-1/first-party-verifications",
+        body=b"",
+    )
+    assert result["status"] == "403 Forbidden"
+    assert body == {"error": "forbidden"}
