@@ -168,3 +168,8 @@ PR #56 contains the Entra verifier, WSGI reviewer API, reviewer registry and boo
 ## Request parser hardening
 
 The WSGI boundary rejects duplicate JSON object keys, non-finite numeric values (including exponent overflow), malformed UTF-8, truncated/oversized bodies, and unpaired UTF-16 surrogate code points in both JSON keys and values. The latter is important because Python can decode an escaped lone surrogate into a string that later fails UTF-8 response serialization; reject it as a client error before dispatch or persistence. Regression tests cover both key and value positions. These parser tests still require execution on an allocated CI runner before release acceptance.
+
+
+## First-party assessment read authorization snapshot
+
+The reviewer GET route for first-party verification assessments now starts a SQLite read transaction, resolves the reviewer's enabled principal and `evidence:review` capability from that same connection, and reads the assessment rows before leaving the transaction. This closes a revocation race in which a grant could previously be checked on one connection and revoked before the protected data was fetched on another. The route remains read-only and returns only the bounded first 50 assessments.
