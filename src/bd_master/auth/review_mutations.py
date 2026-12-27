@@ -63,10 +63,7 @@ def _safe_public_https_url(value: str, label: str):
             # nested percent-encoding and compatibility characters must not
             # bypass the signed-URL/credential denylist.
             decoded_key = unquote_plus(key)
-            normalized = re.sub(
-                r"[\\s_-]+", "_",
-                decoded_key.strip().casefold(),
-            )
+            normalized = re.sub(r"\s+", "_", decoded_key.strip().casefold()).replace("-", "_")
             if (
                 normalized in _SECRET_URL_KEYS
                 or normalized.startswith(("x_amz_", "x_goog_"))
