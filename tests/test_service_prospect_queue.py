@@ -606,3 +606,32 @@ def test_hft_activity_alone_does_not_create_a_buyer_prospect():
     )
 
     assert not [item for item in matches if item["service_id"] == "hft-market-making"]
+
+
+
+def test_service_prospect_queue_reports_company_pipeline_processing_errors(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "diagnostics.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [
+        {"company_id": "co-bad", "name": "Bad Record", "website": "https://bad.example"},
+        {"company_id": "co-unverified", "name": "Unverified", "website": "https://unverified.example"},
+    ])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+
+    def payload_for_company(_repo, company_id, _pipeline, _metrics):
+        if company_id == "co-bad":
+            raise ValueError("malformed reviewed evidence")
+        return {"identity_status": "UNVERIFIED", "evidence": [], "commercial_metrics": {}}
+
+    monkeypatch.setattr(repository_module, "build_reviewed_evidence_payload", payload_for_company)
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {})
+    diagnostics = {}
+
+    assert repo.list_service_prospect_candidates("crypto_payments", diagnostics=diagnostics) == []
+    assert diagnostics["pipeline_evaluations_attempted"] == 2
+    assert diagnostics["identity_unverified"] == 1
+    assert diagnostics["no_service_match"] == 0
+    assert diagnostics["processing_errors"] == [{
+        "company_id": "co-bad",
+        "pipeline": "crypto_payments",
+        "error_type": "ValueError",
+    }]
