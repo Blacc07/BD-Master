@@ -58,3 +58,55 @@ url = "https://cryptobriefing.com/feed/"
 terms = ["payment", "payments", "stablecoin", "merchant", "checkout"]
 enabled = false
 max_items = 50
+
+# Buyer-intent and market-need feeds. These are candidate discovery only.
+# They intentionally search for evidence that a prospective customer may need
+# one of BD Master's three services; they do not establish company qualification.
+
+[[feeds]]
+name = "Google News — CEX DEX Liquidity Need"
+pipeline = "market_making_hft"
+url = "https://news.google.com/rss/search?q=%28%22liquidity+provider%22+OR+%22market+maker%22+OR+%22thin+liquidity%22+OR+%22low+market+depth%22+OR+%22wide+spreads%22%29+crypto+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["liquidity provider", "market maker", "thin liquidity", "low market depth", "wide spreads"]
+enabled = true
+max_items = 50
+
+[[feeds]]
+name = "Google News — Token Launch and Exchange Expansion"
+pipeline = "market_making_hft"
+url = "https://news.google.com/rss/search?q=%28token+launch+OR+TGE+OR+new+trading+pair+OR+exchange+listing+OR+DEX+launch%29+crypto+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["token launch", "TGE", "new trading pair", "exchange listing", "DEX launch"]
+enabled = true
+max_items = 50
+
+[[feeds]]
+name = "Google News — Liquidity Partnerships"
+pipeline = "market_making_hft"
+url = "https://news.google.com/rss/search?q=%28%22seeking+liquidity%22+OR+%22liquidity+partnership%22+OR+%22market+making+partner%22+OR+%22liquidity+management%22%29+crypto+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["seeking liquidity", "liquidity partnership", "market making partner", "liquidity management"]
+enabled = true
+max_items = 50
+
+[[feeds]]
+name = "Google News — Crypto Payment Integration Demand"
+pipeline = "crypto_payments"
+url = "https://news.google.com/rss/search?q=%28%22integrate+crypto+payments%22+OR+%22accept+cryptocurrency%22+OR+%22stablecoin+payments%22+OR+%22crypto+payment+gateway%22%29+business+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["integrate crypto payments", "accept cryptocurrency", "stablecoin payments", "crypto payment gateway"]
+enabled = true
+max_items = 50
+
+[[feeds]]
+name = "Google News — Cross-Border and Stablecoin Payment Expansion"
+pipeline = "crypto_payments"
+url = "https://news.google.com/rss/search?q=%28cross-border+payments+OR+merchant+checkout+OR+global+payouts+OR+remittance+OR+stablecoin+settlement%29+fintech+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["cross-border payments", "merchant checkout", "global payouts", "remittance", "stablecoin settlement"]
+enabled = true
+max_items = 50
+
+[[feeds]]
+name = "Google News — Fintech Payment Partnerships"
+pipeline = "crypto_payments"
+url = "https://news.google.com/rss/search?q=%28payment+partnership+OR+merchant+acquiring+OR+payment+integration+OR+alternative+payment+methods%29+fintech+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["payment partnership", "merchant acquiring", "payment integration", "alternative payment methods"]
+enabled = true
+max_items = 50
