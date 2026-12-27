@@ -2453,7 +2453,9 @@ class SQLiteRepository:
             result.append(item)
         return result
 
-    def list_service_prospect_candidates(self, pipeline: str | None = None) -> list[dict]:
+    def list_service_prospect_candidates(
+        self, pipeline: str | None = None, *, diagnostics: dict | None = None,
+    ) -> list[dict]:
         """Return identity-verified prospects whose reviewed evidence matches a sellable service.
 
         This queue is deliberately separate from qualified submissions: it can
@@ -2464,9 +2466,13 @@ class SQLiteRepository:
         selected = [Pipeline(pipeline)] if pipeline else list(Pipeline)
         catalogue = load_service_catalogue()
         prospects = []
+        if diagnostics is not None:
+            diagnostics.update({"pipeline_evaluations_attempted": 0, "identity_unverified": 0, "no_service_match": 0, "processing_errors": []})
         for company in self.list_companies():
             for selected_pipeline in selected:
                 pipeline_value = selected_pipeline.value
+                if diagnostics is not None:
+                    diagnostics["pipeline_evaluations_attempted"] += 1
                 try:
                     reviewed_metrics = self.list_reviewed_commercial_metrics(
                         company["company_id"], pipeline_value,
@@ -2485,6 +2491,8 @@ class SQLiteRepository:
                         if combined_metrics != reviewed_metrics else base_payload
                     )
                     if payload.get("identity_status") != "VERIFIED":
+                        if diagnostics is not None:
+                            diagnostics["identity_unverified"] += 1
                         continue
                     score_breakdown = {
                         name: float(record["value"])
@@ -2498,6 +2506,8 @@ class SQLiteRepository:
                         score_breakdown, catalogue,
                     )
                     if not matches:
+                        if diagnostics is not None:
+                            diagnostics["no_service_match"] += 1
                         continue
                     contacts = self.list_contacts(company["company_id"])
                     pending_contact_candidates = [
@@ -2618,9 +2628,10 @@ class SQLiteRepository:
                                 "then approve it through the protected business-development workflow."
                             ),
                         })
-                except (KeyError, ValueError, TypeError, sqlite3.Error):
-                    # A missing or malformed company/pipeline record must not
-                    # stop the rest of the prospect queue from being evaluated.
+                except (KeyError, ValueError, TypeError, sqlite3.Error) as exc:
+                    # Keep the batch moving, but disclose every skipped evaluation.
+                    if diagnostics is not None:
+                        diagnostics["processing_errors"].append({"company_id": str(company.get("company_id", "UNKNOWN"))[:128], "pipeline": pipeline_value, "error_type": type(exc).__name__})
                     continue
         prospects.sort(
             key=lambda item: (
