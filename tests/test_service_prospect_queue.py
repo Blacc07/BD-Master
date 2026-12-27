@@ -75,6 +75,7 @@ def test_service_prospect_queue_finds_payment_buyers_without_legacy_qualificatio
     assert prospect["outreach_authorized"] is False
     assert prospect["service_recommendations"][0]["service_id"] == "crypto-payment-infrastructure"
     assert prospect["decision_maker_count"] == 1
+    assert prospect["contact_research_status"] == "VERIFIED_PUBLIC_CONTACTS_AVAILABLE"
     ranked_contact = prospect["service_recommendations"][0]["pitch_brief"]["decision_maker"]["contacts"][0]
     assert ranked_contact["role"] == "Head of Payments"
     assert ranked_contact["service_role_alignment"] == "HIGH"
