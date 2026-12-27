@@ -283,6 +283,20 @@ def test_cex_dex_liquidity_requires_specific_buyer_signal_not_generic_partnershi
     assert "cex-dex-liquidity-management" not in {item["service_id"] for item in matches}
 
 
+def test_cex_dex_liquidity_does_not_treat_passive_thin_depth_as_buyer_intent():
+    evidence = [
+        {"claim": "market_quality_need", "source_url": "https://exchange.example/markets",
+         "excerpt": "Observed thin market depth on listed pairs."},
+        {"claim": "buying_signals", "source_url": "https://research.example/report",
+         "excerpt": "The report notes thin order-book liquidity across several token pairs."},
+    ]
+    metrics = {"market_quality_need": 80.0, "buying_signals": 80.0}
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence, metrics, load_service_catalogue(),
+    )
+    assert "cex-dex-liquidity-management" not in {item["service_id"] for item in matches}
+
+
 def test_cex_dex_liquidity_accepts_explicit_external_provider_requirement():
     evidence = [
         {"claim": "market_quality_need", "source_url": "https://token.example/markets",
