@@ -274,3 +274,12 @@ Current exact integration head: `69ce1d94f7023b766645ea17b1ff9204f8a5fb5c`. PR #
 - Therefore this is an infrastructure/runner-allocation blocker, not evidence that pytest passed or that application tests failed. No current-head test pass is established.
 - The next code change or documentation change requires new exact-head push and pull-request checks. Acceptance requires actual successful dependency installation, full pytest execution and GPG/AES-256 state round-trip steps.
 - PR #56 remains open, draft and unmerged. Production activation remains NO-GO.
+
+
+## Latest exact-head verification — 2026-12-27
+
+- Current PR #56 head: `4706f77d0864ac73f62e1e0a3e85035acafa9621`.
+- Push run #3733 (`52070761391`) and pull-request run #3734 (`52070766074`) both ended in failure before runner allocation. Both pytest jobs report `runner_id=0`, empty runner name, and `steps=null`; there are no test logs or executed workflow steps.
+- Failed-job reruns were requested for both runs. This is not evidence of application test failure and is not a test pass. The full pytest suite and GPG/AES-256 smoke test remain unverified on the exact current head.
+- Recent code changes have closed additional legacy actor-label CLI decision paths and added a Dependabot policy for Python and GitHub Actions dependencies. The broader owner handoff and external production gates remain outstanding.
+- PR #56 stays open, draft, and unmerged. Production remains NO-GO.
