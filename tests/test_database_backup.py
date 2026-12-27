@@ -464,6 +464,7 @@ def test_offsite_upload_rejects_head_checksum_mismatch_for_pinned_version(tmp_pa
             return subprocess.CompletedProcess(args, 0, json.dumps({
                 "ContentLength": len(payload),
                 "VersionId": "version-123",
+                "LastModified": datetime.now(timezone.utc).isoformat(),
                 "Metadata": {"sha256": digest},
                 "ChecksumSHA256": wrong_checksum,
                 "ServerSideEncryption": "AES256",
@@ -1502,8 +1503,12 @@ def test_offsite_upload_heads_the_exact_version_returned_by_put_object(tmp_path,
                 },
             }), "")
         if args[1:3] == ["s3api", "put-object"]:
+            import base64
             return subprocess.CompletedProcess(
-                args, 0, json.dumps({"VersionId": "upload-version"}), "",
+                args, 0, json.dumps({
+                    "VersionId": "upload-version",
+                    "ChecksumSHA256": base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
+                }), "",
             )
         return subprocess.CompletedProcess(args, 0, json.dumps({
             "VersionId": "head-version",
@@ -1550,7 +1555,13 @@ def test_offsite_upload_rejects_missing_put_object_version_id(tmp_path, monkeypa
                     "Rule": {"DefaultRetention": {"Mode": "COMPLIANCE", "Days": 45}},
                 },
             }), "")
-        return subprocess.CompletedProcess(args, 0, json.dumps({}), "")
+        import base64
+        import hashlib
+        return subprocess.CompletedProcess(args, 0, json.dumps({
+            "ChecksumSHA256": base64.b64encode(
+                hashlib.sha256(b"encrypted").digest()
+            ).decode("ascii"),
+        }), "")
 
     monkeypatch.setattr("bd_master.database.offsite.subprocess.run", fake_run)
     with pytest.raises(RuntimeError, match="concrete object VersionId"):
