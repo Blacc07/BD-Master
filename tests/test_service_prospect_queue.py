@@ -360,3 +360,42 @@ def test_buyer_role_ranking_covers_all_three_service_lines():
         }])
         assert ranked[0]["service_role_alignment"] == "HIGH"
         assert ranked[0]["buying_authority_established"] is False
+
+
+def test_service_prospect_exposes_unreviewed_public_contacts_without_promoting_them(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "pending-contacts.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [{
+        "company_id": "co-pending",
+        "name": "Example Commerce",
+        "website": "https://commerce.example",
+        "country": "GB",
+    }])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    monkeypatch.setattr(repo, "list_contacts", lambda company_id: [])
+    monkeypatch.setattr(repo, "list_public_contact_candidates", lambda company_id: [{
+        "candidate_id": 17,
+        "full_name": "Taylor Example",
+        "role": "Head of Payments",
+        "source_url": "https://commerce.example/team",
+        "review_status": "UNREVIEWED",
+        "qualification_effect": "NONE",
+    }])
+    payload = _payment_payload()
+    monkeypatch.setattr(repository_module, "build_reviewed_evidence_payload", lambda _repo, _company, _pipeline, metrics: {**payload, "commercial_metrics": metrics})
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
+        "operational_maturity": {"value": 65.0},
+        "crypto_payment_fit": {"value": 75.0},
+        "expansion_and_adoption": {"value": 65.0},
+    })
+
+    prospects = repo.list_service_prospect_candidates("crypto_payments")
+
+    assert len(prospects) == 1
+    prospect = prospects[0]
+    assert prospect["decision_maker_count"] == 0
+    assert prospect["decision_maker_candidate_count"] == 1
+    assert prospect["contact_research_status"] == "PUBLIC_CONTACT_CANDIDATES_AWAITING_REVIEW"
+    assert prospect["decision_maker_candidates"][0]["candidate_id"] == 17
+    assert prospect["decision_maker_candidates"][0]["service_role_alignment"] == "HIGH"
+    assert prospect["decision_maker_candidates"][0]["review_status"] == "UNREVIEWED"
+    assert prospect["outreach_authorized"] is False
