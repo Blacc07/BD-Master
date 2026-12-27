@@ -737,7 +737,7 @@ def test_liquidity_wording_does_not_suppress_separate_payment_intent_claim(monke
     intent["excerpt"] = (
         "We plan to integrate stablecoin payments and are seeking professional market makers globally."
     )
-    monkeypatch.setattr(repository_module, "build_reviewed_evidence_payload", lambda *args: payload)
+    monkeypatch.setattr(repository_module, "build_reviewed_evidence_payload", lambda _repo, _company, _pipeline, metrics: {**payload, "commercial_metrics": metrics})
     monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
         "operational_maturity": {"value": 65.0},
         "crypto_payment_fit": {"value": 75.0},
