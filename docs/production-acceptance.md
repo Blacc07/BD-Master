@@ -26,25 +26,22 @@ readiness. A green unit-test run alone is not a production release.
 | Autonomous evidence verification | PARTIAL; NOT QUALIFICATION-READY | PR #50 adds deterministic first-party domain/identity/freshness/wording assessments and persists them as immutable, UNREVIEWED, non-qualifying audit records. PR #52 adds bounded HFT external-article attribution, freshness, wording and publisher-relationship candidates with immutable storage. These establish provenance and candidate corroboration, not truth or certified editorial independence. No automated promotion into qualification evidence or commercial metrics is allowed; qualification still consumes explicitly reviewed evidence and metrics only. |
 | Default-branch deployment | PASS | PR #45 is merged into `main`; the default-branch regression run passed. Workflows remain manual-only until the durable database and live acceptance gates pass. |
 
-## Current integration branch — 2026-12-26
+## Current integration branch — 2026-12-27
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test head: `2ca8d41e40262c2752fd4cdd23935ad118bd705a`; latest documentation head at this update: `5523cf868fbbc987cc40664cee4eb0f33e6609e7`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Current code/test head: `56560975576574d82939300a95970862d6755d26`. PR #56 remains open, draft and unmerged.
 
-The latest code includes:
-- Shared immutable HFT/Crypto Payments hard exclusions and immutable pipeline scoring maps.
-- Pipeline-scoped commercial observation dimensions, bounded provider fan-out, report-only orchestration integration and SQLite isolation tests proving observations cannot become qualification evidence or submissions.
-- Corrected commercial provider dispatch tuple handling, with a two-provider attribution regression.
-- Structured commercial observation payloads reject credential keys including normalized `token` and `key` fields, with nested/top-level regression cases.
-- First-party JSON-LD extraction rejects bare `token` and `key` properties (including case variants) and discards contaminated structured-data blocks.
-- First-party HTML title/body text and commercial observation provenance/payload strings reject credential-like bare `token=...` and `key: ...` assignments.
-- First-party HTML publication-date metadata in `meta` and `time` attributes applies the same credential-like value filter.
-- First-party homepage link discovery omits links whose href or visible label contains credential-like values, while preserving safe same-site links.
-- Version-pinned S3 PutObject/HeadObject SHA-256 checksum verification, 5 GB single-request limit, source-descriptor rewind and source-mutation checks during transfer.
-- First-party URL preflight, pinned-IP HTTPS and same-site redirects, bounded JSON-LD parsing, credential filtering and bounded publication-date extraction.
+Recent reviewer-security implementation on this branch:
+- Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
+- Reviewer registry, fixed operation-to-capability policy, one-time administrator bootstrap, persisted maker-checker requests and live authorization checks.
+- Bounded WSGI reviewer API with strict JSON parsing, request-size limits, bearer authentication, principal-scoped idempotency keys and explicit runtime activation guard.
+- Protected signal review/promotion, public-contact review, first-party verification review, HFT independent-evidence review, HFT external-corroboration review, evidence creation and reviewed metric services.
+- First-party and HFT external-corroboration evidence publication, immutable review decision, idempotency response and audit-outbox event now share one SQLite transaction. HFT corroboration maker requests enforce publisher independence, company attribution, publication freshness, allowed claim/metric pairing and reviewer-supplied metric method/score/confidence.
+- CLI human-review mutation commands fail closed; legacy repository actor-string methods remain a migration blocker and must not be exposed by production routes.
+- Updated reviewer mutation inventory, API architecture and HFT corroboration operating documentation.
 
-**CI status:** the exact current code/test head `2ca8d41e40262c2752fd4cdd23935ad118bd705a` has no returned workflow run at the time of this update. The most recent observable run for prior code/test head `a41c255bd7f911214d2ac6f981047eb3722d91f7` completed as failure with zero job steps and an unavailable log artifact (`BlobNotFound`). No pytest result exists for that head or the current head. Do not treat the historical green baseline as verification of current commits.
+**CI status:** GitHub returned no push or pull-request workflow runs associated with exact head `56560975576574d82939300a95970862d6755d26`. The latest tests added in this integration session have not been executed by CI; no pass is claimed. Prior zero-step runner-allocation failures and historical green runs do not verify this head.
 
-Operational acceptance remains pending: administrator selection and implementation of the authenticated reviewer service/issuer/audience/MFA policy and independent audit destination (issue #58); live commercial-provider configuration; protected production-state environment and secret; a real versioned S3 Object Lock COMPLIANCE bucket and workload identity; live upload/download/decrypt/restore and application reconciliation; manual live-source smoke testing; real-prospect shadow trials for both pipelines; independent security review; and monitoring/runbook verification. No production workflow, schedule, outreach, trading, payment or external action has been enabled.
+**Operational acceptance remains pending:** real Entra tenant/app registration and Conditional Access/MFA configuration; production TLS proxy and service identity; retirement or blocking of all remaining direct repository mutation paths; independent S3 Object Lock audit sink configuration and live acknowledgement drill; protected production-state environment/secret; real upload/download/decrypt/restore and application reconciliation; live-source smoke test; real-prospect shadow trials for both pipelines; monitoring/runbook verification; successful full CI on the exact release head; independent security review and operational sign-off. No production workflow or schedule has been activated.
 
 ## Safe live smoke test
 
