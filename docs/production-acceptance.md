@@ -7,7 +7,7 @@ readiness. A green unit-test run alone is not a production release.
 
 | Gate | Status | Evidence / remaining work |
 |---|---|---|
-| Regression suite and state crypto | PASS ON EXACT INTEGRATION PR HEAD | PR CI run [#4390](https://github.com/Blacc07/BD-Master/actions/runs/52105747878) on `6272052eb4146324987001b7aa22bed428028ae2`: **1,191 passed**, and the GPG AES-256 encryption/decryption byte-for-byte round-trip plus SQLite integrity check succeeded. This is a CI cryptographic check, not a production-state restore drill. Separate-target restore, wrong-key rejection, live-source smoke tests and genuine-prospect trials remain pending. |
+| Regression suite and state crypto | PASS ON EXACT INTEGRATION PR HEAD | PR CI run [#4399](https://github.com/Blacc07/BD-Master/actions/runs/52106153367) on `078f2e5f7213802a45bfb7da2f437163d556c2bb`: **1,192 passed**, and the GPG AES-256 encryption/decryption byte-for-byte round-trip plus SQLite integrity check succeeded. This is a CI cryptographic check, not a production-state restore drill. Separate-target restore, wrong-key rejection, live-source smoke tests and genuine-prospect trials remain pending. |
 | Authenticated reviewer API | IMPLEMENTED; HOST/IDENTITY CONFIGURATION AND OPERATIONAL ACCEPTANCE PENDING | Entra single-tenant token verification, live reviewer registry, operation capabilities, maker/checker requests, transactional idempotency and audit outbox are implemented. The API exposes authenticated company-scoped first-party verification queues and protected mutation requests. Deployment templates and runbook exist; no tenant/app registration, host, TLS ingress, production DB restore, bootstrap, remote immutable audit sink, or canary has been configured or verified. |
 | Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, JSON-LD identity, and external-corroboration candidates remain unreviewed and non-qualifying. Explicit analyst approval is required to onboard a new company; the resulting pipeline opportunity starts `REVIEW_REQUIRED`. |
@@ -30,7 +30,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-27
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Current integration PR head at this acceptance review: `6272052eb4146324987001b7aa22bed428028ae2` (exact-head PR CI run #4390 passed with 1,191 tests). PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Current integration PR head at this acceptance review: `078f2e5f7213802a45bfb7da2f437163d556c2bb` (exact-head PR CI run #4399 passed with 1,192 tests). PR #56 remains open, draft and unmerged.
 
 Recent reviewer-security implementation on this branch:
 - Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
