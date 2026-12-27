@@ -359,7 +359,11 @@ def match_services_to_prospect_evidence(
             r"\b(?:build|develop|launch|introduce)\w* (?:a )?(?:stablecoin[ -]based|crypto) (?:domestic )?payments? (?:services?|platform|infrastructure)\b",
             r"\bconnect\w* (?:a |the )?(?:global )?stablecoin network (?:to|with) (?:its |their )?(?:existing )?(?:mobile )?(?:payment|payments|PG) infrastructure\b",
         )
-        intent_evidence = evidence_by_claim.get("crypto_payment_integration_intent", [])
+        intent_evidence = [
+            item for item in evidence_by_claim.get("crypto_payment_integration_intent", [])
+            if classify_crypto_payment_opportunity_signal(item.get("excerpt", ""))
+            != "provider_activity"
+        ]
         if not any(
             isinstance(item.get("excerpt"), str)
             and any(re.search(pattern, item["excerpt"], re.IGNORECASE) for pattern in payment_intent_patterns)
