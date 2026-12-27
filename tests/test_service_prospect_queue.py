@@ -726,6 +726,11 @@ def test_service_prospect_csv_exports_stale_and_unavailable_research_context(tmp
     destination = tmp_path / "prospects.csv"
     export_submissions([{
         "opportunity_id": "op-1",
+        "excluded_evidence": [{
+            "claim": "buying_signals",
+            "source_url": "https://venue.example/market-maker-program",
+            "excerpt": "We invite professional market makers to apply.",
+        }],
         "stale_evidence": [{"claim": "buying_signals", "reason": "OBSERVATION_EXCEEDS_MAXIMUM_AGE"}],
         "stale_metrics": [{"metric": "buying_signals", "reason": "METRIC_SOURCE_EVIDENCE_STALE"}],
         "unavailable_sources": [{"source_url": "https://source.example", "reason": "TIMEOUT"}],
