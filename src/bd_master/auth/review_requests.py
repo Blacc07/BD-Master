@@ -188,14 +188,12 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
         if payload.get("pipeline") not in {"market_making_hft", "crypto_payments"}:
             raise ValueError("Evidence pipeline is invalid")
         shared_claims = {
-            "company_identity_and_first_party_presence", "buying_signals",
-            "operational_business", "commercial_capacity", "retail_only_signal",
-            "consumer_only_signal", "unsupported_entity",
+            "buying_signals", "operational_business", "commercial_capacity",
+            "retail_only_signal", "consumer_only_signal", "unsupported_entity",
         }
         pipeline_claims = (
             shared_claims | {
                 "market_making_or_hft_activity", "institutional_or_professional_presence",
-                "company_exchange_account_control", "verified_company_trading_activity",
                 "market_quality_need", "company_exchange_symbol_attribution",
             }
             if payload["pipeline"] == "market_making_hft"
