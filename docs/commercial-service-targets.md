@@ -183,9 +183,12 @@ Evidence classified as a partner channel, internal build, or existing provider
 activity is excluded only when it is attached to a liquidity-related claim
 passed into paid-service prospect matching. It remains visible in the disposition audit metadata, but it cannot
 supply paid-buyer intent. Explicit procurement language (for example, seeking
-an external market maker, an RFP, a mandate, or a contracted liquidity provider)
-takes precedence over broad partner-channel wording and remains unclassified so
-the existing paid-buyer matcher can evaluate it. Unclassified evidence remains
+an external market maker, an RFP, a mandate, or seeking market makers for the
+company's own named/new trading pairs or markets) takes precedence over broad
+partner-channel wording and remains unclassified so the existing paid-buyer
+matcher can evaluate it. A general invitation for professional market makers
+to join a venue programme, without a company-specific market requirement,
+remains a partner-channel signal. Unclassified evidence remains
 subject to the existing claim, identity, independent-source, metric,
 analyst-review, and submission gates. This is a conservative triage rule, not
 an autonomous qualification or outreach authorization.
