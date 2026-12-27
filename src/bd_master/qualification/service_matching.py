@@ -175,7 +175,7 @@ _PAYMENT_PROVIDER_ACTIVITY_PATTERNS = (
     r"\b(?:we|our company|our platform|our app) (?:provide|offers?|process|accept|support|enable|power)\w* .{0,100}\b(?:crypto|stablecoin|digital[ -]asset) payments?\b",
     r"\b(?:already|currently) (?:accept|process|support|offer|provide)\w* .{0,60}\b(?:crypto|stablecoin|digital[ -]asset) payments?\b",
     r"\b(?:launched|launching|rolled out|rollout of|introduced|introducing) (?:its )?(?:crypto|stablecoin|digital[ -]asset) payment (?:service|platform|product|infrastructure)\b",
-    r"\b(?:completed|conducted|ran|launched|demonstrated|piloted) (?:a |the )?(?:stablecoin|crypto) payment (?:POC|pilot|proof of concept|checkout integration)\b",
+    r"\b(?:completed|conducted|ran|launched|demonstrated|piloted) (?:a |the )?.{0,80}?\b(?:stablecoin|crypto) payment (?:checkout )?(?:POC|pilot|proof of concept|integration)\b",
     r"\bcommercial rollout of [\w -]{0,60}(?:stablecoin|crypto) payment (?:service|platform|product)\b",
     r"\b(?:stablecoin[ -]based|crypto) payment (?:service|platform|product|infrastructure) (?:is|are) (?:live|available|launched)\b",
 )
