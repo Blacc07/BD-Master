@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from bd_master.database.repository import SQLiteRepository
+from bd_master.database.repository import LegacyReviewerMutationDisabled, SQLiteRepository
 from bd_master.models import Company
 from bd_master.research.hft_external_corroboration import assess_hft_external_article
 
@@ -231,132 +231,70 @@ def persisted_review_candidate(tmp_path, *, published_at="2026-12-22T09:00:00Z",
     return repository, registered, candidate_id
 
 
-def test_analyst_approval_atomically_creates_reviewed_hft_evidence_and_metric(tmp_path):
+def test_legacy_hft_corroboration_approval_fails_closed(tmp_path):
     repository, registered, candidate_id = persisted_review_candidate(tmp_path)
-    result = repository.review_hft_external_corroboration(
-        registered.company_id, candidate_id, "APPROVE_AS_EVIDENCE", "analyst-1",
-        claim_category="MARKET_MAKING",
-        metric_name="liquidity_and_trading_activity",
-        metric_value=84,
-        method="Analyst reviewed the article, attribution and HFT activity against the internal rubric.",
-        evidence_confidence=0.88,
-        company_attribution_confirmed=True,
-        activity_claim_attribution_confirmed=True,
-        independent_publisher_confirmed=True,
-        notes="Publisher ownership and company attribution checked.",
-    )
-    assert result["decision"] == "APPROVE_AS_EVIDENCE"
-    assert result["metric_id"] is not None
-    assert result["evidence_id"] is not None
-    metrics = repository.list_reviewed_commercial_metrics(
-        registered.company_id, "market_making_hft",
-    )
-    assert metrics["liquidity_and_trading_activity"]["value"] == 84
-    evidence = repository.list_pipeline_evidence(
-        registered.company_id, "market_making_hft",
-    )
-    assert len(evidence) == 1
-    assert evidence[0]["claim"] == "market_making_or_hft_activity"
-    candidates = repository.list_hft_external_corroboration(registered.company_id)
-    assert candidates[0]["review_decision"] == "APPROVE_AS_EVIDENCE"
-    assert candidates[0]["reviewer"] == "analyst-1"
-    assert candidates[0]["review_status"] == "UNREVIEWED"
-    assert candidates[0]["qualification_usable"] == 0
-    assert candidates[0]["candidate"]["review_status"] == "UNREVIEWED"
-    assert candidates[0]["candidate"]["qualification_usable"] is False
-    with sqlite3.connect(repository.database_path) as connection:
-        assert connection.execute(
-            "SELECT COUNT(*) FROM hft_external_corroboration_reviews"
-        ).fetchone()[0] == 1
-        assert connection.execute(
-            "SELECT COUNT(*) FROM audit_events WHERE action='hft_external_corroboration_reviewed'"
-        ).fetchone()[0] == 1
+    with pytest.raises(LegacyReviewerMutationDisabled):
+        repository.review_hft_external_corroboration(
+            registered.company_id, candidate_id, "APPROVE_AS_EVIDENCE", "analyst-1",
+            claim_category="MARKET_MAKING",
+            metric_name="liquidity_and_trading_activity", metric_value=84,
+            method="Analyst reviewed the article, attribution and HFT activity against the internal rubric.",
+            evidence_confidence=0.88,
+            company_attribution_confirmed=True,
+            activity_claim_attribution_confirmed=True,
+            independent_publisher_confirmed=True,
+            notes="Publisher ownership and company attribution checked.",
+        )
+    assert repository.list_pipeline_evidence(registered.company_id, "market_making_hft") == []
+    assert repository.list_reviewed_commercial_metrics(registered.company_id, "market_making_hft") == {}
 
 
-def test_hft_approval_requires_explicit_attribution_and_independence_attestations(tmp_path):
+
+def test_legacy_hft_corroboration_cannot_bypass_protected_review_api(tmp_path):
     repository, registered, candidate_id = persisted_review_candidate(tmp_path)
-    with pytest.raises(ValueError, match="confirm exact company attribution"):
+    with pytest.raises(LegacyReviewerMutationDisabled):
         repository.review_hft_external_corroboration(
             registered.company_id, candidate_id, "APPROVE_AS_EVIDENCE", "analyst-1",
             claim_category="MARKET_MAKING",
             metric_name="liquidity_and_trading_activity", metric_value=70,
             method="Reviewed", evidence_confidence=0.8,
+            company_attribution_confirmed=True,
             activity_claim_attribution_confirmed=True,
             independent_publisher_confirmed=True,
         )
     assert repository.list_pipeline_evidence(registered.company_id, "market_making_hft") == []
     assert repository.list_reviewed_commercial_metrics(registered.company_id, "market_making_hft") == {}
-    with pytest.raises(ValueError, match="independent publisher ownership"):
-        repository.review_hft_external_corroboration(
-            registered.company_id, candidate_id, "APPROVE_AS_EVIDENCE", "analyst-1",
-            claim_category="MARKET_MAKING",
-            metric_name="liquidity_and_trading_activity", metric_value=70,
-            method="Reviewed", evidence_confidence=0.8,
-            company_attribution_confirmed=True,
-            activity_claim_attribution_confirmed=True,
-        )
-    with pytest.raises(ValueError, match="selected activity excerpt"):
-        repository.review_hft_external_corroboration(
-            registered.company_id, candidate_id, "APPROVE_AS_EVIDENCE", "analyst-1",
-            claim_category="MARKET_MAKING",
-            metric_name="liquidity_and_trading_activity", metric_value=70,
-            method="Reviewed", evidence_confidence=0.8,
-            company_attribution_confirmed=True,
-            independent_publisher_confirmed=True,
-        )
 
 
-def test_hft_approval_rejects_stale_article_and_metric_claim_mismatch(tmp_path):
+
+def test_legacy_hft_corroboration_rejects_all_mutations_before_review(tmp_path):
     repository, registered, candidate_id = persisted_review_candidate(
         tmp_path, published_at="2026-08-01T09:00:00Z",
     )
-    with pytest.raises(ValueError, match="Only fresh"):
+    with pytest.raises(LegacyReviewerMutationDisabled):
         repository.review_hft_external_corroboration(
             registered.company_id, candidate_id, "APPROVE_AS_EVIDENCE", "analyst-1",
             claim_category="MARKET_MAKING",
             metric_name="liquidity_and_trading_activity", metric_value=70,
             method="Reviewed", evidence_confidence=0.8,
-            company_attribution_confirmed=True, activity_claim_attribution_confirmed=True, independent_publisher_confirmed=True,
+            company_attribution_confirmed=True,
+            activity_claim_attribution_confirmed=True,
+            independent_publisher_confirmed=True,
         )
-    repository2, registered2, candidate_id2 = persisted_review_candidate(
-        tmp_path, database_name="hft-review-mismatch",
-    )
-    with pytest.raises(ValueError, match="not supported"):
-        repository2.review_hft_external_corroboration(
-            registered2.company_id, candidate_id2, "APPROVE_AS_EVIDENCE", "analyst-1",
-            claim_category="INSTITUTIONAL_MARKET_ACTIVITY",
-            metric_name="liquidity_and_trading_activity", metric_value=70,
-            method="Reviewed", evidence_confidence=0.8,
-            company_attribution_confirmed=True, activity_claim_attribution_confirmed=True, independent_publisher_confirmed=True,
-        )
-
-
-def test_rejected_hft_candidate_is_immutable_and_creates_no_evidence_or_metric(tmp_path):
-    repository, registered, candidate_id = persisted_review_candidate(tmp_path)
-    result = repository.review_hft_external_corroboration(
-        registered.company_id, candidate_id, "REJECT", "analyst-2",
-        notes="Publisher independence could not be established.",
-    )
-    assert result["decision"] == "REJECT"
-    assert result["metric_id"] is None
-    assert result["evidence_id"] is None
     assert repository.list_pipeline_evidence(registered.company_id, "market_making_hft") == []
     assert repository.list_reviewed_commercial_metrics(registered.company_id, "market_making_hft") == {}
-    with pytest.raises(ValueError, match="already has an immutable review"):
+
+
+
+def test_legacy_hft_corroboration_rejection_path_is_disabled(tmp_path):
+    repository, registered, candidate_id = persisted_review_candidate(tmp_path)
+    with pytest.raises(LegacyReviewerMutationDisabled):
         repository.review_hft_external_corroboration(
-            registered.company_id, candidate_id, "REJECT", "analyst-3",
+            registered.company_id, candidate_id, "REJECT", "analyst-2",
+            notes="Publisher independence could not be established.",
         )
-    with sqlite3.connect(repository.database_path) as connection:
-        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
-            connection.execute(
-                "UPDATE hft_external_corroboration_reviews SET notes='tampered' WHERE corroboration_id=?",
-                (candidate_id,),
-            )
-        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
-            connection.execute(
-                "DELETE FROM hft_external_corroboration_reviews WHERE corroboration_id=?",
-                (candidate_id,),
-            )
+    assert repository.list_pipeline_evidence(registered.company_id, "market_making_hft") == []
+    assert repository.list_reviewed_commercial_metrics(registered.company_id, "market_making_hft") == {}
 
 
 
