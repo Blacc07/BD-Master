@@ -7,7 +7,7 @@ docs/reviewer-mutation-inventory.md.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from typing import Any
 
