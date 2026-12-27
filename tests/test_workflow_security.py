@@ -104,7 +104,7 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     preflight = workflow.index("Validate all production secrets before any discovery or state mutation")
     setup_python = workflow.index("actions/setup-python@v5")
     restore = workflow.index("Restore encrypted SQLite state")
-    assert preflight < setup_python < restore
+    assert setup_python < preflight < restore
     assert "Encrypt lead and readiness reports for public-repository storage" in workflow
     assert "bd-master-encrypted-lead-reports" in workflow
     assert "bd-master-reports.tar.gz.gpg" in workflow
