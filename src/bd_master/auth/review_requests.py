@@ -312,6 +312,7 @@ def decide_review_action_request(
 
     from bd_master.auth.review_mutations import (
         create_pipeline_evidence,
+        create_reviewed_commercial_metric,
         promote_discovery_signal,
         review_first_party_verification,
         review_hft_independent_evidence,
@@ -322,6 +323,8 @@ def decide_review_action_request(
         "review_request_id": request_id,
         "idempotency_key": idempotency_key,
     }
+    if operation == "reviewed_metric.create":
+        return create_reviewed_commercial_metric(repository, checker, **common, **payload)
     if operation == "evidence.create":
         return create_pipeline_evidence(repository, checker, **common, **payload)
     if operation == "signal.promote":
