@@ -122,7 +122,7 @@ audit-outbox event plus immutable response in the same `BEGIN IMMEDIATE`
 transaction. The callback must use only the supplied SQLite connection.
 Failures roll back all state, audit, and idempotency writes together.
 
-The primitive is not called by every legacy repository method. The CLI mutation handlers now fail closed; direct Python repository calls remain a privileged bypass until the remaining legacy methods are removed or made fail-closed. The WSGI API is the supported protected entry point, but it is not enabled in production until deployment and real-tenant acceptance gates pass. The qualification adapter now fails closed on evidence without a matching immutable audit-outbox event and on persisted metrics without a protected metric event; first-party identity, HFT independent evidence, and crypto-payment activity have additional review-record checks. Tests cover transaction commit, replay, conflict, rollback, authorization denial, and maker-checker behavior, but the latest GitHub Actions jobs have failed before executing any workflow steps, so no exact-head test pass is established.
+The primitive is not called by every legacy repository method. The CLI mutation handlers now fail closed; direct Python repository calls remain a privileged bypass until the remaining legacy methods are removed or made fail-closed. The WSGI API is the supported protected entry point, but it is not enabled in production until deployment and real-tenant acceptance gates pass. The qualification adapter now fails closed on evidence without a matching immutable audit-outbox event and on persisted metrics without a protected metric event; first-party identity, HFT independent evidence, and crypto-payment activity have additional review-record checks. Tests cover transaction commit, replay, conflict, rollback, authorization denial, and maker-checker behavior. Exact-head CI evidence is tracked in the verification snapshot below; production deployment, live-tenant and shadow-trial gates remain separate.
 
 
 ## Optional remote audit sink
@@ -166,8 +166,8 @@ The separate two-person bootstrap command authenticates two distinct Entra princ
 
 ## Current verification snapshot — 2026-12-27
 
-- Current integration head before this documentation-only update: `5add0fe4087ebee9bf590ffc752a521d8cd22d5e`.
-- Exact-head push run #3682 (`52067620124`) and pull-request run #3683 (`52067624725`) both completed as failures before allocating a runner. GitHub job metadata reports `runner_id=0`, empty runner name and `steps=[]` for both jobs. Failed-job reruns were requested, but no test steps executed.
-- Therefore this is an infrastructure/runner-allocation blocker, not evidence that pytest passed or that application tests failed. No current-head test pass is established.
-- The next code change or documentation change requires new exact-head push and pull-request checks. Acceptance requires actual successful dependency installation, full pytest execution and GPG/AES-256 state round-trip steps.
+- Verified integration commit: `223f4fc62328bed35a51a739d04f284b0082e8e4`.
+- Exact-head push run #52103209328 and pull-request run #52103214959 both completed successfully. Each installed dependencies, ran the full suite (**1,187 passed, 0 failed**) and passed the GPG AES-256 encryption/decryption round-trip.
+- A subsequent test-fixture-only change lengthened the deliberately invalid HS256 key to remove a PyJWT short-key warning. Exact-head push run #52103381436 and pull-request run #52103384134 are validating that newer commit; results are pending at the time of this snapshot.
+- This green CI result does not establish production readiness. Entra tenant configuration, deployment/TLS, provider entitlements and live source smoke tests, protected production secrets/environment, encrypted-state restore drill, real-prospect shadow trials, monitoring/alerting, legacy mutation closure and accountable-owner/security sign-off remain open gates.
 - PR #56 remains open, draft and unmerged. Production activation remains NO-GO.
