@@ -2440,7 +2440,7 @@ class SQLiteRepository:
                 for recommendation in item["service_recommendations"]:
                     recommendation["pitch_brief"]["decision_maker"] = {
                         "status": "SOURCE_ATTRIBUTED_PUBLIC_CONTACTS_AVAILABLE",
-                        "contacts": rank_service_contacts(recommendation["service_id"], contact_refs),
+                        "contacts": rank_service_contacts(recommendation["service_id"], contact_refs, recommendation.get("opportunity_type")),
                         "selection_guidance": (
                             "Select the contact whose explicitly published role best matches "
                             "the service conversation. The title is not proof of buying authority."
@@ -2551,6 +2551,7 @@ class SQLiteRepository:
                                 }
                                 for item in pending_contact_candidates
                             ],
+                            recommendation.get("opportunity_type"),
                         )
                         recommendation["pitch_brief"]["decision_maker"] = {
                             "status": "SOURCE_ATTRIBUTED_PUBLIC_CONTACTS_AVAILABLE" if service_contacts
