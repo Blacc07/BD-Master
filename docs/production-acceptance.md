@@ -28,7 +28,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-27
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test commit: `42f597fb9a6954823be0bda66b8ac15ec10aa592`; current integration head: `eb7c26464a1f594cc28053b6660e2ce3f9a5c565` (deployment/documentation follow-up). PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest code/test commit and current integration head: `ff5ad6702ab4196300918da543f7048846e3b551`. PR #56 remains open, draft and unmerged.
 
 Recent reviewer-security implementation on this branch:
 - Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
@@ -40,7 +40,7 @@ Recent reviewer-security implementation on this branch:
 - Added disabled-by-default systemd and Nginx deployment templates with service-account/filesystem hardening, loopback-only backend, TLS termination, request-size limits and ingress rate/concurrency controls. These are templates only; they have not been installed or validated on a production host.
 - Updated reviewer mutation inventory, API architecture and HFT corroboration operating documentation.
 
-**CI status:** Exact current integration head `eb7c26464a1f594cc28053b6660e2ce3f9a5c565` push run #3516 (`52061000440`) and PR run #3517 (`52061006517`) both completed as failures before any workflow step; both jobs returned `steps=null` and no retrievable logs. A job-only rerun was requested. This is a GitHub runner-allocation failure pattern, not evidence of a code test failure; however, no pytest execution or pass is established for this head. Historical green runs do not verify this head.
+**CI status:** Exact current integration head `ff5ad6702ab4196300918da543f7048846e3b551` push run #3524 (`52061173975`) completed as failure before any workflow step; the job returned `steps=null` and no retrievable logs. A job-only rerun was requested. Recent push and PR runs show the same runner-allocation failure pattern. This is not evidence of a code test failure; however, no pytest execution or pass is established for this head. Historical green runs do not verify this head.
 
 **Operational acceptance remains pending:** real Entra tenant/app registration and Conditional Access/MFA configuration; production TLS proxy and service identity; retirement or blocking of all remaining direct repository mutation paths; independent S3 Object Lock audit sink configuration and live acknowledgement drill; protected production-state environment/secret; real upload/download/decrypt/restore and application reconciliation; live-source smoke test; real-prospect shadow trials for both pipelines; monitoring/runbook verification; successful full CI on the exact release head; independent security review and operational sign-off. No production workflow or schedule has been activated.
 
