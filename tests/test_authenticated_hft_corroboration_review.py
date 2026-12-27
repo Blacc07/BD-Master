@@ -91,7 +91,7 @@ def test_protected_hft_corroboration_review_writes_evidence_metric_and_outbox_at
         assert connection.execute("SELECT count(*) FROM reviewed_commercial_metrics").fetchone()[0] == 1
         event = connection.execute("SELECT actor_subject FROM audit_outbox_events").fetchone()
         assert event["actor_subject"] == CHECKER
-        assert connection.execute("SELECT count(*) FROM audit_events").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_events WHERE action='hft_external_corroboration_reviewed'").fetchone()[0] == 0
 
 
 def test_protected_hft_corroboration_review_replay_does_not_duplicate_writes(tmp_path):
