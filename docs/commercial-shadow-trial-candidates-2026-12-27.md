@@ -203,3 +203,29 @@ These sources demonstrate why the engine must distinguish buyer intent from inte
   - https://www.global.jcb/en/press/2026/202608191300_products.html
 - **Observed signal:** Digital Garage launched the commercial rollout of DG Stablecoin Payment Service (DG SPS) in August 2026, initially deploying it to JCB and its payment subsidiary DG Financial Technology. Its later November release describes an MOU with Circle and planned Arc support. Its December release documents a live PoC with JCB, Canal Payment Service and Matsuya, including stablecoin payment and merchant settlement roles.
 - **Disposition:** `provider_activity` / active ecosystem integration and commercial rollout. These companies are building, deploying and testing their own stablecoin payment stack with named partners. Do not count them as crypto-payment integration buyers based on this evidence. They may be ecosystem/partner-channel candidates only if a separately evidenced complementary integration need appears.
+
+
+## High-confidence paid market-making buyer signal — Lido DAO / Lido Ecosystem Foundation
+
+**Company / contracting entity:** Lido DAO; the proposal states the Lido Ecosystem Foundation would contract with the selected market maker.  
+**Opportunity type:** `market_making` (CEX liquidity mandate; do not duplicate as a second CEX/DEX opportunity without a separate need/use case).  
+**First-party governance source:** https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839  
+**Related on-chain implementation update:** The same official forum thread records that on-chain vote #206 enacted the LDO Easy Track factory on 2026-10-19.  
+**Decision status:** The Snapshot vote concluded successfully on 2026-09-21 with 54.7M LDO For and 0 Against. The subsequent on-chain vote #206 was enacted on 2026-10-19. These are approvals of a contingent authorization and transfer mechanism, not evidence that the mandate has been activated or that a market maker has been selected.  
+**Explicit buying signal:** The official proposal states that the Lido Ecosystem Foundation does not currently engage market makers on LDO pairs, identifies reduced organic market-making profitability and potential pair degradation/delisting risk, and authorizes negotiation with one or more professional market makers if the Growth Committee determines liquidity is insufficient or likely to become insufficient.  
+**Commercial envelope:** Up to 480,000 USDC for fixed retainers and related costs over up to 12 months, plus a recallable LDO inventory facility capped at 7.5 million LDO / USD 1.5 million equivalent. The proposal notes that market soundings produced quotes below the authorization cap, but it does not disclose a selected provider or exact quote.  
+**Mandate requirements / qualification detail:** Two-sided liquidity provision, venue/pair coverage, market-maker uptime and depth KPIs, periodic reporting, counterparty/legal/regulatory suitability, 30-day termination rights, prohibition on price support/manipulation, and preference for Foundation-owned CEX accounts with restricted API access. The proposal explicitly states that no specific market maker is approved by the DAO vote.  
+**Why this is a credible buyer:** This is not generic crypto activity, an exchange partner programme, or an internal hiring signal. It is an attributable, budget-authorized, contingent procurement mandate for an external professional market maker, with a named contracting foundation and stated selection authority.  
+**Buyer-role hypothesis:** Lido Growth Committee / Lido Ecosystem Foundation operations and procurement owners. The proposal is posted by the official `lidoecosystem-ops` forum account; no named individual market-maker selection owner or direct procurement email has been verified.  
+**Public business contact channel:** The official Lido Research Forum proposal thread. Use a sourced public governance/business contact route only after verifying current contact instructions; do not guess personal emails or DM a delegate as if they were the contracting authority.  
+**Freshness / open questions:** Confirm whether the Growth Committee has published a formal activation notice since the authorization, whether any liquidity deterioration trigger has been met, whether the mandate remains open to additional providers, whether the committee is still comparing offers, and whether the selected market maker has already been contracted. The source says the authorization is dormant unless activated and may expire if not activated within two years.  
+**Disposition:** `HIGH_CONFIDENCE_BUYER_SIGNAL; CONTINGENT_PROCUREMENT; REVIEW_REQUIRED`. This is a genuine market-making prospect for analyst-led qualification and relationship research, not an immediately active mandate. Do not assume the budget is currently being spent or that applications are open.
+
+### Lido qualification checklist
+
+- Verify the latest governance/activation update on the official forum and any linked Snapshot/on-chain vote.
+- Verify the current Growth Committee and Foundation contracting authority from first-party governance records.
+- Establish whether the mandate is already awarded, activated, dormant, or still open to market sounding.
+- If open, prepare a concise capability brief against the published requirements: CEX coverage, LDO pair support, uptime, depth at specified basis-point bands, reporting, risk controls, API permission model, custody preference and commercial structure.
+- Do not offer guaranteed price, volume, or anti-delisting outcomes. The proposal expressly frames the objective as orderly two-sided liquidity and listing continuity, not price support.
+- No capital, trading, account access or wallet permissions are to be provided by BD Master; any actual engagement requires separate business, legal, compliance and security approval.
