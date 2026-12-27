@@ -145,8 +145,9 @@ def promote_discovery_signal(
             raise ValueError(f"A non-empty {label} is required")
     if country is not None and not isinstance(country, str):
         raise ValueError("Country must be text or None")
-    if not isinstance(checker_notes, str) or len(checker_notes) > 2000:
-        raise ValueError("Checker decision notes must be bounded text")
+    if (not isinstance(checker_notes, str) or len(checker_notes) > 2000
+            or (review_request_id is not None and not checker_notes.strip())):
+        raise ValueError("Checker decision notes are required bounded text for maker-checker promotion")
     website_parts = urlparse(website)
     evidence_parts = urlparse(first_party_evidence_url)
     try:
