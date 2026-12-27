@@ -175,6 +175,7 @@ def promote_discovery_signal(
     The maker is the persisted identity from the approved review request. The
     checker is the verified principal supplied by the authentication layer.
     """
+    from urllib.parse import urlparse
     from uuid import uuid4
 
     from bd_master.models import DecisionStatus, Pipeline
