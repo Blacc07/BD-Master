@@ -136,3 +136,30 @@ def test_automated_decision_rejects_inconsistent_eligibility(tmp_path, monkeypat
         repository.save_automated_decision(
             company.company_id, _decision(**overrides), actor=ANALYST_PRINCIPAL,
         )
+
+def test_newer_noneligible_decision_revokes_older_submission(tmp_path, monkeypatch):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", KEY)
+    repository = SQLiteRepository(tmp_path / "automated-decision-revocation.sqlite3")
+    company = Company("Decision Revocation Example", "https://revocation.example")
+    repository.save_company(company)
+
+    qualified = _decision()
+    repository.save_automated_decision(
+        company.company_id, qualified, actor=ANALYST_PRINCIPAL,
+    )
+    assert len(repository.list_submissions("crypto_payments")) == 1
+
+    monitor = _decision(
+        status="MONITOR",
+        submission_eligible=False,
+        opportunity_score=42.0,
+        reasons=["Buying intent is no longer sufficiently supported"],
+        evaluated_at="2026-12-27T11:00:00+00:00",
+    )
+    repository.save_automated_decision(
+        company.company_id, monitor, actor=ANALYST_PRINCIPAL,
+    )
+
+    # The most recent decision governs eligibility; an older qualified
+    # snapshot must never remain exportable after a newer monitor decision.
+    assert repository.list_submissions("crypto_payments") == []
