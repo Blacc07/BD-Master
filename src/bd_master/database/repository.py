@@ -486,9 +486,6 @@ def _review_crypto_payment_metric_claim_on_connection(
         raise ValueError("Decision must be APPROVE_AS_METRIC or REJECT")
     if not isinstance(notes, str):
         raise ValueError("Review notes must be text")
-    reviewed_at = datetime.now(timezone.utc).isoformat()
-
-
 
     row = connection.execute(
         """SELECT c.claim_id,c.company_id,c.source_url,c.claim_type,
