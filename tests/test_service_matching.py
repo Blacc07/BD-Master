@@ -467,6 +467,8 @@ def test_subdomains_of_same_publisher_do_not_count_as_independent():
         ("Hiring a quantitative trader to build our in-house market-making desk.", "internal_build"),
         ("Hiring a Lead Low-Latency Infrastructure Engineer for our HFT trading stack.", "internal_build"),
         ("Hiring Senior Staff Software Engineers for our Liquidity Platform.", "internal_build"),
+        ("Hiring a Head of Liquidity & Market Structure to manage market-maker relationships.", "internal_build"),
+        ("Hiring a Trading and Liquidity Strategy Lead to improve order-book depth.", "internal_build"),
         ("Building our in-house HFT execution platform.", "internal_build"),
         ("We provide market-making services to exchanges.", "provider_activity"),
         ("We provide market-making services, but are seeking an external market maker under an RFP.", "unclassified"),
