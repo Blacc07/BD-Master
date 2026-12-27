@@ -46,5 +46,4 @@ private/fail-closed.
 
 This file and the authenticated signal-review, maker-checker promotion, HFT independent-evidence, public-contact, and first-party-verification services are implementation steps, not
 proof that legacy methods are inaccessible. There is no production HTTP
-service yet, so the new service is not externally reachable. The listed
-legacy methods remain a Gate 2 security blocker until migrated or blocked.
+service yet, so the new service is not externally reachable. The listed legacy repository methods remain a Gate 2 security blocker until migrated or blocked. The user-facing CLI mutation handlers now fail closed rather than calling these methods; read-only CLI paths remain available.
