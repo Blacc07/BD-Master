@@ -292,3 +292,11 @@ The shadow trial must not manufacture one buyer per category to satisfy a covera
 - **Observed signal:** A December 2025 pre-proposal identified low DEX pool liquidity and slippage on Uniswap/Arbitrum, requested 250,000 LPT for a Uniswap v4 position, and proposed Arrakis as an algorithmic liquidity-management provider. The discussion includes Arrakis' response and follow-up questions about fees, ranges and risk.
 - **Current context:** The proposal is more than a year old. Livepeer's 2026 treasury funding position changed materially; its later Protocol R&D SPE funding proposals were rejected in December 2026. No current official IDOL activation, renewed RFP or open provider selection has been verified.
 - **Disposition:** `STALE_HISTORICAL_BUYER_SIGNAL; PROVIDER_ALREADY_PROPOSED`. Do not count as a current CEX/DEX paid buyer. Re-open only if Livepeer publishes a fresh governance proposal, confirms available budget and seeks a new or replacement liquidity manager.
+
+
+### GRVT — external market-maker onboarding programme, not paid-service procurement
+
+- **First-party source:** https://help.grvt.io/en/articles/13606302-grvt-mm-program
+- **Observed signal:** GRVT publishes a Market Maker Program with maker rebates, volume tiers, private-link access and other benefits for eligible market makers. It also operates an in-house Gravity Liquidity Provider market-making strategy with a professional trading partner.
+- **Disposition:** `partner_channel` / venue onboarding. The programme incentivizes market makers to trade on GRVT; it does not show GRVT buying outsourced market-making services. The in-house GLP strategy is existing provider activity, not a buyer signal.
+- **BD use:** Potential venue connectivity, maker-program onboarding and distribution channel for an approved strategy. Confirm current terms, legal eligibility, volume requirements, technical controls and account restrictions before engagement. No trading account, API key, capital or strategy deployment is authorized by this research record.
