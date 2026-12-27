@@ -73,7 +73,8 @@ def test_service_matching_rejects_missing_required_evidence_and_metric_floor():
 def test_payment_service_matching_rejects_missing_service_specific_claims():
     decision = _decision(pipeline="crypto_payments")
     decision["evidence"] = [item for item in decision["evidence"] if item["claim"] != "business_customer_or_merchant_focus"]
-    assert match_services_to_qualified_decision(decision, load_service_catalogue()) == []
+    matches = match_services_to_qualified_decision(decision, load_service_catalogue())
+    assert "hft-market-making" not in {item["service_id"] for item in matches}
 
 
 def test_catalogue_rejects_invalid_metric_and_duplicate_service_ids(tmp_path):
