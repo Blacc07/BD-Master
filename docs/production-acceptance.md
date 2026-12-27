@@ -72,12 +72,11 @@ end-to-end acceptance. Do not lower thresholds to manufacture a passing result.
 
 ## Analyst identity gate
 
-CLI analyst-review commands now resolve the actor from the authenticated GitHub CLI account via `gh api user`; caller-supplied reviewer/actor strings are only compatibility assertions and must match the verified account. This is a useful fail-closed workstation control, not a complete authorization boundary. Production acceptance still requires a controlled review service or equivalent authenticated principal injection, role-based authorization, protection against direct SQLite access, and independently retained audit records. Do not represent free-form calls to repository methods as authenticated reviews.
-
+Legacy CLI commands that create or change human review state now fail closed before invoking actor-string repository methods. A local GitHub CLI login is not accepted as a production reviewer identity. The supported protected review entry point is the Entra-authenticated WSGI API; direct repository calls remain privileged internal interfaces and must not be exposed to analysts or network clients.
 
 ## Production reviewer authorization architecture
 
-The service-level design and threat boundaries are documented in [reviewer-authorization-architecture.md](reviewer-authorization-architecture.md). PR #56 now contains an Entra token-verification boundary, read-only SQLite reviewer registry, fixed operation-to-capability mapping, maker-checker helper, and transactional audit-outbox schema/lease primitives. These are foundations only: there is no HTTP service, authenticated administrator provisioning, protected-route wiring, external sink worker/acknowledgement, or independent security review. Issue #58 remains a release blocker.
+The service-level design and threat boundaries are documented in [reviewer-authorization-architecture.md](reviewer-authorization-architecture.md). PR #56 now includes the Entra token verifier, WSGI API, reviewer registry/bootstrap, fixed operation policy, persisted maker-checker request workflow, protected mutation services, idempotency and transactional audit outbox. It is not a deployed production service: real tenant and Conditional Access configuration, TLS proxy/service identity, direct-method retirement, independent audit-sink provisioning and live acknowledgement/restore drills, exact-head CI, end-to-end acceptance and independent security review remain blockers. Issue #58 remains a release blocker.
 
 
 ## Encrypted-state PR reconciliation
