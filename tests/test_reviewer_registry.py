@@ -370,7 +370,7 @@ def test_reviewer_operation_policy_uses_fixed_capability_mapping(tmp_path):
 
     assert record["capabilities"] == frozenset({"signals:review"})
     assert REVIEW_OPERATION_CAPABILITIES["signal.review"] == "signals:review"
-    with pytest.raises(ReviewerAuthorizationError, match="lacks the required capability"):
+    with pytest.raises(ReviewerAuthorizationError, match="maker-checker"):
         authorize_reviewer_operation(
             principal(), "signal.promote", repo.get_reviewer_authorization
         )
