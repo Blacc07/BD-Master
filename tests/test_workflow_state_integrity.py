@@ -5,7 +5,7 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text(encoding="utf-8")
 
     assert "on:\n  workflow_dispatch:" in workflow
-    assert "schedule:" not in workflow
+    assert '- cron: "17 6 * * *"' in workflow
     assert "ref: main" in workflow
     assert "name: production-state" in workflow
     assert "BD_MASTER_PRODUCTION_STATE_KEY" in workflow
@@ -19,7 +19,7 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     assert 'if [ "$GITHUB_REF" != "refs/heads/main" ]; then' in workflow
 
     restore_check = workflow.index("Verify restored SQLite state before use")
-    discovery = workflow.index("Run autonomous research cycle")
+    discovery = workflow.index("Run autonomous research, evidence verification, and signed qualification")
     post_run_check = workflow.index("Verify SQLite state after discovery and qualification")
     readiness = workflow.index("Generate read-only portfolio readiness report")
     encrypt = workflow.index("Encrypt and persist SQLite state")
