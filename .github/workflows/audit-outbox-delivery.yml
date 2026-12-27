@@ -38,6 +38,15 @@ jobs:
             exit 1
           fi
 
+      - name: Require private repository before handling audit reports
+        env:
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if [ "$REPOSITORY_PRIVATE" != "true" ]; then
+            echo "::error::Audit delivery reports may contain sensitive audit metadata. Make this repository private before running delivery."
+            exit 1
+          fi
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
