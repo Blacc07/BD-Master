@@ -388,7 +388,7 @@ def test_create_app_rejects_symlinked_database_path(tmp_path):
     real_database.write_bytes(b"")
     linked_database = tmp_path / "linked.sqlite3"
     linked_database.symlink_to(real_database)
-    with pytest.raises(RuntimeError, match="regular, singly-linked"):
+    with pytest.raises(RuntimeError, match="SQLite (database|sidecars)"):
         create_app({
             "BD_MASTER_DB_PATH": str(linked_database),
             "BD_REVIEW_API_ENABLED": "true",
@@ -411,7 +411,7 @@ def test_create_app_rejects_symlinked_sqlite_wal_sidecar(tmp_path):
     database.write_bytes(b"sqlite-placeholder")
     database.chmod(0o600)
     (tmp_path / "application.sqlite3-wal").symlink_to(target)
-    with pytest.raises(RuntimeError, match="regular, singly-linked"):
+    with pytest.raises(RuntimeError, match="SQLite (database|sidecars)"):
         create_app({
             "BD_MASTER_DB_PATH": str(database),
             "BD_REVIEW_API_ENABLED": "true",
@@ -439,7 +439,7 @@ def test_create_app_rejects_hard_linked_database_path(tmp_path):
         alias.hardlink_to(original)
     except OSError:
         pytest.skip("hard links are unavailable on this filesystem")
-    with pytest.raises(RuntimeError, match="regular, singly-linked"):
+    with pytest.raises(RuntimeError, match="SQLite (database|sidecars)"):
         create_app({
             "BD_MASTER_DB_PATH": str(alias),
             "BD_REVIEW_API_ENABLED": "true",
