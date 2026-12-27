@@ -206,10 +206,11 @@ These sources demonstrate why the engine must distinguish buyer intent from inte
 
 ## High-confidence paid market-making buyer signal — Lido DAO / Lido Ecosystem Foundation
 
-**Company / contracting entity:** Lido DAO; the proposal states the Lido Ecosystem Foundation would contract with the selected market maker.  
+**Company / contracting entity:** Lido DAO; the proposal states the Lido Ecosystem Foundation would contract with the selected market maker. The Foundation's official bylaws identify it as a Cayman Islands foundation company: https://lido.fi/static/Lido_Ecosystem_Foundation_Bylaws.pdf  
 **Opportunity type:** `market_making` (CEX liquidity mandate; do not duplicate as a second CEX/DEX opportunity without a separate need/use case).  
 **First-party governance source:** https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839  
-**Related on-chain implementation update:** The same official forum thread records that on-chain vote #206 enacted the LDO Easy Track factory on 2026-10-19.  
+**Official committee / governance source:** https://lido.fi/governance (Growth Committee is responsible for liquidity incentive programmes and long-term ecosystem collaborations).  
+**Related on-chain implementation update:** The same official forum thread records that on-chain vote #206 enacted the LDO Easy Track factory on 2026-10-19. The latest visible post in the mandate thread describes the factory as enabled; no activation notice or named market-maker award was identified in that thread as of 2026-12-27.  
 **Decision status:** The Snapshot vote concluded successfully on 2026-09-21 with 54.7M LDO For and 0 Against. The subsequent on-chain vote #206 was enacted on 2026-10-19. These are approvals of a contingent authorization and transfer mechanism, not evidence that the mandate has been activated or that a market maker has been selected.  
 **Explicit buying signal:** The official proposal states that the Lido Ecosystem Foundation does not currently engage market makers on LDO pairs, identifies reduced organic market-making profitability and potential pair degradation/delisting risk, and authorizes negotiation with one or more professional market makers if the Growth Committee determines liquidity is insufficient or likely to become insufficient.  
 **Commercial envelope:** Up to 480,000 USDC for fixed retainers and related costs over up to 12 months, plus a recallable LDO inventory facility capped at 7.5 million LDO / USD 1.5 million equivalent. The proposal notes that market soundings produced quotes below the authorization cap, but it does not disclose a selected provider or exact quote.  
