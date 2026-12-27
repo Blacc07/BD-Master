@@ -211,6 +211,8 @@ def create_app(environ=None):
     database_path = env.get("BD_MASTER_DB_PATH", "").strip()
     if not database_path:
         raise RuntimeError("BD_MASTER_DB_PATH must identify the protected application database")
+    if env.get("BD_REVIEW_API_ENABLED", "").strip().lower() != "true":
+        raise RuntimeError("BD_REVIEW_API_ENABLED=true is required to activate reviewer routes")
     config = EntraReviewerConfig.from_env(env)
     return ReviewerAPI(SQLiteRepository(database_path), EntraReviewerAuthenticator(config))
 
@@ -224,6 +226,12 @@ def main():
         raise SystemExit("BD_REVIEW_API_PORT must be an integer") from exc
     if not 1 <= port <= 65535:
         raise SystemExit("BD_REVIEW_API_PORT must be between 1 and 65535")
+    import ipaddress
+    try:
+        if not ipaddress.ip_address(host).is_loopback:
+            raise SystemExit("The built-in WSGI server may bind only to a loopback address")
+    except ValueError as exc:
+        raise SystemExit("BD_REVIEW_API_HOST must be a numeric loopback address") from exc
     app = create_app()
     with make_server(host, port, app) as server:
         server.serve_forever()
