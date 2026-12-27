@@ -63,7 +63,7 @@ def load_service_catalogue(path: str | Path = DEFAULT_CATALOGUE_PATH) -> list[di
             })
         else:
             allowed_claims.update({
-                "operational_business", "crypto_payment_product_or_infrastructure",
+                "operational_business", "crypto_payment_product_or_infrastructure", "crypto_payment_integration_intent",
                 "business_customer_or_merchant_focus", "verified_payment_activity",
             })
         if (not isinstance(required, list) or not required
