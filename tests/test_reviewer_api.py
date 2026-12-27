@@ -424,3 +424,19 @@ def test_create_app_rejects_symlinked_database_parent(tmp_path):
             "BD_MASTER_DB_PATH": str(linked_directory / "application.sqlite3"),
             "BD_REVIEW_API_ENABLED": "true",
         })
+
+
+
+def test_create_app_rejects_hard_linked_database_path(tmp_path):
+    original = tmp_path / "original.sqlite3"
+    original.write_bytes(b"sqlite-placeholder")
+    alias = tmp_path / "alias.sqlite3"
+    try:
+        alias.hardlink_to(original)
+    except OSError:
+        pytest.skip("hard links are unavailable on this filesystem")
+    with pytest.raises(RuntimeError, match="regular, singly-linked"):
+        create_app({
+            "BD_MASTER_DB_PATH": str(alias),
+            "BD_REVIEW_API_ENABLED": "true",
+        })
