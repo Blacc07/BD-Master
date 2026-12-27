@@ -41,7 +41,9 @@ environment secrets. Keep the API disabled until every release gate in
    token issuance against the actual tenant.
 6. Configure Nginx using nginx/reviewer-api.conf.example; replace hostname
    and certificate paths. Configure certificate issuance/renewal and trusted
-   ingress/firewall policy. Only Nginx may reach the loopback API port.
+   ingress/firewall policy. The API port must not be externally reachable;
+   Nginx is the only supported network ingress, while local access remains
+   protected by bearer authentication and host account isolation.
 7. Validate the configuration files with systemd-analyze verify and
    nginx -t. Do not enable or start the service yet.
 
