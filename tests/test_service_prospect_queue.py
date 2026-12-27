@@ -75,7 +75,10 @@ def test_service_prospect_queue_finds_payment_buyers_without_legacy_qualificatio
     assert prospect["outreach_authorized"] is False
     assert prospect["service_recommendations"][0]["service_id"] == "crypto-payment-infrastructure"
     assert prospect["decision_maker_count"] == 1
-    assert prospect["service_recommendations"][0]["pitch_brief"]["decision_maker"]["contacts"][0]["role"] == "Head of Payments"
+    ranked_contact = prospect["service_recommendations"][0]["pitch_brief"]["decision_maker"]["contacts"][0]
+    assert ranked_contact["role"] == "Head of Payments"
+    assert ranked_contact["service_role_alignment"] == "HIGH"
+    assert ranked_contact["buying_authority_established"] is False
 
 
 def test_service_prospect_queue_does_not_match_existing_provider_without_buyer_intent(monkeypatch, tmp_path):
@@ -196,3 +199,17 @@ def test_service_prospect_queue_finds_cex_dex_liquidity_buyer_without_hft_activi
     ]
     assert prospects[0]["submission_eligible"] is False
     assert prospects[0]["outreach_authorized"] is False
+
+
+def test_service_contact_ranking_is_specific_and_never_claims_buying_authority():
+    from bd_master.qualification.service_matching import rank_service_contacts
+
+    contacts = [
+        {"full_name": "Alex Example", "role": "Head of Payments", "source_url": "https://example.com/team"},
+        {"full_name": "Sam Example", "role": "Community Manager", "source_url": "https://example.com/team"},
+    ]
+    ranked = rank_service_contacts("crypto-payment-infrastructure", contacts)
+    assert ranked[0]["full_name"] == "Alex Example"
+    assert ranked[0]["service_role_alignment"] == "HIGH"
+    assert ranked[1]["service_role_alignment"] == "UNRANKED"
+    assert all(item["buying_authority_established"] is False for item in ranked)
