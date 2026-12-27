@@ -178,6 +178,57 @@ def test_encrypted_restore_verifies_and_recovers_database(tmp_path):
     assert restored.list_companies()[0]["company_id"] == company.company_id
 
 
+
+def test_db_restore_cli_uses_configured_passphrase_and_restores_to_separate_target(
+    tmp_path, monkeypatch, capsys,
+):
+    import json
+    import shutil
+    from bd_master import __main__ as cli
+    from bd_master.database.backup import backup_database_encrypted
+
+    if shutil.which("gpg") is None:
+        pytest.skip("GPG is not installed")
+    source = tmp_path / "source.sqlite3"
+    encrypted = tmp_path / "backup.sqlite3.gpg"
+    destination = tmp_path / "restore" / "restored.sqlite3"
+    repo = SQLiteRepository(source)
+    company = Company("CLI Restore Acceptance Company", "https://cli-restore.example")
+    repo.save_company(company, actor="restore-cli-test")
+    backup_database_encrypted(source, encrypted, "cli-restore-secret")
+    monkeypatch.setenv("BD_MASTER_BACKUP_PASSPHRASE", "cli-restore-secret")
+
+    cli.main(["db-restore", "--backup", str(encrypted), "--destination", str(destination)])
+
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "DATABASE_RESTORED"
+    assert result["integrity"] == "ok"
+    restored = SQLiteRepository(destination)
+    assert restored.list_companies()[0]["company_id"] == company.company_id
+
+
+def test_db_restore_cli_wrong_passphrase_does_not_publish_destination(
+    tmp_path, monkeypatch,
+):
+    import shutil
+    from bd_master import __main__ as cli
+    from bd_master.database.backup import backup_database_encrypted
+
+    if shutil.which("gpg") is None:
+        pytest.skip("GPG is not installed")
+    source = tmp_path / "source.sqlite3"
+    encrypted = tmp_path / "backup.sqlite3.gpg"
+    destination = tmp_path / "wrong-key-restore.sqlite3"
+    SQLiteRepository(source)
+    backup_database_encrypted(source, encrypted, "correct-cli-restore-secret")
+    monkeypatch.setenv("BD_MASTER_BACKUP_PASSPHRASE", "incorrect-cli-restore-secret")
+
+    with pytest.raises(RuntimeError, match="could not be decrypted"):
+        cli.main(["db-restore", "--backup", str(encrypted), "--destination", str(destination)])
+
+    assert not destination.exists()
+
+
 def test_encrypted_restore_refuses_to_overwrite_existing_database(tmp_path):
     import shutil
     from bd_master.database.backup import backup_database_encrypted, restore_database_encrypted
