@@ -378,6 +378,8 @@ def test_subdomains_of_same_publisher_do_not_count_as_independent():
         ("We are actively seeking professional market makers globally.", "partner_channel"),
         ("Our Market Maker Program invites liquidity providers to apply.", "partner_channel"),
         ("Professional liquidity partners are invited to apply.", "partner_channel"),
+        ("We are seeking market makers for its trading pairs.", "unclassified"),
+        ("We are seeking an external market maker.", "unclassified"),
         ("Hiring a quantitative trader to build our in-house market-making desk.", "internal_build"),
         ("We provide market-making services to exchanges.", "provider_activity"),
         ("The exchange is expanding strategic partnerships.", "unclassified"),
