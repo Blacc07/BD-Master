@@ -55,4 +55,4 @@ def test_first_party_review_cli_path_fails_closed(monkeypatch):
         confirm_source_identity=True, confirm_claim_attribution=True, notes="review",
     )
     with pytest.raises(ValueError, match="legacy CLI"):
-        cli._require_protected_reviewer_api("First-party verification review")
+        cli._run_first_party_verification_review(args)
