@@ -13,6 +13,13 @@ from bd_master.database.repository import SQLiteRepository
 
 
 _PAYLOAD_FIELDS = {
+    "hft_corroboration.review": (
+        {"company_id", "corroboration_id", "decision"},
+        {"company_id", "corroboration_id", "decision", "claim_category",
+         "metric_name", "metric_value", "method", "evidence_confidence",
+         "company_attribution_confirmed", "activity_claim_attribution_confirmed",
+         "independent_publisher_confirmed", "notes"},
+    ),
     "payment_claim.review": (
         {"company_id", "claim_id", "decision"},
         {"company_id", "claim_id", "decision", "metric_name", "metric_value",
@@ -60,7 +67,42 @@ _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
 
 
 def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
-    if operation == "payment_claim.review":
+    if operation == "hft_corroboration.review":
+        if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
+            raise ValueError("company_id must be non-empty text")
+        candidate_id = payload.get("corroboration_id")
+        if isinstance(candidate_id, bool) or not isinstance(candidate_id, int) or candidate_id < 1:
+            raise ValueError("corroboration_id must be a positive integer")
+        decision = payload.get("decision")
+        if decision not in {"APPROVE_AS_EVIDENCE", "REJECT"}:
+            raise ValueError("HFT corroboration decision is invalid")
+        if "notes" in payload and not isinstance(payload["notes"], str):
+            raise ValueError("HFT corroboration notes must be text")
+        if decision == "APPROVE_AS_EVIDENCE":
+            if payload.get("claim_category") not in {
+                "MARKET_MAKING", "HIGH_FREQUENCY_OR_PROPRIETARY_TRADING",
+                "INSTITUTIONAL_MARKET_ACTIVITY",
+            }:
+                raise ValueError("HFT corroboration category is invalid")
+            category_metrics = {
+                "MARKET_MAKING": {"liquidity_and_trading_activity", "market_quality_need"},
+                "HIGH_FREQUENCY_OR_PROPRIETARY_TRADING": {"liquidity_and_trading_activity", "market_quality_need"},
+                "INSTITUTIONAL_MARKET_ACTIVITY": {"professional_maturity"},
+            }
+            if payload.get("metric_name") not in category_metrics[payload["claim_category"]]:
+                raise ValueError("HFT corroboration metric does not match the selected activity claim")
+            metric_value = payload.get("metric_value")
+            if isinstance(metric_value, bool) or not isinstance(metric_value, (int, float)) or not 0 <= metric_value <= 100:
+                raise ValueError("metric_value must be between zero and one hundred")
+            confidence = payload.get("evidence_confidence")
+            if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+                raise ValueError("evidence_confidence must be between zero and one")
+            if not isinstance(payload.get("method"), str) or not payload["method"].strip():
+                raise ValueError("method must be non-empty text")
+            for field in ("company_attribution_confirmed", "activity_claim_attribution_confirmed", "independent_publisher_confirmed"):
+                if payload.get(field) is not True:
+                    raise ValueError(f"{field} must be explicitly true")
+    elif operation == "payment_claim.review":
         if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
             raise ValueError("company_id must be non-empty text")
         claim_id = payload.get("claim_id")
