@@ -824,6 +824,7 @@ def review_crypto_payment_claim(
         request["review_request_id"] = review_request_id
 
     def mutation(connection: Any) -> dict:
+        from bd_master.database.repository import _review_crypto_payment_metric_claim_on_connection
         result = _review_crypto_payment_metric_claim_on_connection(
             connection, company_id, claim_id, decision, principal.subject,
             metric_name=metric_name, metric_value=metric_value,
