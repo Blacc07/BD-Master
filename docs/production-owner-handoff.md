@@ -54,6 +54,8 @@ Jobs with `runner_id=0`, empty runner name and no steps did not execute pytest. 
 
 ## 8. Real-prospect shadow trial
 
+Research status as of 2026-12-27: one first-party, budget-authorized but contingent CEX market-making mandate (Lido DAO / Lido Ecosystem Foundation) and one high-intent stablecoin payment integration roadmap (KG Financial) have been documented. Neither is yet a confirmed live paid contract: Lido activation/provider selection and KG Financial's external supplier need remain unverified. No external HFT procurement buyer or currently open CEX/DEX managed-liquidity procurement buyer has been verified. Temporal, GRVT, HPP, AttuneTrade and venue market-maker programmes are tracked as partner channels; internal hiring, awarded RFPs and provider activity are negative controls. Do not promote these channels into the paid-buyer count.
+
 Follow `docs/real-prospect-shadow-trial.md` using an isolated copy of verified state. Use four genuine, currently operating prospects, one each for HFT, Market Making, CEX/DEX Liquidity Management and Crypto Payment Infrastructure. HFT and Market Making share a pipeline but must be represented as distinct opportunity records. Preserve identity/domain verification, exact source excerpts/URLs/timestamps, publisher relationships, pipeline hard gates, supported metrics, reviewer provenance, dedupe, freshness, decision explanations, audit records and internal submission results. Unknown evidence stays unresolved; do not lower thresholds or substitute synthetic prospects. No email, messaging, trading, payment or other external action is permitted.
 
 ## 9. Independent security and operations sign-off
