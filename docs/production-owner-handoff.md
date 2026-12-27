@@ -26,9 +26,9 @@ Supply an approved Linux/container host, DNS, TLS certificate, dedicated service
 
 Evidence: hardened host record, TLS scan, service permissions, restart/rollback test, health and alert test, log-redaction check, backup/restore test. Keep `BD_REVIEW_API_ENABLED=false` until canary approval.
 
-## 3. Commercial data provider owner
+## 3. Public data sources and optional provider owner
 
-Select a provider only after the business owner supplies an account and written entitlement for commercial prospecting, storage and derived-data use. Approve exact endpoints/fields, geography, attribution, retention/deletion, rate limits, SLA, DPA/privacy terms and credential rotation. No provider account or licence is available here, so vendor selection and API credentials cannot be fabricated.
+The initial operating mode is intended to remain zero-cost: no paid data provider is mandatory. The configured public RSS/Atom feeds and official company websites are the baseline. Before live discovery, the business owner must review the terms and permitted commercial use of each source, confirm feed availability and rate limits, and approve attribution, retention/deletion and privacy handling. A manual live-smoke run must validate the actual endpoints after the repository is private. If a commercial provider is added later, require an owner-supplied account and written entitlement for prospecting, storage and derived-data use; approve exact endpoints/fields, geography, attribution, retention/deletion, rate limits, SLA, DPA/privacy terms and credential rotation. No provider account or licence is assumed or fabricated.
 
 Implementation acceptance: typed adapter isolated from qualification logic; read-only least-privilege credentials in a secret manager; bounded response size/pagination/timeouts/retries; schema and timestamp validation; source URL/provider/version/retrieval provenance; fixture and malformed/oversize/rate-limit tests; live read-only smoke test; proof that data cannot bypass pipeline separation, freshness, review or maker-checker controls.
 
