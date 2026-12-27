@@ -155,15 +155,23 @@ class CommercialObservation:
             or port not in (None, 443)
         ):
             raise CommercialAdapterError("source_url must be a credential-free standard-port HTTPS URL")
-        if _contains_secret_material(twice_decoded_source_url):
-            raise CommercialAdapterError("source_url appears to contain credential material")
         decoded_parts = urlsplit(twice_decoded_source_url)
-        if any(
-            _normalize_secret_key(key) in _SECRET_URL_KEYS
+        secret_query_keys = {
+            _normalize_secret_key(key)
             for component in (decoded_parts.query, decoded_parts.fragment)
             for key, _ in parse_qsl(component, keep_blank_values=True)
-        ):
+            if _normalize_secret_key(key) in _SECRET_URL_KEYS
+        }
+        if secret_query_keys:
+            if (
+                twice_decoded_source_url != decoded_source_url
+                and secret_query_keys == {"token"}
+                and _contains_secret_material(twice_decoded_source_url)
+            ):
+                raise CommercialAdapterError("source_url appears to contain credential material")
             raise CommercialAdapterError("source_url contains credential material in credential query parameters or fragments")
+        if _contains_secret_material(twice_decoded_source_url):
+            raise CommercialAdapterError("source_url appears to contain credential material")
         if twice_decoded_source_url != decoded_source_url:
             raise CommercialAdapterError("source_url uses excessive percent-encoding")
         if any(
