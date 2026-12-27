@@ -61,3 +61,34 @@ def test_bootstrap_rejects_same_person_and_cross_tenant_pair(tmp_path):
         bootstrap_initial_reviewers(repo, principal("admin-a"), other)
     with repo._connect() as connection:
         assert connection.execute("SELECT count(*) FROM reviewer_principals").fetchone()[0] == 0
+
+
+
+def test_bootstrap_cli_reads_access_tokens_without_environment_variables(tmp_path, monkeypatch, capsys):
+    import bd_master.bootstrap_reviewers as cli
+
+    monkeypatch.setenv("BD_MASTER_DB_PATH", str(tmp_path / "cli-bootstrap.sqlite3"))
+    monkeypatch.setenv("BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE", "BootstrapReviewer")
+    prompts = iter(["first-token", "second-token"])
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: next(prompts))
+    monkeypatch.setattr(cli.EntraReviewerConfig, "from_env", lambda _env: object())
+
+    class FakeAuthenticator:
+        def __init__(self, _config):
+            pass
+        def authenticate(self, token):
+            assert token in {"first-token", "second-token"}
+            return principal(token)
+
+    monkeypatch.setattr(cli, "EntraReviewerAuthenticator", FakeAuthenticator)
+    monkeypatch.setattr(
+        cli, "bootstrap_initial_reviewers",
+        lambda _repository, first, second: {
+            "status": "BOOTSTRAPPED", "reviewers": [first.subject, second.subject],
+        },
+    )
+    monkeypatch.delenv("BD_REVIEW_BOOTSTRAP_FIRST_TOKEN", raising=False)
+    monkeypatch.delenv("BD_REVIEW_BOOTSTRAP_SECOND_TOKEN", raising=False)
+
+    cli.main()
+    assert "BOOTSTRAPPED" in capsys.readouterr().out
