@@ -168,15 +168,18 @@ The triage helper `classify_liquidity_opportunity_signal` is deliberately a rese
 
 ### Persisted liquidity evidence dispositions
 
-The research queue now classifies liquidity-related evidence excerpts as
-`partner_channel`, `internal_build`, `provider_activity`, or
-`unclassified`. These labels are persisted in each service prospect's
+The research queue now classifies evidence attached to liquidity-related
+claims as `partner_channel`, `internal_build`, `provider_activity`, or
+`unclassified`. Non-liquidity claims retain `unclassified` disposition even
+when their excerpt happens to mention a liquidity programme; this prevents a
+payment-integration claim from being mislabeled by unrelated wording. These
+labels are persisted in each service prospect's
 `service_recommendation.evidence_dispositions` payload and included in the
 CSV export as `evidence_dispositions_json`.
 
 Evidence classified as a partner channel, internal build, or existing provider
-activity is excluded from the evidence passed into paid-service prospect
-matching. It remains visible in the disposition audit metadata, but it cannot
+activity is excluded only when it is attached to a liquidity-related claim
+passed into paid-service prospect matching. It remains visible in the disposition audit metadata, but it cannot
 supply paid-buyer intent. Explicit procurement language (for example, seeking
 an external market maker, an RFP, a mandate, or a contracted liquidity provider)
 takes precedence over broad partner-channel wording and remains unclassified so
