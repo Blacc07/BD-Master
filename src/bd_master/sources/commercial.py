@@ -53,13 +53,12 @@ _SECRET_QUERY_KEYS = frozenset({
     "private_key", "privatekey", "secret_key", "secretkey",
     "signing_key", "signingkey", "credential", "credentials",
     "secret", "password", "authorization", "token", "key",
-})
-_SECRET_URL_KEYS = _SECRET_QUERY_KEYS | {
-    "token", "key", "signature", "sig", "oauth_signature",
+    "signature", "sig", "oauth_signature",
     "x_amz_signature", "x_amz_credential", "x_amz_security_token",
     "x_goog_signature", "x_goog_credential",
     "se", "sp", "sv", "st", "spr", "sr", "skoid", "sktid", "skt", "ske", "sks", "skv",
-}
+})
+_SECRET_URL_KEYS = _SECRET_QUERY_KEYS
 
 COMMERCIAL_DIMENSIONS = MappingProxyType({
     Pipeline.MARKET_MAKING_HFT: frozenset({
@@ -163,7 +162,7 @@ class CommercialObservation:
             for component in (decoded_parts.query, decoded_parts.fragment)
             for key, _ in parse_qsl(component, keep_blank_values=True)
         ):
-            raise CommercialAdapterError("source_url contains credential material in query parameters or fragments")
+            raise CommercialAdapterError("source_url contains credential material in credential query parameters or fragments")
         if _contains_secret_material(decoded_source_url):
             raise CommercialAdapterError("source_url appears to contain credential material")
         if any(
