@@ -10,8 +10,11 @@ def test_legacy_reviewer_mutations_fail_closed_without_trusting_actor_labels():
         cli._require_protected_reviewer_api("test operation")
 
 
-def test_signal_state_and_promotion_cli_paths_fail_closed(monkeypatch):
-    monkeypatch.setattr(cli, "_repository", lambda args: object())
+def test_signal_state_and_promotion_cli_paths_fail_closed_before_database_open(monkeypatch):
+    def unexpected_repository_open(_args):
+        pytest.fail("disabled legacy reviewer CLI must fail before opening or initializing SQLite")
+
+    monkeypatch.setattr(cli, "_repository", unexpected_repository_open)
     for command in ("set-state", "promote"):
         args = argparse.Namespace(
             review_command=command, db="unused.sqlite3",
