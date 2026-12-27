@@ -739,7 +739,9 @@ def _run_submissions(args) -> None:
 
 
 def _run_service_prospects(args) -> None:
-    prospects = _repository(args).list_service_prospect_candidates(args.pipeline)
+    repo = _repository(args)
+    prospects = repo.list_service_prospect_candidates(args.pipeline)
+    persisted = repo.save_service_prospect_opportunities(prospects)
     if args.export_csv:
         destination = export_submissions(prospects, args.export_csv)
         result = {
@@ -747,12 +749,19 @@ def _run_service_prospects(args) -> None:
             "path": str(destination),
             "opportunity_count": len(prospects),
             "company_count": len({item.get("company_id") for item in prospects}),
+            "persisted_opportunities": persisted,
             "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in prospects),
             "outreach_sent": False,
             "outreach_authorized": False,
         }
     else:
-        result = prospects
+        result = {
+            "opportunities": prospects,
+            "opportunity_count": len(prospects),
+            "company_count": len({item.get("company_id") for item in prospects}),
+            "persisted_opportunities": persisted,
+            "outreach_authorized": False,
+        }
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
