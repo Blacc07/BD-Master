@@ -367,7 +367,7 @@ def test_commercial_input_readiness_reports_missing_claims_and_metrics_without_q
 
     assert readiness["status"] == "INPUTS_INCOMPLETE"
     assert readiness["data_coverage_complete"] is False
-    assert "crypto_payment_product_or_infrastructure" in readiness["missing_required_claims"]
+    assert "crypto_payment_integration_intent" in readiness["missing_required_claims"]
     assert "payment_activity" in readiness["missing_metric_dimensions"]
     assert readiness["not_a_qualification_decision"] is True
     assert readiness["qualification_usable"] is False
