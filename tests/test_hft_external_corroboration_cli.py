@@ -44,7 +44,7 @@ def test_hft_corroboration_cli_fetches_and_persists_nonqualifying_candidates(mon
         "research_command": "hft-corroborate",
         "max_articles": 5,
         "persist": True,
-        "actor": "test-runner",
+        "actor": "research_automation",
     })()
     cli._run_research(args)
     result = json.loads(capsys.readouterr().out)
@@ -154,7 +154,7 @@ def test_hft_corroboration_does_not_use_rss_feed_date_as_article_date(monkeypatc
         "research_command": "hft-corroborate",
         "max_articles": 5,
         "persist": True,
-        "actor": "test-runner",
+        "actor": "research_automation",
     })()
     cli._run_research(args)
     result = json.loads(capsys.readouterr().out)
