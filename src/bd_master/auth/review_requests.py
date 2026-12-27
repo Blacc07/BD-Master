@@ -449,7 +449,7 @@ def decide_review_action_request(
     if row is None:
         raise KeyError("Review action request was not found")
     if row["status"] != "PENDING":
-        raise ValueError("Review action request is no longer pending")
+        raise ReviewerAuthorizationError("Review action request is no longer pending")
     maker_id = (row["maker_issuer"], row["maker_subject"])
     operation = row["operation"]
     if operation not in _SUPPORTED:
