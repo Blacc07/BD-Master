@@ -133,6 +133,7 @@ _LIQUIDITY_BUYER_PROCUREMENT_PATTERNS = (
     r"\blooking for (?:an? )?(?:external )?(?:market[ -]making|liquidity management) as a service provider\b",
     r"\b(?:need|needs|require|requires) (?:external )?(?:market[ -]making|liquidity management) as a service\b",
     r"\bseeking (?:a )?liquidity partners? for (?:its )?(?:(?:new|additional) )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
+    r"\bseeking (?:professional )?market[ -]makers? for (?:our|its|the) (?:new )?[\w./:-]+ trading pairs?\b",
     r"\bseeking (?:professional )?(?:market[ -]makers?|liquidity providers?) for (?:its )?(?:(?:new|additional) )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
     r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market[ -]makers?|liquidity provider)\b",
     r"\b(?:market[ -]making|liquidity) (?:services? )?(?:RFP|request for proposal|mandate)\b",
@@ -331,6 +332,7 @@ def match_services_to_prospect_evidence(
     # quality observation plus a generic "partnerships" label is insufficient.
     cex_buyer_intent_patterns = (
         r"\bseeking (?:an? )?(?:external )?(?:market makers?|liquidity providers?)\b",
+        r"\bseeking (?:professional )?market makers? for (?:our|its|the) (?:new )?[\w./:-]+ trading pairs?\b",
         r"\bseeking (?:professional )?(?:market makers?|liquidity providers?) for (?:its )?(?:(?:new|additional) )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
         r"\bseeking (?:an? )?(?:external )?liquidity partners? for (?:its )?(?:(?:new|additional) )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
         r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market maker|liquidity provider)\b",
