@@ -339,3 +339,25 @@ These are potential venue integrations, liquidity-provider programmes or capital
 | AttuneTrade | Capital and strategy collaboration | HFT / systematic trading | PnL-share partner channel; extensive legal, custody and capital-source diligence required before any engagement |
 
 **Channel qualification checklist:** identify the legal counterparty and licensing status; distinguish venue onboarding from paid outsourcing; verify current programme status, eligible jurisdictions and pairs; understand API permissions, FIX/WebSocket rate limits, colocation/latency access, fee/rebate schedules, maker KPIs, capital/inventory requirements, custody and withdrawal permissions, credit risk, contract term, termination and reporting. No strategy deployment, capital commitment, trading account, API credential or wallet permission is authorized by this research list.
+
+
+## Additional high-intent Korean stablecoin payment integration candidates
+
+### Kakao Pay / Kakao Group — stablecoin payment and settlement infrastructure roadmap
+
+- **First-party source:** https://common.kakaopaycdn.com/brand/%EC%8B%A4%EC%A0%81%EB%B0%9C%ED%91%9C%20%EC%9E%90%EB%A3%8C/kakaopay_3Q26_Earnings_Release_Kor_vFF.pdf
+- **Corroborating announcement:** https://en.yna.co.kr/view/AEN20260723007100320?section=k-biz%2Fcorporate
+- **Observed intent:** Kakao Pay's Q3 2026 earnings materials describe partnerships with Circle for next-generation blockchain payment/settlement infrastructure and KRW-denominated digital-asset collaboration; Fireblocks for regulatory/security-optimized stablecoin distribution and infrastructure validation; Grab for KRW stablecoin issuance/distribution and Korea–Southeast Asia cross-border links; and SCBX for overseas payment/remittance technology. The materials also describe a Kakao Super Wallet architecture, wallet payment POC and agentic payment demo, including overseas-wallet payment at local merchants and KRW settlement.
+- **Disposition:** `HIGH_INTENT_INTEGRATION; PARTNER_ECOSYSTEM; REVIEW_REQUIRED`. This is a serious payment-infrastructure roadmap and a potential integration/technology partnership discussion. The evidence shows internal product development and named strategic partners, not an RFP or a confirmed need to outsource integration to another supplier.
+- **Buyer-role hypotheses:** Digital asset / stablecoin business leadership; payments and settlement product; wallet platform; cross-border payments; technology partnerships. Public executive statements are not proof of procurement authority. Verify the current product owner and supplier decision-maker before outreach.
+- **Missing gates:** Determine which integration layers remain open after the Circle/Fireblocks/Grab/SCBX work; confirm whether they seek an additional independent implementation partner, local rails, merchant acceptance integrations or operational support; verify regulatory structure and whether any vendor procurement is planned.
+
+### Toss / Viva Republica — stablecoin payment system integration exploration
+
+- **Corroborating source:** https://en.yna.co.kr/view/AEN20260723007100320?section=k-biz%2Fcorporate
+- **Observed intent:** Toss and Toss Bank signed an MOU with Circle to review payment infrastructure and stablecoin technology opportunities. The announcement says the companies plan to test integration of payment systems using biometric authentication with stablecoin-based services.
+- **Disposition:** `HIGH_INTENT_INTEGRATION; PARTNER_CHANNEL; REVIEW_REQUIRED`. This is an early integration/partnership signal, not a paid integration RFP. Circle is already a named strategic partner.
+- **Buyer-role hypotheses:** Toss payments product; Toss Bank digital asset / payments; cross-border remittance; identity/biometric payments; technology partnerships. No named external procurement owner or direct supplier contact verified.
+- **Missing gates:** Confirm whether the MOU advanced to a funded project, which payment flows and networks are in scope, what Circle supplies versus what Toss builds, and whether a third-party implementation partner is needed.
+
+Both companies belong in a high-intent integration/partnership watchlist, not the confirmed paid-buyer count, until external supplier demand and decision authority are evidenced.
