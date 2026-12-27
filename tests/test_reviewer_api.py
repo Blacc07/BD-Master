@@ -23,14 +23,14 @@ class FakeAuthenticator:
 
 def invoke(app, *, method="POST", path="/v1/reviews/signals/signal-1",
            token="valid", body=b'{"target_state":"IN_REVIEW","notes":"check"}',
-           idempotency="request-key-0001"):
+           idempotency="request-key-0001", content_length=None):
     environ = {
         "REQUEST_METHOD": method,
         "PATH_INFO": path,
         "HTTP_AUTHORIZATION": f"Bearer {token}" if token else "",
         "HTTP_IDEMPOTENCY_KEY": idempotency,
         "CONTENT_TYPE": "application/json",
-        "CONTENT_LENGTH": str(len(body)),
+        "CONTENT_LENGTH": str(len(body)) if content_length is None else content_length,
         "wsgi.input": io.BytesIO(body),
     }
     captured = {}
@@ -358,3 +358,13 @@ def test_authentication_denial_emits_secret_safe_security_log(tmp_path, caplog):
     assert body == {"error": "invalid_token"}
     assert "reviewer_authentication_denied" in caplog.text
     assert "sensitive-invalid-token" not in caplog.text
+
+
+
+@pytest.mark.parametrize("content_length", ["１２３", "999999999999999999", "-1", ""])
+def test_api_rejects_non_ascii_or_unbounded_content_length(tmp_path, content_length):
+    from bd_master.database.repository import SQLiteRepository
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-content-length.sqlite3"), FakeAuthenticator())
+    result, response = invoke(app, content_length=content_length)
+    assert result["status"] == "400 Bad Request"
+    assert response == {"error": "invalid_request"}
