@@ -87,11 +87,15 @@ A token listing or low-liquidity observation alone is not proof that the issuer 
 
 ### Buying signals
 - Explicit public request for crypto/stablecoin payments, wallet integration, on-chain settlement or payment-gateway integration.
+- Public procurement or vendor-selection language: seeking, evaluating or selecting a crypto/stablecoin payment gateway, processor, provider, integration or payment rails; published RFPs and requests for proposals.
+- Announced plans or roadmap commitments to integrate, add, adopt, enable or launch crypto/stablecoin payment acceptance or payment infrastructure.
 - Checkout/payment-stack expansion or adoption of alternative payment methods.
 - Cross-border customer growth, international payouts, remittance, merchant settlement or new market expansion.
 - Publicly stated customer demand for digital-asset payments.
 - Hiring or partnerships for payment integrations, blockchain payments, stablecoin operations or alternative payment methods.
 - Documented payment reach, settlement or payout constraints for which crypto payment infrastructure is a plausible solution.
+
+First-party keyword matches remain unreviewed research candidates. Existing crypto-payment processing or merchant acceptance is provider/activity evidence, not buyer intent. Procurement and roadmap phrases must be preserved with their exact source excerpt and independently reviewed before they can support a commercial prospect decision.
 
 ### Buyer roles
 Founder/CEO, COO, CTO, Chief Product Officer, VP/Head of Payments, Head of Payment Partnerships, Head of Engineering/Integrations, Head of Treasury, Head of Finance and product leaders responsible for checkout or payment rails.
