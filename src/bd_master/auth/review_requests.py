@@ -178,11 +178,15 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
         for field in ("source_url", "observed_at", "method"):
             if not isinstance(payload.get(field), str) or not payload[field].strip():
                 raise ValueError(f"{field} must be non-empty text")
+        from bd_master.auth.review_mutations import _safe_public_https_url
+        _safe_public_https_url(payload["source_url"], "Metric source URL")
     elif operation == "evidence.create":
         for field in ("company_id", "source_name", "source_url", "claim", "excerpt", "observed_at"):
             value = payload.get(field)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{field} must be non-empty text")
+        from bd_master.auth.review_mutations import _safe_public_https_url
+        _safe_public_https_url(payload["source_url"], "Evidence source URL")
         if payload.get("pipeline") not in {"market_making_hft", "crypto_payments"}:
             raise ValueError("Evidence pipeline is invalid")
         shared_claims = {
@@ -245,6 +249,8 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
             raise ValueError("source_url and notes must be text")
         if len(payload["notes"].strip()) < 20:
             raise ValueError("HFT independent review notes must contain at least 20 characters")
+        from bd_master.auth.review_mutations import _safe_public_https_url
+        _safe_public_https_url(payload["source_url"], "Independent evidence source URL")
     elif operation == "public_contact.review":
         if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
             raise ValueError("company_id must be non-empty text")
