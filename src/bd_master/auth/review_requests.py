@@ -13,6 +13,11 @@ from bd_master.database.repository import SQLiteRepository
 
 
 _PAYLOAD_FIELDS = {
+    "payment_claim.review": (
+        {"company_id", "claim_id", "decision"},
+        {"company_id", "claim_id", "decision", "metric_name", "metric_value",
+         "evidence_claim", "observed_at", "method", "evidence_confidence", "notes"},
+    ),
     "reviewed_metric.create": (
         {"company_id", "pipeline", "metric_name", "value", "source_url",
          "observed_at", "method"},
@@ -55,7 +60,34 @@ _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
 
 
 def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
-    if operation == "reviewed_metric.create":
+    if operation == "payment_claim.review":
+        if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
+            raise ValueError("company_id must be non-empty text")
+        claim_id = payload.get("claim_id")
+        if isinstance(claim_id, bool) or not isinstance(claim_id, int) or claim_id < 1:
+            raise ValueError("claim_id must be a positive integer")
+        decision = payload.get("decision")
+        if decision not in {"APPROVE_AS_METRIC", "REJECT"}:
+            raise ValueError("Payment claim review decision is invalid")
+        if "notes" in payload and not isinstance(payload["notes"], str):
+            raise ValueError("Payment claim review notes must be text")
+        if decision == "APPROVE_AS_METRIC":
+            if payload.get("metric_name") not in {"crypto_payment_fit", "expansion_and_adoption"}:
+                raise ValueError("First-party payment claims cannot directly establish payment_activity")
+            if payload.get("evidence_claim") not in {
+                "crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
+            }:
+                raise ValueError("Payment claim evidence type is invalid")
+            metric_value = payload.get("metric_value")
+            if isinstance(metric_value, bool) or not isinstance(metric_value, (int, float)) or not 0 <= metric_value <= 100:
+                raise ValueError("metric_value must be between zero and one hundred")
+            confidence = payload.get("evidence_confidence")
+            if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+                raise ValueError("evidence_confidence must be between zero and one")
+            for field in ("observed_at", "method"):
+                if not isinstance(payload.get(field), str) or not payload[field].strip():
+                    raise ValueError(f"{field} must be non-empty text")
+    elif operation == "reviewed_metric.create":
         from bd_master.database.repository import PIPELINE_DIMENSIONS
         if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
             raise ValueError("company_id must be non-empty text")
