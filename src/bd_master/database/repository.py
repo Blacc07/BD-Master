@@ -122,8 +122,8 @@ def _review_first_party_verification_on_connection(
             *(
                 {"market_making_or_hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity", "company_exchange_symbol_attribution"}
                 if pipeline == Pipeline.MARKET_MAKING_HFT.value else
-                {"crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
-                 "operational_business", "commercial_capacity"}
+                {"crypto_payment_product_or_infrastructure", "crypto_payment_integration_intent",
+                 "business_customer_or_merchant_focus", "operational_business", "commercial_capacity"}
             ),
         }
         source = urlparse(row["source_url"])
