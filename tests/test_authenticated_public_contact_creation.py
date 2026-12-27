@@ -81,13 +81,19 @@ def test_direct_contact_creation_requires_checker_and_is_atomic(tmp_path):
             "SELECT status,decided_by_subject FROM review_action_requests WHERE request_id=?",
             (request_id,),
         ).fetchone()
-        events = connection.execute("SELECT * FROM audit_outbox_events ORDER BY created_at").fetchall()
+        events = connection.execute(
+            "SELECT event_type,actor_subject FROM audit_outbox_events"
+        ).fetchall()
     assert contact["full_name"] == "Alex Example"
     assert contact["publicly_listed"] == 1
     assert request_row["status"] == "APPROVED"
     assert request_row["decided_by_subject"] == "contact-checker"
     assert len(events) == 2
-    assert events[-1]["actor_subject"] == "contact-checker"
+    assert {event["event_type"] for event in events} == {
+        "review_action.requested", "public_contact.created",
+    }
+    created_event = next(event for event in events if event["event_type"] == "public_contact.created")
+    assert created_event["actor_subject"] == "contact-checker"
 
 
 def test_contact_creation_rejects_self_approval(tmp_path):
