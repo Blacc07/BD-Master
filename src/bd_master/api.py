@@ -24,6 +24,7 @@ from bd_master.auth.review_mutations import review_discovery_signal
 from bd_master.auth.review_requests import (
     create_review_action_request,
     decide_review_action_request,
+    list_pending_review_action_requests,
 )
 from bd_master.database.repository import IdempotencyConflictError, SQLiteRepository
 
@@ -140,7 +141,7 @@ class ReviewerAPI:
             except Exception:
                 return self._response(start_response, "503 Service Unavailable", {"status": "unavailable"})
             return self._response(start_response, "200 OK", {"status": "ok"})
-        if method != "POST":
+        if method not in {"GET", "POST"}:
             return self._response(start_response, "405 Method Not Allowed", {"error": "method_not_allowed"})
 
         authorization = environ.get("HTTP_AUTHORIZATION", "")
