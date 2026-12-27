@@ -43,6 +43,9 @@ from bd_master.database.repository import (
             "https://example.com/market", "2026-12-25T10:00:00+00:00",
             "test method", "forged-reviewer",
         )),
+        ("pipeline qualification", lambda repo: repo.qualify_opportunity(
+            "company-1", "market_making_hft", "forged-actor",
+        )),
     ],
 )
 def test_actor_label_repository_review_methods_are_disabled(tmp_path, operation, invoke):
