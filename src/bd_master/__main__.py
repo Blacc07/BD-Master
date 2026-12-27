@@ -738,14 +738,15 @@ def _run_service_prospects(args) -> None:
     repo = _repository(args)
     companies_scanned = len(repo.list_companies())
     qualified_submissions = repo.list_submissions(args.pipeline)
-    prospects = repo.list_service_prospect_candidates(args.pipeline)
+    discovery_diagnostics = {}
+    prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics)
     contact_research = (
         _research_public_contacts_for_service_prospects(
             repo, prospects, args.max_contact_companies,
         ) if args.research_contacts else None
     )
     if contact_research is not None:
-        prospects = repo.list_service_prospect_candidates(args.pipeline)
+        prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics)
     persisted = repo.save_service_prospect_opportunities(prospects)
     opportunity_type_counts = {}
     contact_status_counts = {}
@@ -756,8 +757,9 @@ def _run_service_prospects(args) -> None:
         contact_status_counts[contact_status] = contact_status_counts.get(contact_status, 0) + 1
     candidate_company_count = len({item.get("company_id") for item in prospects})
     result = {
-        "run_status": "COMPLETED",
+        "run_status": "PARTIAL" if discovery_diagnostics.get("processing_errors") else "COMPLETED",
         "pipeline_filter": args.pipeline,
+        "discovery_diagnostics": discovery_diagnostics,
         "companies_scanned": companies_scanned,
         "qualified_submission_count": len(qualified_submissions),
         "service_prospect_candidate_count": len(prospects),
