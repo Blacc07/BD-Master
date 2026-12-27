@@ -44,6 +44,37 @@ def _payment_payload():
     }
 
 
+
+def test_crypto_payment_buyer_intent_recognizes_acceptance_plans_but_not_existing_activity():
+    from bd_master.qualification.service_matching import (
+        load_service_catalogue,
+        match_services_to_prospect_evidence,
+    )
+
+    payload = _payment_payload()
+    metrics = {
+        "operational_maturity": 65.0,
+        "crypto_payment_fit": 75.0,
+        "expansion_and_adoption": 65.0,
+        "ability_to_pay": 80.0,
+    }
+    intent = next(
+        item for item in payload["evidence"]
+        if item["claim"] == "crypto_payment_integration_intent"
+    )
+    intent["excerpt"] = "The platform wants to accept stablecoin payments."
+    matches = match_services_to_prospect_evidence(
+        "crypto_payments", payload["evidence"], metrics, load_service_catalogue()
+    )
+    assert any(item["opportunity_type"] == "crypto_payments_integration" for item in matches)
+
+    intent["excerpt"] = "The platform already accepts stablecoin payments."
+    matches = match_services_to_prospect_evidence(
+        "crypto_payments", payload["evidence"], metrics, load_service_catalogue()
+    )
+    assert matches == []
+
+
 def test_service_prospect_queue_finds_payment_buyers_without_legacy_qualification(monkeypatch, tmp_path):
     repo = SQLiteRepository(tmp_path / "prospects.sqlite3")
     monkeypatch.setattr(repo, "list_companies", lambda: [{
