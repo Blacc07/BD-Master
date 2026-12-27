@@ -42,7 +42,8 @@ def test_submission_export_creates_header_for_empty_list(tmp_path):
     export_submissions([], destination)
     with destination.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.reader(handle))
-    assert rows[0][0] == "company_id"
+    assert rows[0][0] == "opportunity_id"
+    assert "company_id" in rows[0]
     assert len(rows) == 1
 
 
