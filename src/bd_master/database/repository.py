@@ -22,7 +22,7 @@ from bd_master.qualification.opportunities import build_business_opportunities
 from bd_master.qualification.service_matching import (
     load_service_catalogue, match_services_to_qualified_decision,
     match_services_to_prospect_evidence, rank_service_contacts,
-    classify_liquidity_opportunity_signal,
+    classify_liquidity_opportunity_signal, classify_crypto_payment_opportunity_signal,
 )
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.automated_metrics import build_automated_commercial_metrics
@@ -2585,6 +2585,7 @@ class SQLiteRepository:
                         "market_making_or_hft_activity", "market_making_activity",
                         "hft_activity",
                     }
+                    payment_buyer_claims = {"crypto_payment_integration_intent"}
                     excluded_liquidity_dispositions = {
                         "partner_channel", "internal_build", "provider_activity",
                     }
@@ -2599,6 +2600,8 @@ class SQLiteRepository:
                             "disposition": (
                                 classify_liquidity_opportunity_signal(item.get("excerpt", ""))
                                 if item.get("claim") in liquidity_buyer_claims
+                                else classify_crypto_payment_opportunity_signal(item.get("excerpt", ""))
+                                if item.get("claim") in payment_buyer_claims
                                 else "unclassified"
                             ),
                         }
@@ -2611,14 +2614,26 @@ class SQLiteRepository:
                             or classify_liquidity_opportunity_signal(item.get("excerpt", ""))
                             not in excluded_liquidity_dispositions
                         )
+                        and not (
+                            item.get("claim") in payment_buyer_claims
+                            and classify_crypto_payment_opportunity_signal(item.get("excerpt", ""))
+                            == "provider_activity"
+                        )
                     ]
                     # Keep rejected liquidity evidence fully inspectable. It is
                     # excluded from paid-buyer matching, never erased from audit.
                     excluded_evidence = [
                         item for item in source_evidence
-                        if item.get("claim") in liquidity_buyer_claims
-                        and classify_liquidity_opportunity_signal(item.get("excerpt", ""))
-                        in excluded_liquidity_dispositions
+                        if (
+                            item.get("claim") in liquidity_buyer_claims
+                            and classify_liquidity_opportunity_signal(item.get("excerpt", ""))
+                            in excluded_liquidity_dispositions
+                        )
+                        or (
+                            item.get("claim") in payment_buyer_claims
+                            and classify_crypto_payment_opportunity_signal(item.get("excerpt", ""))
+                            == "provider_activity"
+                        )
                     ]
                     matches = match_services_to_prospect_evidence(
                         pipeline_value, buyer_evidence,
