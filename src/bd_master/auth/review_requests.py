@@ -435,9 +435,10 @@ def decide_review_action_request(
         raise ValueError("Checker confirmations are not accepted for this operation or decision")
     if operation == "signal.promote":
         payload.setdefault("country", None)
-    if operation == "first_party_verification.review":
-        payload.setdefault("notes", row["notes"])
-    if operation == "hft_corroboration.review":
+    if operation in {
+        "first_party_verification.review", "hft_corroboration.review",
+        "payment_claim.review", "crypto_payment_corroboration.review",
+    }:
         payload.setdefault("notes", row["notes"])
 
     if decision == "REJECT":
