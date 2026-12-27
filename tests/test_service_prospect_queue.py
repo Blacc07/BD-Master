@@ -773,6 +773,78 @@ def test_liquidity_wording_does_not_suppress_separate_payment_intent_claim(monke
     assert next(item for item in prospects[0]["evidence_dispositions"] if item["claim"] == "crypto_payment_integration_intent")["disposition"] == "unclassified"
 
 
+def test_excluded_liquidity_partner_signal_remains_auditable_beside_independent_hft_need(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "hft-mixed-signals.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [{
+        "company_id": "co-hft-mixed",
+        "name": "Trading Venue Example",
+        "website": "https://venue.example",
+        "country": "US",
+    }])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    monkeypatch.setattr(repo, "list_contacts", lambda company_id: [])
+    payload = {
+        "identity_status": "VERIFIED",
+        "evidence": [
+            {
+                "claim": "company_identity_and_first_party_presence",
+                "source_name": "Official company website",
+                "source_url": "https://venue.example/about",
+                "excerpt": "Trading Venue Example operates a digital-asset venue.",
+                "source_reliability": 0.95,
+                "observed_at": "2026-12-27T10:00:00+00:00",
+            },
+            {
+                "claim": "institutional_or_professional_presence",
+                "source_name": "Independent industry profile",
+                "source_url": "https://research.example/venue-profile",
+                "excerpt": "The company serves professional digital-asset traders.",
+                "source_reliability": 0.85,
+                "observed_at": "2026-12-27T10:00:00+00:00",
+            },
+            {
+                "claim": "buying_signals",
+                "source_name": "Official venue programme",
+                "source_url": "https://venue.example/market-maker-program",
+                "excerpt": "We are actively seeking professional market makers globally.",
+                "source_reliability": 0.95,
+                "observed_at": "2026-12-27T10:00:00+00:00",
+            },
+            {
+                "claim": "buying_signals",
+                "source_name": "Official careers page",
+                "source_url": "https://venue.example/careers",
+                "excerpt": "Seeking low-latency execution infrastructure providers.",
+                "source_reliability": 0.95,
+                "observed_at": "2026-12-27T10:00:00+00:00",
+            },
+        ],
+        "commercial_metrics": {},
+        "stale_evidence": [],
+        "stale_metrics": [],
+        "unavailable_sources": [],
+    }
+    monkeypatch.setattr(
+        repository_module, "build_reviewed_evidence_payload",
+        lambda _repo, _company, _pipeline, metrics: {**payload, "commercial_metrics": metrics},
+    )
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
+        "buying_signals": {"value": 80.0},
+        "professional_maturity": {"value": 75.0},
+        "commercial_capacity": {"value": 70.0},
+    })
+
+    prospects = repo.list_service_prospect_candidates("market_making_hft")
+    hft = next(item for item in prospects if item["opportunity_type"] == "hft")
+    assert hft["service_id"] == "hft-market-making"
+    assert hft["excluded_evidence"][0]["excerpt"] == (
+        "We are actively seeking professional market makers globally."
+    )
+    assert hft["evidence_dispositions"][0]["disposition"] == "partner_channel"
+    assert any(item["excerpt"] == "Seeking low-latency execution infrastructure providers."
+               for item in hft["evidence"])
+
+
 def test_partner_channel_excerpt_is_not_treated_as_crypto_payment_buyer_intent(monkeypatch, tmp_path):
     repo = SQLiteRepository(tmp_path / "partner-channel.sqlite3")
     monkeypatch.setattr(repo, "list_companies", lambda: [{
