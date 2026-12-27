@@ -13,6 +13,12 @@ from bd_master.database.repository import SQLiteRepository
 
 
 _PAYLOAD_FIELDS = {
+    "crypto_payment_corroboration.review": (
+        {"company_id", "corroboration_id", "decision"},
+        {"company_id", "corroboration_id", "decision", "claim_index", "method",
+         "evidence_confidence", "company_attribution_confirmed",
+         "period_match_confirmed", "independent_publisher_confirmed", "notes"},
+    ),
     "hft_corroboration.review": (
         {"company_id", "corroboration_id", "decision"},
         {"company_id", "corroboration_id", "decision", "claim_category",
@@ -67,7 +73,32 @@ _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
 
 
 def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
-    if operation == "hft_corroboration.review":
+    if operation == "crypto_payment_corroboration.review":
+        if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
+            raise ValueError("company_id must be non-empty text")
+        candidate_id = payload.get("corroboration_id")
+        if isinstance(candidate_id, bool) or not isinstance(candidate_id, int) or candidate_id < 1:
+            raise ValueError("corroboration_id must be a positive integer")
+        decision = payload.get("decision")
+        if decision not in {"APPROVE_AS_METRIC", "REJECT"}:
+            raise ValueError("Crypto payment corroboration decision is invalid")
+        if "notes" in payload and not isinstance(payload["notes"], str):
+            raise ValueError("Crypto payment corroboration notes must be text")
+        if decision == "APPROVE_AS_METRIC":
+            claim_index = payload.get("claim_index")
+            if isinstance(claim_index, bool) or not isinstance(claim_index, int) or claim_index < 0:
+                raise ValueError("claim_index must be a non-negative integer")
+            confidence = payload.get("evidence_confidence")
+            if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+                raise ValueError("evidence_confidence must be between zero and one")
+            if not isinstance(payload.get("method"), str) or not payload["method"].strip():
+                raise ValueError("method must be non-empty text")
+            if any(payload.get(field) is not True for field in (
+                "company_attribution_confirmed", "period_match_confirmed",
+                "independent_publisher_confirmed",
+            )):
+                raise ValueError("Company attribution, explicit period match, and independent publisher confirmations must all be true")
+    elif operation == "hft_corroboration.review":
         if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
             raise ValueError("company_id must be non-empty text")
         candidate_id = payload.get("corroboration_id")
