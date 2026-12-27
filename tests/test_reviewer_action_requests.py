@@ -284,3 +284,22 @@ def test_every_persisted_review_operation_has_maker_checker_policy():
 
     assert set(_SUPPORTED).issubset(REVIEW_OPERATION_CAPABILITIES)
     assert set(_SUPPORTED).issubset(MAKER_CHECKER_OPERATIONS)
+
+
+
+def test_signal_promotion_approval_requires_checker_authored_notes(tmp_path):
+    repo = seeded_repository(tmp_path)
+    created = request(repo)
+    request_id = created["response"]["request_id"]
+    with pytest.raises(ValueError, match="Checker decision notes are required"):
+        decide_review_action_request(
+            repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
+            idempotency_key="checker-no-notes-key-0001",
+        )
+    with repo._connect() as connection:
+        assert connection.execute(
+            "SELECT status FROM review_action_requests WHERE request_id=?",
+            (request_id,),
+        ).fetchone()["status"] == "PENDING"
+        assert connection.execute("SELECT count(*) FROM companies").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 1
