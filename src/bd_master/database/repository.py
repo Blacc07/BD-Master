@@ -2404,16 +2404,16 @@ class SQLiteRepository:
             return int(cursor.lastrowid)
 
     def list_submissions(self, pipeline: str | None = None) -> list[dict]:
-        """Return the latest eligible decision per company and pipeline."""
+        """Return only companies whose most recent decision is submission-eligible."""
         query = """SELECT d.decision_id,d.company_id,c.name,c.website,d.pipeline,d.status,
                           d.opportunity_score,d.evidence_confidence,d.evaluated_at,d.decision_json
                    FROM qualification_decisions d
                    JOIN companies c ON c.company_id=d.company_id
-                   WHERE d.submission_eligible=1
-                     AND d.decision_id=(
+                   WHERE d.decision_id=(
                          SELECT MAX(latest.decision_id) FROM qualification_decisions latest
                          WHERE latest.company_id=d.company_id AND latest.pipeline=d.pipeline
-                     )"""
+                     )
+                     AND d.submission_eligible=1"""
         params: tuple = ()
         if pipeline is not None:
             query += " AND d.pipeline=?"
