@@ -736,6 +736,8 @@ def _research_public_contacts_for_service_prospects(repo, prospects, max_compani
 
 def _run_service_prospects(args) -> None:
     repo = _repository(args)
+    companies_scanned = len(repo.list_companies())
+    qualified_submissions = repo.list_submissions(args.pipeline)
     prospects = repo.list_service_prospect_candidates(args.pipeline)
     contact_research = (
         _research_public_contacts_for_service_prospects(
@@ -745,28 +747,43 @@ def _run_service_prospects(args) -> None:
     if contact_research is not None:
         prospects = repo.list_service_prospect_candidates(args.pipeline)
     persisted = repo.save_service_prospect_opportunities(prospects)
+    opportunity_type_counts = {}
+    contact_status_counts = {}
+    for item in prospects:
+        opportunity_type = item.get("opportunity_type", "UNSPECIFIED")
+        opportunity_type_counts[opportunity_type] = opportunity_type_counts.get(opportunity_type, 0) + 1
+        contact_status = item.get("contact_research_status", "UNSPECIFIED")
+        contact_status_counts[contact_status] = contact_status_counts.get(contact_status, 0) + 1
+    candidate_company_count = len({item.get("company_id") for item in prospects})
+    result = {
+        "run_status": "COMPLETED",
+        "pipeline_filter": args.pipeline,
+        "companies_scanned": companies_scanned,
+        "qualified_submission_count": len(qualified_submissions),
+        "service_prospect_candidate_count": len(prospects),
+        "service_prospect_company_count": candidate_company_count,
+        "companies_without_service_match": max(0, companies_scanned - candidate_company_count),
+        "opportunity_type_counts": dict(sorted(opportunity_type_counts.items())),
+        "contact_research_status_counts": dict(sorted(contact_status_counts.items())),
+        "persisted_opportunities": persisted,
+        "contact_research": contact_research,
+        "outreach_sent": False,
+        "outreach_authorized": False,
+        "qualification_note": (
+            "Service prospect candidates require analyst review and are not qualified submissions. "
+            "Companies without a service match are not necessarily rejected; this run found no matching candidate."
+        ),
+    }
     if args.export_csv:
         destination = export_submissions(prospects, args.export_csv)
-        result = {
+        result.update({
             "exported": True,
             "path": str(destination),
-            "opportunity_count": len(prospects),
-            "company_count": len({item.get("company_id") for item in prospects}),
-            "persisted_opportunities": persisted,
-            "contact_research": contact_research,
+            "csv_opportunity_count": len(prospects),
             "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in prospects),
-            "outreach_sent": False,
-            "outreach_authorized": False,
-        }
+        })
     else:
-        result = {
-            "opportunities": prospects,
-            "opportunity_count": len(prospects),
-            "company_count": len({item.get("company_id") for item in prospects}),
-            "persisted_opportunities": persisted,
-            "contact_research": contact_research,
-            "outreach_authorized": False,
-        }
+        result["opportunities"] = prospects
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
