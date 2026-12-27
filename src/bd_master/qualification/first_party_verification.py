@@ -89,11 +89,9 @@ _PATTERNS = {
             r"\bpayment API\b",
         ),
         "crypto_payment_integration_intent": (
-            r"\bintegrat(?:e|ing|ion) (?:crypto|cryptocurrency|stablecoin) payments?\b",
-            r"\baccept(?:ing)? (?:crypto|cryptocurrency|stablecoin) payments?\b",
-            r"\bcrypto payments? (?:at|for) checkout\b",
-            r"\badd(?:ing)? (?:crypto|cryptocurrency|stablecoin) as a payment method\b",
-            r"\bstablecoin payment integration\b",
+            r"\b(?:plan(?:s|ning)?|intend(?:s|ing)?|aim(?:s|ing)?|seek(?:s|ing)?|looking|preparing)\s+to\s+(?:integrate|add|support|accept)\s+(?:crypto|cryptocurrency|stablecoin) payments?\b",
+            r"\b(?:announced|announcing)\s+(?:plans|an intention)\s+to\s+(?:integrate|add|support|accept)\s+(?:crypto|cryptocurrency|stablecoin) payments?\b",
+            r"\b(?:crypto|stablecoin) payment integration (?:is )?(?:planned|on our roadmap|coming soon)\b",
         ),
         "business_customer_or_merchant_focus": (
             r"\bmerchants?\b",
