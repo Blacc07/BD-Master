@@ -368,3 +368,13 @@ def test_api_rejects_non_ascii_or_unbounded_content_length(tmp_path, content_len
     result, response = invoke(app, content_length=content_length)
     assert result["status"] == "400 Bad Request"
     assert response == {"error": "invalid_request"}
+
+
+
+@pytest.mark.parametrize("key", ["12345678", "123456789012345"])
+def test_api_rejects_idempotency_keys_shorter_than_database_contract(tmp_path, key):
+    from bd_master.database.repository import SQLiteRepository
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-short-idempotency.sqlite3"), FakeAuthenticator())
+    result, body = invoke(app, idempotency=key)
+    assert result["status"] == "400 Bad Request"
+    assert body == {"error": "invalid_request"}
