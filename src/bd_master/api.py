@@ -159,6 +159,11 @@ class ReviewerAPI:
         method = environ.get("REQUEST_METHOD", "GET").upper()
         path = environ.get("PATH_INFO", "")
         if method == "GET" and path == "/health":
+            try:
+                with self.repository._connect() as connection:
+                    connection.execute("SELECT 1").fetchone()
+            except Exception:
+                return self._response(start_response, "503 Service Unavailable", {"status": "unavailable"})
             return self._response(start_response, "200 OK", {"status": "ok"})
         if method != "POST":
             return self._response(start_response, "405 Method Not Allowed", {"error": "method_not_allowed"})
