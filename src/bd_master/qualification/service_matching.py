@@ -292,6 +292,8 @@ def match_services_to_prospect_evidence(
             r"\b(?:seeking|looking for|evaluating|exploring|requesting) (?:an? )?(?:crypto(?:currency)?|stablecoin|digital[ -]asset) payment (?:provider|processor|integration|infrastructure|solution|rails?)\b",
             r"\b(?:integrat(?:e|ing)|add(?:ing)?|launch(?:ing)?|enable|enabling) (?:crypto(?:currency)?|stablecoin|digital[ -]asset) (?:payment|checkout|settlement|payout) (?:capabilit(?:y|ies)|support|rails?|integration)\b",
             r"\b(?:RFP|request for proposal|vendor selection)\b.{0,100}\b(?:crypto|stablecoin) payments?\b",
+            r"\b(?:build|develop|launch|introduce)\w* (?:a )?(?:stablecoin[ -]based|crypto) (?:domestic )?payments? (?:services?|platform|infrastructure)\b",
+            r"\bconnect\w* (?:a |the )?(?:global )?stablecoin network (?:to|with) (?:its |their )?(?:existing )?(?:mobile )?(?:payment|payments|PG) infrastructure\b",
         )
         intent_evidence = evidence_by_claim.get("crypto_payment_integration_intent", [])
         if not any(
