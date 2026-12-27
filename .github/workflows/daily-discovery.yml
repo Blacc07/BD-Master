@@ -38,34 +38,7 @@ jobs:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
           BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}
           BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf -v newline '\n'
-          printf -v carriage_return '\r'
-          for name in BD_MASTER_PRODUCTION_STATE_KEY BD_MASTER_REPORT_ENCRYPTION_KEY BD_MASTER_ANALYST_KEY; do
-            value="${!name:-}"
-            if [ -z "$value" ]; then
-              echo "::error::Required production environment secret is missing: $name"
-              exit 1
-            fi
-            if [ "${#value}" -lt 32 ]; then
-              echo "::error::Production environment secret must contain at least 32 characters: $name"
-              exit 1
-            fi
-            case "$value" in
-              *"$newline"*|*"$carriage_return"*)
-                echo "::error::Production environment secret must be a single line: $name"
-                exit 1
-                ;;
-            esac
-          done
-          if [ "$BD_MASTER_PRODUCTION_STATE_KEY" = "$BD_MASTER_REPORT_ENCRYPTION_KEY" ] ||
-             [ "$BD_MASTER_PRODUCTION_STATE_KEY" = "$BD_MASTER_ANALYST_KEY" ] ||
-             [ "$BD_MASTER_REPORT_ENCRYPTION_KEY" = "$BD_MASTER_ANALYST_KEY" ]; then
-            echo "::error::State, report and analyst secrets must be three distinct values."
-            exit 1
-          fi
+        run: python scripts/validate_production_secrets.py
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
