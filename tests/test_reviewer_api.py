@@ -465,3 +465,22 @@ def test_create_app_refuses_to_create_an_empty_production_database(tmp_path):
             "BD_REVIEW_API_ENABLED": "true",
         })
     assert not missing_database.exists()
+
+
+
+def test_create_app_accepts_existing_private_restored_database(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+
+    database = tmp_path / "restored.sqlite3"
+    SQLiteRepository(database)
+    database.chmod(0o600)
+    app = create_app({
+        "BD_MASTER_DB_PATH": str(database),
+        "BD_REVIEW_API_ENABLED": "true",
+        "BD_REVIEW_ENTRA_TENANT_ID": "11111111-2222-3333-4444-555555555555",
+        "BD_REVIEW_ENTRA_AUDIENCE": "api://bd-master-review",
+        "BD_REVIEW_ENTRA_ALLOWED_CLIENT_IDS": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        "BD_REVIEW_ENTRA_REQUIRED_AUTH_CONTEXT": "c1",
+        "BD_REVIEW_ENTRA_REQUIRED_APP_ROLE": "Reviewer",
+    })
+    assert isinstance(app, ReviewerAPI)
