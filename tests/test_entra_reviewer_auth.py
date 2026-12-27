@@ -90,7 +90,7 @@ def test_authentication_verifies_real_signature_and_returns_stable_principal():
     {"acrs": ["c2"]},
     {"acrs": None},
     {"sub": " "},
-    {"sub": "invalid\\nsubject"},
+    {"sub": "invalid\nsubject"},
     {"sub": "s" * 513},
     {"nbf": int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp())},
     {"iat": int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp())},
