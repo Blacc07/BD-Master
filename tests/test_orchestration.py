@@ -8,6 +8,81 @@ from bd_master.models import Pipeline
 from bd_master import orchestration
 
 
+def _seed_reviewed_evidence(repo, company_id, pipeline, source_name, source_url,
+                            claim, excerpt, observed_at, confidence=0.95):
+    """Seed immutable, already-reviewed rows for orchestration integration tests only."""
+    timestamp = observed_at.isoformat() if hasattr(observed_at, "isoformat") else observed_at
+    with repo._connect() as connection:
+        cursor = connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company_id, pipeline, source_name, source_url, claim, excerpt, timestamp, confidence),
+        )
+        evidence_id = int(cursor.lastrowid)
+        event_type = ("first_party_verification.reviewed"
+                      if claim == "company_identity_and_first_party_presence"
+                      else "pipeline_evidence.created")
+        details = ({"decision":"APPROVE_AS_EVIDENCE","evidence_ids":[evidence_id]}
+                   if claim == "company_identity_and_first_party_presence"
+                   else {"evidence_id":evidence_id})
+        if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+            connection.execute(
+                """INSERT INTO hft_independent_evidence_reviews(
+                       evidence_id,company_id,pipeline,claim,source_url,reviewer,reviewed_at,
+                       company_attribution_confirmed,claim_attribution_confirmed,
+                       source_independence_confirmed,notes
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (evidence_id, company_id, pipeline, claim, source_url, "fixture-reviewer",
+                 timestamp, 1, 1, 1,
+                 "Fixture confirms exact company attribution, claim attribution and source independence."),
+            )
+            event_type = "hft_independent_evidence.reviewed"
+        repo._insert_audit_outbox_event(
+            connection, event_id=f"fixture-evidence-{company_id}-{evidence_id}",
+            event_type=event_type, actor_issuer="https://fixture-issuer",
+            actor_subject="fixture-reviewer", entity_type="company", entity_id=company_id,
+            payload={"operation":"test.fixture","details":details,
+                     "maker_principal_id":["https://fixture-issuer","fixture-maker"]},
+            occurred_at=timestamp,
+        )
+    return evidence_id
+
+
+def _seed_reviewed_metric(repo, company_id, pipeline, metric_name, value,
+                          source_url, observed_at, method):
+    timestamp = observed_at.isoformat() if hasattr(observed_at, "isoformat") else observed_at
+    with repo._connect() as connection:
+        existing = connection.execute(
+            """SELECT metric_id FROM reviewed_commercial_metrics
+               WHERE company_id=? AND pipeline=? AND metric_name=?
+                 AND source_url=? AND observed_at=?""",
+            (company_id, pipeline, metric_name, source_url, timestamp),
+        ).fetchone()
+        if existing is not None:
+            return int(existing["metric_id"])
+        now = datetime.now(timezone.utc).isoformat()
+        cursor = connection.execute(
+            """INSERT INTO reviewed_commercial_metrics(
+                   company_id,pipeline,metric_name,value,source_url,observed_at,
+                   method,reviewed_by,reviewed_at,created_at
+               ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (company_id, pipeline, metric_name, value, source_url, timestamp,
+             method, "fixture-reviewer", now, now),
+        )
+        metric_id = int(cursor.lastrowid)
+        repo._insert_audit_outbox_event(
+            connection, event_id=f"fixture-metric-{company_id}-{metric_id}",
+            event_type="commercial_metric.reviewed",
+            actor_issuer="https://fixture-issuer", actor_subject="fixture-reviewer",
+            entity_type="company", entity_id=company_id,
+            payload={"operation":"test.fixture","details":{"metric_id":metric_id},
+                     "maker_principal_id":["https://fixture-issuer","fixture-maker"]},
+            occurred_at=now,
+        )
+    return metric_id
+
+
 class FakeAdapter:
     def __init__(self, feeds):
         self.feeds = feeds
@@ -1095,7 +1170,7 @@ def test_discovery_persistence_failure_isolated_between_pipelines(monkeypatch, t
 def test_real_sqlite_cycle_evaluates_pipelines_independently_and_fails_closed(monkeypatch, tmp_path):
     monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     from bd_master.database.repository import SQLiteRepository
-    from bd_master.models import Company, Evidence
+    from bd_master.models import Company
 
     monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
     monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", lambda feeds: type(
@@ -1106,17 +1181,17 @@ def test_real_sqlite_cycle_evaluates_pipelines_independently_and_fails_closed(mo
     repo = SQLiteRepository(database)
     company = Company("Cross-pipeline Test Firm", "https://cross-pipeline.example")
     repo.save_company(company, actor="test-setup")
-    repo.add_evidence(
-        company.company_id, Pipeline.MARKET_MAKING_HFT.value,
-        Evidence("Reviewed source", "https://cross-pipeline.example/markets",
-                 "market_making_or_hft_activity", "Explicit market-making disclosure", confidence=0.95),
-        actor="reviewer",
+    _seed_reviewed_evidence(
+        repo, company.company_id, Pipeline.MARKET_MAKING_HFT.value,
+        "Reviewed source", "https://cross-pipeline.example/markets",
+        "market_making_or_hft_activity", "Explicit market-making disclosure",
+        datetime.now(timezone.utc), 0.95,
     )
-    repo.add_evidence(
-        company.company_id, Pipeline.CRYPTO_PAYMENTS.value,
-        Evidence("Reviewed source", "https://cross-pipeline.example/business",
-                 "operational_business", "Explicit operating business disclosure", confidence=0.95),
-        actor="reviewer",
+    _seed_reviewed_evidence(
+        repo, company.company_id, Pipeline.CRYPTO_PAYMENTS.value,
+        "Reviewed source", "https://cross-pipeline.example/business",
+        "operational_business", "Explicit operating business disclosure",
+        datetime.now(timezone.utc), 0.95,
     )
 
     result = orchestration.run_cycle(
@@ -1231,23 +1306,11 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
         for claim, path_part in claims.items():
             source_url = (path_part if path_part.startswith("https://")
                           else f"https://dual-pipeline.example/{path_part}/{pipeline_name}")
-            repo.add_evidence(
-                company.company_id, pipeline_name,
-                Evidence(
-                    "Reviewed acceptance source", source_url,
-                    claim, f"Reviewed first-party evidence for {claim}.",
-                    observed_at=observed_at, confidence=0.95,
-                ),
-                actor="reviewer",
+            _seed_reviewed_evidence(
+                repo, company.company_id, pipeline_name, "Reviewed acceptance source",
+                source_url, claim, f"Reviewed first-party evidence for {claim}.",
+                observed_at, 0.95,
             )
-            if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
-                repo.review_hft_independent_evidence(
-                    company.company_id, pipeline_name, claim, source_url, "reviewer",
-                    company_attribution_confirmed=True,
-                    claim_attribution_confirmed=True,
-                    source_independence_confirmed=True,
-                    notes="Acceptance test reviewer confirms exact company, claim and publisher.",
-                )
 
     metric_sources = {
         Pipeline.MARKET_MAKING_HFT.value: {
@@ -1263,12 +1326,11 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
     }
     for pipeline_name, metrics in metric_sources.items():
         for metric_name, (_, path_part) in metrics.items():
-            repo.save_reviewed_commercial_metric(
-                company.company_id, pipeline_name, metric_name, 80,
+            _seed_reviewed_metric(
+                repo, company.company_id, pipeline_name, metric_name, 80,
                 (path_part if path_part.startswith("https://")
                  else f"https://dual-pipeline.example/{path_part}/{pipeline_name}"),
-                observed_at.isoformat(), "Explicit reviewed 0-100 acceptance-test rubric.",
-                reviewer="reviewer",
+                observed_at, "Explicit reviewed 0-100 acceptance-test rubric.",
             )
 
     result = orchestration.run_cycle(
