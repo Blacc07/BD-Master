@@ -27,6 +27,7 @@ jobs:
         env:
           GITHUB_REF: ${{ github.ref }}
         run: |
+          set -euo pipefail
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "Restore drill is restricted to refs/heads/main."
             exit 1
@@ -51,8 +52,7 @@ jobs:
           restored_db="$RUNNER_TEMP/bd-master-restored.sqlite3"
           wrong_target="$RUNNER_TEMP/bd-master-wrong-key.sqlite3"
           cleanup() {
-            rm -f "$keyfile" "$encrypted" \
-              "$source_db" "$restored_db" "$wrong_target"
+            rm -f "$keyfile" "$encrypted" "$source_db" "$restored_db" "$wrong_target"
           }
           trap cleanup EXIT
 
@@ -72,48 +72,6 @@ jobs:
           state_metadata="$(git ls-tree origin/bd-master-state -- bd_master.sqlite3.gpg | cut -d' ' -f1,2)"
           if [ "$state_files" != "bd_master.sqlite3.gpg" ] ||
              [ "$state_metadata" != "100644 blob" ]; then
-            echo "::error::State branch must contain exactly one regular file: bd_master.sqlite3.gpg."
-            exit 1
-          fi
-          state_files="$(git ls-tree -r --name-only origin/bd-master-state)"
-          state_entry="$(git ls-tree origin/bd-master-state -- bd_master.sqlite3.gpg)"
-          state_metadata="${state_entry%%
-          git show origin/bd-master-state:bd_master.sqlite3.gpg > "$encrypted"
-          test -s "$encrypted"
-
-          gpg --batch --yes --pinentry-mode loopback \
-            --passphrase-file "$keyfile" \
-            --decrypt --output "$source_db" "$encrypted"
-          python scripts/verify_sqlite_state.py "$source_db"
-
-          # Exercise BD Master's production restore command into a separate
-          # target, then reconcile bytes and repeat integrity checks.
-          export BD_MASTER_BACKUP_PASSPHRASE="$BD_MASTER_PRODUCTION_STATE_KEY"
-          python -m bd_master db-restore \
-            --backup "$encrypted" \
-            --destination "$restored_db"
-          python scripts/verify_sqlite_state.py "$restored_db"
-          cmp "$source_db" "$restored_db"
-
-          # The application restore command must reject a wrong key without
-          # publishing a destination database.
-          if BD_MASTER_BACKUP_PASSPHRASE='BD-Master deliberately incorrect restore-drill key' \
-              python -m bd_master db-restore \
-                --backup "$encrypted" \
-                --destination "$wrong_target"; then
-            echo "::error::Wrong-key restore unexpectedly succeeded."
-            exit 1
-          fi
-          if [ -e "$wrong_target" ]; then
-            echo "::error::Wrong-key restore left a destination file behind."
-            exit 1
-          fi
-
-          echo "Restore drill passed: encrypted state decrypted, isolated target verified, and wrong-key publication rejected."
-\t'*}"
-          if [ "$state_files" != "bd_master.sqlite3.gpg" ] ||
-             [ "${state_metadata%% *}" != "100644" ] ||
-             [ "$(printf '%s' "$state_metadata" | cut -d' ' -f2)" != "blob" ]; then
             echo "::error::State branch must contain exactly one regular file: bd_master.sqlite3.gpg."
             exit 1
           fi
