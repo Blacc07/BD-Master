@@ -238,6 +238,16 @@ def _validate_application_database_path(database_path: str) -> str:
                 or database_metadata.st_uid != os.geteuid()
                 or database_metadata.st_mode & 0o077 or database_metadata.st_size < 1):
             raise RuntimeError("SQLite database must be a non-empty private service-owned regular file")
+        for candidate in (
+            Path(f"{path}-wal"), Path(f"{path}-shm"), Path(f"{path}-journal"),
+        ):
+            try:
+                metadata = os.lstat(candidate)
+            except FileNotFoundError:
+                continue
+            if (not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1
+                    or metadata.st_uid != os.geteuid() or metadata.st_mode & 0o077):
+                raise RuntimeError("SQLite sidecars must be private service-owned regular files")
         database_uri = f"file:{quote(str(path), safe='/')}?mode=ro"
         try:
             with sqlite3.connect(database_uri, uri=True) as connection:
@@ -251,16 +261,6 @@ def _validate_application_database_path(database_path: str) -> str:
             raise RuntimeError("BD_MASTER_DB_PATH is not a readable SQLite database") from None
         if integrity != ["ok"] or not {"companies", "evidence"}.issubset(tables):
             raise RuntimeError("BD_MASTER_DB_PATH is not an intact BD Master state database")
-        for candidate in (
-            Path(f"{path}-wal"), Path(f"{path}-shm"), Path(f"{path}-journal"),
-        ):
-            try:
-                metadata = os.lstat(candidate)
-            except FileNotFoundError:
-                continue
-            if (not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1
-                    or metadata.st_uid != os.geteuid() or metadata.st_mode & 0o077):
-                raise RuntimeError("SQLite sidecars must be private service-owned regular files")
     except OSError:
         raise RuntimeError("BD_MASTER_DB_PATH could not be safely inspected") from None
     return str(path)
