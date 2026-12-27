@@ -212,15 +212,14 @@ def match_services_to_prospect_evidence(
     metrics: dict[str, float],
     catalogue: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Match reviewed, source-backed buyer evidence without requiring legacy activity qualification.
+    """Match buyer-side needs, not merely companies already operating the service."""
+    if pipeline not in PIPELINE_DIMENSIONS or not isinstance(evidence, list) or not isinstance(metrics, dict):
+        return []
+    evidence_by_claim: dict[str, list[dict[str, Any]]] = {}
+    for item in evidence:
+        if isinstance(item, dict) and isinstance(item.get("claim"), str):
+            evidence_by_claim.setdefault(item["claim"], []).append(item)
 
-    This creates a distinct service-prospect queue. It does not mark a company as
-    a qualified submission, approve outreach, or bypass identity/evidence review.
-    """
-    if pipeline not in PIPELINE_DIMENSIONS:
-        return []
-    if not isinstance(evidence, list) or not isinstance(metrics, dict):
-        return []
     candidate = {
         "pipeline": pipeline,
         "prospect_eligible": True,
@@ -228,106 +227,187 @@ def match_services_to_prospect_evidence(
         "evidence": evidence,
         "score_breakdown": metrics,
     }
-    base_matches = match_services_to_qualified_decision(
-        candidate, catalogue, allow_prospect=True,
-    )
+
     if pipeline == "crypto_payments":
-        for match in base_matches:
+        payment_services = [
+            item for item in catalogue if item.get("id") == "crypto-payment-infrastructure"
+        ]
+        matches = match_services_to_qualified_decision(
+            candidate, payment_services, allow_prospect=True,
+        )
+        for match in matches:
             match["opportunity_type"] = "crypto_payments_integration"
             match["pitch_brief"]["opportunity_type"] = "crypto_payments_integration"
-        return base_matches
+        return matches
 
-    evidence_by_claim: dict[str, list[dict[str, Any]]] = {}
-    for item in evidence:
-        if isinstance(item, dict) and isinstance(item.get("claim"), str):
-            evidence_by_claim.setdefault(item["claim"], []).append(item)
+    # CEX/DEX matching keeps its dedicated market-quality and buying-signal gates.
+    cex_services = [
+        item for item in catalogue if item.get("id") == "cex-dex-liquidity-management"
+    ]
+    matches = match_services_to_qualified_decision(
+        candidate, cex_services, allow_prospect=True,
+    )
+    for match in matches:
+        match["opportunity_type"] = "cex_dex_liquidity"
+        match["pitch_brief"]["opportunity_type"] = "cex_dex_liquidity"
 
-    opportunity_specs = {
-        "market_making": {
-            "claim": "market_making_activity",
-            "legacy_patterns": (r"\bmarket[ -]making\b", r"\bmarket[ -]maker\b",
-                                r"\bliquidity provider\b", r"\bprovide(?:s|d|ing)? liquidity\b"),
-            "metrics": ("liquidity_and_trading_activity", "buying_signals"),
-            "optional_metrics": ("market_quality_need",),
-        },
-        "hft": {
-            "claim": "hft_activity",
-            "legacy_patterns": (r"\bhigh[ -]frequency trading\b", r"\bHFT (?:trading|strategies|systems|infrastructure|firm)\b",
-                                r"\blow[ -]latency trading\b"),
-            "metrics": ("liquidity_and_trading_activity", "professional_maturity", "buying_signals"),
-            "optional_metrics": (),
-        },
-    }
-    expanded = []
-    for match in base_matches:
-        if match.get("service_id") == "cex-dex-liquidity-management":
-            item = dict(match)
-            item["opportunity_type"] = "cex_dex_liquidity"
-            item["pitch_brief"] = dict(match["pitch_brief"])
-            item["pitch_brief"]["opportunity_type"] = "cex_dex_liquidity"
-            expanded.append(item)
-            continue
-        if match.get("service_id") != "hft-market-making":
-            continue
-        for opportunity_type, spec in opportunity_specs.items():
-            supporting = list(evidence_by_claim.get(spec["claim"], []))
-            if not supporting:
-                # Backward compatibility for already-reviewed records created
-                # before the two explicit activity claims were introduced.
-                supporting = [
-                    item for item in evidence_by_claim.get("market_making_or_hft_activity", [])
-                    if isinstance(item.get("excerpt"), str)
-                    and any(re.search(pattern, item["excerpt"], re.IGNORECASE)
-                            for pattern in spec["legacy_patterns"])
-                ]
-            if not supporting:
-                continue
-            type_metrics = {
-                name: {"value": float(metrics[name])}
-                for name in spec["metrics"]
-                if name in metrics
-                and isinstance(metrics[name], (int, float))
-                and not isinstance(metrics[name], bool)
+    # HFT & Market Making is a buyer-side service line. A prospect does not
+    # need to already be an HFT firm or market maker: explicit buying intent,
+    # professional context, independent corroboration and metric floors suffice.
+    service = next(
+        (item for item in catalogue if item.get("id") == "hft-market-making"),
+        None,
+    )
+    if service is None:
+        return matches
+    buying_evidence = evidence_by_claim.get("buying_signals", [])
+    market_making_patterns = (
+        r"\bseeking (?:a )?(?:market makers?|liquidity providers?|liquidity partners?)\b",
+        r"\blooking for (?:a )?(?:market makers?|liquidity providers?|liquidity partners?)\b",
+        r"\bmarket[ -]making partner(?:ship)?\b",
+        r"\bliquidity partner(?:ship)?\b",
+        r"\b(?:need|needs|require|requires) (?:a )?(?:market maker|liquidity provider)\b",
+    )
+    market_launch_patterns = (
+        r"\btoken generation event\b", r"\bTGE\b", r"\btoken launch\b",
+        r"\bexchange listing\b", r"\bnew trading pair\b",
+    )
+    hft_need_patterns = (
+        r"\b(?:hiring|recruiting) (?:quantitative researchers?|low[ -]latency engineers?|execution traders?|systematic traders?)\b",
+        r"\bseeking (?:HFT|high[ -]frequency trading|low[ -]latency) (?:technology|infrastructure|partners?|execution)\b",
+        r"\bbuilding (?:an? )?(?:HFT|high[ -]frequency trading) (?:team|infrastructure|platform|desk)\b",
+        r"\bexpanding (?:its )?(?:HFT|high[ -]frequency trading|low[ -]latency trading) (?:team|infrastructure|operations)\b",
+    )
+
+    def build_buyer_match(
+        opportunity_type: str,
+        signal_patterns: tuple[str, ...],
+        required_metrics: dict[str, float],
+        optional_metrics: tuple[str, ...],
+        context_claims: tuple[str, ...],
+        *,
+        launch_requires_market_quality: bool = False,
+    ) -> dict[str, Any] | None:
+        signal_evidence = [
+            item for item in buying_evidence
+            if isinstance(item.get("excerpt"), str)
+            and any(re.search(pattern, item["excerpt"], re.IGNORECASE) for pattern in signal_patterns)
+        ]
+        if not signal_evidence:
+            return None
+        if launch_requires_market_quality and not evidence_by_claim.get("market_quality_need"):
+            if not any(
+                re.search(pattern, item["excerpt"], re.IGNORECASE)
+                for item in signal_evidence for pattern in market_making_patterns
+            ):
+                return None
+        if any(
+            isinstance(metrics.get(name), bool)
+            or not isinstance(metrics.get(name), (int, float))
+            or metrics[name] < threshold
+            for name, threshold in required_metrics.items()
+        ):
+            return None
+        matched_claims = ["buying_signals"] + [
+            claim for claim in context_claims if evidence_by_claim.get(claim)
+        ]
+        source_items = [
+            item for claim in matched_claims for item in evidence_by_claim.get(claim, [])
+            if isinstance(item.get("source_url"), str)
+        ]
+        source_groups = set()
+        for item in source_items:
+            parsed = urlparse(item["source_url"])
+            if parsed.scheme == "https" and parsed.hostname:
+                source_groups.add(_source_group(parsed.hostname))
+        if len(source_groups) < 2:
+            return None
+        metric_names = list(required_metrics) + [
+            name for name in optional_metrics
+            if isinstance(metrics.get(name), (int, float)) and not isinstance(metrics.get(name), bool)
+        ]
+        matched_metrics = {
+            name: {
+                "value": float(metrics[name]),
+                **({"minimum": required_metrics[name]} if name in required_metrics else {}),
             }
-            if len(type_metrics) != len(spec["metrics"]):
-                continue
-            for name in spec["optional_metrics"]:
-                if (name in metrics and isinstance(metrics[name], (int, float))
-                        and not isinstance(metrics[name], bool)):
-                    type_metrics[name] = {"value": float(metrics[name])}
-            recommendation = dict(match)
-            recommendation["opportunity_type"] = opportunity_type
-            recommendation["opportunity_type_claim"] = spec["claim"]
-            recommendation["matched_claims"] = list(dict.fromkeys(
-                [*match.get("matched_claims", []), spec["claim"]]
-            ))
-            recommendation["matched_metrics"] = type_metrics
-            recommendation["service_fit_score"] = round(
-                sum(item["value"] for item in type_metrics.values()) / len(type_metrics), 1,
-            )
-            recommendation["service_fit_score_method"] = (
-                "ARITHMETIC_MEAN_OF_OPPORTUNITY_TYPE_METRICS_V1; NOT A PROBABILITY"
-            )
-            sources = list(match.get("evidence_sources", []))
-            known_urls = {item.get("source_url") for item in sources}
-            for item in supporting:
-                url = item.get("source_url")
-                if isinstance(url, str) and url not in known_urls:
-                    sources.append({
-                        "claim": spec["claim"],
-                        "source_url": url,
-                        "excerpt": item.get("excerpt", ""),
-                    })
-                    known_urls.add(url)
-            recommendation["evidence_sources"] = sources
-            recommendation["reason"] = (
-                f"{opportunity_type} opportunity: separate service-specific activity evidence, "
-                "professional context and buying signals are present."
-            )
-            recommendation["pitch_brief"] = dict(match["pitch_brief"])
-            recommendation["pitch_brief"]["opportunity_type"] = opportunity_type
-            expanded.append(recommendation)
-    return expanded
+            for name in metric_names
+        }
+        score = round(sum(metrics[name] for name in metric_names) / len(metric_names), 1)
+        sources = []
+        seen_urls = set()
+        for item in source_items:
+            url = item.get("source_url")
+            if url and url not in seen_urls:
+                sources.append({
+                    "claim": item.get("claim"),
+                    "source_url": url,
+                    "excerpt": item.get("excerpt", ""),
+                })
+                seen_urls.add(url)
+        result = {
+            "service_id": service["id"],
+            "service_name": service["name"],
+            "description": service["description"],
+            "opportunity_type": opportunity_type,
+            "opportunity_type_claim": "buying_signals",
+            "fit": "STRONG" if len(matched_claims) >= 3 else "DIRECT",
+            "service_fit_score": score,
+            "service_fit_score_method": "ARITHMETIC_MEAN_OF_OPPORTUNITY_TYPE_METRICS_V1; NOT A PROBABILITY",
+            "matched_claims": matched_claims,
+            "independent_required_source_groups": sorted(source_groups),
+            "matched_metrics": matched_metrics,
+            "evidence_sources": sources,
+            "reason": (
+                f"Buyer-side {opportunity_type} need is explicitly signalled, "
+                "supported by independent sources and meets the service metric floors. "
+                "Existing HFT or market-making activity is not required."
+            ),
+            "pitch_brief": {
+                "business_need_to_validate": service["customer_problem"],
+                "recommended_service": service["name"],
+                "opportunity_type": opportunity_type,
+                "value_proposition": service["value_proposition"],
+                "outreach_angle": (
+                    "Reference the prospect's public buying signal and independently "
+                    "corroborated business context. Validate whether the need is current "
+                    "and whether external support is being considered."
+                ),
+                "opening_evidence": sources[0] if sources else None,
+                "recommended_cta": service["recommended_cta"],
+                "decision_maker": {
+                    "status": "NOT_ESTABLISHED_BY_SERVICE_MATCH",
+                    "instruction": "Use only a separately verified contact record; do not infer a person's identity or role.",
+                },
+            },
+        }
+        return result
+
+    market_match = build_buyer_match(
+        "market_making",
+        market_making_patterns + market_launch_patterns,
+        {"buying_signals": 60},
+        ("market_quality_need", "professional_maturity", "commercial_capacity",
+         "liquidity_and_trading_activity"),
+        ("company_identity_and_first_party_presence", "market_quality_need",
+         "institutional_or_professional_presence", "commercial_capacity",
+         "market_making_activity"),
+        launch_requires_market_quality=True,
+    )
+    if market_match:
+        matches.append(market_match)
+
+    hft_match = build_buyer_match(
+        "hft",
+        hft_need_patterns,
+        {"buying_signals": 60, "professional_maturity": 65},
+        ("liquidity_and_trading_activity", "commercial_capacity"),
+        ("company_identity_and_first_party_presence",
+         "institutional_or_professional_presence", "commercial_capacity", "hft_activity"),
+    )
+    if hft_match:
+        matches.append(hft_match)
+    return sorted(matches, key=lambda item: item.get("service_fit_score", 0), reverse=True)
 
 
 _SERVICE_BUYER_ROLE_PATTERNS = {
