@@ -62,6 +62,8 @@ def test_hft_and_market_making_are_separate_opportunity_types_under_one_service(
          "excerpt": "Provides market making across multiple venues."},
         {"claim": "hft_activity", "source_url": "https://maker.example/technology",
          "excerpt": "Operates high-frequency trading and low-latency execution systems."},
+        {"claim": "buying_signals", "source_url": "https://maker.example/careers",
+         "excerpt": "Hiring low-latency engineers for HFT infrastructure."},
     ])
     matches = match_services_to_prospect_evidence(
         "market_making_hft", decision["evidence"], decision["score_breakdown"],
@@ -74,9 +76,7 @@ def test_hft_and_market_making_are_separate_opportunity_types_under_one_service(
         "market_making", "hft",
     }
     assert len({item["service_fit_score"] for item in market_opportunities}) == 2
-    assert all(item["opportunity_type_claim"] in {
-        "market_making_activity", "hft_activity",
-    } for item in market_opportunities)
+    assert all(item["opportunity_type_claim"] == "buying_signals" for item in market_opportunities)
     assert all(item["pitch_brief"]["opportunity_type"] == item["opportunity_type"] for item in market_opportunities)
     assert any(item["opportunity_type"] == "cex_dex_liquidity" for item in matches)
 
