@@ -152,3 +152,12 @@ def test_maker_checker_rejects_maker_from_different_issuer():
             lookup_for({"companies:promote"}),
         )
 
+
+
+
+def test_maker_checker_authorization_rejects_read_only_operations():
+    with pytest.raises(ReviewerAuthorizationError, match="does not permit maker-checker"):
+        authorize_independent_reviewer_operation(
+            reviewer("checker-subject"), "audit.read", (ISSUER, SUBJECT),
+            lookup_for({"audit:read"}),
+        )
