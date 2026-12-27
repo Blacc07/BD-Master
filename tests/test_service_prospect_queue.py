@@ -73,6 +73,9 @@ def test_service_prospect_queue_finds_payment_buyers_without_legacy_qualificatio
     assert prospect["status"] == "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW"
     assert prospect["submission_eligible"] is False
     assert prospect["outreach_authorized"] is False
+    assert prospect["service_id"] == "crypto-payment-infrastructure"
+    assert prospect["service_name"] == "Crypto Payment Infrastructure"
+    assert len(prospect["opportunity_id"]) == 64
     assert prospect["service_recommendations"][0]["service_id"] == "crypto-payment-infrastructure"
     assert prospect["decision_maker_count"] == 1
     assert prospect["contact_research_status"] == "VERIFIED_PUBLIC_CONTACTS_AVAILABLE"
@@ -131,7 +134,8 @@ def test_service_prospects_cli_exports_candidate_queue(monkeypatch, tmp_path, ca
     ])
     result = json.loads(capsys.readouterr().out)
     assert result["exported"] is True
-    assert result["prospect_count"] == 1
+    assert result["opportunity_count"] == 1
+    assert result["company_count"] == 1
     assert result["outreach_authorized"] is False
     assert destination.exists()
 
@@ -195,9 +199,8 @@ def test_service_prospect_queue_finds_cex_dex_liquidity_buyer_without_hft_activi
     prospects = repo.list_service_prospect_candidates("market_making_hft")
 
     assert len(prospects) == 1
-    assert [item["service_id"] for item in prospects[0]["service_recommendations"]] == [
-        "cex-dex-liquidity-management",
-    ]
+    assert prospects[0]["service_id"] == "cex-dex-liquidity-management"
+    assert prospects[0]["service_recommendation"]["service_id"] == "cex-dex-liquidity-management"
     assert prospects[0]["submission_eligible"] is False
     assert prospects[0]["outreach_authorized"] is False
 
