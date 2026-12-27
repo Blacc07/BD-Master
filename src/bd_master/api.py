@@ -88,6 +88,56 @@ def _json_object(raw: bytes) -> dict:
     return value
 
 
+def _list_first_party_verifications_authorized(repository, principal, company_id: str) -> dict:
+    """Authorize and read reviewer-visible assessments in one SQLite snapshot."""
+    with repository._connect() as connection:
+        connection.execute("BEGIN")
+
+        def lookup(principal_id):
+            if (not isinstance(principal_id, tuple) or len(principal_id) != 2
+                    or any(not isinstance(value, str) or not value.strip()
+                           for value in principal_id)):
+                return None
+            row = connection.execute(
+                """SELECT issuer,subject,tenant_id,enabled,updated_at
+                   FROM reviewer_principals WHERE issuer=? AND subject=?""",
+                principal_id,
+            ).fetchone()
+            if row is None:
+                return None
+            capabilities = connection.execute(
+                """SELECT capability FROM reviewer_capabilities
+                   WHERE issuer=? AND subject=? ORDER BY capability""",
+                principal_id,
+            ).fetchall()
+            return {
+                "issuer": row["issuer"], "subject": row["subject"],
+                "tenant_id": row["tenant_id"], "enabled": row["enabled"] == 1,
+                "capabilities": frozenset(item["capability"] for item in capabilities),
+                "updated_at": row["updated_at"],
+            }
+
+        authorize_reviewer(principal, "evidence:review", lookup)
+        rows = connection.execute(
+            """SELECT a.assessment_id,a.company_id,a.pipeline,a.source_url,a.retrieved_at,
+                      a.assessment_status,a.verified_claim_count,a.assessment_json,
+                      a.review_status,a.qualification_usable,a.created_at,
+                      r.review_id,r.decision AS review_decision,r.evidence_count,
+                      r.reviewer,r.reviewed_at,r.notes AS review_notes
+               FROM first_party_verification_assessments a
+               LEFT JOIN first_party_verification_reviews r ON r.assessment_id=a.assessment_id
+               WHERE a.company_id=? ORDER BY a.assessment_id LIMIT 50""",
+            (company_id,),
+        ).fetchall()
+    assessments = []
+    for row in rows:
+        item = dict(row)
+        item["qualification_usable"] = bool(item["qualification_usable"])
+        item["assessment"] = json.loads(item.pop("assessment_json"))
+        assessments.append(item)
+    return {"assessments": assessments}
+
+
 class ReviewerAPI:
     """Authenticated, bounded, fail-closed reviewer mutation API."""
 
@@ -198,13 +248,11 @@ class ReviewerAPI:
                     )
                 match = re.fullmatch(r"/v1/companies/([^/]+)/first-party-verifications", path)
                 if match:
-                    authorize_reviewer(
-                        principal, "evidence:review",
-                        self.repository.get_reviewer_authorization,
-                    )
                     return self._response(
                         start_response, "200 OK",
-                        {"assessments": self.repository.list_first_party_verifications(match.group(1))},
+                        _list_first_party_verifications_authorized(
+                            self.repository, principal, match.group(1),
+                        ),
                     )
                 if path == "/v1/reviewer-admin/requests":
                     return self._response(
