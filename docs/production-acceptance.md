@@ -28,7 +28,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-27
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Current code/test head: `56560975576574d82939300a95970862d6755d26`. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Current code/test head: `2ecfec6053cb2630d207a7bb7a7315559889a9ba`. PR #56 remains open, draft and unmerged.
 
 Recent reviewer-security implementation on this branch:
 - Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
@@ -39,7 +39,7 @@ Recent reviewer-security implementation on this branch:
 - CLI human-review mutation commands fail closed; legacy repository actor-string methods remain a migration blocker and must not be exposed by production routes.
 - Updated reviewer mutation inventory, API architecture and HFT corroboration operating documentation.
 
-**CI status:** GitHub returned no push or pull-request workflow runs associated with exact head `56560975576574d82939300a95970862d6755d26`. The latest tests added in this integration session have not been executed by CI; no pass is claimed. Prior zero-step runner-allocation failures and historical green runs do not verify this head.
+**CI status:** Exact-head push run #3252 (`52056367723`) and pull-request run #3253 (`52056371826`) both completed as failures before any job steps; both job-only reruns also completed without steps or retrievable logs. No pytest execution or pass is established for this head. Prior zero-step runner-allocation failures and historical green runs do not verify this head.
 
 **Operational acceptance remains pending:** real Entra tenant/app registration and Conditional Access/MFA configuration; production TLS proxy and service identity; retirement or blocking of all remaining direct repository mutation paths; independent S3 Object Lock audit sink configuration and live acknowledgement drill; protected production-state environment/secret; real upload/download/decrypt/restore and application reconciliation; live-source smoke test; real-prospect shadow trials for both pipelines; monitoring/runbook verification; successful full CI on the exact release head; independent security review and operational sign-off. No production workflow or schedule has been activated.
 
