@@ -35,7 +35,7 @@ from bd_master.models import Company, Evidence, Pipeline
             {
                 "company_identity_and_first_party_presence": "https://example.com/about",
                 "operational_business": "https://example.com/operations",
-                "crypto_payment_product_or_infrastructure": "https://example.com/payments",
+                "crypto_payment_integration_intent": "https://example.com/payment-intent",
                 "business_customer_or_merchant_focus": "https://example.com/merchants",
                 "commercial_capacity": "https://example.com/capacity",
                 "verified_payment_activity": "https://processor.example/activity",
