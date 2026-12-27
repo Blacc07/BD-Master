@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import tomllib
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 from typing import Any
