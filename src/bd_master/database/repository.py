@@ -1777,8 +1777,8 @@ class SQLiteRepository:
         self, company_id: str, candidate_id: int, decision: str,
         actor: str, notes: str = "",
     ) -> dict:
-        _reject_legacy_reviewer_mutation("Public contact candidate review")
         """Record an explicit analyst decision; approval creates a normal public contact."""
+        _reject_legacy_reviewer_mutation("Public contact candidate review")
         if not isinstance(actor, str) or not actor.strip():
             raise ValueError("An actor label is required")
         if decision not in {"APPROVE_AS_CONTACT", "REJECT"}:
