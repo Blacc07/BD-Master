@@ -501,14 +501,12 @@ def create_pipeline_evidence(
 
     selected_pipeline = Pipeline(pipeline).value
     shared_claims = {
-        "company_identity_and_first_party_presence", "buying_signals",
-        "commercial_capacity", "retail_only_signal", "consumer_only_signal",
-        "unsupported_entity", "operational_business",
+        "buying_signals", "commercial_capacity", "retail_only_signal",
+        "consumer_only_signal", "unsupported_entity", "operational_business",
     }
     pipeline_claims = (
         shared_claims | {
             "market_making_or_hft_activity", "institutional_or_professional_presence",
-            "company_exchange_account_control", "verified_company_trading_activity",
             "market_quality_need", "company_exchange_symbol_attribution",
         }
         if selected_pipeline == Pipeline.MARKET_MAKING_HFT.value
