@@ -1,8 +1,6 @@
 # Entra reviewer authentication boundary
 
-Status: fail-closed token verifier, read-only SQLite reviewer lookup, fixed operation policy,
-maker-checker helper, and atomic review transaction primitive implemented. No HTTP service,
-production mutation route, or administrator provisioning path is enabled. Not production-ready.
+Status: fail-closed Entra token verifier, bounded WSGI reviewer API, one-time two-person bootstrap, reviewer administration workflow, fixed operation policy, maker-checker enforcement, and protected mutation services implemented. Runtime tenant configuration, TLS proxy, real credentials, audit infrastructure, and operational acceptance remain deployment gates.
 
 ## Required runtime configuration
 
@@ -50,6 +48,33 @@ and missing capabilities fail closed. A production implementation must make
 revocation effective promptly and must not trust caller-supplied reviewer names
 or role/capability fields.
 
+## Reviewer API and controlled bootstrap
+
+The WSGI application is `bd_master.api:ReviewerAPI` and can be started with `python -m bd_master.api`. Startup fails unless `BD_MASTER_DB_PATH` and all Entra configuration values above are present. The development server binds to `127.0.0.1:8765` by default; it is not a TLS server and must remain behind an approved TLS-terminating reverse proxy with access controls, rate limits, request logging, and health monitoring. No permissive CORS policy is enabled.
+
+Mutation requests require a verified bearer token, `Content-Type: application/json`, a bounded body (64 KiB maximum), duplicate-key-free JSON object, and an `Idempotency-Key` header (8–128 characters). Responses use `Cache-Control: no-store` and generic error bodies. Routes are limited to signal review/promotion, HFT independent-evidence review, public-contact candidate review, first-party verification review, and reviewer-admin request/decision. Each route invokes a fixed protected service; request payloads cannot select capabilities or operation identifiers.
+
+The first reviewer administrators are bootstrapped offline from the protected application host using two separately authenticated Entra access tokens:
+
+```bash
+BD_MASTER_DB_PATH=/protected/path/bd_master.sqlite3 \\
+BD_REVIEW_BOOTSTRAP_FIRST_TOKEN="$FIRST_ADMIN_ACCESS_TOKEN" \\
+BD_REVIEW_BOOTSTRAP_SECOND_TOKEN="$SECOND_ADMIN_ACCESS_TOKEN" \\
+python -m bd_master.bootstrap_reviewers
+```
+
+Both tokens must satisfy the same tenant, client allowlist, app-role, and authentication-context policy as normal API requests. The bootstrap requires two distinct subjects in the same tenant, runs only when the reviewer registry is empty, inserts both administrators with the minimal `reviewers:administer`, `signals:read`, and `audit:read` grants, and writes two outbox events atomically. The command removes both token variables from its process environment before authentication. It cannot be repeated after any reviewer exists. The two administrators can then use the maker/checker admin-request API to provision other reviewers. Restrict bootstrap to an approved console session and remove token material from the shell/session immediately after use.
+
+Available endpoints (all POST except `/health`):
+
+- `/v1/reviews/signals/{signal_id}`
+- `/v1/reviews/signals/{signal_id}/promote`
+- `/v1/reviews/hft-independent-evidence`
+- `/v1/reviews/public-contact-candidates/{candidate_id}`
+- `/v1/reviews/first-party-verifications/{assessment_id}`
+- `/v1/reviewer-admin/requests`
+- `/v1/reviewer-admin/requests/{request_id}/decision`
+
 ## Deliberate non-goals and remaining blockers
 
 The transaction primitive atomically authorizes a fixed operation, reserves a
@@ -61,19 +86,11 @@ A separate S3 Object Lock COMPLIANCE sink, bounded delivery worker, CLI command,
 and manual-only GitHub Actions workflow are implemented. They require a
 separate audit AWS account, cross-account workload role, versioned Object Lock
 bucket, KMS key, protected GitHub environment, and real live delivery drill;
-none of those resources has been configured or verified. No HTTP routes,
-protected mutation call sites, or authenticated administrator provisioning
-path is enabled. It
-also does not prove that the tenant has configured Conditional Access, MFA,
-the authentication context, app roles, or client assignments.
+none of those resources has been configured or verified. The code does not prove that the tenant has configured Conditional Access, MFA,
+the authentication context, app roles, or client assignments. The API has not
+been deployed behind a production TLS proxy or tested against a real tenant.
 
-Before any review endpoint can be enabled, implement and test a separately
-authenticated administrative provisioning and revocation process; wire every
-legacy review mutation through the transaction boundary; configure the real
-Entra tenant; configure the cross-account S3 audit environment and complete a
-live delivery/restore drill; add end-to-end HTTP tests; and obtain independent
-security review. Keep all production review mutations disabled until those
-gates and real tenant configuration are verified.
+Before production enablement, configure the real Entra tenant and two bootstrap administrators; migrate or permanently block every direct repository mutation path; deploy behind a production TLS proxy; configure the cross-account S3 audit environment and complete a live delivery/restore drill; run end-to-end HTTP tests against the real tenant; and obtain independent security review. Keep production review mutations disabled until those gates and real tenant configuration are verified.
 
 
 ## Operation authorization and maker-checker policy
@@ -107,10 +124,7 @@ audit-outbox event plus immutable response in the same `BEGIN IMMEDIATE`
 transaction. The callback must use only the supplied SQLite connection.
 Failures roll back all state, audit, and idempotency writes together.
 
-The primitive is not yet called by legacy CLI repository methods and does not
-make those methods a production service boundary. HTTP handlers must be added
-and all protected mutation call sites must be migrated before the service can
-be enabled. Tests exercise transaction commit, replay, conflict, rollback,
+The primitive is not called by every legacy repository method. The CLI mutation handlers now fail closed; direct Python repository calls remain a privileged bypass until the remaining legacy methods are removed or made fail-closed. The WSGI API is the supported protected entry point, but it is not enabled in production until deployment and real-tenant acceptance gates pass. Tests exercise transaction commit, replay, conflict, rollback,
 authorization denial, and maker-checker behavior.
 
 
@@ -137,11 +151,6 @@ reviewer-administration capability, rechecks the request inside the protected
 transaction, and atomically applies or rejects it with an audit-outbox event.
 Approval updates the request decision metadata exactly once. The previous
 direct provision/revoke functions are disabled because they accepted a
-caller-supplied maker identity. These services are not exposed through HTTP or
-CLI.
+caller-supplied maker identity. These services are exposed through the reviewer API; deployment and live-tenant verification remain outstanding.
 
-A first administrator cannot be created by these functions because that would
-be circular and unsafe. A controlled bootstrap must be designed and approved
-by the tenant/security administrators before any reviewer can be provisioned.
-Direct SQLite access remains a privileged trust boundary and must be restricted
-to the service/operator host.
+The separate two-person bootstrap command authenticates two distinct Entra principals and creates the initial administrators only when the registry is empty. Direct SQLite access remains a privileged trust boundary and must be restricted to the service/operator host.
