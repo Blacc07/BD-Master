@@ -85,7 +85,17 @@ jobs:
             --db data/bd_master.sqlite3 \
             --research-contacts --max-contact-companies 10 \
             --export-csv data/service-prospects.csv
-      - name: Verify SQLite state after discovery and qualification
+      - name: Hand off new service prospects to the human Telegram group when configured
+        env:
+          BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}
+          BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "${BD_MASTER_TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${BD_MASTER_TELEGRAM_CHAT_ID:-}" ]; then
+            echo "Telegram handoff not configured; keeping discovery and database operation independent."
+          else
+            python -m bd_master.telegram_handoff --csv data/service-prospects.csv --db data/bd_master.sqlite3
+          fi
+      - name: Verify SQLite state after discovery and human handoff
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
       - name: Generate read-only portfolio readiness report
         run: |
