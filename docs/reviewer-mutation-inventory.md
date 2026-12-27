@@ -27,22 +27,25 @@ audit-outbox insertion to `execute_protected_review_transaction`.
 - All route-facing services require a verified Entra principal and fixed operation name. They use live registry grants, stable issuer/subject attribution, idempotency and the transactional audit outbox.
 - Maker-checker mutations are available only through persisted `review_action_requests`: the maker's verified identity and immutable operation payload are recorded first; the checker decision loads the maker from that row; approval changes the request state in the same transaction as the business mutation and outbox event. The API does not accept a caller-supplied maker subject. For operations that record reviewer notes, approval requires notes from the authenticated checker; maker-authored notes remain attached to the immutable request and are never substituted for the checker's decision notes.
 
-## Remaining legacy mutation surfaces
+## Retired actor-label review mutations
 
-| Repository method | Mutation | Required protected operation |
-| --- | --- | --- |
-| `promote_signal` | Creates company, evidence and opportunity; links discovery signal | `promote_discovery_signal` now provides the protected path; legacy method still must be removed or blocked |
-| `review_hft_independent_evidence` | Creates immutable HFT evidence attestation | Protected service and persisted maker-checker request exist; legacy repository method still must be removed or blocked |
-| `review_hft_external_corroboration` | Legacy actor-string wrapper remains for compatibility | Protected `hft_corroboration.review` service and persisted maker-checker request now exist; legacy wrapper must be removed or blocked after callers migrate |
-| `review_first_party_verification` | Legacy actor-string wrapper remains for compatibility; protected service is now available | `first_party_verification.review` with maker-checker |
-| `review_public_contact_candidate` | Records decision and may create contact | `public_contact.review` with maker-checker |
-| `add_contact` | Legacy actor-string method creates a public contact from a `Contact` value | Protected `contact.create` now supports direct contact submission through persisted maker-checker review; `public_contact.review` separately approves extracted candidates. The legacy method remains disabled and unexposed. |
-| `add_evidence` | Legacy actor-string method creates pipeline evidence | `evidence.create` protected service and persisted maker-checker request; legacy method remains unexposed |
-| `save_reviewed_commercial_metric` | Legacy actor-string method creates evidence-backed metric | `reviewed_metric.create` protected service and persisted maker-checker request; legacy method remains unexposed |
-| `review_crypto_payment_metric_claim` | Legacy actor-string method may create first-party reviewed evidence and commercial metric | `payment_claim.review` protected service and persisted maker-checker request; legacy method remains unexposed |
-| Crypto-payment external corroboration decision | External publisher candidates are persisted as unreviewed, non-qualifying records | Protected `crypto_payment_corroboration.review` service and persisted maker-checker request now require exact first-party amount/unit/explicit-period match, independent publisher confirmation, and publication-date confirmation before creating `payment_activity` evidence/metric |
-| `qualify_opportunity` | Legacy actor-label recalculation of pipeline hard gates, score and reasons | Intentionally retired; it is not a supported manual-review workflow. The production replacement is the deterministic reviewed-evidence adapter plus `evaluate_candidate`, followed by HMAC-authenticated `save_automated_decision`. That persistence path writes the immutable qualification decision, projects its status/score/reasons into the shared `opportunities` table, and records the authenticated analyst principal in the audit log. Regression tests cover eligible and monitor projections, audit attribution, eligibility consistency and idempotency. This is a deliberate policy-engine replacement, not a claim of byte-for-byte parity with the older `qualify()` scoring algorithm. No separate manual recalculation endpoint is planned; operators rerun autonomous evaluation from reviewed evidence. |
-| Other reviewer-labelled methods | May persist human decisions or evidence | Inventory and classify before route exposure |
+The following direct repository methods are deliberately fail-closed. They remain present only for compatibility and raise LegacyReviewerMutationDisabled before touching domain state. They are not supported routes or trusted operator workflows.
+
+| Legacy repository method | Protected replacement |
+| --- | --- |
+| update_signal_review | review_discovery_signal — signal.review |
+| promote_signal | promote_discovery_signal — signal.promote with persisted maker/checker request |
+| review_hft_independent_evidence | review_hft_independent_evidence — hft_independent_evidence.review |
+| review_hft_external_corroboration | Protected hft_corroboration.review service |
+| review_first_party_verification | Protected first_party_verification.review service |
+| review_public_contact_candidate | Protected public_contact.review service |
+| add_contact | create_public_contact or review_public_contact_candidate |
+| add_evidence | create_pipeline_evidence — evidence.create |
+| save_reviewed_commercial_metric | create_reviewed_commercial_metric — reviewed_metric.create |
+| review_crypto_payment_metric_claim | review_crypto_payment_claim — payment_claim.review |
+| qualify_opportunity | Signed autonomous analyst evaluation and save_automated_decision; manual recalculation is retired |
+
+Research ingestion methods such as save_signals, save_first_party_verification, save_public_contact_candidates, save_hft_external_corroboration, save_crypto_payment_external_corroboration, and identity/activity candidate writers may still accept a fixed automation actor. They create only unreviewed, non-qualifying research records. They cannot publish reviewed evidence, create reviewed commercial metrics, or set submission_eligible=true.
 
 ## Migration rule
 
@@ -57,9 +60,7 @@ private/fail-closed.
 
 ## Release status
 
-This file and the authenticated signal-review, maker-checker promotion, evidence creation, metric creation, HFT independent-evidence, public-contact, first-party-verification, crypto-payment-claim, and HFT external-corroboration services are implementation steps, not
-proof that legacy methods are inaccessible. The WSGI reviewer HTTP API is implemented but not deployed or enabled in a production environment. The listed legacy repository methods remain a Gate 2 security blocker until migrated or blocked. The new `evidence.create` and `reviewed_metric.create` protected services and persisted maker-checker request paths replace the CLI evidence/metric-add paths; the legacy repository methods remain for compatibility and must not be exposed. HFT external-corroboration review is available through the protected API; its legacy CLI path remains disabled. The user-facing CLI mutation handlers now fail closed rather than calling these methods; read-only CLI paths remain available. The HTTP API routes maker-checker operations through persisted review requests and does not expose direct checker endpoints that accept a maker identity from the request.
-
+The human-review decision surface is closed at the repository layer: direct actor-label decision methods fail before mutation, and the legacy CLI mutation handlers fail closed before opening the database. Protected replacements use verified Entra principals, live registry grants, fixed operation policy, persisted maker/checker requests where required, idempotency and transactional audit-outbox writes. Research-ingestion methods remain available only for unreviewed/non-qualifying candidate storage. The WSGI reviewer API is implemented but is not deployed or enabled in production. Live Entra tenant configuration, TLS deployment, real-tenant end-to-end tests and independent security/operations sign-off remain release gates.
 
 ## Non-review research ingestion
 
@@ -68,8 +69,7 @@ Research CLI commands may persist source observations, first-party assessments, 
 
 ## Legacy CLI initialization hardening
 
-The `review set-state` and `review promote` legacy CLI commands now reject the actor-label mutation path before constructing `SQLiteRepository`. This avoids even creating/initializing a database as a side effect of a command that is deliberately disabled. Regression coverage replaces the repository factory with a test failure, proving the guard fires first. Read-only list/export commands retain their existing repository access. This does not make the legacy repository methods safe for untrusted direct callers; they remain internal-only and are still a release blocker until call sites are migrated or the methods are removed/fail-closed.
-
+The review set-state, review promote, evidence, contact, metric and qualification mutation commands fail closed before constructing SQLiteRepository. This avoids database initialization or other read-side effects on commands that are deliberately disabled. Read-only list/export commands retain their existing repository access. Direct repository decision methods are separately guarded by LegacyReviewerMutationDisabled; the remaining actor-labelled methods are research ingestion only and cannot create reviewed or qualified records.
 
 ## HFT legacy research-command guard ordering
 
@@ -78,15 +78,15 @@ The `research hft-review-corroboration` legacy CLI branch now checks the protect
 
 ## First-party verification read route
 
-The first-party verification assessment GET route now resolves the reviewer registry record and `evidence:review` capability and reads the requested assessment page within one SQLite transaction. This prevents a concurrent capability revocation from racing between authorization and data retrieval. The API tests cover both missing-capability and disabled-reviewer denial, plus a permitted read. The separate legacy repository mutation methods remain blocked from the CLI but are not yet universally inaccessible to trusted in-process callers; this distinction remains an explicit release gate.
-
+The first-party verification assessment GET route resolves the reviewer registry record and evidence:review capability and reads the requested assessment page within one SQLite transaction. This prevents a concurrent capability revocation from racing between authorization and data retrieval. The API tests cover missing-capability and disabled-reviewer denial, plus a permitted read. First-party review mutations are separate maker/checker operations; the legacy actor-label repository method fails closed.
 
 ## Direct actor-label decision methods disabled
 
-The public `SQLiteRepository` methods that previously accepted caller-supplied actor strings for reviewer decisions now fail immediately with `LegacyReviewerMutationDisabled`: signal state changes, signal promotion, HFT independent-evidence review, first-party verification review, public-contact candidate review, HFT external-corroboration review, and crypto-payment claim review. The same fail-closed guard now covers legacy direct pipeline evidence creation (`add_evidence`), public-contact creation (`add_contact`), reviewed commercial metric creation (`save_reviewed_commercial_metric`), and legacy opportunity recalculation (`qualify_opportunity`). Evidence and metric creation remain available only through the authenticated maker-checker services; both candidate approval and direct public-contact submission remain available through separate protected maker-checker operations. Autonomous qualification persists signed analyst decisions, but replacement of the legacy recalculation workflow is not yet demonstrated. The authenticated service layer already implements these decisions using verified principals, live registry authorization, operation policy, maker-checker controls where required, idempotency, and transactional audit outbox writes; it uses connection-scoped SQL rather than these legacy actor-string wrappers.
+The public SQLiteRepository methods that previously accepted caller-supplied actor strings for human-review decisions fail immediately with LegacyReviewerMutationDisabled: signal state changes and promotion, HFT independent/external corroboration review, first-party verification review, public-contact candidate review, crypto-payment claim review, pipeline evidence creation, public-contact creation, reviewed commercial metric creation, and legacy opportunity recalculation. Regression coverage verifies that these methods fail before touching repository state.
 
-Regression coverage asserts every disabled method fails closed before touching repository state. Legacy tests that exercised those actor-string decision wrappers and disabled CLI routes were removed in favour of the authenticated service tests and the new fail-closed regression. This is a material closure of the decision-method exposure, but the wider repository mutation inventory must still be audited for actor-labelled creation/qualification methods (including `add_evidence`, `add_contact`, `qualify_opportunity`, and `save_reviewed_commercial_metric`) before gate 1 can be declared complete.
+Protected replacements use verified principals, live registry authorization, fixed operation policy, maker/checker controls where required, idempotency and transactional audit-outbox writes. The autonomous qualification replacement uses fresh protected evidence, deterministic evaluation, HMAC-authenticated analyst decisions and immutable decision persistence.
 
+The remaining actor-labelled repository writers were audited separately: they are discovery/research ingestion or unreviewed candidate persistence. They do not create reviewed evidence or metrics, do not approve candidates, and do not set qualification eligibility. This is a privileged in-process database boundary, not a public API; production host access must remain restricted to the service/operator identity.
 
 ## Qualification recalculation retirement
 
