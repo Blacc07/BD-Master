@@ -66,6 +66,10 @@ Signals are stored with source/feed URL, article URL, publisher, publication dat
 
 The configured feeds are split by pipeline: Google News plus Finextra Trade Execution for HFT/electronic trading, and Google News plus Finextra Payments/Crypto for payment infrastructure. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that is currently manual-only.
 
+## Legacy CLI review mutations disabled
+
+Legacy CLI commands that mutate reviewer-controlled state (signal review/promotion, evidence creation/review, manual qualification, contact creation/review, commercial metric creation/review, and first-party verification review) now fail closed. A supplied `--actor`, `--reviewer`, or local GitHub CLI login is not an Entra-authenticated reviewer session and cannot authorize a protected mutation. Read-only queue/list/export commands remain available. The authenticated reviewer HTTP service must be deployed and configured before reviewer mutations can resume.
+
 ## Optional manual review and legacy promotion path
 
 Human review is an optional exception and audit path, not a required step in the autonomous decision engine. The legacy signal-promotion commands remain available for manual investigations and exceptional cases. A discovery signal is **not** itself a verified company or qualified opportunity; any automated discovery-to-company adapter must establish identity with attributable first-party evidence before creating a candidate. The legacy manual promotion command still requires an explicitly supplied company name, official HTTPS website, and first-party evidence URL, and creates a `REVIEW_REQUIRED` opportunity.
