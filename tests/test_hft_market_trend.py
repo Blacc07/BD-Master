@@ -6,7 +6,7 @@ import pytest
 from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master import __main__ as cli
 from bd_master.database.repository import SQLiteRepository
-from bd_master.models import Company, Evidence
+from bd_master.models import Company
 from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
 
 
@@ -171,16 +171,24 @@ def test_saved_repository_observations_feed_the_trend_report(tmp_path):
     repo = SQLiteRepository(database)
     company = Company("Trend Example Ltd", "https://trend.example")
     repo.save_company(company)
-    repo.add_evidence(
-        company.company_id, "market_making_hft",
-        Evidence(
-            "Official markets page", "https://trend.example/markets",
-            "company_exchange_symbol_attribution",
-            "Our Binance spot trading symbol is ABCUSDT.",
-            observed_at=AS_OF, confidence=0.95,
-        ),
-        actor="reviewer",
-    )
+    with repo._connect() as connection:
+        cursor = connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company.company_id, "market_making_hft", "Official markets page",
+             "https://trend.example/markets", "company_exchange_symbol_attribution",
+             "Our Binance spot trading symbol is ABCUSDT.", AS_OF.isoformat(), 0.95),
+        )
+        repo._insert_audit_outbox_event(
+            connection, event_id="fixture-hft-symbol-attribution",
+            event_type="pipeline_evidence.created",
+            actor_issuer="https://fixture-issuer", actor_subject="fixture-reviewer",
+            entity_type="company", entity_id=company.company_id,
+            payload={"operation":"test.fixture","details":{"evidence_id":int(cursor.lastrowid)},
+                     "maker_principal_id":["https://fixture-issuer","fixture-maker"]},
+            occurred_at=AS_OF.isoformat(),
+        )
 
     class Adapter:
         def __init__(self, timestamp):
