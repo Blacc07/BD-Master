@@ -533,3 +533,61 @@ def test_reviewer_admin_decision_api_requires_checker_notes(tmp_path, monkeypatc
     assert result["status"] == "400 Bad Request"
     assert body == {"error": "invalid_request"}
     assert called == []
+
+
+
+def _seed_api_reviewer(repo, capabilities):
+    from datetime import datetime, timezone
+
+    issuer = "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0"
+    subject = "reviewer-1"
+    now = datetime.now(timezone.utc).isoformat()
+    with repo._connect() as connection:
+        connection.execute(
+            """INSERT INTO reviewer_principals(
+                   issuer,subject,tenant_id,enabled,created_at,updated_at
+               ) VALUES(?,?,?,?,?,?)""",
+            (issuer, subject, "11111111-2222-3333-4444-555555555555", 1, now, now),
+        )
+        for capability in capabilities:
+            connection.execute(
+                """INSERT INTO reviewer_capabilities(
+                       issuer,subject,capability,granted_at,granted_by
+                   ) VALUES(?,?,?,?,?)""",
+                (issuer, subject, capability, now, "security-admin"),
+            )
+
+
+def test_first_party_verification_queue_requires_live_evidence_capability(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+
+    repo = SQLiteRepository(tmp_path / "first-party-api-denied.sqlite3")
+    _seed_api_reviewer(repo, {"review:signals"})
+    app = ReviewerAPI(repo, FakeAuthenticator())
+    result, body = invoke(
+        app, method="GET",
+        path="/v1/companies/company-1/first-party-verifications", body=b"",
+    )
+    assert result["status"] == "403 Forbidden"
+    assert body == {"error": "forbidden"}
+
+
+def test_first_party_verification_queue_is_company_scoped_and_authenticated(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+
+    repo = SQLiteRepository(tmp_path / "first-party-api-queue.sqlite3")
+    _seed_api_reviewer(repo, {"evidence:review"})
+    with repo._connect() as connection:
+        connection.execute(
+            """INSERT INTO companies(company_id,name,website,created_at)
+               VALUES(?,?,?,?)""",
+            ("company-1", "Example Market Makers", "https://example.com",
+             "2026-12-27T00:00:00+00:00"),
+        )
+    app = ReviewerAPI(repo, FakeAuthenticator())
+    result, body = invoke(
+        app, method="GET",
+        path="/v1/companies/company-1/first-party-verifications", body=b"",
+    )
+    assert result["status"] == "200 OK"
+    assert body == {"assessments": []}
