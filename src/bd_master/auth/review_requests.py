@@ -428,6 +428,7 @@ def decide_review_action_request(
         )
 
     from bd_master.auth.review_mutations import (
+        review_hft_external_corroboration,
         review_crypto_payment_claim,
         create_pipeline_evidence,
         create_reviewed_commercial_metric,
@@ -442,6 +443,8 @@ def decide_review_action_request(
         "review_request_id": request_id,
         "idempotency_key": idempotency_key,
     }
+    if operation == "hft_corroboration.review":
+        return review_hft_external_corroboration(repository, checker, **common, **payload)
     if operation == "payment_claim.review":
         return review_crypto_payment_claim(repository, checker, **common, **payload)
     if operation == "reviewed_metric.create":
