@@ -228,9 +228,95 @@ def match_services_to_prospect_evidence(
         "evidence": evidence,
         "score_breakdown": metrics,
     }
-    return match_services_to_qualified_decision(
+    base_matches = match_services_to_qualified_decision(
         candidate, catalogue, allow_prospect=True,
     )
+    if pipeline == "crypto_payments":
+        for match in base_matches:
+            match["opportunity_type"] = "crypto_payments_integration"
+        return base_matches
+
+    evidence_by_claim: dict[str, list[dict[str, Any]]] = {}
+    for item in evidence:
+        if isinstance(item, dict) and isinstance(item.get("claim"), str):
+            evidence_by_claim.setdefault(item["claim"], []).append(item)
+
+    opportunity_specs = {
+        "market_making": {
+            "claim": "market_making_activity",
+            "legacy_patterns": (r"\bmarket[ -]making\b", r"\bmarket[ -]maker\b",
+                                r"\bliquidity provider\b", r"\bprovide(?:s|d|ing)? liquidity\b"),
+            "metrics": ("liquidity_and_trading_activity", "market_quality_need", "buying_signals"),
+        },
+        "hft": {
+            "claim": "hft_activity",
+            "legacy_patterns": (r"\bhigh[ -]frequency trading\b", r"\bHFT\b",
+                                r"\blow[ -]latency trading\b"),
+            "metrics": ("liquidity_and_trading_activity", "professional_maturity", "buying_signals"),
+        },
+    }
+    expanded = []
+    for match in base_matches:
+        if match.get("service_id") == "cex-dex-liquidity-management":
+            item = dict(match)
+            item["opportunity_type"] = "cex_dex_liquidity"
+            expanded.append(item)
+            continue
+        if match.get("service_id") != "hft-market-making":
+            continue
+        for opportunity_type, spec in opportunity_specs.items():
+            supporting = list(evidence_by_claim.get(spec["claim"], []))
+            if not supporting:
+                # Backward compatibility for already-reviewed records created
+                # before the two explicit activity claims were introduced.
+                supporting = [
+                    item for item in evidence_by_claim.get("market_making_or_hft_activity", [])
+                    if isinstance(item.get("excerpt"), str)
+                    and any(re.search(pattern, item["excerpt"], re.IGNORECASE)
+                            for pattern in spec["legacy_patterns"])
+                ]
+            if not supporting:
+                continue
+            type_metrics = {
+                name: match["matched_metrics"][name]
+                for name in spec["metrics"]
+                if name in match.get("matched_metrics", {})
+            }
+            if len(type_metrics) != len(spec["metrics"]):
+                continue
+            recommendation = dict(match)
+            recommendation["opportunity_type"] = opportunity_type
+            recommendation["opportunity_type_claim"] = spec["claim"]
+            recommendation["matched_claims"] = list(dict.fromkeys(
+                [*match.get("matched_claims", []), spec["claim"]]
+            ))
+            recommendation["matched_metrics"] = type_metrics
+            recommendation["service_fit_score"] = round(
+                sum(item["value"] for item in type_metrics.values()) / len(type_metrics), 1,
+            )
+            recommendation["service_fit_score_method"] = (
+                "ARITHMETIC_MEAN_OF_OPPORTUNITY_TYPE_METRICS_V1; NOT A PROBABILITY"
+            )
+            sources = list(match.get("evidence_sources", []))
+            known_urls = {item.get("source_url") for item in sources}
+            for item in supporting:
+                url = item.get("source_url")
+                if isinstance(url, str) and url not in known_urls:
+                    sources.append({
+                        "claim": spec["claim"],
+                        "source_url": url,
+                        "excerpt": item.get("excerpt", ""),
+                    })
+                    known_urls.add(url)
+            recommendation["evidence_sources"] = sources
+            recommendation["reason"] = (
+                f"{opportunity_type} opportunity: separate service-specific activity evidence, "
+                "professional context and buying signals are present."
+            )
+            recommendation["pitch_brief"] = dict(match["pitch_brief"])
+            recommendation["pitch_brief"]["opportunity_type"] = opportunity_type
+            expanded.append(recommendation)
+    return expanded
 
 
 _SERVICE_BUYER_ROLE_PATTERNS = {
