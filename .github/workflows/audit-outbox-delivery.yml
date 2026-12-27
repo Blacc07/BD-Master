@@ -38,15 +38,6 @@ jobs:
             exit 1
           fi
 
-      - name: Require private repository before handling audit reports
-        env:
-          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
-        run: |
-          if [ "$REPOSITORY_PRIVATE" != "true" ]; then
-            echo "::error::Audit delivery reports may contain sensitive audit metadata. Make this repository private before running delivery."
-            exit 1
-          fi
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -130,18 +121,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p data
-          python -m bd_master audit-outbox-deliver             --db data/bd_master.sqlite3             --destination "$BD_MASTER_AUDIT_DESTINATION"             --kms-key-arn "$BD_MASTER_AUDIT_KMS_KEY_ARN"             --application-account-id "$BD_MASTER_AWS_APPLICATION_ACCOUNT_ID"             --audit-bucket-owner-account-id "$BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID"             --minimum-retention-days "$BD_MASTER_AUDIT_RETENTION_DAYS"             --worker-id github-actions-audit-outbox             | tee data/audit-delivery-report.json
+          # Keep event-level delivery details out of public Actions logs and artifacts.
+          # The authoritative event data is encrypted in the state branch and in
+          # the independently administered Object Lock sink.
+          python -m bd_master audit-outbox-deliver             --db data/bd_master.sqlite3             --destination "$BD_MASTER_AUDIT_DESTINATION"             --kms-key-arn "$BD_MASTER_AUDIT_KMS_KEY_ARN"             --application-account-id "$BD_MASTER_AWS_APPLICATION_ACCOUNT_ID"             --audit-bucket-owner-account-id "$BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID"             --minimum-retention-days "$BD_MASTER_AUDIT_RETENTION_DAYS"             --worker-id github-actions-audit-outbox             > "$RUNNER_TEMP/audit-delivery-report.json"
+          echo "Audit outbox delivery completed; event details remain in encrypted state and the independent audit sink."
 
       - name: Verify updated SQLite state
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
-
-      - name: Publish audit delivery report artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: bd-master-audit-delivery-report
-          path: data/audit-delivery-report.json
-          if-no-files-found: error
-          retention-days: 30
 
       - name: Encrypt, verify, and persist updated state
         env:
