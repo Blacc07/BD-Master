@@ -54,7 +54,7 @@ Jobs with `runner_id=0`, empty runner name and no steps did not execute pytest. 
 
 ## 8. Real-prospect shadow trial
 
-Follow `docs/real-prospect-shadow-trial.md` using an isolated copy of verified state. Use one genuine operating prospect for Market Making & HFT and one for Crypto Payments. Preserve identity/domain verification, exact source excerpts/URLs/timestamps, publisher relationships, pipeline hard gates, supported metrics, reviewer provenance, dedupe, freshness, decision explanations, audit records and internal submission results. Unknown evidence stays unresolved; do not lower thresholds. No email, messaging, trading, payment or other external action is permitted.
+Follow `docs/real-prospect-shadow-trial.md` using an isolated copy of verified state. Use four genuine, currently operating prospects, one each for HFT, Market Making, CEX/DEX Liquidity Management and Crypto Payment Infrastructure. HFT and Market Making share a pipeline but must be represented as distinct opportunity records. Preserve identity/domain verification, exact source excerpts/URLs/timestamps, publisher relationships, pipeline hard gates, supported metrics, reviewer provenance, dedupe, freshness, decision explanations, audit records and internal submission results. Unknown evidence stays unresolved; do not lower thresholds or substitute synthetic prospects. No email, messaging, trading, payment or other external action is permitted.
 
 ## 9. Independent security and operations sign-off
 
