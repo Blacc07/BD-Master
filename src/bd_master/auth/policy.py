@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from types import MappingProxyType
 from typing import Any
 
 from bd_master.auth.entra import (
@@ -14,7 +15,7 @@ from bd_master.auth.entra import (
 
 # Routes must authorize a named operation, never accept a capability name from
 # a request parameter or infer privileges from token role claims.
-REVIEW_OPERATION_CAPABILITIES: Mapping[str, str] = {
+REVIEW_OPERATION_CAPABILITIES: Mapping[str, str] = MappingProxyType({
     "signal.read": "signals:read",
     "signal.review": "signals:review",
     "signal.promote": "companies:promote",
@@ -29,7 +30,7 @@ REVIEW_OPERATION_CAPABILITIES: Mapping[str, str] = {
     "reviewed_metric.create": "metrics:review",
     "audit.read": "audit:read",
     "reviewer.administer": "reviewers:administer",
-}
+})
 
 
 MAKER_CHECKER_OPERATIONS = frozenset({
