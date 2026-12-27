@@ -24,7 +24,7 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
         writer = csv.writer(handle)
         writer.writerow([
             "opportunity_id", "company_id", "company_name", "website", "country", "pipeline", "service_id", "service_name", "status",
-            "opportunity_score", "evidence_confidence", "evaluated_at",
+            "opportunity_score", "service_fit_score", "service_fit_score_method", "evidence_confidence", "evaluated_at",
             "submission_eligible", "outreach_authorized", "reviewed_evidence_count",
             "decision_maker_count", "contact_research_status", "next_action", "score_breakdown_json", "service_recommendation_json",
             "decision_makers_json", "business_opportunities_json", "service_recommendations_json",
@@ -42,6 +42,8 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
                 _spreadsheet_safe(item.get("service_name", "")),
                 _spreadsheet_safe(item.get("status", "")),
                 _spreadsheet_safe(item.get("opportunity_score", "")),
+                _spreadsheet_safe(item.get("service_fit_score", "")),
+                _spreadsheet_safe(item.get("service_fit_score_method", "")),
                 _spreadsheet_safe(item.get("evidence_confidence", "")),
                 _spreadsheet_safe(item.get("evaluated_at", "")),
                 _spreadsheet_safe(item.get("submission_eligible", "")),
