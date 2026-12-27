@@ -77,6 +77,7 @@ def test_hft_and_market_making_are_separate_opportunity_types_under_one_service(
     assert all(item["opportunity_type_claim"] in {
         "market_making_activity", "hft_activity",
     } for item in market_opportunities)
+    assert all(item["pitch_brief"]["opportunity_type"] == item["opportunity_type"] for item in market_opportunities)
     assert any(item["opportunity_type"] == "cex_dex_liquidity" for item in matches)
 
 
