@@ -113,7 +113,14 @@ def create_reviewer_admin_request(
             connection, event_id=str(uuid4()), event_type="reviewer.admin.requested",
             actor_issuer=maker.issuer, actor_subject=maker.subject,
             entity_type="reviewer_admin_request", entity_id=request_id,
-            payload={"request": payload}, occurred_at=now,
+            payload={
+                "request": payload,
+                "authentication": {
+                    "client_id": maker.client_id,
+                    "auth_contexts": sorted(maker.auth_contexts),
+                    "token_fingerprint": maker.token_fingerprint,
+                },
+            }, occurred_at=now,
         )
         repository.complete_review_idempotency(
             connection, issuer=maker.issuer, subject=maker.subject,
