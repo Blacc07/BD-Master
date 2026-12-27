@@ -152,3 +152,15 @@ For each of the three services, BD Master must demonstrate:
 9. Outcome tracking through meetings, proposals, wins and revenue.
 
 This specification defines the commercial objective. It does not claim that live source adapters, contact coverage, production deployment or real-prospect acceptance are already complete.
+
+
+## Liquidity signal disposition (not an additional sellable service)
+
+Liquidity evidence must distinguish a buyer-side requirement from a venue-side partner programme and from competitor/internal-build activity. These are evidence dispositions, not new commercial services or substitutes for the four service opportunity types above.
+
+- `partner_channel`: a venue or protocol explicitly invites external professional market makers/liquidity providers to apply, join a programme or onboard. Route this to a human-reviewed venue-partnership queue. Capture programme mechanics (application, eligible entity/jurisdiction, supported products/pairs, API/FIX access, volume/capital thresholds, fee/rebate economics, quoting/RFQ obligations, SLAs and reporting). Do not mark it as a paid buyer or create a paid managed-service match from this signal alone.
+- `internal_build`: hiring or public statements about building an in-house quant, market-making or liquidity desk. Treat as a potential internal-build/competitor signal. It may justify monitoring or a carefully researched complementary capability hypothesis, but does not establish external procurement.
+- `provider_activity`: the company describes market-making/liquidity services it already provides. Treat as provider/peer evidence, not buyer intent.
+- `unclassified`: retain the evidence for analyst review without promotion.
+
+The triage helper `classify_liquidity_opportunity_signal` is deliberately a research classifier, not a qualification engine. It must not alter hard qualification gates, score dimensions, service catalogue IDs, CRM submission eligibility or outreach permissions. A separate, attributable procurement/outsourcing signal is still required before a company can qualify as a paid managed-service buyer. The same legal entity may legitimately have distinct partner-channel and paid-buyer records only when each record has its own evidence, use case, review decision and next action.
