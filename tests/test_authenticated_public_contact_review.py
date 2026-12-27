@@ -4,6 +4,7 @@ import pytest
 
 from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
 from bd_master.auth.review_mutations import review_public_contact_candidate
+from bd_master.auth.review_requests import create_review_action_request, decide_review_action_request
 from bd_master.database.repository import SQLiteRepository
 
 
@@ -119,3 +120,33 @@ def test_contact_review_rejects_missing_candidate_without_audit(tmp_path):
         )
     with repo._connect() as connection:
         assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 0
+
+
+def test_contact_review_request_approval_completes_request_with_contact_atomically(tmp_path):
+    repo = seeded_repository(tmp_path, filename="contact-request.sqlite3")
+    created = create_review_action_request(
+        repo, principal("contact-maker"), operation="public_contact.review",
+        payload={
+            "company_id": "company-1", "candidate_id": 1,
+            "decision": "APPROVE_AS_CONTACT",
+            "notes": "Public source and professional identity independently reviewed.",
+        },
+        notes="Maker submits candidate for independent contact approval.",
+        idempotency_key="contact-maker-request-0001",
+    )
+    request_id = created["response"]["request_id"]
+    result = decide_review_action_request(
+        repo, principal("contact-checker"), request_id=request_id,
+        decision="APPROVE", idempotency_key="contact-checker-decision-0001",
+    )
+    assert result["response"]["contact_inserted"] is True
+    with repo._connect() as connection:
+        request_row = connection.execute(
+            "SELECT status,decided_by_subject FROM review_action_requests WHERE request_id=?",
+            (request_id,),
+        ).fetchone()
+        contact = connection.execute("SELECT full_name FROM contacts").fetchone()
+        assert request_row["status"] == "APPROVED"
+        assert request_row["decided_by_subject"] == "contact-checker"
+        assert contact["full_name"] == "Alex Example"
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
