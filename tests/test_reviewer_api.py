@@ -239,3 +239,75 @@ def test_non_finite_json_numbers_are_rejected(tmp_path):
     result, body = invoke(app, body=b'{"target_state":"IN_REVIEW","notes":NaN}')
     assert result["status"] == "400 Bad Request"
     assert body == {"error": "invalid_request"}
+
+def test_api_checker_approval_uses_persisted_maker_and_commits_review_atomically(tmp_path):
+    from datetime import datetime, timezone
+    from bd_master.auth.entra import ReviewerPrincipal
+    from bd_master.auth.review_requests import create_review_action_request
+    from bd_master.database.repository import SQLiteRepository
+
+    repository = SQLiteRepository(tmp_path / "api-full-review.sqlite3")
+    issuer = "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0"
+    tenant = "11111111-2222-3333-4444-555555555555"
+    now = datetime.now(timezone.utc).isoformat()
+    with repository._connect() as connection:
+        for subject in ("maker-1", "reviewer-1"):
+            connection.execute(
+                """INSERT INTO reviewer_principals(
+                       issuer,subject,tenant_id,enabled,created_at,updated_at
+                   ) VALUES(?,?,?,1,?,?)""",
+                (issuer, subject, tenant, now, now),
+            )
+            connection.execute(
+                """INSERT INTO reviewer_capabilities(
+                       issuer,subject,capability,granted_at,granted_by
+                   ) VALUES(?,?,?,?,?)""",
+                (issuer, subject, "companies:promote", now, "bootstrap"),
+            )
+        connection.execute(
+            """INSERT INTO discovery_signals(
+                   signal_id,pipeline,source_name,feed_url,article_url,title,
+                   summary,observed_at,review_state
+               ) VALUES(?,?,?,?,?,?,?,?,?)""",
+            ("signal-1", "market_making_hft", "feed", "https://feed.example/rss",
+             "https://publisher.example/story", "Example story", "", now, "IN_REVIEW"),
+        )
+    maker = ReviewerPrincipal(
+        issuer=issuer, subject="maker-1", tenant_id=tenant,
+        client_id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        token_roles=frozenset({"Reviewer"}), auth_contexts=frozenset({"c1"}),
+    )
+    created = create_review_action_request(
+        repository, maker, operation="signal.promote",
+        payload={
+            "signal_id": "signal-1", "company_name": "Example Markets",
+            "website": "https://example.com",
+            "first_party_evidence_url": "https://example.com/about",
+            "first_party_evidence_excerpt": "Official company identity statement.",
+        },
+        notes="Maker's evidence-backed promotion proposal.",
+        idempotency_key="api-maker-request-0001",
+    )
+    request_id = created["response"]["request_id"]
+    app = ReviewerAPI(repository, FakeAuthenticator())
+    result, body = invoke(
+        app, path=f"/v1/review-requests/{request_id}/decision",
+        body=b'{"decision":"APPROVE"}',
+        idempotency="api-checker-decision-0001",
+    )
+    assert result["status"] == "200 OK"
+    assert body["response"]["status"] == "REVIEW_REQUIRED"
+    with repository._connect() as connection:
+        request_row = connection.execute(
+            "SELECT status,decided_by_subject FROM review_action_requests WHERE request_id=?",
+            (request_id,),
+        ).fetchone()
+        signal = connection.execute(
+            "SELECT review_state,reviewed_by,company_id FROM discovery_signals WHERE signal_id='signal-1'"
+        ).fetchone()
+        assert request_row["status"] == "APPROVED"
+        assert request_row["decided_by_subject"] == "reviewer-1"
+        assert signal["review_state"] == "PROMOTED_TO_COMPANY"
+        assert signal["reviewed_by"] == "reviewer-1"
+        assert signal["company_id"] is not None
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
