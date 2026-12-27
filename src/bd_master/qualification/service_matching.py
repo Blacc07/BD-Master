@@ -285,6 +285,9 @@ def match_services_to_prospect_evidence(
         if isinstance(item, dict) and isinstance(item.get("claim"), str):
             evidence_by_claim.setdefault(item["claim"], []).append(item)
 
+    excluded_buyer_dispositions = {
+        "partner_channel", "internal_build", "provider_activity",
+    }
     candidate = {
         "pipeline": pipeline,
         "prospect_eligible": True,
@@ -335,7 +338,11 @@ def match_services_to_prospect_evidence(
         r"\b(?:need|needs|require|requires|looking for) (?:an? )?(?:external )?(?:market maker|liquidity provider|liquidity support)\b",
         r"\b(?:improv(?:e|ing)|strengthen(?:ing)?|expand(?:ing)?) (?:its )?(?:market )?liquidity (?:depth|coverage|across venues)\b",
     )
-    cex_buying_evidence = evidence_by_claim.get("buying_signals", [])
+    cex_buying_evidence = [
+        item for item in evidence_by_claim.get("buying_signals", [])
+        if classify_liquidity_opportunity_signal(item.get("excerpt", ""))
+        not in excluded_buyer_dispositions
+    ]
     if not any(
         isinstance(item.get("excerpt"), str)
         and any(re.search(pattern, item["excerpt"], re.IGNORECASE) for pattern in cex_buyer_intent_patterns)
@@ -363,9 +370,6 @@ def match_services_to_prospect_evidence(
     )
     if service is None:
         return matches
-    excluded_buyer_dispositions = {
-        "partner_channel", "internal_build", "provider_activity",
-    }
     buying_evidence = [
         item for item in evidence_by_claim.get("buying_signals", [])
         if classify_liquidity_opportunity_signal(item.get("excerpt", ""))
