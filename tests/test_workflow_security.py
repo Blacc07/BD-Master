@@ -108,6 +108,9 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     assert "Encrypt lead and readiness reports for public-repository storage" in workflow
     assert "bd-master-encrypted-lead-reports" in workflow
     assert "bd-master-reports.tar.gz.gpg" in workflow
+    assert '[ -L "data/$report" ]' in workflow
+    assert '[ ! -s "data/$report" ]' in workflow
+    assert "Required lead report is missing, empty, or not a regular file" in workflow
     assert "tee data/autonomous-run-report.json" not in workflow
     assert "tee data/service-prospects-run-report.json" not in workflow
     assert "cat data/autonomous-run-report.json" not in workflow
