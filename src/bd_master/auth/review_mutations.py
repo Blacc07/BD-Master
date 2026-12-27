@@ -238,6 +238,9 @@ def review_hft_independent_evidence(
     claim: str,
     source_url: str,
     notes: str,
+    company_attribution_confirmed: bool = False,
+    claim_attribution_confirmed: bool = False,
+    source_independence_confirmed: bool = False,
     review_request_id: str | None = None,
     idempotency_key: str,
 ) -> dict:
@@ -254,6 +257,11 @@ def review_hft_independent_evidence(
         raise ValueError("Only the two independent HFT evidence claims can be reviewed here")
     if not isinstance(notes, str) or len(notes.strip()) < 20:
         raise ValueError("Review notes must contain at least 20 characters")
+    if not all(value is True for value in (
+        company_attribution_confirmed, claim_attribution_confirmed,
+        source_independence_confirmed,
+    )):
+        raise ValueError("Checker must explicitly confirm company attribution, claim attribution, and source independence")
     source = urlparse(source_url)
     try:
         standard_port = source.port in (None, 443)
