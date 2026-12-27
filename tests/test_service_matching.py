@@ -19,7 +19,7 @@ def _decision(*, eligible=True, pipeline="market_making_hft"):
         metrics = {"liquidity_and_trading_activity": 82.0, "market_quality_need": 74.0, "professional_maturity": 80.0, "buying_signals": 85.0, "ability_to_pay": 80.0}
     else:
         evidence = [
-            {"claim": "crypto_payment_product_or_infrastructure", "source_url": "https://pay.example/product", "excerpt": "Provides stablecoin payment infrastructure."},
+            {"claim": "crypto_payment_integration_intent", "source_url": "https://pay.example/product", "excerpt": "Plans to integrate stablecoin payments into its platform."},
             {"claim": "crypto_payment_product_or_infrastructure", "source_url": "https://payments-journal.example/company-profile", "excerpt": "Independent coverage describes the company's payment infrastructure."},
             {"claim": "operational_business", "source_url": "https://pay.example/about", "excerpt": "Operating payment company serving business customers."},
             {"claim": "business_customer_or_merchant_focus", "source_url": "https://pay.example/merchants", "excerpt": "Supports merchants and business customers."},
