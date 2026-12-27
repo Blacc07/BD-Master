@@ -41,21 +41,21 @@ Status: research shortlist only. These records are not qualified leads and do no
 **Official identity/domain:** https://quidax.com (verify the canonical domain/legal entity against company records before onboarding).  
 **First-party hiring source:** https://quidax.factorial.com/job_posting/trading-and-liquidity-strategy-lead-327684  
 **Observed signal:** Quidax's Trading and Liquidity Strategy Lead listing describes responsibility for spreads, order-book depth, fill rates, time-to-fill and slippage on core pairs including USDT/NGN; investigating thinning liquidity and one-sided books; sourcing liquidity through approved venues and counterparties; and improving market making with liquidity providers. The role reports to the CFO.  
-**Why this maps to CEX/DEX liquidity:** The source identifies explicit market-quality and liquidity-management work across an exchange/order-book, OTC desk and APIs. It is a credible need signal for a liquidity-management discussion, but it does not state that Quidax wants to outsource the function.  
+**Interpretation:** The source identifies an internal Trading and Liquidity Strategy Lead responsible for market-quality metrics, liquidity sourcing and provider relationships. This is an internal operating-capability hire and potential future vendor-coordination contact, not a request to outsource liquidity management.  
 **Buyer-role hypotheses:** CFO (the role reports to the CFO); Trading and Liquidity Strategy Lead; Head of Markets / Market Operations. No named decision-maker verified from the cited listing.  
 **Missing / contradictions:** Confirm the role is still open on the official careers portal; establish the precise external-provider need and which pairs/venues are in scope; gather fresh order-book evidence from attributable public market data only if it can be tied to Quidax's own venue and pair.  
 **Disposition:** `REVIEW_REQUIRED`; strong operating-need candidate, not a confirmed vendor request.
 
-## Candidate 4 — Crypto-payment integration opportunity
+## Candidate 4 — Institutional payments roadmap / internal product hire (not a confirmed crypto-payment buyer)
 
 **Company:** Luno — GTXN institutional settlement business  
-**Opportunity type:** `crypto_payments_integration`  
+**Disposition class:** `internal_build` / institutional payments product roadmap. The listing does not establish a current external crypto-payment integration procurement.  
 **Official source:** https://www.luno.com.ng/en-ng/careers/positions/8398941  
 **Observed signal:** Luno's Senior Product Manager — Payments (GTXN) listing describes building institutional collections, payouts, virtual accounts and conversion products for businesses and financial institutions moving money through emerging markets. The role owns the payment roadmap, defines requirements for new payment flows/corridors, participates in provider selection, and launches new corridors and currencies. The listing explicitly notes multi-currency, cross-border and stablecoin settlement as relevant experience.  
-**Why this maps to crypto payments:** GTXN is expanding institutional payment flows and provider integrations in markets where stablecoin settlement is relevant. The evidence supports a potential integration/partnership hypothesis, not a claim that Luno is currently procuring a third-party crypto-payment gateway.  
+**Interpretation:** The role is an internal Senior Product Manager for institutional payments, with provider selection and new corridor work. Stablecoin settlement is mentioned as relevant experience, but the listing does not state that Luno/GTXN is seeking an external stablecoin gateway or integration supplier.  
 **Buyer-role hypotheses:** Senior Product Manager — Payments (GTXN); Payment Partnerships leadership; GTXN product leadership; commercial owner for institutional payments. No named decision-maker verified from the source.  
 **Missing / contradictions:** Verify the role remains active after the stated holiday slowdown; establish which flows/corridors are in scope and whether external crypto-payment infrastructure is being considered; distinguish provider selection for fiat rails from crypto/stablecoin integration procurement.  
-**Disposition:** `REVIEW_REQUIRED`; relevant expansion signal, but explicit crypto-payment buyer intent remains unconfirmed.
+**Disposition:** `INTERNAL_BUILD; REVIEW_REQUIRED`; retain as a payments-roadmap watch signal, not a paid crypto-payment buyer.
 
 ## Source-quality and trial assessment
 
@@ -64,7 +64,7 @@ Status: research shortlist only. These records are not qualified leads and do no
 | HFT — Temporal / Supermassive | Open market-maker integration path for a new derivatives venue | First-party product/docs plus launch announcement | Paid HFT procurement not evidenced; partner channel only |
 | Market making — GoDark / GoQuant | Internal Head of Liquidity & Market Structure hire; external vendor intent not evidenced | GoQuant identity source is first-party; role listing is third-party | Internal-build signal only; separate external procurement needed |
 | CEX/DEX liquidity — Quidax | Internal Trading and Liquidity Strategy Lead hire | Employer job portal | Internal-build signal only; separate external procurement needed |
-| Crypto payments — Luno / GTXN | Payment roadmap, provider selection, new corridors and stablecoin relevance | First-party company careers page | Explicit crypto-payment integration intent and provider scope |
+| Crypto payments — Luno / GTXN | Internal institutional payments product hire; stablecoin experience is mentioned but procurement is not | First-party company careers page | Explicit external crypto-payment integration intent and supplier scope |
 
 ## Acceptance status
 
