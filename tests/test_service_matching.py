@@ -82,6 +82,37 @@ def test_hft_and_market_making_are_separate_opportunity_types_under_one_service(
     assert any(item["opportunity_type"] == "cex_dex_liquidity" for item in matches)
 
 
+def test_internal_hft_hiring_cannot_create_paid_hft_opportunity():
+    evidence = [
+        {
+            "claim": "company_identity_and_first_party_presence",
+            "source_url": "https://exchange.example/about",
+            "excerpt": "Example Exchange operates a digital-asset trading platform.",
+        },
+        {
+            "claim": "institutional_or_professional_presence",
+            "source_url": "https://industry.example/profile/exchange",
+            "excerpt": "The company serves institutional trading clients.",
+        },
+        {
+            "claim": "buying_signals",
+            "source_url": "https://exchange.example/careers",
+            "excerpt": "Hiring low-latency engineers to build HFT infrastructure.",
+        },
+    ]
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence,
+        {"buying_signals": 85.0, "professional_maturity": 75.0,
+         "commercial_capacity": 70.0},
+        load_service_catalogue(),
+    )
+    assert not [
+        item for item in matches
+        if item["service_id"] == "hft-market-making"
+        and item["opportunity_type"] == "hft"
+    ]
+
+
 def test_hft_buyer_can_qualify_without_already_operating_hft():
     evidence = [
         {"claim": "company_identity_and_first_party_presence",
