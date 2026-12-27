@@ -332,3 +332,21 @@ def test_service_prospect_persistence_rejects_pipeline_service_mismatch(tmp_path
     import pytest
     with pytest.raises(ValueError, match="identity, service, or pipeline"):
         repo.save_service_prospect_opportunities([invalid])
+
+
+def test_buyer_role_ranking_covers_all_three_service_lines():
+    from bd_master.qualification.service_matching import rank_service_contacts
+
+    cases = {
+        "hft-market-making": "Head of Trading",
+        "cex-dex-liquidity-management": "Head of Liquidity",
+        "crypto-payment-infrastructure": "Head of Payments",
+    }
+    for service_id, role in cases.items():
+        ranked = rank_service_contacts(service_id, [{
+            "full_name": "Jordan Example",
+            "role": role,
+            "source_url": "https://company.example/team",
+        }])
+        assert ranked[0]["service_role_alignment"] == "HIGH"
+        assert ranked[0]["buying_authority_established"] is False
