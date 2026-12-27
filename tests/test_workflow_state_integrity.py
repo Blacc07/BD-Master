@@ -30,18 +30,23 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     byte_compare = workflow.index('cmp "$RUNNER_TEMP/bd_master.sqlite3" "$verified"', encrypt)
     snapshot_check = workflow.index('python scripts/verify_sqlite_state.py "$verified"', encrypt)
     publish = workflow.index("git push origin HEAD:refs/heads/bd-master-state", encrypt)
-    report = workflow.index("name: Publish readiness report artifact")
-    cleanup = workflow.index('rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"', encrypt)
+    report_encrypt = workflow.index("Encrypt lead and readiness reports for public-repository storage")
+    report_artifact = workflow.index("name: Publish encrypted lead report artifact")
+    report_cleanup = workflow.index("rm -f data/portfolio-readiness.json data/service-prospects.csv")
+    assert workflow.index("BD_MASTER_REPORT_ENCRYPTION_KEY") < report_encrypt
+    assert "bd-master-reports.tar.gz.gpg" in workflow
+    assert "tee data/autonomous-run-report.json" not in workflow
+    assert "tee data/service-prospects-run-report.json" not in workflow
+    assert "cat data/autonomous-run-report.json" not in workflow
 
+    cleanup = workflow.index('rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"', encrypt)
     assert restore_check < discovery < post_run_check < readiness < encrypt
-    assert encrypt < decrypt_verify < byte_compare < snapshot_check < publish < report
+    assert encrypt < decrypt_verify < byte_compare < snapshot_check < publish < report_encrypt < report_artifact
+    assert report_encrypt < report_cleanup < report_artifact
     assert cleanup > encrypt
     assert 'trap cleanup EXIT' in workflow
     assert 'if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then' in workflow
-
-    privacy_guard = workflow.index("Require private repository before handling lead reports")
-    assert checkout < branch_guard < privacy_guard < setup_python
-    assert 'REPOSITORY_PRIVATE: ${{ github.event.repository.private }}' in workflow
+    assert "Require private repository before handling lead reports" not in workflow
 
 
 def test_state_branch_lookup_errors_do_not_fall_back_to_empty_database():
@@ -53,14 +58,13 @@ def test_state_branch_lookup_errors_do_not_fall_back_to_empty_database():
 
 
 
-def test_restore_drill_is_manual_private_read_only_and_checks_wrong_key():
+def test_restore_drill_is_manual_public_ciphertext_read_only_and_checks_wrong_key():
     workflow = Path(".github/workflows/restore-drill.yml").read_text(encoding="utf-8")
     assert "workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
     assert "if: github.ref == 'refs/heads/main'" in workflow
     assert "name: production-state" in workflow
     assert "BD_MASTER_PRODUCTION_STATE_KEY" in workflow
-    assert "Require private repository before restoring production state" in workflow
     assert "git ls-tree --name-only origin/bd-master-state" in workflow
     assert 'state_files" != "bd_master.sqlite3.gpg"' in workflow
     assert "scripts/verify_sqlite_state.py" in workflow
@@ -71,7 +75,7 @@ def test_restore_drill_is_manual_private_read_only_and_checks_wrong_key():
     assert "git push" not in workflow
     assert "contents: write" not in workflow
 
-    privacy_guard = workflow.index("Require private repository before restoring production state")
     setup_python = workflow.index("actions/setup-python@v5")
     restore = workflow.index("gpg --batch --yes --pinentry-mode loopback")
-    assert privacy_guard < setup_python < restore
+    assert setup_python < restore
+    assert "Require private repository before restoring production state" not in workflow
