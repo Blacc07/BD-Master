@@ -229,6 +229,22 @@ def match_services_to_prospect_evidence(
     }
 
     if pipeline == "crypto_payments":
+        # A claim label alone is not proof of buyer intent. Require the
+        # underlying excerpt to describe the prospect adding or procuring
+        # crypto/stablecoin payment capability, not merely operating payments.
+        payment_intent_patterns = (
+            r"\\b(?:plans?|planning|intend(?:s)?|intending|looking) to (?:integrate|add|adopt|introduce|enable) (?:[a-z -]+ )?(?:crypto(?:currency)?|stablecoin|digital[ -]asset) payments?\\b",
+            r"\\b(?:seeking|looking for|evaluating|exploring|requesting) (?:an? )?(?:crypto(?:currency)?|stablecoin|digital[ -]asset) payment (?:provider|processor|integration|infrastructure|solution|rails?)\\b",
+            r"\\b(?:integrat(?:e|ing)|add(?:ing)?|launch(?:ing)?|enable|enabling) (?:crypto(?:currency)?|stablecoin|digital[ -]asset) (?:payment|checkout|settlement|payout) (?:capabilit(?:y|ies)|support|rails?|integration)\\b",
+            r"\\b(?:RFP|request for proposal|vendor selection)\\b.{0,100}\\b(?:crypto|stablecoin) payments?\\b",
+        )
+        intent_evidence = evidence_by_claim.get("crypto_payment_integration_intent", [])
+        if not any(
+            isinstance(item.get("excerpt"), str)
+            and any(re.search(pattern, item["excerpt"], re.IGNORECASE) for pattern in payment_intent_patterns)
+            for item in intent_evidence
+        ):
+            return []
         payment_services = [
             item for item in catalogue if item.get("id") == "crypto-payment-infrastructure"
         ]
@@ -240,8 +256,25 @@ def match_services_to_prospect_evidence(
             match["pitch_brief"]["opportunity_type"] = "crypto_payments_integration"
         return matches
 
-    # CEX/DEX matching keeps its dedicated market-quality and buying-signal gates.
-    cex_services = [
+    # CEX/DEX matching requires an actual procurement/need signal. A market
+    # quality observation plus a generic "partnerships" label is insufficient.
+    cex_buyer_intent_patterns = (
+        r"\\bseeking (?:an? )?(?:external )?(?:market maker|liquidity provider|liquidity partner)\\b",
+        r"\\b(?:appoint|engage|select|onboard|contract)\\w* (?:an? )?(?:external )?(?:market maker|liquidity provider)\\b",
+        r"\\b(?:market[ -]making|liquidity) (?:services? )?(?:RFP|request for proposal|mandate)\\b",
+        r"\\b(?:need|needs|require|requires|looking for) (?:an? )?(?:external )?(?:market maker|liquidity provider|liquidity support)\\b",
+        r"\\b(?:improv(?:e|ing)|strengthen(?:ing)?|expand(?:ing)?) (?:its )?(?:market )?liquidity (?:depth|coverage|across venues)\\b",
+        r"\\b(?:weak|thin|insufficient|fragmented) (?:order[ -]book )?(?:liquidity|market depth)\\b",
+    )
+    cex_buying_evidence = evidence_by_claim.get("buying_signals", [])
+    if not any(
+        isinstance(item.get("excerpt"), str)
+        and any(re.search(pattern, item["excerpt"], re.IGNORECASE) for pattern in cex_buyer_intent_patterns)
+        for item in cex_buying_evidence
+    ):
+        cex_services = []
+    else:
+        cex_services = [
         item for item in catalogue if item.get("id") == "cex-dex-liquidity-management"
     ]
     matches = match_services_to_qualified_decision(
