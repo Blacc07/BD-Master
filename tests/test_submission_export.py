@@ -252,7 +252,7 @@ def test_submission_export_preserves_evidence_disposition_audit_trail(tmp_path):
     export_submissions([{
         "company_id": "co-channel",
         "name": "Venue Example",
-        "evidence_dispositions": dispositions,
+        "service_recommendation": {"evidence_dispositions": dispositions},
         "contacts": [],
     }], destination)
 
