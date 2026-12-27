@@ -437,7 +437,7 @@ def test_cex_dex_partner_market_maker_programme_is_not_a_paid_buyer():
          "source_url": "https://exchange.example/markets",
          "excerpt": "The venue has thin order-book depth on several listed pairs."},
         {"claim": "buying_signals",
-         "source_url": "https://exchange.example/market-maker-program",
+         "source_url": "https://partners.example/market-maker-program",
          "excerpt": "We are actively seeking professional market makers globally for our venue programme."},
     ]
     metrics = {
@@ -465,7 +465,7 @@ def test_pair_specific_market_maker_request_matches_cex_dex_liquidity():
          "source_url": "https://foundation.example/markets",
          "excerpt": "The foundation reports thin depth on its XYZ/USDC trading pair."},
         {"claim": "buying_signals",
-         "source_url": "https://foundation.example/governance",
+         "source_url": "https://governance.example/proposal",
          "excerpt": "We are seeking market makers for our new XYZ/USDC trading pair."},
     ]
     metrics = {
