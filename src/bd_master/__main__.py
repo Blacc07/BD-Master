@@ -703,6 +703,17 @@ def _run_identity_activity(args) -> None:
     }, indent=2, ensure_ascii=False))
 
 
+def _run_first_party_verification_review(args) -> None:
+    _require_protected_reviewer_api("First-party verification review")
+    result = _repository(args).review_first_party_verification(
+        args.company_id, args.assessment_id, args.decision, _authenticated_reviewer(args.reviewer),
+        source_identity_confirmed=args.confirm_source_identity,
+        claim_attribution_confirmed=args.confirm_claim_attribution,
+        notes=args.notes,
+    )
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
 def _run_submissions(args) -> None:
     submissions = _repository(args).list_submissions(args.pipeline)
     if args.export_csv:
@@ -1315,14 +1326,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         print(json.dumps(result, indent=2))
     elif args.command == "review-first-party-verification":
-        _require_protected_reviewer_api("First-party verification review")
-        result = _repository(args).review_first_party_verification(
-            args.company_id, args.assessment_id, args.decision, _authenticated_reviewer(args.reviewer),
-            source_identity_confirmed=args.confirm_source_identity,
-            claim_attribution_confirmed=args.confirm_claim_attribution,
-            notes=args.notes,
-        )
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        _run_first_party_verification_review(args)
     elif args.command == "first-party-verifications":
         records = _repository(args).list_first_party_verifications(args.company_id, args.pipeline)
         print(json.dumps({
