@@ -180,8 +180,8 @@ class ReviewerAPI:
             if content_type != "application/json":
                 return self._response(start_response, "415 Unsupported Media Type", {"error": "json_required"})
             raw_length = environ.get("CONTENT_LENGTH", "")
-            if not raw_length.isdigit():
-                raise ValueError("Content-Length is required")
+            if not isinstance(raw_length, str) or not re.fullmatch(r"[0-9]{1,6}", raw_length):
+                raise ValueError("A bounded decimal Content-Length is required")
             length = int(raw_length)
             if length < 1 or length > _MAX_BODY_BYTES:
                 raise ValueError("Request body size is outside the permitted limit")
