@@ -48,8 +48,8 @@ def claims(**overrides):
     return result
 
 
-def token(payload=None, key=PRIVATE_KEY, algorithm="RS256"):
-    return jwt.encode(payload or claims(), key, algorithm=algorithm)
+def token(payload=None, key=PRIVATE_KEY, algorithm="RS256", headers=None):
+    return jwt.encode(payload or claims(), key, algorithm=algorithm, headers=headers)
 
 
 def authenticator():
@@ -209,3 +209,9 @@ def test_authorization_rejects_registry_record_for_different_subject():
     with pytest.raises(entra.ReviewerAuthorizationError, match="identity does not match"):
         entra.authorize_reviewer(principal(), "review:signals", lambda key: record)
 
+
+
+
+def test_authentication_rejects_unsupported_critical_jwt_header_extensions():
+    with pytest.raises(entra.ReviewerAuthenticationError):
+        authenticator().authenticate(token(headers={"crit": ["unsupported-extension"]}))
