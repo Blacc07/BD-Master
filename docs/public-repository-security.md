@@ -51,7 +51,7 @@ rm -f "$archive"
 The extracted bundle contains `service-prospects.csv`, `service-prospects-run-report.json`, `autonomous-run-report.json`, `portfolio-readiness.json` and `report-manifest.json`. Verify every report hash before importing or sharing it; from the extracted directory run:
 
 ```bash
-python -c 'import json,hashlib,pathlib; m=json.load(open("report-manifest.json")); assert all(hashlib.sha256(pathlib.Path(x["path"]).read_bytes()).hexdigest()==x["sha256"] for x in m["files"]); print("Report hashes verified")'
+python -m bd_master.exports.report_manifest --directory . --verify
 ```
 
 Confirm the manifest commit SHA and workflow-run ID match the Actions run you downloaded. Treat the extracted directory as confidential business data and store it only in an access-controlled location. Remove local plaintext copies when no longer needed.
