@@ -67,7 +67,10 @@ def test_bootstrap_rejects_same_person_and_cross_tenant_pair(tmp_path):
 def test_bootstrap_cli_reads_access_tokens_without_environment_variables(tmp_path, monkeypatch, capsys):
     import bd_master.bootstrap_reviewers as cli
 
-    monkeypatch.setenv("BD_MASTER_DB_PATH", str(tmp_path / "cli-bootstrap.sqlite3"))
+    database = tmp_path / "cli-bootstrap.sqlite3"
+    SQLiteRepository(database)
+    database.chmod(0o600)
+    monkeypatch.setenv("BD_MASTER_DB_PATH", str(database))
     monkeypatch.setenv("BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE", "BootstrapReviewer")
     class InteractiveTerminal:
         def isatty(self):
@@ -103,7 +106,10 @@ def test_bootstrap_cli_reads_access_tokens_without_environment_variables(tmp_pat
 def test_bootstrap_cli_refuses_noninteractive_token_entry(tmp_path, monkeypatch):
     import bd_master.bootstrap_reviewers as cli
 
-    monkeypatch.setenv("BD_MASTER_DB_PATH", str(tmp_path / "cli-bootstrap.sqlite3"))
+    database = tmp_path / "cli-bootstrap-noninteractive.sqlite3"
+    SQLiteRepository(database)
+    database.chmod(0o600)
+    monkeypatch.setenv("BD_MASTER_DB_PATH", str(database))
     monkeypatch.setenv("BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE", "BootstrapReviewer")
     class NonInteractive:
         def isatty(self):
