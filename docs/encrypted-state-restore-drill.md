@@ -42,7 +42,7 @@ After the encrypted-state integrity workflow change is integrated into
    environment must also restrict deployments to `main`; the workflow's
    in-file branch check is defense-in-depth only.
 3. Confirm the run completes successfully.
-4. Inspect the private `bd-master-state` branch. It must contain only the
+4. Inspect the `bd-master-state` branch. It must contain only the
    encrypted SQLite artifact `bd_master.sqlite3.gpg`, not a plaintext
    `.sqlite3` database.
 5. Confirm the workflow logs show integrity checks before and after use,
@@ -51,7 +51,11 @@ After the encrypted-state integrity workflow change is integrated into
 
 The workflow remains manual-only. Do not add a schedule during this drill.
 
-## 3. Verify restore on a second run
+## 3. Run the isolated application restore drill
+
+After the first successful initialization has created `bd-master-state`, run **Actions → restore-drill** on `main`. Confirm that it restores into a distinct temporary destination, passes SQLite integrity and foreign-key checks, byte-compares with the decrypted source, rejects a wrong key and leaves no destination file. This drill must not change the state branch.
+
+## 4. Verify restore on a second run
 
 Run **Actions → daily-discovery** again from `main`. The second run must fetch
 and decrypt the state created by the first run, pass the pre-use integrity
