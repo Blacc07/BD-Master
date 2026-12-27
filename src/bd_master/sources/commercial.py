@@ -158,7 +158,7 @@ class CommercialObservation:
             for component in (decoded_parts.query, decoded_parts.fragment)
             for key, _ in parse_qsl(component, keep_blank_values=True)
         ):
-            raise CommercialAdapterError("source_url must not contain credential query parameters or fragments")
+            raise CommercialAdapterError("source_url contains credential material in query parameters or fragments")
         if _contains_secret_material(decoded_source_url):
             raise CommercialAdapterError("source_url appears to contain credential material")
         if any(
