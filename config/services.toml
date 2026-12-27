@@ -27,7 +27,6 @@ recommended_cta = "Are improving liquidity depth and managing liquidity across y
 required_claims = ["market_quality_need", "buying_signals"]
 supporting_claims = ["buying_signals", "institutional_or_professional_presence"]
 [services.minimum_metrics]
-liquidity_and_trading_activity = 65
 market_quality_need = 70
 buying_signals = 60
 
