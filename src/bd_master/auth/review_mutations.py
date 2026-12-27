@@ -572,12 +572,16 @@ def create_pipeline_evidence(
             evidence_id = int(cursor.lastrowid)
         else:
             existing = connection.execute(
-                """SELECT evidence_id FROM evidence
+                """SELECT evidence_id,source_name,observed_at,confidence FROM evidence
                    WHERE company_id=? AND pipeline=? AND source_url=? AND claim=? AND excerpt=?""",
                 (company_id, selected_pipeline, source_url, claim, excerpt.strip()),
             ).fetchone()
             if existing is None:
                 raise RuntimeError("Evidence uniqueness conflict could not be resolved")
+            if (existing["source_name"] != source_name.strip()
+                    or existing["observed_at"] != normalized_observed
+                    or abs(float(existing["confidence"]) - float(confidence)) > 1e-9):
+                raise ValueError("Existing evidence conflicts with this reviewed request")
             evidence_id = int(existing["evidence_id"])
         connection.execute(
             """INSERT INTO opportunities(company_id,pipeline,status,score,reasons_json)
