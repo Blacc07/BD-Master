@@ -120,11 +120,11 @@ _LIQUIDITY_PROVIDER_ACTIVITY_PATTERNS = (
 # Explicit procurement language must remain eligible for the paid-buyer
 # matcher even when the same excerpt also contains "seeking market makers".
 _LIQUIDITY_BUYER_PROCUREMENT_PATTERNS = (
-    r"\bseeking (?:an? )?(?:external )?(?:market maker|liquidity provider)\b",
+    r"\bseeking (?:an? )?(?:external )?(?:market[ -]makers?|liquidity provider)\b",
     r"\bseeking (?:a )?liquidity partners? for (?:its )?(?:(?:new|additional) )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
-    r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market maker|liquidity provider)\b",
+    r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market[ -]makers?|liquidity provider)\b",
     r"\b(?:market[ -]making|liquidity) (?:services? )?(?:RFP|request for proposal|mandate)\b",
-    r"\b(?:need|needs|require|requires|looking for) (?:an? )?(?:external )?(?:market maker|liquidity provider|liquidity support)\b",
+    r"\b(?:need|needs|require|requires|looking for) (?:an? )?(?:external )?(?:market[ -]makers?|liquidity provider|liquidity support)\b",
     r"\b(?:improv(?:e|ing)|strengthen(?:ing)?|expand(?:ing)?) (?:its )?(?:market )?liquidity (?:depth|coverage|across venues)\b",
 )
 
