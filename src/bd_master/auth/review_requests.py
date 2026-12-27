@@ -169,6 +169,8 @@ def decide_review_action_request(
     payload = json.loads(row["payload_json"])
     if not isinstance(payload, dict):
         raise ReviewerAuthorizationError("Persisted review request payload is invalid")
+    if operation == "signal.promote":
+        payload.setdefault("country", None)
 
     if decision == "REJECT":
         request_payload = {
