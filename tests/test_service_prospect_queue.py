@@ -1,5 +1,4 @@
 from bd_master.database.repository import SQLiteRepository
-from bd_master import database as database_package
 import bd_master.database.repository as repository_module
 
 
@@ -60,7 +59,7 @@ def test_service_prospect_queue_finds_payment_buyers_without_legacy_qualificatio
         "email": None,
     }])
     payload = _payment_payload()
-    monkeypatch.setattr(repository_module, "build_reviewed_evidence_payload", lambda *args: payload)
+    monkeypatch.setattr(repository_module, "build_reviewed_evidence_payload", lambda _repo, _company, _pipeline, metrics: {**payload, "commercial_metrics": metrics})
     monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
         "operational_maturity": {"value": 65.0},
         "crypto_payment_fit": {"value": 75.0},
