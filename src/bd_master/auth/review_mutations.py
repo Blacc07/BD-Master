@@ -990,6 +990,7 @@ def review_crypto_payment_external_corroboration(
     decision: str,
     claim_index: int | None = None,
     published_at: str | None = None,
+    metric_value: float | None = None,
     method: str | None = None,
     evidence_confidence: float | None = None,
     company_attribution_confirmed: bool = False,
@@ -1029,6 +1030,13 @@ def review_crypto_payment_external_corroboration(
                 or not math.isfinite(float(evidence_confidence))
                 or not 0 <= evidence_confidence <= 1):
             raise ValueError("Evidence confidence must be finite and between zero and one")
+        if (isinstance(metric_value, bool)
+                or not isinstance(metric_value, (int, float))
+                or not math.isfinite(float(metric_value))
+                or not 0 <= metric_value <= 100):
+            raise ValueError(
+                "A separately assessed payment_activity metric_value from zero to one hundred is required"
+            )
         try:
             published = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
         except (AttributeError, TypeError, ValueError) as exc:
@@ -1047,8 +1055,8 @@ def review_crypto_payment_external_corroboration(
     request = {
         "company_id": company_id, "corroboration_id": corroboration_id,
         "decision": decision, "claim_index": claim_index,
-        "published_at": published_iso, "method": method,
-        "evidence_confidence": evidence_confidence,
+        "published_at": published_iso, "metric_value": metric_value,
+        "method": method, "evidence_confidence": evidence_confidence,
         "company_attribution_confirmed": company_attribution_confirmed,
         "period_match_confirmed": period_match_confirmed,
         "independent_publisher_confirmed": independent_publisher_confirmed,
@@ -1191,7 +1199,7 @@ def review_crypto_payment_external_corroboration(
                        company_id,pipeline,metric_name,value,source_url,observed_at,
                        method,reviewed_by,reviewed_at,created_at
                    ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                (company_id, "crypto_payments", "payment_activity", float(metric_value),
+                (company_id, "crypto_payments", "payment_activity", float(request["metric_value"]),
                  candidate_row["source_url"], published_iso, method.strip(),
                  principal.subject, now_dt.isoformat(), now_dt.isoformat()),
             )
