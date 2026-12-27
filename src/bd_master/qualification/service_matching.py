@@ -264,7 +264,6 @@ def match_services_to_prospect_evidence(
         r"\b(?:market[ -]making|liquidity) (?:services? )?(?:RFP|request for proposal|mandate)\b",
         r"\b(?:need|needs|require|requires|looking for) (?:an? )?(?:external )?(?:market maker|liquidity provider|liquidity support)\b",
         r"\b(?:improv(?:e|ing)|strengthen(?:ing)?|expand(?:ing)?) (?:its )?(?:market )?liquidity (?:depth|coverage|across venues)\b",
-        r"\b(?:weak|thin|insufficient|fragmented) (?:order[ -]book )?(?:liquidity|market depth)\b",
     )
     cex_buying_evidence = evidence_by_claim.get("buying_signals", [])
     if not any(
@@ -275,8 +274,9 @@ def match_services_to_prospect_evidence(
         cex_services = []
     else:
         cex_services = [
-        item for item in catalogue if item.get("id") == "cex-dex-liquidity-management"
-    ]
+            item for item in catalogue
+            if item.get("id") == "cex-dex-liquidity-management"
+        ]
     matches = match_services_to_qualified_decision(
         candidate, cex_services, allow_prospect=True,
     )
