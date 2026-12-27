@@ -123,7 +123,7 @@ def _review_first_party_verification_on_connection(
         allowed_claims = {
             "company_identity_and_first_party_presence",
             *(
-                {"market_making_or_hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity", "company_exchange_symbol_attribution"}
+                {"market_making_or_hft_activity", "market_making_activity", "hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity", "company_exchange_symbol_attribution"}
                 if pipeline == Pipeline.MARKET_MAKING_HFT.value else
                 {"crypto_payment_product_or_infrastructure", "crypto_payment_integration_intent",
                  "business_customer_or_merchant_focus", "operational_business", "commercial_capacity"}
