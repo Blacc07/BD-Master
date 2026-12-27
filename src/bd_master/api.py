@@ -168,6 +168,9 @@ class ReviewerAPI:
         if scheme.lower() != "bearer" or not token or " " in token.strip():
             return self._response(start_response, "401 Unauthorized", {"error": "authentication_required"})
         try:
+            content_type = environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                return self._response(start_response, "415 Unsupported Media Type", {"error": "json_required"})
             principal = self.authenticator.authenticate(token.strip())
             raw_length = environ.get("CONTENT_LENGTH", "")
             if not raw_length.isdigit():
