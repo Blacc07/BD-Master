@@ -361,3 +361,18 @@ These are potential venue integrations, liquidity-provider programmes or capital
 - **Missing gates:** Confirm whether the MOU advanced to a funded project, which payment flows and networks are in scope, what Circle supplies versus what Toss builds, and whether a third-party implementation partner is needed.
 
 Both companies belong in a high-intent integration/partnership watchlist, not the confirmed paid-buyer count, until external supplier demand and decision authority are evidenced.
+
+
+## Decision-maker and public-contact provenance matrix
+
+| Organisation | Verified authority / buyer role | Named person status | Public business contact route | Outreach readiness |
+|---|---|---|---|---|
+| Lido DAO / Lido Ecosystem Foundation | Growth Committee is the mandate/negotiation authority; Foundation is stated contracting entity | No named current procurement owner verified | Official Lido Research Forum mandate thread and governance portal | Research only; first confirm mandate activation and whether provider selection is still open |
+| KG Financial | Digital finance / wallet / payment-gateway product and partnership leadership are role hypotheses | KRX filing verifies Yoo Seung-yong as representative director, not as payment-integration buyer | KRX filing lists corporate switchboard and IR contact; Circle Alliance company listing | Research only; request routing to the stablecoin payments / PG product owner |
+| Kakao Pay / Kakao Group | Digital asset, wallet, payments/settlement product and technology-partnership leadership | CEO Allen Shin is a public executive spokesperson in earnings materials; no integration procurement owner verified | Official Kakao Pay IR / corporate contact channels | Research only; establish which integrations remain open after named strategic partnerships |
+| Toss / Viva Republica | Toss payments, Toss Bank digital assets and cross-border settlement product owners are role hypotheses | No named external procurement owner verified | Official Toss business / corporate contact route | Research only; MOU/POC scope and third-party supplier demand unverified |
+| HPP / House Party Protocol | DAO governance and payment-layer budget proposer; Camelot is named DEX partner | No legal contracting entity or procurement owner verified | Official HPP governance forum thread | Partner-channel only; proposal approval and scope still need verification |
+| Temporal / Supermassive | Market-maker integration / institutional partnerships | No named procurement owner verified; first professional market maker is identified in launch materials | Official maker documentation and venue onboarding site | Partner-channel only; verify launch and independent-maker onboarding |
+| AttuneTrade | Proprietary trading partnership / capital provider | Public recruiting account, not a verified buyer or procurement officer | Company website and public recruiting post | Partner-channel only; no paid-service outreach until legal/capital diligence |
+
+**Contact policy:** A public executive identity, recruiter, governance delegate, forum poster or role hypothesis is not automatically the service buyer. Store only source-attributed public business contacts. Never convert a role hypothesis into a named person, infer an email format, or treat a public recruitment address as a procurement channel.
