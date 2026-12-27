@@ -149,63 +149,18 @@ def _run_review(args) -> None:
 
 def _run_evidence(args) -> None:
     _require_protected_reviewer_api("Evidence creation and independent-evidence review")
-    repo = _repository(args)
-    if args.evidence_command == "add":
-        evidence = Evidence(
-            source_name=args.source_name,
-            source_url=args.source_url,
-            claim=args.claim,
-            excerpt=args.excerpt,
-            confidence=args.confidence,
-        )
-        reviewer = _authenticated_reviewer(args.actor)
-        inserted = repo.add_evidence(args.company_id, args.pipeline, evidence, reviewer)
-        print(json.dumps({"company_id": args.company_id, "pipeline": args.pipeline,
-                          "claim": args.claim, "inserted": inserted}))
-    elif args.evidence_command == "review-independent":
-        reviewer = _authenticated_reviewer(args.reviewer)
-        review_id = repo.review_hft_independent_evidence(
-            args.company_id, args.pipeline, args.claim, args.source_url, reviewer,
-            company_attribution_confirmed=args.confirm_company_attribution,
-            claim_attribution_confirmed=args.confirm_claim_attribution,
-            source_independence_confirmed=args.confirm_source_independence,
-            notes=args.notes,
-        )
-        print(json.dumps({"company_id": args.company_id, "review_id": review_id,
-                          "claim": args.claim, "reviewed_by": reviewer}))
 
 
 def _run_qualification(args) -> None:
     _require_protected_reviewer_api("Manual opportunity qualification")
-    reviewer = _authenticated_reviewer(args.actor)
-    result = _repository(args).qualify_opportunity(args.company_id, args.pipeline, reviewer)
-    print(json.dumps(result, indent=2))
 
 
 def _run_contacts(args) -> None:
-    if args.contact_command in {"add", "review-candidate"}:
-        _require_protected_reviewer_api("Contact creation and candidate review")
-    repo = _repository(args)
-    if args.contact_command == "add":
-        contact = Contact(
-            full_name=args.full_name,
-            role=args.role,
-            source_url=args.source_url,
-            publicly_listed=True,
-            email=args.email,
-        )
-        inserted = repo.add_contact(args.company_id, contact, args.actor)
-        print(json.dumps({"company_id": args.company_id, "full_name": args.full_name,
-                          "inserted": inserted, "publicly_listed": True}))
-    elif args.contact_command == "list":
+    if args.contact_command == "list":
+        repo = _repository(args)
         print(json.dumps(repo.list_contacts(args.company_id), indent=2, ensure_ascii=False))
-    elif args.contact_command == "review-candidate":
-        result = repo.review_public_contact_candidate(
-            args.company_id, args.candidate_id, args.decision, _authenticated_reviewer(args.actor), args.notes,
-        )
-        print(json.dumps(result, indent=2, ensure_ascii=False))
-
-
+        return
+    _require_protected_reviewer_api("Contact creation and candidate review")
 
 
 def _run_research(args) -> None:
@@ -547,34 +502,16 @@ def _run_qualification_readiness(args) -> None:
 
 
 def _run_metric_command(args) -> None:
-    if args.metric_command in {"add", "review-payment-claim"}:
-        _require_protected_reviewer_api("Commercial metric creation and payment-claim review")
-    repo = _repository(args)
-    if args.metric_command == "add":
-        metric_id = repo.save_reviewed_commercial_metric(
-            args.company_id, args.pipeline, args.name, args.value,
-            args.source_url, args.observed_at, args.method, _authenticated_reviewer(args.reviewer),
-        )
-        result = {"metric_id": metric_id, "company_id": args.company_id,
-                  "pipeline": args.pipeline, "metric_name": args.name,
-                  "saved": True}
-    elif args.metric_command == "review-payment-claim":
-        result = repo.review_crypto_payment_metric_claim(
-            args.company_id, args.claim_id, args.decision, _authenticated_reviewer(args.reviewer),
-            metric_name=args.name, metric_value=args.value,
-            evidence_claim=args.evidence_claim, observed_at=args.observed_at,
-            method=args.method, evidence_confidence=args.evidence_confidence,
-            notes=args.notes,
-        )
-    elif args.metric_command == "list":
+    if args.metric_command == "list":
+        repo = _repository(args)
         result = {
             "company_id": args.company_id,
             "pipeline": args.pipeline,
             "metrics": repo.list_reviewed_commercial_metrics(args.company_id, args.pipeline),
         }
-    else:
-        raise ValueError("Unsupported metric command")
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return
+    _require_protected_reviewer_api("Commercial metric creation and payment-claim review")
 
 
 def _run_evaluate_ready(args) -> None:
