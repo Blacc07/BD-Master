@@ -329,11 +329,14 @@ def match_services_to_prospect_evidence(
         context_claims: tuple[str, ...],
         *,
         launch_requires_market_quality: bool = False,
+        exclude_signal_patterns: tuple[str, ...] = (),
     ) -> dict[str, Any] | None:
         signal_evidence = [
             item for item in buying_evidence
             if isinstance(item.get("excerpt"), str)
             and any(re.search(pattern, item["excerpt"], re.IGNORECASE) for pattern in signal_patterns)
+            and not any(re.search(pattern, item["excerpt"], re.IGNORECASE)
+                        for pattern in exclude_signal_patterns)
         ]
         if not signal_evidence:
             return None
