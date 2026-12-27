@@ -2592,6 +2592,10 @@ class SQLiteRepository:
                         {
                             "claim": item.get("claim"),
                             "source_url": item.get("source_url"),
+                            "source_name": item.get("source_name"),
+                            "excerpt": item.get("excerpt"),
+                            "observed_at": item.get("observed_at"),
+                            "source_reliability": item.get("source_reliability"),
                             "disposition": (
                                 classify_liquidity_opportunity_signal(item.get("excerpt", ""))
                                 if item.get("claim") in liquidity_buyer_claims
@@ -2607,6 +2611,14 @@ class SQLiteRepository:
                             or classify_liquidity_opportunity_signal(item.get("excerpt", ""))
                             not in excluded_liquidity_dispositions
                         )
+                    ]
+                    # Keep rejected liquidity evidence fully inspectable. It is
+                    # excluded from paid-buyer matching, never erased from audit.
+                    excluded_evidence = [
+                        item for item in source_evidence
+                        if item.get("claim") in liquidity_buyer_claims
+                        and classify_liquidity_opportunity_signal(item.get("excerpt", ""))
+                        in excluded_liquidity_dispositions
                     ]
                     matches = match_services_to_prospect_evidence(
                         pipeline_value, buyer_evidence,
@@ -2727,6 +2739,7 @@ class SQLiteRepository:
                                 "evidence_dispositions": evidence_dispositions,
                             }],
                             "evidence_dispositions": evidence_dispositions,
+                            "excluded_evidence": excluded_evidence,
                             "contacts": service_contacts,
                             "decision_maker_count": len(service_contacts),
                             "decision_maker_candidate_count": len(pending_candidates),
@@ -2815,9 +2828,15 @@ class SQLiteRepository:
             recommendation_payload = item.get("service_recommendation", {})
             if not isinstance(recommendation_payload, dict):
                 raise ValueError("Service prospect recommendation must be an object")
+            excluded_evidence = item.get("excluded_evidence", [])
+            if not isinstance(excluded_evidence, list) or len(excluded_evidence) > 500:
+                raise ValueError("Service prospect excluded_evidence must be a bounded list")
+            if any(not isinstance(record, dict) for record in excluded_evidence):
+                raise ValueError("Service prospect excluded_evidence entries must be objects")
             recommendation_payload = {
                 **recommendation_payload,
                 "research_context": research_context,
+                "excluded_evidence": excluded_evidence,
             }
             payloads = [
                 json.dumps(item.get("score_breakdown", {}), sort_keys=True,
