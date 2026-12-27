@@ -56,8 +56,8 @@ jobs:
           }
           trap cleanup EXIT
 
-          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
-            echo "::error::BD_MASTER_PRODUCTION_STATE_KEY is required in the protected production-state environment."
+          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ] || [ "${#BD_MASTER_PRODUCTION_STATE_KEY}" -lt 32 ]; then
+            echo "::error::BD_MASTER_PRODUCTION_STATE_KEY must be configured with at least 32 characters in the production-state environment."
             exit 1
           fi
           printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"
