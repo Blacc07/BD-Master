@@ -20,12 +20,10 @@ from bd_master.auth.entra import (
     ReviewerAuthenticationError,
     ReviewerAuthorizationError,
 )
-from bd_master.auth.review_mutations import (
-    promote_discovery_signal,
-    review_discovery_signal,
-    review_first_party_verification,
-    review_hft_independent_evidence,
-    review_public_contact_candidate,
+from bd_master.auth.review_mutations import review_discovery_signal
+from bd_master.auth.review_requests import (
+    create_review_action_request,
+    decide_review_action_request,
 )
 from bd_master.database.repository import IdempotencyConflictError, SQLiteRepository
 
@@ -94,47 +92,21 @@ class ReviewerAPI:
                 idempotency_key=key,
             )
 
-        match = re.fullmatch(r"/v1/reviews/signals/([^/]+)/promote", path)
-        if match:
-            return promote_discovery_signal(
+        if path == "/v1/review-requests":
+            return create_review_action_request(
                 self.repository, principal,
-                maker_principal_id=self._maker(payload, principal),
-                signal_id=match.group(1), company_name=payload.get("company_name"),
-                website=payload.get("website"),
-                first_party_evidence_url=payload.get("first_party_evidence_url"),
-                first_party_evidence_excerpt=payload.get("first_party_evidence_excerpt"),
-                country=payload.get("country"), idempotency_key=key,
-            )
-
-        if path == "/v1/reviews/hft-independent-evidence":
-            return review_hft_independent_evidence(
-                self.repository, principal,
-                maker_principal_id=self._maker(payload, principal),
-                company_id=payload.get("company_id"), pipeline=payload.get("pipeline"),
-                claim=payload.get("claim"), source_url=payload.get("source_url"),
-                notes=payload.get("notes"), idempotency_key=key,
-            )
-
-        match = re.fullmatch(r"/v1/reviews/public-contact-candidates/([0-9]+)", path)
-        if match:
-            return review_public_contact_candidate(
-                self.repository, principal,
-                maker_principal_id=self._maker(payload, principal),
-                company_id=payload.get("company_id"), candidate_id=int(match.group(1)),
-                decision=payload.get("decision"), notes=payload.get("notes"),
+                operation=payload.get("operation"),
+                payload=payload.get("payload"),
+                notes=payload.get("notes", ""),
                 idempotency_key=key,
             )
 
-        match = re.fullmatch(r"/v1/reviews/first-party-verifications/([0-9]+)", path)
+        match = re.fullmatch(r"/v1/review-requests/([0-9a-fA-F-]{36})/decision", path)
         if match:
-            return review_first_party_verification(
-                self.repository, principal,
-                maker_principal_id=self._maker(payload, principal),
-                company_id=payload.get("company_id"), assessment_id=int(match.group(1)),
+            return decide_review_action_request(
+                self.repository, principal, request_id=match.group(1),
                 decision=payload.get("decision"),
-                source_identity_confirmed=payload.get("source_identity_confirmed", False),
-                claim_attribution_confirmed=payload.get("claim_attribution_confirmed", False),
-                notes=payload.get("notes", ""), idempotency_key=key,
+                idempotency_key=key, notes=payload.get("notes", ""),
             )
 
         if path == "/v1/reviewer-admin/requests":
