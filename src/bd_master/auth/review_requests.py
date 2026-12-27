@@ -16,9 +16,7 @@ _PAYLOAD_FIELDS = {
     "crypto_payment_corroboration.review": (
         {"company_id", "corroboration_id", "decision"},
         {"company_id", "corroboration_id", "decision", "claim_index", "published_at",
-         "method", "evidence_confidence", "company_attribution_confirmed",
-         "period_match_confirmed", "independent_publisher_confirmed",
-         "publication_date_confirmed", "notes"},
+         "method", "evidence_confidence", "published_at", "notes"},
     ),
     "hft_corroboration.review": (
         {"company_id", "corroboration_id", "decision"},
@@ -52,8 +50,7 @@ _PAYLOAD_FIELDS = {
     ),
     "first_party_verification.review": (
         {"company_id", "assessment_id", "decision"},
-        {"company_id", "assessment_id", "decision", "source_identity_confirmed",
-         "claim_attribution_confirmed", "notes"},
+        {"company_id", "assessment_id", "decision", "notes"},
     ),
     "hft_independent_evidence.review": (
         {"company_id", "pipeline", "claim", "source_url", "notes"},
@@ -71,6 +68,19 @@ _PAYLOAD_FIELDS = {
     ),
 }
 _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
+_CHECKER_CONFIRMATIONS = {
+    "first_party_verification.review": frozenset({
+        "source_identity_confirmed", "claim_attribution_confirmed",
+    }),
+    "hft_corroboration.review": frozenset({
+        "company_attribution_confirmed", "activity_claim_attribution_confirmed",
+        "independent_publisher_confirmed",
+    }),
+    "crypto_payment_corroboration.review": frozenset({
+        "company_attribution_confirmed", "period_match_confirmed",
+        "independent_publisher_confirmed", "publication_date_confirmed",
+    }),
+}
 
 
 def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
@@ -96,11 +106,6 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
                 raise ValueError("method must be non-empty text")
             if not isinstance(payload.get("published_at"), str) or not payload["published_at"].strip():
                 raise ValueError("published_at must be non-empty ISO-8601 text")
-            if any(payload.get(field) is not True for field in (
-                "company_attribution_confirmed", "period_match_confirmed",
-                "independent_publisher_confirmed", "publication_date_confirmed",
-            )):
-                raise ValueError("Company attribution, explicit period, independent publisher, and publication date confirmations must all be true")
     elif operation == "hft_corroboration.review":
         if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
             raise ValueError("company_id must be non-empty text")
@@ -133,11 +138,6 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
                 raise ValueError("evidence_confidence must be between zero and one")
             if not isinstance(payload.get("method"), str) or not payload["method"].strip():
                 raise ValueError("method must be non-empty text")
-            if any(payload.get(field) is not True for field in (
-                "company_attribution_confirmed", "activity_claim_attribution_confirmed",
-                "independent_publisher_confirmed",
-            )):
-                raise ValueError("All company, activity-claim, and independent-publisher confirmations must be true")
     elif operation == "payment_claim.review":
         if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
             raise ValueError("company_id must be non-empty text")
@@ -227,14 +227,6 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
             raise ValueError("assessment_id must be a positive integer")
         if payload.get("decision") not in {"APPROVE_AS_EVIDENCE", "REJECT"}:
             raise ValueError("first-party review decision is invalid")
-        for field in ("source_identity_confirmed", "claim_attribution_confirmed"):
-            if field in payload and not isinstance(payload[field], bool):
-                raise ValueError(f"{field} must be boolean")
-        if payload["decision"] == "APPROVE_AS_EVIDENCE" and (
-            payload.get("source_identity_confirmed") is not True
-            or payload.get("claim_attribution_confirmed") is not True
-        ):
-            raise ValueError("First-party approval requires both explicit identity and claim-attribution confirmations")
         if "notes" in payload and not isinstance(payload["notes"], str):
             raise ValueError("notes must be text")
     elif operation == "hft_independent_evidence.review":
@@ -404,8 +396,9 @@ def decide_review_action_request(
     decision: str,
     idempotency_key: str,
     notes: str = "",
+    confirmations: Mapping[str, object] | None = None,
 ) -> dict:
-    """Dispatch a checker decision using the maker identity persisted at request time."""
+    """Dispatch a checker decision using persisted maker identity and checker attestations."""
     if not isinstance(checker, ReviewerPrincipal):
         raise ReviewerAuthorizationError("An authenticated checker principal is required")
     if decision not in {"APPROVE", "REJECT"}:
@@ -429,6 +422,19 @@ def decide_review_action_request(
     payload = json.loads(row["payload_json"])
     if not isinstance(payload, dict):
         raise ReviewerAuthorizationError("Persisted review request payload is invalid")
+    if confirmations is None:
+        confirmations = {}
+    if not isinstance(confirmations, Mapping):
+        raise ValueError("Checker confirmations must be a JSON object")
+    required_confirmations = _CHECKER_CONFIRMATIONS.get(operation, frozenset())
+    if decision == "APPROVE" and required_confirmations:
+        if set(confirmations) != set(required_confirmations) or any(
+            confirmations.get(field) is not True for field in required_confirmations
+        ):
+            raise ValueError("Checker must explicitly confirm every required evidence and independence attestation")
+        payload.update(confirmations)
+    elif confirmations:
+        raise ValueError("Checker confirmations are not accepted for this operation or decision")
     if operation == "signal.promote":
         payload.setdefault("country", None)
     if operation == "first_party_verification.review":
