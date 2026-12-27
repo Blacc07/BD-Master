@@ -66,6 +66,15 @@ def _authenticated_reviewer(requested: str | None = None) -> str:
         raise ValueError(f"Reviewer label does not match authenticated GitHub account ({login})")
     return login
 
+def _require_protected_reviewer_api(operation: str) -> None:
+    """Fail closed: legacy CLI actor labels are not authenticated reviewer sessions."""
+    raise ValueError(
+        f"{operation} is disabled in the legacy CLI. Use the authenticated reviewer API "
+        "after Entra tenant configuration and reviewer provisioning; no actor label "
+        "or local GitHub CLI identity is accepted as reviewer authorization."
+    )
+
+
 def _repository(args) -> SQLiteRepository:
     return SQLiteRepository(args.db)
 
@@ -112,12 +121,14 @@ def _run_review(args) -> None:
     if args.review_command == "list":
         print(json.dumps(repo.list_signals(args.state, args.pipeline), indent=2, ensure_ascii=False))
     elif args.review_command == "set-state":
+        _require_protected_reviewer_api("Signal state changes")
         repo.update_signal_review(args.signal_id, args.target_state, _authenticated_reviewer(args.actor), args.notes)
         print(json.dumps({"updated": args.signal_id, "review_state": args.target_state}))
     elif args.review_command == "export":
         path = export_signals(repo.list_signals(args.state, args.pipeline), args.destination)
         print(json.dumps({"exported_to": str(path)}))
     elif args.review_command == "promote":
+        _require_protected_reviewer_api("Signal promotion")
         company_id = repo.promote_signal(
             signal_id=args.signal_id,
             company_name=args.company_name,
@@ -132,6 +143,7 @@ def _run_review(args) -> None:
 
 
 def _run_evidence(args) -> None:
+    _require_protected_reviewer_api("Evidence creation and independent-evidence review")
     repo = _repository(args)
     if args.evidence_command == "add":
         evidence = Evidence(
@@ -159,12 +171,15 @@ def _run_evidence(args) -> None:
 
 
 def _run_qualification(args) -> None:
+    _require_protected_reviewer_api("Manual opportunity qualification")
     reviewer = _authenticated_reviewer(args.actor)
     result = _repository(args).qualify_opportunity(args.company_id, args.pipeline, reviewer)
     print(json.dumps(result, indent=2))
 
 
 def _run_contacts(args) -> None:
+    if args.contact_command in {"add", "review-candidate"}:
+        _require_protected_reviewer_api("Contact creation and candidate review")
     repo = _repository(args)
     if args.contact_command == "add":
         contact = Contact(
@@ -524,6 +539,8 @@ def _run_qualification_readiness(args) -> None:
 
 
 def _run_metric_command(args) -> None:
+    if args.metric_command in {"add", "review-payment-claim"}:
+        _require_protected_reviewer_api("Commercial metric creation and payment-claim review")
     repo = _repository(args)
     if args.metric_command == "add":
         metric_id = repo.save_reviewed_commercial_metric(
@@ -1298,6 +1315,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         print(json.dumps(result, indent=2))
     elif args.command == "review-first-party-verification":
+        _require_protected_reviewer_api("First-party verification review")
         result = _repository(args).review_first_party_verification(
             args.company_id, args.assessment_id, args.decision, _authenticated_reviewer(args.reviewer),
             source_identity_confirmed=args.confirm_source_identity,
