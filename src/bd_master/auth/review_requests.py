@@ -281,6 +281,7 @@ def decide_review_action_request(
         )
 
     from bd_master.auth.review_mutations import (
+        create_pipeline_evidence,
         promote_discovery_signal,
         review_first_party_verification,
         review_hft_independent_evidence,
@@ -291,6 +292,8 @@ def decide_review_action_request(
         "review_request_id": request_id,
         "idempotency_key": idempotency_key,
     }
+    if operation == "evidence.create":
+        return create_pipeline_evidence(repository, checker, **common, **payload)
     if operation == "signal.promote":
         return promote_discovery_signal(repository, checker, **common, **payload)
     if operation == "first_party_verification.review":
