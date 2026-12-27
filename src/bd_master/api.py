@@ -59,6 +59,21 @@ def _finite_float(value):
     return parsed
 
 
+def _reject_unpaired_surrogates(value) -> None:
+    """Reject lone UTF-16 surrogate code points before JSON is persisted or echoed."""
+    pending = [value]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, str):
+            if any(0xD800 <= ord(character) <= 0xDFFF for character in current):
+                raise ValueError("JSON strings must contain valid Unicode scalar values")
+        elif isinstance(current, dict):
+            pending.extend(current.keys())
+            pending.extend(current.values())
+        elif isinstance(current, list):
+            pending.extend(current)
+
+
 def _json_object(raw: bytes) -> dict:
     try:
         value = json.loads(
@@ -69,6 +84,7 @@ def _json_object(raw: bytes) -> dict:
         raise ValueError("Request body must be valid UTF-8 JSON") from exc
     if not isinstance(value, dict):
         raise ValueError("Request body must be a JSON object")
+    _reject_unpaired_surrogates(value)
     return value
 
 
