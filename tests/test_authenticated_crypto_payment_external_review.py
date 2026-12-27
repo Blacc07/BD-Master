@@ -83,10 +83,6 @@ def test_external_payment_corroboration_requires_independent_checker_and_explici
             "published_at": published_at,
             "method": "Independent article publication date, publisher, company identity, and Q1 period checked.",
             "evidence_confidence": 0.9,
-            "company_attribution_confirmed": True,
-            "period_match_confirmed": True,
-            "independent_publisher_confirmed": True,
-            "publication_date_confirmed": True,
             "notes": "Publisher and explicit Q1 amount/unit/period independently verified.",
         },
         notes="Maker proposes externally corroborated payment activity for review.",
@@ -96,6 +92,12 @@ def test_external_payment_corroboration_requires_independent_checker_and_explici
     result = decide_review_action_request(
         repo, principal("external-checker"), request_id=request_id,
         decision="APPROVE", idempotency_key="external-payment-checker-decision",
+        confirmations={
+            "company_attribution_confirmed": True,
+            "period_match_confirmed": True,
+            "independent_publisher_confirmed": True,
+            "publication_date_confirmed": True,
+        },
     )
     assert result["response"]["decision"] == "APPROVE_AS_METRIC"
     with repo._connect() as connection:
