@@ -483,8 +483,8 @@ def review_first_party_verification(
         raise ValueError("A positive first-party assessment ID is required")
     if decision not in {"APPROVE_AS_EVIDENCE", "REJECT"}:
         raise ValueError("Decision must be APPROVE_AS_EVIDENCE or REJECT")
-    if not isinstance(notes, str):
-        raise ValueError("Review notes must be text")
+    if not isinstance(notes, str) or not 20 <= len(notes.strip()) <= 2000:
+        raise ValueError("Checker review notes must contain between 20 and 2000 characters")
     request = {
         "company_id": company_id,
         "assessment_id": assessment_id,
