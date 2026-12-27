@@ -81,6 +81,29 @@ def test_hft_and_market_making_are_separate_opportunity_types_under_one_service(
     assert any(item["opportunity_type"] == "cex_dex_liquidity" for item in matches)
 
 
+def test_hft_buyer_can_qualify_without_already_operating_hft():
+    evidence = [
+        {"claim": "company_identity_and_first_party_presence",
+         "source_url": "https://exchange.example/about",
+         "excerpt": "Example Exchange operates a digital-asset trading platform."},
+        {"claim": "institutional_or_professional_presence",
+         "source_url": "https://industry.example/profile/exchange",
+         "excerpt": "The company serves institutional trading clients."},
+        {"claim": "buying_signals",
+         "source_url": "https://exchange.example/careers",
+         "excerpt": "Hiring low-latency engineers to build HFT infrastructure."},
+    ]
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence,
+        {"buying_signals": 85.0, "professional_maturity": 75.0},
+        load_service_catalogue(),
+    )
+    assert len(matches) == 1
+    assert matches[0]["service_id"] == "hft-market-making"
+    assert matches[0]["opportunity_type"] == "hft"
+    assert "market_making_or_hft_activity" not in matches[0]["matched_claims"]
+
+
 def test_crypto_payment_pipeline_matches_only_crypto_payment_infrastructure():
     matches = match_services_to_qualified_decision(_decision(pipeline="crypto_payments"), load_service_catalogue())
     assert [item["service_id"] for item in matches] == ["crypto-payment-infrastructure"]
