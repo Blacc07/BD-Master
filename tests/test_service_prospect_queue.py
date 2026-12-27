@@ -381,7 +381,14 @@ def test_service_prospect_opportunities_persist_idempotently_with_audit(tmp_path
         "evidence_confidence": 88.0,
         "reviewed_evidence_count": 3,
         "score_breakdown": {"buying_signals": {"value": 80.0}},
-        "service_recommendation": {"service_id": "cex-dex-liquidity-management"},
+        "service_recommendation": {
+            "service_id": "cex-dex-liquidity-management",
+            "evidence_dispositions": [{
+                "claim": "buying_signals",
+                "source_url": "https://venue.example/market-maker-program",
+                "disposition": "partner_channel",
+            }],
+        },
         "stale_evidence": [{"claim": "buying_signals", "reason": "OBSERVATION_EXCEEDS_MAXIMUM_AGE"}],
         "stale_metrics": [{"metric": "buying_signals", "reason": "METRIC_SOURCE_EVIDENCE_STALE"}],
         "unavailable_sources": [{"source_url": "https://source.example", "reason": "TIMEOUT"}],
@@ -418,6 +425,7 @@ def test_service_prospect_opportunities_persist_idempotently_with_audit(tmp_path
     stored_recommendation = json.loads(row[4])
     assert stored_recommendation["research_context"]["stale_evidence"][0]["reason"] == "OBSERVATION_EXCEEDS_MAXIMUM_AGE"
     assert stored_recommendation["research_context"]["stale_metrics"][0]["reason"] == "METRIC_SOURCE_EVIDENCE_STALE"
+    assert stored_recommendation["evidence_dispositions"][0]["disposition"] == "partner_channel"
     assert stored_recommendation["research_context"]["unavailable_sources"][0]["reason"] == "TIMEOUT"
     assert discovered_count == 1
     assert refreshed_count == 1
