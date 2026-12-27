@@ -96,6 +96,31 @@ CREATE TABLE IF NOT EXISTS opportunities (
     UNIQUE(company_id, pipeline)
 );
 
+-- Service opportunities are distinct, durable commercial records under a deduplicated company.
+-- Refreshes update last_seen and current evidence snapshots; source evidence remains immutable.
+CREATE TABLE IF NOT EXISTS service_prospect_opportunities (
+    opportunity_id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    pipeline TEXT NOT NULL CHECK(pipeline IN ('market_making_hft','crypto_payments')),
+    service_id TEXT NOT NULL CHECK(service_id IN (
+        'hft-market-making','cex-dex-liquidity-management','crypto-payment-infrastructure'
+    )),
+    status TEXT NOT NULL CHECK(status IN (
+        'SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW','NO_LONGER_MATCHED'
+    )),
+    evidence_confidence REAL NOT NULL CHECK(evidence_confidence >= 0 AND evidence_confidence <= 100),
+    reviewed_evidence_count INTEGER NOT NULL CHECK(reviewed_evidence_count >= 0),
+    score_breakdown_json TEXT NOT NULL,
+    recommendation_json TEXT NOT NULL,
+    contacts_json TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    UNIQUE(company_id, service_id),
+    UNIQUE(opportunity_id, company_id, service_id)
+);
+CREATE INDEX IF NOT EXISTS idx_service_prospect_opportunities_service_status
+    ON service_prospect_opportunities(service_id,status,last_seen_at);
+
 CREATE TABLE IF NOT EXISTS contacts (
     contact_id INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id TEXT NOT NULL REFERENCES companies(company_id),
