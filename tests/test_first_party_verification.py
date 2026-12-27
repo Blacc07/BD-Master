@@ -315,3 +315,19 @@ def test_verifies_explicit_hft_and_low_latency_activity_and_hiring_signals():
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "market_making_or_hft_activity" in claims
     assert "buying_signals" in claims
+
+
+def test_current_crypto_acceptance_is_not_misclassified_as_integration_intent():
+    result = verify_first_party_page(
+        {"company_id": "co_3", "name": "Example Commerce", "website": "https://commerce.example"},
+        _page(
+            "Example Commerce currently accepts cryptocurrency payments at checkout for merchants.",
+            url="https://commerce.example/payments",
+            title="Example Commerce Payments",
+        ),
+        "crypto_payments",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "crypto_payment_integration_intent" not in claims
+    assert "business_customer_or_merchant_focus" in claims
