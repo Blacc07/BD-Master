@@ -1621,8 +1621,10 @@ class SQLiteRepository:
             return result
 
     def list_first_party_verifications(
-        self, company_id: str, pipeline: str | None = None
+        self, company_id: str, pipeline: str | None = None, *, limit: int = 50
     ) -> list[dict]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("First-party verification page size must be between 1 and 100")
         query = """SELECT a.assessment_id,a.company_id,a.pipeline,a.source_url,a.retrieved_at,
                           a.assessment_status,a.verified_claim_count,a.assessment_json,
                           a.review_status,a.qualification_usable,a.created_at,
@@ -1635,7 +1637,8 @@ class SQLiteRepository:
         if pipeline is not None:
             query += " AND pipeline=?"
             params.append(Pipeline(pipeline).value)
-        query += " ORDER BY a.assessment_id"
+        query += " ORDER BY a.assessment_id LIMIT ?"
+        params.append(limit)
         with self._connect() as connection:
             rows = connection.execute(query, params).fetchall()
         output = []
