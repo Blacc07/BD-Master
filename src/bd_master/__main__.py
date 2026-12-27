@@ -377,6 +377,7 @@ def _run_research(args) -> None:
             "qualification_usable": False,
         }
     elif args.research_command == "hft-review-corroboration":
+        _require_protected_reviewer_api("HFT external-corroboration review")
         result = repo.review_hft_external_corroboration(
             args.company_id, args.corroboration_id, args.decision, _authenticated_reviewer(args.reviewer),
             claim_category=args.claim_category, metric_name=args.metric_name,
