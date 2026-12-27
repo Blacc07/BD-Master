@@ -313,17 +313,17 @@ def build_reviewed_evidence_payload(
             })
             continue
         metric_id = metric.get("metric_id")
-        if (metric_id is not None and int(metric_id) not in protected_metric_ids):
-            stale_metrics.append({
-                "metric": name, "source_url": metric.get("source_url"),
-                "reason": "MISSING_PROTECTED_REVIEW_OUTBOX_EVENT",
-            })
-            continue
         if (pipeline == "crypto_payments" and name == "payment_activity"
                 and int(metric.get("metric_id", -1)) not in approved_payment_metric_ids):
             stale_metrics.append({
                 "metric": name, "source_url": metric.get("source_url"),
                 "reason": "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW",
+            })
+            continue
+        if (metric_id is not None and int(metric_id) not in protected_metric_ids):
+            stale_metrics.append({
+                "metric": name, "source_url": metric.get("source_url"),
+                "reason": "MISSING_PROTECTED_REVIEW_OUTBOX_EVENT",
             })
             continue
 
