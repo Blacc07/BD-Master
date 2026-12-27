@@ -91,18 +91,21 @@ jobs:
             --decrypt --output "$source_db" "$encrypted"
           python scripts/verify_sqlite_state.py "$source_db"
 
-          # Restore the verified source into a distinct target path, then
-          # reconcile bytes and repeat SQLite integrity/foreign-key checks.
-          cp "$source_db" "$restored_db"
+          # Exercise BD Master's production restore command into a separate
+          # target, then reconcile bytes and repeat integrity checks.
+          export BD_MASTER_BACKUP_PASSPHRASE="$BD_MASTER_PRODUCTION_STATE_KEY"
+          python -m bd_master db-restore \
+            --backup "$encrypted" \
+            --destination "$restored_db"
           python scripts/verify_sqlite_state.py "$restored_db"
           cmp "$source_db" "$restored_db"
 
-          # A wrong key must fail without publishing a destination database.
-          printf '%s' 'BD-Master deliberately incorrect restore-drill key' > "$wrong_keyfile"
-          chmod 600 "$wrong_keyfile"
-          if gpg --batch --yes --pinentry-mode loopback \
-              --passphrase-file "$wrong_keyfile" \
-              --decrypt --output "$wrong_target" "$encrypted"; then
+          # The application restore command must reject a wrong key without
+          # publishing a destination database.
+          if BD_MASTER_BACKUP_PASSPHRASE='BD-Master deliberately incorrect restore-drill key' \
+              python -m bd_master db-restore \
+                --backup "$encrypted" \
+                --destination "$wrong_target"; then
             echo "::error::Wrong-key restore unexpectedly succeeded."
             exit 1
           fi
