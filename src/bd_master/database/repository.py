@@ -2580,22 +2580,26 @@ class SQLiteRepository:
                         and not isinstance(record.get("value"), bool)
                     }
                     source_evidence = payload.get("evidence", [])
-                    evidence_dispositions = [
-                        {
-                            "claim": item.get("claim"),
-                            "source_url": item.get("source_url"),
-                            "disposition": classify_liquidity_opportunity_signal(item.get("excerpt", "")),
-                        }
-                        for item in source_evidence if isinstance(item, dict)
-                    ]
-                    excluded_liquidity_dispositions = {
-                        "partner_channel", "internal_build", "provider_activity",
-                    }
                     liquidity_buyer_claims = {
                         "buying_signals", "market_quality_need",
                         "market_making_or_hft_activity", "market_making_activity",
                         "hft_activity",
                     }
+                    excluded_liquidity_dispositions = {
+                        "partner_channel", "internal_build", "provider_activity",
+                    }
+                    evidence_dispositions = [
+                        {
+                            "claim": item.get("claim"),
+                            "source_url": item.get("source_url"),
+                            "disposition": (
+                                classify_liquidity_opportunity_signal(item.get("excerpt", ""))
+                                if item.get("claim") in liquidity_buyer_claims
+                                else "unclassified"
+                            ),
+                        }
+                        for item in source_evidence if isinstance(item, dict)
+                    ]
                     buyer_evidence = [
                         item for item in source_evidence
                         if (
