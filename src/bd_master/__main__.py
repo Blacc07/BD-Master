@@ -117,18 +117,23 @@ def _run_discovery(args) -> None:
 
 
 def _run_review(args) -> None:
-    repo = _repository(args)
     if args.review_command == "list":
+        repo = _repository(args)
         print(json.dumps(repo.list_signals(args.state, args.pipeline), indent=2, ensure_ascii=False))
     elif args.review_command == "set-state":
+        # Reject the legacy actor-label path before opening/initializing a database.
         _require_protected_reviewer_api("Signal state changes")
+        repo = _repository(args)
         repo.update_signal_review(args.signal_id, args.target_state, _authenticated_reviewer(args.actor), args.notes)
         print(json.dumps({"updated": args.signal_id, "review_state": args.target_state}))
     elif args.review_command == "export":
+        repo = _repository(args)
         path = export_signals(repo.list_signals(args.state, args.pipeline), args.destination)
         print(json.dumps({"exported_to": str(path)}))
     elif args.review_command == "promote":
+        # Reject the legacy actor-label path before opening/initializing a database.
         _require_protected_reviewer_api("Signal promotion")
+        repo = _repository(args)
         company_id = repo.promote_signal(
             signal_id=args.signal_id,
             company_name=args.company_name,
