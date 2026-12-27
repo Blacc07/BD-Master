@@ -168,21 +168,24 @@ The triage helper `classify_liquidity_opportunity_signal` is deliberately a rese
 
 ### Persisted liquidity evidence dispositions
 
-The research queue now classifies evidence attached to liquidity-related
-claims as `partner_channel`, `internal_build`, `provider_activity`, or
-`unclassified`. Non-liquidity claims retain `unclassified` disposition even
-when their excerpt happens to mention a liquidity programme; this prevents a
-payment-integration claim from being mislabeled by unrelated wording. The
-disposition record preserves the source name, exact excerpt, URL, observation
-time and reliability value. Excluded evidence is also persisted separately as
-`excluded_evidence` in the opportunity recommendation, so a buyer-matching
+The research queue classifies liquidity-related claims as
+`partner_channel`, `internal_build`, `provider_activity`, or
+`unclassified`. The `crypto_payment_integration_intent` claim uses a separate
+payment classifier with the same dispositions; unrelated claims remain
+`unclassified`. This prevents liquidity wording from mislabeling a payment
+claim and distinguishes payment partner roadmaps from existing payment
+providers. Disposition records preserve source name, exact excerpt, URL,
+observation time and reliability. Excluded evidence is persisted separately
+as `excluded_evidence` in the opportunity recommendation, so a buyer-matching
 exclusion does not erase the underlying source evidence. CSV exports include
 both `evidence_dispositions_json` and `excluded_evidence_json`.
 
-Evidence classified as a partner channel, internal build, or existing provider
-activity is excluded only when it is attached to a liquidity-related claim
-passed into paid-service prospect matching. It remains visible in the disposition audit metadata, but it cannot
-supply paid-buyer intent. Explicit procurement language (for example, seeking
+For liquidity-related claims, partner-channel, internal-build and
+provider-activity evidence is excluded from paid-service matching. For the
+crypto-payment integration claim, existing provider activity is excluded,
+while partner-channel and internal-build evidence may remain visible as
+review-required integration candidates. All excluded evidence remains visible
+in the disposition audit metadata and cannot supply paid-buyer intent. Explicit procurement language (for example, seeking
 an external market maker, an RFP, a mandate, or seeking market makers for the
 company's own named/new trading pairs or markets) takes precedence over broad
 partner-channel wording and remains unclassified so the existing paid-buyer
