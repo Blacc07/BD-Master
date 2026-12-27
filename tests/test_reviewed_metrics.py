@@ -253,6 +253,7 @@ def test_evaluate_ready_qualifies_crypto_payments_from_pipeline_scoped_reviewed_
         "company_identity_and_first_party_presence": "https://paymaker.example/about",
         "operational_business": "https://paymaker.example/about",
         "crypto_payment_product_or_infrastructure": "https://paymaker.example/payments",
+        "crypto_payment_integration_intent": "https://paymaker.example/roadmap",
         "verified_payment_activity": "https://payments-registry.example/activity",
         "business_customer_or_merchant_focus": "https://registry.example/company",
         "commercial_capacity": "https://registry.example/financials",
