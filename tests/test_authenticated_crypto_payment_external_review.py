@@ -46,7 +46,7 @@ def seeded_repository(tmp_path):
             "purpose": "product",
             "source_url": "https://examplepayservices.com/payments",
             "page_title": "Payments",
-            "extracted_text": "In Q1 2026, we processed USD 2.5 million in merchant payments.",
+            "extracted_text": "During Q1 2026, we processed USD 2.5 million in merchant payments.",
             "retrieved_at": now,
             "status": "UNREVIEWED",
             "qualification_effect": "NONE",
@@ -61,7 +61,7 @@ def seeded_repository(tmp_path):
         {
             "source_url": "https://news.example.org/story",
             "page_title": "Example Pay Services payment growth",
-            "extracted_text": "In Q1 2026, Example Pay Services processed USD 2.5 million in merchant payments.",
+            "extracted_text": "During Q1 2026, Example Pay Services processed USD 2.5 million in merchant payments.",
             "retrieved_at": now,
         },
         first_party_records,
