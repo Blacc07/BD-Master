@@ -3,7 +3,7 @@
 The encrypted-state workflow is a controlled SQLite pilot, not a managed
 database. CI tests cryptographic round-trips, but production acceptance also
 requires the repository owner to configure a protected GitHub Actions
-environment and verify a real restore from the private state branch.
+environment and verify a real restore from the encrypted state branch.
 
 ## Automated read-only restore drill
 
@@ -13,7 +13,7 @@ The manual `restore-drill` workflow is available on `main` when the protected `p
 
 1. Generate a strong, unique passphrase using a password manager or approved
    secret manager.
-2. In the private GitHub repository, open **Settings → Environments** and
+2. In the public GitHub repository, open **Settings → Environments** and
    create an environment named `production-state`.
 3. Restrict deployment branches/tags for that environment to the `main`
    branch only. If available, require an independent reviewer for deployments.
@@ -96,7 +96,7 @@ The operational gate passes only when:
 - `BD_MASTER_PRODUCTION_STATE_KEY` is configured as an environment secret,
   with no repository-level secret of the same name.
 - Two consecutive manual `main` workflow runs prove restore and republish.
-- The private state branch contains ciphertext only.
+- The `bd-master-state` branch contains ciphertext only.
 - A separate-target restore passes integrity and foreign-key checks.
 - A wrong-passphrase test leaves the destination untouched.
 - An independent protected backup and off-site recovery plan are verified.
