@@ -425,7 +425,10 @@ def decide_review_action_request(
     if not isinstance(confirmations, Mapping):
         raise ValueError("Checker confirmations must be a JSON object")
     required_confirmations = _CHECKER_CONFIRMATIONS.get(operation, frozenset())
-    if decision == "APPROVE" and required_confirmations:
+    maker_decision_requires_attestation = payload.get("decision") in {
+        "APPROVE_AS_EVIDENCE", "APPROVE_AS_METRIC",
+    }
+    if decision == "APPROVE" and required_confirmations and maker_decision_requires_attestation:
         if set(confirmations) != set(required_confirmations) or any(
             confirmations.get(field) is not True for field in required_confirmations
         ):
