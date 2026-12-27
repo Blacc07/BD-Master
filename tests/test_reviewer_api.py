@@ -311,3 +311,38 @@ def test_api_checker_approval_uses_persisted_maker_and_commits_review_atomically
         assert signal["reviewed_by"] == "reviewer-1"
         assert signal["company_id"] is not None
         assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
+
+
+def test_api_accepts_hft_corroboration_as_a_closed_maker_request_operation(tmp_path, monkeypatch):
+    import bd_master.api as api_module
+    from bd_master.database.repository import SQLiteRepository
+    seen = {}
+    def fake_create(repository, maker, **kwargs):
+        seen["subject"] = maker.subject
+        seen.update(kwargs)
+        return {"replayed": False, "response": {"request_id": "request-1", "status": "PENDING"}}
+    monkeypatch.setattr(api_module, "create_review_action_request", fake_create)
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-hft-request.sqlite3"), FakeAuthenticator())
+    body = json.dumps({
+        "operation": "hft_corroboration.review",
+        "payload": {
+            "company_id": "company-1", "corroboration_id": 7,
+            "decision": "APPROVE_AS_EVIDENCE",
+            "claim_category": "MARKET_MAKING",
+            "metric_name": "liquidity_and_trading_activity",
+            "metric_value": 84,
+            "method": "Independent analyst rubric review.",
+            "evidence_confidence": 0.88,
+            "company_attribution_confirmed": True,
+            "activity_claim_attribution_confirmed": True,
+            "independent_publisher_confirmed": True,
+            "notes": "Publisher ownership and company attribution checked.",
+        },
+        "notes": "Maker requests review of the external corroboration.",
+    }).encode()
+    result, response = invoke(app, path="/v1/review-requests", body=body)
+    assert result["status"] == "200 OK"
+    assert response["response"]["status"] == "PENDING"
+    assert seen["operation"] == "hft_corroboration.review"
+    assert seen["subject"] == "reviewer-1"
+    assert seen["idempotency_key"] == "request-key-0001"
