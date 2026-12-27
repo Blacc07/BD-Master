@@ -591,3 +591,14 @@ def test_first_party_verification_queue_is_company_scoped_and_authenticated(tmp_
     )
     assert result["status"] == "200 OK"
     assert body == {"assessments": []}
+
+
+
+def test_first_party_verification_queue_limit_is_bounded(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+
+    repo = SQLiteRepository(tmp_path / "first-party-limit.sqlite3")
+    with pytest.raises(ValueError, match="page size"):
+        repo.list_first_party_verifications("company-1", limit=101)
+    with pytest.raises(ValueError, match="page size"):
+        repo.list_first_party_verifications("company-1", limit=True)
