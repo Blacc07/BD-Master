@@ -77,6 +77,17 @@ Use a transactional outbox written in the same DB transaction as the review deci
 
 All state-changing POST requests require a validated Entra bearer token, JSON content type and a principal-scoped `Idempotency-Key`. Domain-specific maker payloads are constrained by a closed operation schema; the checker identity is taken from the bearer token and the maker identity is loaded from the persisted request.
 
+## Production WSGI deployment boundary
+
+The built-in `python -m bd_master.api` server is loopback-only and intended for local diagnostics. For a production deployment, install the optional server extra and run the WSGI factory behind an organization-managed TLS reverse proxy:
+
+```bash
+python -m pip install -e ".[server]"
+gunicorn --workers 2 --threads 4 --timeout 30 --bind 127.0.0.1:8765 'bd_master.api:create_app()'
+```
+
+Set `BD_REVIEW_API_ENABLED=true`, `BD_MASTER_DB_PATH`, and all required `BD_REVIEW_ENTRA_*` values through the deployment's secret/configuration manager. The service must run under a dedicated non-interactive identity with exclusive database write access. Do not expose the Gunicorn loopback listener directly to the network. Configure proxy TLS, strict ingress allowlists, request rate limits, health monitoring, process supervision, log redaction and graceful restart behavior before enabling any review route. This is deployment guidance, not evidence that such an environment currently exists.
+
 ## Operational controls
 
 - Run the service under a dedicated non-interactive service identity.
