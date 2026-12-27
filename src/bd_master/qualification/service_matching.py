@@ -246,13 +246,15 @@ def match_services_to_prospect_evidence(
             "claim": "market_making_activity",
             "legacy_patterns": (r"\bmarket[ -]making\b", r"\bmarket[ -]maker\b",
                                 r"\bliquidity provider\b", r"\bprovide(?:s|d|ing)? liquidity\b"),
-            "metrics": ("liquidity_and_trading_activity", "market_quality_need", "buying_signals"),
+            "metrics": ("liquidity_and_trading_activity", "buying_signals"),
+            "optional_metrics": ("market_quality_need",),
         },
         "hft": {
             "claim": "hft_activity",
             "legacy_patterns": (r"\bhigh[ -]frequency trading\b", r"\bHFT\b",
                                 r"\blow[ -]latency trading\b"),
             "metrics": ("liquidity_and_trading_activity", "professional_maturity", "buying_signals"),
+            "optional_metrics": (),
         },
     }
     expanded = []
@@ -278,12 +280,18 @@ def match_services_to_prospect_evidence(
             if not supporting:
                 continue
             type_metrics = {
-                name: match["matched_metrics"][name]
+                name: {"value": float(metrics[name])}
                 for name in spec["metrics"]
-                if name in match.get("matched_metrics", {})
+                if name in metrics
+                and isinstance(metrics[name], (int, float))
+                and not isinstance(metrics[name], bool)
             }
             if len(type_metrics) != len(spec["metrics"]):
                 continue
+            for name in spec["optional_metrics"]:
+                if (name in metrics and isinstance(metrics[name], (int, float))
+                        and not isinstance(metrics[name], bool)):
+                    type_metrics[name] = {"value": float(metrics[name])}
             recommendation = dict(match)
             recommendation["opportunity_type"] = opportunity_type
             recommendation["opportunity_type_claim"] = spec["claim"]
