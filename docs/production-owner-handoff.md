@@ -2,7 +2,7 @@
 
 **Status: NO-GO / NOT PRODUCTION READY.** This document makes every external gate assignable. It does not claim that a tenant, cloud account, provider contract, production host, customer trial or independent approval exists.
 
-Keep PR #56 draft and unmerged, reviewer API disabled, discovery manual-only, and outreach/trading/payment actions disabled until every gate below has evidence tied to the exact release SHA.
+Keep PR #56 draft and unmerged, and keep the reviewer API plus all outreach/trading/payment actions disabled until every release gate below has evidence tied to the exact release SHA. Daily discovery is the intended product operating mode, but its schedule must not be activated on the production default branch until the protected `production-state` environment, required secrets, exact-head CI, encrypted-state restore drill, commercial shadow trials, monitoring and accountable-owner approval have passed. The workflow definition may contain the daily cron before release; it remains inactive on the PR branch.
 
 ## 1. Entra tenant administrator
 
@@ -34,7 +34,7 @@ Implementation acceptance: typed adapter isolated from qualification logic; read
 
 ## 4. GitHub protected state environment
 
-Create `production-state` under repository Settings → Environments. Restrict it to `main`, require independent reviewers where available, and add `BD_MASTER_PRODUCTION_STATE_KEY` as an environment-only secret. Never create a repository-level secret with that name. Keep schedules disabled. Follow `docs/encrypted-state-restore-drill.md`: two consecutive manual state runs, separate-target restore, wrong-key rejection and application-level reconciliation. Confirm the state branch contains ciphertext only.
+Create `production-state` under repository Settings → Environments. Restrict it to `main`, require independent reviewers where available, and add `BD_MASTER_PRODUCTION_STATE_KEY` as an environment-only secret. Never create a repository-level secret with that name. Configure `BD_MASTER_ANALYST_KEY` as an environment-only secret in the same protected environment. Do not activate the production schedule until all release gates pass; before activation, execute the workflow manually against the protected environment and complete `docs/encrypted-state-restore-drill.md`: two consecutive successful state runs, separate-target restore, wrong-key rejection and application-level reconciliation. Confirm the state branch contains ciphertext only. After approval, enable the daily 06:17 UTC discovery schedule on `main`.
 
 ## 5. Independent AWS audit sink
 
