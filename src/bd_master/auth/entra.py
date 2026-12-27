@@ -140,7 +140,8 @@ class EntraReviewerAuthenticator:
             raise ReviewerAuthenticationError("Unsupported access-token header")
         token_type = header.get("typ", "JWT")
         if (header.get("alg") != "RS256"
-                or not isinstance(token_type, str) or token_type.upper() != "JWT"):
+                or not isinstance(token_type, str) or token_type.upper() != "JWT"
+                or "crit" in header or header.get("b64") is False):
             raise ReviewerAuthenticationError("Unsupported access-token header")
         if claims.get("ver") != "2.0":
             raise ReviewerAuthenticationError("Only Entra v2 access tokens are accepted")
