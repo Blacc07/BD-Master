@@ -32,6 +32,28 @@ Required checks:
 
 The service derives identity from validated claims. Request-body reviewer strings are rejected or ignored; they can never establish identity. The supported maker/checker operations include signal promotion, evidence creation, first-party verification review, HFT independent-evidence review, HFT external-corroboration review, public-contact review and reviewed metric creation. Audit outbox events record issuer, subject, client identifier, validated authentication contexts, and a SHA-256 fingerprint of the exact bearer token for correlation; raw bearer tokens are never stored. The fingerprint is not an authentication credential and must not be accepted as one.
 
+## First-party verification review API
+
+The first-party assessment queue is available to authenticated reviewers with a live `evidence:review` registry grant:
+
+```http
+GET /v1/companies/{company_id}/first-party-verifications
+Authorization: Bearer <Entra API access token>
+```
+
+The response is company-scoped and bounded to the first 50 assessments. It
+returns stored assessment provenance, claim candidates, review state and any
+immutable decision; it does not itself change qualification state. To submit a
+decision, create a maker-authored `first_party_verification.review` request
+through `POST /v1/review-requests`, then have a different authorized reviewer
+approve or reject it through
+`POST /v1/review-requests/{request_id}/decision`. The checker must supply the
+source-identity and claim-attribution confirmations required by the operation.
+Both identities are derived from Entra tokens and the persisted request, not
+from request-body reviewer labels. The protected service publishes evidence,
+records the immutable decision, completes idempotency and writes the audit
+outbox event in one transaction.
+
 ## Deployment templates
 
 Reference deployment files are provided under `deploy/`:
