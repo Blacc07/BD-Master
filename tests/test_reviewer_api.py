@@ -440,3 +440,15 @@ def test_create_app_rejects_hard_linked_database_path(tmp_path):
             "BD_MASTER_DB_PATH": str(alias),
             "BD_REVIEW_API_ENABLED": "true",
         })
+
+
+
+def test_create_app_rejects_group_or_world_writable_database_directory(tmp_path):
+    state_directory = tmp_path / "shared-state"
+    state_directory.mkdir()
+    state_directory.chmod(0o777)
+    with pytest.raises(RuntimeError, match="service-owned and not group/world writable"):
+        create_app({
+            "BD_MASTER_DB_PATH": str(state_directory / "application.sqlite3"),
+            "BD_REVIEW_API_ENABLED": "true",
+        })
