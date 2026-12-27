@@ -14,6 +14,7 @@ import sys
 
 from bd_master.auth.bootstrap import bootstrap_initial_reviewers
 from bd_master.auth.entra import EntraReviewerAuthenticator, EntraReviewerConfig
+from bd_master.database.paths import validate_protected_database_path
 from bd_master.database.repository import SQLiteRepository
 
 
@@ -21,6 +22,10 @@ def main():
     database_path = os.environ.get("BD_MASTER_DB_PATH", "").strip()
     if not database_path:
         raise SystemExit("BD_MASTER_DB_PATH is required")
+    try:
+        database_path = validate_protected_database_path(database_path)
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from None
     if not sys.stdin.isatty() or not sys.stderr.isatty():
         raise SystemExit("Reviewer bootstrap requires an interactive terminal for no-echo token entry")
     first_token = getpass.getpass("First bootstrap administrator access token: ").strip()
