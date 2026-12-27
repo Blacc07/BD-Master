@@ -83,6 +83,7 @@ jobs:
         run: |
           python -m bd_master service-prospects \
             --db data/bd_master.sqlite3 \
+            --research-contacts --max-contact-companies 10 \
             --export-csv data/service-prospects.csv
       - name: Verify SQLite state after discovery and qualification
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
