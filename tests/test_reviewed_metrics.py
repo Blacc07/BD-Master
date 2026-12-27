@@ -242,7 +242,7 @@ def test_metric_cli_add_fails_closed_but_list_remains_read_only(tmp_path, capsys
     assert listed["metrics"] == {}
 
 
-def test_evaluate_ready_qualifies_crypto_payments_from_pipeline_scoped_reviewed_inputs(tmp_path, capsys, monkeypatch):
+def test_evaluate_ready_excludes_unlinked_payment_activity_without_external_review(tmp_path, capsys, monkeypatch):
     monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     database = tmp_path / "evaluate-crypto-payments.sqlite3"
     repo = SQLiteRepository(database)
@@ -278,9 +278,12 @@ def test_evaluate_ready_qualifies_crypto_payments_from_pipeline_scoped_reviewed_
     assert result["evaluated_count"] == 1
     assert result["error_count"] == 0
     assert result["results"][0]["pipeline"] == "crypto_payments"
-    assert result["results"][0]["status"] == "QUALIFIED_HIGH"
-    assert result["results"][0]["submission_eligible"] is True
-    assert len(repo.list_submissions("crypto_payments")) == 1
+    assert result["results"][0]["submission_eligible"] is False
+    assert any(
+        item["reason"] == "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW"
+        for item in result["results"][0]["stale_evidence_excluded"]
+    )
+    assert repo.list_submissions("crypto_payments") == []
     assert repo.list_submissions("market_making_hft") == []
 
 
