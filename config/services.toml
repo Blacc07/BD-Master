@@ -24,7 +24,7 @@ description = "Liquidity management for centralised and decentralised exchanges,
 value_proposition = "Explore CEX/DEX liquidity management based on the prospect's verified venue, token, market-depth and liquidity-expansion needs."
 customer_problem = "A token, exchange or Web3 market may face fragmented liquidity, weak depth, unstable spreads or multi-venue liquidity-management demands; verify the exact asset, pair, venue and observation window."
 recommended_cta = "Are improving liquidity depth and managing liquidity across your CEX/DEX markets current priorities?"
-required_claims = ["market_making_or_hft_activity", "market_quality_need"]
+required_claims = ["market_quality_need", "buying_signals"]
 supporting_claims = ["buying_signals", "institutional_or_professional_presence"]
 [services.minimum_metrics]
 liquidity_and_trading_activity = 65
@@ -39,7 +39,7 @@ description = "Cryptocurrency and stablecoin payment infrastructure integrations
 value_proposition = "Explore crypto-payment infrastructure integration aligned with the prospect's checkout, merchant acceptance, settlement, payout and cross-border payment requirements."
 customer_problem = "A platform may have a credible use case for crypto or stablecoin payment rails; validate customer demand, payment flows, target markets and integration ownership before pitching."
 recommended_cta = "Is integrating cryptocurrency or stablecoin payment capabilities into your platform on your roadmap?"
-required_claims = ["crypto_payment_product_or_infrastructure", "operational_business", "business_customer_or_merchant_focus"]
+required_claims = ["crypto_payment_integration_intent", "operational_business", "business_customer_or_merchant_focus"]
 supporting_claims = ["buying_signals", "verified_payment_activity"]
 [services.minimum_metrics]
 operational_maturity = 65
