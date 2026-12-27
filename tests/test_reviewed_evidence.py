@@ -43,28 +43,27 @@ def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evid
             source_independence_confirmed=True,
             notes="Reviewed source identity, exact company attribution and underlying claim.",
         )
-    if claim == "company_identity_and_first_party_presence" or claim in {
-        "company_exchange_account_control", "verified_company_trading_activity",
-    }:
-        with repo._connect() as connection:
+    with repo._connect() as connection:
             row = connection.execute(
                 "SELECT evidence_id FROM evidence WHERE company_id=? AND pipeline=? AND claim=? AND source_url=?",
                 (company_id, pipeline, claim, source_url),
             ).fetchone()
-            details = (
-                {"decision": "APPROVE_AS_EVIDENCE", "evidence_ids": [row["evidence_id"]]}
-                if claim == "company_identity_and_first_party_presence"
-                else {"evidence_id": row["evidence_id"], "review_id": 1}
-            )
+            if claim == "company_identity_and_first_party_presence":
+                event_type = "first_party_verification.reviewed"
+                details = {"decision": "APPROVE_AS_EVIDENCE", "evidence_ids": [row["evidence_id"]]}
+            elif claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+                event_type = "hft_independent_evidence.reviewed"
+                details = {"evidence_id": row["evidence_id"], "review_id": 1}
+            else:
+                event_type = "pipeline_evidence.created"
+                details = {"evidence_id": row["evidence_id"]}
             connection.execute(
                 """INSERT INTO audit_outbox_events(
                        event_id,event_type,actor_issuer,actor_subject,
                        entity_type,entity_id,payload_json,occurred_at
                    ) VALUES(?,?,?,?,?,?,?,?)""",
                 (str(uuid4()),
-                 "first_party_verification.reviewed"
-                 if claim == "company_identity_and_first_party_presence"
-                 else "hft_independent_evidence.reviewed",
+                 event_type,
                  "https://test-issuer", "reviewer", "company", company_id,
                  json.dumps({"operation": "test.review", "details": details,
                              "maker_principal_id": ["https://test-issuer", "maker"]}),
