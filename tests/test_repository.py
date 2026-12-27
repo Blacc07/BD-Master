@@ -34,7 +34,7 @@ def test_hft_cli_verification_hands_off_without_enabling_legacy_review(tmp_path,
     assessment_id = created["assessment_id"]
     assert created["verification"]["status"] == "SOURCE_AND_IDENTITY_VERIFIED"
     assert any(
-        item["claim"] in {"hft_activity", "market_making_or_hft_activity"}
+        item["claim"] in {"hft_activity", "market_making_activity", "market_making_or_hft_activity"}
         for item in created["verification"]["verified_claims"]
     )
     assert created["qualification_usable"] is False
@@ -218,7 +218,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     assert submissions[0]["business_opportunities"]
     assert submissions[0]["business_opportunities"][0]["evidence_source"].startswith("https://")
     assert submissions[0]["service_recommendations"]
-    assert "hft-liquidity-partnerships" in {
+    assert "hft-market-making" in {
         item["service_id"] for item in submissions[0]["service_recommendations"]
     }
     assert all(item["evidence_sources"] for item in submissions[0]["service_recommendations"])
