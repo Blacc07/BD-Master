@@ -17,19 +17,17 @@ python -m bd_master research COMPANY_ID people-fetch \
 # List stored candidates and any recorded analyst decisions
 python -m bd_master research COMPANY_ID people-candidates --db bd_master.sqlite3
 
-# Explicitly approve a candidate into the contacts table
-python -m bd_master contact review-candidate COMPANY_ID CANDIDATE_ID \
-  --decision APPROVE_AS_CONTACT --actor analyst
-
-# Or explicitly reject it
-python -m bd_master contact review-candidate COMPANY_ID CANDIDATE_ID \
-  --decision REJECT --actor analyst --notes "Could not verify current role"
+# Review is performed through the authenticated reviewer API after
+# Entra tenant/app configuration and reviewer provisioning. The legacy CLI
+# actor-label mutation command is intentionally disabled.
 ```
 
 Only records containing both a public name and `jobTitle` are returned. An email is retained only if it appears explicitly in that same JSON-LD record. The module does not infer seniority, decision authority, employment status, or email formats, and it does not crawl linked profiles or social networks.
 
 With `--persist`, records are stored in `public_contact_candidates` with immutable `UNREVIEWED` and `qualification_effect=NONE` safeguards and an audit event. They are not inserted into the operational contacts table, are not qualification evidence, and are not outreach targets. Candidate persistence is idempotent. The explicit `contact review-candidate` command records one append-only analyst decision; only `APPROVE_AS_CONTACT` creates an operational contact, while `REJECT` leaves it out. Review decisions do not change qualification. No automated messaging is performed.
 
+
+The `service-prospects --research-contacts` workflow can perform bounded candidate discovery automatically: for up to ten identity-verified service prospects per run, it fetches the official homepage, selects one same-site decision-maker/team page, extracts only explicit Person JSON-LD, and stores candidates as `UNREVIEWED` with no qualification effect. It skips companies that already have contacts or candidates. Pending candidates are visible on each matching service opportunity and in the CRM export, separately from approved contacts. Only the authenticated reviewer API can approve/reject them; a published title is not proof of buying authority.
 
 Approved public contacts are included in the qualified internal submission records with a `decision_maker_count`. Companies can still qualify without a contact; the contact count is informational and never bypasses or weakens qualification gates.
 
