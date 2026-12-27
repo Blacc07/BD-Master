@@ -213,6 +213,15 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
                 raise ValueError(f"{field} must be non-empty text")
         if payload.get("country") is not None and not isinstance(payload.get("country"), str):
             raise ValueError("country must be text or null")
+        from bd_master.auth.review_mutations import _safe_public_https_url
+        website_parts = _safe_public_https_url(payload["website"], "Company website")
+        evidence_parts = _safe_public_https_url(
+            payload["first_party_evidence_url"], "First-party evidence URL",
+        )
+        website_host = website_parts.hostname.lower().removeprefix("www.")
+        evidence_host = evidence_parts.hostname.lower().removeprefix("www.")
+        if evidence_host != website_host and not evidence_host.endswith("." + website_host):
+            raise ValueError("First-party evidence must be hosted on the company's website domain")
     elif operation == "first_party_verification.review":
         if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
             raise ValueError("company_id must be non-empty text")
