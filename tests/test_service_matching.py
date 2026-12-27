@@ -461,6 +461,8 @@ def test_subdomains_of_same_publisher_do_not_count_as_independent():
     [
         ("We are actively seeking professional market makers globally.", "partner_channel"),
         ("Our Market Maker Program invites liquidity providers to apply.", "partner_channel"),
+        ("Eligible market makers from other exchanges can migrate to GRVT and receive maker rebates.", "partner_channel"),
+        ("Maker rebates are available to professional liquidity providers.", "partner_channel"),
         ("Professional liquidity partners are invited to apply.", "partner_channel"),
         ("We are seeking market makers for its trading pairs.", "unclassified"),
         ("We are seeking an external market maker.", "unclassified"),
