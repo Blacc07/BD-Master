@@ -960,8 +960,12 @@ def review_crypto_payment_external_corroboration(
             ).fetchone()
             if company is None:
                 raise KeyError("Company was not found")
-            if candidate.get("company_official_website") != company["website"]:
-                raise ValueError("External candidate official website does not match the registered company")
+            if (candidate.get("company_official_website") != company["website"]
+                    or candidate.get("company_name") != company["name"]
+                    or candidate.get("source_url") != candidate_row["source_url"]
+                    or candidate.get("publisher_domain") != candidate_row["publisher_domain"]
+                    or candidate.get("retrieved_at") != candidate_row["retrieved_at"]):
+                raise ValueError("External candidate identity or source metadata does not match the registered record")
             if (candidate.get("identity_match") not in {
                     "EXACT_COMPANY_NAME", "EXACT_COMPANY_NAME_AND_DOMAIN",
                     "EXACT_OFFICIAL_DOMAIN",
@@ -974,7 +978,9 @@ def review_crypto_payment_external_corroboration(
                 raise ValueError("Publisher affiliation or independence status is not acceptable for review")
             provenance = candidate.get("source_provenance")
             if (not isinstance(provenance, dict)
-                    or provenance.get("relationship_status") != "DIFFERENT_DOMAIN_INDEPENDENCE_UNVERIFIED"):
+                    or provenance.get("relationship_status") != "DIFFERENT_DOMAIN_INDEPENDENCE_UNVERIFIED"
+                    or provenance.get("source_domain") != candidate_row["publisher_domain"]
+                    or provenance.get("official_company_domain") != official_host):
                 raise ValueError("Publisher source provenance is not eligible for independent review")
             parsed = urlparse(candidate_row["source_url"])
             official = urlparse(company["website"])
