@@ -31,13 +31,13 @@ def test_buyer_intent_feed_coverage_includes_hft_hiring_and_payment_integration(
     assert {"payment integration", "stablecoin payments", "API integration"} <= set(payments.terms)
 
 
-def _write_feed_config(tmp_path, extra: str = "", terms_line: str = 'terms = ["stablecoin", "payments"]\\n'):
+def _write_feed_config(tmp_path, extra: str = "", terms_line: str = 'terms = ["stablecoin", "payments"]\n'):
     path = tmp_path / "feeds.toml"
     path.write_text(
-        '[[feeds]]\\n'
-        'name = "Example feed"\\n'
-        'url = "https://feeds.example.test/rss"\\n'
-        'pipeline = "crypto_payments"\\n'
+        '[[feeds]]\n'
+        'name = "Example feed"\n'
+        'url = "https://feeds.example.test/rss"\n'
+        'pipeline = "crypto_payments"\n'
         + terms_line
         + extra,
         encoding="utf-8",
@@ -48,11 +48,11 @@ def _write_feed_config(tmp_path, extra: str = "", terms_line: str = 'terms = ["s
 @pytest.mark.parametrize(
     "extra,terms_line,expected",
     [
-        ('enabled = "false"\\n', 'terms = ["payments"]\\n', "enabled must be a boolean"),
-        ("", 'terms = "payments"\\n', "terms must be an array of strings"),
-        ("max_items = true\\n", 'terms = ["payments"]\\n', "max_items must be an integer"),
-        ("max_items = 1.5\\n", 'terms = ["payments"]\\n', "max_items must be an integer"),
-        ('unexpected = "typo"\\n', 'terms = ["payments"]\\n', "unknown keys"),
+        ('enabled = "false"\n', 'terms = ["payments"]\n', "enabled must be a boolean"),
+        ("", 'terms = "payments"\n', "terms must be an array of strings"),
+        ("max_items = true\n", 'terms = ["payments"]\n', "max_items must be an integer"),
+        ("max_items = 1.5\n", 'terms = ["payments"]\n', "max_items must be an integer"),
+        ('unexpected = "typo"\n', 'terms = ["payments"]\n', "unknown keys"),
     ],
 )
 def test_feed_config_rejects_coerced_or_unknown_values(tmp_path, extra, terms_line, expected):
@@ -62,7 +62,7 @@ def test_feed_config_rejects_coerced_or_unknown_values(tmp_path, extra, terms_li
 
 
 def test_feed_config_accepts_explicit_boolean_and_integer_types(tmp_path):
-    path = _write_feed_config(tmp_path, "enabled = false\\nmax_items = 25\\n")
+    path = _write_feed_config(tmp_path, "enabled = false\nmax_items = 25\n")
     loaded = load_feeds(path)
 
     assert len(loaded) == 1
