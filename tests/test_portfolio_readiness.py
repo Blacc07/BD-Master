@@ -20,9 +20,24 @@ def add_claim(repo, company_id, claim, source_url="https://ready.example/evidenc
              claim, f"Explicit reviewed evidence for {claim}", now, 0.95),
         )
         evidence_id = int(cursor.lastrowid)
-        event_type = ("first_party_verification.reviewed"
-                      if claim == "company_identity_and_first_party_presence"
-                      else "pipeline_evidence.created")
+        if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+            connection.execute(
+                """INSERT INTO hft_independent_evidence_reviews(
+                       evidence_id,company_id,pipeline,claim,source_url,reviewer,reviewed_at,
+                       company_attribution_confirmed,claim_attribution_confirmed,
+                       source_independence_confirmed,notes
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (evidence_id, company_id, "market_making_hft", claim, source_url,
+                 "fixture-reviewer", now, 1, 1, 1,
+                 "Fixture confirms company, claim and source independence."),
+            )
+        event_type = (
+            "first_party_verification.reviewed"
+            if claim == "company_identity_and_first_party_presence" else
+            "hft_independent_evidence.reviewed"
+            if claim in {"company_exchange_account_control", "verified_company_trading_activity"}
+            else "pipeline_evidence.created"
+        )
         details = ({"decision":"APPROVE_AS_EVIDENCE","evidence_ids":[evidence_id]}
                    if claim == "company_identity_and_first_party_presence"
                    else {"evidence_id":evidence_id})
