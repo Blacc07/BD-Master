@@ -21,7 +21,7 @@ from bd_master.qualification.automated_analyst import (
 from bd_master.qualification.opportunities import build_business_opportunities
 from bd_master.qualification.service_matching import (
     load_service_catalogue, match_services_to_qualified_decision,
-    match_services_to_prospect_evidence,
+    match_services_to_prospect_evidence, rank_service_contacts,
 )
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.automated_metrics import build_automated_commercial_metrics
@@ -2440,7 +2440,7 @@ class SQLiteRepository:
                 for recommendation in item["service_recommendations"]:
                     recommendation["pitch_brief"]["decision_maker"] = {
                         "status": "SOURCE_ATTRIBUTED_PUBLIC_CONTACTS_AVAILABLE",
-                        "contacts": contact_refs,
+                        "contacts": rank_service_contacts(recommendation["service_id"], contact_refs),
                         "selection_guidance": (
                             "Select the contact whose explicitly published role best matches "
                             "the service conversation. The title is not proof of buying authority."
@@ -2509,7 +2509,7 @@ class SQLiteRepository:
                         if contact_refs:
                             recommendation["pitch_brief"]["decision_maker"] = {
                                 "status": "SOURCE_ATTRIBUTED_PUBLIC_CONTACTS_AVAILABLE",
-                                "contacts": contact_refs,
+                                "contacts": rank_service_contacts(recommendation["service_id"], contact_refs),
                                 "selection_guidance": (
                                     "Select a contact whose published role matches this service. "
                                     "A title alone does not establish buying authority."
