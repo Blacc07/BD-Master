@@ -80,7 +80,7 @@ def test_external_payment_corroboration_requires_independent_checker_and_explici
         payload={
             "company_id": "company-1", "corroboration_id": corroboration_id,
             "decision": "APPROVE_AS_METRIC", "claim_index": 0,
-            "published_at": published_at,
+            "published_at": published_at, "metric_value": 85,
             "method": "Independent article publication date, publisher, company identity, and Q1 period checked.",
             "evidence_confidence": 0.9,
             "notes": "Publisher and explicit Q1 amount/unit/period independently verified.",
@@ -124,7 +124,7 @@ def test_external_payment_corroboration_requires_independent_checker_and_explici
         assert evidence["confidence"] == 0.9
         assert evidence["observed_at"] == published_at
         assert metric["metric_name"] == "payment_activity"
-        assert metric["value"] == 2_500_000
+        assert metric["value"] == 85
         assert metric["reviewed_by"] == "external-checker"
         assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
     qualification_payload = build_reviewed_evidence_payload(
@@ -148,7 +148,8 @@ def test_external_payment_corroboration_rejects_without_creating_evidence_or_met
     request_id = created["response"]["request_id"]
     result = decide_review_action_request(
         repo, principal("external-checker"), request_id=request_id,
-        decision="APPROVE", idempotency_key="external-payment-reject-decision",
+        decision="APPROVE", notes="Checker independently confirms the proposed rejection.",
+        idempotency_key="external-payment-reject-decision",
     )
     assert result["response"]["decision"] == "REJECT"
     with repo._connect() as connection:
