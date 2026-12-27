@@ -195,6 +195,10 @@ def test_service_prospect_export_includes_review_and_outreach_gates(tmp_path):
         "outreach_authorized": False,
         "reviewed_evidence_count": 4,
         "decision_maker_count": 1,
+        "decision_maker_candidate_count": 1,
+        "decision_maker_candidates": [{"candidate_id": 17, "full_name": "Taylor Example", "role": "Head of Payments", "review_status": "UNREVIEWED"}],
+        "contact_research_status": "PUBLIC_CONTACT_CANDIDATES_AWAITING_REVIEW",
+        "contact_research_next_step": "Review candidates through the authenticated reviewer API.",
         "next_action": "Review buyer role and timing.",
         "score_breakdown": {"crypto_payment_fit": 75.0},
         "service_fit_score": 73.3,
@@ -212,6 +216,9 @@ def test_service_prospect_export_includes_review_and_outreach_gates(tmp_path):
     assert rows[0]["submission_eligible"] == "False"
     assert rows[0]["outreach_authorized"] == "False"
     assert rows[0]["reviewed_evidence_count"] == "4"
+    assert rows[0]["decision_maker_candidate_count"] == "1"
+    assert json.loads(rows[0]["decision_maker_candidates_json"])[0]["review_status"] == "UNREVIEWED"
+    assert rows[0]["contact_research_status"] == "PUBLIC_CONTACT_CANDIDATES_AWAITING_REVIEW"
     assert rows[0]["service_fit_score"] == "73.3"
     assert rows[0]["service_fit_score_method"].endswith("NOT A PROBABILITY")
     assert rows[0]["next_action"] == "Review buyer role and timing."
