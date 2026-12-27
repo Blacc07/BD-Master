@@ -245,7 +245,7 @@ def test_reviewer_admin_decision_requires_checker_authored_notes(tmp_path):
     repo = seeded_repository(tmp_path)
     created = request(repo)
     request_id = created["response"]["request_id"]
-    with pytest.raises(ValueError, match="decision notes are required"):
+    with pytest.raises(ValueError, match="10-2000 characters"):
         decide_reviewer_admin_request(
             repo, principal("checking-admin"), request_id=request_id,
             decision="APPROVE", idempotency_key="checker-empty-notes-0001",
