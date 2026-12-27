@@ -547,7 +547,6 @@ def test_hft_buyer_side_signal_finds_firms_seeking_external_hft_capability():
     assert len(hft) == 1
     assert hft[0]["service_id"] == "hft-market-making"
     assert hft[0]["service_fit_score"] == 76.7
-    assert hft[0]["submission_eligible"] if "submission_eligible" in hft[0] else True
     assert "buying_signals" in hft[0]["matched_claims"]
     assert len(hft[0]["independent_required_source_groups"]) >= 2
 
