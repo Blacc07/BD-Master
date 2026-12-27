@@ -491,8 +491,8 @@ def test_create_app_rejects_valid_but_empty_sqlite_file(tmp_path):
     import sqlite3
 
     database = tmp_path / "empty.sqlite3"
-    with sqlite3.connect(database):
-        pass
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE placeholder(id INTEGER)")
     database.chmod(0o600)
     with pytest.raises(RuntimeError, match="intact BD Master state database"):
         create_app({
