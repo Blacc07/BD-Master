@@ -5,6 +5,7 @@ import pytest
 
 from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
 from bd_master.auth.review_mutations import review_hft_external_corroboration
+from bd_master.auth.review_requests import create_review_action_request, decide_review_action_request
 from bd_master.database.repository import SQLiteRepository
 from bd_master.models import Company
 from bd_master.research.hft_external_corroboration import assess_hft_external_article
@@ -125,3 +126,42 @@ def test_protected_hft_corroboration_requires_maker_checker_and_checker_grant(tm
     repository2, registered2, candidate_id2 = setup_candidate(tmp_path / "no-grant", grant_checker=False)
     with pytest.raises(ReviewerAuthorizationError):
         perform(repository2, registered2, candidate_id2)
+
+
+def test_hft_corroboration_runs_through_persisted_maker_checker_request(tmp_path):
+    repository, registered, candidate_id = setup_candidate(tmp_path)
+    maker = principal(MAKER)
+    proposal = create_review_action_request(
+        repository, maker, operation="hft_corroboration.review",
+        payload={
+            "company_id": registered.company_id,
+            "corroboration_id": candidate_id,
+            "decision": "APPROVE_AS_EVIDENCE",
+            "claim_category": "MARKET_MAKING",
+            "metric_name": "liquidity_and_trading_activity",
+            "metric_value": 84,
+            "method": "Independent analyst rubric review of the public article.",
+            "evidence_confidence": 0.88,
+            "company_attribution_confirmed": True,
+            "activity_claim_attribution_confirmed": True,
+            "independent_publisher_confirmed": True,
+            "notes": "Publisher ownership and company attribution checked.",
+        },
+        notes="Review the external publisher and article attribution.",
+        idempotency_key="hft-maker-proposal-001",
+    )
+    assert proposal["response"]["status"] == "PENDING"
+    decision = decide_review_action_request(
+        repository, principal(CHECKER), request_id=proposal["response"]["request_id"],
+        decision="APPROVE", notes="Independent checker approval.",
+        idempotency_key="hft-checker-decision-001",
+    )
+    assert decision["response"]["decision"] == "APPROVE_AS_EVIDENCE"
+    with repository._connect() as connection:
+        request = connection.execute(
+            "SELECT status,decided_by_subject FROM review_action_requests WHERE request_id=?",
+            (proposal["response"]["request_id"],),
+        ).fetchone()
+        assert request["status"] == "APPROVED"
+        assert request["decided_by_subject"] == CHECKER
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
