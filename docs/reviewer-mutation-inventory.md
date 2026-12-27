@@ -16,6 +16,7 @@ audit-outbox insertion to `execute_protected_review_transaction`.
 - `promote_discovery_signal` implements `signal.promote` with an independently authorized maker/checker pair. Company creation, first-party presence evidence, REVIEW_REQUIRED opportunity, signal linkage, idempotency and audit-outbox event are atomic.
 - `review_hft_independent_evidence` implements `hft_independent_evidence.review` with maker-checker authorization. It requires the exact existing company/pipeline/claim/source evidence row, confirms the source is outside the company's official domain, and atomically inserts the immutable attestation plus outbox event.
 - `review_public_contact_candidate` implements `public_contact.review` with maker-checker authorization. Approval creates the public contact; rejection does not. The immutable review, optional contact insertion, idempotency response and audit-outbox event share one protected transaction. Qualification effect remains `NONE`.
+- `review_first_party_verification` implements `first_party_verification.review` with maker-checker authorization. Existing source-domain, freshness, claim allowlist, provenance, reliability and attribution checks now run through a connection-aware helper inside the protected transaction. Evidence publication, immutable review decision, idempotency response and audit-outbox event commit or roll back together.
 - All route-facing services require a verified Entra principal and fixed operation name. They use live registry grants, stable issuer/subject attribution, idempotency and the transactional audit outbox.
 
 ## Remaining legacy mutation surfaces
@@ -24,7 +25,7 @@ audit-outbox insertion to `execute_protected_review_transaction`.
 | --- | --- | --- |
 | `promote_signal` | Creates company, evidence and opportunity; links discovery signal | `promote_discovery_signal` now provides the protected path; legacy method still must be removed or blocked |
 | `review_hft_independent_evidence` | Creates immutable HFT evidence attestation | Protected service now exists; legacy repository method still must be removed or blocked |
-| `review_first_party_verification` | Records decision and may publish evidence | `first_party_verification.review` with maker-checker |
+| `review_first_party_verification` | Legacy actor-string wrapper remains for compatibility; protected service is now available | `first_party_verification.review` with maker-checker |
 | `review_public_contact_candidate` | Records decision and may create contact | `public_contact.review` with maker-checker |
 | `add_contact` | Creates public contact | Restrict to reviewed-candidate approval path; remove direct route access |
 | `qualify_opportunity` | Recalculates and persists opportunity decision | Separate deterministic system-principal operation; never trust actor string |
@@ -43,7 +44,7 @@ private/fail-closed.
 
 ## Release status
 
-This file and the authenticated signal-review, maker-checker promotion, and HFT independent-evidence services are implementation steps, not
+This file and the authenticated signal-review, maker-checker promotion, HFT independent-evidence, public-contact, and first-party-verification services are implementation steps, not
 proof that legacy methods are inaccessible. There is no production HTTP
 service yet, so the new service is not externally reachable. The listed
 legacy methods remain a Gate 2 security blocker until migrated or blocked.
