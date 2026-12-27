@@ -354,3 +354,57 @@ def review_public_contact_candidate(
         entity_id=company_id, audit_payload=request, mutation=mutation,
         maker_principal_id=maker_principal_id,
     )
+
+
+def review_first_party_verification(
+    repository: SQLiteRepository,
+    principal: ReviewerPrincipal,
+    *,
+    maker_principal_id: tuple[str, str],
+    company_id: str,
+    assessment_id: int,
+    decision: str,
+    source_identity_confirmed: bool = False,
+    claim_attribution_confirmed: bool = False,
+    notes: str = "",
+    idempotency_key: str,
+) -> dict:
+    """Review first-party evidence with maker-checker and one atomic transaction.
+
+    Existing domain validation is retained in the connection-aware repository
+    helper. Attribution is derived from the verified checker principal.
+    """
+    if not isinstance(company_id, str) or not company_id.strip():
+        raise ValueError("A company ID is required")
+    if isinstance(assessment_id, bool) or not isinstance(assessment_id, int) or assessment_id < 1:
+        raise ValueError("A positive first-party assessment ID is required")
+    if decision not in {"APPROVE_AS_EVIDENCE", "REJECT"}:
+        raise ValueError("Decision must be APPROVE_AS_EVIDENCE or REJECT")
+    if not isinstance(notes, str):
+        raise ValueError("Review notes must be text")
+    request = {
+        "company_id": company_id,
+        "assessment_id": assessment_id,
+        "decision": decision,
+        "source_identity_confirmed": source_identity_confirmed,
+        "claim_attribution_confirmed": claim_attribution_confirmed,
+        "notes": notes.strip(),
+    }
+
+    def mutation(connection: Any) -> dict:
+        from bd_master.database.repository import _review_first_party_verification_on_connection
+
+        return _review_first_party_verification_on_connection(
+            connection, company_id, assessment_id, decision, principal.subject,
+            source_identity_confirmed=source_identity_confirmed,
+            claim_attribution_confirmed=claim_attribution_confirmed,
+            notes=notes,
+        )
+
+    return execute_protected_review_transaction(
+        repository, principal, "first_party_verification.review",
+        idempotency_key=idempotency_key, request_payload=request,
+        event_type="first_party_verification.reviewed", entity_type="company",
+        entity_id=company_id, audit_payload=request, mutation=mutation,
+        maker_principal_id=maker_principal_id,
+    )
