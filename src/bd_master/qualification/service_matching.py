@@ -259,7 +259,8 @@ def match_services_to_prospect_evidence(
     # CEX/DEX matching requires an actual procurement/need signal. A market
     # quality observation plus a generic "partnerships" label is insufficient.
     cex_buyer_intent_patterns = (
-        r"\bseeking (?:an? )?(?:external )?(?:market maker|liquidity provider|liquidity partner)\b",
+        r"\bseeking (?:an? )?(?:external )?(?:market maker|liquidity provider)\b",
+        r"\bseeking (?:an? )?(?:external )?liquidity partners? for (?:its )?(?:new )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
         r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market maker|liquidity provider)\b",
         r"\b(?:market[ -]making|liquidity) (?:services? )?(?:RFP|request for proposal|mandate)\b",
         r"\b(?:need|needs|require|requires|looking for) (?:an? )?(?:external )?(?:market maker|liquidity provider|liquidity support)\b",
@@ -295,10 +296,10 @@ def match_services_to_prospect_evidence(
         return matches
     buying_evidence = evidence_by_claim.get("buying_signals", [])
     market_making_patterns = (
-        r"\bseeking (?:a )?(?:market makers?|liquidity providers?|liquidity partners?)\b",
-        r"\blooking for (?:a )?(?:market makers?|liquidity providers?|liquidity partners?)\b",
-        r"\bmarket[ -]making partner(?:ship)?\b",
-        r"\bliquidity partner(?:ship)?\b",
+        r"\bseeking (?:a )?(?:market makers?|liquidity providers?)\b",
+        r"\blooking for (?:a )?(?:market makers?|liquidity providers?)\b",
+        r"\bseeking (?:a )?liquidity partners? for (?:its )?(?:new )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
+        r"\blooking for (?:a )?liquidity partners? for (?:its )?(?:new )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
         r"\b(?:need|needs|require|requires) (?:a )?(?:market maker|liquidity provider)\b",
         r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market maker|liquidity provider)\b",
         r"\b(?:external|third[ -]party|outsourced) (?:market[ -]making|liquidity provider)\b",
