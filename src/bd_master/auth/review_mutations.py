@@ -462,6 +462,8 @@ def review_first_party_verification(
             claim_attribution_confirmed=claim_attribution_confirmed,
             notes=notes,
         )
+        request["review_id"] = result["review_id"]
+        request["evidence_ids"] = result["evidence_ids"]
         if review_request_id is not None:
             _complete_review_action_request(
                 connection, request_id=review_request_id,
