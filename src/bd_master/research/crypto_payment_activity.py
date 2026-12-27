@@ -132,7 +132,6 @@ def assess_crypto_payment_first_party_observation(
         "PAYMENT_INTEGRATION_INTENT": (
             r"\b(?:looking|seeking|plans?|planning|announced|launching) to (?:integrate|add|support|accept) (?:crypto|cryptocurrency|stablecoin) payments?\b",
             r"\bcrypto payment integration\b", r"\bstablecoin payment integration\b",
-            r"\baccept(?:ing)? cryptocurrency at checkout\b",
             r"\badd(?:ing)? crypto as a payment method\b",
         ),
     }
