@@ -2536,6 +2536,7 @@ class SQLiteRepository:
                         "service_recommendations": matches,
                         "contacts": contacts,
                         "decision_maker_count": len(contacts),
+                        "contact_research_status": "VERIFIED_PUBLIC_CONTACTS_AVAILABLE" if contacts else "DECISION_MAKER_RESEARCH_REQUIRED",
                         "next_action": (
                             "Review service need, confirm timing and buyer role, then approve the "
                             "prospect through the protected business-development workflow."
