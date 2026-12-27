@@ -31,7 +31,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-27
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Current integration PR head at this acceptance review: `d094d1a9d46125bd390fc063c2fd61e9218d105e` (the preceding code head `cda9bb9ae7659eec50aa74c0afeee076b4090ac3` passed exact-head PR CI run #4737 with 1,236 tests, zero failures, and the GPG AES-256 round-trip; the current workflow-only security change requires a fresh exact-head run). This includes expanded crypto-payment processor/gateway procurement-intent matching and regression tests for existing provider activity and negated procurement. PR #56 remains open, draft and unmerged. The current head has not yet passed a new exact-head CI run.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Current integration PR head at this acceptance review: `ff339435c593b33b068cf915a80fb6124eba3efd`. Exact-head PR CI run [#4744](https://github.com/Blacc07/BD-Master/actions/runs/52157550157) passed **1,236 tests, zero failures**, and the GPG AES-256 encryption/decryption round-trip. This head also removes the stale private-repository-only audit workflow guard, redirects event-level audit output away from public Actions logs, removes its public artifact publication, and adds regression coverage for those public-repository safeguards. PR #56 remains open, draft and unmerged.
 
 Recent reviewer-security implementation on this branch:
 - Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
