@@ -121,7 +121,6 @@ _LIQUIDITY_INTERNAL_BUILD_PATTERNS = (
 _LIQUIDITY_PROVIDER_ACTIVITY_PATTERNS = (
     r"\b(?:we|our company|our team)\s+(?:provide|offers?|delivers?|operates?)\b.{0,100}\b(?:market[ -]making|liquidity provision|liquidity management)\b",
     r"\b(?:we|our company|our team) (?:are|is) (?:a|an) (?:professional )?(?:crypto )?(?:market[ -]maker|liquidity provider)\b",
-    r"\b(?:market[ -]making|liquidity provision|liquidity management) as a service\b",
     r"\b(?:market[ -]making|liquidity provision) services? (?:provider|company|firm)\b",
 )
 
@@ -129,6 +128,8 @@ _LIQUIDITY_PROVIDER_ACTIVITY_PATTERNS = (
 # matcher even when the same excerpt also contains "seeking market makers".
 _LIQUIDITY_BUYER_PROCUREMENT_PATTERNS = (
     r"\bseeking (?:an? )external (?:market[ -]makers?|liquidity providers?)\b",
+    r"\bseeking (?:an? )?(?:external )?(?:market[ -]making|liquidity management) as a service\b",
+    r"\blooking for (?:an? )?(?:external )?(?:market[ -]making|liquidity management) as a service provider\b",
     r"\bseeking (?:a )?liquidity partners? for (?:its )?(?:(?:new|additional) )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
     r"\bseeking (?:professional )?(?:market[ -]makers?|liquidity providers?) for (?:its )?(?:(?:new|additional) )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
     r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market[ -]makers?|liquidity provider)\b",
