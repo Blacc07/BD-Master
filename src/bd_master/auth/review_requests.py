@@ -36,6 +36,53 @@ _PAYLOAD_FIELDS = {
 _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
 
 
+def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
+    if operation == "signal.promote":
+        for field in ("signal_id", "company_name", "website",
+                      "first_party_evidence_url", "first_party_evidence_excerpt"):
+            value = payload.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{field} must be non-empty text")
+        if payload.get("country") is not None and not isinstance(payload.get("country"), str):
+            raise ValueError("country must be text or null")
+    elif operation == "first_party_verification.review":
+        if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
+            raise ValueError("company_id must be non-empty text")
+        assessment_id = payload.get("assessment_id")
+        if isinstance(assessment_id, bool) or not isinstance(assessment_id, int) or assessment_id < 1:
+            raise ValueError("assessment_id must be a positive integer")
+        if payload.get("decision") not in {"APPROVE_AS_EVIDENCE", "REJECT"}:
+            raise ValueError("first-party review decision is invalid")
+        for field in ("source_identity_confirmed", "claim_attribution_confirmed"):
+            if field in payload and not isinstance(payload[field], bool):
+                raise ValueError(f"{field} must be boolean")
+        if "notes" in payload and not isinstance(payload["notes"], str):
+            raise ValueError("notes must be text")
+    elif operation == "hft_independent_evidence.review":
+        if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
+            raise ValueError("company_id must be non-empty text")
+        if payload.get("pipeline") != "market_making_hft":
+            raise ValueError("HFT independent review requires the market_making_hft pipeline")
+        if payload.get("claim") not in {
+            "company_exchange_account_control", "verified_company_trading_activity",
+        }:
+            raise ValueError("HFT independent review claim is invalid")
+        if not isinstance(payload.get("source_url"), str) or not isinstance(payload.get("notes"), str):
+            raise ValueError("source_url and notes must be text")
+        if len(payload["notes"].strip()) < 20:
+            raise ValueError("HFT independent review notes must contain at least 20 characters")
+    elif operation == "public_contact.review":
+        if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
+            raise ValueError("company_id must be non-empty text")
+        candidate_id = payload.get("candidate_id")
+        if isinstance(candidate_id, bool) or not isinstance(candidate_id, int) or candidate_id < 1:
+            raise ValueError("candidate_id must be a positive integer")
+        if payload.get("decision") not in {"APPROVE_AS_CONTACT", "REJECT"}:
+            raise ValueError("public contact review decision is invalid")
+        if not isinstance(payload.get("notes"), str):
+            raise ValueError("public contact review notes must be text")
+
+
 def _lookup(connection, principal_id):
     row = connection.execute(
         """SELECT issuer,subject,tenant_id,enabled,updated_at
@@ -81,6 +128,7 @@ def create_review_action_request(
         "review_request_id", "idempotency_key",
     )):
         raise ValueError("Review request payload contains reserved fields")
+    _validate_payload(operation, payload)
     try:
         serialized = json.dumps(dict(payload), sort_keys=True, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError):
