@@ -127,6 +127,8 @@ def test_service_prospect_queue_finds_payment_buyers_without_legacy_qualificatio
     assert len(prospect["opportunity_id"]) == 64
     assert prospect["evidence"]
     assert any(item["claim"] == "crypto_payment_integration_intent" for item in prospect["evidence"])
+    assert prospect["evidence_dispositions"]
+    assert all(item["disposition"] == "unclassified" for item in prospect["evidence_dispositions"])
     assert all(item["source_url"].startswith("https://") for item in prospect["evidence"])
     assert all(item.get("observed_at") for item in prospect["evidence"])
     assert prospect["stale_evidence"][0]["reason"] == "OBSERVATION_EXCEEDS_MAXIMUM_AGE"
