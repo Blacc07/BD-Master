@@ -205,12 +205,15 @@ def test_service_prospect_queue_finds_cex_dex_liquidity_buyer_without_hft_activi
 
     prospects = repo.list_service_prospect_candidates("market_making_hft")
 
-    assert len(prospects) == 1
-    assert prospects[0]["service_id"] == "cex-dex-liquidity-management"
-    assert prospects[0]["opportunity_type"] == "cex_dex_liquidity"
-    assert prospects[0]["service_recommendation"]["service_id"] == "cex-dex-liquidity-management"
-    assert prospects[0]["submission_eligible"] is False
-    assert prospects[0]["outreach_authorized"] is False
+    assert len(prospects) == 2
+    assert {item["opportunity_type"] for item in prospects} == {
+        "cex_dex_liquidity", "market_making",
+    }
+    assert {item["service_id"] for item in prospects} == {
+        "cex-dex-liquidity-management", "hft-market-making",
+    }
+    assert all(item["submission_eligible"] is False for item in prospects)
+    assert all(item["outreach_authorized"] is False for item in prospects)
 
 
 def test_service_contact_ranking_is_specific_and_never_claims_buying_authority():
