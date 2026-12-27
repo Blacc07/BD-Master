@@ -64,7 +64,7 @@ def test_hft_and_market_making_are_separate_opportunity_types_under_one_service(
         {"claim": "hft_activity", "source_url": "https://maker.example/technology",
          "excerpt": "Operates high-frequency trading and low-latency execution systems."},
         {"claim": "buying_signals", "source_url": "https://maker.example/careers",
-         "excerpt": "Seeking an external low-latency execution provider for our trading venue."},
+         "excerpt": "We intend to engage an external low-latency execution provider for our trading venue."},
     ])
     matches = match_services_to_prospect_evidence(
         "market_making_hft", decision["evidence"], decision["score_breakdown"],
