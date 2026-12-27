@@ -271,9 +271,9 @@ Current exact integration head: `69ce1d94f7023b766645ea17b1ff9204f8a5fb5c`. PR #
 
 ## Current verification snapshot — 2026-12-27
 
-- Current PR #56 head: `6272052eb4146324987001b7aa22bed428028ae2`.
-- Exact-head pull-request run [#4390](https://github.com/Blacc07/BD-Master/actions/runs/52105747878) completed successfully: full suite (**1,191 passed, 0 failed**) and the GPG AES-256 encryption/decryption round-trip plus SQLite integrity check passed.
-- The restore-drill workflow now removes plaintext temporary database and key files on exit, and verifies a separate restore target plus wrong-key rejection. The drill has not been run against a configured production encrypted-state branch.
-- The GitHub repository is still public. Daily discovery, live smoke, restore drill and audit-outbox delivery are guarded against running while public. A repository administrator must make it private before any live run.
+- Current PR #56 head at this snapshot: `c72f8f8ad633dda6b35ea483e117e3eb77008155`.
+- Exact-head pull-request run [#4409](https://github.com/Blacc07/BD-Master/actions/runs/52107139918) completed successfully: **1,194 passed, 0 failed**. The GPG AES-256 encryption/decryption round-trip and SQLite integrity check also passed.
+- Recovery coverage now includes tests of the actual `db-restore` CLI: successful restore to a separate target, recovered company data, and wrong-key rejection without publishing a destination. The protected restore-drill workflow invokes this same CLI against the encrypted production-state branch, verifies byte-for-byte parity and SQLite integrity, and checks wrong-key non-publication. The protected workflow itself has not been run against production state.
+- The GitHub repository is still public (`private=false`). Daily discovery, live smoke, restore drill and audit-outbox delivery are guarded against running while public. A repository administrator must make it private before any live run.
 - Live-source smoke tests, genuine-prospect shadow trials, production environment/secrets, Entra/TLS reviewer deployment, monitoring/alerting, restricted host access and accountable-owner/security sign-off remain open gates.
 - PR #56 remains open, draft and unmerged. Production activation remains NO-GO.
