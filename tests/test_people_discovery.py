@@ -52,7 +52,7 @@ def test_external_page_is_rejected():
         run(page_url="https://external.example/team")
 
 def test_nonstandard_port_is_rejected():
-    with pytest.raises(ValueError,match="standard-port"):
+    with pytest.raises(ValueError,match="standard HTTPS port"):
         run(page_url="https://example.com:8443/team")
 
 def test_non_html_is_rejected():
