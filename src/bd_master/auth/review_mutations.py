@@ -270,3 +270,87 @@ def review_hft_independent_evidence(
         entity_id=company_id, audit_payload=request, mutation=mutation,
         maker_principal_id=maker_principal_id,
     )
+
+
+
+def review_public_contact_candidate(
+    repository: SQLiteRepository,
+    principal: ReviewerPrincipal,
+    *,
+    maker_principal_id: tuple[str, str],
+    company_id: str,
+    candidate_id: int,
+    decision: str,
+    notes: str,
+    idempotency_key: str,
+) -> dict:
+    """Review a public-contact candidate with maker-checker and atomic audit.
+
+    Approval may create a contact, but neither decision changes qualification.
+    The actor is always the authenticated checker, never a caller-supplied name.
+    """
+    if isinstance(candidate_id, bool) or not isinstance(candidate_id, int) or candidate_id < 1:
+        raise ValueError("A positive public contact candidate ID is required")
+    if decision not in {"APPROVE_AS_CONTACT", "REJECT"}:
+        raise ValueError("Decision must be APPROVE_AS_CONTACT or REJECT")
+    if not isinstance(notes, str):
+        raise ValueError("Review notes must be text")
+    request = {
+        "company_id": company_id,
+        "candidate_id": candidate_id,
+        "decision": decision,
+        "notes": notes.strip(),
+        "qualification_effect": "NONE",
+    }
+
+    def mutation(connection: Any) -> dict:
+        candidate = connection.execute(
+            """SELECT candidate_id,company_id,full_name,role,email,source_url,
+                      review_status,qualification_effect
+               FROM public_contact_candidates
+               WHERE candidate_id=? AND company_id=?""",
+            (candidate_id, company_id),
+        ).fetchone()
+        if candidate is None:
+            raise KeyError(f"Unknown public contact candidate: {candidate_id}")
+        if candidate["review_status"] != "UNREVIEWED" or candidate["qualification_effect"] != "NONE":
+            raise ValueError("Candidate state is not eligible for analyst review")
+        if connection.execute(
+            "SELECT 1 FROM public_contact_candidate_reviews WHERE candidate_id=?",
+            (candidate_id,),
+        ).fetchone() is not None:
+            raise ValueError("Candidate has already received an analyst decision")
+        reviewed_at = datetime.now(timezone.utc).isoformat()
+        cursor = connection.execute(
+            """INSERT INTO public_contact_candidate_reviews(
+                   candidate_id,decision,reviewed_by,reviewed_at,notes
+               ) VALUES(?,?,?,?,?)""",
+            (candidate_id, decision, principal.subject, reviewed_at, notes.strip()),
+        )
+        review_id = int(cursor.lastrowid)
+        contact_inserted = False
+        if decision == "APPROVE_AS_CONTACT":
+            contact_cursor = connection.execute(
+                """INSERT OR IGNORE INTO contacts(
+                       company_id,full_name,role,source_url,publicly_listed,email
+                   ) VALUES(?,?,?,?,1,?)""",
+                (company_id, candidate["full_name"], candidate["role"],
+                 candidate["source_url"], candidate["email"]),
+            )
+            contact_inserted = bool(contact_cursor.rowcount)
+        return {
+            "candidate_id": candidate_id,
+            "review_id": review_id,
+            "decision": decision,
+            "contact_inserted": contact_inserted,
+            "reviewed_at": reviewed_at,
+            "qualification_effect": "NONE",
+        }
+
+    return execute_protected_review_transaction(
+        repository, principal, "public_contact.review",
+        idempotency_key=idempotency_key, request_payload=request,
+        event_type="public_contact_candidate.reviewed", entity_type="company",
+        entity_id=company_id, audit_payload=request, mutation=mutation,
+        maker_principal_id=maker_principal_id,
+    )
