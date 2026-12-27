@@ -17,7 +17,7 @@ def test_daily_discovery_is_bound_to_protected_main_environment():
 
 def test_daily_discovery_removes_temporary_encryption_key_files():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
-    persistence = workflow.split("Encrypt and persist SQLite state on private state branch", 1)[1]
+    persistence = workflow.split("Encrypt and persist SQLite state on encrypted state branch", 1)[1]
     assert 'trap \'rm -f "$RUNNER_TEMP/bd-master-state.key"\' EXIT' not in persistence
     assert 'trap cleanup EXIT' in persistence
     assert 'rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"' in persistence
@@ -68,7 +68,7 @@ def test_audit_outbox_delivery_is_manual_main_only_and_cross_account():
 
 
 
-def test_daily_discovery_restores_state_with_defined_private_keyfile():
+def test_daily_discovery_restores_state_with_defined_encryption_keyfile():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
     restore = workflow.split("Restore encrypted SQLite state", 1)[1].split(
         "Verify restored SQLite state before use", 1
@@ -111,7 +111,7 @@ def test_audit_delivery_requires_private_repository_for_audit_reports():
     restore = workflow.index("Restore encrypted production state")
     assert privacy_guard < setup_python < restore
 
-def test_restore_drill_uses_production_restore_command_and_is_private_main_only():
+def test_restore_drill_uses_production_restore_command_and_is_main_only():
     workflow = Path(".github/workflows/restore-drill.yml").read_text()
     assert "workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
