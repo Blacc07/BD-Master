@@ -272,13 +272,15 @@ allowance; this is not a release blocker. The implementation is designed for
 public-repository operation with encrypted state and report artifacts, and no
 plaintext lead reports in Actions logs or public artifacts.
 
-Current PR #56 head: `595d97c23002e1afc022d21f9e68d7be1ad3feca`.
-Exact-head pull-request run
-[#4684](https://github.com/Blacc07/BD-Master/actions/runs/52123875014)
-completed successfully: **1,223 passed**, followed by a successful GPG
-AES-256 encryption/decryption round-trip. The run covers autonomous report
-preservation, fail-on-error behavior, service-prospect partial-run handling,
-and the production workflow's new fail-closed flags.
+Verified implementation baseline:
+- Commit `d814aa2885987dd6afd47b4e38a0ba7c33d3b1c9`.
+- Exact-head PR CI run
+  [#4715](https://github.com/Blacc07/BD-Master/actions/runs/52149353670)
+  completed successfully: **1,228 tests passed** and the GPG AES-256
+  encryption/decryption round-trip passed.
+- The report-integrity feature builds a SHA-256 manifest, checks the exact
+  report allowlist, sizes and hashes, rejects symlink substitution and is
+  verified before encryption in the workflow.
 
 PR #56 remains open, draft and unmerged. Production activation remains NO-GO
 until the owner-configured environment/secrets and workflow permissions are
