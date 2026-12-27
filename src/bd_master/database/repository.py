@@ -2629,9 +2629,9 @@ class SQLiteRepository:
             raise ValueError("Service prospect records must be a list")
         now = datetime.now(timezone.utc).isoformat()
         allowed = {
-            "hft-market-making": Pipeline.MARKET_MAKING_HFT.value,
-            "cex-dex-liquidity-management": Pipeline.MARKET_MAKING_HFT.value,
-            "crypto-payment-infrastructure": Pipeline.CRYPTO_PAYMENTS.value,
+            "hft-market-making": (Pipeline.MARKET_MAKING_HFT.value, {"market_making", "hft"}),
+            "cex-dex-liquidity-management": (Pipeline.MARKET_MAKING_HFT.value, {"cex_dex_liquidity"}),
+            "crypto-payment-infrastructure": (Pipeline.CRYPTO_PAYMENTS.value, {"crypto_payments_integration"}),
         }
         prepared = []
         seen = set()
@@ -2641,14 +2641,17 @@ class SQLiteRepository:
             company_id = item.get("company_id")
             service_id = item.get("service_id")
             pipeline = item.get("pipeline")
+            opportunity_type = item.get("opportunity_type")
             opportunity_id = item.get("opportunity_id")
             if (not isinstance(company_id, str) or not company_id.strip()
-                    or service_id not in allowed or pipeline != allowed[service_id]
+                    or service_id not in allowed
+                    or pipeline != allowed[service_id][0]
+                    or opportunity_type not in allowed[service_id][1]
                     or not isinstance(opportunity_id, str)
                     or opportunity_id != hashlib.sha256(
-                        f"{company_id}:{service_id}".encode("utf-8")
+                        f"{company_id}:{service_id}:{opportunity_type}".encode("utf-8")
                     ).hexdigest()):
-                raise ValueError("Service prospect identity, service, or pipeline is invalid")
+                raise ValueError("Service prospect identity, service, opportunity type, or pipeline is invalid")
             if opportunity_id in seen:
                 raise ValueError("Duplicate service opportunity in prospect batch")
             seen.add(opportunity_id)
@@ -2670,7 +2673,7 @@ class SQLiteRepository:
                            separators=(",", ":"), ensure_ascii=False, allow_nan=False),
             ]
             prepared.append((
-                opportunity_id, company_id, pipeline, service_id,
+                opportunity_id, company_id, pipeline, service_id, opportunity_type,
                 "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
                 float(confidence), evidence_count, *payloads, now, now,
             ))
@@ -2678,7 +2681,7 @@ class SQLiteRepository:
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             for record in prepared:
-                opportunity_id, company_id, pipeline, service_id = record[:4]
+                opportunity_id, company_id, pipeline, service_id, opportunity_type = record[:5]
                 if connection.execute(
                     "SELECT 1 FROM companies WHERE company_id=?", (company_id,),
                 ).fetchone() is None:
@@ -2691,10 +2694,10 @@ class SQLiteRepository:
                 ).fetchone()
                 connection.execute(
                     """INSERT INTO service_prospect_opportunities(
-                           opportunity_id,company_id,pipeline,service_id,status,
+                           opportunity_id,company_id,pipeline,service_id,opportunity_type,status,
                            evidence_confidence,reviewed_evidence_count,score_breakdown_json,
                            recommendation_json,contacts_json,first_seen_at,last_seen_at
-                       ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                       ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
                        ON CONFLICT(opportunity_id) DO UPDATE SET
                            status=excluded.status,
                            evidence_confidence=excluded.evidence_confidence,
@@ -2703,9 +2706,9 @@ class SQLiteRepository:
                            recommendation_json=excluded.recommendation_json,
                            contacts_json=excluded.contacts_json,
                            last_seen_at=excluded.last_seen_at""",
-                    (*record[:10], existing["first_seen_at"] if existing else now, now),
+                    (*record[:11], existing["first_seen_at"] if existing else now, now),
                 )
-                new_snapshot = tuple(record[4:10])
+                new_snapshot = tuple(record[5:11])
                 old_snapshot = (
                     tuple(existing[key] for key in (
                         "status", "evidence_confidence", "reviewed_evidence_count",
@@ -2732,6 +2735,7 @@ class SQLiteRepository:
                                 "company_id": company_id,
                                 "pipeline": pipeline,
                                 "service_id": service_id,
+                                "opportunity_type": opportunity_type,
                                 "previous_snapshot_sha256": old_digest,
                                 "current_snapshot_sha256": new_digest,
                                 "outreach_authorized": False,
