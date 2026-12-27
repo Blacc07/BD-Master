@@ -145,7 +145,7 @@ class ReviewerAPI:
 
         match = re.fullmatch(r"/v1/reviewer-admin/requests/([0-9a-fA-F-]{36})/decision", path)
         if match:
-            self._require_fields(payload, {"decision", "notes"}, {"decision"})
+            self._require_fields(payload, {"decision", "notes"}, {"decision", "notes"})
             return decide_reviewer_admin_request(
                 self.repository, principal, request_id=match.group(1),
                 decision=payload.get("decision"), idempotency_key=key,
