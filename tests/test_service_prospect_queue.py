@@ -121,6 +121,13 @@ def test_service_prospects_cli_exports_candidate_queue(monkeypatch, tmp_path, ca
     from bd_master import __main__ as cli
 
     class FakeRepository:
+        def list_companies(self):
+            return [{"company_id": "co-1"}, {"company_id": "co-2"}]
+
+        def list_submissions(self, pipeline):
+            assert pipeline == "crypto_payments"
+            return [{"company_id": "co-qualified"}]
+
         def save_service_prospect_opportunities(self, prospects):
             return len(prospects)
 
@@ -130,10 +137,12 @@ def test_service_prospects_cli_exports_candidate_queue(monkeypatch, tmp_path, ca
                 "company_id": "co-1",
                 "name": "Example Commerce",
                 "pipeline": pipeline,
+                "opportunity_type": "crypto_payments_integration",
                 "status": "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
                 "submission_eligible": False,
                 "outreach_authorized": False,
                 "contacts": [],
+                "contact_research_status": "DECISION_MAKER_RESEARCH_REQUIRED",
                 "service_recommendations": [{"service_id": "crypto-payment-infrastructure"}],
             }]
 
@@ -145,9 +154,18 @@ def test_service_prospects_cli_exports_candidate_queue(monkeypatch, tmp_path, ca
     ])
     result = json.loads(capsys.readouterr().out)
     assert result["exported"] is True
-    assert result["opportunity_count"] == 1
-    assert result["company_count"] == 1
+    assert result["run_status"] == "COMPLETED"
+    assert result["companies_scanned"] == 2
+    assert result["qualified_submission_count"] == 1
+    assert result["service_prospect_candidate_count"] == 1
+    assert result["service_prospect_company_count"] == 1
+    assert result["companies_without_service_match"] == 1
+    assert result["opportunity_type_counts"] == {"crypto_payments_integration": 1}
+    assert result["contact_research_status_counts"] == {"DECISION_MAKER_RESEARCH_REQUIRED": 1}
+    assert result["csv_opportunity_count"] == 1
+    assert result["outreach_sent"] is False
     assert result["outreach_authorized"] is False
+    assert "not necessarily rejected" in result["qualification_note"]
     assert destination.exists()
 
 
