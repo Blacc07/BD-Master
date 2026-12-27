@@ -4,8 +4,9 @@ from pathlib import Path
 def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text(encoding="utf-8")
 
-    assert "on:\n  workflow_dispatch:" in workflow
-    assert "schedule:" not in workflow
+    assert "workflow_dispatch:" in workflow
+    assert "schedule:" in workflow
+    assert "cron: '17 6 * * *'" in workflow
     assert "ref: main" in workflow
     assert "name: production-state" in workflow
     assert "BD_MASTER_PRODUCTION_STATE_KEY" in workflow
@@ -70,7 +71,7 @@ def test_restore_drill_is_manual_public_ciphertext_read_only_and_checks_wrong_ke
     assert "state_metadata=" in workflow
     assert '"${state_metadata%% *}" != \'100644\'' in workflow
     assert 'cut -d\' \' -f2' in workflow
-    assert '"blob"' in workflow
+    assert "'blob'" in workflow
     assert "scripts/verify_sqlite_state.py" in workflow
     assert 'cmp "$source_db" "$restored_db"' in workflow
     assert "Wrong-key restore unexpectedly succeeded." in workflow
