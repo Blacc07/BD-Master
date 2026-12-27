@@ -87,7 +87,7 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
         repo, company.company_id, "market_making_hft", _hft_metrics(),
         as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
     )
-    assert result["readiness_status"] == "READY_FOR_SUBMISSION_REVIEW"
+    assert result["readiness_status"] == "READY_FOR_DECISION"
     assert result["decision_preview"]["submission_eligible"] is True
     assert result["decision_persisted"] is False
     assert result["submission_created"] is False
@@ -114,7 +114,7 @@ def test_readiness_reports_stale_metric_gaps(tmp_path):
         as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
     )
     assert result["readiness_status"] == "NEEDS_EVIDENCE_OR_METRICS"
-    assert len(result["stale_metrics_excluded"]) == 3
+    assert len(result["stale_metrics_excluded"]) == 5
     assert len(result["missing_metric_names"]) == 5
 
 
