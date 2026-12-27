@@ -19,8 +19,8 @@ def principal(subject="contact-checker"):
     )
 
 
-def seeded_repository(tmp_path, *, grant_checker=True):
-    repo = SQLiteRepository(tmp_path / "contact-review.sqlite3")
+def seeded_repository(tmp_path, *, grant_checker=True, filename="contact-review.sqlite3"):
+    repo = SQLiteRepository(tmp_path / filename)
     now = datetime.now(timezone.utc).isoformat()
     with repo._connect() as connection:
         for subject in ("contact-maker", "contact-checker"):
@@ -104,7 +104,7 @@ def test_contact_review_requires_distinct_maker_checker_and_live_capability(tmp_
     repo = seeded_repository(tmp_path)
     with pytest.raises(ReviewerAuthorizationError, match="cannot approve their own"):
         review(repo, checker="contact-maker")
-    repo2 = seeded_repository(tmp_path / "no-grant", grant_checker=False)
+    repo2 = seeded_repository(tmp_path, grant_checker=False, filename="contact-no-grant.sqlite3")
     with pytest.raises(ReviewerAuthorizationError):
         review(repo2)
 
