@@ -155,8 +155,9 @@ class EntraReviewerAuthenticator:
             raise ReviewerAuthenticationError("Token client application is not authorized")
 
         subject = claims.get("sub")
-        if not isinstance(subject, str) or not subject.strip():
-            raise ReviewerAuthenticationError("Token has no stable subject")
+        if (not isinstance(subject, str) or not subject.strip()
+                or len(subject) > 512 or any(ord(char) < 32 for char in subject)):
+            raise ReviewerAuthenticationError("Token has no valid bounded stable subject")
 
         roles = claims.get("roles")
         contexts = claims.get("acrs")
