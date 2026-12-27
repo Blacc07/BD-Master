@@ -2591,10 +2591,18 @@ class SQLiteRepository:
                     excluded_liquidity_dispositions = {
                         "partner_channel", "internal_build", "provider_activity",
                     }
+                    liquidity_buyer_claims = {
+                        "buying_signals", "market_quality_need",
+                        "market_making_or_hft_activity", "market_making_activity",
+                        "hft_activity",
+                    }
                     buyer_evidence = [
                         item for item in source_evidence
-                        if classify_liquidity_opportunity_signal(item.get("excerpt", ""))
-                        not in excluded_liquidity_dispositions
+                        if (
+                            item.get("claim") not in liquidity_buyer_claims
+                            or classify_liquidity_opportunity_signal(item.get("excerpt", ""))
+                            not in excluded_liquidity_dispositions
+                        )
                     ]
                     matches = match_services_to_prospect_evidence(
                         pipeline_value, buyer_evidence,
