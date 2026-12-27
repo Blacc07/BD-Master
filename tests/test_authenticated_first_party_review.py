@@ -146,7 +146,7 @@ def test_first_party_review_request_persists_maker_and_checker_in_atomic_decisio
     )
     request_id = created["response"]["request_id"]
     result = decide_review_action_request(
-        repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
+        repo, principal(CHECKER), request_id=request_id, decision="APPROVE", notes="Checker independently reviewed source identity and claim attribution.",
         idempotency_key="first-party-checker-decision-001",
         confirmations={
             "source_identity_confirmed": True,
