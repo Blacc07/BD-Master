@@ -52,12 +52,13 @@ def seeded_repository(tmp_path, *, maker_grant=True, checker_grant=True):
     return repo
 
 
-def promote(repo, *, maker=(ISSUER, MAKER), key="signal-promotion-key-0001"):
+def promote(repo, *, maker=(ISSUER, MAKER), key="signal-promotion-key-0001",
+            website="https://example.com", evidence_url="https://example.com/about"):
     return promote_discovery_signal(
         repo, principal(), maker_principal_id=maker,
         signal_id="signal-1", company_name="Example Markets",
-        website="https://example.com",
-        first_party_evidence_url="https://example.com/about",
+        website=website,
+        first_party_evidence_url=evidence_url,
         first_party_evidence_excerpt="The official company page identifies Example Markets.",
         country="NG", checker_notes="Checker independently verified company identity and official-domain evidence.",
         idempotency_key=key,
@@ -123,3 +124,20 @@ def test_signal_promotion_requires_maker_and_checker_capabilities(tmp_path):
         promote(repo)
     with repo._connect() as connection:
         assert connection.execute("SELECT count(*) FROM companies").fetchone()[0] == 0
+
+
+
+@pytest.mark.parametrize("field,url", [
+    ("website", "https://example.com/?%61ccess_token=secret-value"),
+    ("evidence_url", "https://example.com/about?X-Amz-Signature=secret-value"),
+    ("website", "https://example.com\\\\@evil.example"),
+    ("evidence_url", "https://example.com/about/%0d%0aheader"),
+])
+def test_signal_promotion_rejects_credential_bearing_or_ambiguous_urls(tmp_path, field, url):
+    repo = seeded_repository(tmp_path)
+    kwargs = {field: url}
+    with pytest.raises(ValueError):
+        promote(repo, **kwargs)
+    with repo._connect() as connection:
+        assert connection.execute("SELECT count(*) FROM companies").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 0
