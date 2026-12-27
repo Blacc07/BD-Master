@@ -19,6 +19,7 @@ audit-outbox insertion to `execute_protected_review_transaction`.
 - `create_pipeline_evidence` implements `evidence.create` with maker-checker authorization, pipeline-specific claim allowlists, credential-free HTTPS provenance, immutable evidence insertion, and opportunity initialization.
 - `create_reviewed_commercial_metric` implements `reviewed_metric.create` with maker-checker authorization and requires a matching pipeline-scoped evidence claim before inserting the immutable metric.
 - `review_first_party_verification` implements `first_party_verification.review` with maker-checker authorization. Existing source-domain, freshness, claim allowlist, provenance, reliability and attribution checks now run through a connection-aware helper inside the protected transaction. Evidence publication, immutable review decision, idempotency response and audit-outbox event commit or roll back together.
+- `review_hft_external_corroboration` implements `hft_corroboration.review` through persisted maker-checker requests. Publisher-independence, company attribution, publication freshness, claim category, metric rubric, evidence and metric writes are retained in the protected transaction with the immutable review and audit-outbox event.
 - All route-facing services require a verified Entra principal and fixed operation name. They use live registry grants, stable issuer/subject attribution, idempotency and the transactional audit outbox.
 - Maker-checker mutations are available only through persisted `review_action_requests`: the maker's verified identity and immutable operation payload are recorded first; the checker decision loads the maker from that row; approval changes the request state in the same transaction as the business mutation and outbox event. The API does not accept a caller-supplied maker subject.
 
@@ -28,7 +29,7 @@ audit-outbox insertion to `execute_protected_review_transaction`.
 | --- | --- | --- |
 | `promote_signal` | Creates company, evidence and opportunity; links discovery signal | `promote_discovery_signal` now provides the protected path; legacy method still must be removed or blocked |
 | `review_hft_independent_evidence` | Creates immutable HFT evidence attestation | Protected service and persisted maker-checker request exist; legacy repository method still must be removed or blocked |
-| `review_hft_external_corroboration` | Reviews external article corroboration and may persist evidence/metrics | No protected route-facing service yet; legacy CLI command now fails closed; implement or permanently disable |
+| `review_hft_external_corroboration` | Legacy actor-string wrapper remains for compatibility | Protected `hft_corroboration.review` service and persisted maker-checker request now exist; legacy wrapper must be removed or blocked after callers migrate |
 | `review_first_party_verification` | Legacy actor-string wrapper remains for compatibility; protected service is now available | `first_party_verification.review` with maker-checker |
 | `review_public_contact_candidate` | Records decision and may create contact | `public_contact.review` with maker-checker |
 | `add_contact` | Legacy actor-string method creates public contact | Protected candidate approval now creates contacts; direct legacy method remains unexposed |
@@ -51,5 +52,5 @@ private/fail-closed.
 
 ## Release status
 
-This file and the authenticated signal-review, maker-checker promotion, HFT independent-evidence, public-contact, and first-party-verification services are implementation steps, not
+This file and the authenticated signal-review, maker-checker promotion, HFT independent-evidence, public-contact, first-party-verification, and HFT external-corroboration services are implementation steps, not
 proof that legacy methods are inaccessible. The WSGI reviewer HTTP API is implemented but not deployed or enabled in a production environment. The listed legacy repository methods remain a Gate 2 security blocker until migrated or blocked. The new `evidence.create` and `reviewed_metric.create` protected services and persisted maker-checker request paths replace the CLI evidence/metric-add paths; the legacy repository methods remain for compatibility and must not be exposed. The HFT external-corroboration review is explicitly blocked in the CLI and is not exposed by the API until a protected service is implemented. The user-facing CLI mutation handlers now fail closed rather than calling these methods; read-only CLI paths remain available. The HTTP API routes maker-checker operations through persisted review requests and does not expose direct checker endpoints that accept a maker identity from the request.
