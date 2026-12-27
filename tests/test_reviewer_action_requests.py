@@ -242,3 +242,16 @@ def test_maker_cannot_supply_checker_only_hft_attestations(tmp_path):
             },
             idempotency_key="hft-maker-attestation-denied-01",
         )
+
+
+
+def test_pending_review_queue_rechecks_live_capability_grants(tmp_path):
+    repo = seeded_repository(tmp_path)
+    request(repo)
+    with repo._connect() as connection:
+        connection.execute(
+            "DELETE FROM reviewer_capabilities WHERE issuer=? AND subject=?",
+            (ISSUER, CHECKER),
+        )
+    with pytest.raises(ReviewerAuthorizationError):
+        list_pending_review_action_requests(repo, principal(CHECKER))
