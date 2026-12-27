@@ -32,9 +32,18 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
         "python scripts/verify_sqlite_state.py \"$RUNNER_TEMP/bd_master.sqlite3.verify\"", encrypt,
     )
     publish = workflow.index("git push origin HEAD:refs/heads/bd-master-state", encrypt)
+    report = workflow.index("name: Publish readiness report artifact")
+    cleanup = workflow.index('rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"', encrypt)
 
     assert restore_check < discovery < post_run_check < readiness < encrypt
-    assert encrypt < decrypt_verify < byte_compare < snapshot_check < publish
+    assert encrypt < decrypt_verify < byte_compare < snapshot_check < publish < report
+    assert cleanup > encrypt
+    assert 'trap cleanup EXIT' in workflow
+    assert 'if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then' in workflow
+
+    privacy_guard = workflow.index("Require private repository before handling lead reports")
+    assert checkout < branch_guard < privacy_guard < setup_python
+    assert 'REPOSITORY_PRIVATE: ${{ github.event.repository.private }}' in workflow
 
 
 def test_state_branch_lookup_errors_do_not_fall_back_to_empty_database():
