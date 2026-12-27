@@ -92,6 +92,9 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     assert "bd-master-reports.tar.gz.gpg" in workflow
     assert "tee data/autonomous-run-report.json" not in workflow
     assert "tee data/service-prospects-run-report.json" not in workflow
+    assert '2> "$RUNNER_TEMP/autonomous-run.stderr"' in workflow
+    assert '2> "$RUNNER_TEMP/service-prospects-run.stderr"' in workflow
+    assert '2> "$RUNNER_TEMP/portfolio-readiness.stderr"' in workflow
     assert "cat data/autonomous-run-report.json" not in workflow
     encryption = workflow.index("Encrypt lead and readiness reports for public-repository storage")
     artifact = workflow.index("Publish encrypted lead report artifact")
