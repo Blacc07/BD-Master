@@ -58,11 +58,6 @@ _PAYLOAD_FIELDS = {
         {"company_id", "candidate_id", "decision", "notes"},
         {"company_id", "candidate_id", "decision", "notes"},
     ),
-    "hft_corroboration.review": (
-        {"company_id", "corroboration_id", "decision"},
-        {"company_id", "corroboration_id", "decision", "claim_category", "metric_name",
-         "metric_value", "method", "evidence_confidence", "notes"},
-    ),
 }
 _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
 _CHECKER_CONFIRMATIONS = {
