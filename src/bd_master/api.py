@@ -228,8 +228,16 @@ def _validate_application_database_path(database_path: str) -> str:
         if (parent_metadata.st_uid != os.geteuid()
                 or parent_metadata.st_mode & 0o022):
             raise RuntimeError("SQLite state directory must be service-owned and not group/world writable")
+        try:
+            database_metadata = os.lstat(path)
+        except FileNotFoundError:
+            raise RuntimeError("BD_MASTER_DB_PATH must point to an existing restored SQLite database") from None
+        if (not stat.S_ISREG(database_metadata.st_mode) or database_metadata.st_nlink != 1
+                or database_metadata.st_uid != os.geteuid()
+                or database_metadata.st_mode & 0o077 or database_metadata.st_size < 1):
+            raise RuntimeError("SQLite database must be a non-empty private service-owned regular file")
         for candidate in (
-            path, Path(f"{path}-wal"), Path(f"{path}-shm"), Path(f"{path}-journal"),
+            Path(f"{path}-wal"), Path(f"{path}-shm"), Path(f"{path}-journal"),
         ):
             try:
                 metadata = os.lstat(candidate)
@@ -237,7 +245,7 @@ def _validate_application_database_path(database_path: str) -> str:
                 continue
             if (not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1
                     or metadata.st_uid != os.geteuid() or metadata.st_mode & 0o077):
-                raise RuntimeError("SQLite database and sidecars must be private service-owned regular files")
+                raise RuntimeError("SQLite sidecars must be private service-owned regular files")
     except OSError:
         raise RuntimeError("BD_MASTER_DB_PATH could not be safely inspected") from None
     return str(path)
@@ -245,12 +253,12 @@ def _validate_application_database_path(database_path: str) -> str:
 
 def create_app(environ=None):
     env = os.environ if environ is None else environ
+    if env.get("BD_REVIEW_API_ENABLED", "").strip().lower() != "true":
+        raise RuntimeError("BD_REVIEW_API_ENABLED=true is required to activate reviewer routes")
     database_path = env.get("BD_MASTER_DB_PATH", "").strip()
     if not database_path:
         raise RuntimeError("BD_MASTER_DB_PATH must identify the protected application database")
     database_path = _validate_application_database_path(database_path)
-    if env.get("BD_REVIEW_API_ENABLED", "").strip().lower() != "true":
-        raise RuntimeError("BD_REVIEW_API_ENABLED=true is required to activate reviewer routes")
     config = EntraReviewerConfig.from_env(env)
     return ReviewerAPI(SQLiteRepository(database_path), EntraReviewerAuthenticator(config))
 
