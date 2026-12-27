@@ -840,7 +840,11 @@ def test_excluded_liquidity_partner_signal_remains_auditable_beside_independent_
     assert hft["excluded_evidence"][0]["excerpt"] == (
         "We are actively seeking professional market makers globally."
     )
-    assert hft["evidence_dispositions"][0]["disposition"] == "partner_channel"
+    partner_disposition = next(
+        item for item in hft["evidence_dispositions"]
+        if item["source_url"] == "https://venue.example/market-maker-program"
+    )
+    assert partner_disposition["disposition"] == "partner_channel"
     assert any(item["excerpt"] == "Seeking low-latency execution infrastructure providers."
                for item in hft["evidence"])
 
