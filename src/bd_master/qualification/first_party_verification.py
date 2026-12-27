@@ -30,6 +30,18 @@ _PATTERNS = {
             r"\balgorithmic trading\b",
             r"\bproprietary trading\b",
         ),
+        "market_making_activity": (
+            r"\\bmarket[ -]making\\b",
+            r"\\bmarket[ -]maker\\b",
+            r"\\bliquidity provider\\b",
+            r"\\bprovide(?:s|d|ing)? liquidity\\b",
+            r"\\bliquidity provision\\b",
+        ),
+        "hft_activity": (
+            r"\\bhigh[ -]frequency trading\\b",
+            r"\\bHFT\\b",
+            r"\\blow[ -]latency trading\\b",
+        ),
         "institutional_or_professional_presence": (
             r"\binstitutional (?:clients?|trading|liquidity)\b",
             r"\bprofessional (?:trading|clients?|counterparties)\b",
