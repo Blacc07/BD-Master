@@ -176,7 +176,7 @@ def match_services_to_qualified_decision(
             },
             "evidence_sources": sources,
             "reason": (
-                f"Qualified {pipeline} prospect; required claims are present and "
+                f"Evidence-backed {pipeline} service prospect; required claims are present and "
                 "all configured service metric thresholds are met, and required claims "
                 "are represented across at least two distinct publisher groups."
             ),
@@ -185,7 +185,7 @@ def match_services_to_qualified_decision(
                 "recommended_service": service["name"],
                 "value_proposition": service["value_proposition"],
                 "outreach_angle": (
-                    "Reference the verified activity below, then ask whether the "
+                    "Reference the verified need or intent evidence below, then ask whether the "
                     "stated business priority is currently relevant. Do not present "
                     "the inferred need as a confirmed pain point."
                 ),
