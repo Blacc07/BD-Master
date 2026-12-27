@@ -145,3 +145,33 @@ def test_approved_request_cannot_be_decided_by_a_different_checker(tmp_path):
             repo, principal("other-checker"), request_id=request_id, decision="APPROVE",
             idempotency_key="different-checker-key-0001",
         )
+
+def test_request_creation_is_idempotent_and_payload_is_immutable(tmp_path):
+    repo = seeded_repository(tmp_path)
+    first = request(repo)
+    replay = request(repo)
+    assert replay["replayed"] is True
+    assert replay["response"]["request_id"] == first["response"]["request_id"]
+    with repo._connect() as connection:
+        with pytest.raises(Exception):
+            connection.execute(
+                "UPDATE review_action_requests SET payload_json='{}' WHERE request_id=?",
+                (first["response"]["request_id"],),
+            )
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 1
+
+
+def test_request_rejects_unknown_or_reserved_payload_fields(tmp_path):
+    repo = seeded_repository(tmp_path)
+    with pytest.raises(ValueError, match="unsupported fields"):
+        create_review_action_request(
+            repo, principal(MAKER), operation="signal.promote",
+            payload={
+                "signal_id": "signal-1", "company_name": "Example",
+                "website": "https://example.com",
+                "first_party_evidence_url": "https://example.com/about",
+                "first_party_evidence_excerpt": "Exact source",
+                "caller_supplied_maker_subject": "someone-else",
+            },
+            idempotency_key="invalid-request-key-001",
+        )
