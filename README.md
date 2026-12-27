@@ -72,7 +72,7 @@ Legacy CLI commands that mutate reviewer-controlled state (signal review/promoti
 
 ## Optional manual review and legacy promotion path
 
-Human review is an optional exception and audit path, not a required step in the autonomous decision engine. The legacy signal-promotion commands remain available for manual investigations and exceptional cases. A discovery signal is **not** itself a verified company or qualified opportunity; any automated discovery-to-company adapter must establish identity with attributable first-party evidence before creating a candidate. The legacy manual promotion command still requires an explicitly supplied company name, official HTTPS website, and first-party evidence URL, and creates a `REVIEW_REQUIRED` opportunity.
+Human review is a controlled, separately authenticated exception path. Legacy CLI mutation commands are disabled; reviewer mutations must use the Entra-authenticated API and persisted maker-checker requests. A discovery signal is **not** itself a verified company or qualified opportunity. Promotion requires attributable first-party evidence and creates only a `REVIEW_REQUIRED` opportunity.
 
 Review states are separate from company decision statuses:
 
@@ -85,55 +85,22 @@ Promotion and state changes are written to the audit log. Promoted signals canno
 
 ## Review queue commands
 
-List new signals:
+Read-only queue operations remain available:
 
 ```bash
 python -m bd_master review --db bd_master.sqlite3 list --state NEW
-```
-
-Mark a signal as being researched:
-
-```bash
-python -m bd_master review --db bd_master.sqlite3 set-state SIGNAL_ID IN_REVIEW --actor "reviewer" --notes "Checking official company sources"
-```
-
-Promote only after verifying the company identity and first-party source:
-
-```bash
-python -m bd_master review --db bd_master.sqlite3 promote SIGNAL_ID --company-name "Example Payments" --website "https://example.com" --evidence-url "https://example.com/about" --evidence-excerpt "Exact relevant statement from the official company page" --actor "reviewer"
-```
-
-Export the review queue:
-
-```bash
 python -m bd_master review --db bd_master.sqlite3 export review-queue.csv --state NEW
 ```
 
-All state changes and promotions are audited. Use a real reviewer identifier for human review actions.
+Signal state changes and promotions are not available through the legacy CLI. Use the protected reviewer API. Maker/checker actions first create an immutable request at `POST /v1/review-requests`; a distinct reviewer approves or rejects it at `POST /v1/review-requests/{request_id}/decision`. The API derives both identities from Entra access tokens and the persisted request, not caller-supplied reviewer labels.
 
 ## Evidence capture and qualification
 
-Evidence is attached to a specific pipeline so crypto-payment evidence cannot accidentally satisfy HFT gates, or vice versa. Each evidence record needs a source name, source URL, explicit claim label and exact excerpt. The reviewer supplies a confidence value; the default is a neutral 0.5.
+Evidence is pipeline-scoped so crypto-payment evidence cannot satisfy HFT gates, or vice versa. Human-reviewed evidence and commercial metric writes must be attributable and auditable.
 
-Add evidence for the crypto-payments pipeline:
+Legacy CLI commands for direct evidence creation, manual opportunity qualification, reviewed metric creation, payment-claim review, and public-contact review fail closed. The protected API currently supports signal review and maker/checker requests for promotion, first-party verification review, HFT independent-evidence review, and public-contact candidate review. A protected general-purpose evidence-entry and commercial-metric-entry workflow remains a release item; do not use direct repository methods or ad hoc SQL to bypass it.
 
-```bash
-python -m bd_master evidence --db bd_master.sqlite3 add COMPANY_ID \\
-  --pipeline crypto_payments \\
-  --source-name "Official product documentation" \\
-  --source-url "https://example.com/product" \\
-  --claim crypto_payment_product_or_infrastructure \\
-  --excerpt "Exact statement from the company's product documentation" \\
-  --confidence 0.8 --actor "reviewer"
-```
-
-Run the hard gates after collecting the required evidence:
-
-```bash
-python -m bd_master qualify COMPANY_ID --pipeline crypto_payments --db bd_master.sqlite3 --actor "reviewer"
-```
-
-For Market Making & HFT, use the claim labels `market_making_or_hft_activity` and `institutional_or_professional_presence`. For Crypto Payments, use `crypto_payment_product_or_infrastructure` and `business_customer_or_merchant_focus`. Exclusion claims (`retail_only_signal`, `consumer_only_signal`, `unsupported_entity`) cause rejection when supported by recorded evidence.
+For Market Making & HFT, the claim labels include `market_making_or_hft_activity` and `institutional_or_professional_presence`. For Crypto Payments, use `crypto_payment_product_or_infrastructure` and `business_customer_or_merchant_focus`. Exclusion claims (`retail_only_signal`, `consumer_only_signal`, `unsupported_entity`) cause rejection when supported by recorded evidence.
 
 Qualification is deterministic and auditable. It only evaluates evidence assigned to the selected pipeline. A score is informational and cannot override missing evidence or a hard exclusion. Legacy evidence records are migrated with no pipeline assignment and are not used to pass either pipeline's gates.
 
