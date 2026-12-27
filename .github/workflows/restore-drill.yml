@@ -55,13 +55,12 @@ jobs:
         run: |
           set -euo pipefail
           keyfile="$RUNNER_TEMP/bd-master-state.key"
-          wrong_keyfile="$RUNNER_TEMP/bd-master-wrong.key"
           encrypted="$RUNNER_TEMP/bd-master-state.gpg"
           source_db="$RUNNER_TEMP/bd-master-source.sqlite3"
           restored_db="$RUNNER_TEMP/bd-master-restored.sqlite3"
           wrong_target="$RUNNER_TEMP/bd-master-wrong-key.sqlite3"
           cleanup() {
-            rm -f "$keyfile" "$wrong_keyfile" "$encrypted" \
+            rm -f "$keyfile" "$encrypted" \
               "$source_db" "$restored_db" "$wrong_target"
           }
           trap cleanup EXIT
