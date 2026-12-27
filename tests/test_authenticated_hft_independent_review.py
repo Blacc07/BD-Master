@@ -4,6 +4,7 @@ import pytest
 
 from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
 from bd_master.auth.review_mutations import review_hft_independent_evidence
+from bd_master.auth.review_requests import create_review_action_request, decide_review_action_request
 from bd_master.database.repository import SQLiteRepository
 
 
@@ -120,3 +121,36 @@ def test_hft_independent_review_rejects_missing_exact_evidence(tmp_path):
             notes="Independent source and exact company attribution checked.",
             idempotency_key="hft-independent-review-key-0003",
         )
+
+
+def test_hft_independent_review_request_approval_completes_persisted_maker_action(tmp_path):
+    repo = seeded_repository(tmp_path)
+    created = create_review_action_request(
+        repo, principal(MAKER), operation="hft_independent_evidence.review",
+        payload={
+            "company_id": "company-1", "pipeline": "market_making_hft",
+            "claim": "company_exchange_account_control",
+            "source_url": "https://exchange.example/proof",
+            "notes": "Independent source and exact company attribution checked.",
+        },
+        notes="Maker submits the independent source attestation for review.",
+        idempotency_key="hft-maker-request-0001",
+    )
+    request_id = created["response"]["request_id"]
+    result = decide_review_action_request(
+        repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
+        idempotency_key="hft-checker-decision-0001",
+    )
+    assert result["response"]["claim"] == "company_exchange_account_control"
+    with repo._connect() as connection:
+        request_row = connection.execute(
+            "SELECT status,decided_by_subject FROM review_action_requests WHERE request_id=?",
+            (request_id,),
+        ).fetchone()
+        review_row = connection.execute(
+            "SELECT reviewer FROM hft_independent_evidence_reviews"
+        ).fetchone()
+        assert request_row["status"] == "APPROVED"
+        assert request_row["decided_by_subject"] == CHECKER
+        assert review_row["reviewer"] == CHECKER
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
