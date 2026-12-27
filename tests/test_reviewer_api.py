@@ -29,6 +29,7 @@ def invoke(app, *, method="POST", path="/v1/reviews/signals/signal-1",
         "PATH_INFO": path,
         "HTTP_AUTHORIZATION": f"Bearer {token}" if token else "",
         "HTTP_IDEMPOTENCY_KEY": idempotency,
+        "CONTENT_TYPE": "application/json",
         "CONTENT_LENGTH": str(len(body)),
         "wsgi.input": io.BytesIO(body),
     }
@@ -91,3 +92,35 @@ def test_unsupported_routes_do_not_fall_through(tmp_path):
 def test_create_app_requires_explicit_database_path():
     with pytest.raises(RuntimeError, match="BD_MASTER_DB_PATH"):
         create_app({})
+
+def test_mutations_reject_non_json_content_type(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-content-type.sqlite3"), FakeAuthenticator())
+    environ = {
+        "REQUEST_METHOD": "POST", "PATH_INFO": "/v1/reviews/signals/signal-1",
+        "HTTP_AUTHORIZATION": "Bearer valid", "HTTP_IDEMPOTENCY_KEY": "request-key-0001",
+        "CONTENT_TYPE": "text/plain", "CONTENT_LENGTH": "2", "wsgi.input": io.BytesIO(b"{}"),
+    }
+    captured = {}
+    def start_response(status, headers):
+        captured["status"] = status
+    body = b"".join(app(environ, start_response))
+    assert captured["status"] == "415 Unsupported Media Type"
+    assert json.loads(body) == {"error": "json_required"}
+
+
+def test_signal_review_route_calls_protected_service_with_verified_principal(tmp_path, monkeypatch):
+    import bd_master.api as api_module
+    from bd_master.database.repository import SQLiteRepository
+    seen = {}
+    def fake_review(repository, principal, **kwargs):
+        seen["subject"] = principal.subject
+        seen["kwargs"] = kwargs
+        return {"replayed": False, "response": {"signal_id": kwargs["signal_id"]}}
+    monkeypatch.setattr(api_module, "review_discovery_signal", fake_review)
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-route.sqlite3"), FakeAuthenticator())
+    result, body = invoke(app)
+    assert result["status"] == "200 OK"
+    assert body["response"]["signal_id"] == "signal-1"
+    assert seen["subject"] == "reviewer-1"
+    assert seen["kwargs"]["idempotency_key"] == "request-key-0001"
