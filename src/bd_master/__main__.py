@@ -223,7 +223,7 @@ def _run_research(args) -> None:
             max_findings=args.max_findings,
         )
         assessment_id = repo.save_hft_activity_assessment(
-            args.company_id, assessment, actor=args.actor,
+            args.company_id, assessment, actor="research_automation",
         )
         result = {"page_observation": page, "assessment_id": assessment_id,
                   "assessment": assessment, "persisted": True}
@@ -238,7 +238,7 @@ def _run_research(args) -> None:
             Pipeline.MARKET_MAKING_HFT.value,
         )
         assessment_id = repo.save_first_party_verification(
-            args.company_id, verification, actor=args.actor,
+            args.company_id, verification, actor="research_automation",
         )
         result = {
             "assessment_id": assessment_id,
@@ -259,7 +259,7 @@ def _run_research(args) -> None:
         observation_id = None
         if args.persist:
             observation_id = repo.save_hft_market_observation(
-                args.company_id, observation, actor=args.actor,
+                args.company_id, observation, actor="research_automation",
             )
         result = {
             "observation_id": observation_id,
@@ -284,7 +284,7 @@ def _run_research(args) -> None:
             max_findings=args.max_findings,
         )
         assessment_id = repo.save_crypto_payment_assessment(
-            args.company_id, assessment, actor=args.actor,
+            args.company_id, assessment, actor="research_automation",
         )
         result = {"page_observation": page, "assessment_id": assessment_id,
                   "assessment": assessment, "persisted": True}
@@ -303,7 +303,7 @@ def _run_research(args) -> None:
             max_claims=args.max_claims,
         )
         claim_ids = repo.save_crypto_payment_metric_claims(
-            args.company_id, claims, actor=args.actor,
+            args.company_id, claims, actor="research_automation",
         )
         result = {
             "page_observation": page,
@@ -354,7 +354,7 @@ def _run_research(args) -> None:
                 candidate_id = None
                 if args.persist:
                     candidate_id = repo.save_hft_external_corroboration(
-                        args.company_id, candidate, actor=args.actor,
+                        args.company_id, candidate, actor="research_automation",
                     )
                 candidates.append({"corroboration_id": candidate_id, "candidate": candidate})
                 prior_sources.append(candidate["publisher_domain"])
@@ -421,7 +421,7 @@ def _run_research(args) -> None:
                 candidate_id = None
                 if args.persist:
                     candidate_id = repo.save_crypto_payment_external_corroboration(
-                        args.company_id, candidate, actor=args.actor,
+                        args.company_id, candidate, actor="research_automation",
                     )
                 candidates.append({
                     "corroboration_id": candidate_id,
@@ -453,7 +453,7 @@ def _run_research(args) -> None:
         for signal in repo.list_company_discovery_signals(args.company_id):
             assessment = assess_discovery_signal(signal, official_website=company["website"])
             candidate_id = repo.save_corroboration_candidate(
-                args.company_id, assessment, actor=args.actor,
+                args.company_id, assessment, actor="research_automation",
             )
             candidates.append({"candidate_id": candidate_id, "assessment": assessment})
         result = {"corroboration_candidates": candidates, "count": len(candidates)}
@@ -467,7 +467,7 @@ def _run_research(args) -> None:
         inserted = 0
         if args.persist:
             inserted = repo.save_public_contact_candidates(
-                args.company_id, result, actor=args.actor,
+                args.company_id, result, actor="research_automation",
             )
         result["candidate_records_persisted"] = inserted
         result["persisted"] = bool(args.persist)
@@ -673,7 +673,7 @@ def _run_identity_matching(args) -> None:
     saved = []
     for signal in signals:
         for match in match_signal_to_companies(signal, companies):
-            candidate_id = repo.save_identity_match_candidate(match, actor=args.actor)
+            candidate_id = repo.save_identity_match_candidate(match, actor="research_automation")
             saved.append({"candidate_id": candidate_id, "match": match})
     print(json.dumps({
         "signals_scanned": len(signals),
@@ -693,7 +693,7 @@ def _run_identity_activity(args) -> None:
             continue
         assessment = assess_identity_activity_candidate(record)
         convergence_id = repo.save_identity_activity_candidate(
-            record["candidate_id"], assessment, actor=args.actor,
+            record["candidate_id"], assessment, actor="research_automation",
         )
         candidates.append({"convergence_id": convergence_id, "assessment": assessment})
     print(json.dumps({
@@ -1231,7 +1231,7 @@ def main(argv: list[str] | None = None) -> None:
                 parser.error(str(exc))
         result = run_cycle(
             _repository(args), config_path=args.config, pipeline=args.pipeline,
-            persist=(args.persist or args.autonomous), actor=args.actor,
+            persist=(args.persist or args.autonomous), actor="research_automation",
             max_research_companies=args.max_research_companies,
             max_corroboration_articles=args.max_corroboration_articles,
             evaluate_reviewed=(args.evaluate_reviewed or args.autonomous),
@@ -1245,7 +1245,7 @@ def main(argv: list[str] | None = None) -> None:
         _repository(args)  # Ensure the core database schema exists before scanning.
         if args.action == "scan":
             result = scan_new_company_domains(
-                args.db, pipeline=args.pipeline, persist=args.persist, actor=args.actor,
+                args.db, pipeline=args.pipeline, persist=args.persist, actor="research_automation",
             )
         else:
             connection = sqlite3.connect(args.db)
@@ -1265,7 +1265,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "research-new-company-domain":
         _repository(args)
         result = research_new_company_domain(
-            args.db, args.candidate_id, persist=args.persist, actor=args.actor,
+            args.db, args.candidate_id, persist=args.persist, actor="research_automation",
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "db-backup":
