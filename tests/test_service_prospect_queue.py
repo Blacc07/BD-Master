@@ -65,6 +65,7 @@ def test_service_prospect_queue_finds_payment_buyers_without_legacy_qualificatio
         "operational_maturity": {"value": 65.0},
         "crypto_payment_fit": {"value": 75.0},
         "expansion_and_adoption": {"value": 65.0},
+        "ability_to_pay": {"value": 80.0},
     })
 
     prospects = repo.list_service_prospect_candidates("crypto_payments")
@@ -74,6 +75,7 @@ def test_service_prospect_queue_finds_payment_buyers_without_legacy_qualificatio
     assert prospect["status"] == "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW"
     assert prospect["submission_eligible"] is False
     assert prospect["outreach_authorized"] is False
+    assert prospect["score_breakdown"]["ability_to_pay"] == 80.0
     assert prospect["service_id"] == "crypto-payment-infrastructure"
     assert prospect["service_name"] == "Crypto Payment Infrastructure"
     assert len(prospect["opportunity_id"]) == 64
