@@ -52,7 +52,7 @@ or role/capability fields.
 
 The WSGI application is `bd_master.api:ReviewerAPI` and can be started with `python -m bd_master.api`. Startup fails unless `BD_MASTER_DB_PATH` and all Entra configuration values above are present. The development server binds to `127.0.0.1:8765` by default; it is not a TLS server and must remain behind an approved TLS-terminating reverse proxy with access controls, rate limits, request logging, and health monitoring. No permissive CORS policy is enabled.
 
-Mutation requests require a verified bearer token, `Content-Type: application/json`, a bounded body (64 KiB maximum), duplicate-key-free JSON object, and an `Idempotency-Key` header (8–128 characters). Responses use `Cache-Control: no-store` and generic error bodies. The API exposes a closed set of direct review routes plus persisted maker/checker requests for evidence creation, reviewed commercial metrics, first-party payment claims, crypto-payment external corroboration, HFT external corroboration, signal promotion, first-party verification, and public-contact review. Operation names are accepted only from a server-side allowlist; callers cannot supply capability names. Critical identity, HFT independence, and crypto-payment publication/period attestations are required from the authenticated checker at decision time, not from the maker.
+Mutation requests require a verified bearer token, `Content-Type: application/json`, a bounded body (64 KiB maximum), duplicate-key-free JSON object, and an `Idempotency-Key` header (8–128 characters). Responses use `Cache-Control: no-store` and generic error bodies. The API exposes one direct signal-review route plus persisted maker/checker requests for evidence creation, reviewed commercial metrics, first-party payment claims, crypto-payment external corroboration, HFT independent/external corroboration, signal promotion, first-party verification, and public-contact review. Operation names are accepted only from a server-side allowlist; callers cannot supply capability names. Critical identity, HFT independence, and crypto-payment publication/period attestations are required from the authenticated checker at decision time, not from the maker.
 
 The first reviewer administrators are bootstrapped offline from the protected application host using two separately authenticated Entra access tokens:
 
@@ -67,17 +67,14 @@ Both tokens must satisfy the same tenant, client allowlist, app-role, and authen
 
 Available endpoints:
 
-- `/v1/reviews/signals/{signal_id}`
-- `/v1/reviews/signals/{signal_id}/promote`
-- `/v1/reviews/hft-independent-evidence`
-- `/v1/reviews/public-contact-candidates/{candidate_id}`
-- `/v1/reviews/first-party-verifications/{assessment_id}`
-- `POST /v1/review-requests` — create a persisted maker request for an allowlisted operation
+- `GET /health` — local database health check (no bearer token)
+- `POST /v1/reviews/signals/{signal_id}` — direct authenticated signal-state review
+- `POST /v1/review-requests` — create a persisted maker request for a server-allowlisted operation
 - `GET /v1/review-requests` — list capability-filtered pending requests
 - `POST /v1/review-requests/{request_id}/decision` — checker approval/rejection with operation-specific attestations
+- `POST /v1/reviewer-admin/requests` — create reviewer-administration request
 - `GET /v1/reviewer-admin/requests` — list pending reviewer-administration requests
-- `/v1/reviewer-admin/requests`
-- `/v1/reviewer-admin/requests/{request_id}/decision`
+- `POST /v1/reviewer-admin/requests/{request_id}/decision` — maker/checker administration decision
 
 ## Deliberate non-goals and remaining blockers
 
