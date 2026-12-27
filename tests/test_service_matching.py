@@ -12,6 +12,8 @@ def _decision(*, eligible=True, pipeline="market_making_hft"):
         evidence = [
             {"claim": "market_making_or_hft_activity", "source_url": "https://maker.example/markets", "excerpt": "Provides market making across multiple venues."},
             {"claim": "market_making_or_hft_activity", "source_url": "https://research.example/reports/maker", "excerpt": "Independent report identifies the company as an active market maker."},
+            {"claim": "institutional_or_professional_presence", "source_url": "https://maker.example/institutional", "excerpt": "Professional trading business."},
+            {"claim": "market_quality_need", "source_url": "https://venue.example/markets", "excerpt": "Observed market depth and spread issue."},
             {"claim": "buying_signals", "source_url": "https://maker.example/partners", "excerpt": "Seeking liquidity partners for new markets."},
         ]
         metrics = {"liquidity_and_trading_activity": 82.0, "market_quality_need": 74.0, "professional_maturity": 80.0, "buying_signals": 85.0, "ability_to_pay": 80.0}
@@ -19,46 +21,38 @@ def _decision(*, eligible=True, pipeline="market_making_hft"):
         evidence = [
             {"claim": "crypto_payment_product_or_infrastructure", "source_url": "https://pay.example/product", "excerpt": "Provides stablecoin payment infrastructure."},
             {"claim": "crypto_payment_product_or_infrastructure", "source_url": "https://payments-journal.example/company-profile", "excerpt": "Independent coverage describes the company's payment infrastructure."},
-            {"claim": "verified_payment_activity", "source_url": "https://payments-registry.example/activity", "excerpt": "External reporting verifies the company's payment activity."},
-            {"claim": "verified_payment_activity", "source_url": "https://payments-registry.example/activity", "excerpt": "External reporting verifies the company's payment activity."},
             {"claim": "operational_business", "source_url": "https://pay.example/about", "excerpt": "Operating payment company serving business customers."},
             {"claim": "business_customer_or_merchant_focus", "source_url": "https://pay.example/merchants", "excerpt": "Supports merchants and business customers."},
             {"claim": "business_customer_or_merchant_focus", "source_url": "https://payments-journal.example/merchant-profile", "excerpt": "Independent coverage describes the provider's merchant network."},
             {"claim": "buying_signals", "source_url": "https://pay.example/news", "excerpt": "Expanding merchant and settlement partnerships."},
-            {"claim": "commercial_capacity", "source_url": "https://pay.example/about", "excerpt": "Established operating business."},
+            {"claim": "verified_payment_activity", "source_url": "https://payments-registry.example/activity", "excerpt": "External reporting verifies the company's payment activity."},
         ]
         metrics = {"payment_activity": 82.0, "operational_maturity": 80.0, "expansion_and_adoption": 78.0, "crypto_payment_fit": 85.0, "buying_signals": 85.0, "ability_to_pay": 80.0}
     return {"pipeline": pipeline, "submission_eligible": eligible, "score_breakdown": metrics, "evidence": evidence}
 
 
-def test_catalogue_contains_only_the_four_confirmed_commercial_services():
+def test_catalogue_contains_exactly_the_three_user_approved_services():
     catalogue = load_service_catalogue()
     assert {item["id"] for item in catalogue} == {
-        "hft-liquidity-partnerships", "payments-stablecoin-integration",
-        "payments-merchant-growth", "payments-settlement-expansion",
+        "hft-market-making", "cex-dex-liquidity-management", "crypto-payment-infrastructure",
     }
-    assert len(catalogue) == 4
+    assert len(catalogue) == 3
 
 
-def test_hft_qualified_prospect_matches_only_liquidity_partnerships():
+def test_market_making_hft_pipeline_matches_the_two_distinct_liquidity_services():
     matches = match_services_to_qualified_decision(_decision(), load_service_catalogue())
-    assert [item["service_id"] for item in matches] == ["hft-liquidity-partnerships"]
-    item = matches[0]
-    assert item["matched_claims"] and item["evidence_sources"] and item["matched_metrics"]
-    brief = item["pitch_brief"]
-    assert brief["business_need_to_validate"] and brief["value_proposition"] and brief["recommended_cta"]
-    assert brief["opening_evidence"]["source_url"] in {source["source_url"] for source in item["evidence_sources"]}
-    assert brief["decision_maker"]["status"] == "NOT_ESTABLISHED_BY_SERVICE_MATCH"
-
-
-def test_payment_qualified_prospect_matches_relevant_payment_services_only():
-    matches = match_services_to_qualified_decision(_decision(pipeline="crypto_payments"), load_service_catalogue())
     assert {item["service_id"] for item in matches} == {
-        "payments-stablecoin-integration", "payments-merchant-growth", "payments-settlement-expansion",
+        "hft-market-making", "cex-dex-liquidity-management",
     }
     for item in matches:
-        assert item["evidence_sources"] and item["matched_metrics"]
-        assert item["pitch_brief"]["opening_evidence"]["source_url"]
+        assert item["matched_claims"] and item["evidence_sources"] and item["matched_metrics"]
+        assert item["pitch_brief"]["business_need_to_validate"]
+        assert item["pitch_brief"]["recommended_service"] == item["service_name"]
+
+
+def test_crypto_payment_pipeline_matches_only_crypto_payment_infrastructure():
+    matches = match_services_to_qualified_decision(_decision(pipeline="crypto_payments"), load_service_catalogue())
+    assert [item["service_id"] for item in matches] == ["crypto-payment-infrastructure"]
 
 
 def test_unqualified_prospects_never_receive_service_recommendations():
@@ -77,8 +71,7 @@ def test_service_matching_rejects_missing_required_evidence_and_metric_floor():
 def test_payment_service_matching_rejects_missing_service_specific_claims():
     decision = _decision(pipeline="crypto_payments")
     decision["evidence"] = [item for item in decision["evidence"] if item["claim"] != "business_customer_or_merchant_focus"]
-    matches = match_services_to_qualified_decision(decision, load_service_catalogue())
-    assert {item["service_id"] for item in matches} == {"payments-stablecoin-integration"}
+    assert match_services_to_qualified_decision(decision, load_service_catalogue()) == []
 
 
 def test_catalogue_rejects_invalid_metric_and_duplicate_service_ids(tmp_path):
@@ -93,7 +86,6 @@ def test_catalogue_rejects_invalid_metric_and_duplicate_service_ids(tmp_path):
     )
     with pytest.raises(ServiceCatalogueError, match="unsupported metric"):
         load_service_catalogue(path)
-
 
 
 def test_service_match_requires_two_independent_required_claim_source_groups():
