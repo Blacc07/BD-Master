@@ -43,10 +43,17 @@ def _unique_object(pairs):
     return result
 
 
+def _reject_non_finite(value):
+    raise ValueError("Non-finite JSON numbers are not accepted")
+
+
 def _json_object(raw: bytes) -> dict:
     try:
-        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        value = json.loads(
+            raw.decode("utf-8"), object_pairs_hook=_unique_object,
+            parse_constant=_reject_non_finite,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("Request body must be valid UTF-8 JSON") from exc
     if not isinstance(value, dict):
         raise ValueError("Request body must be a JSON object")
