@@ -530,6 +530,34 @@ def test_pair_specific_market_maker_request_matches_cex_dex_liquidity():
     assert "cex-dex-liquidity-management" in {item["service_id"] for item in matches}
 
 
+def test_dex_liquidity_manager_rfp_matches_cex_dex_service():
+    evidence = [
+        {"claim": "company_identity_and_first_party_presence",
+         "source_url": "https://protocol.example/about",
+         "excerpt": "Example Protocol operates a decentralized exchange."},
+        {"claim": "institutional_or_professional_presence",
+         "source_url": "https://industry.example/profile/protocol",
+         "excerpt": "The protocol supports institutional liquidity providers."},
+        {"claim": "market_quality_need",
+         "source_url": "https://protocol.example/markets",
+         "excerpt": "The Uniswap v4 pool has shallow liquidity and high slippage."},
+        {"claim": "buying_signals",
+         "source_url": "https://dao-governance.example/proposals/liquidity-rfp",
+         "excerpt": "The DAO issued an RFP to appoint an external liquidity manager for its Uniswap v4 pool."},
+    ]
+    metrics = {
+        "market_quality_need": 80.0,
+        "buying_signals": 80.0,
+        "professional_maturity": 80.0,
+        "commercial_capacity": 80.0,
+        "liquidity_and_trading_activity": 80.0,
+    }
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence, metrics, load_service_catalogue(),
+    )
+    assert "cex-dex-liquidity-management" in {item["service_id"] for item in matches}
+
+
 def test_cex_dex_liquidity_accepts_explicit_external_provider_requirement():
     evidence = [
         {"claim": "market_quality_need", "source_url": "https://token.example/markets",
