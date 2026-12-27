@@ -70,11 +70,9 @@ class ReviewerAPI:
         return [body]
 
     @staticmethod
-    def _maker(payload: dict, principal) -> tuple[str, str]:
-        subject = payload.get("maker_subject")
-        if not isinstance(subject, str) or not subject.strip():
-            raise ValueError("maker_subject is required for this operation")
-        return principal.issuer, subject
+    def _require_fields(payload: dict, allowed: set[str], required: set[str] | None = None) -> None:
+        if not set(payload).issubset(allowed) or not (required or set()).issubset(payload):
+            raise ValueError("Request body has missing or unsupported fields")
 
     @staticmethod
     def _idempotency(environ) -> str:
@@ -86,6 +84,7 @@ class ReviewerAPI:
     def _dispatch(self, path: str, payload: dict, principal, key: str):
         match = re.fullmatch(r"/v1/reviews/signals/([^/]+)", path)
         if match:
+            self._require_fields(payload, {"target_state", "notes"}, {"target_state"})
             return review_discovery_signal(
                 self.repository, principal, signal_id=match.group(1),
                 target_state=payload.get("target_state"), notes=payload.get("notes"),
@@ -93,6 +92,7 @@ class ReviewerAPI:
             )
 
         if path == "/v1/review-requests":
+            self._require_fields(payload, {"operation", "payload", "notes"}, {"operation", "payload"})
             return create_review_action_request(
                 self.repository, principal,
                 operation=payload.get("operation"),
@@ -103,6 +103,7 @@ class ReviewerAPI:
 
         match = re.fullmatch(r"/v1/review-requests/([0-9a-fA-F-]{36})/decision", path)
         if match:
+            self._require_fields(payload, {"decision", "notes"}, {"decision"})
             return decide_review_action_request(
                 self.repository, principal, request_id=match.group(1),
                 decision=payload.get("decision"),
@@ -110,6 +111,7 @@ class ReviewerAPI:
             )
 
         if path == "/v1/reviewer-admin/requests":
+            self._require_fields(payload, {"action", "target_subject", "capabilities", "notes"}, {"action", "target_subject"})
             return create_reviewer_admin_request(
                 self.repository, principal, action=payload.get("action"),
                 target_subject=payload.get("target_subject"),
@@ -119,6 +121,7 @@ class ReviewerAPI:
 
         match = re.fullmatch(r"/v1/reviewer-admin/requests/([0-9a-fA-F-]{36})/decision", path)
         if match:
+            self._require_fields(payload, {"decision", "notes"}, {"decision"})
             return decide_reviewer_admin_request(
                 self.repository, principal, request_id=match.group(1),
                 decision=payload.get("decision"), idempotency_key=key,
