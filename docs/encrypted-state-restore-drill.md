@@ -5,6 +5,10 @@ database. CI tests cryptographic round-trips, but production acceptance also
 requires the repository owner to configure a protected GitHub Actions
 environment and verify a real restore from the private state branch.
 
+## Automated read-only restore drill
+
+The manual `restore-drill` workflow is available on `main` after the repository is private and the protected `production-state` environment contains `BD_MASTER_PRODUCTION_STATE_KEY`. It fetches the encrypted state branch, confirms that the branch contains only `bd_master.sqlite3.gpg`, decrypts to a runner-temporary source path, verifies SQLite integrity and foreign keys, copies to a distinct restore target and verifies the copy, then proves that a wrong key cannot publish a destination file. It does not upload artifacts, push state, run discovery, or alter the state branch. This is a useful automated preflight, but it does not replace the separate-machine/off-site restore and application-level reconciliation described below.
+
 ## 1. Configure the protected production-state environment
 
 1. Generate a strong, unique passphrase using a password manager or approved
