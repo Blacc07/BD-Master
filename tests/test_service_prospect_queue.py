@@ -217,3 +217,49 @@ def test_service_contact_ranking_is_specific_and_never_claims_buying_authority()
     assert ranked[0]["service_role_alignment"] == "HIGH"
     assert ranked[1]["service_role_alignment"] == "UNRANKED"
     assert all(item["buying_authority_established"] is False for item in ranked)
+
+
+def test_company_with_two_service_fits_emits_two_distinct_opportunities(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "multi-service.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [{
+        "company_id": "co-multi",
+        "name": "Multi-service Protocol",
+        "website": "https://multi.example",
+        "country": "US",
+    }])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    monkeypatch.setattr(repo, "list_contacts", lambda company_id: [])
+    payload = {
+        "identity_status": "VERIFIED",
+        "evidence": [{
+            "claim": "buying_signals",
+            "source_url": "https://multi.example/announcements",
+            "source_reliability": 0.9,
+        }],
+        "commercial_metrics": {},
+    }
+    monkeypatch.setattr(repository_module, "build_reviewed_evidence_payload", lambda *args: payload)
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {})
+    recommendations = [
+        {"service_id": "hft-market-making", "service_name": "HFT & Market Making",
+         "matched_claims": ["buying_signals"], "matched_metrics": {},
+         "pitch_brief": {"decision_maker": {}}},
+        {"service_id": "cex-dex-liquidity-management", "service_name": "CEX/DEX Liquidity Management",
+         "matched_claims": ["buying_signals"], "matched_metrics": {},
+         "pitch_brief": {"decision_maker": {}}},
+    ]
+    monkeypatch.setattr(
+        repository_module, "match_services_to_prospect_evidence",
+        lambda *args: recommendations,
+    )
+
+    opportunities = repo.list_service_prospect_candidates("market_making_hft")
+
+    assert len(opportunities) == 2
+    assert len({item["company_id"] for item in opportunities}) == 1
+    assert len({item["opportunity_id"] for item in opportunities}) == 2
+    assert {item["service_id"] for item in opportunities} == {
+        "hft-market-making", "cex-dex-liquidity-management",
+    }
+    assert all(item["submission_eligible"] is False for item in opportunities)
+    assert all(item["outreach_authorized"] is False for item in opportunities)
