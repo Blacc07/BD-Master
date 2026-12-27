@@ -2570,6 +2570,12 @@ class SQLiteRepository:
                             "decision_maker_count": len(service_contacts),
                             "contact_research_status": "VERIFIED_PUBLIC_CONTACTS_AVAILABLE" if service_contacts
                             else "DECISION_MAKER_RESEARCH_REQUIRED",
+                            "contact_research_next_step": (
+                                f"python -m bd_master research {company['company_id']} discover-links "
+                                "then inspect one official team/leadership URL with research people-fetch --persist."
+                                if not service_contacts else
+                                "Review the source-attributed public contact and confirm current role before outreach approval."
+                            ),
                             "next_action": (
                                 "Review this service opportunity, confirm timing and buyer role, "
                                 "then approve it through the protected business-development workflow."
