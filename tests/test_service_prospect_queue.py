@@ -140,3 +140,59 @@ def test_service_prospects_parser_supports_pipeline_filter():
     ])
     assert args.command == "service-prospects"
     assert args.pipeline == "market_making_hft"
+
+
+def test_service_prospect_queue_finds_cex_dex_liquidity_buyer_without_hft_activity(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "liquidity-prospects.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [{
+        "company_id": "co-2",
+        "name": "Example Protocol",
+        "website": "https://protocol.example",
+        "country": "CH",
+    }])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    monkeypatch.setattr(repo, "list_contacts", lambda company_id: [])
+    payload = {
+        "identity_status": "VERIFIED",
+        "evidence": [
+            {
+                "claim": "company_identity_and_first_party_presence",
+                "source_name": "Official company website",
+                "source_url": "https://protocol.example/about",
+                "excerpt": "Example Protocol",
+                "source_reliability": 0.9,
+                "observed_at": "2026-12-27T10:00:00+00:00",
+            },
+            {
+                "claim": "market_quality_need",
+                "source_name": "Independent market report",
+                "source_url": "https://markets.example/reports/protocol",
+                "excerpt": "The token has shallow order books and fragmented liquidity.",
+                "source_reliability": 0.85,
+                "observed_at": "2026-12-27T10:00:00+00:00",
+            },
+            {
+                "claim": "buying_signals",
+                "source_name": "Official company announcement",
+                "source_url": "https://protocol.example/news/liquidity-partners",
+                "excerpt": "The project is seeking liquidity partners for additional exchange listings.",
+                "source_reliability": 0.9,
+                "observed_at": "2026-12-27T10:00:00+00:00",
+            },
+        ],
+        "commercial_metrics": {},
+    }
+    monkeypatch.setattr(repository_module, "build_reviewed_evidence_payload", lambda _repo, _company, _pipeline, metrics: {**payload, "commercial_metrics": metrics})
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
+        "market_quality_need": {"value": 70.0},
+        "buying_signals": {"value": 80.0},
+    })
+
+    prospects = repo.list_service_prospect_candidates("market_making_hft")
+
+    assert len(prospects) == 1
+    assert [item["service_id"] for item in prospects[0]["service_recommendations"]] == [
+        "cex-dex-liquidity-management",
+    ]
+    assert prospects[0]["submission_eligible"] is False
+    assert prospects[0]["outreach_authorized"] is False
