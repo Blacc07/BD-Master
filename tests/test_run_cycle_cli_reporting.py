@@ -21,16 +21,6 @@ def _run_cli(monkeypatch, capsys, result, *extra_args):
 def test_autonomous_cli_report_preserves_stage_diagnostics_and_qualified_submissions(
     monkeypatch, capsys,
 ):
-    report = _run_cli(
-        monkeypatch, capsys,
-        {
-            "run_mode": "PERSIST",
-            "stages": {"rss_discovery": "COMPLETED_WITH_ERRORS"},
-            "errors": ["discovery: TimeoutError"],
-            "totals": {"discovered": 0},
-        },
-        "--fail-on-error",
-    ) if False else None
     # Without fail-on-error, the full report remains available for diagnosis.
     report = _run_cli(
         monkeypatch, capsys,
