@@ -195,3 +195,11 @@ an autonomous qualification or outreach authorization.
 
 
 Payment intent may also be expressed as an explicit plan to build stablecoin-based payment services or connect a stablecoin network to an existing mobile-payment / payment-gateway platform. Such language can surface an integration candidate, but does not by itself establish an external supplier mandate, budget, or decision-maker; keep the record review-required.
+
+
+HFT and liquidity-platform hiring is an internal-build signal, not paid-buyer
+intent. The triage classifier treats recruitment for quantitative traders,
+low-latency/HFT infrastructure engineers, and internal liquidity platforms as
+`internal_build`; those excerpts are retained in the evidence audit but
+excluded from paid-service matching unless separate procurement evidence is
+present.
