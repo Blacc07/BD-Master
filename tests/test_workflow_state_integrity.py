@@ -5,8 +5,8 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text(encoding="utf-8")
 
     assert "workflow_dispatch:" in workflow
-    assert "schedule:" in workflow
-    assert "cron: '17 6 * * *'" in workflow
+    assert "schedule:" not in workflow
+    assert "cron: '17 6 * * *'" not in workflow
     assert "ref: main" in workflow
     assert "name: production-state" in workflow
     assert "BD_MASTER_PRODUCTION_STATE_KEY" in workflow
