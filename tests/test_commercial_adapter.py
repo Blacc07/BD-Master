@@ -85,16 +85,6 @@ def test_commercial_observation_is_explicitly_non_qualifying():
     assert record["attribution_status"] == "UNVERIFIED"
 
 
-@pytest.mark.parametrize("url", [
-    "http://research.example/report",
-    "https://user:pass@research.example/report",
-    "https://research.example:8443/report",
-    "https://",
-    "https://research.example/path with spaces",
-    "https://research.example/path\u00a0space",
-    "https://research.example/path\x00evil",
-    r"https://research.example\evil",
-])
 def test_commercial_and_first_party_credential_policies_stay_in_sync():
     from bd_master.research.first_party import (
         _SECRET_JSON_FIELD_NAMES,
@@ -116,9 +106,27 @@ def test_commercial_observation_bounds_mapping_key_before_scanning():
         observation(value={oversized_key: "ordinary value"})
 
 
+@pytest.mark.parametrize("url", [
+    "http://research.example/report",
+    "https://user:pass@research.example/report",
+    "https://research.example:8443/report",
+    "https://",
+    "https://research.example/path with spaces",
+    "https://research.example/path\u00a0space",
+    "https://research.example/path\x00evil",
+    r"https://research.example\evil",
+])
 def test_commercial_observation_rejects_unsafe_source_urls(url):
     with pytest.raises(CommercialAdapterError):
         observation(source_url=url)
+
+
+def test_commercial_observation_rejects_credential_material_in_company_id():
+    with pytest.raises(CommercialAdapterError, match="company_id appears to contain credential material"):
+        observation(company_id="api_key=leakedsecretvalue")
+
+    with pytest.raises(CommercialAdapterError, match="company_id appears to contain credential material"):
+        observation(company_id="ａｃｃｅｓｓ＿ｔｏｋｅｎ＝leakedsecretvalue")
 
 
 @pytest.mark.parametrize(
@@ -137,14 +145,6 @@ def test_commercial_observation_rejects_unsafe_source_urls(url):
         ("source_name", "key: ab"),
     ],
 )
-def test_commercial_observation_rejects_credential_material_in_company_id():
-    with pytest.raises(CommercialAdapterError, match="company_id appears to contain credential material"):
-        observation(company_id="api_key=leakedsecretvalue")
-
-    with pytest.raises(CommercialAdapterError, match="company_id appears to contain credential material"):
-        observation(company_id="ａｃｃｅｓｓ＿ｔｏｋｅｎ＝leakedsecretvalue")
-
-
 def test_commercial_observation_rejects_credential_material_in_provenance(field, value):
     with pytest.raises(CommercialAdapterError, match="credential material"):
         observation(**{field: value})
