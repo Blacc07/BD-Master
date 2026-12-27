@@ -147,3 +147,48 @@ The discovery system should represent these as partner_channel / venue_onboardin
 ## Strongest partner-channel candidates after this pass
 
 The most directly evidenced external liquidity-provider channels are Bitvavo (RFQ low-latency market makers), FORGE (90-day Genesis liquidity pilot), LCX (spot market-maker program), Gate (institutional market-making partnership), Cryptomus (explicit market-maker recruitment), and Crypto.com Exchange (institutional liquidity-provider program). These are not interchangeable: Bitvavo is RFQ quoting; FORGE is an early DEX liquidity pilot; the others are exchange liquidity programs with their own volume, eligibility and incentive terms. BD Master must preserve those differences in the use case and next action.
+
+
+## Additional current-source negative controls — do not count as paid buyers
+
+These current first-party or employer-hosted sources are useful for testing buyer/provider classification. They are deliberately recorded as **negative controls**, not positive shadow-trial prospects. Internal hiring proves an organisation is building or operating capability; it does not prove it wants to outsource that capability.
+
+### Flowdesk — internal HFT infrastructure build
+
+- **Employer-hosted source:** https://job-boards.eu.greenhouse.io/flowdesk/jobs/5088757101
+- **Observed signal:** Flowdesk describes an existing HFT trading infrastructure team and is hiring its first dedicated HFT infrastructure engineer to own AWS infrastructure, exchange network routes and microsecond-level latency.
+- **Disposition:** `internal_build` / existing HFT operator. Do not count as a paid HFT buyer based on this role. A separate, explicit external procurement signal would be required.
+
+### OKX — internal liquidity-platform engineering
+
+- **Employer-hosted source:** https://job-boards.greenhouse.io/okx/jobs/7774178003
+- **Observed signal:** OKX is recruiting senior/staff engineers for its Liquidity Platform, describing internal strategy/execution engines, automated pricing, trading bots, order-book aggregation, market data, risk systems and liquidity provision.
+- **Disposition:** `internal_build` / established liquidity provider. The role is evidence of internal platform development, not a request for outsourced liquidity management.
+
+### Blockchain.com — internal low-latency execution build
+
+- **Employer-hosted source:** https://job-boards.greenhouse.io/blockchain/jobs/8473655
+- **Observed signal:** Blockchain.com is hiring a low-latency backend engineer for its trading execution platform, including order routing, execution hot paths, venue connectivity, latency instrumentation and production support.
+- **Disposition:** `internal_build` / trading infrastructure operator. Do not count as an external HFT services buyer.
+
+### Fireblocks — existing crypto-payment infrastructure product
+
+- **First-party source:** https://www.fireblocks.com/blog/introducing-fireblocks-flow
+- **Observed signal:** Fireblocks announced Fireblocks Flow, a stablecoin-acceptance infrastructure product for PSPs and fintechs, enabling merchants to accept stablecoins/crypto through checkout or deposit flows.
+- **Disposition:** `provider_activity` / product provider and potential ecosystem channel. Product launch is not evidence Fireblocks itself is seeking a third-party payment integration supplier.
+
+### Marqeta — existing stablecoin-card integrations
+
+- **First-party source:** https://investors.marqeta.com/news-releases/news-release-details/marqeta-and-coinbase-collaborate-enable-stablecoin-backed-card/
+- **Observed signal:** Marqeta announced a Coinbase collaboration to enable stablecoin-backed card capabilities for enterprise customers.
+- **Disposition:** `provider_activity` / existing partner integration. This is evidence of current stablecoin payment capability, not unmet integration demand.
+
+### PPRO — existing merchant stablecoin partnership
+
+- **First-party source:** https://www.ppro.com/news/ppro-and-coinbase-announce-strategic-collaboration-to-bring-stablecoin-payments-to-merchants/
+- **Observed signal:** PPRO and Coinbase announced a stablecoin payments collaboration for merchants and PSPs.
+- **Disposition:** `provider_activity` / existing payment-rail partnership. Do not qualify as a buyer without a separate public procurement or expansion signal.
+
+### Negative-control conclusion
+
+These sources demonstrate why the engine must distinguish buyer intent from internal hiring and provider activity. The Flowdesk, OKX and Blockchain.com listings should not be turned into paid HFT/market-making prospects simply because they mention HFT, liquidity, or execution. Fireblocks, Marqeta and PPRO should not be turned into crypto-payment buyers merely because they discuss stablecoin payments. They can remain in a separate competitor, provider or ecosystem-monitoring view, with no paid-buyer score contribution unless independent procurement evidence appears.
