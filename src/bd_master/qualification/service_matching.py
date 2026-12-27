@@ -252,7 +252,7 @@ def match_services_to_prospect_evidence(
         },
         "hft": {
             "claim": "hft_activity",
-            "legacy_patterns": (r"\bhigh[ -]frequency trading\b", r"\bHFT\b",
+            "legacy_patterns": (r"\bhigh[ -]frequency trading\b", r"\bHFT (?:trading|strategies|systems|infrastructure|firm)\b",
                                 r"\blow[ -]latency trading\b"),
             "metrics": ("liquidity_and_trading_activity", "professional_maturity", "buying_signals"),
             "optional_metrics": (),
