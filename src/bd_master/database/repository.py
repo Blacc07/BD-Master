@@ -2681,6 +2681,11 @@ class SQLiteRepository:
                             # Preserve the exact reviewed evidence supporting this
                             # service match so downstream reports remain auditable.
                             "evidence": relevant_evidence,
+                            # Retain excluded/stale and unavailable research context so
+                            # reviewers can see what was considered but not used.
+                            "stale_evidence": payload.get("stale_evidence", []),
+                            "stale_metrics": payload.get("stale_metrics", []),
+                            "unavailable_sources": payload.get("unavailable_sources", []),
                             "score_breakdown": score_breakdown,
                             "matched_metrics": recommendation["matched_metrics"],
                             "service_recommendation": recommendation,
