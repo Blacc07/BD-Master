@@ -72,3 +72,21 @@ Status: research shortlist only. These records are not qualified leads and do no
 This shortlist does **not** pass the genuine-prospect shadow trial. It does not establish four qualified prospects, independent corroboration, complete company/legal identity verification, reviewed metrics, verified named decision-makers, usable public business contact channels, or CRM export reconciliation. Each candidate must be imported/researched in an isolated trial database, and every missing gate must remain unresolved rather than inferred.
 
 The next acceptance action is to verify the first-party identity and source for each candidate, obtain independent corroboration where required, run the opportunity-specific research/qualification path, and preserve the generated CRM export plus a decision-by-decision evidence manifest. If a candidate fails a hard gate, record the failure and select a replacement only with equally attributable public evidence.
+
+
+## Additional first-party market-making evidence — LCX
+
+**Company:** LCX (Liberty Crypto Exchange)  
+**Opportunity type:** `market_making` (also relevant to `cex_dex_liquidity`, but do not duplicate the company record; create a separate service opportunity only if the product supports multiple opportunities per company).  
+**First-party source:** https://lcx.com/en/market-maker  
+**Observed signal:** LCX publishes an active Crypto Market Maker Program and invites professional liquidity providers and market makers to apply. The page says applications are evaluated and selected partners may receive bespoke benefits, zero maker fees, dedicated account management, enhanced API rate limits (FIX, REST and WebSockets), 24/7 support, and KPI reporting. It explicitly says the program is intended to enhance liquidity in LCX spot markets.  
+**Commercial interpretation:** This is a materially stronger, first-party partner-acquisition signal than a generic exchange launch or a role listing. It demonstrates willingness to onboard external professional market makers. It does not, by itself, establish that LCX will buy a managed market-making retainer or outsource trading operations; the published program appears to recruit liquidity partners under an incentive model.  
+**Buyer-role hypotheses:** Market Maker Program / institutional partnerships owner; Head of Markets; Head of Exchange; liquidity partnerships lead. No named decision-maker verified.  
+**Missing gates:** Confirm current application availability and eligibility; determine whether LCX accepts managed market-making firms and what commercial structure applies; verify the contracting legal entity, supported jurisdictions, pairs, API access, capital requirements, performance KPIs and onboarding/compliance process.  
+**Disposition:** `HIGH_SIGNAL_PARTNER_CHANNEL`; eligible for human-reviewed partner qualification, not yet a confirmed paid-service prospect. Do not label as a buyer until commercial terms and external-service scope are verified.
+
+**Related caution / negative evidence:** A third-party Wellfound listing describes LCX Exchange USA hiring a Quantitative Trader & Market Maker to own pricing, liquidity and execution, connect to institutional liquidity providers and manage hedging. This suggests LCX may also be building internal market-making capability. Treat the listing as a potential objection / internal-build signal, not as proof of outsourcing intent. Source: https://wellfound.com/jobs/5245321-quantitative-trader-market-maker. The listing is third-party hosted and should be corroborated before use in scoring.
+
+## Updated disposition
+
+LCX is the strongest first-party market-making partner-channel lead found in this research pass. It should be tested as an external liquidity-provider onboarding opportunity, separate from a paid managed-service buyer. It does not close the four-prospect acceptance gate: HFT, CEX/DEX liquidity-management and crypto-payment integration still lack sufficiently explicit, attributable buyer intent in this shortlist. The earlier four candidates remain `REVIEW_REQUIRED` and none should be promoted automatically.
