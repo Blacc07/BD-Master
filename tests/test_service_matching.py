@@ -478,6 +478,7 @@ def test_subdomains_of_same_publisher_do_not_count_as_independent():
         ("We are a professional crypto market maker.", "provider_activity"),
         ("We provide market-making as a service for token projects.", "provider_activity"),
         ("We are seeking market-making as a service for our token project.", "unclassified"),
+        ("We need market-making as a service for our new token.", "unclassified"),
         ("We offer liquidity provision as a service.", "provider_activity"),
         ("We provide market-making services, but are seeking an external market maker under an RFP.", "unclassified"),
         ("Hiring a quantitative trader while seeking an external liquidity provider.", "unclassified"),
