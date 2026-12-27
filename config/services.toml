@@ -1,58 +1,47 @@
-# Authoritative BD-Master commercial service catalogue.
-# Exactly these four confirmed offerings drive service matching and pitch briefs.
+# Authoritative BD-Master commercial catalogue.
+# Exactly the three user-approved services drive service matching and pitch briefs.
 
 [[services]]
-id = "hft-liquidity-partnerships"
-name = "HFT Liquidity Partnerships"
+id = "hft-market-making"
+name = "HFT & Market Making"
 pipeline = "market_making_hft"
-description = "Commercial partnerships focused on liquidity provision and market-making opportunities."
-value_proposition = "Explore a liquidity or market-making partnership grounded in the prospect's verified trading activity."
-customer_problem = "Verified market-making activity may create a partnership opportunity around liquidity provision; confirm the prospect's current liquidity priorities before pitching."
-recommended_cta = "Would a short discussion about your liquidity and market-making partnership priorities be useful?"
-required_claims = ["market_making_or_hft_activity"]
+description = "High-frequency trading and market-making capabilities for cryptocurrency, Web3 and fintech companies with a verified professional trading or liquidity need."
+value_proposition = "Explore HFT and market-making support aligned with the prospect's verified trading activity, venue footprint and market-quality priorities."
+customer_problem = "Professional digital-asset venues and trading businesses may need systematic liquidity, execution and market-making capabilities; validate the specific operating requirement before pitching."
+recommended_cta = "Would a short discussion about your HFT and market-making requirements be useful?"
+required_claims = ["market_making_or_hft_activity", "institutional_or_professional_presence"]
 supporting_claims = ["buying_signals", "market_quality_need"]
 [services.minimum_metrics]
 liquidity_and_trading_activity = 70
-buying_signals = 65
+professional_maturity = 65
+buying_signals = 60
 
 [[services]]
-id = "payments-stablecoin-integration"
-name = "Stablecoin Integration"
-pipeline = "crypto_payments"
-description = "Helping payment companies integrate stablecoins into their payment infrastructure and services."
-value_proposition = "Explore stablecoin integration opportunities that strengthen the prospect's existing payment infrastructure and product offering."
-customer_problem = "An operating crypto-payment business may have integration opportunities; validate its stablecoin roadmap, supported rails, and technical priorities."
-recommended_cta = "Would it be useful to discuss your stablecoin integration roadmap and potential partnership opportunities?"
-required_claims = ["crypto_payment_product_or_infrastructure", "operational_business", "verified_payment_activity"]
-supporting_claims = ["buying_signals", "business_customer_or_merchant_focus"]
+id = "cex-dex-liquidity-management"
+name = "CEX/DEX Liquidity Management"
+pipeline = "market_making_hft"
+description = "Liquidity management for centralised and decentralised exchanges, token issuers and Web3 projects across relevant trading venues and markets."
+value_proposition = "Explore CEX/DEX liquidity management based on the prospect's verified venue, token, market-depth and liquidity-expansion needs."
+customer_problem = "A token, exchange or Web3 market may face fragmented liquidity, weak depth, unstable spreads or multi-venue liquidity-management demands; verify the exact asset, pair, venue and observation window."
+recommended_cta = "Are improving liquidity depth and managing liquidity across your CEX/DEX markets current priorities?"
+required_claims = ["market_making_or_hft_activity", "market_quality_need"]
+supporting_claims = ["buying_signals", "institutional_or_professional_presence"]
 [services.minimum_metrics]
-payment_activity = 70
+liquidity_and_trading_activity = 65
+market_quality_need = 70
+buying_signals = 60
+
+[[services]]
+id = "crypto-payment-infrastructure"
+name = "Crypto Payment Infrastructure"
+pipeline = "crypto_payments"
+description = "Cryptocurrency and stablecoin payment infrastructure integrations for fintechs, platforms, merchants and businesses seeking crypto payment acceptance, settlement or payout capabilities."
+value_proposition = "Explore crypto-payment infrastructure integration aligned with the prospect's checkout, merchant acceptance, settlement, payout and cross-border payment requirements."
+customer_problem = "A platform may have a credible use case for crypto or stablecoin payment rails; validate customer demand, payment flows, target markets and integration ownership before pitching."
+recommended_cta = "Is integrating cryptocurrency or stablecoin payment capabilities into your platform on your roadmap?"
+required_claims = ["crypto_payment_product_or_infrastructure", "operational_business", "business_customer_or_merchant_focus"]
+supporting_claims = ["buying_signals", "verified_payment_activity"]
+[services.minimum_metrics]
 operational_maturity = 65
-
-[[services]]
-id = "payments-merchant-growth"
-name = "Merchant Growth"
-pipeline = "crypto_payments"
-description = "Supporting crypto-payment providers in expanding merchant adoption and payment acceptance."
-value_proposition = "Explore merchant acquisition and distribution partnerships that can expand payment acceptance."
-customer_problem = "A verified merchant or business-customer focus may indicate an opportunity to expand acceptance; validate the provider's target merchant segments and acquisition priorities."
-recommended_cta = "Is expanding merchant adoption and payment acceptance a current growth priority?"
-required_claims = ["business_customer_or_merchant_focus", "operational_business"]
-supporting_claims = ["buying_signals"]
-[services.minimum_metrics]
-expansion_and_adoption = 65
-operational_maturity = 65
-
-[[services]]
-id = "payments-settlement-expansion"
-name = "Settlement Expansion"
-pipeline = "crypto_payments"
-description = "Helping payment companies expand settlement capabilities, corridors, and payment infrastructure."
-value_proposition = "Explore settlement, payout, corridor, and payment-rail partnerships aligned with the provider's operating footprint."
-customer_problem = "Verified payment infrastructure and merchant focus may create a settlement-expansion opportunity; validate target corridors, payout requirements, and current settlement constraints."
-recommended_cta = "Would a brief conversation about your settlement capabilities and expansion priorities be relevant?"
-required_claims = ["crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus", "verified_payment_activity"]
-supporting_claims = ["buying_signals", "commercial_capacity"]
-[services.minimum_metrics]
-payment_activity = 70
-crypto_payment_fit = 75
+crypto_payment_fit = 70
+expansion_and_adoption = 60
