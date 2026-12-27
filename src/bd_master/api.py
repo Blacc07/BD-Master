@@ -9,8 +9,10 @@ import json
 import logging
 import os
 import re
+import sqlite3
 import stat
 from pathlib import Path
+from urllib.parse import quote
 from wsgiref.simple_server import make_server
 
 from bd_master.auth.admin_requests import (
@@ -236,6 +238,19 @@ def _validate_application_database_path(database_path: str) -> str:
                 or database_metadata.st_uid != os.geteuid()
                 or database_metadata.st_mode & 0o077 or database_metadata.st_size < 1):
             raise RuntimeError("SQLite database must be a non-empty private service-owned regular file")
+        database_uri = f"file:{quote(str(path), safe='/')}?mode=ro"
+        try:
+            with sqlite3.connect(database_uri, uri=True) as connection:
+                integrity = [row[0] for row in connection.execute("PRAGMA quick_check(1)")]
+                tables = {
+                    row[0] for row in connection.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    )
+                }
+        except sqlite3.DatabaseError:
+            raise RuntimeError("BD_MASTER_DB_PATH is not a readable SQLite database") from None
+        if integrity != ["ok"] or not {"companies", "evidence"}.issubset(tables):
+            raise RuntimeError("BD_MASTER_DB_PATH is not an intact BD Master state database")
         for candidate in (
             Path(f"{path}-wal"), Path(f"{path}-shm"), Path(f"{path}-journal"),
         ):
