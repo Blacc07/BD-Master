@@ -223,6 +223,15 @@ def promote_discovery_signal(
         request["review_request_id"] = review_request_id
 
     def mutation(connection: Any) -> dict:
+        # Complete the persisted request first inside the same transaction.
+        # A completed request is rejected before any domain-state inspection;
+        # an exact idempotent replay is returned by the transaction boundary
+        # before this callback is invoked.
+        if review_request_id is not None:
+            _complete_review_action_request(
+                connection, request_id=review_request_id, operation="signal.promote",
+                maker_principal_id=maker_principal_id, checker=principal,
+            )
         signal = connection.execute(
             "SELECT pipeline,review_state FROM discovery_signals WHERE signal_id=?",
             (signal_id,),
@@ -265,11 +274,6 @@ def promote_discovery_signal(
         )
         result = {"company_id": company_id, "signal_id": signal_id,
                   "status": DecisionStatus.REVIEW_REQUIRED.value}
-        if review_request_id is not None:
-            _complete_review_action_request(
-                connection, request_id=review_request_id, operation="signal.promote",
-                maker_principal_id=maker_principal_id, checker=principal,
-            )
         return result
 
     return execute_protected_review_transaction(
