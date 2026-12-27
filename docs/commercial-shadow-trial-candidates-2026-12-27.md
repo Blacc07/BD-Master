@@ -313,3 +313,10 @@ The shadow trial must not manufacture one buyer per category to satisfy a covera
 - **Observed signal:** A September 2026 governance discussion explores using DAO treasury B3TR paired with DAO-generated VTHO to create a native B3TR/VTHO pool on BetterSwap V2, with LP tokens held in a Foundation-controlled operational wallet. The proposer explicitly frames this as DAO-owned liquidity and asks whether the treasury assets can be allocated through governance.
 - **Disposition:** `internal_build` / treasury-owned liquidity strategy exploration. The thread does not ask for an external liquidity manager or market maker; the DAO is considering deploying its own assets and retaining LP tokens. The proposal is exploratory and key operational/governance questions remain unresolved.
 - **BD use:** Monitor for a later request for third-party concentrated-liquidity strategy design, automation, risk reporting or managed operations. Do not count this as an external CEX/DEX buyer until such a scope is explicitly approved and a vendor is sought.
+
+
+### G-20 Group — internal market-making and low-latency engineering recruitment, not paid buyer
+
+- **First-party careers source:** https://g20.group/careers
+- **Observed signal:** G-20 describes itself as a cross-asset trading firm and is hiring a Quant Trader to own its market making, OTC pricing, quoting and hedging; it is also hiring a Low Latency Market Making Engineer to build and optimize quote generation, order execution and microsecond-level systems. The roles describe in-house strategy ownership, algorithm development, live trading, market-data processing and risk controls.
+- **Disposition:** `internal_build` / established proprietary trading and market-making operator. The roles are internal capacity recruitment, not evidence of a third-party HFT or managed-market-making purchase. Keep in competitor/market-monitoring view only unless a separate external procurement mandate appears.
