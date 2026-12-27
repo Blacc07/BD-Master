@@ -30,7 +30,11 @@ environment secrets. Keep the API disabled until every release gate in
    contain no access tokens, client secrets, database passphrases, or AWS
    credentials.
 4. Restore the production database from the protected encrypted state process.
-   Do not start the API against a missing or newly created empty database.
+   Provision any required decryption key to the host only through the approved
+   secret manager and recovery procedure; the GitHub Actions environment
+   secret is not automatically available on the host. Do not transfer keys
+   through shell history, tickets, chat, or command-line arguments. Do not
+   start the API against a missing or newly created empty database.
 5. Create the Entra API app registration, single-tenant audience, approved
    client application allowlist, reviewer app role, dedicated bootstrap role,
    and required Conditional Access authentication context. Verify MFA and
