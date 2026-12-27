@@ -320,3 +320,22 @@ The shadow trial must not manufacture one buyer per category to satisfy a covera
 - **First-party careers source:** https://g20.group/careers
 - **Observed signal:** G-20 describes itself as a cross-asset trading firm and is hiring a Quant Trader to own its market making, OTC pricing, quoting and hedging; it is also hiring a Low Latency Market Making Engineer to build and optimize quote generation, order execution and microsecond-level systems. The roles describe in-house strategy ownership, algorithm development, live trading, market-data processing and risk controls.
 - **Disposition:** `internal_build` / established proprietary trading and market-making operator. The roles are internal capacity recruitment, not evidence of a third-party HFT or managed-market-making purchase. Keep in competitor/market-monitoring view only unless a separate external procurement mandate appears.
+
+
+## Market-making / HFT partner-channel pipeline
+
+These are potential venue integrations, liquidity-provider programmes or capital/strategy partnerships. They can create trading, maker-rebate or distribution opportunities for an approved strategy, but are not counted as paid managed-service buyers unless a separate procurement mandate is found.
+
+| Organisation | Channel type | Service relevance | Current disposition / next action |
+|---|---|---|---|
+| LCX | Official Crypto Market Maker Program | CEX market making; FIX/REST/WebSocket access and KPI reporting | Application-based partner channel; verify current eligibility, pairs, capital and legal terms |
+| Gate | Institutional market-maker programme | CEX market making / liquidity | Partner channel; verify onboarding requirements and supported jurisdictions |
+| Crypto.com Exchange | Institutional liquidity-provider programme | CEX market making | Partner channel; verify current programme, performance thresholds and commercial terms |
+| Bitvavo | RFQ Market Maker Program | RFQ liquidity / CEX market making | Partner channel; verify current programme rules and eligible products |
+| FORGE Markets | Genesis Liquidity Partner pilot | Digital-asset liquidity / market making | Partner pilot; complete counterparty, venue, API and risk diligence |
+| Temporal / Supermassive | Open maker integration for new on-chain derivatives venue | HFT-style quoting / market making | Partner channel; verify launch and maker onboarding; first professional maker is already named |
+| GRVT | Maker rebates, tiers and PrivateLink access | CEX/perpetual market making | Partner channel; verify current fee tiers, volume, technical and legal requirements |
+| HPP / House Party Protocol | DEX LP rewards and named Camelot partner grant | DEX liquidity / x402 payment rail | Partner/LP channel; budget is proposed for DAO review, not an open managed-service RFP |
+| AttuneTrade | Capital and strategy collaboration | HFT / systematic trading | PnL-share partner channel; extensive legal, custody and capital-source diligence required before any engagement |
+
+**Channel qualification checklist:** identify the legal counterparty and licensing status; distinguish venue onboarding from paid outsourcing; verify current programme status, eligible jurisdictions and pairs; understand API permissions, FIX/WebSocket rate limits, colocation/latency access, fee/rebate schedules, maker KPIs, capital/inventory requirements, custody and withdrawal permissions, credit risk, contract term, termination and reporting. No strategy deployment, capital commitment, trading account, API credential or wallet permission is authorized by this research list.
