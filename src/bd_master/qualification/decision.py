@@ -70,7 +70,7 @@ METRIC_EVIDENCE_CLAIMS = {
         "operational_maturity": {"operational_business"},
         "payment_activity": {"verified_payment_activity"},
         "expansion_and_adoption": {"business_customer_or_merchant_focus"},
-        "crypto_payment_fit": {"crypto_payment_product_or_infrastructure"},
+        "crypto_payment_fit": {"crypto_payment_product_or_infrastructure", "crypto_payment_integration_intent"},
         "ability_to_pay": {"commercial_capacity"},
     },
 }
