@@ -41,3 +41,9 @@ def test_current_crypto_payment_acceptance_is_not_future_integration_intent():
     result = _observe("We accept cryptocurrency at checkout today and already process stablecoin payments.")
     assert result["business_payment_language_found"] is True
     assert result["buyer_fit_status"] == "NO_BUYER_SIGNAL_FOUND"
+
+
+def test_existing_payment_integration_product_copy_is_not_buyer_intent():
+    result = _observe("Our API provides crypto payment integration for merchants today.")
+    assert result["business_payment_language_found"] is True
+    assert result["buyer_fit_status"] == "NO_BUYER_SIGNAL_FOUND"
