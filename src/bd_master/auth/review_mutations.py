@@ -17,6 +17,38 @@ from bd_master.database.repository import SQLiteRepository
 from bd_master.discovery.review import validate_transition
 
 
+def _complete_review_action_request(
+    connection: Any,
+    *,
+    request_id: str,
+    operation: str,
+    maker_principal_id: tuple[str, str],
+    checker: ReviewerPrincipal,
+) -> None:
+    """Complete the persisted maker request inside the protected mutation transaction."""
+    row = connection.execute(
+        "SELECT maker_issuer,maker_subject,tenant_id,operation,status "
+        "FROM review_action_requests WHERE request_id=?",
+        (request_id,),
+    ).fetchone()
+    if (row is None or row["status"] != "PENDING"
+            or row["operation"] != operation
+            or (row["maker_issuer"], row["maker_subject"]) != maker_principal_id
+            or row["tenant_id"] != checker.tenant_id
+            or maker_principal_id[0] != checker.issuer
+            or maker_principal_id == checker.principal_id):
+        raise ReviewerAuthorizationError("Persisted maker request is invalid, mismatched, or no longer pending")
+    now = datetime.now(timezone.utc).isoformat()
+    cursor = connection.execute(
+        """UPDATE review_action_requests
+           SET status='APPROVED',decided_at=?,decided_by_issuer=?,decided_by_subject=?
+           WHERE request_id=? AND status='PENDING'""",
+        (now, checker.issuer, checker.subject, request_id),
+    )
+    if cursor.rowcount != 1:
+        raise ReviewerAuthorizationError("Persisted maker request is no longer pending")
+
+
 def review_discovery_signal(
     repository: SQLiteRepository,
     principal: ReviewerPrincipal,
@@ -89,6 +121,7 @@ def promote_discovery_signal(
     first_party_evidence_url: str,
     first_party_evidence_excerpt: str,
     country: str | None,
+    review_request_id: str | None = None,
     idempotency_key: str,
 ) -> dict:
     """Promote a signal with independent maker/checker authorization.
@@ -175,8 +208,14 @@ def promote_discovery_signal(
              principal.subject, now,
              "Promoted through authenticated maker-checker review", signal_id),
         )
-        return {"company_id": company_id, "signal_id": signal_id,
-                "status": DecisionStatus.REVIEW_REQUIRED.value}
+        result = {"company_id": company_id, "signal_id": signal_id,
+                  "status": DecisionStatus.REVIEW_REQUIRED.value}
+        if review_request_id is not None:
+            _complete_review_action_request(
+                connection, request_id=review_request_id, operation="signal.promote",
+                maker_principal_id=maker_principal_id, checker=principal,
+            )
+        return result
 
     return execute_protected_review_transaction(
         repository, principal, "signal.promote",
@@ -197,6 +236,7 @@ def review_hft_independent_evidence(
     claim: str,
     source_url: str,
     notes: str,
+    review_request_id: str | None = None,
     idempotency_key: str,
 ) -> dict:
     """Attest to an exact independent HFT evidence row with maker-checker control."""
@@ -260,8 +300,14 @@ def review_hft_independent_evidence(
             (row["evidence_id"], company_id, pipeline, claim, source_url,
              principal.subject, now, 1, 1, 1, notes.strip()),
         )
-        return {"review_id": int(cursor.lastrowid), "evidence_id": row["evidence_id"],
-                "company_id": company_id, "claim": claim, "reviewed_at": now}
+        result = {"review_id": int(cursor.lastrowid), "evidence_id": row["evidence_id"],
+                  "company_id": company_id, "claim": claim, "reviewed_at": now}
+        if review_request_id is not None:
+            _complete_review_action_request(
+                connection, request_id=review_request_id, operation="hft_independent_evidence.review",
+                maker_principal_id=maker_principal_id, checker=principal,
+            )
+        return result
 
     return execute_protected_review_transaction(
         repository, principal, "hft_independent_evidence.review",
@@ -282,6 +328,7 @@ def review_public_contact_candidate(
     candidate_id: int,
     decision: str,
     notes: str,
+    review_request_id: str | None = None,
     idempotency_key: str,
 ) -> dict:
     """Review a public-contact candidate with maker-checker and atomic audit.
@@ -338,7 +385,7 @@ def review_public_contact_candidate(
                  candidate["source_url"], candidate["email"]),
             )
             contact_inserted = bool(contact_cursor.rowcount)
-        return {
+        result = {
             "candidate_id": candidate_id,
             "review_id": review_id,
             "decision": decision,
@@ -346,6 +393,12 @@ def review_public_contact_candidate(
             "reviewed_at": reviewed_at,
             "qualification_effect": "NONE",
         }
+        if review_request_id is not None:
+            _complete_review_action_request(
+                connection, request_id=review_request_id, operation="public_contact.review",
+                maker_principal_id=maker_principal_id, checker=principal,
+            )
+        return result
 
     return execute_protected_review_transaction(
         repository, principal, "public_contact.review",
@@ -367,6 +420,7 @@ def review_first_party_verification(
     source_identity_confirmed: bool = False,
     claim_attribution_confirmed: bool = False,
     notes: str = "",
+    review_request_id: str | None = None,
     idempotency_key: str,
 ) -> dict:
     """Review first-party evidence with maker-checker and one atomic transaction.
@@ -394,12 +448,19 @@ def review_first_party_verification(
     def mutation(connection: Any) -> dict:
         from bd_master.database.repository import _review_first_party_verification_on_connection
 
-        return _review_first_party_verification_on_connection(
+        result = _review_first_party_verification_on_connection(
             connection, company_id, assessment_id, decision, principal.subject,
             source_identity_confirmed=source_identity_confirmed,
             claim_attribution_confirmed=claim_attribution_confirmed,
             notes=notes,
         )
+        if review_request_id is not None:
+            _complete_review_action_request(
+                connection, request_id=review_request_id,
+                operation="first_party_verification.review",
+                maker_principal_id=maker_principal_id, checker=principal,
+            )
+        return result
 
     return execute_protected_review_transaction(
         repository, principal, "first_party_verification.review",
