@@ -617,3 +617,76 @@ def test_unpaired_unicode_surrogates_are_rejected_as_bad_requests(tmp_path, body
     result, response = invoke(app, body=body)
     assert result["status"] == "400 Bad Request"
     assert response == {"error": "invalid_request"}
+
+
+
+def _seed_first_party_read_access(repository, *, enabled=True, grant=True):
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    principal = FakeAuthenticator().authenticate("valid")
+    with repository._connect() as connection:
+        connection.execute(
+            """INSERT INTO reviewer_principals(
+                   issuer,subject,tenant_id,enabled,created_at,updated_at
+               ) VALUES(?,?,?,?,?,?)""",
+            (principal.issuer, principal.subject, principal.tenant_id,
+             int(enabled), now, now),
+        )
+        if grant:
+            connection.execute(
+                """INSERT INTO reviewer_capabilities(
+                       issuer,subject,capability,granted_at,granted_by
+                   ) VALUES(?,?,?,?,?)""",
+                (principal.issuer, principal.subject, "evidence:review", now, "security-admin"),
+            )
+        connection.execute(
+            "INSERT INTO companies(company_id,name,website,created_at) VALUES(?,?,?,?)",
+            ("company-read-1", "Example", "https://example.com", now),
+        )
+        assessment = {
+            "status": "SOURCE_AND_IDENTITY_VERIFIED",
+            "company_id": "company-read-1",
+            "pipeline": "market_making_hft",
+            "source_url": "https://example.com/about",
+            "qualification_usable": False,
+            "commercial_metrics": {},
+            "verified_claims": [],
+        }
+        connection.execute(
+            """INSERT INTO first_party_verification_assessments(
+                   company_id,pipeline,source_url,retrieved_at,assessment_status,
+                   verified_claim_count,assessment_json,created_at
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            ("company-read-1", "market_making_hft", "https://example.com/about",
+             now, "SOURCE_AND_IDENTITY_VERIFIED", 0, json.dumps(assessment), now),
+        )
+
+
+def test_first_party_assessment_read_requires_live_evidence_capability(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    repository = SQLiteRepository(tmp_path / "first-party-read-denied.sqlite3")
+    _seed_first_party_read_access(repository, grant=False)
+    app = ReviewerAPI(repository, FakeAuthenticator())
+    result, body = invoke(
+        app, method="GET",
+        path="/v1/companies/company-read-1/first-party-verifications",
+        body=b"",
+    )
+    assert result["status"] == "403 Forbidden"
+    assert body == {"error": "forbidden"}
+
+
+def test_first_party_assessment_read_returns_authorized_records(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    repository = SQLiteRepository(tmp_path / "first-party-read-allowed.sqlite3")
+    _seed_first_party_read_access(repository)
+    app = ReviewerAPI(repository, FakeAuthenticator())
+    result, body = invoke(
+        app, method="GET",
+        path="/v1/companies/company-read-1/first-party-verifications",
+        body=b"",
+    )
+    assert result["status"] == "200 OK"
+    assert len(body["assessments"]) == 1
+    assert body["assessments"][0]["company_id"] == "company-read-1"
+    assert body["assessments"][0]["qualification_usable"] is False
