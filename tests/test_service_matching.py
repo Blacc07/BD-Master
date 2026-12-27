@@ -324,6 +324,55 @@ def test_payment_service_matching_rejects_missing_service_specific_claims():
     assert match_services_to_qualified_decision(decision, load_service_catalogue()) == []
 
 
+def test_crypto_payment_signal_classifier_distinguishes_buyers_partners_and_providers():
+    from bd_master.qualification.service_matching import classify_crypto_payment_opportunity_signal
+
+    cases = [
+        ("We provide stablecoin payment processing to merchants.", "provider_activity"),
+        ("We have joined the Circle Alliance Program to build stablecoin payment services.", "partner_channel"),
+        ("We plan to develop stablecoin-based domestic payment services.", "internal_build"),
+        ("We are seeking an external stablecoin payment processor for our platform.", "unclassified"),
+        ("Plans to integrate stablecoin payments.", "unclassified"),
+    ]
+    for excerpt, expected in cases:
+        assert classify_crypto_payment_opportunity_signal(excerpt) == expected
+
+
+def test_existing_crypto_payment_provider_activity_is_not_a_buyer_match():
+    evidence = [
+        {
+            "claim": "company_identity_and_first_party_presence",
+            "source_url": "https://payments.example/about",
+            "excerpt": "Example Payments operates a digital payment platform.",
+        },
+        {
+            "claim": "crypto_payment_integration_intent",
+            "source_url": "https://payments.example/products/stablecoin",
+            "excerpt": "We provide stablecoin payment processing to merchants.",
+        },
+        {
+            "claim": "operational_business",
+            "source_url": "https://payments.example/about",
+            "excerpt": "The company serves merchant customers.",
+        },
+        {
+            "claim": "business_customer_or_merchant_focus",
+            "source_url": "https://industry.example/profile/payments",
+            "excerpt": "The company supports enterprise merchants.",
+        },
+    ]
+    metrics = {
+        "operational_maturity": 80.0,
+        "crypto_payment_fit": 85.0,
+        "expansion_and_adoption": 78.0,
+        "ability_to_pay": 80.0,
+    }
+    matches = match_services_to_prospect_evidence(
+        "crypto_payments", evidence, metrics, load_service_catalogue(),
+    )
+    assert matches == []
+
+
 def test_payment_integration_requires_explicit_buyer_intent_in_excerpt():
     evidence = [
         {"claim": "crypto_payment_integration_intent",
