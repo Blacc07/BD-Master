@@ -16,14 +16,12 @@ _PAYLOAD_FIELDS = {
     "crypto_payment_corroboration.review": (
         {"company_id", "corroboration_id", "decision"},
         {"company_id", "corroboration_id", "decision", "claim_index", "published_at",
-         "method", "evidence_confidence", "published_at", "notes"},
+         "method", "evidence_confidence", "notes"},
     ),
     "hft_corroboration.review": (
         {"company_id", "corroboration_id", "decision"},
         {"company_id", "corroboration_id", "decision", "claim_category",
-         "metric_name", "metric_value", "method", "evidence_confidence",
-         "company_attribution_confirmed", "activity_claim_attribution_confirmed",
-         "independent_publisher_confirmed", "notes"},
+         "metric_name", "metric_value", "method", "evidence_confidence", "notes"},
     ),
     "payment_claim.review": (
         {"company_id", "claim_id", "decision"},
