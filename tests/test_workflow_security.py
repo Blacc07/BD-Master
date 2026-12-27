@@ -124,16 +124,24 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     assert "path: |" not in workflow[artifact:]
 
 
-def test_audit_delivery_requires_private_repository_for_audit_reports():
+def test_audit_delivery_supports_public_repository_without_exposing_event_reports():
     workflow = Path(".github/workflows/audit-outbox-delivery.yml").read_text()
-    assert "Require private repository before handling audit reports" in workflow
-    assert 'REPOSITORY_PRIVATE: ${{ github.event.repository.private }}' in workflow
-    assert 'if [ "$REPOSITORY_PRIVATE" != "true" ]; then' in workflow
-    assert "Make this repository private before running delivery." in workflow
-    privacy_guard = workflow.index("Require private repository before handling audit reports")
+    assert "workflow_dispatch:" in workflow
+    assert "schedule:" not in workflow
+    assert "Require private repository before handling audit reports" not in workflow
+    assert "github.event.repository.private" not in workflow
+    assert "Make this repository private before running delivery." not in workflow
+    assert "audit-outbox-deliver" in workflow
+    assert ' > "$RUNNER_TEMP/audit-delivery-report.json"' in workflow
+    assert "tee data/audit-delivery-report.json" not in workflow
+    assert "Publish audit delivery report artifact" not in workflow
+    assert "actions/upload-artifact@v4" not in workflow
+    assert "event details remain in encrypted state and the independent audit sink" in workflow
     setup_python = workflow.index("actions/setup-python@v5")
     restore = workflow.index("Restore encrypted production state")
-    assert privacy_guard < setup_python < restore
+    deliver = workflow.index("Deliver audit outbox and require verified acknowledgements")
+    persist = workflow.index("Encrypt, verify, and persist updated state")
+    assert setup_python < restore < deliver < persist
 
 def test_restore_drill_uses_production_restore_command_and_is_main_only():
     workflow = Path(".github/workflows/restore-drill.yml").read_text()
