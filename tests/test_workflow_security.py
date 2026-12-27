@@ -135,6 +135,9 @@ def test_restore_drill_uses_production_restore_command_and_is_main_only():
     assert "if: github.ref == 'refs/heads/main'" in workflow
     assert "name: production-state" in workflow
     assert "secrets.BD_MASTER_PRODUCTION_STATE_KEY" in workflow
+    assert 'git ls-tree -r --name-only origin/bd-master-state' in workflow
+    assert 'state_files" != "bd_master.sqlite3.gpg"' in workflow
+    assert 'state_metadata%% *' in workflow
     assert "BD_MASTER_BACKUP_PASSPHRASE" in workflow
     assert "python -m bd_master db-restore" in workflow
     assert "python scripts/verify_sqlite_state.py \"$restored_db\"" in workflow
