@@ -454,3 +454,14 @@ def test_create_app_rejects_group_or_world_writable_database_directory(tmp_path)
             "BD_MASTER_DB_PATH": str(state_directory / "application.sqlite3"),
             "BD_REVIEW_API_ENABLED": "true",
         })
+
+
+
+def test_create_app_refuses_to_create_an_empty_production_database(tmp_path):
+    missing_database = tmp_path / "missing-restored.sqlite3"
+    with pytest.raises(RuntimeError, match="existing restored SQLite database"):
+        create_app({
+            "BD_MASTER_DB_PATH": str(missing_database),
+            "BD_REVIEW_API_ENABLED": "true",
+        })
+    assert not missing_database.exists()
