@@ -68,8 +68,8 @@ def test_restore_drill_is_manual_public_ciphertext_read_only_and_checks_wrong_ke
     assert "git ls-tree -r --name-only origin/bd-master-state" in workflow
     assert "state_files" in workflow
     assert "state_metadata=" in workflow
-    assert "100644 blob" in workflow
-    assert "100644" in workflow
+    assert '"${state_metadata%% *}" != \'100644\'' in workflow
+    assert '"$(printf \'%s\' "$state_metadata" | cut -d\' \' -f2)" != \'blob\'' in workflow
     assert "scripts/verify_sqlite_state.py" in workflow
     assert 'cmp "$source_db" "$restored_db"' in workflow
     assert "Wrong-key restore unexpectedly succeeded." in workflow
