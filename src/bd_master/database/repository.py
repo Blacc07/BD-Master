@@ -2565,7 +2565,7 @@ class SQLiteRepository:
                             ),
                         }
                         opportunity_id = hashlib.sha256(
-                            f"{company['company_id']}:{recommendation['service_id']}".encode("utf-8")
+                            f"{company['company_id']}:{recommendation['service_id']}:{recommendation['opportunity_type']}".encode("utf-8")
                         ).hexdigest()
                         prospects.append({
                             "opportunity_id": opportunity_id,
@@ -2575,6 +2575,7 @@ class SQLiteRepository:
                             "country": company.get("country"),
                             "pipeline": pipeline_value,
                             "service_id": recommendation["service_id"],
+                            "opportunity_type": recommendation["opportunity_type"],
                             "service_name": recommendation["service_name"],
                             "status": "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
                             "submission_eligible": False,
