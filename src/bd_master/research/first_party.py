@@ -30,7 +30,7 @@ def _contains_secret_material(value: str) -> bool:
 
 def _safe_text_fragments(parts: list[str]) -> list[str]:
     """Drop fragmented text when markup splitting could conceal credential syntax."""
-    if _contains_secret_material("".join(parts)):
+    if _contains_secret_material(" ".join(parts)):
         return []
     return parts
 
