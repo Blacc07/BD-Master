@@ -232,7 +232,11 @@ These sources demonstrate why the engine must distinguish buyer intent from inte
 
 ## High-intent crypto-payment integration candidate — KG Financial (South Korea)
 
-**Company:** KG Financial (formerly KG Mobilians; name change reported in 2026).  
+**Company / legal identity:** KG Financial Co., Ltd. (주식회사 케이지파이낸셜), formerly KG Mobilians; KRX filing identifies the legal English name, listed issuer, Seoul headquarters and official website.  
+**First-party identity / contact source:** https://kind.krx.co.kr/external/2026/05/14/000582/20260514001347/11013.htm (official KRX filing; company name, representative director and head-office contact).  
+**Official website:** https://www.kgfinancial.co.kr  
+**Public business contact:** corporate switchboard 1800-0678; IR / disclosure contact 02-2192-2174 as shown in the KRX filing. These are corporate channels, not verified direct buyer emails.  
+**Public executive identity:** Yoo Seung-yong (유승용), representative director / CEO in the KRX filing. This verifies corporate leadership only; it does not establish him as the crypto-payment integration buyer.  
 **Opportunity type:** `crypto_payments_integration`.  
 **First-party partner-directory source:** https://partners.circle.com/partner/kg-financial (Circle Alliance Directory; last updated 2026-12-03).  
 **Corroborating public announcement:** https://biz.chosun.com/en/en-finance/2026/12/10/NRDBPLHSLBEPJHM5QMDHYKUV6E/?outputType=amp and https://www.digitaltoday.co.kr/en/view/137394/kg-financial-joins-circle-alliance-to-expand-stablecoin-payments  
