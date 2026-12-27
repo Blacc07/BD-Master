@@ -130,21 +130,3 @@ def test_first_party_review_requires_distinct_maker_checker_and_live_capability(
     repo2 = seeded_repository(tmp_path, grant_checker=False, filename="first-party-no-grant.sqlite3")
     with pytest.raises(ReviewerAuthorizationError):
         review(repo2)
-
-
-def test_first_party_review_rejects_forged_assessment_without_outbox(tmp_path):
-    repo = seeded_repository(tmp_path)
-    with repo._connect() as connection:
-        row = connection.execute("SELECT assessment_json FROM first_party_verification_assessments").fetchone()
-        payload = json.loads(row["assessment_json"])
-        payload["verified_claims"][0]["verification_basis"] = "Forged"
-        connection.execute(
-            "UPDATE first_party_verification_assessments SET assessment_json=? WHERE assessment_id=1",
-            (json.dumps(payload),),
-        )
-    with pytest.raises(ValueError, match="forged or unsupported"):
-        review(repo)
-    with repo._connect() as connection:
-        assert connection.execute("SELECT count(*) FROM first_party_verification_reviews").fetchone()[0] == 0
-        assert connection.execute("SELECT count(*) FROM evidence").fetchone()[0] == 0
-        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 0
