@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import json
 import re
+import unicodedata
 from typing import Any
 from urllib.parse import parse_qsl, unquote_plus, urlsplit
 
@@ -63,7 +64,7 @@ def _safe_public_https_url(value: str, label: str):
             # nested percent-encoding and compatibility characters must not
             # bypass the signed-URL/credential denylist.
             decoded_key = unquote_plus(key)
-            normalized = re.sub(r"\s+", "_", decoded_key.strip().casefold()).replace("-", "_")
+            normalized = re.sub(r"[\s_-]+", "_", unicodedata.normalize("NFKC", decoded_key).strip().casefold())
             if (
                 normalized in _SECRET_URL_KEYS
                 or normalized.startswith(("x_amz_", "x_goog_"))
