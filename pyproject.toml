@@ -12,6 +12,7 @@ dependencies = ["PyJWT[crypto]>=2.10,<3"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+server = ["gunicorn>=22,<24"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
