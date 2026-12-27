@@ -62,6 +62,9 @@ def review(repo, *, maker=(ISSUER, MAKER), key="hft-independent-review-key-0001"
         claim="company_exchange_account_control",
         source_url="https://exchange.example/proof",
         notes="Independent source and exact company attribution checked.",
+        company_attribution_confirmed=True,
+        claim_attribution_confirmed=True,
+        source_independence_confirmed=True,
         idempotency_key=key,
     )
 
@@ -104,6 +107,9 @@ def test_hft_independent_review_rejects_self_approval_and_wrong_source_domain(tm
             claim="company_exchange_account_control",
             source_url="https://sub.example.com/proof",
             notes="Independent source and exact company attribution checked.",
+            company_attribution_confirmed=True,
+            claim_attribution_confirmed=True,
+            source_independence_confirmed=True,
             idempotency_key="hft-independent-review-key-0002",
         )
     with repo._connect() as connection:
@@ -119,6 +125,9 @@ def test_hft_independent_review_rejects_missing_exact_evidence(tmp_path):
             claim="verified_company_trading_activity",
             source_url="https://exchange.example/proof",
             notes="Independent source and exact company attribution checked.",
+            company_attribution_confirmed=True,
+            claim_attribution_confirmed=True,
+            source_independence_confirmed=True,
             idempotency_key="hft-independent-review-key-0003",
         )
 
@@ -140,6 +149,11 @@ def test_hft_independent_review_request_approval_completes_persisted_maker_actio
     result = decide_review_action_request(
         repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
         idempotency_key="hft-checker-decision-0001",
+        confirmations={
+            "company_attribution_confirmed": True,
+            "claim_attribution_confirmed": True,
+            "source_independence_confirmed": True,
+        },
     )
     assert result["response"]["claim"] == "company_exchange_account_control"
     with repo._connect() as connection:
