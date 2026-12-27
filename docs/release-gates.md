@@ -91,7 +91,7 @@ none of those resources has been configured or verified. The code does not prove
 the authentication context, app roles, or client assignments. The API has not
 been deployed behind a production TLS proxy or tested against a real tenant.
 
-Before production enablement, configure the real Entra tenant and two bootstrap administrators; migrate or permanently block every direct repository mutation path; deploy behind a production TLS proxy; configure the cross-account S3 audit environment and complete a live delivery/restore drill; run end-to-end HTTP tests against the real tenant; and obtain independent security review. Keep production review mutations disabled until those gates and real tenant configuration are verified.
+Before enabling the protected reviewer API, configure the real Entra tenant and two bootstrap administrators; migrate or permanently block every direct repository mutation path; deploy behind a production TLS proxy; run end-to-end HTTP tests against the real tenant; and obtain proportionate independent security review. These are reviewer-API gates, not prerequisites for the separate read-only/autonomous discovery runtime. Keep reviewer mutations disabled until those gates and real tenant configuration are verified. The cross-account S3 Object Lock sink is optional future hardening for the initial release; the local transactional audit outbox remains required, and any deployment choosing remote immutable delivery must complete its own live delivery/restore drill.
 
 
 ## Operation authorization and maker-checker policy
@@ -125,16 +125,17 @@ Failures roll back all state, audit, and idempotency writes together.
 The primitive is not called by every legacy repository method. The CLI mutation handlers now fail closed; direct Python repository calls remain a privileged bypass until the remaining legacy methods are removed or made fail-closed. The WSGI API is the supported protected entry point, but it is not enabled in production until deployment and real-tenant acceptance gates pass. The qualification adapter now fails closed on evidence without a matching immutable audit-outbox event and on persisted metrics without a protected metric event; first-party identity, HFT independent evidence, and crypto-payment activity have additional review-record checks. Tests cover transaction commit, replay, conflict, rollback, authorization denial, and maker-checker behavior, but the latest GitHub Actions jobs have failed before executing any workflow steps, so no exact-head test pass is established.
 
 
-## Independent audit sink
+## Optional remote audit sink
 
-The local outbox is paired with an S3 Object Lock COMPLIANCE sink and a manual
-delivery workflow. The sink requires a KMS key ARN in the audit account, checks
-the AWS caller identity against the application account, checks that the bucket
-owner is a different account, and verifies the exact object version, checksum,
-KMS encryption, and retention before acknowledging an event. See
-`docs/audit-outbox-delivery.md` for the environment contract and live acceptance
-checklist. The existence of this integration does not mean AWS resources or
-live acknowledgements have been configured.
+The local transactional audit outbox is part of the core application. An
+additional S3 Object Lock COMPLIANCE sink and manual delivery workflow are
+implemented as optional future hardening, not as an initial-release prerequisite.
+If enabled, the sink requires a separate audit AWS account, KMS key, cross-account
+workload identity, versioned Object Lock bucket, and a live delivery/restore drill.
+It verifies the exact object version, checksum, KMS encryption, and retention
+before acknowledging an event. See `docs/audit-outbox-delivery.md` for its
+separate environment contract. No AWS resources or live acknowledgements are
+claimed to exist.
 
 
 ## Reviewer administration
@@ -160,7 +161,7 @@ The separate two-person bootstrap command authenticates two distinct Entra princ
 - Protected evidence and signal-promotion request paths reject signed/credential-bearing URLs, encoded controls and ambiguous URL syntax before maker payloads or audit events are persisted.
 - Disabled-by-default systemd/Nginx deployment templates and an operator runbook cover service isolation, TLS ingress, rate/size limits, two-person bootstrap, activation and rollback. They remain templates; no production host installation or configuration validation has been evidenced.
 - Latest integration head 5a10a8ad0f520a7cc8fa557249c769db95ab6d9f. Exact-head push run #3666 and PR run #3667 both completed with runner_id=0, empty runner names and empty step lists; no workflow step or pytest execution occurred. No current-head test pass is established.
-- Production blockers remain: real Entra tenant/app/Conditional Access configuration; trusted live commercial data provider under an authorized data-access model; live cross-account S3 Object Lock/KMS configuration and off-host restore drill; real-prospect shadow trials; retirement or permanent blocking of all legacy direct mutation paths; monitoring/alerting; independent security review and operational sign-off. Production activation, scheduled discovery and outreach remain disabled.
+- Protected reviewer-API blockers remain: real Entra tenant/app/Conditional Access configuration, production TLS deployment, real-tenant HTTP tests, complete legacy mutation closure, and reviewer-specific security/operations sign-off. Core autonomous discovery has separate gates: authorized and operational data sources, exact-head CI, encrypted-state restore verification, real-prospect shadow trials, monitoring/alerting and accountable-owner approval. The optional remote S3 audit sink is not a core release blocker. The daily schedule is defined but must not be activated on `main` until the core release gates pass; outreach remains disabled.
 
 
 ## Current verification snapshot — 2026-12-27
