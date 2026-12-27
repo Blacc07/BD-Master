@@ -69,6 +69,13 @@ jobs:
           fi
           git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
           state_files="$(git ls-tree -r --name-only origin/bd-master-state)"
+          state_metadata="$(git ls-tree origin/bd-master-state -- bd_master.sqlite3.gpg | cut -d' ' -f1,2)"
+          if [ "$state_files" != "bd_master.sqlite3.gpg" ] ||
+             [ "$state_metadata" != "100644 blob" ]; then
+            echo "::error::State branch must contain exactly one regular file: bd_master.sqlite3.gpg."
+            exit 1
+          fi
+          state_files="$(git ls-tree -r --name-only origin/bd-master-state)"
           state_entry="$(git ls-tree origin/bd-master-state -- bd_master.sqlite3.gpg)"
           state_metadata="${state_entry%%
           git show origin/bd-master-state:bd_master.sqlite3.gpg > "$encrypted"
