@@ -250,7 +250,10 @@ def test_company_with_two_service_fits_emits_two_distinct_opportunities(monkeypa
     monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {})
     recommendations = [
         {"service_id": "hft-market-making", "service_name": "HFT & Market Making",
-         "opportunity_type": "hft", "matched_claims": ["buying_signals"], "matched_metrics": {},
+         "opportunity_type": "hft", "matched_claims": ["hft_activity"], "matched_metrics": {},
+         "pitch_brief": {"decision_maker": {}}},
+        {"service_id": "hft-market-making", "service_name": "HFT & Market Making",
+         "opportunity_type": "market_making", "matched_claims": ["market_making_activity"], "matched_metrics": {},
          "pitch_brief": {"decision_maker": {}}},
         {"service_id": "cex-dex-liquidity-management", "service_name": "CEX/DEX Liquidity Management",
          "opportunity_type": "cex_dex_liquidity", "matched_claims": ["buying_signals"], "matched_metrics": {},
@@ -263,11 +266,14 @@ def test_company_with_two_service_fits_emits_two_distinct_opportunities(monkeypa
 
     opportunities = repo.list_service_prospect_candidates("market_making_hft")
 
-    assert len(opportunities) == 2
+    assert len(opportunities) == 3
     assert len({item["company_id"] for item in opportunities}) == 1
-    assert len({item["opportunity_id"] for item in opportunities}) == 2
+    assert len({item["opportunity_id"] for item in opportunities}) == 3
     assert {item["service_id"] for item in opportunities} == {
         "hft-market-making", "cex-dex-liquidity-management",
+    }
+    assert {item["opportunity_type"] for item in opportunities} == {
+        "hft", "market_making", "cex_dex_liquidity",
     }
     assert all(item["submission_eligible"] is False for item in opportunities)
     assert all(item["outreach_authorized"] is False for item in opportunities)
