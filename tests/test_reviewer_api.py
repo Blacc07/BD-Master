@@ -512,3 +512,24 @@ def test_create_app_rejects_non_sqlite_database_file(tmp_path):
             "BD_MASTER_DB_PATH": str(database),
             "BD_REVIEW_API_ENABLED": "true",
         })
+
+
+
+def test_reviewer_admin_decision_api_requires_checker_notes(tmp_path, monkeypatch):
+    import bd_master.api as api_module
+    from bd_master.database.repository import SQLiteRepository
+
+    called = []
+    monkeypatch.setattr(
+        api_module, "decide_reviewer_admin_request",
+        lambda *args, **kwargs: called.append(True),
+    )
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-admin-notes.sqlite3"), FakeAuthenticator())
+    result, body = invoke(
+        app,
+        path="/v1/reviewer-admin/requests/11111111-2222-3333-4444-555555555555/decision",
+        body=b'{"decision":"APPROVE"}',
+    )
+    assert result["status"] == "400 Bad Request"
+    assert body == {"error": "invalid_request"}
+    assert called == []
