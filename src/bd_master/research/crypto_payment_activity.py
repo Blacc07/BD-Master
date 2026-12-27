@@ -130,9 +130,9 @@ def assess_crypto_payment_first_party_observation(
             r"\bforeign exchange payments?\b",
         ),
         "PAYMENT_INTEGRATION_INTENT": (
-            r"\b(?:looking|seeking|plans?|planning|announced|launching) to (?:integrate|add|support|accept) (?:crypto|cryptocurrency|stablecoin) payments?\b",
-            r"\bcrypto payment integration\b", r"\bstablecoin payment integration\b",
-            r"\badd(?:ing)? crypto as a payment method\b",
+            r"\b(?:looking|seeking|plans?|planning|intends?|intending|aims?|aiming|preparing|wants?) to (?:integrate|add|support|accept) (?:crypto|cryptocurrency|stablecoin) payments?\b",
+            r"\b(?:announced|announcing) plans to (?:integrate|add|support|accept) (?:crypto|cryptocurrency|stablecoin) payments?\b",
+            r"\b(?:crypto|stablecoin) payment integration (?:is )?(?:planned|on our roadmap|coming soon)\b",
         ),
     }
     for category, patterns in buyer_patterns.items():
