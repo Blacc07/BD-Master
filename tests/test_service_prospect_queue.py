@@ -723,6 +723,34 @@ def test_service_prospect_csv_exports_stale_and_unavailable_research_context(tmp
     assert "TIMEOUT" in row["unavailable_sources_json"]
 
 
+def test_liquidity_wording_does_not_suppress_separate_payment_intent_claim(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "mixed-signals.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [{
+        "company_id": "co-mixed",
+        "name": "Venue Example",
+        "website": "https://venue.example",
+        "country": "US",
+    }])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    payload = _payment_payload()
+    intent = next(item for item in payload["evidence"] if item["claim"] == "crypto_payment_integration_intent")
+    intent["excerpt"] = (
+        "We plan to integrate stablecoin payments and are seeking professional market makers globally."
+    )
+    monkeypatch.setattr(repository_module, "build_reviewed_evidence_payload", lambda *args: payload)
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
+        "operational_maturity": {"value": 65.0},
+        "crypto_payment_fit": {"value": 75.0},
+        "expansion_and_adoption": {"value": 65.0},
+        "ability_to_pay": {"value": 80.0},
+    })
+
+    prospects = repo.list_service_prospect_candidates("crypto_payments")
+    assert len(prospects) == 1
+    assert prospects[0]["service_id"] == "crypto-payment-infrastructure"
+    assert prospects[0]["evidence_dispositions"][0]["disposition"] == "partner_channel"
+
+
 def test_partner_channel_excerpt_is_not_treated_as_crypto_payment_buyer_intent(monkeypatch, tmp_path):
     repo = SQLiteRepository(tmp_path / "partner-channel.sqlite3")
     monkeypatch.setattr(repo, "list_companies", lambda: [{
