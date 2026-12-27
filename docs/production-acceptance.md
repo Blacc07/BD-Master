@@ -7,12 +7,13 @@ readiness. A green unit-test run alone is not a production release.
 
 | Gate | Status | Evidence / remaining work |
 |---|---|---|
-| Regression suite and state crypto | PASS ON EXACT INTEGRATION PR HEAD | Exact-head PR CI run [#4670](https://github.com/Blacc07/BD-Master/actions/runs/52113033891) on `fe125bd3c47ecc8187e61cb6742003375ba81927`: **1,219 passed**, followed by a successful GPG AES-256 encryption/decryption byte-for-byte round-trip and SQLite integrity check. The live production-state restore drill, live-source smoke test and genuine-prospect trials remain separate pending gates. |
+| Regression suite and state crypto | PASS ON EXACT INTEGRATION PR HEAD | Exact-head PR CI run [#4684](https://github.com/Blacc07/BD-Master/actions/runs/52123875014) on `595d97c23002e1afc022d21f9e68d7be1ad3feca`: **1,223 passed**, followed by a successful GPG AES-256 encryption/decryption byte-for-byte round-trip and SQLite integrity check. The live production-state restore drill, live-source smoke test and genuine-prospect trials remain separate pending gates. |
 | Authenticated reviewer API | IMPLEMENTED; HOST/IDENTITY CONFIGURATION AND OPERATIONAL ACCEPTANCE PENDING | Entra single-tenant token verification, live reviewer registry, operation capabilities, maker/checker requests, transactional idempotency and audit outbox are implemented. The API exposes authenticated company-scoped first-party verification queues and protected mutation requests. Deployment templates and runbook exist; no tenant/app registration, host, TLS ingress, production DB restore, bootstrap, remote immutable audit sink, or canary has been configured or verified. |
 | Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, JSON-LD identity, and external-corroboration candidates remain unreviewed and non-qualifying. Explicit analyst approval is required to onboard a new company; the resulting pipeline opportunity starts `REVIEW_REQUIRED`. |
 | Stale evidence and metric handling | PASS in automated tests | Stale facts are excluded; a later ineligible decision supersedes an earlier eligible submission. |
 | Scheduled error visibility | PASS in PR #42 | `evaluate-ready --fail-on-error` exits non-zero when any company/pipeline evaluation fails. |
+| Autonomous run-report completeness and fail-closed behavior | PASS IN EXACT-HEAD CI | Autonomous CLI reports now preserve discovery/research/qualification stage diagnostics and errors alongside qualified submissions instead of replacing the run report with a bare lead list. Production workflow uses `run-cycle --fail-on-error` and `service-prospects --fail-on-error`; prospect processing or contact-research errors make the run partial and stop report publication. No external outreach is enabled. |
 | Git data hygiene | PASS on main | Plaintext SQLite is not committed to Git; the workflow stores only GPG/AES-256 ciphertext on a separate state branch. |
 | SQLite state integrity guards | PASS IN CI; OPERATIONAL WORKFLOW TEST PENDING | PR #51 verifies restored state before use, checks integrity after discovery/qualification, and decrypts/byte-compares/rechecks the artifact before publication. A manual `main` workflow run and second-run restore are still required. |
 | Persistent encrypted state | IMPLEMENTED; ADMIN CONFIGURATION AND OPERATIONAL TEST PENDING | PR #51 binds `daily-discovery` to the `production-state` GitHub Actions environment. Before any production-state dispatch, pre-create that environment, restrict deployment branches to `main` only, configure the three distinct environment-only secrets `BD_MASTER_PRODUCTION_STATE_KEY`, `BD_MASTER_REPORT_ENCRYPTION_KEY` and `BD_MASTER_ANALYST_KEY` (each at least 32 UTF-8 bytes), and ensure no repository-level secrets with those names exist. Permit repository GITHUB_TOKEN read/write workflow permissions so the daily-discovery job can update only the encrypted state branch; all other workflows retain read-only permissions. The in-file branch guard is defense-in-depth, not the credential trust boundary. Follow [`docs/encrypted-state-restore-drill.md`](encrypted-state-restore-drill.md), verify two consecutive runs, perform a separate-target restore and establish an independent protected off-site backup. AWS/S3 is optional, not a release prerequisite. This is an encrypted SQLite pilot, not a managed database. |
@@ -30,7 +31,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-27
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Current integration PR head at this acceptance review: `fe125bd3c47ecc8187e61cb6742003375ba81927` (exact-head PR CI run #4670 passed with 1,219 tests and the GPG AES-256 round-trip). PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Current integration PR head at this acceptance review: `595d97c23002e1afc022d21f9e68d7be1ad3feca` (exact-head PR CI run #4684 passed with 1,223 tests and the GPG AES-256 round-trip). PR #56 remains open, draft and unmerged.
 
 Recent reviewer-security implementation on this branch:
 - Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
@@ -262,18 +263,27 @@ No successful CI execution is established for it. Production review mutations
 remain disabled.
 
 
-## Authoritative owner handoff — 2026-12-27
+## Owner handoff and current verification — 2026-12-27
 
-See [production-owner-handoff.md](production-owner-handoff.md) for the concrete owner-by-owner inputs, exact Entra variable contract, provider entitlement requirements, protected GitHub environment, cross-account AWS audit configuration, host deployment, direct-mutation closure, runner recovery, shadow trials, and final evidence/sign-off pack. That document distinguishes work implementable in this repository from external access/authorization that must be supplied by the responsible owners.
+See [production-owner-handoff.md](production-owner-handoff.md) for the exact
+owner-supplied inputs and protected GitHub environment setup. Repository
+visibility is intentionally public to preserve the available GitHub usage
+allowance; this is not a release blocker. The implementation is designed for
+public-repository operation with encrypted state and report artifacts, and no
+plaintext lead reports in Actions logs or public artifacts.
 
-Current exact integration head: `69ce1d94f7023b766645ea17b1ff9204f8a5fb5c`. PR #56 remains open, draft and unmerged. A push workflow was queued for this exact head (run #3674); a PR-event run was not yet present at the time this note was prepared. Do not treat queued or empty-step jobs as tests. Production remains NO-GO until the owner handoff gates are evidenced and exact-head push and PR CI actually execute and pass.
+Current PR #56 head: `595d97c23002e1afc022d21f9e68d7be1ad3feca`.
+Exact-head pull-request run
+[#4684](https://github.com/Blacc07/BD-Master/actions/runs/52123875014)
+completed successfully: **1,223 passed**, followed by a successful GPG
+AES-256 encryption/decryption round-trip. The run covers autonomous report
+preservation, fail-on-error behavior, service-prospect partial-run handling,
+and the production workflow's new fail-closed flags.
 
-
-## Current verification snapshot — 2026-12-27
-
-- Current PR #56 head at this snapshot: `60e84590acdf91e8fab848270e4795ed385af8ca`.
-- Exact-head pull-request run [#4409](https://github.com/Blacc07/BD-Master/actions/runs/52107139918) completed successfully: **1,194 passed, 0 failed**. The subsequent exact-head push run [#4410](https://github.com/Blacc07/BD-Master/actions/runs/52107329771) also completed successfully: **1,190 passed, 0 failed**. Both runs passed the GPG AES-256 encryption/decryption round-trip.
-- Recovery coverage now includes tests of the actual `db-restore` CLI: successful restore to a separate target, recovered company data, and wrong-key rejection without publishing a destination. The protected restore-drill workflow invokes this same CLI against the encrypted production-state branch, verifies byte-for-byte parity and SQLite integrity, and checks wrong-key non-publication. The protected workflow itself has not been run against production state.
-- The GitHub repository is intentionally public to preserve the available GitHub usage allowance. Daily discovery, live smoke and restore drill are designed for public-repository operation: lead reports are encrypted before artifact upload, prospect-bearing output is withheld from Actions logs, and the state branch contains ciphertext only. The optional audit-outbox delivery workflow remains separately gated pending encrypted report publication and external destination configuration.
-- Live-source smoke tests, genuine-prospect shadow trials, production environment/secrets, Entra/TLS reviewer deployment, monitoring/alerting, restricted host access and accountable-owner/security sign-off remain open gates.
-- PR #56 remains open, draft and unmerged. Production activation remains NO-GO.
+PR #56 remains open, draft and unmerged. Production activation remains NO-GO
+until the owner-configured environment/secrets and workflow permissions are
+verified, the encrypted state is initialized and restored on a second run,
+an independent backup is demonstrated, the live-source smoke test passes, and
+four genuine commercial prospect trials are completed. Entra/TLS reviewer API
+deployment and monitoring/alerting remain separate operational gates. No
+production schedule, external outreach, trading or payments are authorized.
