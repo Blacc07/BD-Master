@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from bd_master.exports.report_manifest import REPORT_FILES, build_report_manifest, write_report_manifest
+from bd_master.exports.report_manifest import (\n    REPORT_FILES, build_report_manifest, verify_report_manifest, write_report_manifest,\n)
 
 
 def _reports(directory):
@@ -62,3 +62,36 @@ def test_report_manifest_rejects_symlinked_report_and_output(tmp_path):
     (tmp_path / "report-manifest.json").symlink_to(outside)
     with pytest.raises(ValueError, match="must not be a symlink"):
         write_report_manifest(tmp_path)
+
+
+
+def test_report_manifest_verifier_accepts_intact_bundle_and_rejects_tampering(tmp_path):
+    _reports(tmp_path)
+    write_report_manifest(tmp_path)
+    manifest = verify_report_manifest(tmp_path)
+    assert manifest["manifest_version"] == 1
+
+    (tmp_path / REPORT_FILES[1]).write_text("tampered prospect data", encoding="utf-8")
+    with pytest.raises(ValueError, match="integrity verification failed"):
+        verify_report_manifest(tmp_path)
+
+
+def test_report_manifest_verifier_rejects_duplicate_missing_and_symlink_entries(tmp_path):
+    _reports(tmp_path)
+    write_report_manifest(tmp_path)
+    manifest_path = tmp_path / "report-manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"].append(dict(manifest["files"][0]))
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="each required report exactly once"):
+        verify_report_manifest(tmp_path)
+
+    manifest["files"].pop()
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    outside = tmp_path.parent / "outside-lead-report.csv"
+    outside.write_text("sensitive", encoding="utf-8")
+    target = tmp_path / REPORT_FILES[1]
+    target.unlink()
+    target.symlink_to(outside)
+    with pytest.raises(ValueError, match="regular file"):
+        verify_report_manifest(tmp_path)
