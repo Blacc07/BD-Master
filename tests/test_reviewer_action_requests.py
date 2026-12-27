@@ -162,6 +162,8 @@ def test_request_creation_is_idempotent_and_payload_is_immutable(tmp_path):
     replay = request(repo)
     assert replay["replayed"] is True
     assert replay["response"]["request_id"] == first["response"]["request_id"]
+    assert replay["response"]["operation"] == first["response"]["operation"] == "signal.promote"
+    assert replay["response"]["status"] == "PENDING"
     with repo._connect() as connection:
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute(
