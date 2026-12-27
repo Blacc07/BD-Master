@@ -23,6 +23,12 @@ _PATTERNS = {
             r"\bliquidity provider\b",
             r"\bprovide(?:s|d|ing)? liquidity\b",
             r"\bliquidity provision\b",
+            r"\bhigh[ -]frequency trading\b",
+            r"\bHFT\b",
+            r"\blow[ -]latency trading\b",
+            r"\bquantitative trading\b",
+            r"\balgorithmic trading\b",
+            r"\bproprietary trading\b",
         ),
         "institutional_or_professional_presence": (
             r"\binstitutional (?:clients?|trading|liquidity)\b",
@@ -45,6 +51,9 @@ _PATTERNS = {
             r"\bliquidity partner(?:ship)?\b",
             r"\blaunching new (?:markets|trading pairs)\b",
             r"\bexpanding (?:markets|trading pairs)\b",
+            r"\b(?:hiring|recruiting) (?:quantitative researchers?|low[ -]latency engineers?|execution traders?|systematic traders?)\b",
+            r"\b(?:seeking|looking for) (?:HFT|high[ -]frequency trading|algorithmic trading) (?:technology|infrastructure|partners?)\b",
+            r"\bexpanding (?:into )?(?:digital asset|crypto) trading\b",
         ),
         "commercial_capacity": (
             r"\braised\s+(?:USD\s*)?\$?\s*[0-9]",
