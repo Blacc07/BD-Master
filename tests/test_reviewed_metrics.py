@@ -278,12 +278,16 @@ def test_evaluate_ready_excludes_unlinked_payment_activity_without_external_revi
     assert result["evaluated_count"] == 1
     assert result["error_count"] == 0
     assert result["results"][0]["pipeline"] == "crypto_payments"
-    assert result["results"][0]["submission_eligible"] is False
+    # The raw activity claim and its unlinked metric are excluded. The
+    # independently reviewed integration intent and other metrics can still
+    # support a buyer qualification; payment volume is not a mandatory gate.
+    assert "payment_activity" not in result["results"][0]["fresh_metric_names"]
     assert any(
         item["reason"] == "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW"
-        for item in result["results"][0]["stale_evidence_excluded"]
+        for item in result["results"][0]["stale_metrics_excluded"]
     )
-    assert repo.list_submissions("crypto_payments") == []
+    assert result["results"][0]["submission_eligible"] is True
+    assert len(repo.list_submissions("crypto_payments")) == 1
     assert repo.list_submissions("market_making_hft") == []
 
 
