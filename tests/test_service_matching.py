@@ -120,6 +120,12 @@ def test_crypto_payment_pipeline_matches_only_crypto_payment_infrastructure():
         ),
         (
             "market_making",
+            "We are seeking market makers for its trading pairs.",
+            {"buying_signals": 78.0, "market_quality_need": 74.0,
+             "professional_maturity": 72.0, "commercial_capacity": 70.0},
+        ),
+        (
+            "market_making",
             "We intend to appoint an external liquidity provider for the new token markets.",
             {"buying_signals": 78.0, "market_quality_need": 74.0,
              "professional_maturity": 72.0, "commercial_capacity": 70.0},
