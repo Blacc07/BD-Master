@@ -486,3 +486,22 @@ def test_service_prospects_parser_supports_bounded_contact_research():
     ])
     assert args.research_contacts is True
     assert args.max_contact_companies == 7
+
+
+def test_hft_and_market_making_use_distinct_buyer_role_rankings():
+    from bd_master.qualification.service_matching import rank_service_contacts
+
+    hft = rank_service_contacts("hft-market-making", [
+        {"full_name": "Alex Quant", "role": "Head of Quantitative Research", "source_url": "https://firm.example/team"},
+        {"full_name": "Sam Listings", "role": "Head of Listings", "source_url": "https://firm.example/team"},
+    ], "hft")
+    market_making = rank_service_contacts("hft-market-making", [
+        {"full_name": "Alex Quant", "role": "Head of Quantitative Research", "source_url": "https://firm.example/team"},
+        {"full_name": "Sam Listings", "role": "Head of Listings", "source_url": "https://firm.example/team"},
+    ], "market_making")
+
+    assert hft[0]["full_name"] == "Alex Quant"
+    assert hft[0]["service_role_alignment"] == "HIGH"
+    assert market_making[0]["full_name"] == "Sam Listings"
+    assert market_making[0]["service_role_alignment"] == "HIGH"
+    assert all(item["buying_authority_established"] is False for item in hft + market_making)
