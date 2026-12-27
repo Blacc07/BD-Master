@@ -143,6 +143,7 @@ def test_external_payment_corroboration_rejects_without_creating_evidence_or_met
             "company_id": "company-1", "corroboration_id": corroboration_id,
             "decision": "REJECT", "notes": "The publication could not be independently verified.",
         },
+        notes="Maker requests rejection because independent publication verification failed.",
         idempotency_key="external-payment-reject-request",
     )
     request_id = created["response"]["request_id"]
