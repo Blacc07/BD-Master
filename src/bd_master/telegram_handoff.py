@@ -39,20 +39,30 @@ def format_lead(row: dict[str, str]) -> str:
         f"Service: {_clean(row.get('service_name'), 160) or _clean(row.get('service_id'), 100) or 'Unspecified'}",
         f"Opportunity: {_clean(row.get('opportunity_type'), 100) or 'Unspecified'}",
         f"Status: {_clean(row.get('status'), 140) or 'Unreviewed'}",
-        f"Evidence confidence: {_clean(row.get('evidence_confidence'), 40) or 'Not scored'}",
+        f"Pipeline: {_clean(row.get('pipeline'), 80) or 'Not specified'}",
+        f"Opportunity score: {_clean(row.get('opportunity_score'), 40) or 'Not scored'}",
         f"Service fit: {_clean(row.get('service_fit_score'), 40) or 'Not scored'}",
-        f"Decision-maker candidates: {_clean(row.get('decision_maker_candidate_count'), 20) or '0'}",
+        f"Evidence confidence: {_clean(row.get('evidence_confidence'), 40) or 'Not scored'}",
+        f"Reviewed evidence count: {_clean(row.get('reviewed_evidence_count'), 20) or '0'}",
+        f"Decision-makers: {_clean(row.get('decision_maker_count'), 20) or '0'}",
+        f"Unreviewed decision-maker candidates: {_clean(row.get('decision_maker_candidate_count'), 20) or '0'}",
         f"Next step: {_clean(row.get('next_action'), 350) or 'Human review of evidence and contact details'}",
-        f"Contact research: {_clean(row.get('contact_research_status'), 120) or 'Not available'}",
+        f"Contact research: {_clean(row.get('contact_research_status'), 120) or 'Not available'} — {_clean(row.get('contact_research_next_step'), 220)}",
         f"Opportunity ID: {opportunity_id}",
         "Outreach authorized: NO — human review and approval required.",
     ]
     recommendation = _clean(row.get("service_recommendation_json"), 900)
     if recommendation:
         fields.extend(["Service rationale (structured):", recommendation])
-    contacts = _clean(row.get("decision_maker_candidates_json"), 700)
-    if contacts and contacts not in ("[]", "null"):
-        fields.extend(["Public decision-maker candidates (unreviewed):", contacts])
+    approved_contacts = _clean(row.get("decision_makers_json"), 900)
+    if approved_contacts and approved_contacts not in ("[]", "null"):
+        fields.extend(["Reviewed public decision-maker contacts:", approved_contacts])
+    candidates = _clean(row.get("decision_maker_candidates_json"), 700)
+    if candidates and candidates not in ("[]", "null"):
+        fields.extend(["Unreviewed public decision-maker candidates:", candidates])
+    score_breakdown = _clean(row.get("score_breakdown_json"), 650)
+    if score_breakdown and score_breakdown not in ("{}", "null"):
+        fields.extend(["Score breakdown:", score_breakdown])
     message = "\n".join(fields)
     return message[:MAX_MESSAGE_LENGTH]
 
