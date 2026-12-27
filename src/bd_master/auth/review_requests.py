@@ -15,9 +15,10 @@ from bd_master.database.repository import SQLiteRepository
 _PAYLOAD_FIELDS = {
     "crypto_payment_corroboration.review": (
         {"company_id", "corroboration_id", "decision"},
-        {"company_id", "corroboration_id", "decision", "claim_index", "method",
-         "evidence_confidence", "company_attribution_confirmed",
-         "period_match_confirmed", "independent_publisher_confirmed", "notes"},
+        {"company_id", "corroboration_id", "decision", "claim_index", "published_at",
+         "method", "evidence_confidence", "company_attribution_confirmed",
+         "period_match_confirmed", "independent_publisher_confirmed",
+         "publication_date_confirmed", "notes"},
     ),
     "hft_corroboration.review": (
         {"company_id", "corroboration_id", "decision"},
@@ -93,11 +94,13 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
                 raise ValueError("evidence_confidence must be between zero and one")
             if not isinstance(payload.get("method"), str) or not payload["method"].strip():
                 raise ValueError("method must be non-empty text")
+            if not isinstance(payload.get("published_at"), str) or not payload["published_at"].strip():
+                raise ValueError("published_at must be non-empty ISO-8601 text")
             if any(payload.get(field) is not True for field in (
                 "company_attribution_confirmed", "period_match_confirmed",
-                "independent_publisher_confirmed",
+                "independent_publisher_confirmed", "publication_date_confirmed",
             )):
-                raise ValueError("Company attribution, explicit period match, and independent publisher confirmations must all be true")
+                raise ValueError("Company attribution, explicit period, independent publisher, and publication date confirmations must all be true")
     elif operation == "hft_corroboration.review":
         if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
             raise ValueError("company_id must be non-empty text")
