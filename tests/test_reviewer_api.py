@@ -406,6 +406,8 @@ def test_create_app_rejects_symlinked_sqlite_wal_sidecar(tmp_path):
     target = tmp_path / "sidecar-target"
     target.write_bytes(b"wal")
     database = tmp_path / "application.sqlite3"
+    database.write_bytes(b"sqlite-placeholder")
+    database.chmod(0o600)
     (tmp_path / "application.sqlite3-wal").symlink_to(target)
     with pytest.raises(RuntimeError, match="regular, singly-linked"):
         create_app({
