@@ -2496,6 +2496,11 @@ class SQLiteRepository:
                     if not matches:
                         continue
                     contacts = self.list_contacts(company["company_id"])
+                    pending_contact_candidates = [
+                        item for item in self.list_public_contact_candidates(company["company_id"])
+                        if item.get("review_status") == "UNREVIEWED"
+                        and item.get("qualification_effect") == "NONE"
+                    ]
                     contact_refs = [
                         {
                             "full_name": contact["full_name"],
@@ -2534,12 +2539,28 @@ class SQLiteRepository:
                         service_contacts = rank_service_contacts(
                             recommendation["service_id"], contact_refs,
                         )
+                        pending_candidates = rank_service_contacts(
+                            recommendation["service_id"], [
+                                {
+                                    "candidate_id": item["candidate_id"],
+                                    "full_name": item["full_name"],
+                                    "role": item["role"],
+                                    "source_url": item["source_url"],
+                                    "review_status": item["review_status"],
+                                    "qualification_effect": item["qualification_effect"],
+                                }
+                                for item in pending_contact_candidates
+                            ],
+                        )
                         recommendation["pitch_brief"]["decision_maker"] = {
                             "status": "SOURCE_ATTRIBUTED_PUBLIC_CONTACTS_AVAILABLE" if service_contacts
+                            else "PUBLIC_CONTACT_CANDIDATES_AWAITING_REVIEW" if pending_candidates
                             else "DECISION_MAKER_RESEARCH_REQUIRED",
                             "contacts": service_contacts,
+                            "unreviewed_candidates": pending_candidates,
                             "selection_guidance": (
                                 "Prioritise a published role aligned to this service. "
+                                "Review unreviewed candidates through the authenticated reviewer API. "
                                 "A title alone does not establish buying authority."
                             ),
                         }
@@ -2569,9 +2590,14 @@ class SQLiteRepository:
                             "service_recommendations": [recommendation],
                             "contacts": service_contacts,
                             "decision_maker_count": len(service_contacts),
+                            "decision_maker_candidate_count": len(pending_candidates),
+                            "decision_maker_candidates": pending_candidates,
                             "contact_research_status": "VERIFIED_PUBLIC_CONTACTS_AVAILABLE" if service_contacts
+                            else "PUBLIC_CONTACT_CANDIDATES_AWAITING_REVIEW" if pending_candidates
                             else "DECISION_MAKER_RESEARCH_REQUIRED",
                             "contact_research_next_step": (
+                                "Review unreviewed public candidates through the authenticated reviewer API; do not use them for outreach before approval."
+                                if pending_candidates else
                                 f"python -m bd_master research {company['company_id']} discover-links "
                                 "then inspect one official team/leadership URL with research people-fetch --persist."
                                 if not service_contacts else
