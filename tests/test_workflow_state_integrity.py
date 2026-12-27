@@ -43,3 +43,28 @@ def test_state_branch_lookup_errors_do_not_fall_back_to_empty_database():
     assert workflow.count('[ "$lookup_status" -ne 2 ]') == 2
     assert workflow.count("refusing fresh-state initialization") == 1
     assert workflow.count("refusing to initialize a new state branch") == 1
+
+
+
+def test_restore_drill_is_manual_private_read_only_and_checks_wrong_key():
+    workflow = Path(".github/workflows/restore-drill.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch:" in workflow
+    assert "schedule:" not in workflow
+    assert "if: github.ref == 'refs/heads/main'" in workflow
+    assert "name: production-state" in workflow
+    assert "BD_MASTER_PRODUCTION_STATE_KEY" in workflow
+    assert "Require private repository before restoring production state" in workflow
+    assert "git ls-tree --name-only origin/bd-master-state" in workflow
+    assert 'state_files" != "bd_master.sqlite3.gpg"' in workflow
+    assert "scripts/verify_sqlite_state.py" in workflow
+    assert 'cmp "$source_db" "$restored_db"' in workflow
+    assert "Wrong-key restore unexpectedly succeeded." in workflow
+    assert "Wrong-key restore left a destination file behind." in workflow
+    assert "actions/upload-artifact" not in workflow
+    assert "git push" not in workflow
+    assert "contents: write" not in workflow
+
+    privacy_guard = workflow.index("Require private repository before restoring production state")
+    setup_python = workflow.index("actions/setup-python@v5")
+    restore = workflow.index("gpg --batch --yes --pinentry-mode loopback")
+    assert privacy_guard < setup_python < restore
