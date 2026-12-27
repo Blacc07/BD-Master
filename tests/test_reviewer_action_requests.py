@@ -1,0 +1,147 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
+from bd_master.auth.review_requests import create_review_action_request, decide_review_action_request
+from bd_master.database.repository import SQLiteRepository
+
+
+ISSUER = "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0"
+TENANT = "11111111-2222-3333-4444-555555555555"
+MAKER = "maker-subject"
+CHECKER = "checker-subject"
+
+
+def principal(subject):
+    return ReviewerPrincipal(
+        issuer=ISSUER, subject=subject, tenant_id=TENANT,
+        client_id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        token_roles=frozenset({"Reviewer"}), auth_contexts=frozenset({"c1"}),
+    )
+
+
+def seeded_repository(tmp_path):
+    repo = SQLiteRepository(tmp_path / "review-requests.sqlite3")
+    now = datetime.now(timezone.utc).isoformat()
+    with repo._connect() as connection:
+        for subject in (MAKER, CHECKER):
+            connection.execute(
+                """INSERT INTO reviewer_principals(
+                       issuer,subject,tenant_id,enabled,created_at,updated_at
+                   ) VALUES(?,?,?,1,?,?)""",
+                (ISSUER, subject, TENANT, now, now),
+            )
+            connection.execute(
+                """INSERT INTO reviewer_capabilities(
+                       issuer,subject,capability,granted_at,granted_by
+                   ) VALUES(?,?,?,?,?)""",
+                (ISSUER, subject, "companies:promote", now, "bootstrap"),
+            )
+        connection.execute(
+            """INSERT INTO discovery_signals(
+                   signal_id,pipeline,source_name,feed_url,article_url,title,
+                   summary,observed_at,review_state
+               ) VALUES(?,?,?,?,?,?,?,?,?)""",
+            ("signal-1", "market_making_hft", "feed", "https://feed.example/rss",
+             "https://publisher.example/story", "Example story", "", now, "IN_REVIEW"),
+        )
+    return repo
+
+
+def request(repo, *, key="maker-request-key-0001"):
+    return create_review_action_request(
+        repo, principal(MAKER), operation="signal.promote",
+        payload={
+            "signal_id": "signal-1", "company_name": "Example Markets",
+            "website": "https://example.com",
+            "first_party_evidence_url": "https://example.com/about",
+            "first_party_evidence_excerpt": "The official company page identifies Example Markets.",
+            "country": "NG",
+        },
+        notes="Maker proposes promotion after first-party identity review.",
+        idempotency_key=key,
+    )
+
+
+def test_request_is_persisted_without_performing_domain_mutation(tmp_path):
+    repo = seeded_repository(tmp_path)
+    result = request(repo)
+    assert result["response"]["status"] == "PENDING"
+    with repo._connect() as connection:
+        row = connection.execute(
+            "SELECT maker_subject,operation,status FROM review_action_requests"
+        ).fetchone()
+        assert tuple(row) == (MAKER, "signal.promote", "PENDING")
+        assert connection.execute("SELECT count(*) FROM companies").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 1
+
+
+def test_checker_approval_commits_domain_mutation_and_request_decision_atomically(tmp_path):
+    repo = seeded_repository(tmp_path)
+    created = request(repo)
+    request_id = created["response"]["request_id"]
+    result = decide_review_action_request(
+        repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
+        idempotency_key="checker-approval-key-0001",
+    )
+    assert result["response"]["status"] == "REVIEW_REQUIRED"
+    with repo._connect() as connection:
+        request_row = connection.execute(
+            "SELECT status,decided_by_subject FROM review_action_requests WHERE request_id=?",
+            (request_id,),
+        ).fetchone()
+        signal = connection.execute(
+            "SELECT review_state,reviewed_by,company_id FROM discovery_signals WHERE signal_id='signal-1'"
+        ).fetchone()
+        assert request_row["status"] == "APPROVED"
+        assert request_row["decided_by_subject"] == CHECKER
+        assert signal["review_state"] == "PROMOTED_TO_COMPANY"
+        assert signal["reviewed_by"] == CHECKER
+        assert signal["company_id"] is not None
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
+
+
+def test_maker_cannot_approve_own_persisted_request(tmp_path):
+    repo = seeded_repository(tmp_path)
+    request_id = request(repo)["response"]["request_id"]
+    with pytest.raises(ReviewerAuthorizationError, match="cannot approve their own"):
+        decide_review_action_request(
+            repo, principal(MAKER), request_id=request_id, decision="APPROVE",
+            idempotency_key="self-approval-key-0001",
+        )
+    with repo._connect() as connection:
+        assert connection.execute(
+            "SELECT status FROM review_action_requests WHERE request_id=?", (request_id,)
+        ).fetchone()[0] == "PENDING"
+        assert connection.execute("SELECT count(*) FROM companies").fetchone()[0] == 0
+
+
+def test_checker_rejection_is_audited_and_does_not_mutate_company(tmp_path):
+    repo = seeded_repository(tmp_path)
+    request_id = request(repo)["response"]["request_id"]
+    result = decide_review_action_request(
+        repo, principal(CHECKER), request_id=request_id, decision="REJECT",
+        idempotency_key="checker-rejection-key-0001", notes="Insufficient evidence.",
+    )
+    assert result["response"]["status"] == "REJECTED"
+    with repo._connect() as connection:
+        assert connection.execute(
+            "SELECT status FROM review_action_requests WHERE request_id=?", (request_id,)
+        ).fetchone()[0] == "REJECTED"
+        assert connection.execute("SELECT count(*) FROM companies").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 2
+
+
+def test_approved_request_cannot_be_decided_by_a_different_checker(tmp_path):
+    repo = seeded_repository(tmp_path)
+    request_id = request(repo)["response"]["request_id"]
+    decide_review_action_request(
+        repo, principal(CHECKER), request_id=request_id, decision="APPROVE",
+        idempotency_key="checker-approval-key-0002",
+    )
+    with pytest.raises(ReviewerAuthorizationError, match="no longer pending"):
+        decide_review_action_request(
+            repo, principal("other-checker"), request_id=request_id, decision="APPROVE",
+            idempotency_key="different-checker-key-0001",
+        )
