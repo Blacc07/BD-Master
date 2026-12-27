@@ -69,6 +69,6 @@ def bootstrap_initial_reviewers(
         "reviewers": [
             {"issuer": item.issuer, "subject": item.subject, "tenant_id": item.tenant_id,
              "capabilities": list(_INITIAL_CAPABILITIES)}
-            for item in principals
+            for item in (first, second)
         ],
     }
