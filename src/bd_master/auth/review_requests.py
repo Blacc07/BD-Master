@@ -13,6 +13,12 @@ from bd_master.database.repository import SQLiteRepository
 
 
 _PAYLOAD_FIELDS = {
+    "evidence.create": (
+        {"company_id", "pipeline", "source_name", "source_url", "claim",
+         "excerpt", "observed_at", "confidence"},
+        {"company_id", "pipeline", "source_name", "source_url", "claim",
+         "excerpt", "observed_at", "confidence"},
+    ),
     "signal.promote": (
         {"signal_id", "company_name", "website", "first_party_evidence_url",
          "first_party_evidence_excerpt"},
@@ -37,7 +43,27 @@ _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
 
 
 def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
-    if operation == "signal.promote":
+    if operation == "evidence.create":
+        for field in ("company_id", "source_name", "source_url", "claim", "excerpt", "observed_at"):
+            value = payload.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{field} must be non-empty text")
+        if payload.get("pipeline") not in {"market_making_hft", "crypto_payments"}:
+            raise ValueError("Evidence pipeline is invalid")
+        if payload.get("claim") not in {
+            "company_identity_and_first_party_presence", "market_making_or_hft_activity",
+            "buying_signals", "institutional_or_professional_presence", "operational_business",
+            "crypto_payment_product_or_infrastructure", "verified_payment_activity",
+            "business_customer_or_merchant_focus", "commercial_capacity",
+            "company_exchange_account_control", "verified_company_trading_activity",
+            "retail_only_signal", "consumer_only_signal", "unsupported_entity",
+            "market_quality_need", "company_exchange_symbol_attribution",
+        }:
+            raise ValueError("Evidence claim is not recognized")
+        confidence = payload.get("confidence")
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+            raise ValueError("Evidence confidence must be between zero and one")
+    elif operation == "signal.promote":
         for field in ("signal_id", "company_name", "website",
                       "first_party_evidence_url", "first_party_evidence_excerpt"):
             value = payload.get(field)
