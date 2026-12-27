@@ -141,7 +141,7 @@ jobs:
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
       - name: Generate read-only portfolio readiness report
         run: |
-          python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json
+          python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json 2> "$RUNNER_TEMP/portfolio-readiness.stderr"
       - name: Encrypt and persist SQLite state on encrypted state branch
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
