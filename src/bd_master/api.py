@@ -10,10 +10,6 @@ import logging
 import math
 import os
 import re
-import sqlite3
-import stat
-from pathlib import Path
-from urllib.parse import quote
 from wsgiref.simple_server import make_server
 
 from bd_master.auth.admin_requests import (
@@ -33,6 +29,7 @@ from bd_master.auth.review_requests import (
     decide_review_action_request,
     list_pending_review_action_requests,
 )
+from bd_master.database.paths import validate_protected_database_path
 from bd_master.database.repository import IdempotencyConflictError, SQLiteRepository
 
 
@@ -224,59 +221,6 @@ class ReviewerAPI:
             return self._response(start_response, "500 Internal Server Error", {"error": "internal_error"})
 
 
-def _validate_application_database_path(database_path: str) -> str:
-    """Reject path aliases and non-regular SQLite files before opening production state."""
-    path = Path(database_path)
-    absolute = Path(os.path.abspath(path))
-    if not path.is_absolute() or path != absolute:
-        raise RuntimeError("BD_MASTER_DB_PATH must be a normalized absolute path")
-    try:
-        parent = path.parent
-        if not parent.is_dir() or parent.resolve(strict=True) != parent:
-            raise RuntimeError("BD_MASTER_DB_PATH parent must be an existing non-symlink directory")
-        parent_metadata = os.stat(parent, follow_symlinks=False)
-        if (not stat.S_ISDIR(parent_metadata.st_mode)
-                or parent_metadata.st_uid != os.geteuid()
-                or parent_metadata.st_mode & 0o022):
-            raise RuntimeError("SQLite state directory must be service-owned and not group/world writable")
-        try:
-            database_metadata = os.lstat(path)
-        except FileNotFoundError:
-            raise RuntimeError("BD_MASTER_DB_PATH must point to an existing restored SQLite database") from None
-        if (not stat.S_ISREG(database_metadata.st_mode) or database_metadata.st_nlink != 1
-                or database_metadata.st_uid != os.geteuid()
-                or database_metadata.st_mode & 0o077 or database_metadata.st_size < 1):
-            raise RuntimeError("SQLite database must be a non-empty private service-owned regular file")
-        for candidate in (
-            Path(f"{path}-wal"), Path(f"{path}-shm"), Path(f"{path}-journal"),
-        ):
-            try:
-                metadata = os.lstat(candidate)
-            except FileNotFoundError:
-                continue
-            if (not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1
-                    or metadata.st_uid != os.geteuid() or metadata.st_mode & 0o077):
-                raise RuntimeError("SQLite sidecars must be private service-owned regular files")
-        database_uri = f"file:{quote(str(path), safe='/')}?mode=ro"
-        try:
-            with sqlite3.connect(database_uri, uri=True) as connection:
-                integrity = [row[0] for row in connection.execute("PRAGMA quick_check(1)")]
-                foreign_key_violations = list(connection.execute("PRAGMA foreign_key_check"))
-                tables = {
-                    row[0] for row in connection.execute(
-                        "SELECT name FROM sqlite_master WHERE type='table'"
-                    )
-                }
-        except sqlite3.DatabaseError:
-            raise RuntimeError("BD_MASTER_DB_PATH is not a readable SQLite database") from None
-        if (integrity != ["ok"] or foreign_key_violations
-                or not {"companies", "evidence"}.issubset(tables)):
-            raise RuntimeError("BD_MASTER_DB_PATH is not an intact BD Master state database")
-    except OSError:
-        raise RuntimeError("BD_MASTER_DB_PATH could not be safely inspected") from None
-    return str(path)
-
-
 def create_app(environ=None):
     env = os.environ if environ is None else environ
     database_path = env.get("BD_MASTER_DB_PATH", "").strip()
@@ -284,7 +228,7 @@ def create_app(environ=None):
         raise RuntimeError("BD_MASTER_DB_PATH must identify the protected application database")
     if env.get("BD_REVIEW_API_ENABLED", "").strip().lower() != "true":
         raise RuntimeError("BD_REVIEW_API_ENABLED=true is required to activate reviewer routes")
-    database_path = _validate_application_database_path(database_path)
+    database_path = validate_protected_database_path(database_path)
     config = EntraReviewerConfig.from_env(env)
     return ReviewerAPI(SQLiteRepository(database_path), EntraReviewerAuthenticator(config))
 
