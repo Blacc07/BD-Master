@@ -1188,6 +1188,7 @@ class SQLiteRepository:
 
 
     def add_evidence(self, company_id: str, pipeline: str, evidence: Evidence, actor: str) -> bool:
+        _reject_legacy_reviewer_mutation("add_evidence")
         """Attach human-reviewed evidence to one pipeline only."""
         if not actor.strip():
             raise ValueError("An actor label is required")
@@ -1989,6 +1990,7 @@ class SQLiteRepository:
         }
 
     def add_contact(self, company_id: str, contact: Contact, actor: str) -> bool:
+        _reject_legacy_reviewer_mutation("add_contact")
         """Store only explicitly sourced, publicly listed professional contacts."""
         if not actor.strip():
             raise ValueError("An actor label is required")
@@ -2210,6 +2212,7 @@ class SQLiteRepository:
             )
 
     def save_reviewed_commercial_metric(
+        _reject_legacy_reviewer_mutation("save_reviewed_commercial_metric")
         self, company_id: str, pipeline: str, metric_name: str, value: float,
         source_url: str, observed_at: str, method: str, reviewer: str,
     ) -> int:
