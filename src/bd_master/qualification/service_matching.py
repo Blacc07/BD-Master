@@ -108,10 +108,11 @@ _LIQUIDITY_PARTNER_CHANNEL_PATTERNS = (
     r"\b(?:onboard|onboarding) (?:external )?(?:market[ -]makers?|liquidity providers?)\b",
     r"\b(?:eligible|professional|institutional) market makers? (?:from other exchanges )?(?:may|can|are invited to) (?:migrate|join|participate)\b",
     r"\b(?:maker|fee) rebates? (?:for|to) (?:eligible )?(?:market[ -]makers?|liquidity providers?)\b",
+    r"\b(?:maker|fee) rebates? (?:are|will be) (?:available|offered) to (?:eligible )?(?:professional )?(?:market[ -]makers?|liquidity providers?)\b",
 )
 
 _LIQUIDITY_INTERNAL_BUILD_PATTERNS = (
-    r"\b(?:hiring|recruiting) (?:a |an )?(?:(?:senior|staff|lead|principal) )?(?:quant(?:itative)? (?:trader|researcher)|market maker|liquidity trader|trading engineer|low[ -]latency engineer|(?:low[ -]latency|HFT|high[ -]frequency trading) infrastructure engineer|(?:low[ -]latency )?market[ -]making engineer)\b",
+    r"\b(?:hiring|recruiting) (?:a |an )?(?:(?:senior|staff|lead|principal|experienced) )?(?:quant(?:itative)? (?:trader|researcher)|market maker|liquidity trader|trading engineer|low[ -]latency engineer|(?:low[ -]latency|HFT|high[ -]frequency trading) infrastructure engineer|(?:low[ -]latency )?market[ -]making engineer)\b",
     r"\b(?:hiring|recruiting) (?:a |an )?(?:head|director|lead|manager) of (?:liquidity|market structure|trading and liquidity)\b",
     r"\b(?:hiring|recruiting) (?:a |an )?(?:trading and liquidity strategy lead|liquidity strategy lead|market structure lead)\b",
     r"\b(?:hiring|recruiting) (?:(?:senior[ /-]+staff|senior|staff|lead|principal) )?(?:software|systems|backend|infrastructure) engineers? (?:for|to join) (?:our|its|the) liquidity platform\b",
