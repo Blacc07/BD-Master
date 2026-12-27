@@ -72,6 +72,7 @@ jobs:
       - name: Restore encrypted SQLite state
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
+        shell: bash
         run: |
           set -euo pipefail
           keyfile="$RUNNER_TEMP/bd-master-state.key"
@@ -89,8 +90,17 @@ jobs:
           mkdir -p data
           if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
             git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
-            state_tree="$(git ls-tree -r origin/bd-master-state)"
-            if [[ ! "$state_tree" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]+
+            state_paths="$(git ls-tree -r --name-only origin/bd-master-state)"
+            state_entry="$(git ls-tree origin/bd-master-state -- bd_master.sqlite3.gpg)"
+            state_metadata="${state_entry%%$'\t'*}"
+            if [ "$state_paths" != "bd_master.sqlite3.gpg" ] ||
+               [ "${state_metadata%% *}" != "100644" ] ||
+               [ "$(printf '%s' "$state_metadata" | cut -d' ' -f2)" != "blob" ]; then
+              echo "::error::Encrypted state branch must contain exactly one regular file: bd_master.sqlite3.gpg."
+              exit 1
+            fi
+            git show origin/bd-master-state:bd_master.sqlite3.gpg > "$encrypted"
+            gpg --batch --yes --pinentry-mode loopback \
               --passphrase-file "$keyfile" \
               --decrypt --output data/bd_master.sqlite3 \
               "$encrypted"
