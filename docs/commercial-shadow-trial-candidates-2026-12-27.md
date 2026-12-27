@@ -22,22 +22,22 @@ Status: research shortlist only. These records are not qualified leads and do no
 **Missing / contradictions:** Confirm current launch/onboarding status, legal entity and supported jurisdictions; determine whether independent market makers are being accepted beyond the first named provider; establish API/latency requirements, maker economics, risk limits and any commercial or incentive arrangement.  
 **Disposition:** `PARTNER_CHANNEL; REVIEW_REQUIRED`; do not count as a paid HFT buyer or manufacture an HFT service recommendation from the venue launch alone.
 
-## Candidate 2 — Market-making opportunity
+## Candidate 2 — Market-making / internal liquidity leadership hire (not a paid buyer)
 
 **Company / product:** GoQuant — GoDark institutional dark-pool venue  
-**Opportunity type:** `market_making`  
+**Disposition class:** `internal_build` / internal liquidity leadership. Do not treat this job listing as a paid market-making buyer.  
 **Official identity/domain:** GoQuant official site: https://www.goquant.io/About  
 **Supporting source:** https://www.linkedin.com/jobs/view/head-of-liquidity-market-structure-at-godark-4450779662  
 **Observed signal:** The role listing describes GoDark as a new privacy-preserving perpetuals venue and says the Head of Liquidity & Market Structure will own market-maker relationships, incentive spend and committed launch-day depth across initial trading pairs. GoQuant's official About page identifies GoDark as a GoQuant institutional dark-pool product.  
-**Why this maps to market making:** A venue explicitly building its liquidity function and market-maker relationships is a strong service-fit hypothesis for external market-making support. The role listing is third-party hosted and must be corroborated on an official GoQuant/GoDark careers or company source before promotion.  
+**Interpretation:** The role is hiring an internal Head of Liquidity & Market Structure to own market-maker relationships, incentive spend and launch-day depth. This is evidence of internal liquidity-function build and potential future vendor coordination, not an explicit request to purchase external market-making services. The role listing is third-party hosted and must be corroborated on an official GoQuant/GoDark careers or company source before use as a contact hypothesis.  
 **Buyer-role hypotheses:** Head of Liquidity & Market Structure; Founder & CEO Denis Dariotis (GoQuant official About page); Head of Markets. The role title is verified in the listing; no individual holder of the role is verified.  
 **Missing / contradictions:** Verify the job is still open and the venue launch stage; obtain a first-party source for the role and external-provider procurement; verify whether GoDark is seeking an external provider or building all liquidity internally.  
-**Disposition:** `REVIEW_REQUIRED`; third-party job listing is not sufficient qualification evidence.
+**Disposition:** `INTERNAL_BUILD; REVIEW_REQUIRED`; keep in a hiring/partner-monitoring view, not the paid-buyer queue.
 
-## Candidate 3 — CEX/DEX liquidity-management opportunity
+## Candidate 3 — CEX/DEX liquidity / internal strategy leadership hire (not a paid buyer)
 
 **Company:** Quidax  
-**Opportunity type:** `cex_dex_liquidity`  
+**Disposition class:** `internal_build` / internal liquidity strategy hire. Do not treat this job listing as a paid CEX/DEX liquidity buyer.  
 **Official identity/domain:** https://quidax.com (verify the canonical domain/legal entity against company records before onboarding).  
 **First-party hiring source:** https://quidax.factorial.com/job_posting/trading-and-liquidity-strategy-lead-327684  
 **Observed signal:** Quidax's Trading and Liquidity Strategy Lead listing describes responsibility for spreads, order-book depth, fill rates, time-to-fill and slippage on core pairs including USDT/NGN; investigating thinning liquidity and one-sided books; sourcing liquidity through approved venues and counterparties; and improving market making with liquidity providers. The role reports to the CFO.  
@@ -62,8 +62,8 @@ Status: research shortlist only. These records are not qualified leads and do no
 | Opportunity | Candidate signal | Source quality | Critical unresolved gate |
 |---|---|---|---|
 | HFT — Temporal / Supermassive | Open market-maker integration path for a new derivatives venue | First-party product/docs plus launch announcement | Paid HFT procurement not evidenced; partner channel only |
-| Market making — GoDark / GoQuant | Liquidity lead role owns market-maker relationships and launch-day depth | GoQuant identity source is first-party; role listing is third-party | First-party role confirmation and vendor intent |
-| CEX/DEX liquidity — Quidax | Hiring for order-book depth, spreads, LP relationships and liquidity operations | Employer job portal | External-provider need, not merely internal hiring |
+| Market making — GoDark / GoQuant | Internal Head of Liquidity & Market Structure hire; external vendor intent not evidenced | GoQuant identity source is first-party; role listing is third-party | Internal-build signal only; separate external procurement needed |
+| CEX/DEX liquidity — Quidax | Internal Trading and Liquidity Strategy Lead hire | Employer job portal | Internal-build signal only; separate external procurement needed |
 | Crypto payments — Luno / GTXN | Payment roadmap, provider selection, new corridors and stablecoin relevance | First-party company careers page | Explicit crypto-payment integration intent and provider scope |
 
 ## Acceptance status
