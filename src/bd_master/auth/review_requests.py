@@ -67,6 +67,10 @@ _PAYLOAD_FIELDS = {
 }
 _SUPPORTED = frozenset(_PAYLOAD_FIELDS)
 _CHECKER_CONFIRMATIONS = {
+    "hft_independent_evidence.review": frozenset({
+        "company_attribution_confirmed", "claim_attribution_confirmed",
+        "source_independence_confirmed",
+    }),
     "first_party_verification.review": frozenset({
         "source_identity_confirmed", "claim_attribution_confirmed",
     }),
