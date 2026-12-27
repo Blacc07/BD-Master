@@ -13,6 +13,7 @@ from wsgiref.simple_server import make_server
 from bd_master.auth.admin_requests import (
     create_reviewer_admin_request,
     decide_reviewer_admin_request,
+    list_pending_reviewer_admin_requests,
 )
 from bd_master.auth.entra import (
     EntraReviewerAuthenticator,
