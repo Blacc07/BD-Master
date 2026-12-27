@@ -363,7 +363,14 @@ def match_services_to_prospect_evidence(
     )
     if service is None:
         return matches
-    buying_evidence = evidence_by_claim.get("buying_signals", [])
+    excluded_buyer_dispositions = {
+        "partner_channel", "internal_build", "provider_activity",
+    }
+    buying_evidence = [
+        item for item in evidence_by_claim.get("buying_signals", [])
+        if classify_liquidity_opportunity_signal(item.get("excerpt", ""))
+        not in excluded_buyer_dispositions
+    ]
     market_making_patterns = (
         r"\bseeking (?:a )?(?:market makers?|liquidity providers?)\b",
         r"\blooking for (?:a )?(?:market makers?|liquidity providers?)\b",
