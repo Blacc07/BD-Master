@@ -5,6 +5,7 @@ from bd_master.qualification.service_matching import (
     load_service_catalogue,
     match_services_to_qualified_decision,
     match_services_to_prospect_evidence,
+    classify_liquidity_opportunity_signal,
 )
 
 
@@ -369,3 +370,54 @@ def test_subdomains_of_same_publisher_do_not_count_as_independent():
     })
     matches = match_services_to_qualified_decision(decision, load_service_catalogue())
     assert "hft-market-making" not in {item["service_id"] for item in matches}
+
+
+@pytest.mark.parametrize(
+    ("excerpt", "expected"),
+    [
+        ("We are actively seeking professional market makers globally.", "partner_channel"),
+        ("Our Market Maker Program invites liquidity providers to apply.", "partner_channel"),
+        ("Professional liquidity partners are invited to apply.", "partner_channel"),
+        ("Hiring a quantitative trader to build our in-house market-making desk.", "internal_build"),
+        ("We provide market-making services to exchanges.", "provider_activity"),
+        ("The exchange is expanding strategic partnerships.", "unclassified"),
+        ("", "unclassified"),
+        (None, "unclassified"),
+    ],
+)
+def test_liquidity_channel_triage_keeps_partner_channels_separate_from_buyers(
+    excerpt, expected,
+):
+    assert classify_liquidity_opportunity_signal(excerpt) == expected
+
+
+def test_partner_channel_triage_does_not_create_paid_service_match():
+    evidence = [
+        {
+            "claim": "buying_signals",
+            "source_url": "https://venue.example/market-maker-program",
+            "excerpt": "We are actively seeking professional market makers globally.",
+        },
+        {
+            "claim": "institutional_or_professional_presence",
+            "source_url": "https://industry.example/venue-profile",
+            "excerpt": "The venue serves institutional trading firms.",
+        },
+        {
+            "claim": "company_identity_and_first_party_presence",
+            "source_url": "https://venue.example/about",
+            "excerpt": "The venue operates a digital asset exchange.",
+        },
+    ]
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence,
+        {"buying_signals": 90.0, "professional_maturity": 90.0,
+         "commercial_capacity": 90.0, "market_quality_need": 80.0},
+        load_service_catalogue(),
+    )
+    assert not [
+        item for item in matches
+        if item["service_id"] == "hft-market-making"
+        and item["opportunity_type"] == "market_making"
+    ]
+    assert classify_liquidity_opportunity_signal(evidence[0]["excerpt"]) == "partner_channel"
