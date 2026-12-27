@@ -738,6 +738,23 @@ def _run_submissions(args) -> None:
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
+def _run_service_prospects(args) -> None:
+    prospects = _repository(args).list_service_prospect_candidates(args.pipeline)
+    if args.export_csv:
+        destination = export_submissions(prospects, args.export_csv)
+        result = {
+            "exported": True,
+            "path": str(destination),
+            "prospect_count": len(prospects),
+            "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in prospects),
+            "outreach_sent": False,
+            "outreach_authorized": False,
+        }
+    else:
+        result = prospects
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="BD Master evidence-first prospect discovery")
     subparsers = parser.add_subparsers(dest="command")
@@ -980,6 +997,14 @@ def build_parser() -> argparse.ArgumentParser:
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     submissions.add_argument("--export-csv", help="Write the latest qualified internal submissions to this CSV path")
+
+    service_prospects = subparsers.add_parser(
+        "service-prospects",
+        help="List evidence-backed prospects matched to BD Master's three services",
+    )
+    service_prospects.add_argument("--db", default="bd_master.sqlite3")
+    service_prospects.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    service_prospects.add_argument("--export-csv", help="Export service-specific prospect candidates to CSV")
 
     research = subparsers.add_parser("research", help="Inspect one explicitly supplied first-party company page")
     research.add_argument("company_id")
@@ -1345,6 +1370,8 @@ def main(argv: list[str] | None = None) -> None:
         }, indent=2, ensure_ascii=False))
     elif args.command == "submissions":
         _run_submissions(args)
+    elif args.command == "service-prospects":
+        _run_service_prospects(args)
 
 
 if __name__ == "__main__":
