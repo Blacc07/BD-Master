@@ -131,8 +131,10 @@ def test_service_prospects_cli_exports_candidate_queue(monkeypatch, tmp_path, ca
         def save_service_prospect_opportunities(self, prospects):
             return len(prospects)
 
-        def list_service_prospect_candidates(self, pipeline):
+        def list_service_prospect_candidates(self, pipeline, *, diagnostics=None):
             assert pipeline == "crypto_payments"
+            if diagnostics is not None:
+                diagnostics.update({"pipeline_evaluations_attempted": 2, "identity_unverified": 0, "no_service_match": 1, "processing_errors": []})
             return [{
                 "company_id": "co-1",
                 "name": "Example Commerce",
@@ -155,6 +157,8 @@ def test_service_prospects_cli_exports_candidate_queue(monkeypatch, tmp_path, ca
     result = json.loads(capsys.readouterr().out)
     assert result["exported"] is True
     assert result["run_status"] == "COMPLETED"
+    assert result["discovery_diagnostics"]["pipeline_evaluations_attempted"] == 2
+    assert result["discovery_diagnostics"]["processing_errors"] == []
     assert result["companies_scanned"] == 2
     assert result["qualified_submission_count"] == 1
     assert result["service_prospect_candidate_count"] == 1
