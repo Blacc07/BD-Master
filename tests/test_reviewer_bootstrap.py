@@ -69,6 +69,11 @@ def test_bootstrap_cli_reads_access_tokens_without_environment_variables(tmp_pat
 
     monkeypatch.setenv("BD_MASTER_DB_PATH", str(tmp_path / "cli-bootstrap.sqlite3"))
     monkeypatch.setenv("BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE", "BootstrapReviewer")
+    class InteractiveTerminal:
+        def isatty(self):
+            return True
+    monkeypatch.setattr(cli.sys, "stdin", InteractiveTerminal())
+    monkeypatch.setattr(cli.sys, "stderr", InteractiveTerminal())
     prompts = iter(["first-token", "second-token"])
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: next(prompts))
     monkeypatch.setattr(cli.EntraReviewerConfig, "from_env", lambda _env: object())
