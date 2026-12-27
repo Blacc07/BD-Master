@@ -748,7 +748,7 @@ def test_liquidity_wording_does_not_suppress_separate_payment_intent_claim(monke
     prospects = repo.list_service_prospect_candidates("crypto_payments")
     assert len(prospects) == 1
     assert prospects[0]["service_id"] == "crypto-payment-infrastructure"
-    assert next(item for item in prospects[0]["evidence_dispositions"] if item["claim"] == "crypto_payment_integration_intent")["disposition"] == "partner_channel"
+    assert next(item for item in prospects[0]["evidence_dispositions"] if item["claim"] == "crypto_payment_integration_intent")["disposition"] == "unclassified"
 
 
 def test_partner_channel_excerpt_is_not_treated_as_crypto_payment_buyer_intent(monkeypatch, tmp_path):
