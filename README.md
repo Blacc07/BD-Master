@@ -68,7 +68,7 @@ The configured feeds are split by pipeline: Google News plus Finextra Trade Exec
 
 ## Legacy CLI review mutations disabled
 
-Legacy CLI commands that mutate reviewer-controlled state (signal review/promotion, evidence creation/review, manual qualification, contact creation/review, commercial metric creation/review, and first-party verification review) now fail closed. A supplied `--actor`, `--reviewer`, or local GitHub CLI login is not an Entra-authenticated reviewer session and cannot authorize a protected mutation. Read-only queue/list/export commands remain available. The authenticated reviewer HTTP service must be deployed and configured before reviewer mutations can resume.
+Legacy CLI commands that mutate reviewer-controlled state (signal review/promotion, evidence creation/review, manual qualification, contact creation/review, commercial metric creation/review, and first-party verification review) now fail closed. A supplied `--actor`, `--reviewer`, or local GitHub CLI login is not an Entra-authenticated reviewer session and cannot authorize a protected mutation. Read-only queue/list/export commands remain available. The authenticated reviewer HTTP service must be deployed and configured before reviewer mutations can resume. The service remains disabled by default; use the [reviewer API deployment runbook](deploy/README.md) and [authorization architecture](docs/reviewer-authorization-architecture.md), and do not activate it until the production acceptance gates pass.
 
 ## Optional manual review and legacy promotion path
 
