@@ -142,3 +142,26 @@ def test_generic_evidence_request_cannot_assert_verified_payment_activity(tmp_pa
             },
             idempotency_key="evidence-payment-activity-001",
         )
+
+
+
+def test_evidence_maker_request_rejects_signed_source_url_before_persistence(tmp_path):
+    repo = seeded_repository(tmp_path)
+    observed = datetime.now(timezone.utc).isoformat()
+    with pytest.raises(ValueError, match="credential or signed-URL"):
+        create_review_action_request(
+            repo, principal("evidence-maker"), operation="evidence.create",
+            payload={
+                "company_id": "company-1", "pipeline": "market_making_hft",
+                "source_name": "Independent source",
+                "source_url": "https://publisher.example/report?token=private-value",
+                "claim": "market_making_or_hft_activity",
+                "excerpt": "Independent evidence of HFT activity.",
+                "observed_at": observed, "confidence": 0.8,
+            },
+            notes="Maker submits source-backed evidence for independent review.",
+            idempotency_key="evidence-signed-url-request-001",
+        )
+    with repo._connect() as connection:
+        assert connection.execute("SELECT count(*) FROM review_action_requests").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM audit_outbox_events").fetchone()[0] == 0
