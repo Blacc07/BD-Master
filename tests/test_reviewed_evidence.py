@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.models import Company, Evidence
+from bd_master.models import Company
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.decision import evaluate_candidate
 
@@ -26,46 +26,46 @@ def _metric_bundle(source_url):
 
 
 def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evidence"):
-    inserted = repo.add_evidence(
-        company_id, pipeline,
-        Evidence(
-            "Reviewed source", source_url, claim,
-            f"Reviewed excerpt supporting {claim}",
-            confidence=0.9,
-        ),
-        actor="reviewer",
-    )
-    if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
-        repo.review_hft_independent_evidence(
-            company_id, pipeline, claim, source_url, "reviewer",
-            company_attribution_confirmed=True,
-            claim_attribution_confirmed=True,
-            source_independence_confirmed=True,
-            notes="Reviewed source identity, exact company attribution and underlying claim.",
-        )
+    """Seed immutable reviewed rows and their audit provenance for isolated decision tests.
+
+    Authorization/maker-checker behavior is exercised separately by authenticated
+    service tests; these fixtures only arrange already-reviewed database state.
+    """
+    now = datetime.now(timezone.utc).isoformat()
+    excerpt = f"Reviewed excerpt supporting {claim}"
     with repo._connect() as connection:
-            row = connection.execute(
-                "SELECT evidence_id FROM evidence WHERE company_id=? AND pipeline=? AND claim=? AND source_url=?",
-                (company_id, pipeline, claim, source_url),
-            ).fetchone()
-            if claim == "company_identity_and_first_party_presence":
-                event_type = "first_party_verification.reviewed"
-                details = {"decision": "APPROVE_AS_EVIDENCE", "evidence_ids": [row["evidence_id"]]}
-            elif claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
-                event_type = "hft_independent_evidence.reviewed"
-                details = {"evidence_id": row["evidence_id"], "review_id": 1}
-            else:
-                event_type = "pipeline_evidence.created"
-                details = {"evidence_id": row["evidence_id"]}
-            repo._insert_audit_outbox_event(
-                connection, event_id=str(uuid4()), event_type=event_type,
-                actor_issuer="https://test-issuer", actor_subject="reviewer",
-                entity_type="company", entity_id=company_id,
-                payload={"operation": "test.review", "details": details,
-                         "maker_principal_id": ["https://test-issuer", "maker"]},
-                occurred_at=datetime.now(timezone.utc).isoformat(),
+        cursor = connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company_id, pipeline, "Reviewed source", source_url, claim, excerpt, now, 0.9),
+        )
+        evidence_id = int(cursor.lastrowid)
+        details = {"evidence_id": evidence_id}
+        event_type = "pipeline_evidence.created"
+        if claim == "company_identity_and_first_party_presence":
+            event_type = "first_party_verification.reviewed"
+            details = {"decision": "APPROVE_AS_EVIDENCE", "evidence_ids": [evidence_id]}
+        elif claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+            connection.execute(
+                """INSERT INTO hft_independent_evidence_reviews(
+                       evidence_id,company_id,pipeline,claim,source_url,reviewer,reviewed_at,
+                       company_attribution_confirmed,claim_attribution_confirmed,
+                       source_independence_confirmed,notes
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (evidence_id, company_id, pipeline, claim, source_url, "reviewer", now,
+                 1, 1, 1, "Fixture attests exact company and claim attribution independently."),
             )
-    return inserted
+            event_type = "hft_independent_evidence.reviewed"
+        repo._insert_audit_outbox_event(
+            connection, event_id=str(uuid4()), event_type=event_type,
+            actor_issuer="https://test-issuer", actor_subject="reviewer",
+            entity_type="company", entity_id=company_id,
+            payload={"operation": "test.review", "details": details,
+                     "maker_principal_id": ["https://test-issuer", "maker"]},
+            occurred_at=now,
+        )
+    return evidence_id
 
 
 def test_hft_payload_uses_only_pipeline_scoped_reviewed_evidence(tmp_path):
