@@ -2587,6 +2587,9 @@ class SQLiteRepository:
                             "service_fit_score_method": recommendation.get("service_fit_score_method"),
                             "evidence_confidence": confidence,
                             "reviewed_evidence_count": len(relevant_evidence),
+                            # Preserve the exact reviewed evidence supporting this
+                            # service match so downstream reports remain auditable.
+                            "evidence": relevant_evidence,
                             "score_breakdown": score_breakdown,
                             "matched_metrics": recommendation["matched_metrics"],
                             "service_recommendation": recommendation,
