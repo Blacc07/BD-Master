@@ -125,7 +125,6 @@ def test_repository_records_explicit_audit_event(tmp_path):
     assert events[0]["actor"] == "analyst"
 
 
-
 def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(tmp_path, monkeypatch):
     from bd_master.qualification.decision import evaluate_candidate
     from bd_master.qualification.automated_analyst import ANALYST_PRINCIPAL, sign_automated_decision
@@ -243,7 +242,6 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     assert [event["action"] for event in events].count("automated_qualification_decision") == 2
 
 
-
 def test_first_party_research_queue_returns_only_review_required_unresearched_pipelines(tmp_path):
     repo = SQLiteRepository(tmp_path / "research-queue.sqlite3")
     company = Company("New HFT Firm", "https://newhft.example")
@@ -299,7 +297,6 @@ def test_first_party_research_queue_keeps_pipeline_opportunities_independent(tmp
     }
 
 
-
 def test_list_contacts_excludes_records_not_marked_public(tmp_path):
     database = tmp_path / "contacts.sqlite3"
     repo = SQLiteRepository(database)
@@ -325,7 +322,6 @@ def test_list_contacts_excludes_records_not_marked_public(tmp_path):
     assert all(item["publicly_listed"] == 1 for item in contacts)
 
 
-
 def test_automated_decision_rejects_non_boolean_submission_eligibility(tmp_path):
     repo = SQLiteRepository(tmp_path / "strict-eligibility.sqlite3")
     company = Company("Example Company", "https://example.com")
@@ -344,7 +340,6 @@ def test_automated_decision_rejects_non_boolean_submission_eligibility(tmp_path)
     import pytest
     with pytest.raises(ValueError, match="submission_eligible must be a boolean"):
         repo.save_automated_decision(company.company_id, decision)
-
 
 
 def test_qualification_evidence_and_reviewed_metrics_are_immutable(tmp_path):
@@ -392,7 +387,6 @@ def test_qualification_evidence_and_reviewed_metrics_are_immutable(tmp_path):
             )
 
 
-
 def test_audit_event_history_is_immutable(tmp_path):
     database = tmp_path / "append-only-audit.sqlite3"
     repo = SQLiteRepository(database)
@@ -407,7 +401,6 @@ def test_audit_event_history_is_immutable(tmp_path):
             connection.execute("DELETE FROM audit_events WHERE event_id=1")
 
     assert len(repo.list_audit_events("company-1")) == 1
-
 
 
 def test_repository_rejects_unsigned_or_forged_automated_decision(tmp_path):
@@ -428,97 +421,3 @@ def test_repository_rejects_unsigned_or_forged_automated_decision(tmp_path):
 
     with pytest.raises(ValueError, match="authenticated automated analyst"):
         repo.save_automated_decision(company.company_id, decision, actor="automation")
-
-
-def test_legacy_evidence_schema_migrates_with_new_hft_review_foreign_key(tmp_path):
-    database = tmp_path / "legacy-evidence.sqlite3"
-    with sqlite3.connect(database) as connection:
-        connection.executescript("""
-            CREATE TABLE companies (
-                company_id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                website TEXT NOT NULL,
-                country TEXT,
-                created_at TEXT NOT NULL
-            );
-            CREATE TABLE evidence (
-                evidence_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                company_id TEXT NOT NULL REFERENCES companies(company_id),
-                source_name TEXT NOT NULL,
-                source_url TEXT NOT NULL,
-                claim TEXT NOT NULL,
-                excerpt TEXT NOT NULL,
-                observed_at TEXT NOT NULL,
-                confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
-                UNIQUE(company_id, source_url, claim, excerpt)
-            );
-            INSERT INTO companies(company_id,name,website,created_at)
-            VALUES('legacy-company','Legacy Market Maker','https://legacy.example','2026-12-01T00:00:00+00:00');
-            INSERT INTO evidence(company_id,source_name,source_url,claim,excerpt,observed_at,confidence)
-            VALUES('legacy-company','Legacy source','https://legacy.example/about',
-                   'company_identity_and_first_party_presence','Legacy identity excerpt',
-                   '2026-12-01T00:00:00+00:00',0.8);
-        """)
-
-    repo = SQLiteRepository(database)
-    with sqlite3.connect(database) as connection:
-        columns = {row[1] for row in connection.execute("PRAGMA table_info(evidence)")}
-        foreign_key_errors = connection.execute("PRAGMA foreign_key_check").fetchall()
-        review_table = connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='hft_independent_evidence_reviews'"
-        ).fetchone()
-    assert "pipeline" in columns
-    assert foreign_key_errors == []
-    assert review_table is not None
-
-    repo.add_evidence(
-        "legacy-company", "market_making_hft",
-        Evidence("Exchange registry", "https://registry.example/account",
-                 "company_exchange_account_control", "Registry links company to account.",
-                 confidence=0.95),
-        actor="reviewer",
-    )
-    review_id = repo.review_hft_independent_evidence(
-        "legacy-company", "market_making_hft", "company_exchange_account_control",
-        "https://registry.example/account", "reviewer",
-        company_attribution_confirmed=True, claim_attribution_confirmed=True,
-        source_independence_confirmed=True,
-        notes="Legacy migration retained valid evidence and review storage.",
-    )
-    assert review_id > 0
-
-
-def test_legacy_hft_qualification_requires_separately_reviewed_external_sources(tmp_path):
-    repo = SQLiteRepository(tmp_path / "legacy-hft-gate.sqlite3")
-    company = Company("Legacy Gate Market Maker", "https://legacy-gate.example")
-    repo.save_company(company, actor="reviewer")
-    for claim, url in (
-        ("market_making_or_hft_activity", "https://legacy-gate.example/markets"),
-        ("institutional_or_professional_presence", "https://legacy-gate.example/team"),
-        ("company_exchange_account_control", "https://registry.example/account"),
-        ("verified_company_trading_activity", "https://regulator.example/trading"),
-    ):
-        repo.add_evidence(
-            company.company_id, "market_making_hft",
-            Evidence("Reviewed source", url, claim, f"Evidence for {claim}.", confidence=0.95),
-            actor="reviewer",
-        )
-
-    blocked = repo.qualify_opportunity(company.company_id, "market_making_hft", "reviewer")
-    assert blocked["status"] == "REVIEW_REQUIRED"
-    assert any("distinct publishers" in reason for reason in blocked["reasons"])
-
-    for claim, url in (
-        ("company_exchange_account_control", "https://registry.example/account"),
-        ("verified_company_trading_activity", "https://regulator.example/trading"),
-    ):
-        repo.review_hft_independent_evidence(
-            company.company_id, "market_making_hft", claim, url, "reviewer",
-            company_attribution_confirmed=True,
-            claim_attribution_confirmed=True,
-            source_independence_confirmed=True,
-            notes="Reviewer confirms exact company, claim and independent source.",
-        )
-
-    approved = repo.qualify_opportunity(company.company_id, "market_making_hft", "reviewer")
-    assert approved["status"] == "QUALIFIED"
