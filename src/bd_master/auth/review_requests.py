@@ -321,6 +321,8 @@ def decide_review_action_request(
         payload.setdefault("country", None)
     if operation == "first_party_verification.review":
         payload.setdefault("notes", row["notes"])
+    if operation == "hft_corroboration.review":
+        payload.setdefault("notes", row["notes"])
 
     if decision == "REJECT":
         request_payload = {
