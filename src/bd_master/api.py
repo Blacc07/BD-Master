@@ -33,7 +33,7 @@ from bd_master.database.repository import IdempotencyConflictError, SQLiteReposi
 
 _LOG = logging.getLogger("bd_master.reviewer_api")
 _MAX_BODY_BYTES = 65_536
-_IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
+_IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9._:-]{16,128}$")
 
 
 def _unique_object(pairs):
@@ -92,7 +92,7 @@ class ReviewerAPI:
     def _idempotency(environ) -> str:
         value = environ.get("HTTP_IDEMPOTENCY_KEY", "")
         if not isinstance(value, str) or not _IDEMPOTENCY_KEY.fullmatch(value):
-            raise ValueError("A valid Idempotency-Key header (8-128 characters) is required")
+            raise ValueError("A valid Idempotency-Key header (16-128 characters) is required")
         return value
 
     def _dispatch(self, path: str, payload: dict, principal, key: str):
