@@ -96,9 +96,7 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     assert "Require private repository before handling lead reports" not in workflow
     assert "BD_MASTER_REPORT_ENCRYPTION_KEY" in workflow
     assert "Validate all production secrets before any discovery or state mutation" in workflow
-    assert "State, report and analyst secrets must be three distinct values." in workflow
-    assert 'if [ "${#value}" -lt 32 ]; then' in workflow
-    assert 'case "$value" in' in workflow
+    assert "python scripts/validate_production_secrets.py" in workflow
     assert "BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}" in workflow
     assert "BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}" in workflow
     assert "BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}" in workflow
