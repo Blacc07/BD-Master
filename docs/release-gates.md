@@ -52,7 +52,7 @@ or role/capability fields.
 
 The WSGI application is `bd_master.api:ReviewerAPI` and can be started with `python -m bd_master.api`. Startup fails unless `BD_MASTER_DB_PATH` and all Entra configuration values above are present. The development server binds to `127.0.0.1:8765` by default; it is not a TLS server and must remain behind an approved TLS-terminating reverse proxy with access controls, rate limits, request logging, and health monitoring. No permissive CORS policy is enabled.
 
-Mutation requests require a verified bearer token, `Content-Type: application/json`, a bounded body (64 KiB maximum), duplicate-key-free JSON object, and an `Idempotency-Key` header (8–128 characters). Responses use `Cache-Control: no-store` and generic error bodies. Routes are limited to signal review/promotion, HFT independent-evidence review, public-contact candidate review, first-party verification review, and reviewer-admin request/decision. Each route invokes a fixed protected service; request payloads cannot select capabilities or operation identifiers.
+Mutation requests require a verified bearer token, `Content-Type: application/json`, a bounded body (64 KiB maximum), duplicate-key-free JSON object, and an `Idempotency-Key` header (8–128 characters). Responses use `Cache-Control: no-store` and generic error bodies. The API exposes a closed set of direct review routes plus persisted maker/checker requests for evidence creation, reviewed commercial metrics, first-party payment claims, crypto-payment external corroboration, HFT external corroboration, signal promotion, first-party verification, and public-contact review. Operation names are accepted only from a server-side allowlist; callers cannot supply capability names. Critical identity, HFT independence, and crypto-payment publication/period attestations are required from the authenticated checker at decision time, not from the maker.
 
 The first reviewer administrators are bootstrapped offline from the protected application host using two separately authenticated Entra access tokens:
 
@@ -65,13 +65,17 @@ python -m bd_master.bootstrap_reviewers
 
 Both tokens must satisfy the same tenant, client allowlist, app-role, and authentication-context policy as normal API requests. The bootstrap requires two distinct subjects in the same tenant, runs only when the reviewer registry is empty, inserts both administrators with the minimal `reviewers:administer`, `signals:read`, and `audit:read` grants, and writes two outbox events atomically. The command removes both token variables from its process environment before authentication. It cannot be repeated after any reviewer exists. The two administrators can then use the maker/checker admin-request API to provision other reviewers. Restrict bootstrap to an approved console session and remove token material from the shell/session immediately after use.
 
-Available endpoints (all POST except `/health`):
+Available endpoints:
 
 - `/v1/reviews/signals/{signal_id}`
 - `/v1/reviews/signals/{signal_id}/promote`
 - `/v1/reviews/hft-independent-evidence`
 - `/v1/reviews/public-contact-candidates/{candidate_id}`
 - `/v1/reviews/first-party-verifications/{assessment_id}`
+- `POST /v1/review-requests` — create a persisted maker request for an allowlisted operation
+- `GET /v1/review-requests` — list capability-filtered pending requests
+- `POST /v1/review-requests/{request_id}/decision` — checker approval/rejection with operation-specific attestations
+- `GET /v1/reviewer-admin/requests` — list pending reviewer-administration requests
 - `/v1/reviewer-admin/requests`
 - `/v1/reviewer-admin/requests/{request_id}/decision`
 
@@ -108,10 +112,7 @@ capability. The protected route and persistence layer must still record the
 maker identity and call this helper; no production route is enabled by this
 policy module alone.
 
-The operation allowlist and separation helper are an authorization foundation,
-not a completed separation-of-duties deployment. Administrative provisioning,
-operation-specific policy review, route integration, and end-to-end tests
-remain mandatory.
+The operation allowlist and separation helper are integrated with the protected reviewer API and persisted maker/checker workflow. Runtime tenant policy, real-tenant end-to-end tests, independent security review, and production deployment acceptance remain mandatory.
 
 
 ## Atomic review transaction boundary
@@ -124,8 +125,7 @@ audit-outbox event plus immutable response in the same `BEGIN IMMEDIATE`
 transaction. The callback must use only the supplied SQLite connection.
 Failures roll back all state, audit, and idempotency writes together.
 
-The primitive is not called by every legacy repository method. The CLI mutation handlers now fail closed; direct Python repository calls remain a privileged bypass until the remaining legacy methods are removed or made fail-closed. The WSGI API is the supported protected entry point, but it is not enabled in production until deployment and real-tenant acceptance gates pass. Tests exercise transaction commit, replay, conflict, rollback,
-authorization denial, and maker-checker behavior.
+The primitive is not called by every legacy repository method. The CLI mutation handlers now fail closed; direct Python repository calls remain a privileged bypass until the remaining legacy methods are removed or made fail-closed. The WSGI API is the supported protected entry point, but it is not enabled in production until deployment and real-tenant acceptance gates pass. The qualification adapter now fails closed on evidence without a matching immutable audit-outbox event and on persisted metrics without a protected metric event; first-party identity, HFT independent evidence, and crypto-payment activity have additional review-record checks. Tests cover transaction commit, replay, conflict, rollback, authorization denial, and maker-checker behavior, but the latest GitHub Actions jobs have failed before executing any workflow steps, so no exact-head test pass is established.
 
 
 ## Independent audit sink
