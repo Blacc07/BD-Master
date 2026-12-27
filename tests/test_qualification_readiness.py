@@ -36,10 +36,23 @@ def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evid
         evidence_id = int(cursor.lastrowid)
         event_type = ("first_party_verification.reviewed"
                       if claim == "company_identity_and_first_party_presence"
+                      else "hft_independent_evidence.reviewed"
+                      if claim in {"company_exchange_account_control", "verified_company_trading_activity"}
                       else "pipeline_evidence.created")
         details = ({"decision":"APPROVE_AS_EVIDENCE","evidence_ids":[evidence_id]}
                    if claim == "company_identity_and_first_party_presence"
                    else {"evidence_id":evidence_id})
+        if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+            connection.execute(
+                """INSERT INTO hft_independent_evidence_reviews(
+                       evidence_id,company_id,pipeline,claim,source_url,reviewer,reviewed_at,
+                       company_attribution_confirmed,claim_attribution_confirmed,
+                       source_independence_confirmed,notes
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (evidence_id, company_id, pipeline, claim, source_url,
+                 "fixture-checker", observed, 1, 1, 1,
+                 "Fixture confirms independent company and claim attribution."),
+            )
         repo._insert_audit_outbox_event(
             connection, event_id=f"fixture-{company_id}-{evidence_id}",
             event_type=event_type, actor_issuer="https://fixture-issuer",
