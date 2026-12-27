@@ -68,3 +68,8 @@ Research CLI commands may persist source observations, first-party assessments, 
 ## Legacy CLI initialization hardening
 
 The `review set-state` and `review promote` legacy CLI commands now reject the actor-label mutation path before constructing `SQLiteRepository`. This avoids even creating/initializing a database as a side effect of a command that is deliberately disabled. Regression coverage replaces the repository factory with a test failure, proving the guard fires first. Read-only list/export commands retain their existing repository access. This does not make the legacy repository methods safe for untrusted direct callers; they remain internal-only and are still a release blocker until call sites are migrated or the methods are removed/fail-closed.
+
+
+## HFT legacy research-command guard ordering
+
+The `research hft-review-corroboration` legacy CLI branch now checks the protected-reviewer API requirement before opening the repository or loading the company record. This aligns it with the other disabled reviewer CLI commands and prevents database initialization or read-side effects on a command that must fail closed. Regression coverage makes repository construction fatal if reached. This does not replace the authenticated HTTP workflow; it only closes the CLI ordering gap.
