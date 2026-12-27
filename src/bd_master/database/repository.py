@@ -2558,7 +2558,9 @@ class SQLiteRepository:
                             "status": "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
                             "submission_eligible": False,
                             "outreach_authorized": False,
-                            "opportunity_score": None,
+                            "opportunity_score": recommendation.get("service_fit_score"),
+                            "service_fit_score": recommendation.get("service_fit_score"),
+                            "service_fit_score_method": recommendation.get("service_fit_score_method"),
                             "evidence_confidence": confidence,
                             "reviewed_evidence_count": len(relevant_evidence),
                             "score_breakdown": recommendation["matched_metrics"],
@@ -2579,9 +2581,9 @@ class SQLiteRepository:
                     continue
         prospects.sort(
             key=lambda item: (
-                max((match.get("matched_metrics", {}).get("buying_signals", {}).get("value", 0)
-                     for match in item["service_recommendations"]), default=0),
+                item.get("service_fit_score") or 0,
                 item["evidence_confidence"],
+                item["service_recommendation"].get("matched_metrics", {}).get("buying_signals", {}).get("value", 0),
                 item["name"].casefold(),
             ),
             reverse=True,
