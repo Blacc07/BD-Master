@@ -1221,7 +1221,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
         Pipeline.CRYPTO_PAYMENTS.value: {
             "company_identity_and_first_party_presence": "identity",
             "operational_business": "operations",
-            "crypto_payment_product_or_infrastructure": "payments",
+            "crypto_payment_integration_intent": "payment-intent",
             "business_customer_or_merchant_focus": "merchants",
             "verified_payment_activity": "https://payments-registry.test/activity",
             "commercial_capacity": "capacity",
