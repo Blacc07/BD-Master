@@ -77,6 +77,7 @@ def test_service_prospect_queue_finds_payment_buyers_without_legacy_qualificatio
     assert prospect["outreach_authorized"] is False
     assert prospect["score_breakdown"]["ability_to_pay"] == 80.0
     assert prospect["service_id"] == "crypto-payment-infrastructure"
+    assert prospect["opportunity_type"] == "crypto_payments_integration"
     assert prospect["service_name"] == "Crypto Payment Infrastructure"
     assert len(prospect["opportunity_id"]) == 64
     assert prospect["service_recommendations"][0]["service_id"] == "crypto-payment-infrastructure"
@@ -206,6 +207,7 @@ def test_service_prospect_queue_finds_cex_dex_liquidity_buyer_without_hft_activi
 
     assert len(prospects) == 1
     assert prospects[0]["service_id"] == "cex-dex-liquidity-management"
+    assert prospects[0]["opportunity_type"] == "cex_dex_liquidity"
     assert prospects[0]["service_recommendation"]["service_id"] == "cex-dex-liquidity-management"
     assert prospects[0]["submission_eligible"] is False
     assert prospects[0]["outreach_authorized"] is False
@@ -248,10 +250,10 @@ def test_company_with_two_service_fits_emits_two_distinct_opportunities(monkeypa
     monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {})
     recommendations = [
         {"service_id": "hft-market-making", "service_name": "HFT & Market Making",
-         "matched_claims": ["buying_signals"], "matched_metrics": {},
+         "opportunity_type": "hft", "matched_claims": ["buying_signals"], "matched_metrics": {},
          "pitch_brief": {"decision_maker": {}}},
         {"service_id": "cex-dex-liquidity-management", "service_name": "CEX/DEX Liquidity Management",
-         "matched_claims": ["buying_signals"], "matched_metrics": {},
+         "opportunity_type": "cex_dex_liquidity", "matched_claims": ["buying_signals"], "matched_metrics": {},
          "pitch_brief": {"decision_maker": {}}},
     ]
     monkeypatch.setattr(
@@ -280,13 +282,14 @@ def test_service_prospect_opportunities_persist_idempotently_with_audit(tmp_path
         website="https://persistent.example",
     ))
     opportunity_id = __import__("hashlib").sha256(
-        b"co-persist:cex-dex-liquidity-management"
+        b"co-persist:cex-dex-liquidity-management:cex_dex_liquidity"
     ).hexdigest()
     prospect = {
         "opportunity_id": opportunity_id,
         "company_id": "co-persist",
         "pipeline": "market_making_hft",
         "service_id": "cex-dex-liquidity-management",
+        "opportunity_type": "cex_dex_liquidity",
         "status": "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
         "submission_eligible": False,
         "outreach_authorized": False,
@@ -340,7 +343,7 @@ def test_service_prospect_persistence_rejects_pipeline_service_mismatch(tmp_path
         "reviewed_evidence_count": 1,
     }
     import pytest
-    with pytest.raises(ValueError, match="identity, service, or pipeline"):
+    with pytest.raises(ValueError, match="identity, service, opportunity type, or pipeline"):
         repo.save_service_prospect_opportunities([invalid])
 
 
