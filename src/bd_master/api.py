@@ -253,11 +253,11 @@ def _validate_application_database_path(database_path: str) -> str:
 
 def create_app(environ=None):
     env = os.environ if environ is None else environ
-    if env.get("BD_REVIEW_API_ENABLED", "").strip().lower() != "true":
-        raise RuntimeError("BD_REVIEW_API_ENABLED=true is required to activate reviewer routes")
     database_path = env.get("BD_MASTER_DB_PATH", "").strip()
     if not database_path:
         raise RuntimeError("BD_MASTER_DB_PATH must identify the protected application database")
+    if env.get("BD_REVIEW_API_ENABLED", "").strip().lower() != "true":
+        raise RuntimeError("BD_REVIEW_API_ENABLED=true is required to activate reviewer routes")
     database_path = _validate_application_database_path(database_path)
     config = EntraReviewerConfig.from_env(env)
     return ReviewerAPI(SQLiteRepository(database_path), EntraReviewerAuthenticator(config))
