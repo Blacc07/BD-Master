@@ -380,6 +380,9 @@ def test_service_prospect_opportunities_persist_idempotently_with_audit(tmp_path
         "reviewed_evidence_count": 3,
         "score_breakdown": {"buying_signals": {"value": 80.0}},
         "service_recommendation": {"service_id": "cex-dex-liquidity-management"},
+        "stale_evidence": [{"claim": "buying_signals", "reason": "OBSERVATION_EXCEEDS_MAXIMUM_AGE"}],
+        "stale_metrics": [{"metric": "buying_signals", "reason": "METRIC_SOURCE_EVIDENCE_STALE"}],
+        "unavailable_sources": [{"source_url": "https://source.example", "reason": "TIMEOUT"}],
         "contacts": [],
     }
 
@@ -394,7 +397,7 @@ def test_service_prospect_opportunities_persist_idempotently_with_audit(tmp_path
     assert repo.save_service_prospect_opportunities([prospect]) == 1
     with sqlite3.connect(tmp_path / "persisted-prospects.sqlite3") as connection:
         row = connection.execute(
-            "SELECT status,first_seen_at,last_seen_at,evidence_confidence FROM service_prospect_opportunities WHERE opportunity_id=?",
+            "SELECT status,first_seen_at,last_seen_at,evidence_confidence,recommendation_json FROM service_prospect_opportunities WHERE opportunity_id=?",
             (opportunity_id,),
         ).fetchone()
         discovered_count = connection.execute(
@@ -409,6 +412,11 @@ def test_service_prospect_opportunities_persist_idempotently_with_audit(tmp_path
     assert row[1] == first_seen
     assert row[2] >= first_seen
     assert row[3] == 91.0
+    import json
+    stored_recommendation = json.loads(row[4])
+    assert stored_recommendation["research_context"]["stale_evidence"][0]["reason"] == "OBSERVATION_EXCEEDS_MAXIMUM_AGE"
+    assert stored_recommendation["research_context"]["stale_metrics"][0]["reason"] == "METRIC_SOURCE_EVIDENCE_STALE"
+    assert stored_recommendation["research_context"]["unavailable_sources"][0]["reason"] == "TIMEOUT"
     assert discovered_count == 1
     assert refreshed_count == 1
 
