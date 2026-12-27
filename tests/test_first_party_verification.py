@@ -33,6 +33,7 @@ def test_verifies_exact_identity_and_direct_hft_disclosure():
     assert claims == {
         "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
+        "market_making_activity",
         "institutional_or_professional_presence",
     }
     assert result["commercial_metrics"] == {}
@@ -331,3 +332,15 @@ def test_current_crypto_acceptance_is_not_misclassified_as_integration_intent():
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "crypto_payment_integration_intent" not in claims
     assert "business_customer_or_merchant_focus" in claims
+
+
+def test_extracts_hft_activity_as_a_distinct_reviewed_claim():
+    result = verify_first_party_page(
+        _company(),
+        _page("Example Market Makers operates high-frequency trading and low-latency trading systems."),
+        "market_making_hft",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "hft_activity" in claims
+    assert "market_making_activity" not in claims
