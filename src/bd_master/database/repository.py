@@ -454,17 +454,11 @@ def _review_hft_external_corroboration_on_connection(
          json.dumps(review_payload, sort_keys=True)),
     )
     review_id = int(cursor.lastrowid)
-    connection.execute(
-        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
-           VALUES(?,?,?,?,?)""",
-        (company_id, "hft_external_corroboration_reviewed", reviewer.strip(),
-         json.dumps(review_payload, sort_keys=True), reviewed_at),
-    )
-        return {
-    "review_id": review_id, "corroboration_id": corroboration_id,
-    "decision": decision, "metric_id": metric_id, "evidence_id": evidence_id,
-    "reviewed_by": reviewer.strip(), "reviewed_at": reviewed_at,
-        }
+    return {
+        "review_id": review_id, "corroboration_id": corroboration_id,
+        "decision": decision, "metric_id": metric_id, "evidence_id": evidence_id,
+        "reviewed_by": reviewer.strip(), "reviewed_at": reviewed_at,
+    }
 
 
 class SQLiteRepository:
