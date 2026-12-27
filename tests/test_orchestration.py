@@ -1226,7 +1226,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
     from datetime import datetime, timezone
     from bd_master.database.repository import SQLiteRepository
     from bd_master.discovery.signals import DiscoverySignal
-    from bd_master.models import Company, Evidence
+    from bd_master.models import Company
 
     observed_at = datetime.now(timezone.utc)
     discovery_signals = {
