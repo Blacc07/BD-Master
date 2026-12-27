@@ -448,7 +448,12 @@ def match_services_to_prospect_evidence(
         {"buying_signals": 60, "professional_maturity": 65},
         ("liquidity_and_trading_activity", "commercial_capacity"),
         ("company_identity_and_first_party_presence",
-         "institutional_or_professional_presence", "commercial_capacity", "hft_activity"),
+         "institutional_or_professional_presence", "commercial_capacity", "hft_activity",
+         "market_making_or_hft_activity"),
+        exclude_signal_patterns=(
+            r"\b(?:we|our company|our team)\s+(?:provide|offers?|delivers?|operates?)\b",
+            r"\bprovides?\b.{0,80}\b(?:to clients|for clients|to exchanges)\b",
+        ),
     )
     if hft_match:
         matches.append(hft_match)
