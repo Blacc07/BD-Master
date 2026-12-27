@@ -7,6 +7,22 @@ from bd_master.models import Company
 from bd_master.qualification.readiness import qualification_readiness
 
 
+def _hft_metrics():
+    names = (
+        "liquidity_and_trading_activity", "market_quality_need",
+        "professional_maturity", "buying_signals", "ability_to_pay",
+    )
+    return {
+        name: {
+            "value": 80,
+            "source_url": "https://example.com/evidence",
+            "observed_at": "2026-12-23T10:00:00+00:00",
+            "method": "Explicitly supplied analyst rubric; no inferred values",
+        }
+        for name in names
+    }
+
+
 def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evidence"):
     observed = datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc).isoformat()
     with repo._connect() as connection:
