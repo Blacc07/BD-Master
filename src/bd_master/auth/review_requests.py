@@ -56,6 +56,11 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
         for field in ("source_identity_confirmed", "claim_attribution_confirmed"):
             if field in payload and not isinstance(payload[field], bool):
                 raise ValueError(f"{field} must be boolean")
+        if payload["decision"] == "APPROVE_AS_EVIDENCE" and (
+            payload.get("source_identity_confirmed") is not True
+            or payload.get("claim_attribution_confirmed") is not True
+        ):
+            raise ValueError("First-party approval requires both explicit identity and claim-attribution confirmations")
         if "notes" in payload and not isinstance(payload["notes"], str):
             raise ValueError("notes must be text")
     elif operation == "hft_independent_evidence.review":
