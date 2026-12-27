@@ -97,7 +97,7 @@ def test_protected_transaction_commits_mutation_audit_and_idempotency_together(t
     assert event["actor_issuer"] == ISSUER
     assert event["actor_subject"] == SUBJECT
     event_payload = json.loads(event["payload_json"])
-    assert event_payload["operation"] == "signal.review"
+    assert event_payload["operation"] == "signal.promote"
     assert event_payload["authentication"] == {
         "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
         "auth_contexts": ["c1"],
