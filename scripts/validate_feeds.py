@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from bd_master.discovery.config import load_feeds
+from bd_master.discovery.rss import _SameHostHTTPSRedirectHandler
 
 MAX_FEED_BYTES = 2_000_000
 REQUEST_TIMEOUT_SECONDS = 20
@@ -22,7 +23,8 @@ def validate_feed(
     opener: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
     """Fetch and validate one bounded RSS/Atom feed without leaking URL details."""
-    open_url = opener or urllib.request.urlopen
+    safe_opener = urllib.request.build_opener(_SameHostHTTPSRedirectHandler()).open
+    open_url = opener or safe_opener
     try:
         request = urllib.request.Request(
             feed.url,
@@ -60,12 +62,16 @@ def validate_feed(
     except Exception as exc:
         # Exception strings from URL libraries can contain full URLs and query
         # parameters. Keep public Actions output diagnostic without echoing them.
-        return {
+        failure = {
             "feed": feed.name,
             "pipeline": feed.pipeline.value,
             "result": "error",
             "error_type": type(exc).__name__,
         }
+        status = getattr(exc, "code", None)
+        if isinstance(status, int):
+            failure["http_status"] = status
+        return failure
 
 
 def validate_feeds(
