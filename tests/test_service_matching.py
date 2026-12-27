@@ -329,6 +329,8 @@ def test_crypto_payment_signal_classifier_distinguishes_buyers_partners_and_prov
 
     cases = [
         ("We provide stablecoin payment processing to merchants.", "provider_activity"),
+        ("KSNET completed a Crypto.com Pay stablecoin payment checkout POC with Shinhan Bank.", "provider_activity"),
+        ("The company announced commercial rollout of its DG Stablecoin Payment Service.", "provider_activity"),
         ("We have joined the Circle Alliance Program to build stablecoin payment services.", "partner_channel"),
         ("We plan to develop stablecoin-based domestic payment services.", "internal_build"),
         ("We are seeking an external stablecoin payment processor for our platform.", "unclassified"),
