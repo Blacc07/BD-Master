@@ -1,0 +1,61 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from bd_master.auth.bootstrap import bootstrap_initial_reviewers
+from bd_master.auth.entra import ReviewerAuthorizationError, ReviewerPrincipal
+from bd_master.database.repository import SQLiteRepository
+
+
+TENANT = "11111111-2222-3333-4444-555555555555"
+ISSUER = f"https://login.microsoftonline.com/{TENANT}/v2.0"
+
+
+def principal(subject):
+    return ReviewerPrincipal(
+        issuer=ISSUER, subject=subject, tenant_id=TENANT,
+        client_id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        token_roles=frozenset({"Reviewer"}), auth_contexts=frozenset({"c1"}),
+    )
+
+
+def test_bootstrap_creates_two_distinct_minimal_admins_and_audit_events(tmp_path):
+    repo = SQLiteRepository(tmp_path / "bootstrap.sqlite3")
+    result = bootstrap_initial_reviewers(repo, principal("admin-a"), principal("admin-b"))
+    assert result["status"] == "BOOTSTRAPPED"
+    assert len(result["reviewers"]) == 2
+    with repo._connect() as connection:
+        assert connection.execute("SELECT count(*) FROM reviewer_principals WHERE enabled=1").fetchone()[0] == 2
+        grants = connection.execute(
+            "SELECT subject,capability FROM reviewer_capabilities ORDER BY subject,capability"
+        ).fetchall()
+        assert len(grants) == 6
+        events = connection.execute(
+            "SELECT count(*) FROM audit_outbox_events WHERE event_type='reviewer.bootstrap.completed'"
+        ).fetchone()[0]
+        assert events == 2
+
+
+def test_bootstrap_is_one_time_and_does_not_regrant_existing_registry(tmp_path):
+    repo = SQLiteRepository(tmp_path / "bootstrap-once.sqlite3")
+    bootstrap_initial_reviewers(repo, principal("admin-a"), principal("admin-b"))
+    with pytest.raises(ReviewerAuthorizationError, match="already closed"):
+        bootstrap_initial_reviewers(repo, principal("admin-c"), principal("admin-d"))
+    with repo._connect() as connection:
+        assert connection.execute("SELECT count(*) FROM reviewer_principals").fetchone()[0] == 2
+
+
+def test_bootstrap_rejects_same_person_and_cross_tenant_pair(tmp_path):
+    repo = SQLiteRepository(tmp_path / "bootstrap-invalid.sqlite3")
+    with pytest.raises(ReviewerAuthorizationError, match="two distinct"):
+        bootstrap_initial_reviewers(repo, principal("same"), principal("same"))
+    other = ReviewerPrincipal(
+        issuer="https://login.microsoftonline.com/22222222-3333-4444-5555-666666666666/v2.0",
+        subject="admin-c", tenant_id="22222222-3333-4444-5555-666666666666",
+        client_id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        token_roles=frozenset({"Reviewer"}), auth_contexts=frozenset({"c1"}),
+    )
+    with pytest.raises(ReviewerAuthorizationError, match="same configured"):
+        bootstrap_initial_reviewers(repo, principal("admin-a"), other)
+    with repo._connect() as connection:
+        assert connection.execute("SELECT count(*) FROM reviewer_principals").fetchone()[0] == 0
