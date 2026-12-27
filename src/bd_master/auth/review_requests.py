@@ -168,6 +168,19 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
             raise ValueError("HFT approval requires company, claim and independent-publisher confirmations")
         if "notes" in payload and not isinstance(payload["notes"], str):
             raise ValueError("notes must be text")
+        if payload["decision"] == "APPROVE_AS_EVIDENCE":
+            if payload.get("claim_category") not in {
+                "MARKET_MAKING", "HIGH_FREQUENCY_OR_PROPRIETARY_TRADING",
+                "INSTITUTIONAL_MARKET_ACTIVITY",
+            }:
+                raise ValueError("HFT claim category is invalid")
+            for field in ("metric_name", "method"):
+                if not isinstance(payload.get(field), str) or not payload[field].strip():
+                    raise ValueError(f"{field} must be non-empty text")
+            for field, low, high in (("metric_value", 0, 100), ("evidence_confidence", 0, 1)):
+                value = payload.get(field)
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+                    raise ValueError(f"{field} is outside its permitted range")
 
 
 def _lookup(connection, principal_id):
