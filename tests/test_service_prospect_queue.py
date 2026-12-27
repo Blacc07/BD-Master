@@ -302,19 +302,27 @@ def test_service_prospect_opportunities_persist_idempotently_with_audit(tmp_path
             (opportunity_id,),
         ).fetchone()[0]
     assert repo.save_service_prospect_opportunities([prospect]) == 1
+    prospect["evidence_confidence"] = 91.0
+    assert repo.save_service_prospect_opportunities([prospect]) == 1
     with sqlite3.connect(tmp_path / "persisted-prospects.sqlite3") as connection:
         row = connection.execute(
-            "SELECT status,first_seen_at,last_seen_at FROM service_prospect_opportunities WHERE opportunity_id=?",
+            "SELECT status,first_seen_at,last_seen_at,evidence_confidence FROM service_prospect_opportunities WHERE opportunity_id=?",
             (opportunity_id,),
         ).fetchone()
-        audit_count = connection.execute(
+        discovered_count = connection.execute(
             "SELECT COUNT(*) FROM audit_events WHERE entity_id=? AND action='service_prospect_opportunity_discovered'",
+            (opportunity_id,),
+        ).fetchone()[0]
+        refreshed_count = connection.execute(
+            "SELECT COUNT(*) FROM audit_events WHERE entity_id=? AND action='service_prospect_opportunity_refreshed'",
             (opportunity_id,),
         ).fetchone()[0]
     assert row[0] == "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW"
     assert row[1] == first_seen
     assert row[2] >= first_seen
-    assert audit_count == 1
+    assert row[3] == 91.0
+    assert discovered_count == 1
+    assert refreshed_count == 1
 
 
 def test_service_prospect_persistence_rejects_pipeline_service_mismatch(tmp_path):
