@@ -234,6 +234,7 @@ def match_services_to_prospect_evidence(
     if pipeline == "crypto_payments":
         for match in base_matches:
             match["opportunity_type"] = "crypto_payments_integration"
+            match["pitch_brief"]["opportunity_type"] = "crypto_payments_integration"
         return base_matches
 
     evidence_by_claim: dict[str, list[dict[str, Any]]] = {}
@@ -262,6 +263,8 @@ def match_services_to_prospect_evidence(
         if match.get("service_id") == "cex-dex-liquidity-management":
             item = dict(match)
             item["opportunity_type"] = "cex_dex_liquidity"
+            item["pitch_brief"] = dict(match["pitch_brief"])
+            item["pitch_brief"]["opportunity_type"] = "cex_dex_liquidity"
             expanded.append(item)
             continue
         if match.get("service_id") != "hft-market-making":
