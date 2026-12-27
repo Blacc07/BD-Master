@@ -164,3 +164,20 @@ Liquidity evidence must distinguish a buyer-side requirement from a venue-side p
 - `unclassified`: retain the evidence for analyst review without promotion.
 
 The triage helper `classify_liquidity_opportunity_signal` is deliberately a research classifier, not a qualification engine. It must not alter hard qualification gates, score dimensions, service catalogue IDs, CRM submission eligibility or outreach permissions. A separate, attributable procurement/outsourcing signal is still required before a company can qualify as a paid managed-service buyer. The same legal entity may legitimately have distinct partner-channel and paid-buyer records only when each record has its own evidence, use case, review decision and next action.
+
+
+### Persisted liquidity evidence dispositions
+
+The research queue now classifies liquidity-related evidence excerpts as
+`partner_channel`, `internal_build`, `provider_activity`, or
+`unclassified`. These labels are persisted in each service prospect's
+`service_recommendation.evidence_dispositions` payload and included in the
+CSV export as `evidence_dispositions_json`.
+
+Evidence classified as a partner channel, internal build, or existing provider
+activity is excluded from the evidence passed into paid-service prospect
+matching. It remains visible in the disposition audit metadata, but it cannot
+supply paid-buyer intent. Unclassified evidence remains subject to the existing
+claim, identity, independent-source, metric, analyst-review, and submission
+gates. This is a conservative triage rule, not an autonomous qualification or
+outreach authorization.
