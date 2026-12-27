@@ -99,6 +99,12 @@ def test_authentication_rejects_invalid_signed_claims(overrides):
         authenticator().authenticate(token(claims(**overrides)))
 
 
+def test_authentication_rejects_token_older_than_ninety_minutes():
+    old_iat = int((datetime.now(timezone.utc) - timedelta(minutes=91)).timestamp())
+    with pytest.raises(entra.ReviewerAuthenticationError, match="maximum permitted age"):
+        authenticator().authenticate(token(claims(iat=old_iat)))
+
+
 def test_authentication_rejects_wrong_signature_and_unsupported_algorithm():
     other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     with pytest.raises(entra.ReviewerAuthenticationError):
