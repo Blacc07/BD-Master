@@ -8,7 +8,7 @@ def test_daily_discovery_is_bound_to_protected_main_environment():
     assert "if: github.ref == 'refs/heads/main'" in workflow
     assert "name: production-state" in workflow
     assert "ref: main" in workflow
-    assert workflow.count("secrets.BD_MASTER_PRODUCTION_STATE_KEY") == 2
+    assert workflow.count("secrets.BD_MASTER_PRODUCTION_STATE_KEY") == 3
     assert "secrets.BD_MASTER_STATE_KEY" not in workflow
     assert "github.ref_name" not in workflow
     assert "workflow_dispatch:" in workflow
@@ -87,6 +87,11 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
     assert "Require private repository before handling lead reports" not in workflow
     assert "BD_MASTER_REPORT_ENCRYPTION_KEY" in workflow
+    assert "Report and database encryption keys must be different." in workflow
+    assert '[ "${#BD_MASTER_REPORT_ENCRYPTION_KEY}" -lt 32 ]' in workflow
+    assert '[ "${#BD_MASTER_PRODUCTION_STATE_KEY}" -lt 32 ]' in workflow
+    assert 'state_files="$(git ls-tree --name-only origin/bd-master-state)"' in workflow
+    assert 'if [ "$state_files" != "bd_master.sqlite3.gpg" ]; then' in workflow
     assert "Encrypt lead and readiness reports for public-repository storage" in workflow
     assert "bd-master-encrypted-lead-reports" in workflow
     assert "bd-master-reports.tar.gz.gpg" in workflow
