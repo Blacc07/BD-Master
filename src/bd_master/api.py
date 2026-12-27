@@ -9,6 +9,8 @@ import json
 import logging
 import os
 import re
+import stat
+from pathlib import Path
 from wsgiref.simple_server import make_server
 
 from bd_master.auth.admin_requests import (
@@ -212,11 +214,36 @@ class ReviewerAPI:
             return self._response(start_response, "500 Internal Server Error", {"error": "internal_error"})
 
 
+def _validate_application_database_path(database_path: str) -> str:
+    """Reject path aliases and non-regular SQLite files before opening production state."""
+    path = Path(database_path)
+    absolute = Path(os.path.abspath(path))
+    if not path.is_absolute() or path != absolute:
+        raise RuntimeError("BD_MASTER_DB_PATH must be a normalized absolute path")
+    try:
+        parent = path.parent
+        if not parent.is_dir() or parent.resolve(strict=True) != parent:
+            raise RuntimeError("BD_MASTER_DB_PATH parent must be an existing non-symlink directory")
+        for candidate in (
+            path, Path(f"{path}-wal"), Path(f"{path}-shm"), Path(f"{path}-journal"),
+        ):
+            try:
+                metadata = os.lstat(candidate)
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+                raise RuntimeError("SQLite database and sidecar paths must be regular, singly-linked files")
+    except OSError:
+        raise RuntimeError("BD_MASTER_DB_PATH could not be safely inspected") from None
+    return str(path)
+
+
 def create_app(environ=None):
     env = os.environ if environ is None else environ
     database_path = env.get("BD_MASTER_DB_PATH", "").strip()
     if not database_path:
         raise RuntimeError("BD_MASTER_DB_PATH must identify the protected application database")
+    database_path = _validate_application_database_path(database_path)
     if env.get("BD_REVIEW_API_ENABLED", "").strip().lower() != "true":
         raise RuntimeError("BD_REVIEW_API_ENABLED=true is required to activate reviewer routes")
     config = EntraReviewerConfig.from_env(env)
