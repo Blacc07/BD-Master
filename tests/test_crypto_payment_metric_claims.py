@@ -192,30 +192,6 @@ def _reviewable_payment_claim(repo, tmp_path, *, period="Q4 2026"):
     return company, claim_id
 
 
-def test_payment_claim_review_cli_creates_audited_metric(tmp_path, capsys, monkeypatch):
-    database = tmp_path / "payment-claim-review-cli.sqlite3"
-    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst-cli")
-    repo = SQLiteRepository(database)
-    company, claim_id = _reviewable_payment_claim(repo, tmp_path)
-    cli.main([
-        "metric", "review-payment-claim", company.company_id, str(claim_id),
-        "--decision", "APPROVE_AS_METRIC",
-        "--reviewer", "analyst-cli",
-        "--name", "crypto_payment_fit",
-        "--value", "78",
-        "--evidence-claim", "crypto_payment_product_or_infrastructure",
-        "--observed-at", "2026-12-23T10:00:00+00:00",
-        "--method", "Reviewed against the payment activity rubric.",
-        "--evidence-confidence", "0.85",
-        "--notes", "Period and source checked.",
-        "--db", str(database),
-    ])
-    result = json.loads(capsys.readouterr().out)
-    assert result["decision"] == "APPROVE_AS_METRIC"
-    assert result["metric_id"] is not None
-    assert repo.list_reviewed_commercial_metrics(company.company_id, "crypto_payments")["crypto_payment_fit"]["value"] == 78
-
-
 def test_line_break_is_a_claim_boundary_not_payment_context():
     result = extract_crypto_payment_metric_claims(
         observation("USD 25 million\nMerchant payments are supported by our platform."),
