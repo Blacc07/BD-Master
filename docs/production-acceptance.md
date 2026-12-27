@@ -307,10 +307,11 @@ The commercial shadow-trial research has identified:
   contingent CEX market-making mandate. It is a genuine buyer signal, but
   activation, current availability and named contracting decision-maker remain
   unverified.
-- KG Financial: a current stablecoin payments and wallet/PG integration
-  roadmap, but public evidence describes Circle Alliance collaboration rather
-  than an external supplier RFP. Treat as high-intent integration/partnership
-  development, not confirmed paid outsourcing.
+- KG Financial, Kakao Pay and Toss: current stablecoin payments, wallet/PG
+  and settlement integration roadmaps, but public evidence describes
+  Circle/Fireblocks/partner collaborations and internal product development
+  rather than external supplier RFPs. Treat as high-intent
+  integration/partnership development, not confirmed paid outsourcing.
 - No verified external HFT procurement buyer or currently open CEX/DEX
   liquidity procurement buyer has been established in this research pass.
   Internal hiring (including GoDark's liquidity leadership, Quidax's
