@@ -425,6 +425,62 @@ def test_cex_dex_liquidity_does_not_treat_passive_thin_depth_as_buyer_intent():
     assert "cex-dex-liquidity-management" not in {item["service_id"] for item in matches}
 
 
+def test_cex_dex_partner_market_maker_programme_is_not_a_paid_buyer():
+    evidence = [
+        {"claim": "company_identity_and_first_party_presence",
+         "source_url": "https://exchange.example/about",
+         "excerpt": "Example Exchange operates a digital-asset venue."},
+        {"claim": "institutional_or_professional_presence",
+         "source_url": "https://industry.example/profile/exchange",
+         "excerpt": "The venue serves institutional trading firms."},
+        {"claim": "market_quality_need",
+         "source_url": "https://exchange.example/markets",
+         "excerpt": "The venue has thin order-book depth on several listed pairs."},
+        {"claim": "buying_signals",
+         "source_url": "https://exchange.example/market-maker-program",
+         "excerpt": "We are actively seeking professional market makers globally for our venue programme."},
+    ]
+    metrics = {
+        "market_quality_need": 80.0,
+        "buying_signals": 80.0,
+        "professional_maturity": 80.0,
+        "commercial_capacity": 80.0,
+        "liquidity_and_trading_activity": 80.0,
+    }
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence, metrics, load_service_catalogue(),
+    )
+    assert "cex-dex-liquidity-management" not in {item["service_id"] for item in matches}
+
+
+def test_pair_specific_market_maker_request_matches_cex_dex_liquidity():
+    evidence = [
+        {"claim": "company_identity_and_first_party_presence",
+         "source_url": "https://foundation.example/about",
+         "excerpt": "Example Foundation operates a token ecosystem."},
+        {"claim": "institutional_or_professional_presence",
+         "source_url": "https://industry.example/profile/foundation",
+         "excerpt": "The foundation supports institutional market participants."},
+        {"claim": "market_quality_need",
+         "source_url": "https://foundation.example/markets",
+         "excerpt": "The foundation reports thin depth on its XYZ/USDC trading pair."},
+        {"claim": "buying_signals",
+         "source_url": "https://foundation.example/governance",
+         "excerpt": "We are seeking market makers for our new XYZ/USDC trading pair."},
+    ]
+    metrics = {
+        "market_quality_need": 80.0,
+        "buying_signals": 80.0,
+        "professional_maturity": 80.0,
+        "commercial_capacity": 80.0,
+        "liquidity_and_trading_activity": 80.0,
+    }
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence, metrics, load_service_catalogue(),
+    )
+    assert "cex-dex-liquidity-management" in {item["service_id"] for item in matches}
+
+
 def test_cex_dex_liquidity_accepts_explicit_external_provider_requirement():
     evidence = [
         {"claim": "market_quality_need", "source_url": "https://token.example/markets",
