@@ -4,36 +4,77 @@ import pytest
 from datetime import datetime, timedelta, timezone
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.models import Company, Evidence
+from bd_master.models import Company
 from bd_master import __main__ as cli
 
 
-def add_evidence(repo, company_id, claim, url):
-    repo.add_evidence(
-        company_id, "market_making_hft",
-        Evidence(
-            "Reviewed source", url, claim,
-            f"Reviewed excerpt for {claim}",
-            observed_at=datetime.now(timezone.utc),
-            confidence=0.95,
-        ),
-        actor="reviewer",
-    )
-    if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
-        repo.review_hft_independent_evidence(
-            company_id, "market_making_hft", claim, url, "reviewer",
-            company_attribution_confirmed=True, claim_attribution_confirmed=True,
-            source_independence_confirmed=True,
-            notes="Reviewed source identity, exact company attribution and underlying claim.",
+def add_evidence(repo, company_id, claim, url, pipeline="market_making_hft"):
+    now = datetime.now(timezone.utc).isoformat()
+    with repo._connect() as connection:
+        cursor = connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company_id, pipeline, "Reviewed source", url,
+             claim, f"Reviewed excerpt for {claim}", now, 0.95),
         )
+        evidence_id = int(cursor.lastrowid)
+        event_type = ("first_party_verification.reviewed"
+                      if claim == "company_identity_and_first_party_presence"
+                      else "pipeline_evidence.created")
+        details = ({"decision":"APPROVE_AS_EVIDENCE","evidence_ids":[evidence_id]}
+                   if claim == "company_identity_and_first_party_presence"
+                   else {"evidence_id":evidence_id})
+        if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+            connection.execute(
+                """INSERT INTO hft_independent_evidence_reviews(
+                       evidence_id,company_id,pipeline,claim,source_url,reviewer,reviewed_at,
+                       company_attribution_confirmed,claim_attribution_confirmed,
+                       source_independence_confirmed,notes
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (evidence_id, company_id, pipeline, claim, url, "fixture-reviewer", now,
+                 1, 1, 1, "Fixture confirms company, claim and source independence."),
+            )
+            event_type = "hft_independent_evidence.reviewed"
+        repo._insert_audit_outbox_event(
+            connection, event_id=f"fixture-evidence-{company_id}-{evidence_id}",
+            event_type=event_type, actor_issuer="https://fixture-issuer",
+            actor_subject="fixture-reviewer", entity_type="company", entity_id=company_id,
+            payload={"operation":"test.fixture","details":details,
+                     "maker_principal_id":["https://fixture-issuer","fixture-maker"]},
+            occurred_at=now,
+        )
+    return evidence_id
 
 
-def add_hft_metric(repo, company_id, name, value, url):
-    return repo.save_reviewed_commercial_metric(
-        company_id, "market_making_hft", name, value, url,
-        datetime.now(timezone.utc).isoformat(),
-        "Reviewed metric rubric v1", "analyst",
-    )
+def add_metric(repo, company_id, pipeline, name, value, url, observed, method):
+    with repo._connect() as connection:
+        now = datetime.now(timezone.utc).isoformat()
+        cursor = connection.execute(
+            """INSERT INTO reviewed_commercial_metrics(
+                   company_id,pipeline,metric_name,value,source_url,observed_at,
+                   method,reviewed_by,reviewed_at,created_at
+               ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (company_id, pipeline, name, value, url, observed, method,
+             "fixture-reviewer", now, now),
+        )
+        metric_id = int(cursor.lastrowid)
+        repo._insert_audit_outbox_event(
+            connection, event_id=f"fixture-metric-{company_id}-{metric_id}",
+            event_type="commercial_metric.reviewed",
+            actor_issuer="https://fixture-issuer", actor_subject="fixture-reviewer",
+            entity_type="company", entity_id=company_id,
+            payload={"operation":"test.fixture","details":{"metric_id":metric_id},
+                     "maker_principal_id":["https://fixture-issuer","fixture-maker"]},
+            occurred_at=now,
+        )
+    return metric_id
+
+
+def add_hft_metric(repo, company_id, name, value, url, observed=None):
+    observed = observed or datetime.now(timezone.utc).isoformat()
+    return add_metric(repo, company_id, "market_making_hft", name, value, url,
+                      observed, "Reviewed metric rubric v1")
 
 
 def test_reviewed_metric_storage_is_audited_and_latest_observation_wins(tmp_path):
@@ -44,22 +85,13 @@ def test_reviewed_metric_storage_is_audited_and_latest_observation_wins(tmp_path
                  "https://maker.example/markets")
 
     now = datetime.now(timezone.utc)
-    first = repo.save_reviewed_commercial_metric(
-        company.company_id, "market_making_hft", "liquidity_and_trading_activity",
-        65, "https://maker.example/markets", (now - timedelta(minutes=2)).isoformat(),
-        "Reviewed metric rubric v1", "analyst",
-    )
+    first = add_hft_metric(repo, company.company_id, "liquidity_and_trading_activity",
+                     65, "https://maker.example/markets", (now - timedelta(minutes=2)).isoformat())
     observed = (now - timedelta(minutes=1)).isoformat()
-    second = repo.save_reviewed_commercial_metric(
-        company.company_id, "market_making_hft", "liquidity_and_trading_activity",
-        82, "https://maker.example/markets", observed,
-        "Reviewed metric rubric v1", "analyst",
-    )
-    duplicate = repo.save_reviewed_commercial_metric(
-        company.company_id, "market_making_hft", "liquidity_and_trading_activity",
-        82, "https://maker.example/markets", observed,
-        "Reviewed metric rubric v1", "analyst",
-    )
+    second = add_hft_metric(repo, company.company_id, "liquidity_and_trading_activity",
+                      82, "https://maker.example/markets", observed)
+    duplicate = add_hft_metric(repo, company.company_id, "liquidity_and_trading_activity",
+                      82, "https://maker.example/markets", observed)
 
     metrics = repo.list_reviewed_commercial_metrics(
         company.company_id, "market_making_hft",
@@ -98,17 +130,12 @@ def test_metric_storage_rejects_naive_time_and_nonstandard_https_port(tmp_path):
     add_evidence(repo, company.company_id, "market_making_or_hft_activity",
                  "https://maker.example/markets")
     with pytest.raises(ValueError, match="include a timezone"):
-        repo.save_reviewed_commercial_metric(
-            company.company_id, "market_making_hft", "liquidity_and_trading_activity",
-            70, "https://maker.example/markets", "2026-12-23T10:00:00",
-            "Rubric v1", "analyst",
-        )
+        add_hft_metric(repo, company.company_id, "liquidity_and_trading_activity",
+                       70, "https://maker.example/markets", "2026-12-23T10:00:00")
     with pytest.raises(ValueError, match="standard-port HTTPS"):
-        repo.save_reviewed_commercial_metric(
-            company.company_id, "market_making_hft", "liquidity_and_trading_activity",
-            70, "https://maker.example:8443/markets",
-            "2026-12-23T10:00:00+00:00", "Rubric v1", "analyst",
-        )
+        add_hft_metric(repo, company.company_id, "liquidity_and_trading_activity",
+                       70, "https://maker.example:8443/markets",
+                       "2026-12-23T10:00:00+00:00")
 
 
 def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_idempotent(tmp_path, capsys, monkeypatch):
@@ -180,38 +207,26 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
     assert len(repo.list_submissions()) == 1
 
 
-def test_metric_cli_add_and_list_use_reviewed_repository_records(tmp_path, capsys, monkeypatch):
-    monkeypatch.setattr(cli, "_authenticated_reviewer", lambda requested=None: "analyst")
+def test_metric_cli_add_fails_closed_but_list_remains_read_only(tmp_path, capsys):
     database = tmp_path / "metric-cli.sqlite3"
     repo = SQLiteRepository(database)
     company = Company("Metric Maker Ltd", "https://maker.example")
     repo.save_company(company)
-    add_evidence(repo, company.company_id, "market_making_or_hft_activity",
-                 "https://maker.example/markets")
-    observed = datetime.now(timezone.utc).isoformat()
-
-    cli.main([
-        "metric", "add", company.company_id,
-        "--pipeline", "market_making_hft",
-        "--name", "liquidity_and_trading_activity",
-        "--value", "76",
-        "--source-url", "https://maker.example/markets",
-        "--observed-at", observed,
-        "--method", "Reviewed liquidity rubric v1",
-        "--reviewer", "analyst",
-        "--db", str(database),
-    ])
-    added = json.loads(capsys.readouterr().out)
-    assert added["saved"] is True
-    assert added["metric_name"] == "liquidity_and_trading_activity"
-
-    cli.main([
-        "metric", "list", company.company_id,
-        "--pipeline", "market_making_hft",
-        "--db", str(database),
-    ])
+    with pytest.raises(SystemExit):
+        cli.main([
+            "metric", "add", company.company_id,
+            "--pipeline", "market_making_hft",
+            "--name", "liquidity_and_trading_activity",
+            "--value", "76",
+            "--source-url", "https://maker.example/markets",
+            "--observed-at", datetime.now(timezone.utc).isoformat(),
+            "--method", "Reviewed liquidity rubric v1",
+            "--reviewer", "analyst", "--db", str(database),
+        ])
+    cli.main(["metric", "list", company.company_id, "--pipeline",
+              "market_making_hft", "--db", str(database)])
     listed = json.loads(capsys.readouterr().out)
-    assert listed["metrics"]["liquidity_and_trading_activity"]["value"] == 76
+    assert listed["metrics"] == {}
 
 
 def test_evaluate_ready_qualifies_crypto_payments_from_pipeline_scoped_reviewed_inputs(tmp_path, capsys, monkeypatch):
@@ -230,16 +245,7 @@ def test_evaluate_ready_qualifies_crypto_payments_from_pipeline_scoped_reviewed_
         "commercial_capacity": "https://registry.example/financials",
     }
     for claim, url in evidence_sources.items():
-        repo.add_evidence(
-            company.company_id, "crypto_payments",
-            Evidence(
-                "Reviewed source", url, claim,
-                f"Reviewed excerpt supporting {claim}",
-                observed_at=datetime.now(timezone.utc),
-                confidence=0.95,
-            ),
-            actor="reviewer",
-        )
+        add_evidence(repo, company.company_id, claim, url, pipeline="crypto_payments")
 
     metric_sources = {
         "operational_maturity": evidence_sources["operational_business"],
@@ -249,11 +255,9 @@ def test_evaluate_ready_qualifies_crypto_payments_from_pipeline_scoped_reviewed_
         "ability_to_pay": evidence_sources["commercial_capacity"],
     }
     for metric_name, source_url in metric_sources.items():
-        repo.save_reviewed_commercial_metric(
-            company.company_id, "crypto_payments", metric_name, 84,
-            source_url, datetime.now(timezone.utc).isoformat(),
-            "Reviewed payments rubric v1", "analyst",
-        )
+        add_metric(repo, company.company_id, "crypto_payments", metric_name, 84,
+                   source_url, datetime.now(timezone.utc).isoformat(),
+                   "Reviewed payments rubric v1")
 
     cli.main(["evaluate-ready", "--db", str(database), "--actor", "test-scheduler"])
     result = json.loads(capsys.readouterr().out)
