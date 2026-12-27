@@ -782,3 +782,64 @@ def review_hft_external_corroboration(
         entity_id=company_id, audit_payload=request, mutation=mutation,
         maker_principal_id=maker_principal_id,
     )
+
+
+def review_crypto_payment_claim(
+    repository: SQLiteRepository,
+    principal: ReviewerPrincipal,
+    *,
+    maker_principal_id: tuple[str, str],
+    company_id: str,
+    claim_id: int,
+    decision: str,
+    metric_name: str | None = None,
+    metric_value: float | None = None,
+    evidence_claim: str | None = None,
+    observed_at: str | None = None,
+    method: str | None = None,
+    evidence_confidence: float | None = None,
+    notes: str = "",
+    review_request_id: str | None = None,
+    idempotency_key: str,
+) -> dict:
+    """Review a first-party payment claim with persisted maker-checker approval."""
+    if not isinstance(company_id, str) or not company_id.strip():
+        raise ValueError("A company ID is required")
+    if isinstance(claim_id, bool) or not isinstance(claim_id, int) or claim_id < 1:
+        raise ValueError("A positive payment claim ID is required")
+    if decision not in {"APPROVE_AS_METRIC", "REJECT"}:
+        raise ValueError("Payment claim review decision is invalid")
+    if not isinstance(notes, str):
+        raise ValueError("Review notes must be text")
+    request = {
+        "company_id": company_id, "claim_id": claim_id, "decision": decision,
+        "metric_name": metric_name, "metric_value": metric_value,
+        "evidence_claim": evidence_claim, "observed_at": observed_at,
+        "method": method, "evidence_confidence": evidence_confidence,
+        "notes": notes,
+    }
+    if review_request_id is not None:
+        request["review_request_id"] = review_request_id
+
+    def mutation(connection: Any) -> dict:
+        result = _review_crypto_payment_metric_claim_on_connection(
+            connection, company_id, claim_id, decision, principal.subject,
+            metric_name=metric_name, metric_value=metric_value,
+            evidence_claim=evidence_claim, observed_at=observed_at,
+            method=method, evidence_confidence=evidence_confidence, notes=notes,
+        )
+        result.pop("review_payload", None)
+        if review_request_id is not None:
+            _complete_review_action_request(
+                connection, request_id=review_request_id, operation="payment_claim.review",
+                maker_principal_id=maker_principal_id, checker=principal,
+            )
+        return result
+
+    return execute_protected_review_transaction(
+        repository, principal, "payment_claim.review",
+        idempotency_key=idempotency_key, request_payload=request,
+        event_type="crypto_payment_metric_claim.reviewed", entity_type="company",
+        entity_id=company_id, audit_payload=request, mutation=mutation,
+        maker_principal_id=maker_principal_id,
+    )
