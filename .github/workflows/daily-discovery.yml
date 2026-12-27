@@ -120,8 +120,8 @@ jobs:
         run: |
           set -euo pipefail
           plaintext="$RUNNER_TEMP/bd_master.sqlite3"
-          verified="$verified"
-          encrypted="$encrypted"
+          verified="$RUNNER_TEMP/bd_master.sqlite3.verify"
+          encrypted="$RUNNER_TEMP/bd_master.sqlite3.gpg"
           keyfile="$RUNNER_TEMP/bd-master-state.key"
           cleanup() {
             rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"
