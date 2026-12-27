@@ -99,9 +99,11 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
                 raise ValueError("evidence_confidence must be between zero and one")
             if not isinstance(payload.get("method"), str) or not payload["method"].strip():
                 raise ValueError("method must be non-empty text")
-            for field in ("company_attribution_confirmed", "activity_claim_attribution_confirmed", "independent_publisher_confirmed"):
-                if payload.get(field) is not True:
-                    raise ValueError(f"{field} must be explicitly true")
+            if any(payload.get(field) is not True for field in (
+                "company_attribution_confirmed", "activity_claim_attribution_confirmed",
+                "independent_publisher_confirmed",
+            )):
+                raise ValueError("All company, activity-claim, and independent-publisher confirmations must be true")
     elif operation == "payment_claim.review":
         if not isinstance(payload.get("company_id"), str) or not payload["company_id"].strip():
             raise ValueError("company_id must be non-empty text")
