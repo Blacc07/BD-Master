@@ -41,6 +41,20 @@ def _payment_payload():
             },
         ],
         "commercial_metrics": {},
+        "stale_evidence": [{
+            "claim": "market_quality_need",
+            "source_url": "https://old.example/market",
+            "observed_at": "2025-01-01T00:00:00+00:00",
+            "reason": "OBSERVATION_EXCEEDS_MAXIMUM_AGE",
+        }],
+        "stale_metrics": [{
+            "metric": "expansion_and_adoption",
+            "reason": "METRIC_SOURCE_EVIDENCE_STALE",
+        }],
+        "unavailable_sources": [{
+            "source_url": "https://unavailable.example/status",
+            "reason": "TIMEOUT",
+        }],
     }
 
 
@@ -115,6 +129,9 @@ def test_service_prospect_queue_finds_payment_buyers_without_legacy_qualificatio
     assert any(item["claim"] == "crypto_payment_integration_intent" for item in prospect["evidence"])
     assert all(item["source_url"].startswith("https://") for item in prospect["evidence"])
     assert all(item.get("observed_at") for item in prospect["evidence"])
+    assert prospect["stale_evidence"][0]["reason"] == "OBSERVATION_EXCEEDS_MAXIMUM_AGE"
+    assert prospect["stale_metrics"][0]["reason"] == "METRIC_SOURCE_EVIDENCE_STALE"
+    assert prospect["unavailable_sources"][0]["reason"] == "TIMEOUT"
     assert prospect["service_recommendations"][0]["service_id"] == "crypto-payment-infrastructure"
     assert prospect["decision_maker_count"] == 1
     assert prospect["contact_research_status"] == "VERIFIED_PUBLIC_CONTACTS_AVAILABLE"
@@ -666,3 +683,23 @@ def test_service_prospect_queue_reports_company_pipeline_processing_errors(monke
         "pipeline": "crypto_payments",
         "error_type": "ValueError",
     }]
+
+
+
+def test_service_prospect_csv_exports_stale_and_unavailable_research_context(tmp_path):
+    import csv
+    from bd_master.exports.submission_export import export_submissions
+
+    destination = tmp_path / "prospects.csv"
+    export_submissions([{
+        "opportunity_id": "op-1",
+        "stale_evidence": [{"claim": "buying_signals", "reason": "OBSERVATION_EXCEEDS_MAXIMUM_AGE"}],
+        "stale_metrics": [{"metric": "buying_signals", "reason": "METRIC_SOURCE_EVIDENCE_STALE"}],
+        "unavailable_sources": [{"source_url": "https://source.example", "reason": "TIMEOUT"}],
+    }], destination)
+
+    with destination.open(encoding="utf-8", newline="") as handle:
+        row = next(csv.DictReader(handle))
+    assert "OBSERVATION_EXCEEDS_MAXIMUM_AGE" in row["stale_evidence_json"]
+    assert "METRIC_SOURCE_EVIDENCE_STALE" in row["stale_metrics_json"]
+    assert "TIMEOUT" in row["unavailable_sources_json"]
