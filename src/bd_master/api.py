@@ -22,6 +22,7 @@ from bd_master.auth.entra import (
     EntraReviewerConfig,
     ReviewerAuthenticationError,
     ReviewerAuthorizationError,
+    authorize_reviewer,
 )
 from bd_master.auth.review_mutations import review_discovery_signal
 from bd_master.auth.review_requests import (
@@ -178,6 +179,16 @@ class ReviewerAPI:
                     return self._response(
                         start_response, "200 OK",
                         list_pending_review_action_requests(self.repository, principal),
+                    )
+                match = re.fullmatch(r"/v1/companies/([^/]+)/first-party-verifications", path)
+                if match:
+                    authorize_reviewer(
+                        principal, "evidence:review",
+                        self.repository.get_reviewer_authorization,
+                    )
+                    return self._response(
+                        start_response, "200 OK",
+                        {"assessments": self.repository.list_first_party_verifications(match.group(1))},
                     )
                 if path == "/v1/reviewer-admin/requests":
                     return self._response(
