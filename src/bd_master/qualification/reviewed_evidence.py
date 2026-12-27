@@ -7,6 +7,7 @@ intentionally not queried here.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import sqlite3
 from urllib.parse import urlparse
 
 from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_CHECKS
@@ -85,6 +86,25 @@ def _freshness(value: str, *, now: datetime, max_age_days: int) -> tuple[bool, s
     return True, None
 
 
+
+def _approved_crypto_payment_review_ids(repository, company_id: str) -> tuple[set[int], set[int]]:
+    """Fail closed unless evidence and metrics are linked to an approved external review."""
+    try:
+        with repository._connect() as connection:
+            rows = connection.execute(
+                """SELECT evidence_id,metric_id
+                   FROM crypto_payment_external_corroboration_reviews
+                   WHERE company_id=? AND decision='APPROVE_AS_METRIC'
+                     AND evidence_id IS NOT NULL AND metric_id IS NOT NULL""",
+                (company_id,),
+            ).fetchall()
+    except sqlite3.Error:
+        return set(), set()
+    return (
+        {int(row["evidence_id"]) for row in rows},
+        {int(row["metric_id"]) for row in rows},
+    )
+
 def build_reviewed_evidence_payload(
     repository,
     company_id: str,
@@ -105,6 +125,10 @@ def build_reviewed_evidence_payload(
 
     company = repository.get_company(company_id)
     rows = repository.list_pipeline_evidence(company_id, pipeline)
+    approved_payment_evidence_ids, approved_payment_metric_ids = (
+        _approved_crypto_payment_review_ids(repository, company_id)
+        if pipeline == "crypto_payments" else (set(), set())
+    )
     evidence = []
     stale_evidence = []
     all_https_urls = set()
@@ -139,6 +163,14 @@ def build_reviewed_evidence_payload(
                 "source_url": source_url,
                 "observed_at": row["observed_at"],
                 "reason": "PAYMENT_ACTIVITY_REQUIRES_EXTERNAL_CORROBORATION",
+            })
+            continue
+        if (pipeline == "crypto_payments" and claim == "verified_payment_activity"
+                and int(row.get("evidence_id", -1)) not in approved_payment_evidence_ids):
+            stale_evidence.append({
+                "claim": claim, "source_url": source_url,
+                "observed_at": row["observed_at"],
+                "reason": "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW",
             })
             continue
         try:
@@ -183,6 +215,13 @@ def build_reviewed_evidence_payload(
             stale_metrics.append({
                 "metric": name,
                 "reason": "INVALID_METRIC_RECORD",
+            })
+            continue
+        if (pipeline == "crypto_payments" and name == "payment_activity"
+                and int(metric.get("metric_id", -1)) not in approved_payment_metric_ids):
+            stale_metrics.append({
+                "metric": name, "source_url": metric.get("source_url"),
+                "reason": "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW",
             })
             continue
 
