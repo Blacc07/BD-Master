@@ -305,3 +305,11 @@ The shadow trial must not manufacture one buyer per category to satisfy a covera
 - **Observed signal:** GRVT publishes a Market Maker Program with maker rebates, volume tiers, private-link access and other benefits for eligible market makers. It also operates an in-house Gravity Liquidity Provider market-making strategy with a professional trading partner.
 - **Disposition:** `partner_channel` / venue onboarding. The programme incentivizes market makers to trade on GRVT; it does not show GRVT buying outsourced market-making services. The in-house GLP strategy is existing provider activity, not a buyer signal.
 - **BD use:** Potential venue connectivity, maker-program onboarding and distribution channel for an approved strategy. Confirm current terms, legal eligibility, volume requirements, technical controls and account restrictions before engagement. No trading account, API key, capital or strategy deployment is authorized by this research record.
+
+
+### VeBetterDAO / VeChain — treasury-owned DEX liquidity exploration, not external managed-liquidity procurement
+
+- **First-party forum source:** https://vechain.discourse.group/t/fork-exploring-dao-owned-b3tr-vtho-liquidity-on-vechain-to-generate-fees-for-the-dao/798
+- **Observed signal:** A September 2026 governance discussion explores using DAO treasury B3TR paired with DAO-generated VTHO to create a native B3TR/VTHO pool on BetterSwap V2, with LP tokens held in a Foundation-controlled operational wallet. The proposer explicitly frames this as DAO-owned liquidity and asks whether the treasury assets can be allocated through governance.
+- **Disposition:** `internal_build` / treasury-owned liquidity strategy exploration. The thread does not ask for an external liquidity manager or market maker; the DAO is considering deploying its own assets and retaining LP tokens. The proposal is exploratory and key operational/governance questions remain unresolved.
+- **BD use:** Monitor for a later request for third-party concentrated-liquidity strategy design, automation, risk reporting or managed operations. Do not count this as an external CEX/DEX buyer until such a scope is explicitly approved and a vendor is sought.
