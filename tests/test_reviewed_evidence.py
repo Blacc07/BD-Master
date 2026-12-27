@@ -68,6 +68,34 @@ def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evid
     return evidence_id
 
 
+def _add_at(repo, company_id, pipeline, claim, observed_at,
+            source_url="https://example.com/evidence"):
+    """Seed timestamp-controlled evidence and its immutable audit provenance."""
+    timestamp = observed_at.isoformat()
+    with repo._connect() as connection:
+        cursor = connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company_id, pipeline, "Reviewed source", source_url,
+             claim, f"Reviewed excerpt supporting {claim}", timestamp, 0.9),
+        )
+        evidence_id = int(cursor.lastrowid)
+        event_type = "first_party_verification.reviewed" if claim == "company_identity_and_first_party_presence" else "pipeline_evidence.created"
+        details = ({"decision": "APPROVE_AS_EVIDENCE", "evidence_ids": [evidence_id]}
+                   if claim == "company_identity_and_first_party_presence"
+                   else {"evidence_id": evidence_id})
+        repo._insert_audit_outbox_event(
+            connection, event_id=str(uuid4()), event_type=event_type,
+            actor_issuer="https://test-issuer", actor_subject="reviewer",
+            entity_type="company", entity_id=company_id,
+            payload={"operation": "test.review", "details": details,
+                     "maker_principal_id": ["https://test-issuer", "maker"]},
+            occurred_at=timestamp,
+        )
+    return evidence_id
+
+
 def test_hft_payload_uses_only_pipeline_scoped_reviewed_evidence(tmp_path):
     repo = SQLiteRepository(tmp_path / "reviewed-hft.sqlite3")
     company = Company("Example Market Maker", "https://example.com")
