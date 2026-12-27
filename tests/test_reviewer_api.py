@@ -185,3 +185,22 @@ def test_request_body_over_limit_is_rejected(tmp_path):
 def test_create_app_requires_explicit_activation(tmp_path):
     with pytest.raises(RuntimeError, match="BD_REVIEW_API_ENABLED"):
         create_app({"BD_MASTER_DB_PATH": str(tmp_path / "disabled.sqlite3")})
+
+def test_maker_checker_cannot_supply_maker_identity_to_direct_mutation_route(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-no-forged-maker.sqlite3"), FakeAuthenticator())
+    result, body = invoke(
+        app, path="/v1/reviews/signals/signal-1/promote",
+        body=b'{"maker_subject":"other-reviewer"}',
+    )
+    assert result["status"] == "404 Not Found"
+    assert body == {"error": "not_found"}
+
+
+def test_review_request_api_rejects_unknown_outer_fields(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    app = ReviewerAPI(SQLiteRepository(tmp_path / "api-strict-fields.sqlite3"), FakeAuthenticator())
+    body = b'{"operation":"signal.promote","payload":{},"maker_subject":"forged"}'
+    result, response = invoke(app, path="/v1/review-requests", body=body)
+    assert result["status"] == "400 Bad Request"
+    assert response == {"error": "invalid_request"}
