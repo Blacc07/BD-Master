@@ -3,7 +3,9 @@ import json
 
 import pytest
 
-from bd_master.exports.report_manifest import (\n    REPORT_FILES, build_report_manifest, verify_report_manifest, write_report_manifest,\n)
+from bd_master.exports.report_manifest import (
+    REPORT_FILES, build_report_manifest, verify_report_manifest, write_report_manifest,
+)
 
 
 def _reports(directory):
