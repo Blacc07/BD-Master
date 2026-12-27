@@ -174,3 +174,34 @@ def test_submission_export_includes_service_recommendations(tmp_path):
     with destination.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     assert json.loads(rows[0]["service_recommendations_json"]) == recommendations
+
+
+def test_service_prospect_export_includes_review_and_outreach_gates(tmp_path):
+    import json
+
+    destination = tmp_path / "prospects.csv"
+    export_submissions([{
+        "company_id": "co-9",
+        "name": "Example Marketplace",
+        "website": "https://market.example",
+        "country": "SG",
+        "pipeline": "crypto_payments",
+        "status": "SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW",
+        "submission_eligible": False,
+        "outreach_authorized": False,
+        "reviewed_evidence_count": 4,
+        "decision_maker_count": 1,
+        "next_action": "Review buyer role and timing.",
+        "score_breakdown": {"crypto_payment_fit": 75.0},
+        "contacts": [{"full_name": "Alex Example", "role": "Head of Payments"}],
+        "service_recommendations": [{"service_id": "crypto-payment-infrastructure"}],
+    }], destination)
+
+    with destination.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[0]["country"] == "SG"
+    assert rows[0]["submission_eligible"] == "False"
+    assert rows[0]["outreach_authorized"] == "False"
+    assert rows[0]["reviewed_evidence_count"] == "4"
+    assert rows[0]["next_action"] == "Review buyer role and timing."
+    assert json.loads(rows[0]["score_breakdown_json"]) == {"crypto_payment_fit": 75.0}
