@@ -90,3 +90,36 @@ The next acceptance action is to verify the first-party identity and source for 
 ## Updated disposition
 
 LCX is the strongest first-party market-making partner-channel lead found in this research pass. It should be tested as an external liquidity-provider onboarding opportunity, separate from a paid managed-service buyer. It does not close the four-prospect acceptance gate: HFT, CEX/DEX liquidity-management and crypto-payment integration still lack sufficiently explicit, attributable buyer intent in this shortlist. The earlier four candidates remain `REVIEW_REQUIRED` and none should be promoted automatically.
+
+
+## Additional first-party market-maker partner channels
+
+These are attributable, first-party application channels for professional liquidity providers. They are useful for building the market-making / CEX liquidity partnership pipeline, but they are **not evidence that the exchanges are buying an outsourced market-making service**. Keep their disposition separate from paid-service buyer qualification.
+
+### Gate — institutional market-maker partnership
+
+- **Source:** https://www.gate.com/en-dubai/institution/market-maker-program
+- **Signal:** Gate describes a market-making partnership program open to professional market-making teams and institutions, explicitly including quantitative trading institutions and liquidity service providers. It states the objective is to establish liquidity partnerships and improve market depth, with fee tiers and partner benefits.
+- **Fit:** Strong channel for offering liquidity provision and market-making capacity across spot and derivatives.
+- **Missing gates:** Confirm regional eligibility, current program terms, target products/pairs, institutional KYB and volume thresholds, whether Gate accepts a third-party managed market-making mandate, and the relevant institutional partnerships owner.
+- **Disposition:** HIGH_SIGNAL_PARTNER_CHANNEL; not a paid buyer.
+
+### Cryptomus — explicit market-maker recruitment
+
+- **Source:** https://cryptomus.com/market-maker
+- **Signal:** Cryptomus states it is actively seeking market makers globally, invites applications from leading liquidity providers, and publishes a volume/strategy eligibility threshold plus an application route. It describes commissions, bonuses and API tools.
+- **Fit:** Explicit external market-maker recruitment; potentially useful for CEX liquidity provision and API-based market making.
+- **Missing gates:** Independently verify the legal entity and exchange operation, current eligibility and program terms, jurisdictional availability, pair coverage, custody/capital model, counterparty risk, API quality and commercial economics. The stated minimum activity threshold must be confirmed directly before investing qualification effort.
+- **Disposition:** HIGH_SIGNAL_PARTNER_CHANNEL; not a paid buyer. Complete counterparty due diligence before any onboarding.
+
+### Crypto.com Exchange — institutional liquidity-provider program
+
+- **Source:** https://crypto.com/exchange-pro/en-US/mm-programme
+- **Signal:** Crypto.com publishes a tailored institutional liquidity-provider program with an application and eligibility-review process, fee advantages, FIX/REST/WebSocket connectivity, increased rate limits and performance reporting.
+- **Fit:** Relevant institutional venue/channel for market-making and liquidity provision.
+- **Missing gates:** Confirm regional/jurisdictional eligibility, exact current termsheet, volume and capital requirements, approved asset/pair scope, and whether any managed-service contract is possible beyond the incentive-based trading program.
+- **Disposition:** HIGH_SIGNAL_PARTNER_CHANNEL; not a paid buyer.
+
+## Pipeline-model implication
+
+The discovery system should represent these as partner_channel / venue_onboarding signals rather than forcing them into a binary buyer-intent score. A market maker can pursue a venue's institutional program to provide liquidity without the venue purchasing a managed service. Keep separate opportunity subtypes for (a) paid managed-service buyer, (b) external liquidity-provider onboarding, and (c) internal-build / competitor signal. The same company may carry more than one subtype, each with its own evidence and next action.
