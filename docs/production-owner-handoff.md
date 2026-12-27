@@ -36,11 +36,11 @@ Implementation acceptance: typed adapter isolated from qualification logic; read
 
 Create `production-state` under repository Settings → Environments. Restrict it to `main`, require independent reviewers where available, and add `BD_MASTER_PRODUCTION_STATE_KEY` as an environment-only secret. Never create a repository-level secret with that name. Configure `BD_MASTER_ANALYST_KEY` as an environment-only secret in the same protected environment. Do not activate the production schedule until all release gates pass; before activation, execute the workflow manually against the protected environment and complete `docs/encrypted-state-restore-drill.md`: two consecutive successful state runs, separate-target restore, wrong-key rejection and application-level reconciliation. Confirm the state branch contains ciphertext only. After approval, enable the daily 06:17 UTC discovery schedule on `main`.
 
-## 5. Independent AWS audit sink
+## 5. Optional future AWS audit sink
 
-Follow `docs/audit-outbox-delivery.md`. The audit bucket and customer-managed KMS key must belong to a separate AWS account. The application role must be OIDC-federated and limited to this repository/environment/main branch. Configure bucket versioning, Object Lock, COMPLIANCE retention approved by legal/compliance, cross-account bucket/KMS policies, and GitHub environment variables documented in that runbook.
+The local transactional audit outbox is required for the initial release. The separate cross-account S3 Object Lock COMPLIANCE delivery integration is optional future hardening, not a production prerequisite for the core prospecting engine. Do not provision AWS solely to satisfy this optional path.
 
-Evidence: independent ownership; bucket/versioning/Object Lock and CMK policy review; denied delete/retention-bypass test; real event upload/read-back by exact version; checksum/digest/KMS/COMPLIANCE verification; duplicate retry, failure/dead-letter and acknowledgement persistence; restore showing acknowledgement survives.
+If the business later elects to enable remote immutable delivery, follow `docs/audit-outbox-delivery.md`. That separate deployment requires an independently controlled AWS account, OIDC workload identity, versioned Object Lock bucket, customer-managed KMS key, retention policy approved by legal/compliance, cross-account bucket/KMS policies and a live delivery/restore drill. Until that optional configuration is completed, do not claim remote audit delivery is active.
 
 ## 6. Direct-mutation closure
 
@@ -62,6 +62,6 @@ Security reviewer must assess threat model, code, deployment, Entra policies, le
 
 ## 10. Final release record
 
-Attach (never secrets): exact release SHA and successful push/PR run URLs; redacted Entra policy/auth evidence; host/TLS review; provider contract entitlement and live read-only smoke result; protected state two-run/separate-target/wrong-key/reconciliation results; independent audit live delivery/retention/retry/restore evidence; both shadow-trial records; monitoring/alert and RTO/RPO sign-off; independent security review and explicit accountable-owner approval.
+Attach (never secrets): exact release SHA and successful push/PR run URLs; redacted Entra policy/auth evidence; host/TLS review; provider contract entitlement and live read-only smoke result; protected state two-run/separate-target/wrong-key/reconciliation results; both shadow-trial records; monitoring/alert and RTO/RPO sign-off; independent security review and explicit accountable-owner approval.
 
 **Release rule:** every gate must be PASS with evidence tied to the exact release SHA and deployed configuration. UNKNOWN, NOT RUN, PARTIAL or missing owner approval means NO-GO. Do not merge, activate the API, schedule discovery or initiate outreach to bypass missing evidence.
