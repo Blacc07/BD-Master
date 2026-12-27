@@ -1199,12 +1199,23 @@ class SQLiteRepository:
     ) -> dict:
         """Legacy actor-string entry point; protected routes must use auth service."""
         with self._connect() as connection:
-            return _review_first_party_verification_on_connection(
+            result = _review_first_party_verification_on_connection(
                 connection, company_id, assessment_id, decision, reviewer,
                 source_identity_confirmed=source_identity_confirmed,
                 claim_attribution_confirmed=claim_attribution_confirmed,
                 notes=notes,
             )
+            connection.execute(
+                """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                   VALUES(?,?,?,?,?)""",
+                (company_id, "first_party_verification_reviewed", reviewer.strip(),
+                 json.dumps({"review_id": result["review_id"],
+                             "assessment_id": assessment_id,
+                             "decision": decision,
+                             "evidence_ids": result["evidence_ids"]}, sort_keys=True),
+                 result["reviewed_at"]),
+            )
+            return result
 
     def list_first_party_verifications(
         self, company_id: str, pipeline: str | None = None
