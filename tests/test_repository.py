@@ -130,7 +130,8 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     from bd_master.qualification.automated_analyst import ANALYST_PRINCIPAL, sign_automated_decision
     monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
 
-    repo = SQLiteRepository(tmp_path / "automated.sqlite3")
+    database = tmp_path / "automated.sqlite3"
+    repo = SQLiteRepository(database)
     company = Company("Example Market Maker", "https://example.com")
     repo.save_company(company, actor="test")
     source_a = {
