@@ -172,10 +172,12 @@ The research queue now classifies evidence attached to liquidity-related
 claims as `partner_channel`, `internal_build`, `provider_activity`, or
 `unclassified`. Non-liquidity claims retain `unclassified` disposition even
 when their excerpt happens to mention a liquidity programme; this prevents a
-payment-integration claim from being mislabeled by unrelated wording. These
-labels are persisted in each service prospect's
-`service_recommendation.evidence_dispositions` payload and included in the
-CSV export as `evidence_dispositions_json`.
+payment-integration claim from being mislabeled by unrelated wording. The
+disposition record preserves the source name, exact excerpt, URL, observation
+time and reliability value. Excluded evidence is also persisted separately as
+`excluded_evidence` in the opportunity recommendation, so a buyer-matching
+exclusion does not erase the underlying source evidence. CSV exports include
+both `evidence_dispositions_json` and `excluded_evidence_json`.
 
 Evidence classified as a partner channel, internal build, or existing provider
 activity is excluded only when it is attached to a liquidity-related claim
