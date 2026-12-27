@@ -210,7 +210,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     # This test seeds an already-reviewed public contact as fixture data. The
     # legacy actor-label write API is intentionally disabled; production writes
     # must use the authenticated maker-checker mutation service.
-    with sqlite3.connect(repo.path) as connection:
+    with sqlite3.connect(database) as connection:
         connection.execute(
             """INSERT INTO contacts(
                    company_id,full_name,role,source_url,publicly_listed,email
