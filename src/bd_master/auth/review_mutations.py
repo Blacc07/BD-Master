@@ -55,11 +55,26 @@ def _safe_public_https_url(value: str, label: str):
             or parsed.username is not None or parsed.password is not None
             or port not in (None, 443)):
         raise ValueError(f"{label} must be a credential-free standard-port HTTPS URL")
-    for component in (decoded_parts.query, decoded_parts.fragment):
+    for component in (
+        parsed.query, parsed.fragment, decoded_parts.query, decoded_parts.fragment,
+    ):
         for key, _ in parse_qsl(component, keep_blank_values=True):
-            normalized = re.sub(r"[\\s_-]+", "_", key.strip().casefold())
-            if normalized in _SECRET_URL_KEYS:
-                raise ValueError(f"{label} must not contain credential or signed-URL parameters")
+            # Decode parameter names independently as well as the full URL:
+            # nested percent-encoding and compatibility characters must not
+            # bypass the signed-URL/credential denylist.
+            decoded_key = unquote_plus(key)
+            normalized = re.sub(
+                r"[\\s_-]+", "_",
+                decoded_key.strip().casefold(),
+            )
+            if (
+                normalized in _SECRET_URL_KEYS
+                or normalized.startswith(("x_amz_", "x_goog_"))
+                or normalized in {"sig", "signature", "oauth_signature"}
+            ):
+                raise ValueError(
+                    f"{label} must not contain credential or signed-URL parameters"
+                )
     return parsed
 
 
