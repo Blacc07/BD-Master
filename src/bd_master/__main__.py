@@ -209,6 +209,9 @@ def _run_contacts(args) -> None:
 
 
 def _run_research(args) -> None:
+    if args.research_command == "hft-review-corroboration":
+        # Block the legacy actor-label review before opening/initializing SQLite.
+        _require_protected_reviewer_api("HFT external-corroboration review")
     repo = _repository(args)
     company = repo.get_company(args.company_id)
     if not company.get("website"):
@@ -382,7 +385,6 @@ def _run_research(args) -> None:
             "qualification_usable": False,
         }
     elif args.research_command == "hft-review-corroboration":
-        _require_protected_reviewer_api("HFT external-corroboration review")
         result = repo.review_hft_external_corroboration(
             args.company_id, args.corroboration_id, args.decision, _authenticated_reviewer(args.reviewer),
             claim_category=args.claim_category, metric_name=args.metric_name,
