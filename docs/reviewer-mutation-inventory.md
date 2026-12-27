@@ -18,6 +18,7 @@ audit-outbox insertion to `execute_protected_review_transaction`.
 - `review_public_contact_candidate` implements `public_contact.review` with maker-checker authorization. Approval creates the public contact; rejection does not. The immutable review, optional contact insertion, idempotency response and audit-outbox event share one protected transaction. Qualification effect remains `NONE`.
 - `review_first_party_verification` implements `first_party_verification.review` with maker-checker authorization. Existing source-domain, freshness, claim allowlist, provenance, reliability and attribution checks now run through a connection-aware helper inside the protected transaction. Evidence publication, immutable review decision, idempotency response and audit-outbox event commit or roll back together.
 - All route-facing services require a verified Entra principal and fixed operation name. They use live registry grants, stable issuer/subject attribution, idempotency and the transactional audit outbox.
+- Maker-checker mutations are available only through persisted `review_action_requests`: the maker's verified identity and immutable operation payload are recorded first; the checker decision loads the maker from that row; approval changes the request state in the same transaction as the business mutation and outbox event. The API does not accept a caller-supplied maker subject.
 
 ## Remaining legacy mutation surfaces
 
@@ -46,4 +47,4 @@ private/fail-closed.
 
 This file and the authenticated signal-review, maker-checker promotion, HFT independent-evidence, public-contact, and first-party-verification services are implementation steps, not
 proof that legacy methods are inaccessible. There is no production HTTP
-service yet, so the new service is not externally reachable. The listed legacy repository methods remain a Gate 2 security blocker until migrated or blocked. The user-facing CLI mutation handlers now fail closed rather than calling these methods; read-only CLI paths remain available.
+service yet, so the new service is not externally reachable. The listed legacy repository methods remain a Gate 2 security blocker until migrated or blocked. The user-facing CLI mutation handlers now fail closed rather than calling these methods; read-only CLI paths remain available. The HTTP API routes maker-checker operations through persisted review requests and does not expose direct checker endpoints that accept a maker identity from the request.
