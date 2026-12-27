@@ -123,3 +123,27 @@ These are attributable, first-party application channels for professional liquid
 ## Pipeline-model implication
 
 The discovery system should represent these as partner_channel / venue_onboarding signals rather than forcing them into a binary buyer-intent score. A market maker can pursue a venue's institutional program to provide liquidity without the venue purchasing a managed service. Keep separate opportunity subtypes for (a) paid managed-service buyer, (b) external liquidity-provider onboarding, and (c) internal-build / competitor signal. The same company may carry more than one subtype, each with its own evidence and next action.
+
+
+## Additional high-signal external liquidity onboarding evidence
+
+### Bitvavo — RFQ market-maker program
+
+- **First-party source:** https://support.bitvavo.com/hc/en-us/articles/36248798352273-What-is-the-Bitvavo-RFQ-Market-Maker-Program
+- **Updated:** 2026-08-31 (page metadata).
+- **Signal:** Bitvavo explains that it works with professional trading firms through a dedicated RFQ market-maker program. Participants provide firm real-time quotes to Bitvavo users; the page explicitly invites professional trading firms to apply by contacting partnerships@bitvavo.com and says it seeks firms with strong low-latency quoting, execution and settlement infrastructure.
+- **Fit:** Strong, direct fit for HFT/market-making capability and low-latency execution. This is a real external-provider onboarding channel, not generic exchange activity.
+- **Missing gates:** Verify the program remains open, application criteria, supported assets and quote obligations, fill/reliability KPIs, latency and settlement SLAs, capital/risk allocation, jurisdiction and legal entity, and whether the commercial relationship is pure RFQ liquidity provision or includes a paid service/retainer.
+- **Disposition:** HIGH_SIGNAL_PARTNER_CHANNEL; high relevance to HFT/market making, but not proof of a paid managed-service buyer.
+
+### FORGE — Genesis Liquidity Partner pilot
+
+- **First-party source:** https://www.forge.markets/for-market-makers/
+- **Signal:** FORGE describes a 90-day Genesis Liquidity Partner pilot to establish its initial market-making layer. It invites professional liquidity providers to apply and describes a bilateral signed partner agreement. Partners are expected to provide liquidity across designated pairs, improve spreads, respond to RFQs within SLAs, and submit weekly volume/fill/spread reports. The page describes API integration, rebates and partner-tier access.
+- **Fit:** Very strong CEX/DEX liquidity-management and market-making signal for a protocol/DEX venue building initial liquidity infrastructure.
+- **Missing gates:** Independently verify the protocol, legal counterparty, deployed contracts and security posture; validate actual trading/route flow, token/pool status, chain and supported pairs; inspect partner terms and legal restrictions; confirm pilot is still accepting applicants; validate rebate economics and no-wash-trading controls.
+- **Disposition:** HIGH_SIGNAL_PARTNER_CHANNEL; promising launch-stage liquidity partnership, not a paid managed-service buyer. Apply no trading or capital commitment without separate approval and full due diligence.
+
+## Strongest partner-channel candidates after this pass
+
+The most directly evidenced external liquidity-provider channels are Bitvavo (RFQ low-latency market makers), FORGE (90-day Genesis liquidity pilot), LCX (spot market-maker program), Gate (institutional market-making partnership), Cryptomus (explicit market-maker recruitment), and Crypto.com Exchange (institutional liquidity-provider program). These are not interchangeable: Bitvavo is RFQ quoting; FORGE is an early DEX liquidity pilot; the others are exchange liquidity programs with their own volume, eligibility and incentive terms. BD Master must preserve those differences in the use case and next action.
