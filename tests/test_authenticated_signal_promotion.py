@@ -58,7 +58,8 @@ def promote(repo, *, maker=(ISSUER, MAKER), key="signal-promotion-key-0001"):
         website="https://example.com",
         first_party_evidence_url="https://example.com/about",
         first_party_evidence_excerpt="The official company page identifies Example Markets.",
-        country="NG", idempotency_key=key,
+        country="NG", checker_notes="Checker independently verified company identity and official-domain evidence.",
+        idempotency_key=key,
     )
 
 
