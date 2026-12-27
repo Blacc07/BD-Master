@@ -372,7 +372,14 @@ def create_review_action_request(
             connection, event_id=str(uuid4()), event_type="review_action.requested",
             actor_issuer=maker.issuer, actor_subject=maker.subject,
             entity_type="review_action_request", entity_id=request_id,
-            payload=request_payload, occurred_at=now,
+            payload={
+                **request_payload,
+                "authentication": {
+                    "client_id": maker.client_id,
+                    "auth_contexts": sorted(maker.auth_contexts),
+                    "token_fingerprint": maker.token_fingerprint,
+                },
+            }, occurred_at=now,
         )
         response = {"request_id": request_id, "status": "PENDING", "operation": operation}
         repository.complete_review_idempotency(
