@@ -20,6 +20,17 @@ def test_daily_discovery_removes_temporary_encryption_key_files():
     assert workflow.count('trap \'rm -f "$RUNNER_TEMP/bd-master-state.key"\' EXIT') == 2
 
 
+def test_daily_discovery_defines_and_cleans_encrypted_state_temp_files():
+    workflow = Path(".github/workflows/daily-discovery.yml").read_text()
+    assert 'plaintext="$RUNNER_TEMP/bd_master.sqlite3"' in workflow
+    assert 'verified="$RUNNER_TEMP/bd_master.sqlite3.verify"' in workflow
+    assert 'encrypted="$RUNNER_TEMP/bd_master.sqlite3.gpg"' in workflow
+    assert 'keyfile="$RUNNER_TEMP/bd-master-state.key"' in workflow
+    assert 'trap cleanup EXIT' in workflow
+    assert 'rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"' in workflow
+    assert workflow.index("git push origin HEAD:refs/heads/bd-master-state") < workflow.index("name: Publish readiness report artifact")
+
+
 def test_live_smoke_remains_manual_and_read_only():
     workflow = Path(".github/workflows/live-smoke.yml").read_text()
     assert "workflow_dispatch:" in workflow
