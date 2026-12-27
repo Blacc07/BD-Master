@@ -30,12 +30,12 @@ def bootstrap_initial_reviewers(
     if (first.tenant_id != second.tenant_id or first.issuer != second.issuer
             or first.issuer != f"https://login.microsoftonline.com/{first.tenant_id}/v2.0"):
         raise ReviewerAuthorizationError("Bootstrap principals must belong to the same configured Entra tenant")
-    principals = (first, second)
     now = datetime.now(timezone.utc).isoformat()
     with repository._connect() as connection:
         connection.execute("BEGIN IMMEDIATE")
-        count = connection.execute("SELECT count(*) FROM reviewer_principals").fetchone()[0]
-        if count:
+        principal_count = connection.execute("SELECT count(*) FROM reviewer_principals").fetchone()[0]
+        capability_count = connection.execute("SELECT count(*) FROM reviewer_capabilities").fetchone()[0]
+        if principal_count or capability_count:
             raise ReviewerAuthorizationError("Initial reviewer bootstrap is already closed")
         for principal, peer in ((first, second), (second, first)):
             connection.execute(
