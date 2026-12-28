@@ -204,3 +204,13 @@ def test_protected_sensitive_operation_cannot_skip_maker_checker(tmp_path):
         )
     assert invoked is False
 
+def test_repository_connection_context_closes_connection(tmp_path):
+    repository = SQLiteRepository(tmp_path / "connection-lifecycle.sqlite3")
+    connection = repository._connect()
+
+    with connection as active:
+        assert active.execute("SELECT 1").fetchone()[0] == 1
+
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        connection.execute("SELECT 1")
+
