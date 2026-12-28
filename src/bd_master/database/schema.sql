@@ -44,6 +44,48 @@ CREATE TABLE IF NOT EXISTS evidence (
     UNIQUE(company_id, pipeline, source_url, claim, excerpt)
 );
 
+CREATE TRIGGER IF NOT EXISTS trg_evidence_no_update
+BEFORE UPDATE ON evidence
+BEGIN
+    SELECT RAISE(ABORT, 'qualification evidence is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_evidence_no_delete
+BEFORE DELETE ON evidence
+BEGIN
+    SELECT RAISE(ABORT, 'qualification evidence is immutable');
+END;
+
+-- HFT account-control and trading-activity claims require a separate, explicit
+-- analyst attestation. Evidence insertion alone never makes them qualifying.
+CREATE TABLE IF NOT EXISTS hft_independent_evidence_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    evidence_id INTEGER NOT NULL UNIQUE REFERENCES evidence(evidence_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    pipeline TEXT NOT NULL CHECK(pipeline='market_making_hft'),
+    claim TEXT NOT NULL CHECK(claim IN (
+        'company_exchange_account_control','verified_company_trading_activity'
+    )),
+    source_url TEXT NOT NULL,
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    company_attribution_confirmed INTEGER NOT NULL CHECK(company_attribution_confirmed=1),
+    claim_attribution_confirmed INTEGER NOT NULL CHECK(claim_attribution_confirmed=1),
+    source_independence_confirmed INTEGER NOT NULL CHECK(source_independence_confirmed=1),
+    notes TEXT NOT NULL CHECK(length(trim(notes)) >= 20)
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_hft_independent_evidence_reviews_no_update
+BEFORE UPDATE ON hft_independent_evidence_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'HFT independent evidence reviews are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_hft_independent_evidence_reviews_no_delete
+BEFORE DELETE ON hft_independent_evidence_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'HFT independent evidence reviews are immutable');
+END;
+
 CREATE TABLE IF NOT EXISTS opportunities (
     opportunity_id INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id TEXT NOT NULL REFERENCES companies(company_id),
@@ -53,6 +95,34 @@ CREATE TABLE IF NOT EXISTS opportunities (
     reasons_json TEXT NOT NULL DEFAULT '[]',
     UNIQUE(company_id, pipeline)
 );
+
+-- Service opportunities are distinct, durable commercial records under a deduplicated company.
+-- Refreshes update last_seen and current evidence snapshots; source evidence remains immutable.
+CREATE TABLE IF NOT EXISTS service_prospect_opportunities (
+    opportunity_id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    pipeline TEXT NOT NULL CHECK(pipeline IN ('market_making_hft','crypto_payments')),
+    service_id TEXT NOT NULL CHECK(service_id IN (
+        'hft-market-making','cex-dex-liquidity-management','crypto-payment-infrastructure'
+    )),
+    opportunity_type TEXT NOT NULL CHECK(opportunity_type IN (
+        'market_making','hft','cex_dex_liquidity','crypto_payments_integration'
+    )),
+    status TEXT NOT NULL CHECK(status IN (
+        'SERVICE_PROSPECT_CANDIDATE_REQUIRES_ANALYST_REVIEW','NO_LONGER_MATCHED'
+    )),
+    evidence_confidence REAL NOT NULL CHECK(evidence_confidence >= 0 AND evidence_confidence <= 100),
+    reviewed_evidence_count INTEGER NOT NULL CHECK(reviewed_evidence_count >= 0),
+    score_breakdown_json TEXT NOT NULL,
+    recommendation_json TEXT NOT NULL,
+    contacts_json TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    UNIQUE(company_id, service_id, opportunity_type),
+    UNIQUE(opportunity_id, company_id, service_id)
+);
+CREATE INDEX IF NOT EXISTS idx_service_prospect_opportunities_service_status
+    ON service_prospect_opportunities(service_id,status,last_seen_at);
 
 CREATE TABLE IF NOT EXISTS contacts (
     contact_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -73,6 +143,18 @@ CREATE TABLE IF NOT EXISTS audit_events (
     details_json TEXT NOT NULL,
     occurred_at TEXT NOT NULL
 );
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_events_no_update
+BEFORE UPDATE ON audit_events
+BEGIN
+    SELECT RAISE(ABORT, 'audit events are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_events_no_delete
+BEFORE DELETE ON audit_events
+BEGIN
+    SELECT RAISE(ABORT, 'audit events are immutable');
+END;
 
 CREATE TABLE IF NOT EXISTS qualification_decisions (
     decision_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -108,6 +190,18 @@ CREATE TABLE IF NOT EXISTS reviewed_commercial_metrics (
 );
 CREATE INDEX IF NOT EXISTS idx_reviewed_metrics_company_pipeline
     ON reviewed_commercial_metrics(company_id,pipeline,metric_name,observed_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_reviewed_commercial_metrics_no_update
+BEFORE UPDATE ON reviewed_commercial_metrics
+BEGIN
+    SELECT RAISE(ABORT, 'reviewed commercial metrics are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_reviewed_commercial_metrics_no_delete
+BEFORE DELETE ON reviewed_commercial_metrics
+BEGIN
+    SELECT RAISE(ABORT, 'reviewed commercial metrics are immutable');
+END;
 
 
 -- Raw first-party research observations are retained separately from qualification evidence.
@@ -276,6 +370,40 @@ CREATE INDEX IF NOT EXISTS idx_crypto_payment_metric_claims_company
     ON crypto_payment_metric_claims(company_id, observed_at);
 
 
+-- Analyst decisions on extracted first-party payment claims are append-only.
+-- Only an explicit approval creates reviewed evidence and a reviewed metric.
+CREATE TABLE IF NOT EXISTS crypto_payment_metric_claim_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    claim_id INTEGER NOT NULL UNIQUE REFERENCES crypto_payment_metric_claims(claim_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    decision TEXT NOT NULL CHECK(decision IN ('APPROVE_AS_METRIC','REJECT')),
+    metric_id INTEGER REFERENCES reviewed_commercial_metrics(metric_id),
+    evidence_id INTEGER REFERENCES evidence(evidence_id),
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    review_json TEXT NOT NULL,
+    CHECK(
+        (decision='APPROVE_AS_METRIC' AND metric_id IS NOT NULL AND evidence_id IS NOT NULL)
+        OR (decision='REJECT' AND metric_id IS NULL AND evidence_id IS NULL)
+    )
+);
+CREATE INDEX IF NOT EXISTS idx_payment_metric_claim_reviews_company
+    ON crypto_payment_metric_claim_reviews(company_id, reviewed_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_payment_metric_claim_reviews_no_update
+BEFORE UPDATE ON crypto_payment_metric_claim_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'payment metric claim reviews are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_payment_metric_claim_reviews_no_delete
+BEFORE DELETE ON crypto_payment_metric_claim_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'payment metric claim reviews are immutable');
+END;
+
+
 -- External article numeric claims are candidate corroboration, not verified evidence.
 CREATE TABLE IF NOT EXISTS crypto_payment_external_corroboration (
     corroboration_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -293,3 +421,449 @@ CREATE TABLE IF NOT EXISTS crypto_payment_external_corroboration (
 );
 CREATE INDEX IF NOT EXISTS idx_crypto_payment_external_corroboration_company
     ON crypto_payment_external_corroboration(company_id, retrieved_at);
+
+CREATE TABLE IF NOT EXISTS crypto_payment_external_corroboration_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    corroboration_id INTEGER NOT NULL UNIQUE
+        REFERENCES crypto_payment_external_corroboration(corroboration_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    decision TEXT NOT NULL CHECK(decision IN ('APPROVE_AS_METRIC','REJECT')),
+    selected_claim_index INTEGER,
+    evidence_id INTEGER REFERENCES evidence(evidence_id),
+    metric_id INTEGER REFERENCES reviewed_commercial_metrics(metric_id),
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    review_json TEXT NOT NULL CHECK(json_valid(review_json)),
+    CHECK(
+        (decision='REJECT' AND evidence_id IS NULL AND metric_id IS NULL)
+        OR
+        (decision='APPROVE_AS_METRIC' AND selected_claim_index IS NOT NULL
+          AND evidence_id IS NOT NULL AND metric_id IS NOT NULL)
+    )
+);
+CREATE TRIGGER IF NOT EXISTS trg_crypto_payment_external_corroboration_reviews_no_update
+BEFORE UPDATE ON crypto_payment_external_corroboration_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'crypto payment corroboration reviews are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_crypto_payment_external_corroboration_reviews_no_delete
+BEFORE DELETE ON crypto_payment_external_corroboration_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'crypto payment corroboration reviews cannot be deleted');
+END;
+
+
+-- Publicly disclosed decision-makers remain unreviewed candidates until an
+-- analyst explicitly confirms the record. They are not contacts or evidence.
+CREATE TABLE IF NOT EXISTS public_contact_candidates (
+    candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    full_name TEXT NOT NULL,
+    role TEXT NOT NULL,
+    email TEXT,
+    source_url TEXT NOT NULL,
+    source_type TEXT NOT NULL CHECK(source_type = 'SCHEMA_ORG_PERSON_JSON_LD'),
+    retrieved_at TEXT NOT NULL,
+    candidate_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status = 'UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect = 'NONE'),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, full_name, role, source_url)
+);
+CREATE INDEX IF NOT EXISTS idx_public_contact_candidates_company
+    ON public_contact_candidates(company_id, review_status, candidate_id);
+
+
+-- Analyst decisions are append-only and separate from immutable discovery candidates.
+CREATE TABLE IF NOT EXISTS public_contact_candidate_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    candidate_id INTEGER NOT NULL UNIQUE REFERENCES public_contact_candidates(candidate_id),
+    decision TEXT NOT NULL CHECK(decision IN ('APPROVE_AS_CONTACT','REJECT')),
+    reviewed_by TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_public_contact_candidate_reviews_no_update
+BEFORE UPDATE ON public_contact_candidate_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'public contact candidate reviews are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_public_contact_candidate_reviews_no_delete
+BEFORE DELETE ON public_contact_candidate_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'public contact candidate reviews are immutable');
+END;
+
+
+-- Automated first-party source/identity/wording assessments are persisted for
+-- auditability, but remain unreviewed and structurally non-qualifying.
+CREATE TABLE IF NOT EXISTS first_party_verification_assessments (
+    assessment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    pipeline TEXT NOT NULL CHECK(pipeline IN ('market_making_hft','crypto_payments')),
+    source_url TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    assessment_status TEXT NOT NULL CHECK(assessment_status IN (
+        'SOURCE_AND_IDENTITY_VERIFIED','IDENTITY_NOT_ESTABLISHED','STALE'
+    )),
+    verified_claim_count INTEGER NOT NULL CHECK(verified_claim_count >= 0),
+    assessment_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable=0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id,pipeline,source_url,retrieved_at)
+);
+CREATE INDEX IF NOT EXISTS idx_first_party_verification_company
+    ON first_party_verification_assessments(company_id,pipeline,retrieved_at);
+
+
+-- Verification assessments are append-only: even direct SQL updates/deletes
+-- must not rewrite the audit trail after persistence.
+CREATE TRIGGER IF NOT EXISTS trg_first_party_verification_no_update
+BEFORE UPDATE ON first_party_verification_assessments
+BEGIN
+    SELECT RAISE(ABORT, 'first-party verification assessments are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_first_party_verification_no_delete
+BEFORE DELETE ON first_party_verification_assessments
+BEGIN
+    SELECT RAISE(ABORT, 'first-party verification assessments are immutable');
+END;
+
+
+-- Explicit analyst decisions promote only the claims in a verified first-party
+-- assessment into pipeline-scoped evidence; the source assessment stays immutable.
+CREATE TABLE IF NOT EXISTS first_party_verification_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    assessment_id INTEGER NOT NULL UNIQUE
+        REFERENCES first_party_verification_assessments(assessment_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    decision TEXT NOT NULL CHECK(decision IN ('APPROVE_AS_EVIDENCE','REJECT')),
+    evidence_count INTEGER NOT NULL DEFAULT 0 CHECK(evidence_count >= 0),
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    review_json TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS trg_first_party_verification_review_no_update
+BEFORE UPDATE ON first_party_verification_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'first-party verification review decisions are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_first_party_verification_review_no_delete
+BEFORE DELETE ON first_party_verification_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'first-party verification review decisions are immutable');
+END;
+
+
+-- HFT external article claims remain unreviewed corroboration candidates.
+-- They are never inserted into qualification evidence or commercial metrics.
+CREATE TABLE IF NOT EXISTS hft_external_corroboration (
+    corroboration_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    source_url TEXT NOT NULL,
+    publisher_domain TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    candidate_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status = 'UNREVIEWED'),
+    qualification_usable INTEGER NOT NULL DEFAULT 0
+        CHECK(qualification_usable = 0),
+    created_at TEXT NOT NULL,
+    UNIQUE(company_id, source_url, retrieved_at)
+);
+CREATE INDEX IF NOT EXISTS idx_hft_external_corroboration_company
+    ON hft_external_corroboration(company_id, retrieved_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_hft_external_corroboration_no_update
+BEFORE UPDATE ON hft_external_corroboration
+BEGIN
+    SELECT RAISE(ABORT, 'HFT external corroboration records are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_hft_external_corroboration_no_delete
+BEFORE DELETE ON hft_external_corroboration
+BEGIN
+    SELECT RAISE(ABORT, 'HFT external corroboration records are immutable');
+END;
+
+
+-- Explicit analyst decisions are separate from immutable HFT article candidates.
+-- Approval can create reviewed evidence and a commercial metric only after the
+-- analyst attests to exact company attribution and independent publication.
+CREATE TABLE IF NOT EXISTS hft_external_corroboration_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    corroboration_id INTEGER NOT NULL UNIQUE
+        REFERENCES hft_external_corroboration(corroboration_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    decision TEXT NOT NULL CHECK(decision IN ('APPROVE_AS_EVIDENCE','REJECT')),
+    metric_id INTEGER REFERENCES reviewed_commercial_metrics(metric_id),
+    evidence_id INTEGER REFERENCES evidence(evidence_id),
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    review_json TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS trg_hft_corroboration_review_no_update
+BEFORE UPDATE ON hft_external_corroboration_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'HFT corroboration review decisions are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_hft_corroboration_review_no_delete
+BEFORE DELETE ON hft_external_corroboration_reviews
+BEGIN
+    SELECT RAISE(ABORT, 'HFT corroboration review decisions are immutable');
+END;
+
+-- Server-side reviewer assignments are keyed only by the validated OIDC issuer
+-- and subject. Token roles are not a substitute for these current assignments.
+CREATE TABLE IF NOT EXISTS reviewer_principals (
+    issuer TEXT NOT NULL CHECK(length(trim(issuer)) > 0),
+    subject TEXT NOT NULL CHECK(length(trim(subject)) > 0),
+    tenant_id TEXT NOT NULL CHECK(length(trim(tenant_id)) > 0),
+    enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(issuer, subject)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS reviewer_capabilities (
+    issuer TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    capability TEXT NOT NULL CHECK(length(trim(capability)) > 0),
+    granted_at TEXT NOT NULL,
+    granted_by TEXT NOT NULL CHECK(length(trim(granted_by)) > 0),
+    PRIMARY KEY(issuer, subject, capability),
+    FOREIGN KEY(issuer, subject)
+        REFERENCES reviewer_principals(issuer, subject) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS idx_reviewer_capabilities_principal
+    ON reviewer_capabilities(issuer, subject);
+
+-- Reviewer administration requests are authored by the authenticated maker.
+-- Approval changes only decision metadata; the requested action and target are immutable.
+CREATE TABLE IF NOT EXISTS review_action_requests (
+    request_id TEXT PRIMARY KEY,
+    maker_issuer TEXT NOT NULL,
+    maker_subject TEXT NOT NULL,
+    tenant_id TEXT NOT NULL,
+    operation TEXT NOT NULL CHECK(operation IN (
+        'signal.promote','evidence.create','reviewed_metric.create','payment_claim.review','hft_corroboration.review','crypto_payment_corroboration.review','first_party_verification.review',
+        'hft_independent_evidence.review','public_contact.review','contact.create'
+    )),
+    payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
+    notes TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK(status IN ('PENDING','APPROVED','REJECTED')),
+    created_at TEXT NOT NULL,
+    decided_at TEXT,
+    decided_by_issuer TEXT,
+    decided_by_subject TEXT,
+    FOREIGN KEY(maker_issuer,maker_subject)
+        REFERENCES reviewer_principals(issuer,subject),
+    FOREIGN KEY(decided_by_issuer,decided_by_subject)
+        REFERENCES reviewer_principals(issuer,subject),
+    CHECK(
+        (status='PENDING' AND decided_at IS NULL
+          AND decided_by_issuer IS NULL AND decided_by_subject IS NULL)
+        OR
+        (status<>'PENDING' AND decided_at IS NOT NULL
+          AND decided_by_issuer IS NOT NULL AND decided_by_subject IS NOT NULL)
+    )
+);
+CREATE INDEX IF NOT EXISTS idx_review_action_requests_pending
+    ON review_action_requests(status,created_at);
+CREATE TRIGGER IF NOT EXISTS trg_review_action_requests_immutable
+BEFORE UPDATE ON review_action_requests
+WHEN OLD.request_id IS NOT NEW.request_id
+  OR OLD.maker_issuer IS NOT NEW.maker_issuer
+  OR OLD.maker_subject IS NOT NEW.maker_subject
+  OR OLD.tenant_id IS NOT NEW.tenant_id
+  OR OLD.operation IS NOT NEW.operation
+  OR OLD.payload_json IS NOT NEW.payload_json
+  OR OLD.notes IS NOT NEW.notes
+  OR OLD.created_at IS NOT NEW.created_at
+  OR OLD.status <> 'PENDING'
+  OR NEW.status NOT IN ('APPROVED','REJECTED')
+BEGIN
+    SELECT RAISE(ABORT, 'review action request is immutable or already decided');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_review_action_requests_no_delete
+BEFORE DELETE ON review_action_requests
+BEGIN
+    SELECT RAISE(ABORT, 'review action requests cannot be deleted');
+END;
+
+CREATE TABLE IF NOT EXISTS reviewer_admin_requests (
+    request_id TEXT PRIMARY KEY,
+    maker_issuer TEXT NOT NULL,
+    maker_subject TEXT NOT NULL,
+    tenant_id TEXT NOT NULL,
+    action TEXT NOT NULL CHECK(action IN ('PROVISION','REVOKE')),
+    target_subject TEXT NOT NULL,
+    capabilities_json TEXT NOT NULL CHECK(json_valid(capabilities_json)),
+    notes TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK(status IN ('PENDING','APPROVED','REJECTED')),
+    created_at TEXT NOT NULL,
+    decided_at TEXT,
+    decided_by_issuer TEXT,
+    decided_by_subject TEXT,
+    FOREIGN KEY(maker_issuer,maker_subject)
+        REFERENCES reviewer_principals(issuer,subject),
+    FOREIGN KEY(decided_by_issuer,decided_by_subject)
+        REFERENCES reviewer_principals(issuer,subject),
+    CHECK(
+        (status='PENDING' AND decided_at IS NULL
+          AND decided_by_issuer IS NULL AND decided_by_subject IS NULL)
+        OR
+        (status<>'PENDING' AND decided_at IS NOT NULL
+          AND decided_by_issuer IS NOT NULL AND decided_by_subject IS NOT NULL)
+    )
+);
+CREATE INDEX IF NOT EXISTS idx_reviewer_admin_requests_pending
+    ON reviewer_admin_requests(status,created_at);
+CREATE TRIGGER IF NOT EXISTS trg_reviewer_admin_requests_immutable
+BEFORE UPDATE ON reviewer_admin_requests
+WHEN OLD.request_id IS NOT NEW.request_id
+  OR OLD.maker_issuer IS NOT NEW.maker_issuer
+  OR OLD.maker_subject IS NOT NEW.maker_subject
+  OR OLD.tenant_id IS NOT NEW.tenant_id
+  OR OLD.action IS NOT NEW.action
+  OR OLD.target_subject IS NOT NEW.target_subject
+  OR OLD.capabilities_json IS NOT NEW.capabilities_json
+  OR OLD.notes IS NOT NEW.notes
+  OR OLD.created_at IS NOT NEW.created_at
+  OR OLD.status <> 'PENDING'
+  OR NEW.status NOT IN ('APPROVED','REJECTED')
+BEGIN
+    SELECT RAISE(ABORT, 'reviewer administration request is immutable or already decided');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_reviewer_admin_requests_no_delete
+BEFORE DELETE ON reviewer_admin_requests
+BEGIN
+    SELECT RAISE(ABORT, 'reviewer administration requests cannot be deleted');
+END;
+
+-- Immutable audit payloads are written in the same DB transaction as the
+-- protected state change. Delivery bookkeeping is isolated in a mutable table.
+CREATE TABLE IF NOT EXISTS audit_outbox_events (
+    outbox_event_id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL CHECK(length(trim(event_type)) > 0),
+    actor_issuer TEXT NOT NULL CHECK(length(trim(actor_issuer)) > 0),
+    actor_subject TEXT NOT NULL CHECK(length(trim(actor_subject)) > 0),
+    entity_type TEXT NOT NULL CHECK(length(trim(entity_type)) > 0),
+    entity_id TEXT NOT NULL CHECK(length(trim(entity_id)) > 0),
+    payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
+    payload_sha256 TEXT NOT NULL CHECK(length(payload_sha256) = 64),
+    occurred_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_outbox_events_no_update
+BEFORE UPDATE ON audit_outbox_events
+BEGIN
+    SELECT RAISE(ABORT, 'audit outbox event payloads are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_audit_outbox_events_no_delete
+BEFORE DELETE ON audit_outbox_events
+BEGIN
+    SELECT RAISE(ABORT, 'audit outbox event payloads are immutable');
+END;
+
+CREATE TABLE IF NOT EXISTS audit_outbox_delivery (
+    outbox_event_id TEXT PRIMARY KEY REFERENCES audit_outbox_events(outbox_event_id),
+    state TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK(state IN ('PENDING','IN_FLIGHT','RETRY','ACKNOWLEDGED','DEAD_LETTER')),
+    attempt_count INTEGER NOT NULL DEFAULT 0 CHECK(attempt_count >= 0),
+    available_at TEXT NOT NULL,
+    lease_owner TEXT,
+    lease_expires_at TEXT,
+    acknowledged_at TEXT,
+    sink_receipt TEXT,
+    last_error_code TEXT,
+    updated_at TEXT NOT NULL,
+    CHECK(
+        (state='IN_FLIGHT' AND lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL)
+        OR (state<>'IN_FLIGHT' AND lease_owner IS NULL AND lease_expires_at IS NULL)
+    ),
+    CHECK(
+        (state='ACKNOWLEDGED' AND acknowledged_at IS NOT NULL AND sink_receipt IS NOT NULL)
+        OR (state<>'ACKNOWLEDGED' AND acknowledged_at IS NULL AND sink_receipt IS NULL)
+    )
+);
+CREATE INDEX IF NOT EXISTS idx_audit_outbox_delivery_ready
+    ON audit_outbox_delivery(state, available_at, updated_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_outbox_delivery_no_delete
+BEFORE DELETE ON audit_outbox_delivery
+BEGIN
+    SELECT RAISE(ABORT, 'audit outbox delivery records cannot be deleted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_audit_outbox_delivery_state_machine
+BEFORE UPDATE ON audit_outbox_delivery
+WHEN
+    OLD.state IN ('ACKNOWLEDGED','DEAD_LETTER')
+    OR (OLD.state='PENDING' AND NEW.state NOT IN ('PENDING','IN_FLIGHT'))
+    OR (OLD.state='RETRY' AND NEW.state NOT IN ('RETRY','IN_FLIGHT'))
+    OR (OLD.state='IN_FLIGHT' AND NEW.state NOT IN (
+        'IN_FLIGHT','RETRY','ACKNOWLEDGED','DEAD_LETTER'
+    ))
+    OR (NEW.attempt_count < OLD.attempt_count)
+    OR (NEW.attempt_count > OLD.attempt_count + 1)
+    OR (NEW.attempt_count = OLD.attempt_count + 1 AND NEW.state <> 'IN_FLIGHT')
+BEGIN
+    SELECT RAISE(ABORT, 'invalid audit outbox delivery state transition');
+END;
+
+-- Idempotency requests bind one key to one authenticated principal and
+-- canonical request digest. Result publication is immutable and one-time.
+CREATE TABLE IF NOT EXISTS review_idempotency_requests (
+    issuer TEXT NOT NULL CHECK(length(trim(issuer)) > 0),
+    subject TEXT NOT NULL CHECK(length(trim(subject)) > 0),
+    idempotency_key TEXT NOT NULL CHECK(length(idempotency_key) BETWEEN 16 AND 128),
+    request_sha256 TEXT NOT NULL CHECK(length(request_sha256) = 64),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(issuer,subject,idempotency_key)
+) WITHOUT ROWID;
+
+CREATE TRIGGER IF NOT EXISTS trg_review_idempotency_requests_no_update
+BEFORE UPDATE ON review_idempotency_requests
+BEGIN
+    SELECT RAISE(ABORT, 'review idempotency requests are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_review_idempotency_requests_no_delete
+BEFORE DELETE ON review_idempotency_requests
+BEGIN
+    SELECT RAISE(ABORT, 'review idempotency requests are immutable');
+END;
+
+CREATE TABLE IF NOT EXISTS review_idempotency_results (
+    issuer TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    response_json TEXT NOT NULL CHECK(json_valid(response_json)),
+    completed_at TEXT NOT NULL,
+    PRIMARY KEY(issuer,subject,idempotency_key),
+    FOREIGN KEY(issuer,subject,idempotency_key)
+        REFERENCES review_idempotency_requests(issuer,subject,idempotency_key)
+) WITHOUT ROWID;
+
+CREATE TRIGGER IF NOT EXISTS trg_review_idempotency_results_no_update
+BEFORE UPDATE ON review_idempotency_results
+BEGIN
+    SELECT RAISE(ABORT, 'review idempotency results are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_review_idempotency_results_no_delete
+BEFORE DELETE ON review_idempotency_results
+BEGIN
+    SELECT RAISE(ABORT, 'review idempotency results are immutable');
+END;
