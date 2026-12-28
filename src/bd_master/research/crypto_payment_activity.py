@@ -13,10 +13,10 @@ _PATTERNS = {
     "CRYPTO_PAYMENT_PROCESSING": (
         r"\bcrypto payment gateway\b", r"\bcryptocurrency payment processing\b",
         r"\bcrypto payment processing\b", r"\bpayment processor for (?:crypto|digital assets)\b",
-        r"\bprocess(?:es|ing)? crypto payments\b",
+        r"\bprocess(?:es|ing)? (?:crypto|cryptocurrency|stablecoin) payments?\b",
     ),
     "MERCHANT_CRYPTO_ACCEPTANCE": (
-        r"\baccept(?:s|ing)? crypto payments?\b",
+        r"\baccept(?:s|ing)? (?:crypto|cryptocurrency|stablecoin) payments?\b",
         r"\bmerchant(?:s)? accept crypto\b",
         r"\bcrypto payments? for merchants\b",
         r"\bmerchant payment checkout\b",
@@ -34,6 +34,7 @@ _PATTERNS = {
     "PAYMENT_API_INFRASTRUCTURE": (
         r"\bpayment API\b", r"\bpayments? infrastructure\b",
         r"\bstablecoin payment rails?\b", r"\bcrypto payment orchestration\b",
+        r"\bcrypto payment integration (?:for|to) (?:merchants|businesses|clients)\b",
     ),
     "CONSUMER_WALLET_OR_EXCHANGE_ONLY": (
         r"\bpersonal crypto wallet\b", r"\bretail crypto exchange\b",
@@ -45,7 +46,7 @@ _BUSINESS = {
     "MERCHANT_SETTLEMENT", "BUSINESS_PAYOUTS", "PAYMENT_API_INFRASTRUCTURE",
 }
 _NEGATION = re.compile(
-    r"\b(?:not|never|does not|do not|doesn't|don't|no longer|ceased|stopped)\b"
+    r"\b(?:not|never|does not|do not|doesn't|don't|no longer|no|ceased|stopped)\b"
     r"(?:\W+\w+){0,5}\W*$", re.IGNORECASE,
 )
 
@@ -73,7 +74,7 @@ def assess_crypto_payment_first_party_observation(
         raise ValueError("Only UNREVIEWED stored first-party observations are accepted")
     if observation.get("qualification_effect") not in (None, "NONE"):
         raise ValueError("Observation with a qualification effect cannot be assessed here")
-    if observation.get("purpose") not in {"company", "product", "institutional", "team", "leadership"}:
+    if observation.get("purpose") not in {"company", "product", "institutional", "team", "leadership", "payment_infrastructure"}:
         raise ValueError("Unsupported first-party observation purpose")
     title, text, retrieved_at = (
         observation.get("page_title"), observation.get("extracted_text"),
@@ -116,6 +117,55 @@ def assess_crypto_payment_first_party_observation(
             break
 
     business = any(item["business_payment_language"] for item in findings)
+    buyer_fit_findings = []
+    buyer_seen = set()
+    buyer_patterns = {
+        "MERCHANT_OR_MARKETPLACE_PLATFORM": (
+            r"\bmarketplace\b", r"\be[ -]?commerce platform\b",
+            r"\bmerchant platform\b", r"\bonline retailers?\b",
+            r"\bmerchant acquiring\b",
+        ),
+        "CROSS_BORDER_PAYMENT_FLOWS": (
+            r"\bcross[ -]border payments?\b", r"\binternational payments?\b",
+            r"\bglobal payouts?\b", r"\binternational remittance\b",
+            r"\bforeign exchange payments?\b",
+        ),
+        "PAYMENT_INTEGRATION_INTENT": (
+            r"\b(?:looking|seeking|plans?|planning|intends?|intending|aims?|aiming|preparing|wants?) to (?:integrate|add|support|accept) (?:crypto|cryptocurrency|stablecoin) payments?\b",
+            r"\b(?:announced|announcing) plans to (?:integrate|add|support|accept) (?:crypto|cryptocurrency|stablecoin) payments?\b",
+            r"\b(?:crypto|stablecoin) payment integration (?:is )?(?:planned|on our roadmap|coming soon)\b",
+            r"\b(?:seeking|looking for|evaluating|exploring|selecting|requesting) (?:a |an )?(?:crypto|cryptocurrency|stablecoin) payment (?:providers?|processors?|gateways?|partners?|integrations?|solutions?|infrastructure|rails?)\b",
+            r"\b(?:RFP|request for proposal|vendor selection)\b.{0,100}\b(?:crypto|cryptocurrency|stablecoin) payment (?:provider|processor|gateway|integration|infrastructure|rails?)\b",
+            r"\b(?:plans?|planning|intends?|intending|aims?|aiming|preparing|wants?) to (?:integrate|add|adopt|enable|launch) (?:a |an )?(?:crypto|cryptocurrency|stablecoin) payment (?:provider|processor|gateway|integration|solution|infrastructure|rails?)\b",
+        ),
+    }
+    for category, patterns in buyer_patterns.items():
+        for pattern in patterns:
+            for match in re.finditer(pattern, text, re.IGNORECASE):
+                start, end = match.span()
+                if _NEGATION.search(text[max(0, start - 100):start]):
+                    continue
+                key = (category, start, end)
+                if key in buyer_seen:
+                    continue
+                buyer_seen.add(key)
+                left, right = max(0, start - 180), min(len(text), end + 180)
+                buyer_fit_findings.append({
+                    "signal_category": category,
+                    "signal_phrase": match.group(0),
+                    "excerpt": " ".join(text[left:right].split()),
+                    "character_start": start,
+                    "character_end": end,
+                    "review_status": "UNREVIEWED",
+                    "qualification_usable": False,
+                })
+                if len(buyer_fit_findings) >= max_findings:
+                    break
+            if len(buyer_fit_findings) >= max_findings:
+                break
+        if len(buyer_fit_findings) >= max_findings:
+            break
+
     consumer_only = bool(findings) and not business
     return {
         "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE",
@@ -124,6 +174,9 @@ def assess_crypto_payment_first_party_observation(
         "retrieved_at": retrieved_at,
         "finding_count": len(findings),
         "findings": findings,
+        "buyer_fit_signal_count": len(buyer_fit_findings),
+        "buyer_fit_signals": buyer_fit_findings,
+        "buyer_fit_status": "POTENTIAL_BUYER_REQUIRES_REVIEW" if buyer_fit_findings else "NO_BUYER_SIGNAL_FOUND",
         "business_payment_language_found": business,
         "consumer_or_exchange_language_only": consumer_only,
         "assessment": (
@@ -138,6 +191,8 @@ def assess_crypto_payment_first_party_observation(
             "Business payment wording does not establish merchant adoption, payment volume, revenue, or commercial capacity.",
             "Consumer wallet or exchange language alone is not a business crypto-payment use case.",
             "Absence of a phrase is not evidence that the company does not provide payment infrastructure.",
+            "Buyer-fit signals identify possible customers of crypto payment infrastructure; they do not establish intent unless an explicit integration-intent phrase is present.",
+            "Buyer-fit signals are separate from evidence that a company already sells crypto-payment services.",
             "This assessment does not change qualification scores, hard gates, or internal submissions.",
         ],
     }
