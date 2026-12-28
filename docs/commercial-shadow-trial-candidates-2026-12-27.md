@@ -390,3 +390,59 @@ Both companies belong in a high-intent integration/partnership watchlist, not th
 - **Public business contact:** KSNET's official 2026-09-30 release lists Blockchain Business Team Lead Kim Seong-hyeon (김성현), business phone 02-3420-5908. This is a source-attributed project/partnership contact, not evidence he is seeking an external supplier.
 - **Disposition:** `provider_activity; partner_channel`. KSNET is already building, testing and operating stablecoin payment integrations with named partners. Do not count it as a crypto-payment integration buyer based on this activity. It may be a channel for complementary integration, merchant distribution or ecosystem partnerships if a distinct need is identified.
 - **Missing gates:** Verify current production rollout, which networks/assets and merchant sectors are supported, partner scope/exclusivity, and whether KSNET has a separate unmet integration or vendor requirement. No supplier procurement is evidenced by the POC announcements.
+
+
+
+## Evidence refresh — 2026-12-28
+
+This addendum records a fresh public-source verification pass. It supersedes older candidate labels where the newer evidence is more specific. It does not imply outreach, selection, contract award or production acceptance.
+
+### Lido DAO / Lido Ecosystem Foundation — contingent, budget-authorized CEX market-making mandate
+
+- **Primary first-party proposal:** https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839
+- **Governance outcome / implementation updates:** https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839?page=2
+- **Verified buyer signal:** The Lido DAO Snapshot vote ended 2026-09-21 with 54.7M LDO FOR and 0 AGAINST. The proposal authorizes a contingent CEX market-making mandate, a recallable LDO inventory facility capped at the lower of $1.5m equivalent or 7.5m LDO, and up to 480,000 USDC for retainers and related costs over up to 12 months after activation. The Foundation is the stated contracting entity and the Growth Committee is authorized to negotiate with professional market makers.
+- **Implementation evidence:** The forum reports that the dedicated LOL LDO Easy Track contracts were deployed on Ethereum mainnet on 2026-10-07, with the sole allowed recipient set to the LOL multisig. The on-chain registration vote was enacted on 2026-10-19. This verifies implementation of the controlled disbursement mechanism, not an activated service contract.
+- **Activation boundary:** The mandate remains contingent. Funds may be drawn only after the Growth Committee determines CEX liquidity is insufficient or likely to become insufficient. The proposal requires an activation notice and subsequent reporting. The public thread reviewed for this refresh contains the authorization and infrastructure updates but no published activation notice, selected provider, executed service agreement, or drawdown evidence. Do not infer that the mandate has activated.
+- **Commercial classification:** `contingent_paid_buyer_mandate` / `market_making` / `REVIEW_REQUIRED`. This is stronger than a generic partner channel: it is an approved, budget-capped external market-maker mandate with authority to negotiate and preliminary market soundings/quotes. It is not yet an active engagement or confirmed open supplier selection. Do not classify as HFT procurement.
+- **Buyer / contracting roles:** Lido Growth Committee (activation and negotiation authority); Lido Ecosystem Foundation (stated contracting entity); Liquidity Observation Lab (operational disbursement support). No named current procurement decision-maker or public procurement email was verified. Use the official governance thread and governance portal as the source-attributed route; do not invent a personal email.
+- **Next evidence required:** Check for a dated activation notice, current venue/pair scope, provider shortlist/selection process, final contract terms, Easy Track drawdowns, and subsequent KPI reports. Until then, retain as contingent, not active.
+- **Risk boundary:** The approved mandate is for orderly two-sided liquidity and listing continuity, not price support. It requires due diligence, limited trading permissions and reporting; no inventory, account, API key, wallet or capital may be supplied by BD Master without explicit authorization.
+
+### Visa — external stablecoin settlement / OTC partner RFP (adjacent payment opportunity)
+
+- **Primary reporting:** https://www.coindesk.com/business/2026/08/18/visa-is-looking-for-a-new-stablecoin-settlement-partner-now-that-bvnk-is-owned-by-mastercard
+- **Independent corroboration:** https://www.linkedin.com/pulse/visa-looking-global-stablecoin-settlement-partner-paymentexpert-fqebe
+- **Observed signal:** CoinDesk reported on 2026-08-18, updated 2026-08-19, that Visa issued a request for product for a stablecoin settlement and OTC partner after BVNK's acquisition by Mastercard. Payment Expert separately reported that Visa confirmed it was exploring a partner with support for multiple stablecoins and crypto-exchange licensing in the US, UK, Canada and Singapore. This is explicit external-provider procurement evidence, not merely a roadmap.
+- **Fit boundary:** The requested role is settlement/OTC liquidity and regulated counterparty capability. It is adjacent to crypto-payment integration but is not proof that Visa seeks an implementation agency to integrate a checkout/payment method into its platform. It should be mapped to a separate settlement-provider / OTC-partner subtype unless the product specification explicitly includes this service.
+- **Disposition:** `external_partner_rfp` / `REVIEW_REQUIRED`; genuine provider procurement signal, but not automatically a qualified `crypto_payments_integration` buyer and not an HFT or market-making mandate.
+- **Decision-maker/contact:** No named procurement owner or direct public RFP contact verified in the sources reviewed. Do not infer contact details or treat Visa's general sales route as the RFP owner.
+- **Next evidence required:** Obtain a first-party RFP or official Visa confirmation of scope, submission deadline/current status, eligible provider entity, licensing requirements, supported stablecoins/corridors, settlement and OTC volumes, service levels, procurement contact and whether the RFP remains open. As of this refresh, the RFP is reported from documents seen by CoinDesk; a public first-party RFP document was not located.
+
+### GnosisDAO / NOCA — historical CEX/DEX-adjacent treasury-liquidity procurement, awarded and now incumbent
+
+- **Original first-party RFP:** https://forum.gnosis.io/t/gip-148-request-for-proposals-treasury-management-services-for-gnosis-dao/11957
+- **Award confirmation:** https://forum.gnosis.io/t/gip-148-treasury-mandate-thank-you/12129
+- **Current first-party treasury status:** https://dao.gnosis.io/docs/Treasury
+- **Operational update:** https://forum.gnosis.io/t/noca-q3-community-update/12467
+- **Observed signal:** GnosisDAO's January 2026 RFP explicitly sought ongoing treasury management, including Gnosis Chain strategic/operational liquidity, DeFi liquidity, lending markets, bridges, solver incentives and Circles liquidity. Multiple providers submitted proposals, including NOCA's detailed scope for FX liquidity, lending-market and AMM liquidity provision, Circles liquidity and operational service standards.
+- **Award / current status:** NOCA announced its selection on 2026-02-18. GnosisDAO's own treasury documentation says NOCA has managed the treasury since February 2026. NOCA's 2026-10-13 Q3 update describes actual FX liquidity operations, pool migrations and just-in-time liquidity. This is evidence of real external procurement and an awarded managed mandate, but it is closed historical procurement with an incumbent provider, not an open buyer lead.
+- **Disposition:** `provider_activity` / `awarded_historical_rfp`; exclude from current paid-buyer queue. Preserve as a high-quality positive training example for detecting external liquidity-management procurement, followed by a closed/awarded state and incumbent-provider monitoring.
+- **Next evidence required:** Only reopen if GnosisDAO publishes a new RFP, a formal incumbent replacement process, or a distinct additional service scope. Do not pitch as if the 2026 RFP is still open.
+
+### HFT — no verified external procurement buyer found in this refresh
+
+- Search results continue to surface internal quant/HFT hiring, proprietary trading roles, market-maker onboarding programmes and venue partnerships. These are not external HFT procurement.
+- No first-party RFP, public tender, external mandate or named company request for outsourced HFT/low-latency execution services was verified in this refresh.
+- Keep `hft` as an explicit coverage gap. Do not relabel Lido's CEX market-making mandate, Gnosis's awarded treasury-liquidity mandate, or venue maker programmes as HFT procurement.
+
+### Updated four-type evidence disposition
+
+| Opportunity type | Best verified evidence in this refresh | Current state | Acceptance disposition |
+|---|---|---|---|
+| `market_making` | Lido DAO approved contingent mandate with budget caps, negotiation authority and implemented Easy Track mechanism | Authorized but activation/provider selection not publicly verified | Strong contingent buyer mandate; review-required, not active engagement |
+| `hft` | No external procurement evidence found; internal hiring and venue channels remain false-positive controls | No verified buyer | Open research gap |
+| `cex_dex_liquidity` | GnosisDAO GIP-148 explicitly procured ongoing liquidity/treasury services; NOCA selected and operating | Awarded in February 2026; incumbent as of October 2026 | Historical positive procurement example; not open buyer |
+| `crypto_payments_integration` | Visa RFP for stablecoin settlement/OTC partner, based on CoinDesk report and Payment Expert corroboration | Reported RFP; current open status and first-party scope not verified | Adjacent external-partner procurement; not yet confirmed implementation/integration buyer |
+
+**Shadow-trial conclusion:** This refresh improves evidence quality and supplies (1) one budget-authorized contingent market-making buyer mandate, (2) one historical awarded external liquidity-management RFP as a model example, and (3) one reported stablecoin settlement/OTC RFP adjacent to payments. It does not close all four opportunity types. HFT remains unproven; current open CEX/DEX managed-liquidity procurement remains unproven; Lido activation remains unverified; Visa's current RFP status and first-party scope remain unverified. No prospect is promoted to an outreach-ready lead solely by this research.
