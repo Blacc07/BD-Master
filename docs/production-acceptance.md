@@ -400,7 +400,18 @@ Exact code-bearing head: `f3982cd59de5225d2796544e0a5475705543d424`.
 - Push run [#5089](https://github.com/Blacc07/BD-Master/actions/runs/52219707882): **1,289 passed, 0 failed**.
 - Pull-request run [#5090](https://github.com/Blacc07/BD-Master/actions/runs/52219710762): **1,293 passed, 0 failed**.
 - Both completed the GPG AES-256 encryption/decryption round-trip.
-- The current branch head after subsequent research-document-only commits is `8a142fbbe80de84d794acc76951901721cc1831d`. No application code changed after the exact-head code verification above. The later documentation commits have not been represented as a new code test run.
+- The current branch head after subsequent research-document-only commits is `70be8d632518cb25218700fded0dde2f0f775fd0`. No application code changed after the exact-head code verification above. The later documentation commits have not been represented as a new code test run.
 
 These results do not close the production environment, restore drill, live-source, independent reviewer acceptance or four-service commercial shadow-trial gates.
+
+## New payment-integration opportunity — PagFinance (28 Dec 2026)
+
+- Added a PagFinance dossier to `docs/target-dossiers-2026-12-28.md`.
+- PagFinance's founder/CEO publicly posted that its RFP 13 Canton fiat-connector proposal was submitted and it needs a Tech & Ops champion plus an independent external party to run the full DevNet off-ramp/on-ramp cycle. Milestone 2 explicitly requires that independent external run, including the forced-failure refund path.
+- The proposal requests 6.2M CC across milestones, but its status is Submitted; grant approval and payment are not verified. A December 1 forum reply from a prospective validator asks whether the independent DevNet work could be a paid work package subject to funding approval; no contract, vendor selection or confirmed paid work package is established.
+- First-party public contact route verified: contact@pag.finance; founder/CEO Andre Straube is named on PagFinance's About page and in the proposal.
+- Disposition: REVIEW_REQUIRED_EXTERNAL_DELIVERY_PARTNER, not a confirmed paid buyer. Next gate is verify grant approval, whether the independent DevNet work remains open, and whether PagFinance will procure and fund the work.
+- Primary sources: https://forum.canton.network/t/rfp-13-open-agnostic-fiat-connector-for-canton-seeking-a-champion/9539 ; https://github.com/PagFinance/canton-dev-fund/blob/proposal/pagfinance-fiat-connector/proposals/2026-09-PagFinance-fiat-connector.md ; https://pag.finance/en/about
+
+This is a stronger named payment-integration opportunity than a generic product launch, but it does not yet satisfy the paid-buyer acceptance gate.
 
