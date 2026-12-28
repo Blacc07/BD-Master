@@ -1,6 +1,13 @@
 """Hard gates. Missing evidence never silently becomes a pass."""
 from dataclasses import dataclass
+from types import MappingProxyType
 from bd_master.models import DecisionStatus, Evidence, Opportunity, Pipeline
+
+
+PIPELINE_EXCLUDED_EVIDENCE_CLAIMS = MappingProxyType({
+    Pipeline.MARKET_MAKING_HFT.value: frozenset({"retail_only_signal", "unsupported_entity"}),
+    Pipeline.CRYPTO_PAYMENTS.value: frozenset({"consumer_only_signal", "unsupported_entity"}),
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -9,16 +16,16 @@ class PipelineRules:
     excluded_claims: frozenset[str] = frozenset()
 
 
-DEFAULT_RULES = {
+DEFAULT_RULES = MappingProxyType({
     Pipeline.MARKET_MAKING_HFT: PipelineRules(
         required_claims=frozenset({"market_making_or_hft_activity", "institutional_or_professional_presence"}),
-        excluded_claims=frozenset({"retail_only_signal", "unsupported_entity"}),
+        excluded_claims=PIPELINE_EXCLUDED_EVIDENCE_CLAIMS[Pipeline.MARKET_MAKING_HFT.value],
     ),
     Pipeline.CRYPTO_PAYMENTS: PipelineRules(
-        required_claims=frozenset({"crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus"}),
-        excluded_claims=frozenset({"consumer_only_signal", "unsupported_entity"}),
+        required_claims=frozenset({"crypto_payment_integration_intent", "business_customer_or_merchant_focus", "operational_business"}),
+        excluded_claims=PIPELINE_EXCLUDED_EVIDENCE_CLAIMS[Pipeline.CRYPTO_PAYMENTS.value],
     ),
-}
+})
 
 
 def qualify(opportunity: Opportunity, rules: PipelineRules | None = None) -> Opportunity:
