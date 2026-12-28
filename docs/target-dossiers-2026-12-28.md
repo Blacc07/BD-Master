@@ -184,3 +184,40 @@ A current Kalshi Help Center page states that its Market Maker Program is live a
 - **Eligibility caveat:** Kalshi is CFTC-regulated. Entity and market-maker approval are discretionary and require financial, operational and reputational review. BD Master must independently establish eligible legal entity, licensing and permitted jurisdiction before any application.
 - **Disposition remains:** PARTNER_CHANNEL / venue onboarding. No evidence of a paid outsourced HFT mandate or a request for BD Master to operate the venue's market-making function.
 
+## 10. PagFinance — Canton fiat connector / independent integration validation
+
+**Status:** REVIEW_REQUIRED_EXTERNAL_DELIVERY_PARTNER; strongest new payment-integration opportunity, but not yet a confirmed paid buyer.
+
+**First-party proposal and current public request**
+- PagFinance founder and CEO Andre Straube posted on the Canton Network forum on 18 November 2026 that PagFinance had submitted a Development Fund proposal under RFP 13 (Payments and DeFi) and was looking for SIG feedback and a Tech & Ops champion.
+- The proposal describes a rail-agnostic Canton fiat connector for bidirectional on-ledger/off-ledger settlement, using a BRL/PIX corridor as the first implementation. It requests 6.2M Canton Coin across five milestones; the proposal status is Submitted, not evidence of grant approval or funds released.
+- Milestone 2 requires at least one external party outside PagFinance to independently run the full DevNet off-ramp and on-ramp cycle from the blueprint, including the forced-failure refund path, and confirm results in a tracking issue.
+- The November 18 forum post explicitly asks for an external party to run the DevNet cycle and for a Tech & Ops Committee champion. A December 1 reply from LLORIX expressed interest in exploring the external validation role and asked whether it could be scoped as a paid work package subject to funding approval. No agreement, accepted vendor, or procurement award is evidenced in the reviewed thread.
+- The technical proposal includes idempotency, offset-based recovery, triple reconciliation, escrow, failure handling and an independent security audit. This creates a concrete integration-validation and potential technical-delivery fit, but BD Master must not claim PagFinance has selected or contracted it.
+
+**Primary sources**
+- Canton RFP thread and request for an external DevNet operator: https://forum.canton.network/t/rfp-13-open-agnostic-fiat-connector-for-canton-seeking-a-champion/9539
+- Full proposal: https://github.com/PagFinance/canton-dev-fund/blob/proposal/pagfinance-fiat-connector/proposals/2026-09-PagFinance-fiat-connector.md
+- First-party company profile and founder: https://pag.finance/en/about
+- First-party business contact: contact@pag.finance
+- First-party product/business page: https://pag.finance/merchant
+
+**Verified public routing**
+- Named founder/CEO: Andre Straube, identified in PagFinance's first-party About page and the Canton proposal.
+- Public business email: contact@pag.finance, published by PagFinance on its own website.
+- The public Canton forum thread is the direct context for the DevNet validation request. Do not infer that the founder is the sole procurement approver or that the general business inbox is the procurement mailbox.
+
+**Qualification and risk notes**
+- PagFinance reports a live BRL/PIX crypto-to-fiat payment product and a partner API available on request. Its own About page says it is a technology company, not a bank, financial institution or Central Bank-authorized VASP; crypto conversion and BRL settlement are performed by a third-party partner.
+- Verify current proposal status, funding approval, timeline, external operator availability, exact scope, payment mechanism and selection route before treating the validation work as paid procurement.
+- Any BRL payment-rail work must respect the licensed partner's role and applicable Brazilian legal/compliance boundaries. Do not offer regulated payment execution or custody.
+
+**Next evidence checklist**
+1. Verify whether the Canton Development Fund approved the 6.2M CC proposal and whether Milestone 2 remains unfilled.
+2. Ask through the public RFP thread or published business channel whether PagFinance is still seeking an independent DevNet operator and Tech & Ops champion.
+3. Confirm whether the validation work is paid, its budget, acceptance criteria, timeline and contracting entity.
+4. Confirm required Canton/Daml expertise, access model, test environment and data/security constraints.
+5. Submit a scoped proposal only after PagFinance confirms an open selection process and eligibility.
+
+**Disposition:** payment-integration adjacent opportunity / external validation partner request; review required, not yet a qualified paid buyer.
+
