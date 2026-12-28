@@ -41,7 +41,7 @@ def test_live_smoke_remains_manual_and_read_only():
     assert "schedule:" not in workflow
     assert "--persist" not in workflow
     assert "--autonomous" not in workflow
-    setup_python = workflow.index("actions/setup-python@v5")
+    setup_python = workflow.index("actions/setup-python@v6")
     feed_check = workflow.index("Validate live public RSS and Atom feeds")
     assert setup_python < feed_check
     assert 'db="$RUNNER_TEMP/bd-master-live-smoke.sqlite3"' in workflow
@@ -63,7 +63,7 @@ def test_audit_outbox_delivery_is_manual_main_only_and_cross_account():
     assert "if: github.ref == 'refs/heads/main'" in workflow
     assert "name: production-state" in workflow
     assert "id-token: write" in workflow
-    assert "aws-actions/configure-aws-credentials@v4" in workflow
+    assert "aws-actions/configure-aws-credentials@v6" in workflow
     assert "BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID" in workflow
     assert "BD_MASTER_AUDIT_KMS_KEY_ARN" in workflow
     assert "BD_MASTER_PRODUCTION_STATE_KEY" in workflow
@@ -102,7 +102,7 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     assert "BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}" in workflow
     assert "BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}" in workflow
     preflight = workflow.index("Validate all production secrets before any discovery or state mutation")
-    setup_python = workflow.index("actions/setup-python@v5")
+    setup_python = workflow.index("actions/setup-python@v6")
     restore = workflow.index("Restore encrypted SQLite state")
     assert setup_python < preflight < restore
     assert "Encrypt lead and readiness reports for public-repository storage" in workflow
@@ -135,9 +135,9 @@ def test_audit_delivery_supports_public_repository_without_exposing_event_report
     assert ' > "$RUNNER_TEMP/audit-delivery-report.json"' in workflow
     assert "tee data/audit-delivery-report.json" not in workflow
     assert "Publish audit delivery report artifact" not in workflow
-    assert "actions/upload-artifact@v4" not in workflow
+    assert "actions/upload-artifact@v6" not in workflow
     assert "event details remain in encrypted state and the independent audit sink" in workflow
-    setup_python = workflow.index("actions/setup-python@v5")
+    setup_python = workflow.index("actions/setup-python@v6")
     restore = workflow.index("Restore encrypted production state")
     deliver = workflow.index("Deliver audit outbox and require verified acknowledgements")
     persist = workflow.index("Encrypt, verify, and persist updated state")
