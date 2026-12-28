@@ -992,3 +992,62 @@ def test_partner_channel_excerpt_is_not_treated_as_crypto_payment_buyer_intent(m
     })
 
     assert repo.list_service_prospect_candidates("crypto_payments") == []
+
+
+def test_existing_market_maker_renewal_is_not_a_new_paid_buyer(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "market-maker-renewal.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [{
+        "company_id": "co-existing-market-maker",
+        "name": "dYdX",
+        "website": "https://dydx.exchange",
+        "country": "US",
+    }])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    monkeypatch.setattr(repo, "list_contacts", lambda company_id: [])
+    payload = {
+        "identity_status": "VERIFIED",
+        "evidence": [
+            {
+                "claim": "company_identity_and_first_party_presence",
+                "source_name": "Official dYdX grants registry",
+                "source_url": "https://www.dydxgrants.com/funded-grants",
+                "excerpt": "dYdX operates a digital-asset trading protocol.",
+                "source_reliability": 0.95,
+                "observed_at": "2026-12-28T00:00:00+00:00",
+            },
+            {
+                "claim": "institutional_or_professional_presence",
+                "source_name": "Independent industry profile",
+                "source_url": "https://research.example/dydx",
+                "excerpt": "The company operates a professional digital-asset derivatives venue.",
+                "source_reliability": 0.85,
+                "observed_at": "2026-12-28T00:00:00+00:00",
+            },
+            {
+                "claim": "buying_signals",
+                "source_name": "Official dYdX grants registry",
+                "source_url": "https://www.dydxgrants.com/funded-grants",
+                "excerpt": (
+                    "Our existing DYDX Market Maker agreement with Pulsar expired in April. "
+                    "This grant renews our loan-option agreement for an additional 12 months."
+                ),
+                "source_reliability": 0.95,
+                "observed_at": "2026-12-28T00:00:00+00:00",
+            },
+        ],
+        "commercial_metrics": {},
+        "stale_evidence": [],
+        "stale_metrics": [],
+        "unavailable_sources": [],
+    }
+    monkeypatch.setattr(
+        repository_module, "build_reviewed_evidence_payload",
+        lambda _repo, _company, _pipeline, metrics: {**payload, "commercial_metrics": metrics},
+    )
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
+        "buying_signals": {"value": 90.0},
+        "professional_maturity": {"value": 90.0},
+        "commercial_capacity": {"value": 90.0},
+    })
+
+    assert repo.list_service_prospect_candidates("market_making_hft") == []
