@@ -660,8 +660,16 @@ def rank_service_contacts(service_id: str, contacts: list[dict[str, Any]], oppor
             continue
         role = contact.get("role")
         full_name = contact.get("full_name")
+        source_url = contact.get("source_url")
         if (not isinstance(role, str) or not role.strip()
-                or not isinstance(full_name, str) or not full_name.strip()):
+                or not isinstance(full_name, str) or not full_name.strip()
+                or not isinstance(source_url, str) or not source_url.strip()):
+            continue
+        parsed_source = urlparse(source_url.strip())
+        if (parsed_source.scheme not in {"http", "https"}
+                or not parsed_source.hostname
+                or parsed_source.username is not None
+                or parsed_source.password is not None):
             continue
         alignment = "HIGH" if any(
             re.search(pattern, role, re.IGNORECASE) for pattern in patterns
