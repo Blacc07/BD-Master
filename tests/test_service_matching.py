@@ -876,3 +876,26 @@ def test_contact_ranker_does_not_infer_buying_authority_from_seniority():
     ranked = rank_service_contacts("hft-market-making", contacts)
     assert ranked[0]["buying_authority_established"] is False
 
+
+
+def test_explicit_payment_supplier_procurement_overrides_existing_provider_activity():
+    from bd_master.qualification.service_matching import classify_crypto_payment_opportunity_signal
+
+    decision = _decision(pipeline="crypto_payments")
+    intent = next(
+        item for item in decision["evidence"]
+        if item["claim"] == "crypto_payment_integration_intent"
+    )
+    intent["excerpt"] = (
+        "We provide stablecoin payment processing to merchants, and are seeking "
+        "an external stablecoin payment processor for our new platform."
+    )
+
+    # Existing provider activity must not suppress a separate, explicit request
+    # to procure an external supplier in the same first-party disclosure.
+    assert classify_crypto_payment_opportunity_signal(intent["excerpt"]) == "unclassified"
+    matches = match_services_to_prospect_evidence(
+        "crypto_payments", decision["evidence"],
+        decision["score_breakdown"], load_service_catalogue(),
+    )
+    assert [item["service_id"] for item in matches] == ["crypto-payment-infrastructure"]
