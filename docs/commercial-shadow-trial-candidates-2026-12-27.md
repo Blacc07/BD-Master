@@ -486,3 +486,14 @@ These negative controls are retained because job advertisements often contain th
 - **Operational use:** Seek a legitimate delivery-partner relationship with the Foundation; request an approved referral/partner process and consented introductions. Do not submit a false applicant profile, impersonate a payment processor, or attempt to access private application data.
 - **Why this matters to the classifier:** The public application questions provide unusually explicit procurement-intent attributes: commercial deployment within 12 months, payment-processing business, technical delivery-partner need, defined target markets, merchant/client base and launch timeline. Treat these as structured qualification fields only when the applicant's own consented record is lawfully available.
 
+
+
+### dYdX Ecosystem Development Program — historical external market-making procurement and incumbent renewals
+
+- **First-party funded-grants registry:** https://www.dydxgrants.com/funded-grants
+- **Pulsar renewal:** The registry records a funded 12-month renewal of the DYDX market-maker loan-option agreement after the existing Pulsar agreement expired in April. This is direct evidence of dYdX procuring an external market-making provider under a defined agreement, but the renewal is already funded and does not constitute an open RFP.
+- **Long-tail market making:** The same first-party registry records a designated market-maker programme for long-tail dYdX markets with RavenDAO and Velar Technologies, and explicitly says the programme concluded in the current reporting period. It describes the purpose as improving liquidity and spreads across illiquid markets.
+- **Classification:** `awarded_historical_market_making_procurement` / `provider_activity`; high-quality positive procurement examples for classifier calibration, but closed/renewed incumbent arrangements rather than open buyer leads. Do not count as an active current prospect without a new procurement notice.
+- **HFT boundary:** These records establish managed market-making procurement, not outsourced high-frequency trading or low-latency execution procurement.
+- **Next evidence required:** Monitor dYdX grants and governance for a new market-maker RFP, provider renewal/replacement, or new market coverage scope. The grants registry itself is a useful source for future buyer-intent detection.
+
