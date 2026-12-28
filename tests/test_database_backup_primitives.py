@@ -1,4 +1,17 @@
-import sqlite
+import sqlite3
+
+import pytest
+
+from bd_master.database.backup import (
+    DatabaseIntegrityError,
+    backup_database,
+    verify_database,
+    backup_database_encrypted,
+    restore_database_encrypted,
+    plan_backup_retention,
+)
+from bd_master.database.repository import SQLiteRepository
+from bd_master.models import Company
 
 
 def test_online_backup_is_integrity_checked_and_restores_company_data(tmp_path):
