@@ -2,7 +2,7 @@
 
 **Status: NO-GO / NOT PRODUCTION READY.** This document makes every external gate assignable. It does not claim that a tenant, cloud account, provider contract, production host, customer trial or independent approval exists.
 
-Keep PR #56 draft and unmerged, and keep the reviewer API plus all outreach/trading/payment actions disabled until every release gate below has evidence tied to the exact release SHA. Daily discovery is the intended product operating mode, but the workflow remains manual-only until the protected `production-state` environment, all required distinct secrets, exact-head CI, encrypted-state restore drill, commercial shadow trials, monitoring and accountable-owner approval have passed. Add the daily cron only in a separately reviewed release change after those gates pass.
+Keep cumulative release-candidate PR #67 draft and unmerged, and keep the reviewer API plus all outreach/trading/payment actions disabled until every release gate below has evidence tied to the exact release SHA. PR #56 is superseded by the consolidated candidate and must not be merged independently. Daily discovery is the intended product operating mode, but the workflow remains manual-only until the protected `production-state` environment, all required distinct secrets, exact-head CI, encrypted-state restore drill, commercial shadow trials, monitoring and accountable-owner approval have passed. Add the daily cron only in a separately reviewed release change after those gates pass.
 
 ## 1. Entra tenant administrator
 
