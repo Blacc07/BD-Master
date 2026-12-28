@@ -9,10 +9,12 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
+from urllib.parse import urlparse
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 BINANCE_BASE = "https://data-api.binance.vision"
@@ -27,19 +29,50 @@ class PublicDataUnavailable(RuntimeError):
     """A public source could not provide a usable observation."""
 
 
-def _fetch_json(url: str) -> object:
+class _SameHostHTTPSRedirectHandler(HTTPRedirectHandler):
+    """Allow only same-host HTTPS redirects to standard port 443."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        original = urlparse(req.full_url)
+        target = urlparse(newurl)
+        try:
+            standard_port = target.port in (None, 443)
+        except ValueError:
+            standard_port = False
+        if (target.scheme != "https" or not target.hostname
+                or target.hostname.lower() != (original.hostname or "").lower()
+                or target.username or target.password or not standard_port):
+            raise PublicDataUnavailable(
+                "Public data source attempted an unsafe cross-host, non-HTTPS, or non-standard-port redirect"
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+def _fetch_json(url: str, *, max_attempts: int = 3, backoff_seconds: float = 0.5) -> object:
+    """Fetch JSON with bounded retries for transient network and HTTP failures."""
+    if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or not 1 <= max_attempts <= 5:
+        raise ValueError("max_attempts must be an integer from 1 to 5")
+    if isinstance(backoff_seconds, bool) or not isinstance(backoff_seconds, (int, float)) or not 0 <= backoff_seconds <= 5:
+        raise ValueError("backoff_seconds must be between 0 and 5 seconds")
     request = Request(url, headers={
         "User-Agent": USER_AGENT,
         "Accept": "application/json",
     })
-    try:
-        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-            content_type = response.headers.get("Content-Type", "").lower()
-            if "json" not in content_type:
-                raise PublicDataUnavailable("Source returned a non-JSON content type")
-            raw = response.read(MAX_RESPONSE_BYTES + 1)
-    except (HTTPError, URLError, TimeoutError, OSError) as exc:
-        raise PublicDataUnavailable(f"Public data source unavailable: {exc}") from exc
+    retryable_http_statuses = {408, 425, 429, 500, 502, 503, 504}
+    for attempt in range(max_attempts):
+        try:
+            with build_opener(_SameHostHTTPSRedirectHandler()).open(request, timeout=TIMEOUT_SECONDS) as response:
+                content_type = response.headers.get("Content-Type", "").lower()
+                if "json" not in content_type:
+                    raise PublicDataUnavailable("Source returned a non-JSON content type")
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+            break
+        except HTTPError as exc:
+            if exc.code not in retryable_http_statuses or attempt + 1 >= max_attempts:
+                raise PublicDataUnavailable(f"Public data source unavailable: HTTP {exc.code}") from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            if attempt + 1 >= max_attempts:
+                raise PublicDataUnavailable(f"Public data source unavailable: {exc}") from exc
+        time.sleep(min(float(backoff_seconds) * (2 ** attempt), 5.0))
     if len(raw) > MAX_RESPONSE_BYTES:
         raise PublicDataUnavailable("Public data response exceeded the 2 MB limit")
     try:
@@ -49,6 +82,8 @@ def _fetch_json(url: str) -> object:
 
 
 def _number(value: object, field: str) -> float:
+    if isinstance(value, bool):
+        raise PublicDataUnavailable(f"Invalid numeric field: {field}")
     try:
         result = float(value)
     except (TypeError, ValueError) as exc:
@@ -102,6 +137,9 @@ class BinanceSpotMarketDataAdapter:
         spread_bps = ((ask - bid) / midpoint) * 10_000
         bid_depth = sum(_number(level[0], "bid_price") * _number(level[1], "bid_quantity") for level in bids)
         ask_depth = sum(_number(level[0], "ask_price") * _number(level[1], "ask_quantity") for level in asks)
+        trade_count = _number(ticker.get("count"), "count")
+        if not trade_count.is_integer():
+            raise PublicDataUnavailable("Invalid integer field: count")
         observed_at = datetime.now(timezone.utc).isoformat()
         return {
             "source_name": self.name,
@@ -112,7 +150,7 @@ class BinanceSpotMarketDataAdapter:
                 "last_price": _number(ticker.get("lastPrice"), "lastPrice"),
                 "base_volume": _number(ticker.get("volume"), "volume"),
                 "quote_volume": _number(ticker.get("quoteVolume"), "quoteVolume"),
-                "trade_count": int(_number(ticker.get("count"), "count")),
+                "trade_count": int(trade_count),
                 "source_url": ticker_url,
                 "method": "Binance 24-hour rolling spot ticker; quote volume is exchange-reported",
             },

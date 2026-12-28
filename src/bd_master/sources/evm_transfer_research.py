@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 from typing import Any, Callable
 from urllib.parse import urlparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 _ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}$")
@@ -18,18 +19,54 @@ class ChainResearchUnavailable(RuntimeError):
     """The configured public RPC could not provide a trustworthy response."""
 
 
+class _SameHostHTTPSRedirectHandler(HTTPRedirectHandler):
+    """Prevent an RPC endpoint from redirecting requests to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        original = urlparse(req.full_url)
+        target = urlparse(newurl)
+        try:
+            standard_port = target.port in (None, 443)
+        except ValueError:
+            standard_port = False
+        if (
+            target.scheme != "https" or not target.hostname
+            or target.hostname.lower() != (original.hostname or "").lower()
+            or target.username or target.password or not standard_port
+        ):
+            raise ChainResearchUnavailable(
+                "RPC endpoint attempted an unsafe cross-host, non-HTTPS, or non-standard-port redirect"
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _default_transport(url: str, *, payload: dict[str, Any], timeout: float, max_bytes: int) -> Any:
-    request = urllib.request.Request(
+    request = Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json", "User-Agent": "BD-Master/0.1 (+read-only research)"},
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read(max_bytes + 1)
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise ChainResearchUnavailable(f"RPC request failed: {exc}") from exc
+    retryable_http_statuses = {408, 425, 429, 500, 502, 503, 504}
+    for attempt in range(3):
+        try:
+            with build_opener(_SameHostHTTPSRedirectHandler()).open(request, timeout=timeout) as response:
+                content_type = response.headers.get_content_type()
+                if content_type not in {"application/json", "application/json-rpc"}:
+                    raise ChainResearchUnavailable(
+                        f"RPC returned unsupported content type: {content_type}"
+                    )
+                raw = response.read(max_bytes + 1)
+            break
+        except ChainResearchUnavailable:
+            raise
+        except urllib.error.HTTPError as exc:
+            if exc.code not in retryable_http_statuses or attempt == 2:
+                raise ChainResearchUnavailable(f"RPC request failed: HTTP {exc.code}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if attempt == 2:
+                raise ChainResearchUnavailable(f"RPC request failed: {exc}") from exc
+        time.sleep(min(0.5 * (2 ** attempt), 5.0))
     if len(raw) > max_bytes:
         raise ChainResearchUnavailable("RPC response exceeded the configured size limit")
     try:
@@ -59,8 +96,15 @@ class EvmErc20TransferResearch:
         timeout: float = 10.0,
     ):
         parsed = urlparse(rpc_url)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-            raise ValueError("RPC URL must be an HTTPS URL without embedded credentials")
+        try:
+            standard_port = parsed.port in (None, 443)
+        except ValueError:
+            standard_port = False
+        if (
+            parsed.scheme != "https" or not parsed.hostname or parsed.username
+            or parsed.password or not standard_port
+        ):
+            raise ValueError("RPC URL must be credential-free HTTPS on standard port 443")
         if not isinstance(chain_id, int) or isinstance(chain_id, bool) or chain_id <= 0:
             raise ValueError("chain_id must be a positive integer")
         if not 0 < timeout <= 30:
