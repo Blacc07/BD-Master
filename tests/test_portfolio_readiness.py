@@ -2,27 +2,55 @@ import sqlite3
 from datetime import datetime, timezone
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.models import Company, Evidence
+from bd_master.models import Company
 from bd_master.qualification.portfolio import portfolio_readiness
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.decision import evaluate_candidate
+from bd_master.qualification.automated_analyst import ANALYST_PRINCIPAL, sign_automated_decision
 
 
-def add_claim(repo, company_id, claim):
-    repo.add_evidence(
-        company_id,
-        "market_making_hft",
-        Evidence(
-            "Reviewed source",
-            "https://ready.example/evidence",
-            claim,
-            f"Explicit reviewed evidence for {claim}",
-            observed_at=datetime.now(timezone.utc),
-            confidence=0.95,
-        ),
-        actor="reviewer",
-    )
-
+def add_claim(repo, company_id, claim, source_url="https://ready.example/evidence"):
+    now = datetime.now(timezone.utc).isoformat()
+    with repo._connect() as connection:
+        cursor = connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company_id, "market_making_hft", "Reviewed source", source_url,
+             claim, f"Explicit reviewed evidence for {claim}", now, 0.95),
+        )
+        evidence_id = int(cursor.lastrowid)
+        if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+            connection.execute(
+                """INSERT INTO hft_independent_evidence_reviews(
+                       evidence_id,company_id,pipeline,claim,source_url,reviewer,reviewed_at,
+                       company_attribution_confirmed,claim_attribution_confirmed,
+                       source_independence_confirmed,notes
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (evidence_id, company_id, "market_making_hft", claim, source_url,
+                 "fixture-reviewer", now, 1, 1, 1,
+                 "Fixture confirms company, claim and source independence."),
+            )
+        event_type = (
+            "first_party_verification.reviewed"
+            if claim == "company_identity_and_first_party_presence" else
+            "hft_independent_evidence.reviewed"
+            if claim in {"company_exchange_account_control", "verified_company_trading_activity"}
+            else "pipeline_evidence.created"
+        )
+        details = ({"decision":"APPROVE_AS_EVIDENCE","evidence_ids":[evidence_id]}
+                   if claim == "company_identity_and_first_party_presence"
+                   else {"evidence_id":evidence_id})
+        repo._insert_audit_outbox_event(
+            connection, event_id=f"fixture-{company_id}-{evidence_id}",
+            event_type=event_type, actor_issuer="https://fixture-issuer",
+            actor_subject="fixture-reviewer", entity_type="company",
+            entity_id=company_id,
+            payload={"operation":"test.fixture","details":details,
+                     "maker_principal_id":["https://fixture-issuer","fixture-maker"]},
+            occurred_at=now,
+        )
+    return evidence_id
 
 def test_portfolio_report_counts_gate_gaps_and_metric_gaps_without_writes(tmp_path):
     database = tmp_path / "portfolio.sqlite3"
@@ -75,7 +103,8 @@ def test_portfolio_report_covers_both_pipelines_by_default(tmp_path):
 
 
 
-def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(tmp_path):
+def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(tmp_path, monkeypatch):
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
     repo = SQLiteRepository(tmp_path / "portfolio-submission.sqlite3")
     company = Company("Qualified Evidence Ltd", "https://ready.example")
     repo.save_company(company, actor="reviewer")
@@ -87,6 +116,8 @@ def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(
         "buying_signals",
     ):
         add_claim(repo, company.company_id, claim)
+    add_claim(repo, company.company_id, "company_exchange_account_control", "https://exchange-registry.example/account")
+    add_claim(repo, company.company_id, "verified_company_trading_activity", "https://regulator.example/trading")
 
     observed = datetime.now(timezone.utc).isoformat()
     metrics = {
@@ -107,9 +138,9 @@ def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(
     payload = build_reviewed_evidence_payload(
         repo, company.company_id, "market_making_hft", metrics,
     )
-    decision = evaluate_candidate(payload).to_dict()
+    decision = sign_automated_decision(evaluate_candidate(payload).to_dict())
     assert decision["submission_eligible"] is True
-    repo.save_automated_decision(company.company_id, decision, actor="test")
+    repo.save_automated_decision(company.company_id, decision, actor=ANALYST_PRINCIPAL)
 
     report = portfolio_readiness(repo, "market_making_hft")
     row = report["company_pipeline_rows"][0]
