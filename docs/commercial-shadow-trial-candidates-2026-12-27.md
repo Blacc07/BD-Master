@@ -523,3 +523,32 @@ These negative controls are retained because job advertisements often contain th
 - **GnosisDAO — awarded mandate confirmed.** NOCA's February 18, 2026 first-party post says it was selected as GnosisDAO's new treasury manager under GIP-148 and had begun execution: https://forum.gnosis.io/t/gip-148-treasury-mandate-thank-you/12129. GnosisDAO's original RFP explicitly included strategic and operational liquidity management, DeFi liquidity, lending markets, bridges, solver incentives, and OTC/CEX execution: https://forum.gnosis.io/t/gip-148-request-for-proposals-treasury-management-services-for-gnosis-dao/11957
   - **Disposition:** awarded incumbent / provider activity. This is strong evidence that the DAO procured an external treasury/liquidity operator, but not a current buyer lead. Verify current contract status and any new scope/RFP before prospecting. It is not an HFT procurement proof.
 
+## Additional venue and infrastructure channels — 28 Dec 2026
+
+These are **partner/onboarding channels**, not evidence of paid outsourced HFT or market-making procurement. Keep them out of the qualified buyer count unless separate evidence establishes an external services mandate.
+
+### Rocky Exchange — external liquidity-provider integration channel
+
+- **First-party technical source:** https://developers.rocky.exchange/spot/liquidity-provider/intro/
+- The published LP Protocol v1 draft (dated 23 September 2026) specifies two external liquidity models: resting order-book market making and a hosted RFQ service. The RFQ model requires the provider to host an HTTPS LP service called by Rocky, while the provider also calls Rocky endpoints. The document describes quote requests and an accept/reject decision point.
+- **Disposition:** partner_channel; strong technical integration/onboarding evidence, but no public paid supplier RFP, commercial fee schedule, named buyer, or request for an outsourced managed-liquidity operator was found in this review.
+- **BD next step:** establish whether the protocol is live, identify the official liquidity-provider onboarding route, obtain API/security and operational requirements, and ask whether Rocky needs additional providers or integration engineering. Do not infer a paid mandate from the API specification.
+
+### Kalshi — regulated exchange liquidity-provider programme
+
+- **First-party regulatory filing:** https://kalshi-public-docs.s3.amazonaws.com/regulatory/notices/Kalshi%20-%20Liquidity%20Provider%20Program%20-%20Cover%20Letter%20and%20Appx%20A%20%28Modified%2C%20Clean%29.pdf
+- The published Liquidity Provider Program terms describe incentives for improving central-limit-order-book liquidity, particularly in new or thinly traded series. Eligible participants must have executed a Market Maker Agreement with Kalshi. The programme terms state an effective period through 1 December 2027, subject to amendment or termination.
+- **Disposition:** partner_channel; formal LP onboarding and market-maker agreement pathway, not an outsourced HFT procurement request. It is a US-regulated prediction-market venue, not a crypto exchange, so jurisdiction, entity eligibility, licensing, and product scope require separate review before any approach.
+- **BD next step:** determine whether BD Master has an eligible regulated entity and whether Kalshi is onboarding additional liquidity providers. Do not treat incentives as customer budget for managed services.
+
+### Visa Direct / Inyo Global — provider-side competitive signal
+
+- **Public coverage:** https://www.gate.com/research/article/gate-institutional-monthly-global-markets-diverge-crypto-security-risks-escalate
+- Coverage reports that Inyo Global became the first integration partner to put Visa Direct's stablecoin-prefunding capability into commercial production in October 2026. This is evidence that payment infrastructure providers are already commercializing stablecoin-prefunded cross-border payout integrations.
+- **Disposition:** provider_activity / competitive benchmark, not evidence that Visa or Inyo is seeking another outsourced integration supplier.
+- **BD next step:** research fintechs and payout networks that need similar corridors or white-label integrations, and require a named project, supplier request, or partner application before qualifying them as buyers.
+
+### Commercial funnel rule reaffirmed
+
+A venue's LP programme, API specification, market-maker agreement template, incentive schedule, or partner directory is a route to ecosystem access—not automatically a buyer lead. The CRM must preserve the channel classification and require independent procurement evidence before a prospect can pass the paid-service buyer gate.
+
