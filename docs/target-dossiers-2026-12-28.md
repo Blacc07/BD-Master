@@ -235,3 +235,27 @@ A current Kalshi Help Center page states that its Market Maker Program is live a
 
 **Disposition:** payment-integration adjacent opportunity / external validation partner request; review required, not yet a qualified paid buyer.
 
+
+## 11. Polymarket US — regulated liquidity-provider programme / partner channel
+
+**Status:** PARTNER_CHANNEL; venue onboarding opportunity, not a buyer lead.
+
+**First-party regulatory evidence:** QCX LLC d/b/a Polymarket US filed CFTC certification PMX-2026-79 on 3 December 2026 for a Liquidity Provider Program. The filing states that the programme became effective on 17 December 2026 and is scheduled for an 18-month term unless modified or terminated earlier. The stated purpose is to increase depth, liquidity and price discovery through incentive payments to approved programme participants.
+
+**Published eligibility and application terms:** The filing's public Appendix A says applications may be made during the programme term. An entity applicant must have direct API or FIX access with required pre-trade risk controls; applicants must also demonstrate at least USD 1 million notional event-contract trading volume on Polymarket US or another DCM/regulated exchange in at least one of the three calendar months before application, and agree to a participation level. The Exchange says it will approve or deny a complete application within ten business days. Program participation is subject to Exchange approval and agreement; eligibility is not guaranteed.
+
+**Primary source:** https://www.polymarketexchange.com/files/notices/Exchange%20Notice%20-%20Liquidity%20Provider%20Program%20%282026.12.03%29.pdf
+
+**Published contact in filing:** Megan McGrath, Chief Compliance Officer, megan@polymarket.com. This is a regulatory filing contact, not a verified programme procurement or application mailbox. Use the Exchange's formal programme application route and verify the current application pack before submission.
+
+**BD Master disposition:** PARTNER_CHANNEL. This is a venue incentive/onboarding path for market makers, not evidence that Polymarket US is buying outsourced market-making, HFT, or liquidity-management services. Do not create a paid-buyer opportunity from the programme announcement. Any application requires verification of the contracting entity, jurisdictional eligibility, event-contract regulatory status, API/FIX access, track record, capital and risk controls, and incentive economics. No capital deployment or live quoting is authorized by this research.
+
+## 12. Animoca Brands — liquidity-manager recruitment negative control
+
+**Status:** INTERNAL_BUILD / historical recruitment signal; not a paid outsourced-liquidity buyer.
+
+Animoca Brands advertised a Liquidity Manager role covering treasury and crypto liquidity operations, stablecoin/fiat reserves, market-making familiarity, liquidity-pool/AMM understanding and relationships with exchanges and counterparties. The job-board record now says the role is no longer accepting applications and was posted more than six months ago. It demonstrates an internal operating function, not procurement of an external liquidity manager or market maker.
+
+**Source:** https://careers.animocabrands.com/companies/animoca-brands/jobs/46285859-liquidity-manager
+
+**Disposition:** retain as a negative-control example for internal-build classification; do not treat as current buyer intent or outreach priority.
