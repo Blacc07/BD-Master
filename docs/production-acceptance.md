@@ -41,3 +41,12 @@ Do not call BD Master production-ready until all NOT YET PASS and PENDING
 gates above have passing evidence, a durable database and restore procedure
 are configured, and the required PR chain is integrated and validated on
 `main`. Do not lower thresholds to manufacture a passing result.
+
+
+## Latest cumulative release-candidate verification — 2026-12-28
+
+- PR #67 is the current cumulative integration candidate, targeting `main`; it remains draft and unmerged.
+- Exact verified head: `7146c681aebac55adc644337efb7e5c7ba73c05a`.
+- Exact-head PR workflow [#52348380782](https://github.com/Blacc07/BD-Master/actions/runs/52348380782): **1,328 passed, zero failed**; Terraform formatting/validation and GPG AES-256 round-trip steps also completed.
+- PR #67 contains 190 changed files at this verification point. No merge, deployment, production-state dispatch, reviewer API activation or live trading/payment action is authorized by this CI result.
+- Remaining acceptance gates include independent review of security-sensitive changes, real Entra/TLS configuration and canary, production secret and environment verification, first and second encrypted-state runs, isolated restore/wrong-key drill, live-source smoke, four-service commercial shadow trial with genuine current prospects, and operational monitoring/recovery ownership.
