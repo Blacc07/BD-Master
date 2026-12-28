@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 dependencies = ["PyJWT[crypto]>=2.10,<3"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "pip-audit>=2.9,<3"]
 server = ["gunicorn>=22,<24"]
 
 [tool.setuptools.packages.find]
