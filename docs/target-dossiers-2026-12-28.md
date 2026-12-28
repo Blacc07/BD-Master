@@ -141,3 +141,36 @@ The current research does not establish a named company with an open external HF
 - Decision-maker names and direct contact details must be independently verified from first-party public sources. Never infer a procurement owner from a multisig signer, delegate, job title or forum participant.
 - Record evidence URL, source publisher, publication/observation date, exact supporting excerpt, reviewer and next verification date.
 - No automated outreach, trading, wallet interaction or payment execution is authorized by these dossiers.
+
+## 7. Rocky Exchange — external LP technical integration channel
+
+**Status:** PARTNER_CHANNEL; no paid managed-liquidity procurement verified.
+
+**First-party technical specification:** https://developers.rocky.exchange/spot/liquidity-provider/intro/
+
+Rocky's published LP Protocol v1 draft (23 September 2026) documents both order-book market making and a hosted RFQ liquidity-provider service. The RFQ design requires an external provider to host an HTTPS service that Rocky calls, alongside provider use of Rocky endpoints. This is concrete technical onboarding evidence, not a supplier RFP or proof of budget for outsourced liquidity management.
+
+**Pursuit action:** verify whether LP Protocol v1 is live, identify the official provider onboarding route, obtain security/API and operational requirements, and ask whether additional liquidity providers or integration engineering partners are being accepted. Do not classify as a paid buyer without an explicit external services request.
+
+## 8. Kalshi — regulated liquidity-provider programme
+
+**Status:** PARTNER_CHANNEL; jurisdiction and eligibility review required.
+
+**First-party regulatory filing:** https://kalshi-public-docs.s3.amazonaws.com/regulatory/notices/Kalshi%20-%20Liquidity%20Provider%20Program%20-%20Cover%20Letter%20and%20Appx%20A%20%28Modified%2C%20Clean%29.pdf
+
+The published Liquidity Provider Program terms describe incentives for improving central-limit-order-book liquidity, especially for new or thinly traded series. Participants must have executed a Market Maker Agreement. The programme terms state an effective period through 1 December 2027, subject to amendment or termination.
+
+This is a formal LP onboarding pathway, not an outsourced HFT procurement request. Kalshi is a US-regulated prediction-market venue, not a crypto exchange. Verify legal entity eligibility, licensing, geography and product scope before considering participation.
+
+**Pursuit action:** confirm whether Kalshi is accepting additional market makers and whether BD Master can satisfy all eligibility requirements. Do not equate incentive payments with a managed-service customer budget.
+
+## 9. Visa Direct / Inyo Global — stablecoin payout competitive benchmark
+
+**Status:** PROVIDER_ACTIVITY; not a buyer lead.
+
+**Public coverage:** https://www.gate.com/research/article/gate-institutional-monthly-global-markets-diverge-crypto-security-risks-escalate
+
+Coverage reports that Inyo Global became the first integration partner to put Visa Direct stablecoin-prefunding capability into commercial production in October 2026. This demonstrates a commercial integration model for stablecoin-prefunded cross-border payouts, but does not establish that Visa or Inyo is seeking another outsourced integration supplier.
+
+**Pursuit action:** use this as a competitive benchmark and identify fintechs, remittance firms and payout networks with a separately documented corridor or integration gap. Require a named project and external supplier requirement before qualification.
+
