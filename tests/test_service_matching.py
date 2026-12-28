@@ -739,3 +739,16 @@ def test_competing_market_maker_bids_with_retainer_are_external_procurement():
     )
     assert "hft-market-making" in {item["service_id"] for item in matches}
     assert any(item.get("opportunity_type") == "market_making" for item in matches)
+
+
+def test_existing_or_renewed_market_maker_agreements_are_provider_activity():
+    renewal = (
+        "Our existing DYDX Market Maker agreement with Pulsar expired in April. "
+        "This grant renews our loan-option agreement for an additional 12 months."
+    )
+    concluded_program = (
+        "This month concludes our designated market maker for long-tail markets on dYdX. "
+        "We partnered with RavenDAO and Velar Technologies."
+    )
+    assert classify_liquidity_opportunity_signal(renewal) == "provider_activity"
+    assert classify_liquidity_opportunity_signal(concluded_program) == "provider_activity"
