@@ -361,7 +361,7 @@ def match_services_to_prospect_evidence(
             r"\b(?:plans?|planning|intend(?:s)?|intending|looking|want(?:s)?|would like) to (?:integrate|add|adopt|introduce|enable|accept|support) (?:[a-z -]+ )?(?:crypto(?:currency)?|stablecoin|digital[ -]asset) payments?\b",
             r"\b(?:seeking|looking) to (?:integrate|add|enable|accept|support) (?:[a-z -]+ )?(?:crypto(?:currency)?|stablecoin|digital[ -]asset) payments?\b",
             r"\b(?:seeking|looking for|evaluating|exploring|requesting) (?:an? )?(?:crypto(?:currency)?|stablecoin|digital[ -]asset) payment (?:provider|processor|integration|infrastructure|solution|rails?)\b",
-            r"\\b(?:seeking|looking for|need|needs|require|requires|appoint|engage|select|onboard|contract)\\w* .{0,80}\\b(?:external|third[ -]party) (?:crypto(?:currency)?|stablecoin|digital[ -]asset) payment (?:provider|processor|gateway|integration|infrastructure)\\b",
+            r"\b(?:seeking|looking for|need|needs|require|requires|appoint|engage|select|onboard|contract)\w* .{0,80}\b(?:external|third[ -]party) (?:crypto(?:currency)?|stablecoin|digital[ -]asset) payment (?:provider|processor|gateway|integration|infrastructure)\b",
             r"\b(?:integrat(?:e|ing)|add(?:ing)?|launch(?:ing)?|enable|enabling) (?:crypto(?:currency)?|stablecoin|digital[ -]asset) (?:payment|checkout|settlement|payout) (?:capabilit(?:y|ies)|support|rails?|integration)\b",
             r"\b(?:RFP|request for proposal|vendor selection)\b.{0,100}\b(?:crypto|stablecoin) payments?\b",
             r"\b(?:build|develop|launch|introduce)\w* (?:a )?(?:stablecoin[ -]based|crypto) (?:domestic )?payments? (?:services?|platform|infrastructure)\b",
