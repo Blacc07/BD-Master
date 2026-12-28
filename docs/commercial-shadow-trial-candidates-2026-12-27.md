@@ -458,3 +458,18 @@ This addendum records a fresh public-source verification pass. It supersedes old
 - **Decision authority / contact:** Cryptex DAO governance and the contributor process are visible in the first-party forum. Named forum contributors are not automatically the contracting or procurement authority. No verified procurement email or named authorized contracting officer was established from this source.
 - **Next evidence required:** Locate the formal vote record / governance execution, confirm whether Proposal A was approved and whether a definitive agreement was signed, identify the contracting legal entity and provider under any confidentiality-safe disclosure, and verify whether the 12-month term is active or has been replaced. If the engagement was awarded, mark it `AWARDED` and remove it from the open buyer queue while retaining it as a high-quality training example.
 
+
+
+### Additional negative controls — internal liquidity-team recruitment
+
+- **OSL Digital Securities — Exchange Liquidity Manager:** https://hk.linkedin.com/jobs/view/exchange-liquidity-manager-digital-asset-exchange-at-osl-4293877605
+  - The role is explicitly an internal full-time position responsible for recruiting/onboarding market makers, managing their KPIs and negotiating liquidity agreements for OSL's own venue. It evidences OSL's internal liquidity operations and possible future partner onboarding, not a request to outsource its liquidity management.
+  - Disposition: `internal_build` / `provider_side_liquidity_operations`; do not count as a paid managed-service buyer. A separate, explicitly stated external mandate would be required.
+- **Coinchange — Senior Operations and Liquidity Manager:** https://www.coinchange.io/careers-senior-operations-liqudity-manage
+  - Coinchange's own career page described a full-time internal role covering liquidity operations, rebalancing, settlement and trading-performance dashboards, with an application date shown as open from 2026-10-19. This is internal staffing demand, not an external market-making or HFT supplier RFP.
+  - Disposition: `internal_build`; exclude from paid buyer queue.
+- **Coinbase — Product Manager II, Liquidity Management:** https://jobs.blockchaincapital.com/companies/coinbase/jobs/66715735-product-manager-ii-liquidity-management
+  - The role sits inside Coinbase Markets and manages internal/external market-maker programmes for Coinbase derivatives. This is internal ownership of a venue liquidity programme, not evidence that Coinbase is procuring an outsourced market-making service.
+  - Disposition: `internal_build`; exclude from paid buyer queue.
+
+These negative controls are retained because job advertisements often contain the exact service vocabulary BD Master searches for (liquidity, market makers, execution, order-book depth). The classifier must not convert an employer's internal hiring requirement into an external services buying signal.
