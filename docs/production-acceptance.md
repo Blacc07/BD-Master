@@ -12,7 +12,7 @@ PR #67 now contains the integrated reviewer security layer, backup/restore primi
 
 ## Default-branch governance — 2026-12-28
 
-The connected GitHub API reports `main.protected=false` and `protection.enabled=false`; the repository rulesets endpoint returns an empty list. Thus main currently has no effective branch protection/ruleset visible to this integration. This is a release blocker independent of the protected production-state environment. Owner action is tracked in [issue #68](https://github.com/Blacc07/BD-Master/issues/68): require PR review, exact-head CI, conversation resolution, and block force-push/deletion, with narrow documented break-glass bypass. Do not merge PR #67 or activate production workflows until protection is configured and verified.
+**Resolved 28 Dec 2026:** GitHub now returns active repository ruleset `Protect main` (ID `30732742`), targeting `~DEFAULT_BRANCH`. It requires one PR approval, dismisses stale approvals after pushes, requires the `pytest` status check, requires review-thread resolution, and blocks deletion and non-fast-forward updates. The `pytest` context was verified against the actual `tests` workflow job and its latest successful run. GitHub also reports `main.protected=true`. Tracking issue [#68](https://github.com/Blacc07/BD-Master/issues/68) was closed after verification. The ruleset's status-check strictness is currently false, so it does not additionally require the PR branch to be up to date with `main`; consider enabling strict checks as a further hardening step.
 
 ## Default-branch deployment safety — 2026-12-28
 
