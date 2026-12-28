@@ -389,3 +389,18 @@ This verification is exact to the code-bearing head above. Production environmen
 - Exact-head push CI run [#5084](https://github.com/Blacc07/BD-Master/actions/runs/52219624345) passed **1,289 tests, zero failures**; exact-head PR CI run [#5085](https://github.com/Blacc07/BD-Master/actions/runs/52219626946) passed **1,293 tests, zero failures** on `4348ef7604b7273c9dc8e3525036bdbe78b3a1c3`. Both job logs confirm the GPG AES-256 encryption/decryption round-trip.
 - These checks do not establish live prospect demand, current Lido activation, Cryptex award status, payment supplier procurement, or production operational acceptance.
 
+## Public-contact provenance and expanded venue-channel update — 2026-12-28
+
+- The service contact ranker now rejects entries without a named person, published role and valid HTTP(S) source URL. It also rejects credential-bearing URLs and safely handles malformed URL syntax.
+- Ranking is limited to published role alignment. The output explicitly sets `buying_authority_established: false`; a senior title is not proof of procurement authority.
+- Regression coverage includes service-specific role fit for HFT, CEX/DEX liquidity and payment roles, unranked senior roles, missing/unsafe/malformed source URLs, and explicit non-inference of purchasing authority.
+- The target dossiers now include Rocky Exchange's external LP API channel, Kalshi's live market-maker onboarding guidance and published institutional contact, and Visa Direct/Inyo Global as a provider-side competitive benchmark. These are correctly classified as partner/onboarding or provider activity, not outsourced-service buyer demand.
+
+Exact code-bearing head: `f3982cd59de5225d2796544e0a5475705543d424`.
+- Push run [#5089](https://github.com/Blacc07/BD-Master/actions/runs/52219707882): **1,289 passed, 0 failed**.
+- Pull-request run [#5090](https://github.com/Blacc07/BD-Master/actions/runs/52219710762): **1,293 passed, 0 failed**.
+- Both completed the GPG AES-256 encryption/decryption round-trip.
+- The current branch head after subsequent research-document-only commits is `8a142fbbe80de84d794acc76951901721cc1831d`. No application code changed after the exact-head code verification above. The later documentation commits have not been represented as a new code test run.
+
+These results do not close the production environment, restore drill, live-source, independent reviewer acceptance or four-service commercial shadow-trial gates.
+
