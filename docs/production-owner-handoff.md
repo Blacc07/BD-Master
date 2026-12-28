@@ -1,0 +1,80 @@
+# Production owner handoff and evidence pack
+
+**Status: NO-GO / NOT PRODUCTION READY.** This document makes every external gate assignable. It does not claim that a tenant, cloud account, provider contract, production host, customer trial or independent approval exists.
+
+Keep PR #56 draft and unmerged, and keep the reviewer API plus all outreach/trading/payment actions disabled until every release gate below has evidence tied to the exact release SHA. Daily discovery is the intended product operating mode, but the workflow remains manual-only until the protected `production-state` environment, all required distinct secrets, exact-head CI, encrypted-state restore drill, commercial shadow trials, monitoring and accountable-owner approval have passed. Add the daily cron only in a separately reviewed release change after those gates pass.
+
+## 1. Entra tenant administrator
+
+Provide/configure a dedicated single-tenant Entra API registration, exact API audience, allowlisted calling-client IDs, required app role, authentication-context ID backed by Conditional Access/MFA, and a separate temporary bootstrap app role assigned to two distinct administrators.
+
+Canonical runtime variables used by the current code:
+- `BD_REVIEW_ENTRA_TENANT_ID`
+- `BD_REVIEW_ENTRA_AUDIENCE`
+- `BD_REVIEW_ENTRA_ALLOWED_CLIENT_IDS`
+- `BD_REVIEW_ENTRA_REQUIRED_AUTH_CONTEXT`
+- `BD_REVIEW_ENTRA_REQUIRED_APP_ROLE`
+- `BD_REVIEW_ENTRA_BOOTSTRAP_REQUIRED_APP_ROLE` (one-time bootstrap)
+- `BD_MASTER_DB_PATH`
+- `BD_REVIEW_API_ENABLED` (keep false until explicit release approval)
+
+Evidence: redacted app registration/policy configuration; successful token tests for two distinct admins; negative tests for wrong tenant/audience/client, missing role/auth context, expired token, disabled user and self-approval. Never guess GUIDs or role values. The current bootstrap CLI uses no-echo interactive token prompts; do not export tokens into shell variables or pass them in command arguments. Do not send tokens/secrets to ChatGPT, issues or commits.
+
+## 2. Host and deployment owner
+
+Supply an approved Linux/container host, DNS, TLS certificate, dedicated service identity, private persistent database path, secret manager, patch owner and on-call owner. Deploy the WSGI API behind TLS termination, loopback/private bind, request-size/rate limits and health monitoring. Restrict SQLite and host access to the service/operator identity. Run the existing production DB validator against a verified restored database; never initialize an empty live database.
+
+Evidence: hardened host record, TLS scan, service permissions, restart/rollback test, health and alert test, log-redaction check, backup/restore test. Keep `BD_REVIEW_API_ENABLED=false` until canary approval.
+
+## 3. Public data sources and optional provider owner
+
+The initial operating mode is intended to remain zero-cost: no paid data provider is mandatory. The configured public RSS/Atom feeds and official company websites are the baseline. Before live discovery, the business owner must review the terms and permitted commercial use of each source, confirm feed availability and rate limits, and approve attribution, retention/deletion and privacy handling. A manual live-smoke run must validate the actual endpoints after the encrypted public-repository handling, protected environment and secret controls have been reviewed. If a commercial provider is added later, require an owner-supplied account and written entitlement for prospecting, storage and derived-data use; approve exact endpoints/fields, geography, attribution, retention/deletion, rate limits, SLA, DPA/privacy terms and credential rotation. No provider account or licence is assumed or fabricated.
+
+Implementation acceptance: typed adapter isolated from qualification logic; read-only least-privilege credentials in a secret manager; bounded response size/pagination/timeouts/retries; schema and timestamp validation; source URL/provider/version/retrieval provenance; fixture and malformed/oversize/rate-limit tests; live read-only smoke test; proof that data cannot bypass pipeline separation, freshness, review or maker-checker controls.
+
+## 4. GitHub protected state environment
+
+**Public repository operation is supported; repository visibility is not a release blocker.** BD Master keeps its source public to preserve the available GitHub usage allowance. The daily-discovery workflow must never print prospect records or publish plaintext lead reports: it redirects run output away from Actions logs, encrypts the report bundle with AES-256 using the separate environment secret `BD_MASTER_REPORT_ENCRYPTION_KEY`, verifies the encrypted round-trip, removes plaintext report files, and uploads only the encrypted artifact. The `bd-master-state` branch contains only the encrypted SQLite database. Configure `production-state` under Settings → Environments, restrict it to `main`, and add `BD_MASTER_PRODUCTION_STATE_KEY`, `BD_MASTER_ANALYST_KEY` and `BD_MASTER_REPORT_ENCRYPTION_KEY` as environment-only secrets. In Settings → Actions → General, allow the repository `GITHUB_TOKEN` to have read/write workflow permissions; the workflow grants `contents: write` only to the daily-discovery job that persists encrypted state, while other workflows retain read-only permissions. Use three independently generated high-entropy values of at least 32 UTF-8 bytes for the state, report and analyst keys. The workflow preflight rejects missing, short, multiline or reused values. Never put any key in source, logs, artifacts or repository-level secrets. Public CI artifacts are downloadable by repository visitors, so ciphertext is still public and must remain strongly encrypted. See `docs/public-repository-security.md` for the report decryption procedure and verification controls. The `bd-master-state` branch was checked on 2026-12-27 and does not exist yet; it has not been bootstrapped. Therefore the first controlled manual `daily-discovery` dispatch on `main` creates it and publishes only encrypted SQLite state. After that successful bootstrap, run the manual `restore-drill` workflow; it verifies a separate temporary restore target, SQLite integrity and wrong-key rejection without changing production state. Do not activate the production schedule until all release gates pass; before activation, execute two consecutive successful state runs, complete separate-target restore, wrong-key rejection and application-level reconciliation, confirm the state branch contains ciphertext only, and obtain accountable-owner approval.
+
+### Default-branch safety warning — 28 Dec 2026
+
+A fresh inspection found that `main` still contains the legacy `.github/workflows/daily-discovery.yml`: it reads repository secret `BD_MASTER_STATE_KEY`, grants workflow-wide `contents: write`, and uploads a plaintext readiness JSON artifact. The hardened `production-state` workflow and isolated restore drill exist on the integration branch but are not yet on `main`. **Do not dispatch the current main-branch workflow.** Review and merge the hardened workflow before any production-state bootstrap. The connected integration cannot inspect environment secret metadata; the owner's completion confirmation is not independent verification. Never disclose secret values. The separate restore drill must also be merged before use.
+
+## 5. Optional future AWS audit sink
+
+The local transactional audit outbox is required for the initial release. The separate cross-account S3 Object Lock COMPLIANCE delivery integration is optional future hardening, not a production prerequisite for the core prospecting engine. Do not provision AWS solely to satisfy this optional path.
+
+If the business later elects to enable remote immutable delivery, follow `docs/audit-outbox-delivery.md`. That separate deployment requires an independently controlled AWS account, OIDC workload identity, versioned Object Lock bucket, customer-managed KMS key, retention policy approved by legal/compliance, cross-account bucket/KMS policies and a live delivery/restore drill. Until that optional configuration is completed, do not claim remote audit delivery is active.
+
+## 6. Direct-mutation closure
+
+Use `docs/reviewer-mutation-inventory.md` to inspect every route, CLI command and repository mutation call site. Prove every untrusted path goes through the authenticated transaction boundary or fails closed. Static inventory alone is not closure. Remove or permanently block legacy actor-string mutation methods before production network exposure.
+
+Evidence: complete call-site inventory, negative tests for each legacy path, API route-to-service mapping, reviewer authorization tests, maker/checker and revocation tests, independent code review.
+
+## 7. Exact-head CI recovery
+
+Jobs with `runner_id=0`, empty runner name and no steps did not execute pytest. They are neither code test failures nor passes. A repository/organization administrator must check GitHub Actions service status, Actions policy, hosted-runner availability, usage/billing limits, concurrency restrictions and any self-hosted-runner requirement. Re-run only when an actual runner is allocated. Require successful push and PR checks on the exact final SHA, with dependency install, full pytest and GPG/AES-256 round-trip steps and logs. If needed, use an isolated ephemeral patched least-privilege self-hosted runner, never a personal workstation or persistent privileged runner.
+
+## 8. Real-prospect shadow trial
+
+Research status as of **2026-12-28**:
+
+- **Market making:** Lido DAO / Lido Ecosystem Foundation has a first-party, budget-authorized but contingent CEX market-making mandate. Activation notice, selected provider, executed agreement and drawdown remain unverified. Cryptex DAO's competing market-maker bids are documented, but formal vote outcome, funding, provider selection and activation remain unverified. Neither is counted as an active paid contract.
+- **HFT:** no verified external HFT procurement buyer has been identified. LCX Exchange USA, Euclid Protocol and Autheo have first-party/internal vacancy evidence for their own quant, market-making or venue liquidity functions. These are internal-build negative controls, not outsourced buyer demand. Temporal, GRVT, HPP, AttuneTrade and venue market-maker programmes remain partner/channel research.
+- **CEX/DEX liquidity:** GnosisDAO's explicit RFP was awarded and execution began; dYdX programme records identify incumbent market-maker agreements. No currently open managed-liquidity procurement buyer has been verified.
+- **Crypto payments:** PagFinance publicly requests an external party for fiat-connector DevNet off-ramp/on-ramp validation, but its 6.2M CC grant proposal is only submitted; grant approval, funded scope, paid work package and vendor selection are unverified. KG Financial, Kakao Pay and Toss are roadmap/partnership signals, not confirmed external supplier procurement. Flutterwave already has a Turnkey/Nuvion stablecoin wallet stack and is a provider-activity negative control.
+
+These records establish useful research and pursuit channels, not four confirmed paid buyers. Do not promote internal hiring, partner programmes, awarded RFPs, existing providers or funding-contingent proposals into the paid-buyer count.
+
+Follow `docs/real-prospect-shadow-trial.md` using an isolated copy of verified state. Use four genuine, currently operating prospects, one each for HFT, Market Making, CEX/DEX Liquidity Management and Crypto Payment Infrastructure. HFT and Market Making share a pipeline but must be represented as distinct opportunity records. Preserve identity/domain verification, exact source excerpts/URLs/timestamps, publisher relationships, pipeline hard gates, supported metrics, reviewer provenance, dedupe, freshness, decision explanations, audit records and internal submission results. Unknown evidence stays unresolved; do not lower thresholds or substitute synthetic prospects. No email, messaging, trading, payment or other external action is permitted.
+
+## 9. Independent security and operations sign-off
+
+Security reviewer must assess threat model, code, deployment, Entra policies, legacy mutation closure, audit sink, backup/restore and adversarial HTTP tests; record findings, severity disposition and retest evidence. Operations owner must name on-call, backup, audit-alert and incident owners; approve retention and RTO/RPO; test alert delivery, rollback and restore.
+
+## 10. Final release record
+
+Attach (never secrets): exact release SHA and successful push/PR run URLs; redacted Entra policy/auth evidence; host/TLS review; provider contract entitlement and live read-only smoke result; protected state two-run/separate-target/wrong-key/reconciliation results; both shadow-trial records; monitoring/alert and RTO/RPO sign-off; independent security review and explicit accountable-owner approval.
+
+**Release rule:** every gate must be PASS with evidence tied to the exact release SHA and deployed configuration. UNKNOWN, NOT RUN, PARTIAL or missing owner approval means NO-GO. Do not merge, activate the API, schedule discovery or initiate outreach to bypass missing evidence.
