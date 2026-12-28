@@ -7,6 +7,8 @@ import re
 from urllib.parse import urlparse
 
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
+from bd_master.research.source_independence import assess_source_independence
+from bd_master.research.article_similarity import content_shingles, compare_article_text
 
 
 def _host(url: str) -> str:
@@ -31,6 +33,7 @@ def assess_external_payment_claims(
     article_observation: dict,
     first_party_claim_records: list[dict] | None = None,
     prior_external_candidates: list[dict] | None = None,
+    known_affiliated_domains: list[str] | None = None,
 ) -> dict:
     """Extract explicit article claims only after exact company identity is present."""
     if not isinstance(company, dict) or not isinstance(company.get("name"), str):
@@ -74,6 +77,14 @@ def assess_external_payment_claims(
     prior = first_party_claim_records or []
     normalized_text = re.sub(r"\s+", " ", text).strip().casefold()
     content_fingerprint = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
+    prior_shingles = [
+        stored.get("content_shingles") for record in (prior_external_candidates or [])
+        if isinstance(record, dict)
+        for stored in [record.get("candidate", record)]
+        if isinstance(stored, dict) and isinstance(stored.get("content_shingles"), list)
+        and stored.get("content_shingles")
+    ]
+    similarity = compare_article_text(text, prior_shingles)
     duplicate_records = []
     for record in prior_external_candidates or []:
         stored = record.get("candidate", record) if isinstance(record, dict) else {}
@@ -97,27 +108,57 @@ def assess_external_payment_claims(
         item["corroboration_id"] for item in duplicate_records
         if isinstance(item.get("corroboration_id"), int)
     ]
+    independence = assess_source_independence(
+        source_url,
+        official_website,
+        prior_source_urls=[
+            (item.get("candidate", item) if isinstance(item, dict) else {}).get("publisher_domain", "")
+            for item in (prior_external_candidates or [])
+            if isinstance(item, dict)
+            and isinstance((item.get("candidate", item) if isinstance(item, dict) else {}).get("publisher_domain"), str)
+            and (item.get("candidate", item) if isinstance(item, dict) else {}).get("publisher_domain")
+        ],
+        known_affiliated_domains=known_affiliated_domains,
+        source_text=text,
+        prior_content_fingerprints=[
+            (item.get("candidate", item) if isinstance(item, dict) else {}).get("content_fingerprint")
+            for item in (prior_external_candidates or [])
+            if isinstance(item, dict)
+            and (item.get("candidate", item) if isinstance(item, dict) else {}).get("content_fingerprint")
+        ],
+    )
     candidates = []
     for claim in extracted["claims"]:
         matches = []
         for record in prior:
             stored = record.get("claim", {}) if isinstance(record, dict) else {}
+            same_period = (
+                stored.get("reporting_period_status", "NOT_STATED")
+                == claim.get("reporting_period_status", "NOT_STATED")
+                and stored.get("reporting_period_text") == claim.get("reporting_period_text")
+            )
             if (
                 stored.get("claim_type") == claim["claim_type"]
                 and stored.get("normalized_numeric_value") == claim["normalized_numeric_value"]
                 and stored.get("unit") == claim["unit"]
+                and same_period
             ):
                 matches.append(record.get("claim_id"))
+        explicit_period = claim.get("reporting_period_status") == "EXPLICIT"
         candidates.append({
             **claim,
             "first_party_claim_match_status": (
-                "EXACT_AMOUNT_AND_UNIT_MATCH_CANDIDATE"
-                if matches else "NO_EXACT_AMOUNT_AND_UNIT_MATCH"
+                "EXACT_AMOUNT_UNIT_AND_EXPLICIT_PERIOD_MATCH_CANDIDATE"
+                if matches and explicit_period else
+                "EXACT_AMOUNT_AND_UNIT_MATCH_PERIOD_UNRESOLVED"
+                if matches else "NO_EXACT_AMOUNT_UNIT_AND_PERIOD_MATCH"
             ),
             "corroboration_status": (
                 "DUPLICATE_CONTENT_NOT_INDEPENDENT"
                 if duplicate_records else
                 "EXTERNAL_CLAIM_MATCHES_FIRST_PARTY_CLAIM"
+                if matches and explicit_period else
+                "AMOUNT_MATCH_PERIOD_UNRESOLVED"
                 if matches else "EXTERNAL_CLAIM_NO_EXACT_FIRST_PARTY_MATCH"
             ),
             "matching_first_party_claim_ids": [item for item in matches if item is not None],
@@ -148,6 +189,9 @@ def assess_external_payment_claims(
         ),
         "retrieved_at": retrieved.isoformat(),
         "content_fingerprint": content_fingerprint,
+        "content_shingles": content_shingles(text),
+        "article_similarity": similarity,
+        "article_similarity_is_non_qualifying": True,
         "content_duplicate_status": (
             "EXACT_CROSS_PUBLISHER_DUPLICATE"
             if cross_publisher_duplicates else
@@ -156,7 +200,8 @@ def assess_external_payment_claims(
             "NO_EXACT_DUPLICATE_FOUND"
         ),
         "duplicate_corroboration_ids": duplicate_ids,
-        "independence_assessment": "UNVERIFIED_DIFFERENT_DOMAIN_ONLY",
+        "independence_assessment": independence["relationship_status"],
+        "source_provenance": independence,
         "claim_count": len(candidates),
         "claims": candidates,
         "review_status": "UNREVIEWED",
@@ -165,8 +210,10 @@ def assess_external_payment_claims(
             "A different publisher domain does not prove editorial independence or absence of corporate affiliation.",
             "Exact normalized article-body matches across publishers are treated as duplicate/syndicated content, not independent corroboration.",
             "No exact duplicate found does not establish independence; paraphrased syndication and shared ownership remain possible.",
+            "Near-duplicate text similarity is a reuse signal only and cannot establish syndication, ownership, or editorial independence.",
             "Exact company-name/domain mention is candidate identity attribution, not proof the article's claims are accurate.",
-            "An exact numeric match is corroboration candidate only; reporting period, scope, currency and methodology still require review.",
+            "An exact amount/unit match is not a period match unless both sources explicitly state the same reporting period; unstated periods remain unresolved.",
+            "Even an exact amount/unit/period match is a candidate only; scope, currency, methodology and source accuracy still require review.",
             "No numeric claim becomes a verified commercial metric or qualification evidence.",
         ],
     }
