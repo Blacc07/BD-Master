@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from bd_master.discovery.config import load_feeds
 from bd_master.models import Pipeline
 
@@ -16,3 +18,53 @@ def test_configured_feeds_are_separated_by_pipeline():
     retired = [feed for feed in feeds if "Crypto Briefing" in feed.name]
     assert len(retired) == 1
     assert retired[0].enabled is False
+
+
+def test_buyer_intent_feed_coverage_includes_hft_hiring_and_payment_integration():
+    feeds = load_feeds(Path(__file__).parents[1] / "config" / "sources.toml")
+    enabled = {feed.name: feed for feed in feeds if feed.enabled}
+    hft = enabled["Google News — HFT and Quantitative Trading Hiring"]
+    payments = enabled["Google News — Payment Integration and Stablecoin Hiring"]
+    assert hft.pipeline == Pipeline.MARKET_MAKING_HFT
+    assert {"low-latency engineer", "quantitative researcher", "execution trader"} <= set(hft.terms)
+    assert payments.pipeline == Pipeline.CRYPTO_PAYMENTS
+    assert {"payment integration", "stablecoin payments", "API integration"} <= set(payments.terms)
+
+
+def _write_feed_config(tmp_path, extra: str = "", terms_line: str = 'terms = ["stablecoin", "payments"]\n'):
+    path = tmp_path / "feeds.toml"
+    path.write_text(
+        '[[feeds]]\n'
+        'name = "Example feed"\n'
+        'url = "https://feeds.example.test/rss"\n'
+        'pipeline = "crypto_payments"\n'
+        + terms_line
+        + extra,
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize(
+    "extra,terms_line,expected",
+    [
+        ('enabled = "false"\n', 'terms = ["payments"]\n', "enabled must be a boolean"),
+        ("", 'terms = "payments"\n', "terms must be an array of strings"),
+        ("max_items = true\n", 'terms = ["payments"]\n', "max_items must be an integer"),
+        ("max_items = 1.5\n", 'terms = ["payments"]\n', "max_items must be an integer"),
+        ('unexpected = "typo"\n', 'terms = ["payments"]\n', "unknown keys"),
+    ],
+)
+def test_feed_config_rejects_coerced_or_unknown_values(tmp_path, extra, terms_line, expected):
+    path = _write_feed_config(tmp_path, extra, terms_line)
+    with pytest.raises(ValueError, match=expected):
+        load_feeds(path)
+
+
+def test_feed_config_accepts_explicit_boolean_and_integer_types(tmp_path):
+    path = _write_feed_config(tmp_path, "enabled = false\nmax_items = 25\n")
+    loaded = load_feeds(path)
+
+    assert len(loaded) == 1
+    assert loaded[0].enabled is False
+    assert loaded[0].max_items == 25
