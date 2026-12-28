@@ -16,9 +16,9 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     assert "data/service-prospects-run-report.json" in workflow
     assert "data/autonomous-run-report.json" in workflow
 
-    checkout = workflow.index("actions/checkout@v4")
+    checkout = workflow.index("actions/checkout@v6")
     branch_guard = workflow.index("Require default branch before accessing production state")
-    setup_python = workflow.index("actions/setup-python@v5")
+    setup_python = workflow.index("actions/setup-python@v6")
     assert checkout < branch_guard < setup_python
     assert 'if [ "$GITHUB_REF" != "refs/heads/main" ]; then' in workflow
 
@@ -80,7 +80,7 @@ def test_restore_drill_is_manual_public_ciphertext_read_only_and_checks_wrong_ke
     assert "git push" not in workflow
     assert "contents: write" not in workflow
 
-    setup_python = workflow.index("actions/setup-python@v5")
+    setup_python = workflow.index("actions/setup-python@v6")
     restore = workflow.index("gpg --batch --yes --pinentry-mode loopback")
     assert setup_python < restore
     assert "Require private repository before restoring production state" not in workflow
