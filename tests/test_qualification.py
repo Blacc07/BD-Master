@@ -15,7 +15,8 @@ def test_missing_required_claims_require_review():
 
 def test_all_required_claims_qualify():
     item = Opportunity(Pipeline.CRYPTO_PAYMENTS, evidence=[
-        evidence("crypto_payment_product_or_infrastructure"),
+        evidence("crypto_payment_integration_intent"),
+        evidence("operational_business", "https://example.org/about"),
         evidence("business_customer_or_merchant_focus", "https://example.org/customers"),
     ])
     assert qualify(item).status == DecisionStatus.QUALIFIED
