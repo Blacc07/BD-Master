@@ -15,7 +15,15 @@ def verify_sqlite_state(database_path: str | Path) -> dict:
     leaves a time-of-check/time-of-use window in which a path component could
     be replaced with a symlink.
     """
-    parent_fd, database_fd, _, absolute = _open_regular_file(database_path)
+    try:
+        parent_fd, database_fd, _, absolute = _open_regular_file(database_path)
+    except NotADirectoryError as exc:
+        # On Linux, opening a symlinked directory with O_NOFOLLOW|O_DIRECTORY
+        # reports ENOTDIR rather than ELOOP. Normalize this fail-closed path
+        # rejection into the verifier's documented unsafe-path error.
+        raise ValueError(
+            "Database path contains a symbolic link or non-directory component"
+        ) from exc
     connection = None
     try:
         uri = f"file:{_fd_path(database_fd)}?mode=ro"
