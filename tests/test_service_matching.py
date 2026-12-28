@@ -775,7 +775,7 @@ def test_contingent_budgeted_market_making_mandate_is_buyer_signal():
          "excerpt": "The proposal addresses deterioration in spreads, order-book depth and market-maker uptime."},
         {"claim": "buying_signals",
          "source_url": "https://app.kvorum.watch/daos/lido/proposals/snapshot/0x71b50a792e4606e593ff4502b1753aa3fb894a0bf994d6a5f1d42cee9c94a594",
-         "excerpt": "Snapshot vote succeeded on September 21, 2026: 54.7M LDO FOR, 0 AGAINST. The vote authorized a contingent mandate but did not activate the programme or transfer funds."},
+         "excerpt": "Snapshot vote succeeded on September 21, 2026: 54.7M LDO FOR, 0 AGAINST. It authorized a contingent LDO CEX market-making mandate but did not activate the programme or transfer funds."},
     ]
     metrics = {
         "market_quality_need": 85.0,
