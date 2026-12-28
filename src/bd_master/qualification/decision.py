@@ -7,8 +7,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
+from types import MappingProxyType
 from typing import Any
 from urllib.parse import urlparse
+
+from bd_master.qualification.rules import PIPELINE_EXCLUDED_EVIDENCE_CLAIMS
 
 
 RETRY_LIMIT = 3
@@ -21,14 +24,27 @@ MAX_METRIC_AGE = timedelta(days=90)
 MAX_EVIDENCE_AGE = {
     "company_identity_and_first_party_presence": timedelta(days=365),
     "market_making_or_hft_activity": timedelta(days=90),
+    "market_making_activity": timedelta(days=90),
+    "hft_activity": timedelta(days=90),
     "buying_signals": timedelta(days=90),
     "institutional_or_professional_presence": timedelta(days=180),
     "operational_business": timedelta(days=180),
     "crypto_payment_product_or_infrastructure": timedelta(days=90),
+    "crypto_payment_integration_intent": timedelta(days=90),
+    "verified_payment_activity": timedelta(days=90),
     "business_customer_or_merchant_focus": timedelta(days=180),
     "commercial_capacity": timedelta(days=180),
 }
 DEFAULT_EVIDENCE_AGE = timedelta(days=180)
+
+# First-party disclosure can establish what a company says about itself, but it
+# cannot independently establish exchange-account control or actual trading.
+# HFT submission therefore needs two separately sourced, externally reviewed
+# evidence claims; exchange-wide market snapshots are never acceptable here.
+HFT_INDEPENDENT_EVIDENCE_CLAIMS = {
+    "company_exchange_account_control",
+    "verified_company_trading_activity",
+}
 
 CHECK_EVIDENCE_CLAIMS = {
     "market_making_hft": {
@@ -39,7 +55,7 @@ CHECK_EVIDENCE_CLAIMS = {
     },
     "crypto_payments": {
         "operational_business": "operational_business",
-        "genuine_payment_use_case": "crypto_payment_product_or_infrastructure",
+        "genuine_payment_use_case": "crypto_payment_integration_intent",
         "business_customer_or_merchant_focus": "business_customer_or_merchant_focus",
         "commercial_capacity": "commercial_capacity",
     },
@@ -48,16 +64,16 @@ CHECK_EVIDENCE_CLAIMS = {
 METRIC_EVIDENCE_CLAIMS = {
     "market_making_hft": {
         "liquidity_and_trading_activity": {"market_making_or_hft_activity"},
-        "market_quality_need": {"market_making_or_hft_activity"},
+        "market_quality_need": {"market_quality_need", "market_making_or_hft_activity"},
         "professional_maturity": {"institutional_or_professional_presence"},
         "buying_signals": {"buying_signals"},
         "ability_to_pay": {"commercial_capacity"},
     },
     "crypto_payments": {
         "operational_maturity": {"operational_business"},
-        "payment_activity": {"crypto_payment_product_or_infrastructure"},
+        "payment_activity": {"verified_payment_activity"},
         "expansion_and_adoption": {"business_customer_or_merchant_focus"},
-        "crypto_payment_fit": {"crypto_payment_product_or_infrastructure"},
+        "crypto_payment_fit": {"crypto_payment_product_or_infrastructure", "crypto_payment_integration_intent"},
         "ability_to_pay": {"commercial_capacity"},
     },
 }
@@ -110,22 +126,22 @@ def _source_group(hostname: str) -> str:
     return suffix
 
 
-PIPELINE_DIMENSIONS = {
-    "market_making_hft": {
+PIPELINE_DIMENSIONS = MappingProxyType({
+    "market_making_hft": MappingProxyType({
         "liquidity_and_trading_activity": 0.25,
         "market_quality_need": 0.20,
         "professional_maturity": 0.15,
         "buying_signals": 0.20,
         "ability_to_pay": 0.20,
-    },
-    "crypto_payments": {
+    }),
+    "crypto_payments": MappingProxyType({
         "operational_maturity": 0.20,
         "payment_activity": 0.20,
         "expansion_and_adoption": 0.20,
         "crypto_payment_fit": 0.20,
         "ability_to_pay": 0.20,
-    },
-}
+    }),
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -284,9 +300,35 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
         ]
         if not identity_sources:
             raise ValueError("VERIFIED identity requires fresh reviewed evidence from the recorded official HTTPS domain")
+    hft_independent_evidence_missing = False
+    if pipeline == "market_making_hft":
+        official_host = ""
+        website = payload.get("company_website")
+        if identity == "VERIFIED":
+            official_host = _standard_https_url(website, "company_website").hostname.lower().removeprefix("www.")
+        independent_claim_sources: dict[str, set[str]] = {}
+        for claim in HFT_INDEPENDENT_EVIDENCE_CLAIMS:
+            independent_claim_sources[claim] = {
+                item["source_group"] for item in evidence
+                if item["claim"] == claim
+                and item["source_domain"] != official_host
+                and not item["source_domain"].endswith("." + official_host)
+            }
+        account_sources = independent_claim_sources["company_exchange_account_control"]
+        activity_sources = independent_claim_sources["verified_company_trading_activity"]
+        hft_independent_evidence_missing = (
+            not account_sources or not activity_sources
+            or not account_sources.isdisjoint(activity_sources)
+        )
+
     reasons: list[str] = []
     normalized_checks: dict[str, str] = {}
-    definitive_failure = False
+    excluded_claims = sorted(
+        claims_present & PIPELINE_EXCLUDED_EVIDENCE_CLAIMS[pipeline]
+    )
+    definitive_failure = bool(excluded_claims)
+    for claim in excluded_claims:
+        reasons.append(f"Definitive exclusion evidence: {claim}")
     for name in required:
         raw = checks.get(name, "UNKNOWN")
         if isinstance(raw, str):
@@ -390,6 +432,13 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
     elif confidence < MIN_SUBMISSION_CONFIDENCE:
         status = "EXCLUDE"
         reasons.append("Evidence confidence is below the 75-point submission threshold")
+    elif hft_independent_evidence_missing:
+        status = "MONITOR"
+        reasons.append(
+            "HFT submission requires separate external evidence for exchange-account control "
+            "and verified company trading activity; first-party disclosures and exchange-wide "
+            "market observations cannot satisfy this gate"
+        )
     elif present_weight < 0.60:
         status = "MONITOR"
     elif opportunity_score < MEDIUM_OPPORTUNITY_SCORE:
