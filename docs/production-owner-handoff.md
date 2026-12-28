@@ -78,3 +78,7 @@ Security reviewer must assess threat model, code, deployment, Entra policies, le
 Attach (never secrets): exact release SHA and successful push/PR run URLs; redacted Entra policy/auth evidence; host/TLS review; provider contract entitlement and live read-only smoke result; protected state two-run/separate-target/wrong-key/reconciliation results; both shadow-trial records; monitoring/alert and RTO/RPO sign-off; independent security review and explicit accountable-owner approval.
 
 **Release rule:** every gate must be PASS with evidence tied to the exact release SHA and deployed configuration. UNKNOWN, NOT RUN, PARTIAL or missing owner approval means NO-GO. Do not merge, activate the API, schedule discovery or initiate outreach to bypass missing evidence.
+
+## GitHub default-branch protection — owner action required
+
+The repository API currently reports `main.protected=false`, `protection.enabled=false`, and no repository rulesets. The default branch therefore has no visible required-review or required-check gate. Configure a ruleset or branch protection rule for `main` that requires pull requests, at least one independent approval, the exact required CI check, conversation resolution, and blocks force-push and branch deletion. Keep bypass narrowly scoped and documented. This is tracked in [issue #68](https://github.com/Blacc07/BD-Master/issues/68). The production-state environment restriction does not replace branch protection. Do not merge the release candidate or activate production workflows until this is verified.
