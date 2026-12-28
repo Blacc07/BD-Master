@@ -44,7 +44,8 @@ def test_exact_first_party_amount_and_unit_is_only_a_corroboration_candidate():
         article("Example Pay Services processed USD 2.5 million in merchant payments."),
         prior,
     )
-    assert result["claims"][0]["corroboration_status"] == "EXTERNAL_CLAIM_MATCHES_FIRST_PARTY_CLAIM"
+    assert result["claims"][0]["corroboration_status"] == "AMOUNT_MATCH_PERIOD_UNRESOLVED"
+    assert result["claims"][0]["first_party_claim_match_status"] == "EXACT_AMOUNT_AND_UNIT_MATCH_PERIOD_UNRESOLVED"
     assert result["claims"][0]["matching_first_party_claim_ids"] == [19]
 
 
@@ -185,7 +186,7 @@ def test_identical_article_body_on_another_publisher_is_not_independent_corrobor
     assert second["content_fingerprint"] == first["content_fingerprint"]
     assert second["content_duplicate_status"] == "EXACT_CROSS_PUBLISHER_DUPLICATE"
     assert second["duplicate_corroboration_ids"] == [41]
-    assert second["claims"][0]["first_party_claim_match_status"] == "NO_EXACT_AMOUNT_AND_UNIT_MATCH"
+    assert second["claims"][0]["first_party_claim_match_status"] == "NO_EXACT_AMOUNT_UNIT_AND_PERIOD_MATCH"
     assert second["claims"][0]["corroboration_status"] == "DUPLICATE_CONTENT_NOT_INDEPENDENT"
     assert second["qualification_usable"] is False
 
@@ -232,3 +233,100 @@ def test_repository_detects_cross_publisher_duplicate_even_without_caller_hint(t
     assert duplicate["candidate"]["content_duplicate_status"] == "EXACT_CROSS_PUBLISHER_DUPLICATE"
     assert duplicate["candidate"]["duplicate_corroboration_ids"] == [first_id]
     assert duplicate["candidate"]["claims"][0]["corroboration_status"] == "DUPLICATE_CONTENT_NOT_INDEPENDENT"
+
+
+
+def test_external_candidate_marks_different_domain_as_unverified_not_independent():
+    result = assess_external_payment_claims(
+        company(), "https://examplepayservices.com",
+        article("Example Pay Services processed USD 2.5 million in merchant payments."),
+    )
+    assert result["independence_assessment"] == "DIFFERENT_DOMAIN_INDEPENDENCE_UNVERIFIED"
+    assert result["source_provenance"]["independent_publisher_verified"] is False
+    assert result["qualification_usable"] is False
+
+
+def test_external_candidate_detects_known_affiliated_publisher_domain():
+    result = assess_external_payment_claims(
+        company(), "https://examplepayservices.com",
+        article("Example Pay Services processed USD 2.5 million in merchant payments."),
+        known_affiliated_domains=["example.org"],
+    )
+    assert result["independence_assessment"] == "KNOWN_AFFILIATED_DOMAIN"
+    assert result["source_provenance"]["qualification_usable"] is False
+
+
+def test_external_candidate_identifies_prior_publisher_domain():
+    result = assess_external_payment_claims(
+        company(), "https://examplepayservices.com",
+        article("Example Pay Services processed USD 2.5 million in merchant payments."),
+        prior_external_candidates=[{
+            "publisher_domain": "news.example.org",
+            "candidate": {
+                "publisher_domain": "news.example.org",
+                "source_url": "https://news.example.org/older-story",
+                "content_fingerprint": "different-content",
+            },
+        }],
+    )
+    assert result["independence_assessment"] == "SAME_PUBLISHER_DOMAIN"
+
+
+def test_first_party_and_external_claim_match_requires_same_explicit_period():
+    prior = [{
+        "claim_id": 27,
+        "claim": {
+            "claim_type": "PAYMENT_VALUE_CLAIM",
+            "normalized_numeric_value": "2500000",
+            "unit": "USD",
+            "reporting_period_text": "Q1 2026",
+            "reporting_period_status": "EXPLICIT",
+        },
+    }]
+    matching = assess_external_payment_claims(
+        company(), "https://examplepayservices.com",
+        article("In Q1 2026, Example Pay Services processed USD 2.5 million in merchant payments."),
+        prior,
+    )
+    assert matching["claims"][0]["first_party_claim_match_status"] == "EXACT_AMOUNT_UNIT_AND_EXPLICIT_PERIOD_MATCH_CANDIDATE"
+    assert matching["claims"][0]["corroboration_status"] == "EXTERNAL_CLAIM_MATCHES_FIRST_PARTY_CLAIM"
+    assert matching["claims"][0]["matching_first_party_claim_ids"] == [27]
+
+    mismatched = assess_external_payment_claims(
+        company(), "https://examplepayservices.com",
+        article("In Q2 2026, Example Pay Services processed USD 2.5 million in merchant payments."),
+        prior,
+    )
+    assert mismatched["claims"][0]["first_party_claim_match_status"] == "NO_EXACT_AMOUNT_UNIT_AND_PERIOD_MATCH"
+    assert mismatched["claims"][0]["matching_first_party_claim_ids"] == []
+
+
+def test_persistence_rejects_forged_period_mismatch_on_first_party_link(tmp_path):
+    import pytest
+
+    repo = SQLiteRepository(tmp_path / "period-mismatch.sqlite3")
+    registered = Company("Example Pay Services", "https://examplepayservices.com")
+    repo.save_company(registered)
+    from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
+    first_party = extract_crypto_payment_metric_claims(
+        {
+            "purpose": "product",
+            "source_url": "https://examplepayservices.com/payments",
+            "page_title": "Payments",
+            "extracted_text": "In Q1 2026, we processed USD 2.5 million in merchant payments.",
+            "retrieved_at": "2026-12-23T10:00:00+00:00",
+            "status": "UNREVIEWED",
+            "qualification_effect": "NONE",
+        },
+        official_website=registered.website,
+    )
+    first_id = repo.save_crypto_payment_metric_claims(registered.company_id, first_party, actor="test")[0]
+    external = assess_external_payment_claims(
+        {"company_id": registered.company_id, "name": registered.name},
+        registered.website,
+        article("In Q2 2026, Example Pay Services processed USD 2.5 million in merchant payments."),
+        [{"claim_id": first_id, "claim": first_party["claims"][0]}],
+    )
+    external["claims"][0]["matching_first_party_claim_ids"] = [first_id]
+    with pytest.raises(ValueError, match="mismatched first-party claim"):
+        repo.save_crypto_payment_external_corroboration(registered.company_id, external, actor="test")

@@ -48,6 +48,8 @@ def valid_hft(**overrides):
             evidence("https://regulator.example/capacity", 0.95,
                      "commercial_capacity"),
             evidence("https://company.example/buying", claim="buying_signals"),
+            evidence("https://exchange-registry.example/accounts/company", 0.95, "company_exchange_account_control"),
+            evidence("https://regulator.example/filings/trading", 0.95, "verified_company_trading_activity"),
         ],
     }
     payload.update(overrides)
@@ -135,10 +137,15 @@ def test_payment_pipeline_uses_separate_metric_model():
             evidence(claim="company_identity_and_first_party_presence"),
             evidence("https://registry.example/company", claim="operational_business"),
             evidence("https://registry.example/company", claim="crypto_payment_product_or_infrastructure"),
+            evidence("https://registry.example/company", claim="crypto_payment_integration_intent"),
             evidence("https://registry.example/company", claim="business_customer_or_merchant_focus"),
             evidence("https://registry.example/company", claim="commercial_capacity"),
+            evidence("https://payments-registry.example/activity", claim="verified_payment_activity"),
         ],
     }
+    payload["commercial_metrics"]["payment_activity"] = metric(
+        65, "https://payments-registry.example/activity",
+    )
     assert evaluate_candidate(payload).status == "QUALIFIED_MEDIUM"
 
 
