@@ -371,3 +371,14 @@ This section supersedes earlier wording above that described the Lido mandate as
 
 The latest code-bearing verification head is `9b8627029e44907048f641f7bbfe24cdc4f59c39`. Its exact-head pull-request workflow [#5046](https://github.com/Blacc07/BD-Master/actions/runs/52217671227) passed **1,284 tests, zero failures**, including the GPG AES-256 encryption/decryption round-trip. Subsequent commits `2ee5bdafdc0eeaece257eb328e678949b39d25b1` and `45d62484cbc21d9d775f93766985f080a098ae45` update commercial/acceptance documentation only; do not treat the earlier code CI as a fresh run for those documentation commits. The push workflow for #5045 was still running when checked and its final result is not asserted here.
 
+## Latest exact-head verification — 2026-12-28
+
+The Lido contingent-mandate regression now passes on code head `1371aa06fe75940a168b59b8796664489623758b`:
+
+- Push run [#5060](https://github.com/Blacc07/BD-Master/actions/runs/52218327309): **1,281 passed, 0 failed**.
+- Pull-request run [#5061](https://github.com/Blacc07/BD-Master/actions/runs/52218334247): **1,285 passed, 0 failed**.
+- Both workflows completed the GPG AES-256 encryption/decryption round-trip.
+- The regression requires explicit contingent market-making mandate language and independent corroboration; it does not infer an active contract or a provider award from the authorization.
+
+This verification is exact to the code-bearing head above. Production environment, restore, live-source and commercial acceptance gates remain separate.
+
