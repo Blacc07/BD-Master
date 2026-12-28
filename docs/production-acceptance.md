@@ -3,11 +3,14 @@
 This checklist distinguishes automated test coverage from verified operational
 readiness. A green unit-test run alone is not a production release.
 
-## Critical default-branch deployment finding — 2026-12-28
+## Default-branch deployment safety — 2026-12-28
 
 The owner reports completing the protected `production-state` environment, main-only deployment rule, three distinct environment secrets and read-only default Actions permissions. The connected GitHub integration cannot inspect environment secret metadata, so secret presence and distinctness remain owner-attested rather than independently verified. Never request or disclose secret values.
 
-**Do not dispatch the default-branch `daily-discovery` workflow yet.** Inspection of `main` shows its current workflow still consumes the legacy repository secret `BD_MASTER_STATE_KEY`, grants workflow-wide `contents: write`, and uploads a plaintext readiness report artifact. The hardened workflow on PR #56 instead binds the job to `production-state`, validates the three environment-only secrets, scopes write permission to the state-persistence job and encrypts report artifacts. The hardened `restore-drill.yml` is also not yet present on `main`. Thus completing the environment setup does not make the currently deployed default-branch workflow safe. First review and merge the hardened workflow (or an independently reviewed minimal hardening PR); only then run manual bootstrap and restore drill. Do not create the state branch manually.
+**The legacy production entry point on `main` has now been contained.** Security hotfix PR #62 was squash-merged as `b4afaa54d10f4c657560f24ea9a55b3c911463ea`. The current `main` workflow is manual-only, read-only and fail-closed; it does not access secrets, restore or mutate state, publish artifacts, or push branches. Main CI run [#5142](https://github.com/Blacc07/BD-Master/actions/runs/52336376147) passed **340 tests, zero failures**, including the GPG AES-256 round-trip.
+
+The hardened `daily-discovery.yml` and isolated `restore-drill.yml` remain on PR #56 only. **Do not dispatch production bootstrap yet.** The hardened workflows and their dependencies still require staged review, synchronization with current `main`, and exact-head CI before integration. No production state branch has been initialized; do not create it manually.
+
 
 ## Current status
 
