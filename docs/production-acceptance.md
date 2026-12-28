@@ -7,7 +7,7 @@ readiness. A green unit-test run alone is not a production release.
 
 | Gate | Status | Evidence / remaining work |
 |---|---|---|
-| Regression suite and state crypto | PASS ON EXACT INTEGRATION PR HEAD | Exact-head push run [#5084](https://github.com/Blacc07/BD-Master/actions/runs/52219624345): **1,289 passed, 0 failed**; exact-head PR run [#5085](https://github.com/Blacc07/BD-Master/actions/runs/52219626946): **1,293 passed, 0 failed** on `4348ef7604b7273c9dc8e3525036bdbe78b3a1c3`. Both workflows completed the GPG AES-256 encryption/decryption round-trip successfully. This CI run verifies the test suite and encryption round-trip; it does not constitute a live production-state restore or off-host recovery drill. Live-source smoke test and genuine-prospect trials remain separate pending gates. |
+| Regression suite and state crypto | PASS ON EXACT INTEGRATION PR HEAD | Exact-head push run [#5101](https://github.com/Blacc07/BD-Master/actions/runs/52219983994): **1,289 passed, 0 failed**; exact-head PR run [#5102](https://github.com/Blacc07/BD-Master/actions/runs/52219988915): **1,293 passed, 0 failed** on `725aee53058604ee43637207bc4f0bbf72fc9958`. Both workflows completed the GPG AES-256 encryption/decryption round-trip successfully. This CI run verifies the test suite and encryption round-trip; it does not constitute a live production-state restore or off-host recovery drill. Live-source smoke test and genuine-prospect trials remain separate pending gates. |
 | Authenticated reviewer API | IMPLEMENTED; HOST/IDENTITY CONFIGURATION AND OPERATIONAL ACCEPTANCE PENDING | Entra single-tenant token verification, live reviewer registry, operation capabilities, maker/checker requests, transactional idempotency and audit outbox are implemented. The API exposes authenticated company-scoped first-party verification queues and protected mutation requests. Deployment templates and runbook exist; no tenant/app registration, host, TLS ingress, production DB restore, bootstrap, remote immutable audit sink, or canary has been configured or verified. |
 | Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, JSON-LD identity, and external-corroboration candidates remain unreviewed and non-qualifying. Explicit analyst approval is required to onboard a new company; the resulting pipeline opportunity starts `REVIEW_REQUIRED`. |
@@ -31,7 +31,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-28
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Exact-head push CI run [#5084](https://github.com/Blacc07/BD-Master/actions/runs/52219624345) passed **1,289 tests, zero failures**; exact-head PR CI run [#5085](https://github.com/Blacc07/BD-Master/actions/runs/52219626946) passed **1,293 tests, zero failures** on `4348ef7604b7273c9dc8e3525036bdbe78b3a1c3`. Both runs completed the GPG AES-256 encryption/decryption round-trip. This head includes the dYdX funded market-maker examples and the classifier regression that marks incumbent market-maker renewals and concluded designated market-maker programmes as provider activity rather than new buyer demand. The public-repository audit workflow safeguards remain covered. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Exact-head push CI run [#5101](https://github.com/Blacc07/BD-Master/actions/runs/52219983994) passed **1,289 tests, zero failures**; exact-head PR CI run [#5102](https://github.com/Blacc07/BD-Master/actions/runs/52219988915) passed **1,293 tests, zero failures** on `725aee53058604ee43637207bc4f0bbf72fc9958`. Both runs completed the GPG AES-256 encryption/decryption round-trip. This head includes the target dossiers, PagFinance payment-integration opportunity and the source-corrected Flutterwave disposition. The public-repository audit workflow safeguards remain covered. PR #56 remains open, draft and unmerged.
 
 Recent reviewer-security implementation on this branch:
 - Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
@@ -415,3 +415,14 @@ These results do not close the production environment, restore drill, live-sourc
 
 This is a stronger named payment-integration opportunity than a generic product launch, but it does not yet satisfy the paid-buyer acceptance gate.
 
+
+
+## Additional target-channel and payment evidence — 2026-12-28
+
+- **Rocky Exchange:** its published LP Protocol v1 draft specifies order-book and hosted RFQ LP onboarding. This is a technical partner channel, not an outsourced liquidity RFP.
+- **Kalshi:** first-party guidance confirms a live market-maker programme with a Market Maker Agreement and ongoing two-sided liquidity obligations. It is a regulated prediction-market venue and a partner/onboarding route, not an outsourced HFT buyer; entity/jurisdiction eligibility must be verified.
+- **Visa Direct / Inyo Global:** public coverage describes a production stablecoin-prefunding integration. This is provider-side competitive evidence, not a buyer lead.
+- **Flutterwave:** its first-party correction notice supersedes earlier phased-rollout wording and states that approved users receive access after successful testing. Its Turnkey/Nuvion stack is therefore an existing provider solution, not new payment-integration procurement.
+- **PagFinance:** the submitted Canton RFP 13 proposal requests an external DevNet off-ramp/on-ramp validator and a Tech & Ops champion. The requested 6.2M CC is not verified as approved/funded, and the possible paid validation package remains subject to funding approval. `contact@pag.finance` is a published general business contact, not a verified procurement mailbox.
+
+These are source-attributed target and channel records; they do not close the four-type commercial acceptance gate. HFT remains unproven, and no current open CEX/DEX managed-liquidity buyer has been verified.
