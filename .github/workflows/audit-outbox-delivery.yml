@@ -24,7 +24,7 @@ jobs:
     environment:
       name: production-state
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: main
           fetch-depth: 0
@@ -38,7 +38,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -95,7 +95,7 @@ jobs:
           python scripts/verify_sqlite_state.py data/bd_master.sqlite3
 
       - name: Configure cross-account audit workload identity
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.BD_MASTER_AUDIT_ROLE_ARN }}
           aws-region: ${{ vars.BD_MASTER_AWS_REGION }}
