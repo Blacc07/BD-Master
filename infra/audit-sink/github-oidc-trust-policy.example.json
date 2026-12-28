@@ -16,7 +16,7 @@
           "token.actions.githubusercontent.com:repository_owner_id": "163230737"
         },
         "StringLike": {
-          "token.actions.githubusercontent.com:job_workflow_ref": "Blacc07/BD-Master/.github/workflows/audit-outbox-delivery.yml@refs/heads/main"
+          "token.actions.githubusercontent.com:workflow_ref": "Blacc07/BD-Master/.github/workflows/audit-outbox-delivery.yml@refs/heads/main"
         }
       }
     }
