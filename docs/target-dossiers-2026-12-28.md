@@ -174,3 +174,13 @@ Coverage reports that Inyo Global became the first integration partner to put Vi
 
 **Pursuit action:** use this as a competitive benchmark and identify fintechs, remittance firms and payout networks with a separately documented corridor or integration gap. Require a named project and external supplier requirement before qualification.
 
+### Kalshi onboarding route verification — 28 Dec 2026
+
+A current Kalshi Help Center page states that its Market Maker Program is live and describes review of financial resources, trading experience and business reputation. It states that market-maker status requires ongoing two-sided liquidity obligations; reduced fees and adjusted position limits may be offered subject to performance and oversight.
+
+- **Official programme guidance:** https://help.kalshi.com/en/articles/13823819-how-to-become-a-market-maker-on-kalshi
+- **Institutional market-maker / trading page:** https://institutional.kalshi.com/trading
+- **Published institutional contact:** institutional@kalshi.com (general institutional contact, not a named procurement owner or guaranteed market-maker application mailbox).
+- **Eligibility caveat:** Kalshi is CFTC-regulated. Entity and market-maker approval are discretionary and require financial, operational and reputational review. BD Master must independently establish eligible legal entity, licensing and permitted jurisdiction before any application.
+- **Disposition remains:** PARTNER_CHANNEL / venue onboarding. No evidence of a paid outsourced HFT mandate or a request for BD Master to operate the venue's market-making function.
+
