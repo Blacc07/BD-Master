@@ -5,7 +5,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration snapshot — 2026-12-28
 
-The current cumulative release candidate is draft PR [#67](https://github.com/Blacc07/BD-Master/pull/67), exact verified head `7146c681aebac55adc644337efb7e5c7ba73c05a`. Its pull-request CI run [#52348380782](https://github.com/Blacc07/BD-Master/actions/runs/52348380782) completed successfully: **1,328 passed, zero failed**. The exact-head job log also confirms GPG AES-256 encryption/decryption. Terraform formatting and validation steps also completed in the workflow. This is automated regression evidence only; it does not prove deployment, cloud configuration, restore operations, live-source acceptance, independent security approval or commercial buyer demand.
+The current cumulative release candidate is draft PR [#67](https://github.com/Blacc07/BD-Master/pull/67), exact verified head `8f84c6a15bbf2bc222f9efac31d282d882ca8b6f`. Its pull-request CI run [#52352874198](https://github.com/Blacc07/BD-Master/actions/runs/52352874198) completed successfully: **1,328 passed, zero failed**. The exact-head job also passed third-party dependency vulnerability auditing, Terraform formatting and validation, and the GPG AES-256 encryption/decryption round-trip. The CI dependency audit identified and prompted an upgrade of vulnerable runner `setuptools`; the final exact-head audit passed. This is automated regression evidence only; it does not prove deployment, cloud configuration, restore operations, live-source acceptance, independent security approval or commercial buyer demand.
 
 PR #67 now contains the integrated reviewer security layer, backup/restore primitives, qualification/discovery implementation, associated regression tests, workflows and operational documentation. Those workflows are still proposed changes on the draft PR, not active default-branch production workflows. Keep production dispatch, scheduled execution, reviewer API deployment and all external actions disabled until every operational gate below is evidenced and independently accepted.
 
@@ -23,7 +23,7 @@ The hardened `daily-discovery.yml` and isolated `restore-drill.yml` are included
 
 | Gate | Status | Evidence / remaining work |
 |---|---|---|
-| Regression suite and state crypto | PASS ON EXACT TESTED HEAD | Current cumulative PR #67 head `7146c681aebac55adc644337efb7e5c7ba73c05a`: PR run [#52348380782](https://github.com/Blacc07/BD-Master/actions/runs/52348380782) passed **1,328 tests, zero failures**. Terraform fmt/validate and GPG AES-256 round-trip also completed. No separate push run was returned for this head. CI does not substitute for production-state recovery, live-source smoke testing, independent security acceptance or a genuine-prospect shadow trial. |
+| Regression suite, dependency audit and state crypto | PASS ON EXACT TESTED HEAD | Current cumulative PR #67 head `8f84c6a15bbf2bc222f9efac31d282d882ca8b6f`: PR run [#52352874198](https://github.com/Blacc07/BD-Master/actions/runs/52352874198) passed **1,328 tests, zero failures**, third-party `pip-audit --strict`, Terraform fmt/validate and GPG AES-256 round-trip. CI does not substitute for production-state recovery, live-source smoke testing, independent security acceptance or a genuine-prospect shadow trial. |
 | Authenticated reviewer API | IMPLEMENTED; HOST/IDENTITY CONFIGURATION AND OPERATIONAL ACCEPTANCE PENDING | Entra single-tenant token verification, live reviewer registry, operation capabilities, maker/checker requests, transactional idempotency and audit outbox are implemented. The API exposes authenticated company-scoped first-party verification queues and protected mutation requests. Deployment templates and runbook exist; no tenant/app registration, host, TLS ingress, production DB restore, bootstrap, remote immutable audit sink, or canary has been configured or verified. |
 | Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, JSON-LD identity, and external-corroboration candidates remain unreviewed and non-qualifying. Explicit analyst approval is required to onboard a new company; the resulting pipeline opportunity starts `REVIEW_REQUIRED`. |
@@ -437,3 +437,11 @@ These are source-attributed target and channel records; they do not close the fo
 - Exact-head PR workflow [#52348380782](https://github.com/Blacc07/BD-Master/actions/runs/52348380782): **1,328 passed, zero failed**; Terraform formatting/validation and GPG AES-256 round-trip steps also completed.
 - PR #67 contains 190 changed files at this verification point. No merge, deployment, production-state dispatch, reviewer API activation or live trading/payment action is authorized by this CI result.
 - Remaining acceptance gates include independent review of security-sensitive changes, real Entra/TLS configuration and canary, production secret and environment verification, first and second encrypted-state runs, isolated restore/wrong-key drill, live-source smoke, four-service commercial shadow trial with genuine current prospects, and operational monitoring/recovery ownership.
+
+
+## Exact-head dependency-security verification — 28 Dec 2026
+
+- The CI runner's preinstalled `setuptools 79.0.1` was reported by pip-audit with three vulnerability records, fixed in the `84.1.0` / `84.1.0+` release line.
+- BD Master's build-system requirement now requires `setuptools>=84.1.0,<86`; CI upgrades the runner's build tooling before scanning third-party installed packages.
+- The final exact-head dependency scan passed with no known third-party dependency vulnerabilities reported by pip-audit.
+- Exact final evidence is PR #67 head `8f84c6a15bbf2bc222f9efac31d282d882ca8b6f`, workflow [#52352874198](https://github.com/Blacc07/BD-Master/actions/runs/52352874198).
