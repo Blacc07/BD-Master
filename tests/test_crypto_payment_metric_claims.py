@@ -1,6 +1,10 @@
+import json
+from datetime import datetime, timezone
+
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.database.repository import SQLiteRepository
 from bd_master.models import Company
+from bd_master import __main__ as cli
 
 
 def observation(text, *, source="https://www.example.com/payments"):
@@ -82,7 +86,6 @@ def test_only_explicit_page_types_are_accepted():
         extract_crypto_payment_metric_claims(item, official_website="https://example.com")
 
 
-
 def test_metric_claims_persist_idempotently_and_are_audited(tmp_path):
     repo = SQLiteRepository(tmp_path / "metric-claims.sqlite3")
     company = Company("Example Payments", "https://example.com")
@@ -131,3 +134,67 @@ def test_metric_claims_are_not_added_to_qualification_evidence(tmp_path):
     repo.save_crypto_payment_metric_claims(company.company_id, result)
     with sqlite3.connect(tmp_path / "metric-claims-isolated.sqlite3") as connection:
         assert connection.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == 0
+
+
+def test_fundraising_and_revenue_figures_are_not_mislabelled_as_payment_volume():
+    result = extract_crypto_payment_metric_claims(
+        observation("We raised USD 25 million to build our merchant payment platform."),
+        official_website="https://example.com",
+    )
+    assert result["claim_count"] == 0
+
+
+def test_payment_context_must_be_in_the_same_sentence_as_the_number():
+    result = extract_crypto_payment_metric_claims(
+        observation("We raised USD 25 million. Our platform supports merchant payments."),
+        official_website="https://example.com",
+    )
+    assert result["claim_count"] == 0
+
+
+def test_explicit_reporting_period_is_preserved_without_inference():
+    explicit = extract_crypto_payment_metric_claims(
+        observation("During Q1 2026, we processed USD 2.5 million in merchant payments."),
+        official_website="https://example.com",
+    )["claims"][0]
+    unstated = extract_crypto_payment_metric_claims(
+        observation("We processed USD 2.5 million in merchant payments."),
+        official_website="https://example.com",
+    )["claims"][0]
+    assert explicit["reporting_period_text"] == "Q1 2026"
+    assert explicit["reporting_period_status"] == "EXPLICIT"
+    assert unstated["reporting_period_text"] is None
+    assert unstated["reporting_period_status"] == "NOT_STATED"
+
+
+def test_claim_excerpt_is_limited_to_its_sentence():
+    result = extract_crypto_payment_metric_claims(
+        observation("We raised USD 25 million. In 2026, we processed USD 2.5 million in merchant payments."),
+        official_website="https://example.com",
+    )
+    claim = result["claims"][0]
+    assert "raised" not in claim["excerpt"].lower()
+    assert "processed USD 2.5 million" in claim["excerpt"]
+
+
+def _reviewable_payment_claim(repo, tmp_path, *, period="Q4 2026"):
+    company = Company("Reviewable Payments", "https://reviewable.example")
+    repo.save_company(company)
+    period_prefix = f"During {period}, " if period else ""
+    result = extract_crypto_payment_metric_claims(
+        observation(
+            f"{period_prefix}we processed USD 2.5 million in merchant payments.",
+            source="https://reviewable.example/payments",
+        ),
+        official_website=company.website,
+    )
+    claim_id = repo.save_crypto_payment_metric_claims(company.company_id, result, actor="test")[0]
+    return company, claim_id
+
+
+def test_line_break_is_a_claim_boundary_not_payment_context():
+    result = extract_crypto_payment_metric_claims(
+        observation("USD 25 million\nMerchant payments are supported by our platform."),
+        official_website="https://example.com",
+    )
+    assert result["claim_count"] == 0
