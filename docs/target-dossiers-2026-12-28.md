@@ -1,0 +1,143 @@
+# BD Master — commercial target dossiers
+**Review date:** 2026-12-28  
+**Purpose:** evidence-led pursuit planning for HFT, market making, CEX/DEX liquidity management and crypto-payment integration.  
+**Disposition rule:** an authorization, product launch, job vacancy, provider programme or historical RFP is not automatically an active buyer. No contact or outreach is authorized by this research.
+
+## Executive disposition
+
+| Target | Service fit | Commercial status | Pursuit priority | Next proof required |
+|---|---|---|---|---|
+| Lido DAO | CEX market making | Governance-authorized but contingent; no activation or award verified | 1 — monitor / prepare proposal | Dated Growth Committee activation decision, supplier selection route, current scope |
+| Cryptex DAO | Market making | External proposals documented; final vote/award/contract not verified | 2 — status verification | Final governance result, incumbent identity/status, renewal or additional venue scope |
+| GoDark / GoQuant | CEX/DEX liquidity and market making | Internal liquidity leadership hiring; external maker relationships are part of role | 3 — partner-channel qualification | Public maker onboarding process, named business owner, whether external providers are being onboarded |
+| Flutterwave | Stablecoin payments | Existing product rollout with Turnkey and Nuvion; not supplier procurement | 4 — expansion discovery only | A separate corridor, integration or supplier gap not covered by current partners |
+| Stablecoin Stack / Fabric Payment Standards Foundation | Crypto-payment integration | Consent-based referral channel, not a named buyer | Channel development | Approved delivery-partner process and applicant opt-in |
+| Temporal / Supermassive | HFT | Venue opportunity previously identified; no verified external HFT procurement | Research queue | Live venue status, external HFT RFP/mandate, decision owner and public procurement route |
+
+## 1. Lido DAO — CEX market-making mandate
+
+**Status:** `CONTINGENT_AUTHORIZED` — not activated, not awarded.
+
+**First-party evidence**
+- Governance proposal authorizes a contingent CEX liquidity market-making mandate. It describes a recallable LDO inventory facility capped at the lower of USD 1.5m equivalent or 7.5m LDO, and up to 480,000 USDC for retainers and related costs over up to 12 months after activation.
+- The Growth Committee alone determines whether LDO liquidity is insufficient or likely to become insufficient. The proposal expressly says no deployment occurs until that determination is made.
+- The Foundation says it has received market-maker quotes below the authorization ceiling, but those are not disclosed and do not identify a selected provider.
+- The proposal does not approve any particular market maker. Selection considerations include venue coverage, reliability, creditworthiness, cost, reporting quality, controlled-account permissions, legal and compliance suitability.
+
+**Primary source:** https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839
+
+**Commercial interpretation:** strongest managed market-making signal in the current file, but the budget ceiling is not committed spend and the market sounding is not an open RFP. Do not claim Lido is actively hiring a provider.
+
+**Target routing:** Lido Growth Committee / Liquidity Observation Lab through public governance channels. Multisig signers are not presumed procurement decision-makers.
+
+**Next evidence checklist**
+1. Locate a dated Growth Committee activation notice.
+2. Verify the current pair/venue scope and whether activation remains commercially relevant.
+3. Verify whether providers are already selected or contracted.
+4. Establish the public supplier submission route, eligibility, jurisdiction and due-diligence requirements.
+5. Only then prepare a proposal tailored to venue-level spread, depth, uptime, inventory and risk controls.
+
+## 2. Cryptex DAO — market-making arrangement
+
+**Status:** `PROPOSALS_DOCUMENTED_AWARD_UNVERIFIED`.
+
+**First-party evidence**
+- The June 5, 2026 governance post disclosed two competing market-maker proposals, each involving a 600,000 CTX inventory loan; one proposed a USD 5,000 monthly retainer and coverage of Coinbase, Gemini and Bitstamp.
+- The December 17, 2026 Delegent delegate thread states that the 2026–2027 market-making loan terms were put to a vote, while raising unresolved questions about funding the retainer and the timing of DAO review.
+- The available sources reviewed do not establish the final vote result, winning provider, executed agreement or current delivery status.
+
+**Sources:**
+- https://forum.cryptex.finance/t/2026-2027-market-making-proposal-overview/580
+- https://forum.cryptex.finance/t/delegent-delegate-thread/746
+
+**Commercial interpretation:** genuine external provider proposals existed, but this is not a verified open procurement. Treat the incumbent arrangement as unresolved, not as a confirmed vacancy.
+
+**Target routing:** Cryptex governance and core contributors. Delegent is an independent delegate, not the DAO's procurement owner.
+
+**Next evidence checklist**
+1. Find the final CIP / Aragon vote result and identify which option passed.
+2. Confirm the selected market maker and whether the definitive agreement was executed.
+3. Verify whether the agreement is active, terminated or due for renewal.
+4. Identify any additional venues, DEX scope or uncovered pairs that are not included in the incumbent mandate.
+5. Pursue only a documented new scope or renewal route.
+
+## 3. GoDark / GoQuant — external market-maker ecosystem channel
+
+**Status:** `INTERNAL_LIQUIDITY_BUILD_AND_PARTNER_CHANNEL`, not confirmed outsourcing buyer.
+
+**Public signal:** a GoDark Head of Liquidity & Market Structure role describes ownership of market-maker relationships, negotiation of market-maker agreements, and securing measurable launch-day depth across initial trading pairs.
+
+**Source:** https://jobright.ai/jobs/info/6a76dcd17b3417772ade965b?visit=head-of-liquidity-management-jobs-in-united-states
+
+**Commercial interpretation:** the role indicates the venue is building an internal liquidity function that will engage external market makers. It is a plausible route to a maker onboarding programme, but not evidence that GoDark is procuring a fully outsourced liquidity-management service or HFT provider.
+
+**Next evidence checklist**
+1. Confirm the role and venue launch are still active through a first-party careers or company source.
+2. Identify the public market-maker application / onboarding route.
+3. Verify eligible pairs, capital/inventory requirements, APIs, performance KPIs, fees/rebates and risk controls.
+4. Keep this in the partner-channel pipeline unless an explicit external service mandate is found.
+
+## 4. Flutterwave — stablecoin payment expansion
+
+**Status:** `EXISTING_PROVIDER_STACK`, not a new integration buyer.
+
+**First-party evidence:** Flutterwave announced on January 22, 2026 that it was launching stablecoin balances and embedded wallets for merchants and users through collaboration with Nuvion and Turnkey. Its announcement says the solution was being tested with selected merchants before access for approved, KYC-onboarded customers.
+
+**Source:** https://flutterwave.com/us/blog/flutterwave-partners-with-turnkey-to-power-secure-stablecoin-wallets-for-customers
+
+**Commercial interpretation:** this proves an existing stablecoin product and partner stack. It does not prove Flutterwave needs another integration supplier. BD Master must not create a paid-buyer match from the product launch alone.
+
+**Next evidence checklist**
+1. Check for a first-party update on rollout status and supported corridors.
+2. Identify any distinct unmet need: additional payout corridor, local collection method, reconciliation, treasury, compliance or wallet interoperability.
+3. Verify whether the need is open to external suppliers and whether current providers cover it.
+4. Pursue only a separately evidenced supplier requirement.
+
+## 5. Stablecoin Stack — consent-based payment delivery channel
+
+**Status:** `CHANNEL_NOT_LEAD`.
+
+The early-access programme screens payment processors, fintechs, PSPs and wallet developers for deployment intent and asks whether applicants need a technical delivery partner. The application terms require consent for contact through the Foundation and delivery partners; applicant identities are not an open lead list.
+
+**Commercial interpretation:** pursue an approved delivery-partner relationship. Do not scrape, infer or request non-public applicant identities.
+
+**Next evidence checklist**
+1. Verify current programme availability and partner onboarding rules.
+2. Obtain an approved delivery-partner agreement or written permission to receive opt-in referrals.
+3. Define supported integration scope, compliance boundaries, regions and delivery SLAs.
+4. Track only applicants who explicitly consent to the referral.
+
+## 6. HFT — evidence gap and target qualification rules
+
+**Status:** `NO_VERIFIED_EXTERNAL_HFT_BUYER`.
+
+The current research does not establish a named company with an open external HFT mandate. A trading venue launch, HFT hiring, low-latency engineering vacancy, or internal quant-desk build is not sufficient.
+
+**Qualifying signals**
+- An RFP or formal request for an external HFT / low-latency execution provider.
+- A documented intention to outsource quantitative execution or systematic market-making operations.
+- A named external supplier selection, contract renewal or mandate expansion with a current decision route.
+
+**Negative controls**
+- B2C2's market-making trader vacancy is an internal hiring signal at an existing liquidity provider, not an external HFT buyer.
+- OKX's institutional liquidity/product vacancies describe internal product and ecosystem development, not outsourced HFT procurement.
+- Autheo's venue and market-structure hiring describes an internal build, not a request to outsource the trading function.
+
+**Sources:**
+- https://jobs.evolc.com/job/b2c2-trading-trader-market-making-london-2m2gi
+- https://job-boards.greenhouse.io/okx/jobs/7738698003
+- https://jobs.recooty.com/autheo/head-of-liquidity-and-market-structure-mdash-autheo-spot-perpetual-venue-maker-program-inventory-and-listing-rules-la374/apply
+
+**Next evidence checklist**
+1. Search exchange and DAO governance sources for external HFT / execution RFPs.
+2. Search derivatives venues for named external execution-provider procurement, not merely maker programme applications.
+3. Verify buyer entity, decision owner, procurement timeline, scope, API/latency requirements, capital and compliance constraints.
+4. Do not mark the HFT service line commercially covered until a named, current external buyer is independently verified.
+
+## Qualification and outreach controls
+
+- `CONTINGENT_AUTHORIZED` is distinct from `ACTIVE_PROCUREMENT`, `AWARDED_INCUMBENT`, `PARTNER_CHANNEL`, `INTERNAL_BUILD` and `EXISTING_PROVIDER_STACK`.
+- A budget ceiling is not committed spend; market sounding is not an RFP; a job vacancy is not supplier procurement.
+- Decision-maker names and direct contact details must be independently verified from first-party public sources. Never infer a procurement owner from a multisig signer, delegate, job title or forum participant.
+- Record evidence URL, source publisher, publication/observation date, exact supporting excerpt, reviewer and next verification date.
+- No automated outreach, trading, wallet interaction or payment execution is authorized by these dossiers.
