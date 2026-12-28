@@ -382,3 +382,10 @@ The Lido contingent-mandate regression now passes on code head `4453d28be578ff52
 
 This verification is exact to the code-bearing head above. Production environment, restore, live-source and commercial acceptance gates remain separate.
 
+## Latest commercial dossier build — 2026-12-28
+
+- Added `docs/target-dossiers-2026-12-28.md` with explicit commercial dispositions and next-evidence checklists for Lido DAO, Cryptex DAO, GoDark/GoQuant, Flutterwave, Stablecoin Stack, and the HFT evidence gap.
+- Added a regression test ensuring Flutterwave's existing Turnkey/Nuvion stablecoin rollout cannot be treated as new payment-supplier procurement.
+- Exact-head push CI run [#5071](https://github.com/Blacc07/BD-Master/actions/runs/52218926770) passed **1,282 tests, zero failures**; exact-head PR CI run [#5072](https://github.com/Blacc07/BD-Master/actions/runs/52218932290) passed **1,286 tests, zero failures** on `4453d28be578ff5273beabedf469cadea642b13b`. Both job logs confirm the GPG AES-256 encryption/decryption round-trip.
+- These checks do not establish live prospect demand, current Lido activation, Cryptex award status, payment supplier procurement, or production operational acceptance.
+
