@@ -10,6 +10,10 @@ The current cumulative release candidate is draft PR [#67](https://github.com/Bl
 PR #67 now contains the integrated reviewer security layer, backup/restore primitives, qualification/discovery implementation, associated regression tests, workflows and operational documentation. Those workflows are still proposed changes on the draft PR, not active default-branch production workflows. Keep production dispatch, scheduled execution, reviewer API deployment and all external actions disabled until every operational gate below is evidenced and independently accepted.
 
 
+## Default-branch governance — 2026-12-28
+
+The connected GitHub API reports `main.protected=false` and `protection.enabled=false`; the repository rulesets endpoint returns an empty list. Thus main currently has no effective branch protection/ruleset visible to this integration. This is a release blocker independent of the protected production-state environment. Owner action is tracked in [issue #68](https://github.com/Blacc07/BD-Master/issues/68): require PR review, exact-head CI, conversation resolution, and block force-push/deletion, with narrow documented break-glass bypass. Do not merge PR #67 or activate production workflows until protection is configured and verified.
+
 ## Default-branch deployment safety — 2026-12-28
 
 The owner reports completing the protected `production-state` environment, main-only deployment rule, three distinct environment secrets and read-only default Actions permissions. The connected GitHub integration cannot inspect environment secret metadata, so secret presence and distinctness remain owner-attested rather than independently verified. Never request or disclose secret values.
