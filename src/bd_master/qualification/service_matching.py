@@ -137,6 +137,7 @@ _LIQUIDITY_BUYER_PROCUREMENT_PATTERNS = (
     r"\bseeking (?:professional )?(?:market[ -]makers?|liquidity providers?) for (?:its )?(?:(?:new|additional) )?(?:token )?(?:markets|trading pairs|exchange listings|order books|venues)\b",
     r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market[ -]makers?|liquidity provider)\b",
     r"\b(?:market[ -]making|liquidity) (?:services? )?(?:RFP|request for proposal|mandate)\b",
+    r"\b(?:two|multiple|competing|external) (?:bids?|proposals?)\b.{0,180}\b(?:market[ -]makers?|liquidity providers?|market[ -]making)\b",
     r"\b(?:need|needs|require|requires|looking for) (?:an? )?(?:external )?(?:market[ -]makers?|liquidity provider|liquidity support)\b",
     r"\b(?:improv(?:e|ing)|strengthen(?:ing)?|expand(?:ing)?) (?:its )?(?:market )?liquidity (?:depth|coverage|across venues)\b",
 )
@@ -395,6 +396,7 @@ def match_services_to_prospect_evidence(
         r"\b(?:RFP|request for proposal|tender)\b.{0,100}\b(?:(?:CEX|DEX|on[ -]chain|DeFi) )?liquidity manager\b",
         r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market maker|liquidity provider)\b",
         r"\b(?:market[ -]making|liquidity) (?:services? )?(?:RFP|request for proposal|mandate)\b",
+        r"\b(?:two|multiple|competing|external) (?:bids?|proposals?)\b.{0,180}\b(?:market[ -]makers?|liquidity providers?|market[ -]making)\b",
         r"\b(?:need|needs|require|requires|looking for) (?:an? )?(?:external )?(?:market maker|liquidity provider|liquidity support)\b",
         r"\b(?:improv(?:e|ing)|strengthen(?:ing)?|expand(?:ing)?) (?:its )?(?:market )?liquidity (?:depth|coverage|across venues)\b",
     )
