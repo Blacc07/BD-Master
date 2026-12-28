@@ -31,7 +31,7 @@ terraform plan
 terraform apply
 ```
 
-The `application_role_arn` must already exist in the application account. The KMS policy grants that role only encryption/decryption/data-key operations through S3 for this bucket's encryption context. The S3 bucket policy grants object write/read-for-verification/retention operations only under `audit-events/*`.
+The `application_role_arn` must already exist in the application account. The KMS policy grants that role only encryption/decryption/data-key operations through S3 for this bucket's encryption context. The S3 bucket policy grants object write/read-for-verification/retention operations only under `audit-events/*`. Attach the `application_role_permissions_json` output as an inline or managed IAM policy to that workload role; cross-account KMS access requires both the audit-account key policy and the application-account role policy.
 
 ## Configure the GitHub `production-state` environment
 
