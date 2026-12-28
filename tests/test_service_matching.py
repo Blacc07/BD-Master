@@ -789,3 +789,40 @@ def test_contingent_budgeted_market_making_mandate_is_buyer_signal():
     )
     assert "hft-market-making" in {item["service_id"] for item in matches}
 
+def test_flutterwave_existing_stablecoin_launch_is_not_payment_supplier_procurement():
+    evidence = [
+        {
+            "claim": "company_identity_and_first_party_presence",
+            "source_url": "https://flutterwave.com/about",
+            "excerpt": "Flutterwave operates a payments technology platform.",
+        },
+        {
+            "claim": "crypto_payment_integration_intent",
+            "source_url": "https://flutterwave.com/us/blog/flutterwave-partners-with-turnkey-to-power-secure-stablecoin-wallets-for-customers",
+            "excerpt": (
+                "Flutterwave is launching stablecoin balances for merchants and users "
+                "through its collaboration with Nuvion and Turnkey to provide embedded "
+                "wallet infrastructure and stablecoin payments."
+            ),
+        },
+        {
+            "claim": "operational_business",
+            "source_url": "https://flutterwave.com/about",
+            "excerpt": "Flutterwave serves merchants and businesses across payment markets.",
+        },
+        {
+            "claim": "business_customer_or_merchant_focus",
+            "source_url": "https://industry.example/flutterwave-profile",
+            "excerpt": "Independent coverage describes Flutterwave's merchant payment network.",
+        },
+    ]
+    metrics = {
+        "operational_maturity": 90.0,
+        "crypto_payment_fit": 90.0,
+        "expansion_and_adoption": 90.0,
+        "ability_to_pay": 90.0,
+    }
+    assert match_services_to_prospect_evidence(
+        "crypto_payments", evidence, metrics, load_service_catalogue(),
+    ) == []
+
