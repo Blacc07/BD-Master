@@ -552,3 +552,32 @@ These are **partner/onboarding channels**, not evidence of paid outsourced HFT o
 
 A venue's LP programme, API specification, market-maker agreement template, incentive schedule, or partner directory is a route to ecosystem access—not automatically a buyer lead. The CRM must preserve the channel classification and require independent procurement evidence before a prospect can pass the paid-service buyer gate.
 
+
+
+## Payment and HFT evidence disposition refresh — 28 Dec 2026
+
+### FluxPay / Conflux Integration Grants — rejected proposal; not a live buyer
+
+- **First-party proposal:** https://forum.conflux.fun/t/integration-grants-application-26-fluxpay/23592
+- FluxPay's founder proposed an existing hosted stablecoin checkout product and requested **$10,000** in Conflux grant funding for multi-token settlement, cross-network payment entry, embedded checkout and recurring billing. The proposal describes an existing MVP, not a procurement process for a vendor to build a system for FluxPay.
+- The Conflux Head of Grants replied on 23 April 2026 that the application would be reviewed. On **10 July 2026**, the same official account stated the proposal did not pass the grant committee.
+- **Disposition:** rejected funding application / project funding dependency; not an active buyer and not a funded external supplier requirement. Exclude from payment buyer count. The founder's public project channels may be retained for ecosystem research only; do not describe the grant request as awarded or funded.
+- This negative control is important: a project requesting funds to build its own payment product is not itself proof it will purchase an external integration service.
+
+### Stablecoin Stack / Fabric Payment Standards Foundation — delivery-partner discovery channel
+
+- **First-party application:** https://stablecoinstack.org/early-access/apply
+- The programme seeks payment processors, fintechs and PSPs with a genuine intention to deploy stablecoin payment infrastructure within 12 months. The application explicitly asks whether applicants have technical capacity or are seeking a technical delivery partner, including a choice indicating they want a partner to handle delivery.
+- The Foundation says applications are individually reviewed and the first cohort is limited. The page reports applications received in Q3 2026, but does not publish applicant identities, selection results, named buyers, or a procurement budget for an individual integrator.
+- **Disposition:** partner_channel / consent-based lead-discovery channel. It is a potentially useful route to discover named payment companies that need delivery support, but the Foundation itself is not established as a BD Master buyer and no applicant may be treated as a prospect until identity, permission to contact, actual deployment project, delivery-partner requirement, jurisdiction and budget are independently verified.
+- **BD next step:** use only the official application/partner route, with accurate capability and jurisdiction disclosures. Do not scrape applicant data, infer applicant identities, or claim access to the cohort.
+
+### HFT external-procurement search — no qualified buyer found in this pass
+
+- Fresh search results returned quant/HFT hiring and capital-allocation opportunities, including Platinum & Partners' paid HFT/market-making book role and a Hyphen Connect external SMA allocation listing. These are trader/team hiring or capital allocation opportunities, not procurement of BD Master HFT execution or market-making services.
+- Euclid Protocol's current Quantitative Developer – Market Making vacancy confirms an internal role to operate its existing live market-making stack: https://careers.euclidprotocol.io/positions/0eb976c1-4f91-48c6-874b-206183fd1dcb
+- **Disposition:** internal-build / talent demand / capital allocation negative controls. No HFT buyer added. A valid HFT buyer still requires a named firm requesting an external execution/strategy mandate, low-latency trading service, or a documented supplier RFP.
+
+### Commercial evidence standard reaffirmed
+
+A grant application, recruitment ad, capital allocation invitation, integration directory, partner programme, product roadmap or vendor's own service page is not automatically an external procurement lead. Keep evidence in the audit trail, classify its actual commercial direction, and require a current, attributable request for an external supplier before it can qualify as buyer intent.
