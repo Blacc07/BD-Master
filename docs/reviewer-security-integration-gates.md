@@ -29,3 +29,7 @@ This integration layer is intentionally inert until its external trust boundarie
 ## Acceptance evidence
 
 Attach redacted configuration evidence, token-negative-test results, maker/checker separation results, audit delivery and retrieval proof, service hardening checks, and an independent reviewer sign-off. Never commit token values, client secrets, private keys, KMS credentials or real user data.
+
+## Build synchronization
+
+The cumulative integration branch is assembled from the verified first-party implementation and its regression suite. CI must be run against the exact pull-request head after synchronization; a green run from an earlier commit is not transferable.
