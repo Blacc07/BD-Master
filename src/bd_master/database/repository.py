@@ -31,6 +31,22 @@ from bd_master.qualification.rules import qualify
 from bd_master.scoring.score import score_opportunity
 
 
+class _ClosingSQLiteConnection(sqlite3.Connection):
+    """SQLite connection that closes after its transaction context exits.
+
+    sqlite3.Connection.__exit__ commits or rolls back but deliberately does not
+    close the connection. Repository call sites consistently use a connection
+    context; closing here prevents a connection leak per repository operation
+    while preserving standard transaction semantics.
+    """
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            self.close()
+
+
 class IdempotencyConflictError(ValueError):
     """An idempotency key was reused with a different request or result."""
 
@@ -666,7 +682,7 @@ class SQLiteRepository:
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.database_path)
+        connection = sqlite3.connect(self.database_path, factory=_ClosingSQLiteConnection)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         return connection
