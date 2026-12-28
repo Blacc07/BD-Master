@@ -25,6 +25,11 @@ def verify_sqlite_state(database_path: str | Path) -> dict:
         connection = sqlite3.connect(uri, uri=True, timeout=10)
         integrity_rows = connection.execute("PRAGMA integrity_check").fetchall()
         foreign_key_rows = connection.execute("PRAGMA foreign_key_check").fetchall()
+        tables = {
+            row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
         integrity = [row[0] for row in integrity_rows]
         violations = [
             {
@@ -48,11 +53,14 @@ def verify_sqlite_state(database_path: str | Path) -> dict:
         if connection is not None:
             connection.close()
 
-    healthy = integrity == ["ok"] and not violations
+    required_tables = {"companies", "evidence"}
+    missing_tables = sorted(required_tables - tables)
+    healthy = integrity == ["ok"] and not violations and not missing_tables
     return {
         "database": str(path),
         "status": "PASS" if healthy else "FAIL",
         "integrity_check": integrity,
         "foreign_key_violations": violations,
+        "missing_required_tables": missing_tables,
         "read_only": True,
     }
