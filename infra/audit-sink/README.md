@@ -14,7 +14,7 @@ The bucket and KMS key have Terraform `prevent_destroy` lifecycle guards. This i
 
 ## Two-account deployment model
 
-1. **Application account:** hosts the GitHub Actions OIDC-assumable role used by `.github/workflows/audit-outbox-delivery.yml`. The role ARN must be the exact role that the workflow assumes. It should trust only GitHub's OIDC provider, repository `Blacc07/BD-Master`, the intended protected environment/ref, and the intended workflow subject. Do not use long-lived AWS access keys.
+1. **Application account:** hosts the GitHub Actions OIDC-assumable role used by `.github/workflows/audit-outbox-delivery.yml`. The role ARN must be the exact role that the workflow assumes. It should trust only GitHub's OIDC provider, repository `Blacc07/BD-Master`, the intended protected environment/ref, and the intended workflow ref. Do not use long-lived AWS access keys.
 2. **Audit account:** a separately administered AWS account that owns the bucket and KMS key created by this stack. The application account ID and role ARN are explicit inputs.
 3. The Terraform operator must authenticate directly to the **audit account** before applying this stack. Never use the BD Master application role as the Terraform administrator.
 
