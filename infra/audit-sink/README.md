@@ -33,6 +33,9 @@ terraform apply
 
 The `application_role_arn` must already exist in the application account. The KMS policy grants that role only encryption/decryption/data-key operations through S3 for this bucket's encryption context. The S3 bucket policy grants object write/read-for-verification/retention operations only under `audit-events/*`. Attach the `application_role_permissions_json` output as an inline or managed IAM policy to that workload role; cross-account KMS access requires both the audit-account key policy and the application-account role policy.
 
+For the GitHub Actions trust relationship, use `github-oidc-trust-policy.example.json` as a starting point. Replace the example AWS account ID with the **application account** ID and ensure the IAM OIDC provider `token.actions.githubusercontent.com` exists in that account with audience `sts.amazonaws.com`. The trust policy pins the repository ID, owner ID, `production-state` environment subject and exact audit workflow on `main`. Keep the environment protected to `main`; do not broaden the subject to all branches or all workflows. If the workflow file or repository identity changes, update the trust policy deliberately and review it before deployment.
+
+
 ## Configure the GitHub `production-state` environment
 
 Copy the Terraform outputs into environment **variables** (not secrets):
