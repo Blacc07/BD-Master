@@ -7,7 +7,7 @@ readiness. A green unit-test run alone is not a production release.
 
 | Gate | Status | Evidence / remaining work |
 |---|---|---|
-| Regression suite and state crypto | PASS ON EXACT INTEGRATION PR HEAD | Exact-head push run [#5071](https://github.com/Blacc07/BD-Master/actions/runs/52218926770): **1,282 passed, 0 failed**; exact-head PR run [#5072](https://github.com/Blacc07/BD-Master/actions/runs/52218932290): **1,286 passed, 0 failed** on `4453d28be578ff5273beabedf469cadea642b13b`. Both workflows completed the GPG AES-256 encryption/decryption round-trip successfully. This CI run verifies the test suite and encryption round-trip; it does not constitute a live production-state restore or off-host recovery drill. Live-source smoke test and genuine-prospect trials remain separate pending gates. |
+| Regression suite and state crypto | PASS ON EXACT INTEGRATION PR HEAD | Exact-head push run [#5075](https://github.com/Blacc07/BD-Master/actions/runs/52219135931): **1,282 passed, 0 failed**; exact-head PR run [#5076](https://github.com/Blacc07/BD-Master/actions/runs/52219141819): **1,286 passed, 0 failed** on `bf9676883dbad8a2df880a784509011897d41367`. Both workflows completed the GPG AES-256 encryption/decryption round-trip successfully. This CI run verifies the test suite and encryption round-trip; it does not constitute a live production-state restore or off-host recovery drill. Live-source smoke test and genuine-prospect trials remain separate pending gates. |
 | Authenticated reviewer API | IMPLEMENTED; HOST/IDENTITY CONFIGURATION AND OPERATIONAL ACCEPTANCE PENDING | Entra single-tenant token verification, live reviewer registry, operation capabilities, maker/checker requests, transactional idempotency and audit outbox are implemented. The API exposes authenticated company-scoped first-party verification queues and protected mutation requests. Deployment templates and runbook exist; no tenant/app registration, host, TLS ingress, production DB restore, bootstrap, remote immutable audit sink, or canary has been configured or verified. |
 | Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, JSON-LD identity, and external-corroboration candidates remain unreviewed and non-qualifying. Explicit analyst approval is required to onboard a new company; the resulting pipeline opportunity starts `REVIEW_REQUIRED`. |
@@ -31,7 +31,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration branch — 2026-12-28
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Exact-head push CI run [#5071](https://github.com/Blacc07/BD-Master/actions/runs/52218926770) passed **1,282 tests, zero failures**; exact-head PR CI run [#5072](https://github.com/Blacc07/BD-Master/actions/runs/52218932290) passed **1,286 tests, zero failures** on `4453d28be578ff5273beabedf469cadea642b13b`. Both runs completed the GPG AES-256 encryption/decryption round-trip. This head includes the dYdX funded market-maker examples and the classifier regression that marks incumbent market-maker renewals and concluded designated market-maker programmes as provider activity rather than new buyer demand. The public-repository audit workflow safeguards remain covered. PR #56 remains open, draft and unmerged.
+PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Exact-head push CI run [#5075](https://github.com/Blacc07/BD-Master/actions/runs/52219135931) passed **1,282 tests, zero failures**; exact-head PR CI run [#5076](https://github.com/Blacc07/BD-Master/actions/runs/52219141819) passed **1,286 tests, zero failures** on `bf9676883dbad8a2df880a784509011897d41367`. Both runs completed the GPG AES-256 encryption/decryption round-trip. This head includes the dYdX funded market-maker examples and the classifier regression that marks incumbent market-maker renewals and concluded designated market-maker programmes as provider activity rather than new buyer demand. The public-repository audit workflow safeguards remain covered. PR #56 remains open, draft and unmerged.
 
 Recent reviewer-security implementation on this branch:
 - Entra RS256/JWKS token validation, single-tenant issuer/audience checks, client allowlisting, required app role and authentication context.
@@ -369,14 +369,14 @@ This section supersedes earlier wording above that described the Lido mandate as
 - **Payment integration:** Stablecoin Stack is a consent-based discovery channel, not a named lead or applicant database. Visa's reported settlement/OTC RFP is adjacent counterparty procurement, not verified payment-integration engineering demand. OSL's RFP scoring article is vendor education, not a buyer RFP.
 - **Commercial acceptance remains blocked:** no verified external HFT buyer and no currently open CEX/DEX managed-liquidity RFP has been established; no named current payment-integration buyer with verified supplier procurement has been established. The four-service shadow trial remains incomplete.
 
-The latest code-bearing verification head is `4453d28be578ff5273beabedf469cadea642b13b`. Its exact-head pull-request workflow [#5072](https://github.com/Blacc07/BD-Master/actions/runs/52218932290) passed **1,286 tests, zero failures**, including the GPG AES-256 encryption/decryption round-trip. Subsequent commits `2ee5bdafdc0eeaece257eb328e678949b39d25b1` and `45d62484cbc21d9d775f93766985f080a098ae45` update commercial/acceptance documentation only; do not treat the earlier code CI as a fresh run for those documentation commits. The push workflow for #5071 was still running when checked and its final result is not asserted here.
+The latest code-bearing verification head is `bf9676883dbad8a2df880a784509011897d41367`. Its exact-head pull-request workflow [#5076](https://github.com/Blacc07/BD-Master/actions/runs/52219141819) passed **1,286 tests, zero failures**, including the GPG AES-256 encryption/decryption round-trip. Subsequent commits `2ee5bdafdc0eeaece257eb328e678949b39d25b1` and `45d62484cbc21d9d775f93766985f080a098ae45` update commercial/acceptance documentation only; do not treat the earlier code CI as a fresh run for those documentation commits. The push workflow for #5075 was still running when checked and its final result is not asserted here.
 
 ## Latest exact-head verification — 2026-12-28
 
-The Lido contingent-mandate regression now passes on code head `4453d28be578ff5273beabedf469cadea642b13b`:
+The Lido contingent-mandate regression now passes on code head `bf9676883dbad8a2df880a784509011897d41367`:
 
-- Push run [#5071](https://github.com/Blacc07/BD-Master/actions/runs/52218926770): **1,282 passed, 0 failed**.
-- Pull-request run [#5072](https://github.com/Blacc07/BD-Master/actions/runs/52218932290): **1,286 passed, 0 failed**.
+- Push run [#5075](https://github.com/Blacc07/BD-Master/actions/runs/52219135931): **1,282 passed, 0 failed**.
+- Pull-request run [#5076](https://github.com/Blacc07/BD-Master/actions/runs/52219141819): **1,286 passed, 0 failed**.
 - Both workflows completed the GPG AES-256 encryption/decryption round-trip.
 - The regression requires explicit contingent market-making mandate language and independent corroboration; it does not infer an active contract or a provider award from the authorization.
 
@@ -386,6 +386,6 @@ This verification is exact to the code-bearing head above. Production environmen
 
 - Added `docs/target-dossiers-2026-12-28.md` with explicit commercial dispositions and next-evidence checklists for Lido DAO, Cryptex DAO, GoDark/GoQuant, Flutterwave, Stablecoin Stack, and the HFT evidence gap.
 - Added a regression test ensuring Flutterwave's existing Turnkey/Nuvion stablecoin rollout cannot be treated as new payment-supplier procurement.
-- Exact-head push CI run [#5071](https://github.com/Blacc07/BD-Master/actions/runs/52218926770) passed **1,282 tests, zero failures**; exact-head PR CI run [#5072](https://github.com/Blacc07/BD-Master/actions/runs/52218932290) passed **1,286 tests, zero failures** on `4453d28be578ff5273beabedf469cadea642b13b`. Both job logs confirm the GPG AES-256 encryption/decryption round-trip.
+- Exact-head push CI run [#5075](https://github.com/Blacc07/BD-Master/actions/runs/52219135931) passed **1,282 tests, zero failures**; exact-head PR CI run [#5076](https://github.com/Blacc07/BD-Master/actions/runs/52219141819) passed **1,286 tests, zero failures** on `bf9676883dbad8a2df880a784509011897d41367`. Both job logs confirm the GPG AES-256 encryption/decryption round-trip.
 - These checks do not establish live prospect demand, current Lido activation, Cryptex award status, payment supplier procurement, or production operational acceptance.
 
