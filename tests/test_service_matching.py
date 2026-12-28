@@ -6,6 +6,7 @@ from bd_master.qualification.service_matching import (
     match_services_to_qualified_decision,
     match_services_to_prospect_evidence,
     classify_liquidity_opportunity_signal,
+    rank_service_contacts,
 )
 
 
@@ -825,4 +826,52 @@ def test_flutterwave_existing_stablecoin_launch_is_not_payment_supplier_procurem
     assert match_services_to_prospect_evidence(
         "crypto_payments", evidence, metrics, load_service_catalogue(),
     ) == []
+
+@pytest.mark.parametrize(
+    ("service_id", "role", "expected"),
+    [
+        ("hft-market-making", "Chief Technology Officer", "HIGH"),
+        ("hft-market-making", "Head of Quantitative Research", "HIGH"),
+        ("cex-dex-liquidity-management", "Head of Liquidity", "HIGH"),
+        ("crypto-payment-infrastructure", "Head of Payments", "HIGH"),
+        ("crypto-payment-infrastructure", "Chief Financial Officer", "UNRANKED"),
+    ],
+)
+def test_contact_ranker_uses_role_fit_but_never_asserts_buying_authority(
+    service_id, role, expected
+):
+    contacts = [{
+        "full_name": "Publicly Listed Person",
+        "role": role,
+        "source_url": "https://company.example/team",
+        "email": "person@company.example",
+    }]
+    ranked = rank_service_contacts(service_id, contacts)
+    assert len(ranked) == 1
+    assert ranked[0]["service_role_alignment"] == expected
+    assert ranked[0]["buying_authority_established"] is False
+    assert ranked[0]["source_url"] == contacts[0]["source_url"]
+
+
+def test_contact_ranker_rejects_unattributed_or_unsafe_contact_sources():
+    contacts = [
+        {"full_name": "No Source", "role": "CEO"},
+        {"full_name": "FTP Source", "role": "CEO", "source_url": "ftp://company.example/team"},
+        {"full_name": "Credential URL", "role": "CEO", "source_url": "https://user:pass@company.example/team"},
+        {"full_name": "Malformed URL", "role": "CEO", "source_url": "not-a-url"},
+        {"full_name": "Valid Source", "role": "CEO", "source_url": "https://company.example/team"},
+    ]
+    ranked = rank_service_contacts("hft-market-making", contacts)
+    assert [item["full_name"] for item in ranked] == ["Valid Source"]
+
+
+def test_contact_ranker_does_not_infer_buying_authority_from_seniority():
+    contacts = [{
+        "full_name": "Founder",
+        "role": "Founder and CEO",
+        "source_url": "https://company.example/about",
+        "buying_authority_established": True,
+    }]
+    ranked = rank_service_contacts("hft-market-making", contacts)
+    assert ranked[0]["buying_authority_established"] is False
 
