@@ -1,35 +1,47 @@
 """Read-only integrity checks for persisted SQLite application state."""
 from __future__ import annotations
 
-import os
 import sqlite3
 from pathlib import Path
 
+from bd_master.database.backup import _fd_path, _open_regular_file
+
 
 def verify_sqlite_state(database_path: str | Path) -> dict:
-    """Check SQLite structural integrity and foreign-key consistency read-only."""
-    supplied = Path(database_path)
-    absolute = Path(os.path.abspath(supplied))
-    current = Path(absolute.anchor)
-    for component in absolute.parts[1:]:
-        current = current / component
-        if current.is_symlink():
-            raise ValueError("Database path must not contain a symbolic link")
-    path = absolute.resolve(strict=True)
-    if not path.is_file():
-        raise FileNotFoundError(f"SQLite database does not exist: {path}")
+    """Check SQLite structural integrity and foreign-key consistency read-only.
 
-    uri = f"{path.as_uri()}?mode=ro"
+    Open the database through a no-follow file descriptor rather than checking
+    path components and subsequently reopening a resolved pathname. The latter
+    leaves a time-of-check/time-of-use window in which a path component could
+    be replaced with a symlink.
+    """
+    parent_fd, database_fd, _, absolute = _open_regular_file(database_path)
     connection = None
     try:
-        connection = sqlite3.connect(uri, uri=True, timeout=10)
-        integrity_rows = connection.execute("PRAGMA integrity_check").fetchall()
-        foreign_key_rows = connection.execute("PRAGMA foreign_key_check").fetchall()
-        tables = {
-            row[0] for row in connection.execute(
-                "SELECT name FROM sqlite_master WHERE type='table'"
-            )
-        }
+        uri = f"file:{_fd_path(database_fd)}?mode=ro"
+        try:
+            connection = sqlite3.connect(uri, uri=True, timeout=10)
+            integrity_rows = connection.execute("PRAGMA integrity_check").fetchall()
+            foreign_key_rows = connection.execute("PRAGMA foreign_key_check").fetchall()
+            tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+        except sqlite3.DatabaseError as exc:
+            return {
+                "database": str(absolute),
+                "status": "FAIL",
+                "error": str(exc),
+                "integrity_check": [],
+                "foreign_key_violations": [],
+                "read_only": True,
+            }
+        finally:
+            if connection is not None:
+                connection.close()
+
         integrity = [row[0] for row in integrity_rows]
         violations = [
             {
@@ -40,24 +52,17 @@ def verify_sqlite_state(database_path: str | Path) -> dict:
             }
             for row in foreign_key_rows
         ]
-    except sqlite3.DatabaseError as exc:
-        return {
-            "database": str(path),
-            "status": "FAIL",
-            "error": str(exc),
-            "integrity_check": [],
-            "foreign_key_violations": [],
-            "read_only": True,
-        }
     finally:
-        if connection is not None:
-            connection.close()
+        import os
+
+        os.close(database_fd)
+        os.close(parent_fd)
 
     required_tables = {"companies", "evidence"}
     missing_tables = sorted(required_tables - tables)
     healthy = integrity == ["ok"] and not violations and not missing_tables
     return {
-        "database": str(path),
+        "database": str(absolute),
         "status": "PASS" if healthy else "FAIL",
         "integrity_check": integrity,
         "foreign_key_violations": violations,
