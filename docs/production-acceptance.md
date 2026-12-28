@@ -3,13 +3,20 @@
 This checklist distinguishes automated test coverage from verified operational
 readiness. A green unit-test run alone is not a production release.
 
+## Current integration snapshot — 2026-12-28
+
+The current cumulative release candidate is draft PR [#67](https://github.com/Blacc07/BD-Master/pull/67), exact head `c20b09ec5085e22a2683a8f9e1bf6d034c225a85`. Its pull-request CI run [#52346313150](https://github.com/Blacc07/BD-Master/actions/runs/52346313150) completed successfully: **1,328 passed, zero failed**. The exact-head job log also confirms GPG AES-256 encryption/decryption. This is automated regression evidence only; it does not prove deployment, cloud configuration, restore operations, live-source acceptance, independent security approval or commercial buyer demand.
+
+PR #67 now contains the integrated reviewer security layer, backup/restore primitives, qualification/discovery implementation, associated regression tests, workflows and operational documentation. Those workflows are still proposed changes on the draft PR, not active default-branch production workflows. Keep production dispatch, scheduled execution, reviewer API deployment and all external actions disabled until every operational gate below is evidenced and independently accepted.
+
+
 ## Default-branch deployment safety — 2026-12-28
 
 The owner reports completing the protected `production-state` environment, main-only deployment rule, three distinct environment secrets and read-only default Actions permissions. The connected GitHub integration cannot inspect environment secret metadata, so secret presence and distinctness remain owner-attested rather than independently verified. Never request or disclose secret values.
 
 **The legacy production entry point on `main` has now been contained.** Security hotfix PR #62 was squash-merged as `b4afaa54d10f4c657560f24ea9a55b3c911463ea`. The current `main` workflow is manual-only, read-only and fail-closed; it does not access secrets, restore or mutate state, publish artifacts, or push branches. Main CI run [#5142](https://github.com/Blacc07/BD-Master/actions/runs/52336376147) passed **340 tests, zero failures**, including the GPG AES-256 round-trip.
 
-The hardened `daily-discovery.yml` and isolated `restore-drill.yml` remain on PR #56 only. **Do not dispatch production bootstrap yet.** The hardened workflows and their dependencies still require staged review, synchronization with current `main`, and exact-head CI before integration. No production state branch has been initialized; do not create it manually.
+The hardened `daily-discovery.yml` and isolated `restore-drill.yml` are included in draft PR #67 and are not yet on `main`. **Do not dispatch production bootstrap yet.** The hardened workflows and their dependencies still require staged review, synchronization with current `main`, and exact-head CI before integration. No production state branch has been initialized; do not create it manually.
 
 
 ## Current status
