@@ -446,6 +446,7 @@ def match_services_to_prospect_evidence(
         r"\b(?:appoint|engage|select|onboard|contract)\w* (?:an? )?(?:external )?(?:market maker|liquidity provider)\b",
         r"\b(?:external|third[ -]party|outsourced) (?:market[ -]making|liquidity provider)\b",
         r"\b(?:market[ -]making|liquidity) (?:services? )?(?:RFP|request for proposal|mandate)\b",
+        r"\b(?:two|multiple|competing|external) (?:bids?|proposals?)\b.{0,180}\b(?:market[ -]makers?|liquidity providers?|market[ -]making)\b",
         r"\binvit(?:e|ing) (?:proposals?|bids?) (?:for|from) (?:market[ -]making|liquidity)\b",
         r"\boutsourc\w* (?:its |our )?(?:market[ -]making|liquidity management)\b",
         r"\b(?:seeking|need|needs|require|requires|looking for) (?:an? )?(?:external )?(?:market[ -]making|liquidity management) as a service\b",
