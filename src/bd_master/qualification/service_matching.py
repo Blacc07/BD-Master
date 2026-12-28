@@ -172,7 +172,7 @@ def classify_liquidity_opportunity_signal(excerpt: str) -> str:
 
 _PAYMENT_BUYER_PROCUREMENT_PATTERNS = (
     r"\b(?:RFP|request for proposal|vendor selection|procurement|tender)\b.{0,120}\b(?:crypto|stablecoin|digital[ -]asset) payment (?:provider|processor|gateway|integration|infrastructure)\b",
-    r"\b(?:seeking|looking for|need|needs|require|requires|appoint|engage|select|onboard|contract)\w* .{0,100}\b(?:external|third[ -]party) (?:crypto|stablecoin|digital[ -]asset) payment (?:provider|processor|gateway|integration)\b",
+            r"\b(?:seeking|looking for|need|needs|require|requires|appoint|engage|select|onboard|contract)\w* .{0,80}\b(?:external|third[ -]party) (?:crypto(?:currency)?|stablecoin|digital[ -]asset) payment (?:provider|processor|gateway|integration|infrastructure)\b",
     r"\b(?:seeking|looking for|need|needs|require|requires)\b.{0,80}\b(?:crypto|stablecoin|digital[ -]asset) payment (?:provider|processor|gateway|integration)\b",
 )
 
