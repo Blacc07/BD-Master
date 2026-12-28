@@ -473,3 +473,15 @@ This addendum records a fresh public-source verification pass. It supersedes old
   - Disposition: `internal_build`; exclude from paid buyer queue.
 
 These negative controls are retained because job advertisements often contain the exact service vocabulary BD Master searches for (liquidity, market makers, execution, order-book depth). The classifier must not convert an employer's internal hiring requirement into an external services buying signal.
+
+
+### Stablecoin Stack / Fabric Payment Standards Foundation — high-value payment-buyer discovery channel, not a named buyer
+
+- **First-party application page:** https://stablecoinstack.org/early-access/apply
+- **Programme scope:** The Foundation's early-access application is explicitly aimed at payment processors, PSPs, acquiring banks, fintechs and wallet/app developers with a genuine intention to deploy stablecoin payment infrastructure within 12 months. It asks whether applicants have engineering capacity, want delivery support, or are seeking a technical delivery partner to handle the integration.
+- **Commercial relevance:** This is a strong, first-party buyer-intent qualification mechanism for the crypto-payment integration service line. Applicants who select "looking for a technical delivery partner to handle everything" and provide a real company, role, market, merchant base and launch timeline are high-fit candidates for a supplier conversation, subject to consent and independent verification.
+- **Critical privacy / access boundary:** Applicant names and company records are not publicly disclosed. The form states applicant data is not shared with third parties generally, while consent permits contact by the Foundation and its delivery partners. BD Master must not scrape, infer or claim access to applicant identities. Only an applicant who explicitly consents to be contacted by an authorized delivery partner, or a company that separately publishes its own intent, can become an identifiable lead.
+- **Disposition:** `buyer_discovery_channel` / `crypto_payments_integration`; not a named prospect and not counted as a verified buyer. The Foundation is a potential ecosystem/channel partner, not itself a confirmed buyer of BD Master services.
+- **Operational use:** Seek a legitimate delivery-partner relationship with the Foundation; request an approved referral/partner process and consented introductions. Do not submit a false applicant profile, impersonate a payment processor, or attempt to access private application data.
+- **Why this matters to the classifier:** The public application questions provide unusually explicit procurement-intent attributes: commercial deployment within 12 months, payment-processing business, technical delivery-partner need, defined target markets, merchant/client base and launch timeline. Treat these as structured qualification fields only when the applicant's own consented record is lawfully available.
+
