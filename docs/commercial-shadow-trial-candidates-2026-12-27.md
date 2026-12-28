@@ -497,3 +497,20 @@ These negative controls are retained because job advertisements often contain th
 - **HFT boundary:** These records establish managed market-making procurement, not outsourced high-frequency trading or low-latency execution procurement.
 - **Next evidence required:** Monitor dYdX grants and governance for a new market-maker RFP, provider renewal/replacement, or new market coverage scope. The grants registry itself is a useful source for future buyer-intent detection.
 
+### Additional public procurement evidence — Lido and Gnosis DAO (28 Dec 2026 review)
+
+- **Lido DAO — contingent LDO CEX market-making mandate:** https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839
+  - First-party proposal describes a capped mandate with up to $1.5m equivalent of recallable LDO inventory (hard cap 7.5m LDO) and up to 480,000 USDC in retainers/related costs for up to 12 months after activation.
+  - The Foundation reports that it received market-maker quotes below the authorization cap. The Growth Committee may negotiate with professional market makers, but the proposal does not name the selected provider or disclose individual quotes.
+  - Crucially, this is contingent, not an active supplier award: no deployment occurs unless the Growth Committee formally determines that LDO CEX liquidity is insufficient or likely to become insufficient. The Foundation's post says it does not currently engage market makers on LDO pairs. No activation notice, executed contract, selected provider, or drawdown was verified in this review.
+  - The discussion records amendments including a 7.5m LDO cap, 30-day termination notice, and quarterly stablecoin tranches. It also records material counterparty risk: the LDO facility may be unsecured and the market maker may not be constrained in its balance-sheet management.
+  - **Disposition:** contingent external market-making mandate / review required; strongest current managed-market-making buying signal, but do not label as open RFP, confirmed active contract, or qualified named buyer until DAO authorization, activation, and supplier-selection status are verified.
+  - **Next evidence:** locate the final Snapshot/on-chain authorization, confirm whether the Growth Committee activated the mandate, and verify any formal market-maker selection or procurement route. Route through the Lido Growth Committee / Liquidity Observation Lab, not through multisig signers as presumed procurement owners.
+- **Gnosis DAO — Treasury Management Services RFP:** https://forum.gnosis.io/t/gip-148-request-for-proposals-treasury-management-services-for-gnosis-dao/11957
+  - The first-party January 8, 2026 RFP explicitly sought ongoing treasury-management providers and included Gnosis Chain strategic/operational liquidity, DeFi liquidity, lending markets, bridges, solver incentives, Circles liquidity, GNO buybacks and OTC/CEX execution. It specified a total annual budget envelope of up to USD 1.5m and a proposal deadline in January 2026.
+  - This is a genuine external-service procurement precedent, but its deadline is long past. The thread includes multiple provider proposals, including proposals for liquidity management and execution; it is not an open current lead in December 2026.
+  - **Disposition:** closed or historical external treasury/liquidity RFP; relevant to market-making/liquidity managed-service qualification only where the actual mandate includes the relevant execution scope. It does not establish an HFT-specific requirement.
+  - **Next evidence:** verify the awarded provider, current contract term, renewal date, and any new RFP before treating Gnosis as a prospect.
+- **Negative control — OSL stablecoin payment RFP guidance:** https://www.osl.com/en/bits/article/stablecoin-payment-provider-rfp-scoring-template
+  - This is a vendor-authored RFP scoring guide, not evidence that OSL or any named company is issuing an RFP or procuring a payment-integration engineering supplier. Do not create a buyer lead from this article.
+
