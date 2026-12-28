@@ -701,3 +701,38 @@ def test_partner_channel_triage_does_not_create_paid_service_match():
         and item["opportunity_type"] == "market_making"
     ]
     assert classify_liquidity_opportunity_signal(evidence[0]["excerpt"]) == "partner_channel"
+
+
+def test_competing_market_maker_bids_with_retainer_are_external_procurement():
+    excerpt = (
+        "Two competing bids were submitted for consideration by the DAO. "
+        "Both proposals are from external market makers and include a monthly retainer."
+    )
+    assert classify_liquidity_opportunity_signal(excerpt) == "unclassified"
+
+    evidence = [
+        {"claim": "company_identity_and_first_party_presence",
+         "source_url": "https://cryptex.finance/about",
+         "excerpt": "Cryptex Finance operates a token ecosystem."},
+        {"claim": "institutional_or_professional_presence",
+         "source_url": "https://industry.example/cryptex-profile",
+         "excerpt": "The DAO manages treasury assets and exchange liquidity."},
+        {"claim": "market_quality_need",
+         "source_url": "https://forum.cryptex.finance/t/market-making-proposal",
+         "excerpt": "The DAO seeks to improve CTX liquidity and trading conditions."},
+        {"claim": "buying_signals",
+         "source_url": "https://forum.cryptex.finance/t/market-making-proposal",
+         "excerpt": excerpt},
+    ]
+    metrics = {
+        "market_quality_need": 80.0,
+        "buying_signals": 85.0,
+        "professional_maturity": 80.0,
+        "commercial_capacity": 80.0,
+        "liquidity_and_trading_activity": 80.0,
+    }
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence, metrics, load_service_catalogue(),
+    )
+    assert "hft-market-making" in {item["service_id"] for item in matches}
+    assert any(item.get("opportunity_type") == "market_making" for item in matches)
