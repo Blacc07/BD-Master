@@ -665,11 +665,17 @@ def rank_service_contacts(service_id: str, contacts: list[dict[str, Any]], oppor
                 or not isinstance(full_name, str) or not full_name.strip()
                 or not isinstance(source_url, str) or not source_url.strip()):
             continue
-        parsed_source = urlparse(source_url.strip())
-        if (parsed_source.scheme not in {"http", "https"}
-                or not parsed_source.hostname
-                or parsed_source.username is not None
-                or parsed_source.password is not None):
+        try:
+            parsed_source = urlparse(source_url.strip())
+            safe_source = (
+                parsed_source.scheme in {"http", "https"}
+                and bool(parsed_source.hostname)
+                and parsed_source.username is None
+                and parsed_source.password is None
+            )
+        except ValueError:
+            safe_source = False
+        if not safe_source:
             continue
         alignment = "HIGH" if any(
             re.search(pattern, role, re.IGNORECASE) for pattern in patterns
