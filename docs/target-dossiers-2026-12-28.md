@@ -81,7 +81,7 @@
 
 **Status:** `EXISTING_PROVIDER_STACK`, not a new integration buyer.
 
-**First-party evidence:** Flutterwave announced on January 22, 2026 that it was launching stablecoin balances and embedded wallets for merchants and users through collaboration with Nuvion and Turnkey. Its announcement says the solution was being tested with selected merchants before access for approved, KYC-onboarded customers.
+**First-party evidence:** Flutterwave announced on January 22, 2026 that it was launching stablecoin balances and embedded wallets for merchants and users through collaboration with Nuvion and Turnkey. The page's correction notice clarifies that, following successful testing, all approved Flutterwave users would receive immediate access; it supersedes the earlier phased-rollout wording. The source describes USDC/USDT balances alongside existing USD/NGN balances and embedded wallet infrastructure powered by Turnkey and Nuvion.
 
 **Source:** https://flutterwave.com/us/blog/flutterwave-partners-with-turnkey-to-power-secure-stablecoin-wallets-for-customers
 
