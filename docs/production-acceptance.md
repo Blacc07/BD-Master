@@ -3,6 +3,12 @@
 This checklist distinguishes automated test coverage from verified operational
 readiness. A green unit-test run alone is not a production release.
 
+## Critical default-branch deployment finding — 2026-12-28
+
+The owner reports completing the protected `production-state` environment, main-only deployment rule, three distinct environment secrets and read-only default Actions permissions. The connected GitHub integration cannot inspect environment secret metadata, so secret presence and distinctness remain owner-attested rather than independently verified. Never request or disclose secret values.
+
+**Do not dispatch the default-branch `daily-discovery` workflow yet.** Inspection of `main` shows its current workflow still consumes the legacy repository secret `BD_MASTER_STATE_KEY`, grants workflow-wide `contents: write`, and uploads a plaintext readiness report artifact. The hardened workflow on PR #56 instead binds the job to `production-state`, validates the three environment-only secrets, scopes write permission to the state-persistence job and encrypts report artifacts. The hardened `restore-drill.yml` is also not yet present on `main`. Thus completing the environment setup does not make the currently deployed default-branch workflow safe. First review and merge the hardened workflow (or an independently reviewed minimal hardening PR); only then run manual bootstrap and restore drill. Do not create the state branch manually.
+
 ## Current status
 
 | Gate | Status | Evidence / remaining work |
