@@ -5,7 +5,7 @@ readiness. A green unit-test run alone is not a production release.
 
 ## Current integration snapshot — 2026-12-28
 
-The current cumulative release candidate is draft PR [#67](https://github.com/Blacc07/BD-Master/pull/67), exact head `c20b09ec5085e22a2683a8f9e1bf6d034c225a85`. Its pull-request CI run [#52346313150](https://github.com/Blacc07/BD-Master/actions/runs/52346313150) completed successfully: **1,328 passed, zero failed**. The exact-head job log also confirms GPG AES-256 encryption/decryption. This is automated regression evidence only; it does not prove deployment, cloud configuration, restore operations, live-source acceptance, independent security approval or commercial buyer demand.
+The current cumulative release candidate is draft PR [#67](https://github.com/Blacc07/BD-Master/pull/67), exact verified head `7146c681aebac55adc644337efb7e5c7ba73c05a`. Its pull-request CI run [#52348380782](https://github.com/Blacc07/BD-Master/actions/runs/52348380782) completed successfully: **1,328 passed, zero failed**. The exact-head job log also confirms GPG AES-256 encryption/decryption. Terraform formatting and validation steps also completed in the workflow. This is automated regression evidence only; it does not prove deployment, cloud configuration, restore operations, live-source acceptance, independent security approval or commercial buyer demand.
 
 PR #67 now contains the integrated reviewer security layer, backup/restore primitives, qualification/discovery implementation, associated regression tests, workflows and operational documentation. Those workflows are still proposed changes on the draft PR, not active default-branch production workflows. Keep production dispatch, scheduled execution, reviewer API deployment and all external actions disabled until every operational gate below is evidenced and independently accepted.
 
@@ -23,7 +23,7 @@ The hardened `daily-discovery.yml` and isolated `restore-drill.yml` are included
 
 | Gate | Status | Evidence / remaining work |
 |---|---|---|
-| Regression suite and state crypto | PASS ON EXACT TESTED HEAD | Head `639ba593129a39dd6f079052516ec8d241e6bb9a`: push run [#5135](https://github.com/Blacc07/BD-Master/actions/runs/52311358660) passed **1,291 tests, zero failures**; PR run [#5136](https://github.com/Blacc07/BD-Master/actions/runs/52311368055) passed **1,295 tests, zero failures**. Both exact-head logs confirm GPG AES-256 encryption/decryption round-trip. Includes the default-branch safety finding: legacy workflow dispatch is blocked until the hardened replacement is merged. CI does not substitute for production-state recovery, live-source smoke testing, independent security acceptance or a genuine-prospect shadow trial. |
+| Regression suite and state crypto | PASS ON EXACT TESTED HEAD | Current cumulative PR #67 head `7146c681aebac55adc644337efb7e5c7ba73c05a`: PR run [#52348380782](https://github.com/Blacc07/BD-Master/actions/runs/52348380782) passed **1,328 tests, zero failures**. Terraform fmt/validate and GPG AES-256 round-trip also completed. No separate push run was returned for this head. CI does not substitute for production-state recovery, live-source smoke testing, independent security acceptance or a genuine-prospect shadow trial. |
 | Authenticated reviewer API | IMPLEMENTED; HOST/IDENTITY CONFIGURATION AND OPERATIONAL ACCEPTANCE PENDING | Entra single-tenant token verification, live reviewer registry, operation capabilities, maker/checker requests, transactional idempotency and audit outbox are implemented. The API exposes authenticated company-scoped first-party verification queues and protected mutation requests. Deployment templates and runbook exist; no tenant/app registration, host, TLS ingress, production DB restore, bootstrap, remote immutable audit sink, or canary has been configured or verified. |
 | Pipeline separation | PASS in automated tests | Each pipeline has independent hard checks, metric dimensions, evidence claims, and submissions. |
 | Candidate/evidence separation | PASS in current design | RSS, first-party research, new-domain, JSON-LD identity, and external-corroboration candidates remain unreviewed and non-qualifying. Explicit analyst approval is required to onboard a new company; the resulting pipeline opportunity starts `REVIEW_REQUIRED`. |
@@ -45,9 +45,9 @@ The hardened `daily-discovery.yml` and isolated `restore-drill.yml` are included
 | Autonomous evidence verification | PARTIAL; NOT QUALIFICATION-READY | PR #50 adds deterministic first-party domain/identity/freshness/wording assessments and persists them as immutable, UNREVIEWED, non-qualifying audit records. PR #52 adds bounded HFT external-article attribution, freshness, wording and publisher-relationship candidates with immutable storage. These establish provenance and candidate corroboration, not truth or certified editorial independence. No automated promotion into qualification evidence or commercial metrics is allowed; qualification still consumes explicitly reviewed evidence and metrics only. |
 | Default-branch deployment | PASS | PR #45 is merged into `main`; the default-branch regression run passed. Workflows remain manual-only until the durable database and live acceptance gates pass. |
 
-## Current integration branch — 2026-12-28
+## Earlier prospecting-engine integration branch — 2026-12-28
 
-PR #56 is the umbrella integration PR on `build/first-party-verification-review`, targeting `main`. Latest tested head: `639ba593129a39dd6f079052516ec8d241e6bb9a`. Exact-head push workflow [#5135](https://github.com/Blacc07/BD-Master/actions/runs/52311358660) passed **1,291 tests, zero failures**; exact-head PR workflow [#5136](https://github.com/Blacc07/BD-Master/actions/runs/52311368055) passed **1,295 tests, zero failures**. Both job logs confirm the GPG AES-256 round-trip. The head documents the critical difference between the legacy workflow still on `main` and the hardened workflow on this PR. PR #56 remains open, draft and unmerged. No production-state workflow has been dispatched.
+PR #56 on `build/first-party-verification-review` is an earlier integration branch. Its historical verification evidence is retained below for traceability; it is not the current cumulative release candidate. Current cumulative integration and exact-head verification are tracked in PR #67 above. PR #56 remains open, draft and unmerged. No production-state workflow has been dispatched.
 
 ## Safe live smoke test
 
@@ -428,3 +428,12 @@ This is a stronger named payment-integration opportunity than a generic product 
 - **PagFinance:** the submitted Canton RFP 13 proposal requests an external DevNet off-ramp/on-ramp validator and a Tech & Ops champion. The requested 6.2M CC is not verified as approved/funded, and the possible paid validation package remains subject to funding approval. `contact@pag.finance` is a published general business contact, not a verified procurement mailbox.
 
 These are source-attributed target and channel records; they do not close the four-type commercial acceptance gate. HFT remains unproven, and no current open CEX/DEX managed-liquidity buyer has been verified.
+
+
+## Latest cumulative release-candidate verification — 2026-12-28
+
+- PR #67 is the current cumulative integration candidate, targeting `main`; it remains draft and unmerged.
+- Exact verified head: `7146c681aebac55adc644337efb7e5c7ba73c05a`.
+- Exact-head PR workflow [#52348380782](https://github.com/Blacc07/BD-Master/actions/runs/52348380782): **1,328 passed, zero failed**; Terraform formatting/validation and GPG AES-256 round-trip steps also completed.
+- PR #67 contains 190 changed files at this verification point. No merge, deployment, production-state dispatch, reviewer API activation or live trading/payment action is authorized by this CI result.
+- Remaining acceptance gates include independent review of security-sensitive changes, real Entra/TLS configuration and canary, production secret and environment verification, first and second encrypted-state runs, isolated restore/wrong-key drill, live-source smoke, four-service commercial shadow trial with genuine current prospects, and operational monitoring/recovery ownership.
