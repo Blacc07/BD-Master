@@ -1051,3 +1051,45 @@ def test_existing_market_maker_renewal_is_not_a_new_paid_buyer(monkeypatch, tmp_
     })
 
     assert repo.list_service_prospect_candidates("market_making_hft") == []
+
+
+def test_existing_payment_provider_with_separate_supplier_rfp_remains_review_candidate(monkeypatch, tmp_path):
+    repo = SQLiteRepository(tmp_path / "provider-with-procurement.sqlite3")
+    monkeypatch.setattr(repo, "list_companies", lambda: [{
+        "company_id": "co-provider-procurement",
+        "name": "Provider Seeking Processor",
+        "website": "https://provider.example",
+        "country": "US",
+    }])
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    payload = _payment_payload()
+    intent = next(
+        item for item in payload["evidence"]
+        if item["claim"] == "crypto_payment_integration_intent"
+    )
+    intent["excerpt"] = (
+        "We provide stablecoin payment processing to merchants and are seeking "
+        "an external stablecoin payment processor for our new platform."
+    )
+    monkeypatch.setattr(
+        repository_module, "build_reviewed_evidence_payload",
+        lambda _repo, _company, _pipeline, metrics: {**payload, "commercial_metrics": metrics},
+    )
+    monkeypatch.setattr(repository_module, "build_automated_commercial_metrics", lambda *args: {
+        "operational_maturity": {"value": 75.0},
+        "crypto_payment_fit": {"value": 82.0},
+        "expansion_and_adoption": {"value": 75.0},
+        "ability_to_pay": {"value": 78.0},
+    })
+
+    candidates = repo.list_service_prospect_candidates("crypto_payments")
+    assert len(candidates) == 1
+    candidate = candidates[0]
+    assert candidate["service_id"] == "crypto-payment-infrastructure"
+    assert candidate["submission_eligible"] is False
+    assert candidate["outreach_authorized"] is False
+    disposition = next(
+        item for item in candidate["evidence_dispositions"]
+        if item["claim"] == "crypto_payment_integration_intent"
+    )
+    assert disposition["disposition"] == "unclassified"
