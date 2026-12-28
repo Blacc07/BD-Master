@@ -123,6 +123,10 @@ _LIQUIDITY_PROVIDER_ACTIVITY_PATTERNS = (
     r"\b(?:we|our company|our team)\s+(?:provide|offers?|delivers?|operates?)\b.{0,100}\b(?:market[ -]making|liquidity provision|liquidity management)\b",
     r"\b(?:we|our company|our team) (?:are|is) (?:a|an) (?:professional )?(?:crypto )?(?:market[ -]maker|liquidity provider)\b",
     r"\b(?:market[ -]making|liquidity provision) services? (?:provider|company|firm)\b",
+    r"\b(?:existing|current) (?:DYDX )?market[ -]maker (?:agreement|contract)\b",
+    r"\bmarket[ -]maker (?:agreement|contract)\b.{0,120}\b(?:renew(?:ed|al)|extend(?:ed|s|ing))\b",
+    r"\b(?:renew(?:ed|al)|extend(?:ed|s|ing))\b.{0,120}\b(?:market[ -]maker|market[ -]making) (?:agreement|contract|loan[ -]option)\b",
+    r"\bdesignated market[ -]maker\b",
 )
 
 # Explicit procurement language must remain eligible for the paid-buyer
