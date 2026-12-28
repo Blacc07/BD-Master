@@ -15,6 +15,23 @@
 | Temporal / Supermassive | HFT | Venue opportunity previously identified; no verified external HFT procurement | Research queue | Live venue status, external HFT RFP/mandate, decision owner and public procurement route |
 
 
+## Lido DAO verification update — 28 Dec 2026
+
+**Verified governance progression:** the contingent CEX market-making authorization is stronger than a draft proposal, but it is not an active supplier award.
+
+- Lido's official governance forum records the Snapshot signal vote ending successfully on 21 September 2026 with 54.7M LDO For and 0 Against. The forum explicitly described this as a contingent authorization; no particular market maker was approved.
+- On 7 October, Lido contributors reported deployment of the LOL LDO Easy Track contracts, with the single allowed recipient set to the LOL multisig and a 7.5M LDO per-12-month operational limit. On 19 October, they reported the Aragon vote registering the TopUp factory had passed and was enacted.
+- The mandate remains conditional: the Growth Committee must decide that LDO CEX liquidity is insufficient or likely to become insufficient before drawdown. The reviewed first-party thread does not show a dated activation notice, selected supplier, executed agreement or paid service commencement.
+- A market maker identifying itself as WhaleBone publicly offered to be considered for a preliminary discussion on 12 October. This is a supplier's self-initiated channel, not a buyer invitation, shortlist confirmation or procurement award.
+
+**Disposition:** retain `CONTINGENT_AUTHORIZED` and elevate the market-making prospect to high-priority monitored account / pre-procurement relationship. Do not label it `ACTIVE_PROCUREMENT`, `AWARDED`, or a current open RFP. The 54.7M LDO vote is governance authorization, not proof that funds have been drawn or a supplier contracted.
+
+**First-party source:** https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839?page=2
+
+**Corroborating governance record:** https://app.kvorum.watch/daos/lido/proposals/snapshot/0x71b50a792e4606e593ff4502b1753aa3fb894a0bf994d6a5f1d42cee9c94a594
+
+**Next proof required:** a dated Growth Committee activation decision, supplier selection process/contact, live venue/pair scope, commercial terms and current procurement owner. No capital deployment, market access or trading action is authorized by this research.
+
 ## HFT evidence gap and internal-build controls — refreshed 28 Dec 2026
 
 **Disposition:** No verified external HFT procurement buyer identified in this review. HFT remains a separate opportunity type; do not silently infer that a venue or protocol needs an outsourced HFT desk merely because it has a trading engine, derivatives markets or liquidity programmes.
