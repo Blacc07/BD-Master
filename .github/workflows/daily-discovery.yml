@@ -21,7 +21,7 @@ jobs:
     environment:
       name: production-state
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: main
           fetch-depth: 0
@@ -33,7 +33,7 @@ jobs:
             echo "Production state access is restricted to refs/heads/main."
             exit 1
           fi
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Validate all production secrets before any discovery or state mutation
@@ -232,7 +232,7 @@ jobs:
             data/report-manifest.json
 
       - name: Publish encrypted lead report artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: bd-master-encrypted-lead-reports
           path: ${{ runner.temp }}/bd-master-reports.tar.gz.gpg
