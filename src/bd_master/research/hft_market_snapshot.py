@@ -92,6 +92,7 @@ def collect_attributed_hft_snapshot(
             "observed_at": matching[-1]["observed_at"],
             "excerpt": matching[-1]["excerpt"],
             "status": "FRESH_REVIEWED_OFFICIAL_DOMAIN_ATTRIBUTION",
+            "qualification_usable": False,
         },
         "market_snapshot": snapshot,
         "review_status": "UNREVIEWED",

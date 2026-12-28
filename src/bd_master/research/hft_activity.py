@@ -76,7 +76,7 @@ def assess_hft_first_party_observation(
         raise ValueError("Only UNREVIEWED stored first-party observations are accepted")
     if observation.get("qualification_effect") not in (None, "NONE"):
         raise ValueError("Observation with a qualification effect cannot be assessed here")
-    if observation.get("purpose") not in {"company", "product", "institutional", "team", "leadership"}:
+    if observation.get("purpose") not in {"company", "product", "institutional", "team", "leadership", "market_activity"}:
         raise ValueError("Unsupported first-party observation purpose")
     title = observation.get("page_title")
     text = observation.get("extracted_text")

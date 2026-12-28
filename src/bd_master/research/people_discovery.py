@@ -59,6 +59,80 @@ def _clean(value):
     if isinstance(value,dict): return _clean(value.get("name"))
     return None
 
+def extract_public_people_candidates(*, official_website: str, company_name: str, page: dict) -> dict:
+    """Extract explicit Person JSON-LD from an already-fetched bounded official page."""
+    official_host = _host(official_website)
+    source_url = page.get("source_url") if isinstance(page, dict) else None
+    source_host = _host(source_url) if isinstance(source_url, str) else None
+    if source_host is None or not _same_site(source_host, official_host):
+        raise ValueError("People observation must come from the recorded official website")
+    if urlparse(official_website).port not in (None, 443) or urlparse(source_url).port not in (None, 443):
+        raise ValueError("People research requires standard-port HTTPS")
+    retrieved_at = page.get("retrieved_at")
+    try:
+        parsed_time = datetime.fromisoformat(retrieved_at.replace("Z", "+00:00"))
+    except (AttributeError, ValueError) as exc:
+        raise ValueError("People observation requires a retrieval timestamp") from exc
+    if parsed_time.tzinfo is None or parsed_time.utcoffset() is None:
+        raise ValueError("People observation timestamp must include a timezone")
+
+    candidates = []
+    seen = set()
+    for block in page.get("structured_data", [])[:20]:
+        if not isinstance(block, str) or len(block) > 200_000:
+            continue
+        try:
+            payload = json.loads(block)
+        except (ValueError, TypeError):
+            continue
+        for record in _objects(payload):
+            if not _is_person(record):
+                continue
+            name = _clean(record.get("name"))
+            role = _clean(record.get("jobTitle"))
+            if not name or not role:
+                continue
+            key = (name.casefold(), role.casefold())
+            if key in seen:
+                continue
+            seen.add(key)
+            email = _clean(record.get("email"))
+            if email and (len(email) > 254 or "@" not in email or any(char.isspace() for char in email)):
+                email = None
+            candidates.append({
+                "full_name": name,
+                "role": role,
+                "email": email,
+                "source_url": source_url,
+                "source_type": "SCHEMA_ORG_PERSON_JSON_LD",
+                "review_status": "UNREVIEWED",
+                "qualification_effect": "NONE",
+                "contact_persisted": False,
+            })
+            if len(candidates) >= 100:
+                break
+        if len(candidates) >= 100:
+            break
+    return {
+        "record_type": "PUBLIC_DECISION_MAKER_CANDIDATES",
+        "company_name": company_name,
+        "official_website": official_website,
+        "source_url": source_url,
+        "retrieved_at": parsed_time.isoformat(),
+        "structured_data_blocks": min(len(page.get("structured_data", [])), 20),
+        "candidate_count": len(candidates),
+        "candidates": candidates,
+        "persisted": False,
+        "qualification_effect": "NONE",
+        "warnings": [
+            "Only explicit schema.org Person JSON-LD records with both name and jobTitle are returned.",
+            "No titles, seniority, decision authority, employment status, or email formats are inferred.",
+            "An email is included only when explicitly present in the source JSON-LD.",
+            "Candidates remain UNREVIEWED and are not automatically saved as contacts or used to qualify a company.",
+            "No external pages, social profiles, or linked profiles are crawled.",
+        ],
+    }
+
 def discover_public_people(*, official_website: str, page_url: str, company_name: str) -> dict:
     """Fetch one explicit same-site page and extract schema.org Person JSON-LD records."""
     official_host=_host(official_website)
@@ -85,51 +159,15 @@ def discover_public_people(*, official_website: str, page_url: str, company_name
 
     parser=_JsonLdExtractor()
     parser.feed(raw.decode(charset,errors="replace"))
-    candidates=[]
-    seen=set()
-    for block in parser.blocks:
-        try: payload=json.loads(block)
-        except (ValueError,TypeError): continue
-        for record in _objects(payload):
-            if not _is_person(record): continue
-            name=_clean(record.get("name"))
-            role=_clean(record.get("jobTitle"))
-            if not name or not role: continue
-            key=(name.casefold(),role.casefold())
-            if key in seen: continue
-            seen.add(key)
-            email=_clean(record.get("email"))
-            if email and (len(email)>254 or "@" not in email or any(c.isspace() for c in email)):
-                email=None
-            candidates.append({
-                "full_name":name,
-                "role":role,
-                "email":email,
-                "source_url":final_url,
-                "source_type":"SCHEMA_ORG_PERSON_JSON_LD",
-                "review_status":"UNREVIEWED",
-                "qualification_effect":"NONE",
-                "contact_persisted":False,
-            })
-    return {
-        "record_type":"PUBLIC_DECISION_MAKER_CANDIDATES",
-        "company_name":company_name,
-        "official_website":official_website,
-        "source_url":final_url,
-        "retrieved_at":datetime.now(timezone.utc).isoformat(),
-        "structured_data_blocks":len(parser.blocks),
-        "candidate_count":len(candidates),
-        "candidates":candidates,
-        "persisted":False,
-        "qualification_effect":"NONE",
-        "warnings":[
-            "Only explicit schema.org Person JSON-LD records with both name and jobTitle are returned.",
-            "No titles, seniority, decision authority, employment status, or email formats are inferred.",
-            "An email is included only when explicitly present in the source JSON-LD.",
-            "Candidates remain UNREVIEWED and are not automatically saved as contacts or used to qualify a company.",
-            "No external pages, social profiles, or linked profiles are crawled."
-        ]
-    }
+    return extract_public_people_candidates(
+        official_website=official_website,
+        company_name=company_name,
+        page={
+            "source_url": final_url,
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "structured_data": parser.blocks[:20],
+        },
+    )
 
 def main():
     parser=argparse.ArgumentParser(description="Discover public decision-maker candidates from one official page")
