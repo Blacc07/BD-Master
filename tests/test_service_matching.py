@@ -752,3 +752,40 @@ def test_existing_or_renewed_market_maker_agreements_are_provider_activity():
     )
     assert classify_liquidity_opportunity_signal(renewal) == "provider_activity"
     assert classify_liquidity_opportunity_signal(concluded_program) == "provider_activity"
+
+def test_contingent_budgeted_market_making_mandate_is_buyer_signal():
+    excerpt = (
+        "The DAO authorized a contingent CEX market-making mandate. "
+        "The Foundation has received more favorable quotes below the cap and "
+        "the Growth Committee may negotiate with professional market makers. "
+        "No deployment occurs until the Committee formally activates the mandate."
+    )
+    evidence = [
+        {"claim": "company_identity_and_first_party_presence",
+         "source_url": "https://lido.fi/about",
+         "excerpt": "Lido DAO governs the LDO ecosystem."},
+        {"claim": "institutional_or_professional_presence",
+         "source_url": "https://research.lido.fi/",
+         "excerpt": "Lido DAO operates a governance and treasury process."},
+        {"claim": "market_making_or_hft_activity",
+         "source_url": "https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839",
+         "excerpt": "The Foundation does not currently engage any market makers on LDO pairs."},
+        {"claim": "market_quality_need",
+         "source_url": "https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839",
+         "excerpt": "The proposal addresses deterioration in spreads, order-book depth and market-maker uptime."},
+        {"claim": "buying_signals",
+         "source_url": "https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839",
+         "excerpt": excerpt},
+    ]
+    metrics = {
+        "market_quality_need": 85.0,
+        "buying_signals": 90.0,
+        "professional_maturity": 90.0,
+        "commercial_capacity": 90.0,
+        "liquidity_and_trading_activity": 80.0,
+    }
+    matches = match_services_to_prospect_evidence(
+        "market_making_hft", evidence, metrics, load_service_catalogue(),
+    )
+    assert "hft-market-making" in {item["service_id"] for item in matches}
+
