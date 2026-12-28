@@ -859,6 +859,7 @@ def test_contact_ranker_rejects_unattributed_or_unsafe_contact_sources():
         {"full_name": "FTP Source", "role": "CEO", "source_url": "ftp://company.example/team"},
         {"full_name": "Credential URL", "role": "CEO", "source_url": "https://user:pass@company.example/team"},
         {"full_name": "Malformed URL", "role": "CEO", "source_url": "not-a-url"},
+        {"full_name": "Malformed IPv6 URL", "role": "CEO", "source_url": "https://[invalid"},
         {"full_name": "Valid Source", "role": "CEO", "source_url": "https://company.example/team"},
     ]
     ranked = rank_service_contacts("hft-market-making", contacts)
