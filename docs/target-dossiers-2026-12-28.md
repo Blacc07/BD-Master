@@ -14,6 +14,20 @@
 | Stablecoin Stack / Fabric Payment Standards Foundation | Crypto-payment integration | Consent-based referral channel, not a named buyer | Channel development | Approved delivery-partner process and applicant opt-in |
 | Temporal / Supermassive | HFT | Venue opportunity previously identified; no verified external HFT procurement | Research queue | Live venue status, external HFT RFP/mandate, decision owner and public procurement route |
 
+
+## HFT evidence gap and internal-build controls — refreshed 28 Dec 2026
+
+**Disposition:** No verified external HFT procurement buyer identified in this review. HFT remains a separate opportunity type; do not silently infer that a venue or protocol needs an outsourced HFT desk merely because it has a trading engine, derivatives markets or liquidity programmes.
+
+**Fresh first-party/internal-build controls**
+- **LCX Exchange USA:** LCX's own careers page advertises a Quantitative Trader & Market Maker role. The description assigns the hire ownership of the pricing, liquidity and execution engine, including connecting the exchange to institutional liquidity providers and managing resulting exposure. This is a strong internal-build signal, not an outsourced HFT buyer. Source: https://lcx.com/en/apply/quantitative-trader-market-maker
+- **Euclid Protocol:** its careers page advertises a Quantitative Developer — Market Making role to take over and operate its existing live market-making infrastructure, including quoting, cross-venue hedging, RFQ liquidity, P&L and trading operations. This is internal capability hiring, not external procurement. Source: https://careers.euclidprotocol.io/positions/0eb976c1-4f91-48c6-874b-206183fd1dcb
+- **Autheo:** a recent Head of Liquidity & Market Structure vacancy describes ownership of its own spot/perpetual maker programme, inventory and rebate rules. The role is a venue-side internal function and is not evidence of an external supplier request. Source: https://jobs.recooty.com/autheo/head-of-liquidity-and-market-structure-mdash-autheo-spot-and-perpetual-venue-maker-program-inventory-and-listing-rules-la374
+
+**Why these matter:** these are relevant demand signals for in-house quant and liquidity capability, but the evidence points to recruitment rather than outsourced service buying. Keep them in the internal-build/negative-control cohort so the lead queue does not misclassify them.
+
+**Next evidence required for an HFT buyer:** an explicit external HFT desk RFP, request for low-latency execution/market-making services, external strategy mandate, or a documented external-provider procurement route with named buyer owner and current scope. A public vacancy alone does not satisfy this threshold.
+
 ## 1. Lido DAO — CEX market-making mandate
 
 **Status:** `CONTINGENT_AUTHORIZED` — not activated, not awarded.
