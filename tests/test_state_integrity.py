@@ -105,3 +105,21 @@ def test_sqlite_state_integrity_rejects_valid_but_unrelated_database(tmp_path):
 
     assert result["status"] == "FAIL"
     assert result["missing_required_tables"] == ["companies", "evidence"]
+
+def test_sqlite_state_integrity_does_not_reopen_resolved_path(tmp_path, monkeypatch):
+    database = tmp_path / "state.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE companies (company_id TEXT PRIMARY KEY)")
+    connection.execute("CREATE TABLE evidence (evidence_id TEXT PRIMARY KEY)")
+    connection.commit()
+    connection.close()
+
+    def forbidden_resolve(*args, **kwargs):
+        raise AssertionError("verification must use the anchored no-follow file descriptor")
+
+    monkeypatch.setattr("pathlib.Path.resolve", forbidden_resolve)
+    result = verify_sqlite_state(database)
+
+    assert result["status"] == "PASS"
+    assert result["read_only"] is True
+
