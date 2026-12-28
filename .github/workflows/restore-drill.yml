@@ -1,0 +1,73 @@
+name: restore-drill
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bd-master-restore-drill
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production-state
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install BD Master
+        run: python -m pip install -e .
+      - name: Restore to isolated target and verify wrong-key rejection
+        shell: bash
+        env:
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
+        run: |
+          set -euo pipefail
+          keyfile="$RUNNER_TEMP/bd-master-state.key"
+          encrypted="$RUNNER_TEMP/bd-master-state.gpg"
+          source_db="$RUNNER_TEMP/bd-master-source.sqlite3"
+          restored_db="$RUNNER_TEMP/bd-master-restored.sqlite3"
+          wrong_target="$RUNNER_TEMP/bd-master-wrong-key.sqlite3"
+          cleanup() { rm -f "$keyfile" "$encrypted" "$source_db" "$restored_db" "$wrong_target"; }
+          trap cleanup EXIT
+          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ] || [ "${#BD_MASTER_PRODUCTION_STATE_KEY}" -lt 32 ]; then
+            echo '::error::BD_MASTER_PRODUCTION_STATE_KEY must be at least 32 characters.'
+            exit 1
+          fi
+          printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"
+          chmod 600 "$keyfile"
+          git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
+          state_files="$(git ls-tree -r --name-only origin/bd-master-state)"
+          state_entry="$(git ls-tree origin/bd-master-state -- bd_master.sqlite3.gpg)"
+          state_metadata="${state_entry%%$'\t'*}"
+          if [ "$state_files" != 'bd_master.sqlite3.gpg' ] || [ "${state_metadata%% *}" != '100644' ] || [ "$(printf '%s' "$state_metadata" | cut -d' ' -f2)" != 'blob' ]; then
+            echo '::error::State branch must contain exactly one regular file: bd_master.sqlite3.gpg.'
+            exit 1
+          fi
+          git show origin/bd-master-state:bd_master.sqlite3.gpg > "$encrypted"
+          test -s "$encrypted"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-file "$keyfile" --decrypt --output "$source_db" "$encrypted"
+          python scripts/verify_sqlite_state.py "$source_db"
+          export BD_MASTER_BACKUP_PASSPHRASE="$BD_MASTER_PRODUCTION_STATE_KEY"
+          python -m bd_master db-restore --backup "$encrypted" --destination "$restored_db"
+          python scripts/verify_sqlite_state.py "$restored_db"
+          cmp "$source_db" "$restored_db"
+          if BD_MASTER_BACKUP_PASSPHRASE='BD-Master deliberately incorrect restore-drill key' python -m bd_master db-restore --backup "$encrypted" --destination "$wrong_target"; then
+            echo '::error::Wrong-key restore unexpectedly succeeded.'
+            exit 1
+          fi
+          if [ -e "$wrong_target" ]; then
+            echo '::error::Wrong-key restore left a destination file behind.'
+            exit 1
+          fi
+          echo 'Restore drill passed: encrypted state decrypted, isolated target verified, and wrong-key publication rejected.'

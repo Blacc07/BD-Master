@@ -26,18 +26,16 @@ jobs:
       - name: Validate live public RSS and Atom feeds
         run: python scripts/validate_feeds.py
       - name: Run both discovery pipelines in read-only dry-run mode
+        shell: bash
         run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/bd-master-live-smoke.json"
+          db="$RUNNER_TEMP/bd-master-live-smoke.sqlite3"
+          cleanup() { rm -f "$report" "$db" "$db-wal" "$db-shm"; }
+          trap cleanup EXIT
           python -m bd_master run-cycle \
-            --db "$RUNNER_TEMP/bd-master-live-smoke.sqlite3" \
+            --db "$db" \
             --config config/sources.toml \
             --max-research-companies 1 \
             --max-corroboration-articles 1 \
-            > "$RUNNER_TEMP/bd-master-live-smoke.json"
-          cat "$RUNNER_TEMP/bd-master-live-smoke.json"
-      - name: Upload live-smoke report
-        uses: actions/upload-artifact@v4
-        with:
-          name: bd-master-live-smoke-report
-          path: ${{ runner.temp }}/bd-master-live-smoke.json
-          if-no-files-found: error
-          retention-days: 7
+            > "$report" 2>&1
