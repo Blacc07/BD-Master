@@ -9,6 +9,7 @@ def test_sqlite_state_integrity_passes_for_valid_database(tmp_path):
     database = tmp_path / "state.sqlite3"
     connection = sqlite3.connect(database)
     connection.execute("CREATE TABLE companies (company_id TEXT PRIMARY KEY)")
+    connection.execute("CREATE TABLE evidence (evidence_id TEXT PRIMARY KEY)")
     connection.commit()
     connection.close()
 
@@ -17,6 +18,7 @@ def test_sqlite_state_integrity_passes_for_valid_database(tmp_path):
     assert result["status"] == "PASS"
     assert result["integrity_check"] == ["ok"]
     assert result["foreign_key_violations"] == []
+    assert result["missing_required_tables"] == []
     assert result["read_only"] is True
 
 
@@ -89,3 +91,17 @@ def test_sqlite_state_integrity_reports_database_open_errors(tmp_path, monkeypat
     assert result["status"] == "FAIL"
     assert "unable to open database file" in result["error"]
     assert result["read_only"] is True
+
+
+
+def test_sqlite_state_integrity_rejects_valid_but_unrelated_database(tmp_path):
+    database = tmp_path / "unrelated.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE unrelated (value TEXT)")
+    connection.commit()
+    connection.close()
+
+    result = verify_sqlite_state(database)
+
+    assert result["status"] == "FAIL"
+    assert result["missing_required_tables"] == ["companies", "evidence"]
