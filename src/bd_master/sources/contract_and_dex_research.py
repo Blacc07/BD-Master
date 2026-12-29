@@ -152,6 +152,18 @@ class DexScreenerTokenPairs:
         for item in payload:
             if not isinstance(item, dict):
                 continue
+            # Treat the provider response as untrusted: only retain a pair
+            # whose chain and base/quote asset identity match the request.
+            if item.get("chainId") != chain_id:
+                continue
+            base = item.get("baseToken") if isinstance(item.get("baseToken"), dict) else {}
+            quote_token = item.get("quoteToken") if isinstance(item.get("quoteToken"), dict) else {}
+            requested = token_address.lower()
+            if requested not in {
+                str(base.get("address", "")).lower(),
+                str(quote_token.get("address", "")).lower(),
+            }:
+                continue
             liquidity = item.get("liquidity") or {}
             volume = item.get("volume") or {}
             txns = item.get("txns") or {}
