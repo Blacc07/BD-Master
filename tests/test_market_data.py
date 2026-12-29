@@ -115,3 +115,27 @@ def test_cross_venue_spot_prices_outside_snapshot_window_are_not_compared():
     assert len(result["groups"]) == 1
     assert result["groups"][0]["status"] == "TIME_MISMATCH"
     assert result["groups"][0]["price_dispersion_fraction"] is None
+
+
+@pytest.mark.parametrize(
+    "first_timestamp,second_timestamp",
+    [
+        ("2026-12-29T12:00:00", "2026-12-29T12:00:30+00:00"),
+        ("2026-12-29T12:00:00", "2026-12-29T12:00:30"),
+    ],
+)
+def test_cross_venue_spot_prices_reject_timezone_naive_timestamps(
+    first_timestamp, second_timestamp
+):
+    a = replace(
+        observation("coinbase", 100), metric_name="cex_last_price",
+        venue_id="cex:coinbase", unit="USD", retrieved_at=first_timestamp,
+    )
+    b = replace(
+        observation("kraken", 101), metric_name="cex_last_price",
+        venue_id="cex:kraken", unit="USD", retrieved_at=second_timestamp,
+    )
+    result = compare_cross_venue_observations([a, b])
+    assert len(result["groups"]) == 1
+    assert result["groups"][0]["status"] == "TIME_MISMATCH"
+    assert result["groups"][0]["price_dispersion_fraction"] is None
