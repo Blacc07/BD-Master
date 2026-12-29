@@ -13,6 +13,7 @@ from bd_master.sources.hyperliquid_research import HyperliquidPerpetualMarkets
 from bd_master.sources.evm_rpc_research import EVMTokenContractResearch
 from bd_master.sources.solana_rpc_research import SolanaTokenResearch
 from bd_master.sources.sui_rpc_research import SuiCoinResearch
+from bd_master.sources.aptos_rest_research import AptosCoinResearch
 from bd_master.sources.contract_and_dex_research import (
     DexScreenerTokenDiscovery,
     DexScreenerTokenPairs,
@@ -44,13 +45,14 @@ class PriorityChainDexResearch:
 
     provider_id = "dexscreener"
 
-    def __init__(self, adapter: DexScreenerTokenPairs | None = None, discovery_adapter: DexScreenerTokenDiscovery | None = None, hyperliquid_adapter: HyperliquidPerpetualMarkets | None = None, evm_adapter: EVMTokenContractResearch | None = None, solana_adapter: SolanaTokenResearch | None = None, sui_adapter: SuiCoinResearch | None = None):
+    def __init__(self, adapter: DexScreenerTokenPairs | None = None, discovery_adapter: DexScreenerTokenDiscovery | None = None, hyperliquid_adapter: HyperliquidPerpetualMarkets | None = None, evm_adapter: EVMTokenContractResearch | None = None, solana_adapter: SolanaTokenResearch | None = None, sui_adapter: SuiCoinResearch | None = None, aptos_adapter: AptosCoinResearch | None = None):
         self.adapter = adapter or DexScreenerTokenPairs()
         self.discovery_adapter = discovery_adapter or DexScreenerTokenDiscovery()
         self.hyperliquid_adapter = hyperliquid_adapter or HyperliquidPerpetualMarkets()
         self.evm_adapter = evm_adapter or EVMTokenContractResearch()
         self.solana_adapter = solana_adapter or SolanaTokenResearch()
         self.sui_adapter = sui_adapter or SuiCoinResearch()
+        self.aptos_adapter = aptos_adapter or AptosCoinResearch()
 
     @staticmethod
     def provider_slug(network_id: str) -> str:
@@ -80,6 +82,11 @@ class PriorityChainDexResearch:
         if not network_id.startswith("eip155:"):
             raise ValueError("EVM contract adapter requires an EVM network")
         return self.evm_adapter.fetch_token_observations(network_id, token_address)
+
+    def fetch_aptos_coin_observations(self, coin_type: str) -> list[MarketObservation]:
+        """Fetch Aptos legacy CoinInfo metadata via read-only REST."""
+        self.provider_slug("aptos")
+        return self.aptos_adapter.fetch_coin_observations(coin_type)
 
     def fetch_sui_coin_observations(self, coin_type: str) -> list[MarketObservation]:
         """Fetch native Sui coin metadata and supply via public read-only RPC."""
