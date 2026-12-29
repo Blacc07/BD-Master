@@ -56,3 +56,37 @@ def test_hyperliquid_scope_explicitly_excludes_perpetual_market_metrics():
         "hyperliquid", "0x" + "a" * 40
     )
     assert any("perpetual order book" in item for item in result["not_covered"])
+
+
+def test_priority_discovery_uses_only_requested_networks_and_marks_signal_scope():
+    class FakeDiscovery:
+        def __init__(self):
+            self.calls = []
+
+        def discover(self, slugs, *, include_boosts=True):
+            self.calls.append((slugs, include_boosts))
+            return {"candidates": [], "candidate_count": 0}
+
+    fake = FakeDiscovery()
+    result = PriorityChainDexResearch(FakeDex(), fake).discover_candidates(
+        ["eip155:1", "solana"], include_boosts=False
+    )
+    assert fake.calls == [(["ethereum", "solana"], False)]
+    assert result["network_ids"] == ["eip155:1", "solana"]
+    assert result["coverage_status"] == "PARTIALLY_SUPPORTED"
+
+
+def test_priority_discovery_validates_all_networks_before_calling_provider():
+    class FakeDiscovery:
+        called = False
+
+        def discover(self, *args, **kwargs):
+            self.called = True
+            return {}
+
+    fake = FakeDiscovery()
+    with pytest.raises(ValueError):
+        PriorityChainDexResearch(FakeDex(), fake).discover_candidates(
+            ["eip155:1", "bitcoin"]
+        )
+    assert fake.called is False
