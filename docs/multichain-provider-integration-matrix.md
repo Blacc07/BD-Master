@@ -181,3 +181,6 @@ If every observation in a comparison is stale, the comparison status is explicit
 
 
 DEX pair provenance URLs returned inside provider payloads are treated as untrusted. Only credential-free HTTPS links on the default HTTPS port are retained; otherwise the adapter falls back to the exact API endpoint that supplied the pair. Regression coverage includes JavaScript URLs, HTTP, embedded credentials and nonstandard ports.
+
+
+Hyperliquid native perpetual numeric parsing also rejects JSON booleans explicitly; Python would otherwise coerce `true`/`false` to `1.0`/`0.0`. This protects mark/oracle price, funding, open interest and notional volume from malformed provider payloads.
