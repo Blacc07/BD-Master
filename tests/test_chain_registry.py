@@ -113,6 +113,9 @@ def test_solana_and_sui_registry_list_native_observation_metrics():
     assert "solana_finalized_slot" in solana.supported_metrics
     assert "solana_token_supply" in solana.supported_metrics
     assert "transaction history" in solana.limitations.lower()
+    aptos = get_chain("aptos")
+    assert "aptos_coin_decimals" in aptos.supported_metrics
+    assert "modern Fungible Asset" in aptos.limitations
     sui = get_chain("sui")
     assert "sui_latest_checkpoint" in sui.supported_metrics
     assert "sui_coin_total_supply" in sui.supported_metrics
