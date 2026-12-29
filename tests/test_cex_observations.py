@@ -52,7 +52,7 @@ def test_normalization_rejects_missing_source_provenance_and_bad_identity():
         normalize_spot_snapshot(snapshot, network_id="ethereum", exchange_id="kraken",
                                 asset_identifier="BTC", quote_currency="USD")
     with pytest.raises(ValueError, match="required"):
-        normalize_spot_snapshot(_snapshot(), exchange_id="", asset_identifier="BTC",
+        normalize_spot_snapshot(_snapshot(), network_id="ethereum", exchange_id="", asset_identifier="BTC",
                                 quote_currency="USD")
 
 
