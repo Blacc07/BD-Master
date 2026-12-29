@@ -239,6 +239,22 @@ class DexScreenerTokenPairs:
         }
 
 
+def _safe_public_https_url(value: object) -> str | None:
+    """Keep only credential-free HTTPS links in untrusted discovery metadata."""
+    if not isinstance(value, str) or len(value) > 2048:
+        return None
+    from urllib.parse import urlparse
+    try:
+        parsed = urlparse(value)
+        if (parsed.scheme != "https" or not parsed.hostname
+                or parsed.username or parsed.password
+                or parsed.port not in (None, 443)):
+            return None
+        return value
+    except ValueError:
+        return None
+
+
 class DexScreenerTokenDiscovery:
     """Discover recently profiled/boosted tokens for an explicit chain allowlist.
 
@@ -285,29 +301,51 @@ class DexScreenerTokenDiscovery:
                 address = item.get("tokenAddress")
                 if chain not in allowed or not isinstance(address, str) or not _TOKEN_ADDRESS.fullmatch(address):
                     continue
+                evm_chains = {"ethereum", "bsc", "base", "arbitrum", "polygon",
+                              "avalanche", "optimism"}
+                if chain in evm_chains and not _EVM_ADDRESS.fullmatch(address):
+                    continue
+                if chain in {"sui", "aptos"} and not _MOVE_TYPE_IDENTIFIER.fullmatch(address):
+                    continue
                 # EVM hex addresses are case-insensitive; Solana and other
                 # non-EVM asset identifiers must retain their exact spelling.
-                normalized_address = (
-                    address.lower()
-                    if chain in {"ethereum", "bsc", "base", "arbitrum", "polygon",
-                                 "avalanche", "optimism"}
-                    else address
-                )
+                normalized_address = address.lower() if chain in evm_chains else address
                 key = (chain, normalized_address)
+                candidate_url = _safe_public_https_url(item.get("url"))
+                safe_links = []
+                raw_links = item.get("links")
+                if isinstance(raw_links, list):
+                    for link in raw_links[:20]:
+                        if not isinstance(link, dict):
+                            continue
+                        safe_url = _safe_public_https_url(link.get("url"))
+                        if safe_url:
+                            safe_links.append({
+                                "type": str(link.get("type", ""))[:40],
+                                "label": str(link.get("label", ""))[:120],
+                                "url": safe_url,
+                            })
                 row = records.setdefault(key, {
                     "chain_id": chain,
                     "token_address": address,
-                    "url": item.get("url"),
-                    "icon": item.get("icon"),
-                    "description": item.get("description"),
-                    "links": item.get("links") if isinstance(item.get("links"), list) else [],
+                    "url": candidate_url,
+                    "icon": _safe_public_https_url(item.get("icon")),
+                    "description": item.get("description")[:2000] if isinstance(item.get("description"), str) else None,
+                    "links": safe_links,
                     "discovery_signals": [],
+                    "signal_sources": {},
                 })
                 row["discovery_signals"].append(endpoint_name)
-                if item.get("url"):
-                    row["url"] = item["url"]
-                if item.get("description"):
-                    row["description"] = item["description"]
+                row["signal_sources"][endpoint_name] = {
+                    "source_url": url,
+                    "observed_at": datetime.now(timezone.utc).isoformat(),
+                }
+                if candidate_url:
+                    row["url"] = candidate_url
+                if isinstance(item.get("description"), str) and item["description"]:
+                    row["description"] = item["description"][:2000]
+                if safe_links:
+                    row["links"] = safe_links
         return {
             "source_name": self.name,
             "source_reliability": self.source_reliability,
