@@ -105,14 +105,20 @@ def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider]
                     raise ValueError("provider observation retrieved_at must be ISO-8601") from exc
                 if retrieved.tzinfo is None or retrieved.utcoffset() is None:
                     raise ValueError("provider observation retrieved_at must include a timezone")
+                period_stamps = []
                 for period_value in (row.period_start, row.period_end):
                     if period_value is not None:
+                        if not isinstance(period_value, str):
+                            raise ValueError("provider observation period must be an ISO-8601 string")
                         try:
                             period_stamp = datetime.fromisoformat(period_value.replace("Z", "+00:00"))
                         except ValueError as exc:
                             raise ValueError("provider observation period must be ISO-8601") from exc
                         if period_stamp.tzinfo is None or period_stamp.utcoffset() is None:
                             raise ValueError("provider observation period must include a timezone")
+                        period_stamps.append(period_stamp)
+                if len(period_stamps) == 2 and period_stamps[0] > period_stamps[1]:
+                    raise ValueError("provider observation period_start must not be after period_end")
                 validated_rows.append(row)
             observations.extend(validated_rows)
         except Exception as exc:
