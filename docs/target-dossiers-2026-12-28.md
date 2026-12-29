@@ -342,3 +342,64 @@ Flowgate's first-party site describes a crypto/stablecoin payment orchestration 
 - **Crypto payments:** Breet, Coinbase/Checkout.com and Fireblocks/Flutterwave are provider/competitor or completed integration evidence. Flowgate is a channel. PagFinance remains funding-contingent. No confirmed funded external payment-integration procurement buyer is verified.
 
 **Acceptance remains NO-GO for commercial shadow-trial completion.** Keep every record's source, observation date, exact claim, classification and next verification step. Do not turn provider announcements, partner invitations, existing integrations or roadmap statements into paid buyer intent.
+
+
+## 14. Owner-authorized real-prospect shadow-trial intake — 29 December 2026
+
+The business owner has explicitly approved real-prospect research and internal shadow qualification. This approval covers public-source research, evidence capture, classification, internal scoring and trial reporting. It does **not** authorize external messages, commercial commitments, private-system access, trading, custody, or payments. No outreach has been initiated.
+
+This intake deliberately tests whether BD Master rejects plausible-looking but non-buying signals. A shadow trial is not passed merely by finding four names; each opportunity must have independently supported demand and source provenance.
+
+### HFT — Point Three Group / client proprietary trading recruitment
+
+**Public evidence:** Point Three's current openings page advertises a quantitative trader role for a client described as a global proprietary trading firm focused on futures market making. A separate HFT/market-making role requires a portable strategy, owned IP, and at least two years of live trading history.  
+**Sources:** https://www.pointthree.co/openings/ and https://www.pointthree.co/quantitative-trader-high-frequency/
+
+**Observed demand:** hiring an internal trader / recruiting a strategy-owning trader into a proprietary trading platform. This is not a request to outsource HFT execution or to procure BD Master's HFT service.
+
+**Disposition:** INTERNAL_BUILD / talent recruitment negative control. Do not score as a paid HFT buyer. A future change to an explicit external strategy-management mandate, named procurement owner and paid engagement scope would justify re-review.
+
+### Market making — Hunter Markets / existing service provider
+
+**Public evidence:** Hunter Markets markets professional market-making operations to Web3 projects and exchanges, including opening liquidity, long-term market-cap management, two-sided CEX/DEX depth, cross-platform hedging and 24/7 coverage. It separately markets an independently deployable market-making system.  
+**Source:** https://www.huntermarkets.io/en/market-making
+
+**Observed demand:** Hunter Markets is selling substantially overlapping market-making and liquidity services; the page is not an RFP for an external market maker.
+
+**Disposition:** PROVIDER_ACTIVITY / competitor negative control. Do not classify as a buyer. Potential future channel/white-label partnership would need explicit evidence and a separate partner classification.
+
+### CEX/DEX liquidity — EDX Markets / RFQ liquidity-provider network
+
+**Public evidence:** EDX BlockConnect describes institutional RFQ trading that sources competing quotes from participating liquidity providers and settles through EDX.  
+**Source:** https://edxmarkets.com/edx-blockconnect-crypto-rfq/
+
+**Observed demand:** institutions may join a liquidity network as quote providers. The venue's public description does not establish that EDX is procuring managed CEX/DEX liquidity management.
+
+**Disposition:** PARTNER_CHANNEL / venue access and liquidity distribution. Not a paid managed-liquidity buyer. Review eligibility and economics only if a suitable provider-partnership route is intentionally pursued.
+
+### Crypto payments — BoundlessPay / integrated stablecoin wallet infrastructure
+
+**Public evidence:** A 2 December 2026 announcement reports that Cregis wallet-as-a-service infrastructure was integrated into BoundlessPay's Business Suite, targeting remittance providers, payroll companies, travel platforms and financial-service firms. The announcement is corroborated by multiple public reports, but those reports are not a substitute for a signed procurement notice.  
+**Sources:** https://coinafrica.co/cregis-boundlesspay-partnership-cross-border-payments/ ; https://www.merchantseye.com/news/cregis-partners-with-boundlesspay-to-expand-stablecoin-powered-cross-b-475f760d ; https://tml.news/stories/cregis-brings-stablecoin-wallets-to-nigerias-boundlesspay-suite/
+
+**Observed demand:** BoundlessPay has already selected/integrated a wallet infrastructure partner for the announced Business Suite. The announcement identifies target customer segments but does not show that BoundlessPay is currently seeking a second external payment-integration supplier.
+
+**Disposition:** PROVIDER_ACTIVITY / completed integration negative control. The target customer segments (remittance, payroll, travel and financial-service firms) are useful downstream discovery cohorts, but each company must independently demonstrate a live integration gap or supplier procurement need.
+
+### New payment partnership signals — not buyer conversions
+
+- **TreasurUp + Hercle:** 8 December 2026 partnership integrates stablecoin treasury and cross-border payment capabilities into business-banking portals. This is a completed partner solution, not evidence that either company is buying a competing integration service. Source: https://www.hercle.com/insights/treasurup-hercle-stablecoin-business-banking/
+- **DCSPay + Kotani Pay:** the published partnership describes stablecoin-funded payouts and local payment rails, with Nigeria included in the rollout. It is an existing integration/provider relationship, not open procurement. Source: https://dcsfintech.com/newsroom/dcspay-kotani-pay-stablecoin-payouts-africa
+- **Valuno + Eferio:** the 1 December 2026 LOI describes a proposed Kenya joint venture and Valuno's intended technology/platform supply. It is a contingent supplier/partner initiative, not evidence that Valuno is seeking an outside payment-integration supplier. Source: https://storage.mfn.se/c05acb77-3d49-4117-8213-564207a771a5/valuno-and-eferio-sign-letter-of-intent-to-establish-an-atlas-stablecoin-settlement-partner-in-east-africa.pdf
+
+### Trial disposition and next evidence required
+
+This intake provides four real, current opportunity records and negative controls to exercise identity, evidence provenance and service classification. It does **not** yet satisfy the commercial acceptance requirement for four buyer prospects. No current first-party, funded, external procurement mandate was established in these records.
+
+The trial remains OPEN / PARTIAL until:
+1. A genuine external HFT mandate is evidenced (not an internal quant/trader vacancy).
+2. A market-making buyer is shown to have budget/authority and an external mandate, not merely an existing provider or venue rewards programme.
+3. A CEX/DEX liquidity buyer explicitly seeks an external liquidity manager or issues a verifiable RFP.
+4. A fintech, PSP, platform or merchant explicitly seeks an external crypto/stablecoin payment integration supplier with a live scope and accountable business owner.
+
+For each positive candidate, capture the exact first-party source, publication and observation times, legal entity, official domain, scope, buying authority, procurement status, public business contact route, geography/regulatory eligibility and next verification action. Keep the negative controls in the dataset so the classifier is tested against realistic false positives. No prospect is to be contacted without a separate, explicit outreach approval.
