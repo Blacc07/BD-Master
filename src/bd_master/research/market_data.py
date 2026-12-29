@@ -102,7 +102,7 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
         raise ValueError("tolerance_fraction must be between zero and one")
     groups: dict[tuple, list[MarketObservation]] = {}
     for item in observations:
-        key = (item.asset_identifier, item.metric_name, item.unit,
+        key = (item.network_id, item.asset_identifier, item.metric_name, item.unit,
                item.period_start, item.period_end)
         groups.setdefault(key, []).append(item)
     results = []
