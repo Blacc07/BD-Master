@@ -216,3 +216,19 @@ def test_priority_research_routes_sui_to_native_rpc_adapter():
         "sui-native-observation"
     ]
     assert native.coin_types == ["0x2::sui::SUI"]
+
+
+def test_priority_research_routes_aptos_to_native_rest_adapter():
+    class FakeAptos:
+        def __init__(self):
+            self.coin_types = []
+        def fetch_coin_observations(self, coin_type):
+            self.coin_types.append(coin_type)
+            return ["aptos-native-observation"]
+
+    native = FakeAptos()
+    research = PriorityChainDexResearch(FakeDex(), aptos_adapter=native)
+    assert research.fetch_aptos_coin_observations("0x1::aptos_coin::AptosCoin") == [
+        "aptos-native-observation"
+    ]
+    assert native.coin_types == ["0x1::aptos_coin::AptosCoin"]
