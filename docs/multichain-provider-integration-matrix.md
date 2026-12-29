@@ -131,3 +131,6 @@ Before any batch is persisted, the collector now validates every observation's e
 
 
 Measurement-period validation now also rejects non-string period bounds and reversed ranges (`period_start` after `period_end`) before persistence. This protects downstream 7/30-day activity calculations from malformed provider windows.
+
+
+External DEX numeric parsing rejects JSON booleans and nulls instead of allowing Python's boolean-as-integer behavior to turn `true` into a plausible `1.0` market metric. Missing provider fields are handled explicitly as unavailable by the adapter.
