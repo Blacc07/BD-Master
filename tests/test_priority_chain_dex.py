@@ -184,3 +184,19 @@ def test_priority_research_rejects_non_evm_chain_for_evm_contract_adapter():
     research = PriorityChainDexResearch(FakeDex())
     with pytest.raises(ValueError, match="outside"):
         research.fetch_evm_token_observations("solana", "0x" + "a" * 40)
+
+
+def test_priority_research_routes_solana_to_native_rpc_adapter():
+    class FakeSolana:
+        def __init__(self):
+            self.mints = []
+        def fetch_token_observations(self, mint):
+            self.mints.append(mint)
+            return ["solana-native-observation"]
+
+    native = FakeSolana()
+    research = PriorityChainDexResearch(FakeDex(), solana_adapter=native)
+    assert research.fetch_solana_token_observations("So11111111111111111111111111111111111111112") == [
+        "solana-native-observation"
+    ]
+    assert native.mints == ["So11111111111111111111111111111111111111112"]
