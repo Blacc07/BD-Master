@@ -32,11 +32,10 @@ def test_evm_dex_data_is_explicitly_partial_not_full_chain_support():
 
 
 def test_non_evm_networks_are_not_claimed_supported_without_adapters():
-    for network_id in ("bitcoin", "solana", "cardano", "xrpl", "monero", "hedera"):
+    for network_id in ("bitcoin", "cardano", "xrpl", "monero", "hedera"):
         chain = get_chain(network_id)
         assert chain is not None
-        if network_id != "solana":
-            assert chain.integration_status == "RESEARCH_ONLY"
+        assert chain.integration_status == "RESEARCH_ONLY"
 
 
 def test_lookup_uses_network_id_not_ticker_and_unknown_is_none():
@@ -75,3 +74,11 @@ def test_registry_is_seeded_into_database_with_explicit_status_and_metadata(tmp_
     seed_chain_registry(db, updated_at="2026-12-29T00:01:00+00:00")
     assert db.execute("SELECT COUNT(*) FROM chains").fetchone()[0] == len(CHAIN_REGISTRY)
     db.close()
+
+
+def test_initial_priority_13_networks_are_all_explicitly_partially_supported():
+    from bd_master.research.priority_chain_dex import PRIORITY_CHAIN_SLUGS
+
+    assert len(PRIORITY_CHAIN_SLUGS) == 13
+    for network_id in PRIORITY_CHAIN_SLUGS:
+        assert get_chain(network_id).integration_status == "PARTIALLY_SUPPORTED"
