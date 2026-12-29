@@ -178,3 +178,6 @@ Cross-venue comparisons now retain all observations for audit but exclude rows e
 
 
 If every observation in a comparison is stale, the comparison status is explicitly `STALE` (not `UNAVAILABLE`). If stale/unavailable rows leave fewer than two eligible venues, the status is `INSUFFICIENT_FRESH_DATA`; the original rows and exclusion reasons remain in the result for audit.
+
+
+DEX pair provenance URLs returned inside provider payloads are treated as untrusted. Only credential-free HTTPS links on the default HTTPS port are retained; otherwise the adapter falls back to the exact API endpoint that supplied the pair. Regression coverage includes JavaScript URLs, HTTP, embedded credentials and nonstandard ports.
