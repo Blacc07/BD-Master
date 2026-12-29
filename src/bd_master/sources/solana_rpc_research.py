@@ -11,6 +11,19 @@ TIMEOUT_SECONDS = 10
 MAX_RESPONSE_BYTES = 512_000
 USER_AGENT = "BD-Master-PublicResearch/0.2 (+https://github.com/Blacc07/BD-Master)"
 _BASE58 = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
+_TOKEN_PROGRAMS = {"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"}
+_BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def _valid_pubkey(value: str) -> bool:
+    if not _BASE58.fullmatch(value):
+        return False
+    number = 0
+    for char in value:
+        number = number * 58 + _BASE58_ALPHABET.index(char)
+    decoded = number.to_bytes((number.bit_length() + 7) // 8, "big") if number else b""
+    leading_zeros = len(value) - len(value.lstrip("1"))
+    return len(decoded) + leading_zeros == 32
 
 
 class SolanaSourceUnavailable(RuntimeError):
@@ -53,7 +66,7 @@ class SolanaTokenResearch:
             "jsonrpc": "2.0", "id": 1, "method": method, "params": params})
 
     def fetch_token_observations(self, mint_address: str) -> list[MarketObservation]:
-        if not isinstance(mint_address, str) or not _BASE58.fullmatch(mint_address):
+        if not isinstance(mint_address, str) or not _valid_pubkey(mint_address):
             raise ValueError("mint_address must be a base58 Solana public key")
         slot = self._call("getSlot", [{"commitment": "finalized"}])
         if isinstance(slot, bool) or not isinstance(slot, int) or slot < 0:
@@ -63,8 +76,8 @@ class SolanaTokenResearch:
         account_value = account.get("value") if isinstance(account, dict) else None
         if account_value is None:
             return []
-        if not isinstance(account_value, dict) or not isinstance(account_value.get("owner"), str):
-            raise SolanaSourceUnavailable("Unexpected Solana mint account response")
+        if not isinstance(account_value, dict) or account_value.get("owner") not in _TOKEN_PROGRAMS:
+            raise SolanaSourceUnavailable("Account is not owned by a recognized SPL Token program")
         supply = self._call("getTokenSupply", [
             mint_address, {"commitment": "finalized"}])
         value = supply.get("value") if isinstance(supply, dict) else None
