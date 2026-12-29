@@ -334,8 +334,12 @@ class DexScreenerTokenDiscovery:
                     "links": safe_links,
                     "discovery_signals": [],
                     "signal_sources": {},
+                    "discovery_signal_interpretation": "PROMOTIONAL_OR_PROFILE_VISIBILITY_ONLY",
+                    "commercial_buying_intent": False,
+                    "qualification_status": "REVIEW_REQUIRED",
                 })
-                row["discovery_signals"].append(endpoint_name)
+                if endpoint_name not in row["discovery_signals"]:
+                    row["discovery_signals"].append(endpoint_name)
                 row["signal_sources"][endpoint_name] = {
                     "source_url": url,
                     "observed_at": datetime.now(timezone.utc).isoformat(),
