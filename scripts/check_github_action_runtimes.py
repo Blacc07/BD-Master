@@ -1,4 +1,4 @@
-"""Fail CI when workflows reintroduce known Node.js 20-era action majors."""
+"""Fail CI when workflows reintroduce known deprecated GitHub Action majors."""
 from __future__ import annotations
 
 import re
@@ -17,12 +17,15 @@ LEGACY_MAJORS = {
 USES_PATTERN = re.compile(r"^\s*uses:\s*([^\s#]+)", re.MULTILINE)
 
 
-def main() -> int:
-    workflow_root = Path(".github/workflows")
+def find_workflow_violations(workflow_root: Path) -> list[str]:
+    """Return policy violations without modifying workflow files."""
     violations: list[str] = []
     for workflow in sorted(workflow_root.glob("*.yml")):
         text = workflow.read_text(encoding="utf-8")
         for action in USES_PATTERN.findall(text):
+            # Local composite actions are pinned by the checked-out commit.
+            if action.startswith("./"):
+                continue
             if "@" not in action:
                 violations.append(f"{workflow}: action is not version-pinned: {action}")
                 continue
@@ -31,8 +34,13 @@ def main() -> int:
                 violations.append(
                     f"{workflow}: {name}@{version} uses a deprecated Node.js 20-era major"
                 )
+    return violations
+
+
+def main() -> int:
+    violations = find_workflow_violations(Path(".github/workflows"))
     if violations:
-        print("\n".join(violations), file=sys.stderr)
+        print("\\n".join(violations), file=sys.stderr)
         return 1
     print("GitHub Actions runtime policy passed: no known deprecated action majors.")
     return 0
