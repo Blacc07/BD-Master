@@ -76,6 +76,7 @@ def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider]
             rows = provider.fetch_observations(request.network_id, request.asset_identifier)
             if not isinstance(rows, list):
                 raise ValueError("provider must return a list of observations")
+            validated_rows = []
             for row in rows:
                 if not isinstance(row, MarketObservation):
                     raise ValueError("provider returned a non-MarketObservation value")
@@ -83,7 +84,8 @@ def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider]
                         or row.network_id != request.network_id
                         or row.asset_identifier != request.asset_identifier):
                     raise ValueError("provider observation identity does not match request")
-                observations.append(row)
+                validated_rows.append(row)
+            observations.extend(validated_rows)
         except Exception as exc:
             failures.append({"provider_id": request.provider_id,
                              "network_id": request.network_id,
