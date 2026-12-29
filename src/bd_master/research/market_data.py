@@ -90,7 +90,8 @@ def compare_observations(observations: list[MarketObservation]) -> dict[str, Any
 
 
 def compare_cross_venue_observations(observations: list[MarketObservation],
-                                    tolerance_fraction: float = 0.01) -> dict[str, Any]:
+                                    tolerance_fraction: float = 0.01,
+                                    max_snapshot_age_seconds: int = 120) -> dict[str, Any]:
     """Describe venue dispersion without mislabelling normal venue differences as data conflicts.
 
     Only last-price observations receive a dispersion threshold. Volume, spread,
@@ -100,10 +101,18 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
             or not isinstance(tolerance_fraction, (int, float))
             or not 0 <= tolerance_fraction <= 1):
         raise ValueError("tolerance_fraction must be between zero and one")
+    if (isinstance(max_snapshot_age_seconds, bool)
+            or not isinstance(max_snapshot_age_seconds, int)
+            or max_snapshot_age_seconds < 0):
+        raise ValueError("max_snapshot_age_seconds must be a non-negative integer")
     groups: dict[tuple, list[MarketObservation]] = {}
     for item in observations:
+        # Spot prices are sampled at different timestamps across venues.
+        # Compare only inside a bounded time window; period metrics still
+        # require exact matching periods.
+        period_end_key = None if item.metric_name == "cex_last_price" else item.period_end
         key = (item.network_id, item.asset_identifier, item.metric_name, item.unit,
-               item.period_start, item.period_end)
+               item.period_start, period_end_key)
         groups.setdefault(key, []).append(item)
     results = []
     for key, rows in groups.items():
@@ -114,19 +123,30 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
         multiple_venues = len(by_venue) > 1
         is_price = key[2] == "cex_last_price"
         dispersion = None
+        time_mismatch = False
         if multiple_venues and values and is_price:
-            low, high = min(values), max(values)
-            midpoint = (low + high) / 2
-            dispersion = (high - low) / midpoint if midpoint else None
+            from datetime import datetime
+            try:
+                stamps = [datetime.fromisoformat(row.retrieved_at.replace("Z", "+00:00"))
+                          for row in rows]
+                time_mismatch = (max(stamps) - min(stamps)).total_seconds() > max_snapshot_age_seconds
+            except (TypeError, ValueError):
+                time_mismatch = True
+            if not time_mismatch:
+                low, high = min(values), max(values)
+                midpoint = (low + high) / 2
+                dispersion = (high - low) / midpoint if midpoint else None
         divergent = bool(dispersion is not None and dispersion > tolerance_fraction)
         results.append({
             "identity": key,
             "venues": sorted(by_venue),
             "comparison_type": "cross_venue_price_dispersion" if is_price else "venue_specific_metric",
             "status": "DIVERGENT" if divergent else (
-                "UNAVAILABLE" if not values else (
-                    "COMPARABLE" if multiple_venues and is_price else (
-                        "VENUE_SPECIFIC" if multiple_venues else "SINGLE_VENUE"
+                "TIME_MISMATCH" if time_mismatch else (
+                    "UNAVAILABLE" if not values else (
+                        "COMPARABLE" if multiple_venues and is_price else (
+                            "VENUE_SPECIFIC" if multiple_venues else "SINGLE_VENUE"
+                        )
                     )
                 )
             ),
