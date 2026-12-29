@@ -50,12 +50,13 @@ def test_unknown_or_non_priority_network_never_falls_back_to_another_slug():
         PriorityChainDexResearch(FakeDex()).fetch_token_pairs("bitcoin", "some-token-address")
 
 
-def test_hyperliquid_scope_explicitly_excludes_perpetual_market_metrics():
+def test_hyperliquid_dex_scope_separates_native_perpetual_adapter():
     fake = FakeDex()
     result = PriorityChainDexResearch(fake).fetch_token_pairs(
         "hyperliquid", "0x" + "a" * 40
     )
-    assert any("perpetual order book" in item for item in result["not_covered"])
+    assert any("native perpetual" in item for item in result["not_covered"])
+    assert PriorityChainDexResearch(FakeDex()).fetch_hyperliquid_perpetual_observations.__doc__
 
 
 def test_priority_discovery_uses_only_requested_networks_and_marks_signal_scope():
