@@ -176,3 +176,58 @@ def test_cex_provider_rejects_inverted_top_of_book():
     )
     with pytest.raises(ValueError, match="best bid cannot exceed"):
         provider.fetch_observations("eip155:1", "0xasset")
+
+
+import pytest
+
+
+@pytest.mark.parametrize(
+    "field, value, message",
+    [
+        ("timestamp", "2026-12-29T12:00:00", "must include a timezone"),
+        ("timestamp", "not-a-timestamp", "must be ISO-8601"),
+        ("ticker_url", "https://user:secret@exchange.example/ticker", "credential-free HTTPS"),
+        ("ticker_url", "http://exchange.example/ticker", "credential-free HTTPS"),
+        ("book_url", "https://exchange.example:8443/book", "credential-free HTTPS"),
+    ],
+)
+def test_cex_provider_rejects_invalid_snapshot_timestamp_and_provenance(field, value, message):
+    exchange = FakeExchange()
+    original = exchange.fetch_snapshot
+
+    def malformed(pair):
+        result = original(pair)
+        if field == "timestamp":
+            result["observed_at"] = value
+        elif field == "ticker_url":
+            result["ticker_24h"]["source_url"] = value
+        else:
+            result["order_book"]["source_url"] = value
+        return result
+
+    exchange.fetch_snapshot = malformed
+    provider = CEXMarketDataProvider(
+        provider_id="coinbase-exchange-public", venue_id="cex:coinbase",
+        adapter=exchange, pair_field="product_id", exact_pair="ETH-USD",
+    )
+    with pytest.raises(ValueError, match=message):
+        provider.fetch_observations("eip155:1", "0xasset")
+
+
+@pytest.mark.parametrize("value", [float("inf"), float("nan"), float("-inf")])
+def test_cex_provider_rejects_non_finite_market_metrics(value):
+    exchange = FakeExchange()
+    original = exchange.fetch_snapshot
+
+    def malformed(pair):
+        result = original(pair)
+        result["ticker_24h"]["last_price"] = value
+        return result
+
+    exchange.fetch_snapshot = malformed
+    provider = CEXMarketDataProvider(
+        provider_id="coinbase-exchange-public", venue_id="cex:coinbase",
+        adapter=exchange, pair_field="product_id", exact_pair="ETH-USD",
+    )
+    with pytest.raises(ValueError, match="finite numeric"):
+        provider.fetch_observations("eip155:1", "0xasset")
