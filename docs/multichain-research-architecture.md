@@ -42,6 +42,8 @@ The first delivery is restricted to the requested priority list: Ethereum, Solan
 | OP Mainnet | `eip155:10` | `optimism` | PARTIALLY_SUPPORTED |
 | Hyperliquid | `hyperliquid` | `hyperliquid` | PARTIALLY_SUPPORTED |
 
+A first token-discovery adapter now queries DEX Screener's latest token-profile and boost feeds, filters results to the requested priority-chain slugs, and deduplicates candidates by chain + lowercased asset identifier. This is intentionally a *signal feed*, not an exhaustive token registry: profile/boost visibility is promotion-biased, absence is not evidence of no market, and candidate identity does not establish issuer ownership. Candidates must pass exact-token pair lookup, independent project/official-link verification and commercial eligibility before entering the prospect queue. The adapter records its endpoint URLs and retrieval time; no paid enrichment has been introduced.
+
 The status means a route to an address-driven DEX pair API exists; it is not a live-response certification or full chain support. Every provider response must still be checked for the requested asset identity before qualification.
 
 ## Chain registry status (2026-12-29)
