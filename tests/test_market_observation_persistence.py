@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.research.market_data import MarketObservation
+from bd_master.research.market_data import MarketObservation\nfrom bd_master.research.cex_observations import normalize_spot_snapshot
 
 
 def _repo(tmp_path):
@@ -72,3 +72,42 @@ def test_market_observation_rejects_naive_timestamp(tmp_path):
     repository = _repo(tmp_path)
     with pytest.raises(ValueError, match="timezone"):
         repository.save_market_observations([_observation(retrieved_at="2026-12-29T12:00:00")])
+
+
+
+def test_normalized_cex_snapshot_round_trips_through_registry_and_database(tmp_path):
+    repository = _repo(tmp_path)
+    snapshot = {
+        "provider_id": "test-cex",
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+        "ticker_24h": {
+            "last_price": 2500.5,
+            "base_volume": 123.4,
+            "source_url": "https://api.example.test/ticker",
+        },
+        "order_book": {
+            "best_bid": 2500.0, "best_ask": 2501.0, "midpoint": 2500.5,
+            "spread_bps": 3.998, "best_bid_quote_notional": 12500.0,
+            "best_ask_quote_notional": 15006.0,
+            "source_url": "https://api.example.test/book",
+        },
+    }
+    observations = normalize_spot_snapshot(
+        snapshot, network_id="eip155:1", exchange_id="kraken",
+        asset_identifier="eip155:1/erc20:0x" + "a" * 40,
+        quote_currency="USD",
+    )
+    saved_ids = repository.save_market_observations(observations)
+    persisted = repository.list_market_observations(
+        network_id="eip155:1",
+        asset_identifier="eip155:1/erc20:0x" + "a" * 40,
+    )
+    assert len(saved_ids) == 8
+    assert len(persisted) == 8
+    assert {row["venue_id"] for row in persisted} == {"kraken"}
+    assert {row["provider_id"] for row in persisted} == {"test-cex"}
+    assert all(row["freshness_status"] == "FRESH" for row in persisted)
+    assert all(row["verification_status"] == "UNVERIFIED" for row in persisted)
+    assert {row["source_url"] for row in persisted} == {
+        "https://api.example.test/ticker", "https://api.example.test/book"
+    }
