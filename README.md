@@ -69,6 +69,10 @@ python -m bd_master discover --dry-run
 Signals are stored with source/feed URL, article URL, publisher, publication date, matched terms, and observed timestamp. Repeated runs are idempotent. The default review state is `NEW`.
 
 
+## Multi-chain crypto research
+
+The initial 13-network research CLI supports public token-profile discovery and exact-address DEX snapshots. These commands are read-only; dry-run does not open the database, and market observations do not automatically qualify companies or create buyer intent. See the [multi-chain CLI guide](docs/multichain-cli.md) and [provider integration matrix](docs/multichain-provider-integration-matrix.md) for actual network coverage and limitations.
+
 ## Service-specific prospect queue
 
 After company identity and evidence have been reviewed, list prospects matched to the three sellable services independently of the legacy company-activity qualification:
