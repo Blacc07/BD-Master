@@ -231,3 +231,33 @@ def test_dexscreener_preserves_case_sensitive_move_type_identity():
     result = DexScreenerTokenPairs(lambda url: payload).fetch_pairs("sui", asset)
     assert result["pair_count"] == 1
     assert result["pairs"][0]["pair_address"] == "valid"
+
+
+def test_token_discovery_does_not_merge_case_distinct_solana_mints():
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenDiscovery
+
+    mint = "So11111111111111111111111111111111111111112"
+    other = mint.swapcase()
+    payload = [
+        {"chainId": "solana", "tokenAddress": mint, "url": "https://dexscreener.com/solana/a"},
+        {"chainId": "solana", "tokenAddress": other, "url": "https://dexscreener.com/solana/b"},
+    ]
+    result = DexScreenerTokenDiscovery(lambda url: payload).discover(
+        ["solana"], include_boosts=False
+    )
+    assert result["candidate_count"] == 2
+    assert {row["token_address"] for row in result["candidates"]} == {mint, other}
+
+
+def test_token_discovery_deduplicates_evm_addresses_case_insensitively():
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenDiscovery
+
+    address = "0x" + "aB" * 20
+    payload = [
+        {"chainId": "ethereum", "tokenAddress": address},
+        {"chainId": "ethereum", "tokenAddress": address.lower()},
+    ]
+    result = DexScreenerTokenDiscovery(lambda url: payload).discover(
+        ["ethereum"], include_boosts=False
+    )
+    assert result["candidate_count"] == 1
