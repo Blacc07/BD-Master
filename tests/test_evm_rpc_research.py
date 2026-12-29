@@ -11,11 +11,12 @@ ADDRESS = "0x" + "1" * 40
 def test_evm_rpc_checks_chain_identity_and_emits_contract_observations():
     def rpc(url, request):
         method = request["method"]
+        if method == "eth_call":
+            return "0xde0b6b3a7640000" if request["params"][0]["data"] == "0x18160ddd" else "0x12"
         return {
             "eth_chainId": "0x1",
             "eth_blockNumber": "0x123",
             "eth_getCode": "0x60016002",
-            "eth_call": "0xde0b6b3a7640000" if request["params"][0]["data"] == "0x18160ddd" else "0x12",
         }[method]
 
     adapter = EVMTokenContractResearch(rpc_call=rpc, endpoints={"eip155:1": "https://rpc.example"})
