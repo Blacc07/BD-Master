@@ -155,3 +155,8 @@ Official endpoint reference: https://docs.dexscreener.com/api/reference (latest 
 
 
 Candidate records from profile and boost feeds are explicitly marked `PROMOTIONAL_OR_PROFILE_VISIBILITY_ONLY`, `commercial_buying_intent=false` and `qualification_status=REVIEW_REQUIRED`. Repeated appearances from one feed are deduplicated. Neither a paid boost nor a token profile is evidence that its issuer wants to purchase market-making, HFT or payment-card services.
+
+
+### Market observation time integrity
+
+The shared snapshot collector rejects provider timestamps more than five minutes in the future and rejects measurement windows ending materially after their retrieval timestamp. This check occurs before persistence and applies to every provider adapter, not only DEX Screener. It prevents future-dated source data from appearing fresh or contaminating time-series analysis. Historical observations remain allowed when their period boundaries are timezone-aware and ordered.
