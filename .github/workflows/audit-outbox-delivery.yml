@@ -15,6 +15,7 @@ concurrency:
 jobs:
   deliver:
     if: github.ref == 'refs/heads/main'
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
       contents: write
