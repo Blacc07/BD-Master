@@ -246,3 +246,17 @@ def test_priority_research_routes_ton_account_observations():
     address = "0:" + "a" * 64
     assert research.fetch_ton_account_observations(address) == ["ton-account-observation"]
     assert native.addresses == [address]
+
+
+def test_priority_research_routes_tron_account_observations():
+    class FakeTRON:
+        def __init__(self):
+            self.addresses = []
+        def fetch_account_observations(self, address):
+            self.addresses.append(address)
+            return ["tron-account-observation"]
+    native = FakeTRON()
+    research = PriorityChainDexResearch(FakeDex(), tron_adapter=native)
+    address = "41" + "a" * 40
+    assert research.fetch_tron_account_observations(address) == ["tron-account-observation"]
+    assert native.addresses == [address]
