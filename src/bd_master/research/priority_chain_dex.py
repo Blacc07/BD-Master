@@ -17,6 +17,7 @@ from bd_master.sources.aptos_rest_research import AptosCoinResearch
 from bd_master.sources.ton_rpc_research import TONAccountResearch
 from bd_master.sources.tron_rpc_research import TRONAccountResearch
 from bd_master.sources.kraken_market_data import KrakenSpotMarketDataAdapter
+from bd_master.sources.coinbase_market_data import CoinbaseExchangeMarketDataAdapter
 from bd_master.sources.contract_and_dex_research import (
     DexScreenerTokenDiscovery,
     DexScreenerTokenPairs,
@@ -48,7 +49,7 @@ class PriorityChainDexResearch:
 
     provider_id = "dexscreener"
 
-    def __init__(self, adapter: DexScreenerTokenPairs | None = None, discovery_adapter: DexScreenerTokenDiscovery | None = None, hyperliquid_adapter: HyperliquidPerpetualMarkets | None = None, evm_adapter: EVMTokenContractResearch | None = None, solana_adapter: SolanaTokenResearch | None = None, sui_adapter: SuiCoinResearch | None = None, aptos_adapter: AptosCoinResearch | None = None, ton_adapter: TONAccountResearch | None = None, tron_adapter: TRONAccountResearch | None = None, kraken_adapter: KrakenSpotMarketDataAdapter | None = None):
+    def __init__(self, adapter: DexScreenerTokenPairs | None = None, discovery_adapter: DexScreenerTokenDiscovery | None = None, hyperliquid_adapter: HyperliquidPerpetualMarkets | None = None, evm_adapter: EVMTokenContractResearch | None = None, solana_adapter: SolanaTokenResearch | None = None, sui_adapter: SuiCoinResearch | None = None, aptos_adapter: AptosCoinResearch | None = None, ton_adapter: TONAccountResearch | None = None, tron_adapter: TRONAccountResearch | None = None, kraken_adapter: KrakenSpotMarketDataAdapter | None = None, coinbase_adapter: CoinbaseExchangeMarketDataAdapter | None = None):
         self.adapter = adapter or DexScreenerTokenPairs()
         self.discovery_adapter = discovery_adapter or DexScreenerTokenDiscovery()
         self.hyperliquid_adapter = hyperliquid_adapter or HyperliquidPerpetualMarkets()
@@ -59,6 +60,7 @@ class PriorityChainDexResearch:
         self.ton_adapter = ton_adapter or TONAccountResearch()
         self.tron_adapter = tron_adapter or TRONAccountResearch()
         self.kraken_adapter = kraken_adapter or KrakenSpotMarketDataAdapter()
+        self.coinbase_adapter = coinbase_adapter or CoinbaseExchangeMarketDataAdapter()
 
     @staticmethod
     def provider_slug(network_id: str) -> str:
@@ -88,6 +90,10 @@ class PriorityChainDexResearch:
         if not network_id.startswith("eip155:"):
             raise ValueError("EVM contract adapter requires an EVM network")
         return self.evm_adapter.fetch_token_observations(network_id, token_address)
+
+    def fetch_coinbase_spot_snapshot(self, product_id: str) -> dict:
+        """Fetch an exact Coinbase Exchange product as an independent CEX data point."""
+        return self.coinbase_adapter.fetch_snapshot(product_id)
 
     def fetch_kraken_spot_snapshot(self, pair: str, depth: int = 100) -> dict:
         """Fetch an exact Kraken spot pair as an independent CEX data point."""
