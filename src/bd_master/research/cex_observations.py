@@ -28,7 +28,9 @@ def normalize_spot_snapshot(snapshot: dict, *, exchange_id: str, asset_identifie
         raise ValueError("snapshot provider and observation timestamp are required")
     if not isinstance(ticker, dict) or not isinstance(book, dict):
         raise ValueError("snapshot must contain ticker_24h and order_book")
-    if not ticker.get("source_url") or not book.get("source_url"):\n        raise ValueError("ticker and order-book source URLs are required")\n    end = _utc(observed_at)
+    if not ticker.get("source_url") or not book.get("source_url"):
+        raise ValueError("ticker and order-book source URLs are required")
+    end = _utc(observed_at)
     start = (end - timedelta(hours=24)).isoformat()
     end_text = end.isoformat()
     rows = []
