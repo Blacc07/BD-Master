@@ -118,3 +118,8 @@ DEX pair matching now preserves case for non-EVM identifiers, including Solana p
 ### DEX snapshot input validation
 
 The DEX Screener adapter now rejects timestamps without an explicit timezone, malformed or credential-bearing source URLs, negative/non-finite/non-numeric metric values, and fractional transaction counts. Missing metrics remain null and are persisted as UNAVAILABLE; they are never converted to zero. Cross-venue spot comparisons also reject timezone-naive retrieval timestamps as TIME_MISMATCH.
+
+
+### Token discovery identity and provenance hardening
+
+DEX Screener discovery deduplicates EVM hexadecimal addresses case-insensitively but preserves exact case for Solana and other non-EVM identifiers. The normalized DEX observation adapter now requires the official `api.dexscreener.com` HTTPS host (port 443/default, no embedded credentials), rather than accepting an arbitrary HTTPS URL as provider provenance. Regression tests cover case-distinct Solana mint identifiers, EVM case normalization and forged source hosts.
