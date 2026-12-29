@@ -56,7 +56,7 @@ def test_tron_missing_account_balance_is_not_coerced_to_zero():
 
 def _abi_string(value):
     raw = value.encode()
-    padded = raw + b"\\x00" * ((32 - len(raw) % 32) % 32)
+    padded = raw + b"\x00" * ((32 - len(raw) % 32) % 32)
     return (32).to_bytes(32, "big") + len(raw).to_bytes(32, "big") + padded
 
 
