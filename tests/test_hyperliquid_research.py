@@ -55,3 +55,11 @@ def test_hyperliquid_missing_metrics_are_not_fabricated_as_zero():
     rows = adapter.fetch_observations("ETH")
     assert len(rows) == 1
     assert rows[0].metric_name == "perp_mark_price"
+
+
+def test_hyperliquid_negative_funding_rate_is_valid_market_data():
+    data = payload()
+    data[1][0]["funding"] = "-0.0002"
+    rows = HyperliquidPerpetualMarkets(lambda request: data).fetch_observations("BTC")
+    funding = next(row for row in rows if row.metric_name == "perp_funding_rate")
+    assert funding.value == -0.0002
