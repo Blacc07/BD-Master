@@ -123,21 +123,24 @@ class EVMTokenContractResearch:
         supply_hex = self._call(
             url, "eth_call", [{"to": address, "data": "0x18160ddd"}, "latest"]
         )
-        if supply_hex is not None:
+        # Non-ERC-20 contracts commonly return empty data for totalSupply().
+        # Preserve bytecode/block observations and omit unsupported token metrics.
+        if isinstance(supply_hex, str) and re.fullmatch(r"0x[0-9a-fA-F]+", supply_hex):
             supply_raw = _hex_int(supply_hex, "totalSupply")
             decimals_hex = self._call(
                 url, "eth_call", [{"to": address, "data": "0x313ce567"}, "latest"]
             )
-            decimals = _hex_int(decimals_hex, "decimals")
-            if decimals > 255:
-                raise EVMSourceUnavailable("ERC-20 decimals outside uint8 range")
-            supply = supply_raw / (10 ** decimals)
-            if not math.isfinite(supply):
-                raise EVMSourceUnavailable("Non-finite ERC-20 total supply")
-            rows.append(MarketObservation(
-                **common, metric_name="erc20_total_supply",
-                value=supply, unit="tokens",
-                period_start=None, period_end=retrieved,
-                methodology=f"ERC-20 totalSupply() and decimals() eth_call at latest block {block_number}; contract-reported supply, not circulating supply.",
-            ))
+            if isinstance(decimals_hex, str) and re.fullmatch(r"0x[0-9a-fA-F]+", decimals_hex):
+                decimals = _hex_int(decimals_hex, "decimals")
+                if decimals > 255:
+                    raise EVMSourceUnavailable("ERC-20 decimals outside uint8 range")
+                supply = supply_raw / (10 ** decimals)
+                if not math.isfinite(supply):
+                    raise EVMSourceUnavailable("Non-finite ERC-20 total supply")
+                rows.append(MarketObservation(
+                    **common, metric_name="erc20_total_supply",
+                    value=supply, unit="tokens",
+                    period_start=None, period_end=retrieved,
+                    methodology=f"ERC-20 totalSupply() raw base units {supply_raw} and decimals {decimals} at latest block {block_number}; raw integer retained here because normalized float may lose uint256 precision; contract-reported supply, not circulating supply.",
+                ))
         return rows
