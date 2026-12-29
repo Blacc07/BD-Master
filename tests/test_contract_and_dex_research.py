@@ -173,3 +173,33 @@ def test_dexscreener_accepts_move_type_identifiers(chain, asset):
     result = DexScreenerTokenPairs(lambda url: []).fetch_pairs(chain, asset)
     assert result["token_address"] == asset
     assert result["pair_count"] == 0
+
+
+@pytest.mark.parametrize("field,value", [
+    ("priceUsd", "NaN"),
+    ("priceUsd", "-1"),
+])
+def test_dexscreener_rejects_invalid_prices(field, value):
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenPairs, ResearchSourceUnavailable
+
+    pair = {
+        "chainId": "ethereum", "pairAddress": "0x" + "1" * 40,
+        "baseToken": {"address": ADDRESS},
+        "quoteToken": {"address": "0x" + "2" * 40},
+        field: value,
+    }
+    with pytest.raises(ResearchSourceUnavailable):
+        DexScreenerTokenPairs(lambda url: [pair]).fetch_pairs("ethereum", ADDRESS)
+
+
+def test_dexscreener_rejects_fractional_transaction_counts():
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenPairs, ResearchSourceUnavailable
+
+    pair = {
+        "chainId": "ethereum", "pairAddress": "0x" + "1" * 40,
+        "baseToken": {"address": ADDRESS},
+        "quoteToken": {"address": "0x" + "2" * 40},
+        "txns": {"h24": {"buys": "1.5"}},
+    }
+    with pytest.raises(ResearchSourceUnavailable):
+        DexScreenerTokenPairs(lambda url: [pair]).fetch_pairs("ethereum", ADDRESS)
