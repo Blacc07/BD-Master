@@ -22,7 +22,8 @@ MAX_RESPONSE_BYTES = 2_000_000
 _EVM_ADDRESS = re.compile(r"^0x[a-fA-F0-9]{40}$")
 _CHAIN_ID = re.compile(r"^[1-9][0-9]{0,8}$")
 _CHAIN_SLUG = re.compile(r"^[a-z0-9-]{2,40}$")
-_TOKEN_ADDRESS = re.compile(r"^[A-Za-z0-9_:-]{20,160}$")
+_TOKEN_ADDRESS = re.compile(r"^[A-Za-z0-9_-]{20,100}$")
+_MOVE_TYPE_IDENTIFIER = re.compile(r"^0x[0-9a-fA-F]{1,64}::[A-Za-z_][A-Za-z0-9_]*::[A-Za-z_][A-Za-z0-9_]*$")
 
 
 class ResearchSourceUnavailable(RuntimeError):
@@ -138,7 +139,10 @@ class DexScreenerTokenPairs:
     def fetch_pairs(self, chain_id: str, token_address: str) -> dict:
         if not isinstance(chain_id, str) or not _CHAIN_SLUG.fullmatch(chain_id):
             raise ValueError("chain_id must be a documented lowercase chain slug")
-        if not isinstance(token_address, str) or not _TOKEN_ADDRESS.fullmatch(token_address):
+        if not isinstance(token_address, str) or not (
+            _TOKEN_ADDRESS.fullmatch(token_address)
+            or _MOVE_TYPE_IDENTIFIER.fullmatch(token_address)
+        ):
             raise ValueError("token_address must be an exact address-like identifier")
         url = (
             f"{DEXSCREENER_BASE}/token-pairs/v1/"
