@@ -103,3 +103,8 @@ Spot-price comparisons align observations by network, exact asset identifier, me
 - Base volume uses `{BASE}/24h` or the normalized `base_units` convention; quote volume and quote-denominated depth use the quote currency.
 - A CEX snapshot with a negative volume/depth/spread, non-positive price, or crossed top-of-book (bid above ask) is rejected rather than stored as valid market evidence.
 - The exact exchange product and network/asset mapping remain caller-supplied configuration. The adapter does not infer token-contract identity from a ticker symbol; operators must independently verify the mapping before treating CEX observations as evidence about a token.
+
+
+### Snapshot collector input hardening
+
+The operator-invoked snapshot collector validates its freshness window before any provider call (1 second to 31 days, integer only) and rejects provider objects that do not implement the required fetch contract. Request bounds, duplicate identities and observation/request identity checks remain enforced. This prevents malformed collection settings from reaching persistence and makes provider configuration errors fail before network access.
