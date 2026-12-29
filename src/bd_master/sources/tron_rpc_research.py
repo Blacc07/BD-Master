@@ -72,13 +72,80 @@ class TRONAccountResearch:
             raise ValueError("TRON endpoint must use HTTPS")
         self._post_json, self.endpoint = post_json, endpoint.rstrip("/")
 
-    def fetch_account_observations(self, address: str) -> list[MarketObservation]:
+    def _normalize_address(self, address: str) -> str:
         if not isinstance(address, str):
             raise ValueError("address must be a TRON base58check or hex address")
         if _HEX_ADDRESS.fullmatch(address):
-            hex_address = address.lower()
-        else:
-            hex_address = _decode_base58check(address).hex()
+            return address.lower()
+        return _decode_base58check(address).hex()
+
+    def _constant_call(self, contract_hex: str, owner_hex: str, selector: str) -> str:
+        result = self._post_json(f"{self.endpoint}/wallet/triggerconstantcontract", {
+            "owner_address": owner_hex, "contract_address": contract_hex,
+            "function_selector": selector, "parameter": "", "visible": False,
+        })
+        if result.get("result", {}).get("result") is not True:
+            raise TRONSourceUnavailable("TRC-20 constant call was not successful")
+        values = result.get("constant_result")
+        if not isinstance(values, list) or not values or not isinstance(values[0], str):
+            raise TRONSourceUnavailable("TRC-20 constant call returned no ABI result")
+        raw = values[0]
+        if not re.fullmatch(r"[0-9a-fA-F]{64,}", raw):
+            raise TRONSourceUnavailable("TRC-20 constant call returned malformed ABI data")
+        return raw
+
+    def fetch_trc20_metadata_observations(self, contract_address: str,
+                                          owner_address: str) -> list[MarketObservation]:
+        """Read TRC-20 name, symbol, decimals and totalSupply from an exact contract."""
+        contract_hex = self._normalize_address(contract_address)
+        owner_hex = self._normalize_address(owner_address)
+        calls = {
+            "name": self._constant_call(contract_hex, owner_hex, "06fdde03"),
+            "symbol": self._constant_call(contract_hex, owner_hex, "95d89b41"),
+            "decimals": self._constant_call(contract_hex, owner_hex, "313ce567"),
+            "total_supply": self._constant_call(contract_hex, owner_hex, "18160ddd"),
+        }
+        def decode_text(raw: str) -> str:
+            data = bytes.fromhex(raw)
+            if len(data) < 64:
+                raise TRONSourceUnavailable("TRC-20 ABI string is truncated")
+            offset = int.from_bytes(data[:32], "big")
+            if offset + 32 > len(data):
+                raise TRONSourceUnavailable("TRC-20 ABI string offset is invalid")
+            size = int.from_bytes(data[offset:offset + 32], "big")
+            start = offset + 32
+            if size > 4096 or start + size > len(data):
+                raise TRONSourceUnavailable("TRC-20 ABI string length is invalid")
+            try:
+                return data[start:start + size].decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise TRONSourceUnavailable("TRC-20 ABI string is not UTF-8") from exc
+        try:
+            name, symbol = decode_text(calls["name"]), decode_text(calls["symbol"])
+            decimals = int(calls["decimals"][-64:], 16)
+            total_supply = int(calls["total_supply"][-64:], 16)
+        except (ValueError, OverflowError) as exc:
+            if isinstance(exc, TRONSourceUnavailable):
+                raise
+            raise TRONSourceUnavailable("TRC-20 ABI metadata is malformed") from exc
+        if not name.strip() or not symbol.strip() or decimals > 36:
+            raise TRONSourceUnavailable("TRC-20 token metadata is outside accepted bounds")
+        retrieved = datetime.now(timezone.utc).isoformat()
+        common = dict(network_id="tron", asset_identifier=contract_hex,
+            venue_id="onchain:trc20-contract", provider_id=self.provider_id,
+            source_url=f"{self.endpoint}/wallet/triggerconstantcontract",
+            retrieved_at=retrieved, verification_status="UNVERIFIED")
+        return [
+            MarketObservation(**common, metric_name="trc20_decimals", value=float(decimals),
+                unit="decimal_places", period_start=None, period_end=retrieved,
+                methodology="TRON triggerconstantcontract decimals() ABI uint256."),
+            MarketObservation(**common, metric_name="trc20_total_supply_raw", value=float(total_supply),
+                unit="raw_token_units", period_start=None, period_end=retrieved,
+                methodology="TRON triggerconstantcontract totalSupply() ABI uint256; raw units, not adjusted supply."),
+        ]
+
+    def fetch_account_observations(self, address: str) -> list[MarketObservation]:
+        hex_address = self._normalize_address(address)
         block = self._post_json(f"{self.endpoint}/wallet/getnowblock", {})
         account = self._post_json(f"{self.endpoint}/wallet/getaccount",
             {"address": hex_address, "visible": False})
