@@ -104,3 +104,23 @@ def test_dex_provider_snapshot_round_trips_through_real_sqlite_repository(tmp_pa
     assert {row["freshness_status"] for row in persisted} == {"FRESH"}
     assert "UNAVAILABLE" in {row["verification_status"] for row in persisted}
     assert "UNVERIFIED" in {row["verification_status"] for row in persisted}
+
+
+def test_provider_registry_seed_is_idempotent_and_preserves_reviewed_status(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+
+    database = tmp_path / "registry.sqlite"
+    repository = SQLiteRepository(database)
+    with repository._connect() as connection:
+        connection.execute(
+            """UPDATE data_providers SET commercial_use_status='RESTRICTED',
+               reviewed_at='2026-12-29T00:00:00+00:00'
+               WHERE provider_id='dexscreener'"""
+        )
+    reopened = SQLiteRepository(database)
+    with reopened._connect() as connection:
+        row = connection.execute(
+            "SELECT commercial_use_status,reviewed_at FROM data_providers WHERE provider_id='dexscreener'"
+        ).fetchone()
+    assert row["commercial_use_status"] == "RESTRICTED"
+    assert row["reviewed_at"] == "2026-12-29T00:00:00+00:00"
