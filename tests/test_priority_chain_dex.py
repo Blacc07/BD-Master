@@ -90,3 +90,55 @@ def test_priority_discovery_validates_all_networks_before_calling_provider():
             ["eip155:1", "bitcoin"]
         )
     assert fake.called is False
+
+
+def test_priority_dex_results_normalize_to_provenance_rich_observations():
+    class ObservationDex:
+        def fetch_pairs(self, slug, token):
+            return {
+                "observed_at": "2026-12-29T12:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/" + token,
+                "pairs": [{
+                    "dex_id": "uniswap",
+                    "pair_address": "0x" + "b" * 40,
+                    "pair_url": "https://dexscreener.com/ethereum/pair",
+                    "liquidity_usd": 120000.0,
+                    "volume_24h_usd": 45000.0,
+                    "buys_24h": 100,
+                    "sells_24h": 80,
+                    "price_usd": "1.25",
+                }],
+            }
+
+    research = PriorityChainDexResearch(ObservationDex())
+    rows = research.fetch_market_observations("eip155:1", "0x" + "a" * 40)
+    assert {row.metric_name for row in rows} == {
+        "dex_pool_liquidity_usd", "dex_volume_24h_usd",
+        "dex_buys_24h", "dex_sells_24h", "dex_price_usd",
+    }
+    assert all(row.network_id == "eip155:1" for row in rows)
+    assert all(row.provider_id == "dexscreener" for row in rows)
+    assert all(row.verification_status == "UNVERIFIED" for row in rows)
+    assert all(row.source_url.startswith("https://dexscreener.com/") for row in rows)
+    volume = next(row for row in rows if row.metric_name == "dex_volume_24h_usd")
+    assert volume.period_start == "2026-12-28T12:00:00+00:00"
+    assert volume.value == 45000.0
+
+
+def test_priority_dex_normalization_preserves_missing_metrics_as_absent():
+    class PartialDex:
+        def fetch_pairs(self, slug, token):
+            return {
+                "observed_at": "2026-12-29T12:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/test",
+                "pairs": [{"dex_id": "raydium", "pair_address": "pool-1",
+                           "liquidity_usd": None, "volume_24h_usd": 0,
+                           "buys_24h": None, "sells_24h": None, "price_usd": None}],
+            }
+
+    rows = PriorityChainDexResearch(PartialDex()).fetch_market_observations(
+        "solana", "So11111111111111111111111111111111111111112"
+    )
+    assert len(rows) == 1
+    assert rows[0].metric_name == "dex_volume_24h_usd"
+    assert rows[0].value == 0
