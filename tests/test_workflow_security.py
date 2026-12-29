@@ -175,3 +175,29 @@ def test_production_state_writers_are_serialized_and_time_bounded():
     assert "group: bd-master-daily-discovery" in audit
     assert "cancel-in-progress: false" in daily
     assert "cancel-in-progress: false" in audit
+
+
+def test_zero_budget_batch_release_defers_hosted_reviewer_api_and_paid_services():
+    readme = Path("README.md").read_text()
+    operating_model = Path("docs/zero-budget-operating-model.md").read_text()
+    owner_handoff = Path("docs/production-owner-handoff.md").read_text()
+    assert "manual, hostless batch application" in readme
+    assert "no always-on SaaS service" in operating_model
+    assert "no VPS" in operating_model
+    assert "BD_REVIEW_API_ENABLED must remain false" in owner_handoff
+    assert "Entra and TLS-host requirements" in owner_handoff
+    assert "SQLite remains the operational database" in owner_handoff
+    assert "encrypted offline copies" in owner_handoff
+    assert "no outreach" in owner_handoff
+
+
+def test_first_release_workflows_remain_manual_and_schedules_disabled():
+    for name in (
+        "daily-discovery.yml",
+        "restore-drill.yml",
+        "live-smoke.yml",
+        "feed-health.yml",
+    ):
+        workflow = Path(".github/workflows", name).read_text()
+        assert "workflow_dispatch:" in workflow
+        assert "schedule:" not in workflow
