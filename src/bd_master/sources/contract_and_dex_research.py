@@ -162,11 +162,20 @@ class DexScreenerTokenPairs:
                 continue
             base = item.get("baseToken") if isinstance(item.get("baseToken"), dict) else {}
             quote_token = item.get("quoteToken") if isinstance(item.get("quoteToken"), dict) else {}
-            requested = token_address.lower()
-            if requested not in {
-                str(base.get("address", "")).lower(),
-                str(quote_token.get("address", "")).lower(),
+            requested = token_address.lower() if chain_id in {
+                "ethereum", "bsc", "base", "arbitrum", "polygon", "avalanche", "optimism"
+            } else token_address
+            base_address = str(base.get("address", ""))
+            quote_address = str(quote_token.get("address", ""))
+            if chain_id in {
+                "ethereum", "bsc", "base", "arbitrum", "polygon", "avalanche", "optimism"
             }:
+                matched_addresses = {base_address.lower(), quote_address.lower()}
+            else:
+                # Solana public keys and several non-EVM asset identifiers are
+                # case-sensitive. Lowercasing can conflate distinct assets.
+                matched_addresses = {base_address, quote_address}
+            if requested not in matched_addresses:
                 continue
             liquidity = item.get("liquidity") or {}
             volume = item.get("volume") or {}
