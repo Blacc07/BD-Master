@@ -40,3 +40,21 @@ def test_solana_rpc_rejects_invalid_supply_and_never_defaults_to_zero():
         }[request["method"]]
     with pytest.raises(SolanaSourceUnavailable, match="UI supply"):
         SolanaTokenResearch(rpc).fetch_token_observations(MINT)
+
+
+def test_solana_rpc_rejects_non_token_program_owned_account():
+    def rpc(url, request):
+        return {
+            "getSlot": 10,
+            "getAccountInfo": {"value": {"owner": "11111111111111111111111111111111", "data": ["", "base64"]}},
+        }[request["method"]]
+    with pytest.raises(SolanaSourceUnavailable, match="SPL Token"):
+        SolanaTokenResearch(rpc).fetch_token_observations(MINT)
+
+
+def test_solana_rpc_validates_decoded_public_key_length():
+    calls = []
+    adapter = SolanaTokenResearch(lambda url, req: calls.append(req))
+    with pytest.raises(ValueError, match="base58"):
+        adapter.fetch_token_observations("11111111111111111111111111111111")
+    assert calls == []
