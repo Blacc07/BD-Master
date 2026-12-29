@@ -74,10 +74,18 @@ class CEXMarketDataProvider:
             if field in book:
                 metrics.append((book, field, metric, self._quote_asset_unit, book_url))
         rows = []
+        numeric_values = {}
         for source, field, metric, unit, url in metrics:
             value = source.get(field)
-            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
-                raise ValueError(f"exchange metric {field} must be numeric or unavailable")
+            if value is not None:
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise ValueError(f"exchange metric {field} must be numeric or unavailable")
+                if metric in {"cex_last_price", "cex_best_bid", "cex_best_ask"}:
+                    if value <= 0:
+                        raise ValueError(f"exchange metric {field} must be positive")
+                elif value < 0:
+                    raise ValueError(f"exchange metric {field} cannot be negative")
+                numeric_values[metric] = float(value)
             rows.append(MarketObservation(
                 network_id=network_id, asset_identifier=asset_identifier,
                 venue_id=self.venue_id, metric_name=metric, value=value,
@@ -89,4 +97,7 @@ class CEXMarketDataProvider:
                             "network and asset identity supplied by caller; "
                             "venue activity does not establish project/company ownership.",
             ))
+        bid, ask = numeric_values.get("cex_best_bid"), numeric_values.get("cex_best_ask")
+        if bid is not None and ask is not None and bid > ask:
+            raise ValueError("exchange best bid cannot exceed best ask")
         return rows
