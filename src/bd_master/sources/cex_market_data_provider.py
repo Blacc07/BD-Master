@@ -1,0 +1,72 @@
+"""Normalize exact-pair CEX snapshots into provider-neutral observations.
+
+Callers must independently establish network, asset and exact venue pair identity.
+Venue-reported trading activity is never attributed to a project or company.
+"""
+from __future__ import annotations
+
+from bd_master.research.market_data import MarketObservation
+
+
+class CEXMarketDataProvider:
+    """Bridge an existing read-only exchange adapter into the observation model."""
+
+    def __init__(self, *, provider_id: str, venue_id: str, adapter, pair_field: str):
+        for name, value in (("provider_id", provider_id), ("venue_id", venue_id),
+                            ("pair_field", pair_field)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} is required")
+        if not callable(getattr(adapter, "fetch_snapshot", None)):
+            raise ValueError("adapter must expose fetch_snapshot")
+        self.provider_id = provider_id
+        self.venue_id = venue_id
+        self._adapter = adapter
+        self._pair_field = pair_field
+
+    def fetch_observations(self, network_id: str, asset_identifier: str,
+                           exact_pair: str) -> list[MarketObservation]:
+        if not all(isinstance(x, str) and x.strip()
+                   for x in (network_id, asset_identifier, exact_pair)):
+            raise ValueError("network, asset and exact exchange pair are required")
+        snapshot = self._adapter.fetch_snapshot(exact_pair)
+        if not isinstance(snapshot, dict) or snapshot.get(self._pair_field) != exact_pair:
+            raise ValueError("exchange snapshot does not match the requested exact pair")
+        observed_at = snapshot.get("observed_at")
+        ticker, book = snapshot.get("ticker_24h"), snapshot.get("order_book")
+        if (not isinstance(observed_at, str) or not observed_at.strip()
+                or not isinstance(ticker, dict) or not isinstance(book, dict)):
+            raise ValueError("exchange snapshot is missing timestamp, ticker or book")
+        ticker_url, book_url = ticker.get("source_url"), book.get("source_url")
+        if not all(isinstance(url, str) and url.startswith("https://")
+                   for url in (ticker_url, book_url)):
+            raise ValueError("exchange snapshot provenance URLs must use HTTPS")
+        metrics = [
+            (ticker, "last_price", "cex_last_price", "quote_asset", ticker_url),
+            (ticker, "base_volume", "cex_base_volume_24h", "base_asset/24h", ticker_url),
+            (book, "best_bid", "cex_best_bid", "quote_asset", book_url),
+            (book, "best_ask", "cex_best_ask", "quote_asset", book_url),
+            (book, "spread_bps", "cex_spread_bps", "basis_points", book_url),
+            (book, "best_bid_quote_notional", "cex_best_bid_quote_notional", "quote_asset", book_url),
+            (book, "best_ask_quote_notional", "cex_best_ask_quote_notional", "quote_asset", book_url),
+        ]
+        if "quote_volume" in ticker:
+            metrics.append((ticker, "quote_volume", "cex_quote_volume_24h", "quote_asset/24h", ticker_url))
+        if "trade_count" in ticker:
+            metrics.append((ticker, "trade_count", "cex_trade_count_24h", "trades/24h", ticker_url))
+        rows = []
+        for source, field, metric, unit, url in metrics:
+            value = source.get(field)
+            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+                raise ValueError(f"exchange metric {field} must be numeric or unavailable")
+            rows.append(MarketObservation(
+                network_id=network_id, asset_identifier=asset_identifier,
+                venue_id=self.venue_id, metric_name=metric, value=value,
+                unit=unit, period_start=None, period_end=observed_at,
+                provider_id=self.provider_id, source_url=url,
+                retrieved_at=observed_at,
+                verification_status="UNVERIFIED" if value is not None else "UNAVAILABLE",
+                methodology="Read-only exchange-reported exact-pair snapshot; "
+                            "network and asset identity supplied by caller; "
+                            "venue activity does not establish project/company ownership.",
+            ))
+        return rows
