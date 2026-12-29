@@ -14,7 +14,7 @@ LEGACY_MAJORS = {
     "aws-actions/configure-aws-credentials": {"v4", "v5"},
 }
 
-USES_PATTERN = re.compile(r"^\s*uses:\s*([^\s#]+)", re.MULTILINE)
+USES_PATTERN = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)", re.MULTILINE)
 
 
 def find_workflow_violations(workflow_root: Path) -> list[str]:
