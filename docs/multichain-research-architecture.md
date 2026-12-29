@@ -1,0 +1,127 @@
+# Multi-chain research architecture and provider assessment
+
+**Budget:** $0 for paid data, enrichment, APIs or contact databases.  
+**Boundary:** read-only public research. No trading, signing, wallet access or transaction submission.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  R[Chain Registry] --> A[Provider Adapter Registry]
+  A --> O[On-chain observations]
+  A --> D[DEX market observations]
+  A --> C[CEX market observations]
+  O --> N[Normalized evidence ledger]
+  D --> N
+  C --> N
+  N --> Q[Existing qualification engine]
+  Q --> H[Human review and evidence dispositions]
+  P[Official project / company sources] --> N
+  L[Terms, quota, freshness and source health] --> A
+```
+
+The chain registry is descriptive metadata, not a claim that every network is integrated. On-chain, DEX and CEX data remain separate. Raw market observations cannot become qualification evidence without the existing identity, source and human-review controls. No token is linked to a company by ticker alone.
+
+## Chain registry status (2026-12-29)
+
+| Group | Network | Status | Actual coverage / limitation |
+|---|---|---|---|
+| L1 | Bitcoin | RESEARCH_ONLY | No UTXO adapter |
+| L1 | Ethereum | PARTIALLY_SUPPORTED | Address-driven DEX Screener pair data; no on-chain indexer |
+| L1 | Solana | PARTIALLY_SUPPORTED | Address-driven DEX pair data; no Solana RPC/indexer |
+| L1 | BNB Smart Chain | PARTIALLY_SUPPORTED | Address-driven DEX pair data; no chain indexer |
+| L1 | TRON | RESEARCH_ONLY | No TRON adapter |
+| L1 | Hyperliquid | RESEARCH_ONLY | No Hyperliquid market adapter |
+| L1 | Avalanche | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| L1 | Sui | RESEARCH_ONLY | No Sui adapter |
+| L1 | Aptos | RESEARCH_ONLY | No Aptos adapter |
+| L1 | Cardano | RESEARCH_ONLY | No Cardano indexer |
+| L1 | TON | RESEARCH_ONLY | No TON adapter |
+| L1 | NEAR | RESEARCH_ONLY | No NEAR adapter |
+| L1 | XRP Ledger | RESEARCH_ONLY | No XRPL adapter |
+| L1 | Stellar | RESEARCH_ONLY | No Horizon/Soroban adapter |
+| L1 | Internet Computer | RESEARCH_ONLY | No ICP adapter |
+| L2 | Base | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| L2 | Arbitrum One | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| L2 | OP Mainnet | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| L2 | Polygon PoS | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| L2 | Starknet | RESEARCH_ONLY | No Cairo/Starknet adapter |
+| L2 | Linea | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| L2 | Scroll | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| L2 | Mantle | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| L2 | Celo | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| L2 | SKALE | RESEARCH_ONLY | No verified general adapter |
+| L2 | Stacks | RESEARCH_ONLY | No Stacks adapter |
+| Interop | Polkadot | RESEARCH_ONLY | No Substrate adapter |
+| Interop | Cosmos Hub | RESEARCH_ONLY | Per-chain adapters required |
+| Interop | Noble | RESEARCH_ONLY | No Noble adapter |
+| Privacy/legacy | Monero | RESEARCH_ONLY | Privacy limits public attribution |
+| Privacy/legacy | Zcash | RESEARCH_ONLY | Shielded activity not generally attributable |
+| Privacy/legacy | Ethereum Classic | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| Privacy/legacy | Bitcoin Cash | RESEARCH_ONLY | No BCH UTXO adapter |
+| Privacy/legacy | Dogecoin | RESEARCH_ONLY | No Dogecoin adapter |
+| Privacy/legacy | Tezos | RESEARCH_ONLY | No TzKT adapter |
+| Privacy/legacy | Nano | RESEARCH_ONLY | No Nano adapter |
+| Privacy/legacy | Hedera | RESEARCH_ONLY | No Mirror Node adapter |
+
+**Meaning:** PARTIALLY_SUPPORTED means the existing DEX Screener adapter can query a supplied exact network slug and token address and return pair-level metrics where the provider returns them. It does not mean a full network integration, verified token discovery, RPC coverage or on-chain activity coverage. RESEARCH_ONLY means no chain-specific adapter is implemented in this repository. None is labelled SUPPORTED in this initial registry.
+
+## Provider / endpoint matrix
+
+| Provider | Category | Access observed in code | Data currently used | Commercial-use position |
+|---|---|---|---|---|
+| DEX Screener | DEX | Public no-key endpoints in adapter | Pair lookup by exact chain slug + token address; liquidity, 24h volume, buys/sells, price when returned | Terms and redistribution rights require review before production reliance |
+| Sourcify | Contract identity | Public no-key endpoint in adapter | EVM verified-contract registry lookup | Terms / attribution review required |
+| DefiLlama Stablecoins | On-chain context | Public no-key endpoint in adapter | Aggregate stablecoin supply context only; explicitly not payment activity | Terms and commercial-use review required |
+| Binance Spot | CEX | Public no-key market endpoints | Exact-symbol ticker and order book for one venue | Terms review required; not default market source |
+| GeckoTerminal | DEX | Not integrated | Candidate provider for further evaluation | Do not assume unrestricted commercial API |
+| CoinGecko | Asset identity / market | Not integrated | Candidate; free-tier limits and commercial terms require review | Not production dependency |
+| RootData | Project / people | Not integrated | Candidate; access and licensing unclear for this budget | Do not scrape or bypass |
+| GitHub public API | Development | Not integrated as chain market source | Candidate for public repository activity | Respect API limits and terms |
+| Public RPC / explorers | On-chain | No generic adapter | Chain-specific research targets only | Endpoint-specific rate and commercial review required |
+| Other CEX public APIs | CEX | Not integrated | Provider candidates, one venue at a time | Terms review per exchange |
+
+No provider is declared approved for commercial redistribution by virtue of having a public endpoint. Production provider approval requires recorded terms URL, access model, rate limits, attribution and commercial-use review.
+
+## Current data model
+
+The SQLite schema adds `chains`, `data_providers`, `provider_endpoints`, `provider_quotas`, `market_observations` and `onchain_observations`. Metrics are text-preserved values with explicit units, period, provider, source URL, retrieval time, freshness, verification and methodology. Missing values remain NULL; they are never converted to zero. Conflicting provider observations are retained as separate rows.
+
+Existing DEX observations remain pair-level and are not summed across pools or chains. CEX data is exchange-specific. Aggregate stablecoin supply remains context only.
+
+## Qualification and commercial safeguards
+
+- Binance is one optional CEX source, not a market-wide proxy.
+- A DEX-only token can enter research without a Binance listing, but DEX data alone does not satisfy issuer identity, company legitimacy, capacity-to-pay or buyer-intent requirements.
+- Token identity is network ID + contract/mint/asset identifier, never ticker alone.
+- TVL is not executable order-book liquidity.
+- Stablecoin supply/transfers do not prove merchant payment revenue, active card users or payment adoption.
+- Unsupported metrics are NULL/UNAVAILABLE; no fabricated zero.
+- Provider disagreement is retained and flagged, not silently reconciled.
+- Competitors, internal hiring, venue partner programs and provider activity remain excluded from paid-buyer classifications under existing rules.
+- A company can hold separate HFT/market-making and payment opportunities without duplicating its company identity.
+- No paid APIs, paid enrichment, purchased contacts, account scraping, wallet signing, trading or transaction execution.
+
+## Test / acceptance report
+
+Initial implementation acceptance for this increment:
+- Registry includes all 37 named network targets from the memo.
+- Unique canonical IDs; ticker symbols are not lookup identifiers.
+- Each network has explicit status and limitations.
+- Ethereum, Solana, BNB Chain, Avalanche, Base, Arbitrum, Optimism, Polygon, Linea, Scroll, Mantle, Celo and ETC are explicitly PARTIALLY_SUPPORTED only for address-driven DEX pair observations.
+- Remaining networks are RESEARCH_ONLY.
+- No network is overstated as fully SUPPORTED.
+- Unit tests cover registry completeness, status integrity, network-ID identity and partial-vs-full boundaries.
+
+Not yet accepted:
+- Live response evidence for one real token on every network marked SUPPORTED (none marked SUPPORTED).
+- Generic chain-specific on-chain adapters, full DEX token discovery, multi-CEX comparison, 30-day historical DEX metrics, decision-maker integration, and independent commercial-use approval.
+- A $0 free endpoint being technically accessible does not prove its commercial rights.
+
+## Next engineering increments
+
+1. Add provider policy/terms metadata and live endpoint health probes with cache, bounded rate limits and quota telemetry.
+2. Add an explicit multi-provider observation normalizer and conflict detector.
+3. Add chain-specific on-chain adapters in priority order only after source terms and live response tests.
+4. Expand DEX history and independent CEX sources.
+5. Add evidence-gated links to qualification; preserve existing hard gates and human review.
