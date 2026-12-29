@@ -12,6 +12,7 @@ from bd_master.research.market_data import MarketObservation
 from bd_master.sources.hyperliquid_research import HyperliquidPerpetualMarkets
 from bd_master.sources.evm_rpc_research import EVMTokenContractResearch
 from bd_master.sources.solana_rpc_research import SolanaTokenResearch
+from bd_master.sources.sui_rpc_research import SuiCoinResearch
 from bd_master.sources.contract_and_dex_research import (
     DexScreenerTokenDiscovery,
     DexScreenerTokenPairs,
@@ -43,12 +44,13 @@ class PriorityChainDexResearch:
 
     provider_id = "dexscreener"
 
-    def __init__(self, adapter: DexScreenerTokenPairs | None = None, discovery_adapter: DexScreenerTokenDiscovery | None = None, hyperliquid_adapter: HyperliquidPerpetualMarkets | None = None, evm_adapter: EVMTokenContractResearch | None = None, solana_adapter: SolanaTokenResearch | None = None):
+    def __init__(self, adapter: DexScreenerTokenPairs | None = None, discovery_adapter: DexScreenerTokenDiscovery | None = None, hyperliquid_adapter: HyperliquidPerpetualMarkets | None = None, evm_adapter: EVMTokenContractResearch | None = None, solana_adapter: SolanaTokenResearch | None = None, sui_adapter: SuiCoinResearch | None = None):
         self.adapter = adapter or DexScreenerTokenPairs()
         self.discovery_adapter = discovery_adapter or DexScreenerTokenDiscovery()
         self.hyperliquid_adapter = hyperliquid_adapter or HyperliquidPerpetualMarkets()
         self.evm_adapter = evm_adapter or EVMTokenContractResearch()
         self.solana_adapter = solana_adapter or SolanaTokenResearch()
+        self.sui_adapter = sui_adapter or SuiCoinResearch()
 
     @staticmethod
     def provider_slug(network_id: str) -> str:
@@ -76,6 +78,11 @@ class PriorityChainDexResearch:
         """Fetch chain-verified contract observations on configured EVM networks."""
         self.provider_slug(network_id)
         return self.evm_adapter.fetch_token_observations(network_id, token_address)
+
+    def fetch_sui_coin_observations(self, coin_type: str) -> list[MarketObservation]:
+        """Fetch native Sui coin metadata and supply via public read-only RPC."""
+        self.provider_slug("sui")
+        return self.sui_adapter.fetch_coin_observations(coin_type)
 
     def fetch_solana_token_observations(self, mint_address: str) -> list[MarketObservation]:
         """Fetch finalized native Solana mint observations via public RPC."""
