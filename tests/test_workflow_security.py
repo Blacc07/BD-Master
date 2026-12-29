@@ -164,3 +164,14 @@ def test_restore_drill_uses_production_restore_command_and_is_main_only():
     assert 'if [ -e "$wrong_target" ]; then' in workflow
     assert 'trap cleanup EXIT' in workflow
     assert 'cp "$source_db" "$restored_db"' not in workflow
+
+
+def test_production_state_writers_are_serialized_and_time_bounded():
+    daily = Path(".github/workflows/daily-discovery.yml").read_text()
+    audit = Path(".github/workflows/audit-outbox-delivery.yml").read_text()
+    assert "timeout-minutes: 45" in daily
+    assert "timeout-minutes: 15" in audit
+    assert "group: bd-master-daily-discovery" in daily
+    assert "group: bd-master-daily-discovery" in audit
+    assert "cancel-in-progress: false" in daily
+    assert "cancel-in-progress: false" in audit
