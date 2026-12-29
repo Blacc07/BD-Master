@@ -221,3 +221,64 @@ def test_provider_preserves_case_sensitive_non_evm_token_identity():
     )
     assert rows
     assert {row.venue_id for row in rows} == {"dex:test:valid"}
+
+
+def test_provider_rejects_naive_observation_timestamp():
+    import pytest
+
+    class NaiveTimestampPairs(FakePairs):
+        def fetch_pairs(self, chain_id, token_address):
+            result = super().fetch_pairs(chain_id, token_address)
+            result["observed_at"] = "2026-12-29T12:00:00"
+            return result
+
+    with pytest.raises(ValueError, match="must include a timezone"):
+        DexScreenerMarketDataProvider(NaiveTimestampPairs()).fetch_observations(
+            "eip155:1", "0xabc"
+        )
+
+
+def test_provider_rejects_source_url_with_embedded_credentials():
+    import pytest
+
+    class CredentialUrlPairs(FakePairs):
+        def fetch_pairs(self, chain_id, token_address):
+            result = super().fetch_pairs(chain_id, token_address)
+            result["source_url"] = "https://user:secret@api.dexscreener.com/data"
+            return result
+
+    with pytest.raises(ValueError, match="without credentials"):
+        DexScreenerMarketDataProvider(CredentialUrlPairs()).fetch_observations(
+            "eip155:1", "0xabc"
+        )
+
+
+@pytest.mark.parametrize("invalid_metric", [-1, True, float("inf"), float("nan"), "100"])
+def test_provider_rejects_invalid_market_metric_values(invalid_metric):
+    import pytest
+
+    class InvalidMetricPairs(FakePairs):
+        def fetch_pairs(self, chain_id, token_address):
+            result = super().fetch_pairs(chain_id, token_address)
+            result["pairs"][0]["liquidity_usd"] = invalid_metric
+            return result
+
+    with pytest.raises(ValueError, match="invalid non-negative metric"):
+        DexScreenerMarketDataProvider(InvalidMetricPairs()).fetch_observations(
+            "eip155:1", "0xabc"
+        )
+
+
+def test_provider_rejects_fractional_transaction_counts():
+    import pytest
+
+    class FractionalCountPairs(FakePairs):
+        def fetch_pairs(self, chain_id, token_address):
+            result = super().fetch_pairs(chain_id, token_address)
+            result["pairs"][0]["buys_24h"] = 1.5
+            return result
+
+    with pytest.raises(ValueError, match="must be an integer"):
+        DexScreenerMarketDataProvider(FractionalCountPairs()).fetch_observations(
+            "eip155:1", "0xabc"
+        )
