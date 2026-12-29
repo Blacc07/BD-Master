@@ -49,6 +49,10 @@ def _post_info(payload: dict):
 def _number(value, field: str, *, allow_negative: bool = False) -> float | None:
     if value is None:
         return None
+    # bool is an int subclass in Python; it must never become a plausible
+    # provider-reported price, funding rate, volume or open-interest value.
+    if isinstance(value, bool):
+        raise HyperliquidSourceUnavailable(f"Invalid Hyperliquid field: {field}")
     try:
         result = float(value)
     except (TypeError, ValueError) as exc:
