@@ -203,3 +203,31 @@ def test_dexscreener_rejects_fractional_transaction_counts():
     }
     with pytest.raises(ResearchSourceUnavailable):
         DexScreenerTokenPairs(lambda url: [pair]).fetch_pairs("ethereum", ADDRESS)
+
+
+def test_dexscreener_preserves_case_sensitive_solana_mint_identity():
+    mint = "So11111111111111111111111111111111111111112"
+    wrong_case = mint.swapcase()
+    payload = [
+        {"chainId": "solana", "pairAddress": "wrong", "baseToken": {"address": wrong_case},
+         "quoteToken": {"address": "USDC"}, "liquidity": {"usd": 999999}},
+        {"chainId": "solana", "pairAddress": "valid", "baseToken": {"address": mint},
+         "quoteToken": {"address": "USDC"}, "liquidity": {"usd": 100}},
+    ]
+    result = DexScreenerTokenPairs(lambda url: payload).fetch_pairs("solana", mint)
+    assert result["pair_count"] == 1
+    assert result["pairs"][0]["pair_address"] == "valid"
+
+
+def test_dexscreener_preserves_case_sensitive_move_type_identity():
+    asset = "0x2::MyModule::MyCoin"
+    wrong_case = "0x2::mymodule::MyCoin"
+    payload = [
+        {"chainId": "sui", "pairAddress": "wrong", "baseToken": {"address": wrong_case},
+         "quoteToken": {"address": "0x2::sui::SUI"}},
+        {"chainId": "sui", "pairAddress": "valid", "baseToken": {"address": asset},
+         "quoteToken": {"address": "0x2::sui::SUI"}},
+    ]
+    result = DexScreenerTokenPairs(lambda url: payload).fetch_pairs("sui", asset)
+    assert result["pair_count"] == 1
+    assert result["pairs"][0]["pair_address"] == "valid"
