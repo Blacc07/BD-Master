@@ -145,3 +145,10 @@ The SQLite persistence layer independently repeats measurement-period validation
 
 
 CEX normalization also rejects fractional 24-hour trade counts and checks provider-reported spread basis points against the spread implied by best bid/ask (with a small rounding tolerance). This prevents inconsistent book snapshots from being used in venue comparisons.
+
+
+### DEX token discovery feed hardening
+
+The discovery adapter now validates EVM candidate IDs as 20-byte hexadecimal contract addresses and Sui/Aptos candidates as Move type identifiers. Candidate project URLs, icons and social/website links are retained only when they are credential-free HTTPS URLs on the default HTTPS port; untrusted links are dropped and descriptions are bounded. Each discovery signal carries its endpoint URL and observation timestamp. This is still a promotion/profile feed, not exhaustive token discovery, issuer verification or proof of buyer intent. Boost/paid-promotion appearance must never be interpreted as willingness to buy BD Master services.
+
+Official endpoint reference: https://docs.dexscreener.com/api/reference (latest profiles and boost feeds; documented 60 requests/minute). Provider commercial-use and redistribution terms remain REVIEW_REQUIRED pending a dated legal/terms review.
