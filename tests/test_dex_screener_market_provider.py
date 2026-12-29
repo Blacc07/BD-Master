@@ -35,10 +35,10 @@ class FakePairs:
 def test_provider_normalizes_pair_metrics_and_preserves_provenance():
     source = FakePairs()
     provider = DexScreenerMarketDataProvider(source)
-    rows = provider.fetch_observations("ethereum", "0xabc")
+    rows = provider.fetch_observations("eip155:1", "0xabc")
     assert source.calls == [("ethereum", "0xabc")]
     assert len(rows) == 10
-    assert rows[0].network_id == "ethereum"
+    assert rows[0].network_id == "eip155:1"
     assert rows[0].asset_identifier == "0xabc"
     assert rows[0].venue_id == "dex:uniswap:0xpool"
     assert rows[0].metric_name == "dex_price_usd"
@@ -66,7 +66,7 @@ def test_provider_rejects_networks_outside_initial_allowlist():
 
 def test_dex_provider_allowlist_covers_all_thirteen_initial_networks():
     assert set(CHAIN_SLUGS) == {
-        "ethereum", "solana", "bnb-smart-chain", "base", "arbitrum",
-        "polygon", "tron", "avalanche", "ton", "sui", "aptos",
-        "optimism", "hyperliquid",
+        "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+        "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
+        "eip155:10", "hyperliquid",
     }
