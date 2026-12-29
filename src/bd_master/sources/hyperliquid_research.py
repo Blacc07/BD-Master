@@ -46,14 +46,14 @@ def _post_info(payload: dict):
         raise HyperliquidSourceUnavailable("Hyperliquid returned invalid JSON") from exc
 
 
-def _number(value, field: str) -> float | None:
+def _number(value, field: str, *, allow_negative: bool = False) -> float | None:
     if value is None:
         return None
     try:
         result = float(value)
     except (TypeError, ValueError) as exc:
         raise HyperliquidSourceUnavailable(f"Invalid Hyperliquid field: {field}") from exc
-    if not math.isfinite(result) or result < 0:
+    if not math.isfinite(result) or (result < 0 and not allow_negative):
         raise HyperliquidSourceUnavailable(f"Invalid Hyperliquid field: {field}")
     return result
 
@@ -96,7 +96,7 @@ class HyperliquidPerpetualMarkets:
         )
         rows = []
         for field, metric, unit in fields:
-            value = _number(context.get(field), field)
+            value = _number(context.get(field), field, allow_negative=(field == "funding"))
             if value is None:
                 continue
             rows.append(MarketObservation(
