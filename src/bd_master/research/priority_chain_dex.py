@@ -37,8 +37,9 @@ class PriorityChainDexResearch:
 
     provider_id = "dexscreener"
 
-    def __init__(self, adapter: DexScreenerTokenPairs | None = None):
+    def __init__(self, adapter: DexScreenerTokenPairs | None = None, discovery_adapter: DexScreenerTokenDiscovery | None = None):
         self.adapter = adapter or DexScreenerTokenPairs()
+        self.discovery_adapter = discovery_adapter or DexScreenerTokenDiscovery()
 
     @staticmethod
     def provider_slug(network_id: str) -> str:
@@ -56,12 +57,7 @@ class PriorityChainDexResearch:
             raise ValueError("network_ids must be a non-empty explicit priority list")
         # Validate the entire request before any outbound call.
         slugs = sorted({self.provider_slug(network_id) for network_id in network_ids})
-        discovery = DexScreenerTokenDiscovery(
-            fetch_json=getattr(self.adapter, "_fetch_json", None) or __import__(
-                "bd_master.sources.contract_and_dex_research", fromlist=["_read_json"]
-            )._read_json
-        )
-        result = discovery.discover(slugs, include_boosts=include_boosts)
+        result = self.discovery_adapter.discover(slugs, include_boosts=include_boosts)
         result["network_ids"] = sorted(set(network_ids))
         result["coverage_status"] = "PARTIALLY_SUPPORTED"
         result["coverage_scope"] = "latest public token profiles and promotion feeds only"
