@@ -6,7 +6,10 @@ asset discovery, Hyperliquid perpetual data, or issuer attribution.
 from __future__ import annotations
 
 from bd_master.research.chain_registry import get_chain
-from bd_master.sources.contract_and_dex_research import DexScreenerTokenPairs
+from bd_master.sources.contract_and_dex_research import (
+    DexScreenerTokenDiscovery,
+    DexScreenerTokenPairs,
+)
 
 
 # Provider's chain slug is distinct from CAIP/network IDs and display names.
@@ -47,6 +50,22 @@ class PriorityChainDexResearch:
         if chain.integration_status != "PARTIALLY_SUPPORTED":
             raise ValueError("network is not enabled for priority DEX research")
         return PRIORITY_CHAIN_SLUGS[network_id]
+
+    def discover_candidates(self, network_ids: list[str], *, include_boosts: bool = True) -> dict:
+        if not isinstance(network_ids, list) or not network_ids:
+            raise ValueError("network_ids must be a non-empty explicit priority list")
+        # Validate the entire request before any outbound call.
+        slugs = sorted({self.provider_slug(network_id) for network_id in network_ids})
+        discovery = DexScreenerTokenDiscovery(
+            fetch_json=getattr(self.adapter, "_fetch_json", None) or __import__(
+                "bd_master.sources.contract_and_dex_research", fromlist=["_read_json"]
+            )._read_json
+        )
+        result = discovery.discover(slugs, include_boosts=include_boosts)
+        result["network_ids"] = sorted(set(network_ids))
+        result["coverage_status"] = "PARTIALLY_SUPPORTED"
+        result["coverage_scope"] = "latest public token profiles and promotion feeds only"
+        return result
 
     def fetch_token_pairs(self, network_id: str, token_identifier: str) -> dict:
         slug = self.provider_slug(network_id)
