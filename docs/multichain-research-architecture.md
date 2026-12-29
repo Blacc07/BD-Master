@@ -68,7 +68,7 @@ For the initial 13, Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, Avalanch
 | L1 | Hyperliquid | PARTIALLY_SUPPORTED | Native perp mark/oracle price, funding, open interest and 24h notional context; no depth snapshots or historical candles |
 | L1 | Avalanche | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
 | L1 | Sui | PARTIALLY_SUPPORTED | Native Move coin metadata + total supply and address-driven DEX pair data; no transaction history |
-| L1 | Aptos | PARTIALLY_SUPPORTED | Legacy CoinInfo decimals + ledger version; no modern Fungible Asset coverage or transaction history |
+| L1 | Aptos | PARTIALLY_SUPPORTED | Legacy CoinInfo and modern Fungible Asset metadata decimals + ledger version; no supply, balances, holders or transfer history |
 | L1 | Cardano | RESEARCH_ONLY | No Cardano indexer |
 | L1 | TON | PARTIALLY_SUPPORTED | Masterchain sequence + exact raw-format account balance; no jetton supply or transaction history |
 | L1 | NEAR | RESEARCH_ONLY | No NEAR adapter |
@@ -177,3 +177,6 @@ Kraken and Coinbase are exposed through the priority-chain research facade as se
 Kraken and Coinbase snapshots can now be converted through `research/cex_observations.py` into the shared `MarketObservation` contract and are exposed through the priority-chain research facade. The caller must supply the exact exchange product/pair, base asset identity and quote currency; the adapter never infers these from a ticker. The normalized metrics include last price, rolling 24-hour base volume, best bid/ask, midpoint, spread in basis points and top-level bid/ask quote notional. Source URLs, provider IDs, retrieval time, units and the rolling 24-hour period are retained. Missing values are omitted, never filled with zero.
 
 CEX rows use `exchange:<venue>` as the network namespace and the exchange as venue ID. Different exchanges remain separate observations; they are not falsely treated as conflicting observations of the same order book. The records remain `UNVERIFIED` until the exact product/base/quote mapping and provider response are independently checked. This is a normalized evidence layer, not yet a historical time-series store or automated cross-venue arbitrage/price comparison.
+
+
+Cross-venue CEX comparisons use `compare_cross_venue_observations`, which groups only identical asset identifiers, metrics, units and measurement periods while deliberately excluding venue/network namespace. It flags configurable differences (default 1%) and preserves all venue-specific source rows. This detects inconsistent snapshots; it does not imply arbitrage opportunity or executable profitability. Different quote currencies or measurement windows are not comparable and remain separate.
