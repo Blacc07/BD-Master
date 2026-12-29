@@ -52,8 +52,10 @@ class AptosCoinResearch:
             raise ValueError("coin_type must be an exact fully-qualified Move type")
         address, module, struct = match.groups()
         ledger = self._fetch_json(self.endpoint)
-        if not isinstance(ledger, dict) or not isinstance(ledger.get("chain_id"), str):
-            raise AptosSourceUnavailable("Invalid Aptos ledger identity response")
+        if (not isinstance(ledger, dict) or not isinstance(ledger.get("chain_id"), str)
+                or not isinstance(ledger.get("ledger_version"), str)
+                or not ledger["ledger_version"].isdigit()):
+            raise AptosSourceUnavailable("Invalid Aptos ledger identity/version response")
         if ledger["chain_id"] != "1":
             raise AptosSourceUnavailable("Aptos endpoint is not mainnet chain ID 1")
         resource_type = f"0x1::coin::CoinInfo<{address}::{module}::{struct}>"
@@ -73,7 +75,7 @@ class AptosCoinResearch:
         return {"network_id": "aptos", "coin_type": f"{address}::{module}::{struct}",
             "name": name, "symbol": symbol, "decimals": decimals,
             "source_url": url, "retrieved_at": datetime.now(timezone.utc).isoformat(),
-            "ledger_version": int(ledger.get("ledger_version", 0)),
+            "ledger_version": int(ledger["ledger_version"]),
             "verification_status": "UNVERIFIED",
             "coverage_note": "Legacy CoinInfo only; modern Fungible Asset metadata may not be represented."}
 
