@@ -231,3 +231,30 @@ def test_cex_provider_rejects_non_finite_market_metrics(value):
     )
     with pytest.raises(ValueError, match="finite numeric"):
         provider.fetch_observations("eip155:1", "0xasset")
+
+
+@pytest.mark.parametrize(
+    "mutate, message",
+    [
+        (lambda result: result["ticker_24h"].update(trade_count=1.5),
+         "trade count must be an integer"),
+        (lambda result: result["order_book"].update(spread_bps=80.0),
+         "spread is inconsistent"),
+    ],
+)
+def test_cex_provider_rejects_fractional_trade_count_and_inconsistent_spread(mutate, message):
+    exchange = FakeExchange()
+    original = exchange.fetch_snapshot
+
+    def malformed(pair):
+        result = original(pair)
+        mutate(result)
+        return result
+
+    exchange.fetch_snapshot = malformed
+    provider = CEXMarketDataProvider(
+        provider_id="coinbase-exchange-public", venue_id="cex:coinbase",
+        adapter=exchange, pair_field="product_id", exact_pair="ETH-USD",
+    )
+    with pytest.raises(ValueError, match=message):
+        provider.fetch_observations("eip155:1", "0xasset")
