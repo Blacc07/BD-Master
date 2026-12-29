@@ -63,3 +63,43 @@ def test_aptos_coin_metadata_preserves_source_url_and_exact_move_type():
     assert metadata["source_url"] == seen[-1]
     assert metadata["ledger_version"] == 42
     assert "/resource/" in metadata["source_url"]
+
+
+FA_ADDRESS = "0xabc"
+
+
+def test_aptos_modern_fungible_asset_metadata_and_observations():
+    def fetch(url):
+        if url.endswith("/v1"):
+            return {"chain_id": "1", "ledger_version": "900"}
+        assert "/resource/0x1%3A%3Afungible_asset%3A%3AMetadata" in url
+        return {"data": {"name": "Example Asset", "symbol": "EXA", "decimals": 6}}
+    adapter = AptosCoinResearch(fetch)
+    metadata = adapter.fetch_fungible_asset_metadata(FA_ADDRESS)
+    assert metadata["metadata_address"] == FA_ADDRESS
+    assert metadata["symbol"] == "EXA"
+    assert metadata["decimals"] == 6
+    rows = adapter.fetch_fungible_asset_observations(FA_ADDRESS)
+    assert {row.metric_name for row in rows} == {"aptos_fa_decimals", "aptos_ledger_version"}
+    assert next(row for row in rows if row.metric_name == "aptos_fa_decimals").value == 6
+
+
+def test_aptos_fungible_asset_rejects_bad_address_before_network_call():
+    calls = []
+    with pytest.raises(ValueError, match="metadata_address"):
+        AptosCoinResearch(lambda url: calls.append(url)).fetch_fungible_asset_metadata("APT")
+    assert calls == []
+
+
+def test_aptos_fungible_asset_missing_resource_is_not_zero_supply():
+    def fetch(url):
+        return {"chain_id": "1", "ledger_version": "12"} if url.endswith("/v1") else None
+    assert AptosCoinResearch(fetch).fetch_fungible_asset_observations(FA_ADDRESS) == []
+
+
+def test_aptos_fungible_asset_rejects_invalid_decimals():
+    def fetch(url):
+        return {"chain_id": "1", "ledger_version": "12"} if url.endswith("/v1") else {
+            "data": {"name": "Example", "symbol": "EX", "decimals": True}}
+    with pytest.raises(AptosSourceUnavailable, match="decimals"):
+        AptosCoinResearch(fetch).fetch_fungible_asset_metadata(FA_ADDRESS)
