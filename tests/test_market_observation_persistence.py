@@ -1,0 +1,74 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from bd_master.database.repository import SQLiteRepository
+from bd_master.research.market_data import MarketObservation
+
+
+def _repo(tmp_path):
+    repository = SQLiteRepository(tmp_path / "research.sqlite")
+    with repository._connect() as connection:
+        connection.execute(
+            """INSERT INTO data_providers(
+               provider_id,provider_name,provider_category,access_model,
+               commercial_use_status,notes)
+               VALUES('test-cex','Test CEX','CEX','PUBLIC_NO_KEY','REVIEW_REQUIRED','fixture')"""
+        )
+    return repository
+
+
+def _observation(*, retrieved_at=None, source_url="https://api.example.test/ticker"):
+    return MarketObservation(
+        network_id="eip155:1", asset_identifier="0x" + "a" * 40,
+        venue_id="kraken:ETH-USD", metric_name="cex_last_price", value=2500.5,
+        unit="USD_per_base", period_start=None, period_end=None,
+        provider_id="test-cex", source_url=source_url,
+        retrieved_at=retrieved_at or datetime.now(timezone.utc).isoformat(),
+        verification_status="UNVERIFIED", methodology="test snapshot",
+    )
+
+
+def test_market_observations_persist_and_retain_provenance(tmp_path):
+    repository = _repo(tmp_path)
+    ids = repository.save_market_observations([_observation()])
+    assert len(ids) == 1
+    rows = repository.list_market_observations(network_id="eip155:1")
+    assert rows[0]["observation_id"] == ids[0]
+    assert rows[0]["asset_identifier"] == "0x" + "a" * 40
+    assert rows[0]["provider_id"] == "test-cex"
+    assert rows[0]["source_url"] == "https://api.example.test/ticker"
+    assert rows[0]["freshness_status"] == "FRESH"
+    assert rows[0]["verification_status"] == "UNVERIFIED"
+    assert float(rows[0]["metric_value"]) == 2500.5
+
+
+def test_old_market_observation_is_persisted_as_stale_not_discarded(tmp_path):
+    repository = _repo(tmp_path)
+    old = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+    repository.save_market_observations([_observation(retrieved_at=old)])
+    rows = repository.list_market_observations(metric_name="cex_last_price")
+    assert rows[0]["freshness_status"] == "STALE"
+
+
+def test_market_observation_rejects_unregistered_provider(tmp_path):
+    repository = SQLiteRepository(tmp_path / "research.sqlite")
+    with pytest.raises(Exception):
+        repository.save_market_observations([_observation()])
+
+
+@pytest.mark.parametrize("url", [
+    "http://api.example.test/ticker",
+    "https://user:secret@api.example.test/ticker",
+    "https://api.example.test:444/ticker",
+])
+def test_market_observation_rejects_insecure_or_credentialed_source_url(tmp_path, url):
+    repository = _repo(tmp_path)
+    with pytest.raises(ValueError, match="HTTPS"):
+        repository.save_market_observations([_observation(source_url=url)])
+
+
+def test_market_observation_rejects_naive_timestamp(tmp_path):
+    repository = _repo(tmp_path)
+    with pytest.raises(ValueError, match="timezone"):
+        repository.save_market_observations([_observation(retrieved_at="2026-12-29T12:00:00")])
