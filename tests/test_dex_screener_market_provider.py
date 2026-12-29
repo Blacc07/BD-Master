@@ -82,13 +82,14 @@ def test_dex_provider_snapshot_round_trips_through_real_sqlite_repository(tmp_pa
 
     repository = SQLiteRepository(tmp_path / "market.sqlite")
     with repository._connect() as connection:
-        connection.execute(
-            """INSERT INTO data_providers(
-               provider_id,provider_name,provider_category,access_model,
-               commercial_use_status,notes)
-               VALUES('dexscreener','DEX Screener','DEX','PUBLIC_NO_KEY',
-                      'REVIEW_REQUIRED','commercial-use review pending')"""
-        )
+        provider_row = connection.execute(
+            "SELECT commercial_use_status FROM data_providers WHERE provider_id='dexscreener'"
+        ).fetchone()
+        endpoint_row = connection.execute(
+            "SELECT endpoint_status FROM provider_endpoints WHERE endpoint_id='dexscreener.token-pairs.v1'"
+        ).fetchone()
+    assert provider_row["commercial_use_status"] == "REVIEW_REQUIRED"
+    assert endpoint_row["endpoint_status"] == "REVIEW_REQUIRED"
     provider = DexScreenerMarketDataProvider(FakePairs())
     result = collect_market_snapshots(repository, [provider], [
         SnapshotRequest("dexscreener", "eip155:1", "0xabc")
