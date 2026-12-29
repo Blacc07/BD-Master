@@ -82,3 +82,32 @@ Attach (never secrets): exact release SHA and successful push/PR run URLs; redac
 ## GitHub default-branch protection — verified 28 Dec 2026
 
 The active `Protect main` repository ruleset (ID `30732742`) targets the default branch and requires pull requests, one approval, stale-review dismissal, the `pytest` status check, review-thread resolution, and blocks branch deletion and non-fast-forward updates. The `pytest` context was verified against the actual `tests` workflow job. GitHub reports `main.protected=true`; issue #68 was closed after verification. The ruleset's strict up-to-date status-check policy is currently disabled; enabling it is recommended additional hardening. The production-state environment remains a separate acceptance gate.
+
+
+## 7. Hostless first-release operating profile (owner decision — 29 Dec 2026)
+
+A dedicated VPS, container host, DNS name or Microsoft Entra tenant administrator is **not required** for the first batch-processing release. BD Master can be operated as an on-demand GitHub Actions workload without an always-on reviewer web API.
+
+### Included in the hostless profile
+
+- GitHub-hosted runners execute manually dispatched discovery and qualification jobs.
+- SQLite is the run's working database; only authenticated, verified encrypted state is persisted between runs.
+- Reports remain encrypted before any public-repository artifact publication; never print prospect-level report data to Actions logs.
+- Production schedules remain disabled until two consecutive controlled runs, restore evidence, source terms review and owner acceptance are complete.
+- `BD_REVIEW_API_ENABLED` remains false. Do not deploy or expose the WSGI reviewer API.
+- Entra tenant/app registration and two-administrator bootstrap are deferred; they are required only if/when the hosted reviewer API is brought into service.
+- The initial shadow trial is internal and read-only with respect to external parties: discovery, source verification, classification, qualification, evidence review and internal export only. No email, messaging, trading, payment or other external action is authorized by the trial.
+
+### Review limitation
+
+This hostless profile does not provide a multi-user browser dashboard or production remote reviewer API. A human must inspect the generated trial report and approve any future operational use. Do not claim maker-checker reviewer identity is operationally enforced for a hosted service while the API is disabled. Before enabling persisted human review mutations, implement and verify an alternative identity/authorization path or configure a managed identity provider and independently authorized reviewer.
+
+### SQL and independent backup decision
+
+Do not migrate the live operational database to SQL merely to obtain a backup. SQL Server/PostgreSQL can be a secondary recovery destination only when it is a separate, independently administered instance with separate credentials, encryption at rest, client-side encrypted backup payloads, retention and a tested restore. A SQL database on the same host/account/credential boundary is not an independent backup. The current product is SQLite-oriented; an operational PostgreSQL migration requires a separately scoped adapter/migration project and full regression/restore testing.
+
+For the initial hostless release, retain SQLite and create an encrypted recovery copy outside the public repository/state branch (for example, an owner-controlled encrypted offline drive or an independently controlled private backup service). Verify restore to a fresh target. The GitHub encrypted state branch is persistence, not the sole disaster-recovery copy.
+
+### Release scope and explicit exclusions
+
+The hostless first release is a controlled prospect-discovery and qualification batch system, not an always-on SaaS/API service. It may be accepted only after its manual Actions workflows, environment secrets, ciphertext-only state, independent backup/restore, live-source smoke test, exact-head CI and real-prospect shadow trial pass. Entra and a hosted reviewer API are deferred scope, not silently waived controls. Any feature requiring live multi-user mutation, automated outreach, trading, custody or payments remains disabled.
