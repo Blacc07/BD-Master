@@ -63,3 +63,12 @@ def test_hyperliquid_negative_funding_rate_is_valid_market_data():
     rows = HyperliquidPerpetualMarkets(lambda request: data).fetch_observations("BTC")
     funding = next(row for row in rows if row.metric_name == "perp_funding_rate")
     assert funding.value == -0.0002
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_hyperliquid_rejects_boolean_values_for_numeric_market_metrics(value):
+    data = payload()
+    data[1][0]["markPx"] = value
+    adapter = HyperliquidPerpetualMarkets(lambda request: data)
+    with pytest.raises(HyperliquidSourceUnavailable, match="markPx"):
+        adapter.fetch_observations("BTC")
