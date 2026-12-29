@@ -160,3 +160,8 @@ Candidate records from profile and boost feeds are explicitly marked `PROMOTIONA
 ### Market observation time integrity
 
 The shared snapshot collector rejects provider timestamps more than five minutes in the future and rejects measurement windows ending materially after their retrieval timestamp. This check occurs before persistence and applies to every provider adapter, not only DEX Screener. It prevents future-dated source data from appearing fresh or contaminating time-series analysis. Historical observations remain allowed when their period boundaries are timezone-aware and ordered.
+
+
+### Exact asset identifier validation at the DEX boundary
+
+Before any DEX Screener lookup, the adapter validates the requested asset identifier against its network format: EVM networks require a 20-byte hexadecimal contract address; Solana requires a base58 mint-like identifier; TRON requires a Base58Check-style `T` address shape; Sui and Aptos require Move type identifiers. TON and Hyperliquid currently retain bounded provider-specific identifiers and should not be treated as canonicalized until dedicated format adapters are implemented. Invalid identifiers fail before network access. This prevents malformed symbols, truncated addresses and cross-network identifiers from being mistaken for exact token identity.
