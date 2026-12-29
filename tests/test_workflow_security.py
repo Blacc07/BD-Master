@@ -181,7 +181,7 @@ def test_zero_budget_batch_release_defers_hosted_reviewer_api_and_paid_services(
     readme = Path("README.md").read_text()
     operating_model = Path("docs/zero-budget-operating-model.md").read_text()
     owner_handoff = Path("docs/production-owner-handoff.md").read_text()
-    assert "manual, hostless batch application" in readme
+    assert "manually dispatched batch application" in readme
     assert "no always-on SaaS service" in operating_model
     assert "no VPS" in operating_model
     assert "BD_REVIEW_API_ENABLED must remain false" in owner_handoff
