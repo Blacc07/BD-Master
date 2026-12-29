@@ -6,6 +6,7 @@ MarketObservation records. It does not schedule itself or qualify prospects.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import islice
 from typing import Iterable
 
 from bd_master.research.market_data import MarketDataProvider, MarketObservation
@@ -44,7 +45,7 @@ def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider]
         if provider_id in provider_map:
             raise ValueError("provider_id values must be unique")
         provider_map[provider_id] = provider
-    request_list = list(requests)
+    request_list = list(islice(iter(requests), max_requests + 1))
     if len(request_list) > max_requests:
         raise ValueError("snapshot request count exceeds max_requests")
     if not request_list:
