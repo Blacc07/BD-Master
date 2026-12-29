@@ -101,6 +101,8 @@ class CEXMarketDataProvider:
                         raise ValueError(f"exchange metric {field} must be positive")
                 elif value < 0:
                     raise ValueError(f"exchange metric {field} cannot be negative")
+                if metric == "cex_trade_count_24h" and not float(value).is_integer():
+                    raise ValueError("exchange trade count must be an integer")
                 numeric_values[metric] = float(value)
             rows.append(MarketObservation(
                 network_id=network_id, asset_identifier=asset_identifier,
@@ -114,6 +116,13 @@ class CEXMarketDataProvider:
                             "venue activity does not establish project/company ownership.",
             ))
         bid, ask = numeric_values.get("cex_best_bid"), numeric_values.get("cex_best_ask")
-        if bid is not None and ask is not None and bid > ask:
-            raise ValueError("exchange best bid cannot exceed best ask")
+        if bid is not None and ask is not None:
+            if bid > ask:
+                raise ValueError("exchange best bid cannot exceed best ask")
+            reported_spread = numeric_values.get("cex_spread_bps")
+            midpoint = (bid + ask) / 2
+            implied_spread = ((ask - bid) / midpoint) * 10000 if midpoint else 0.0
+            if (reported_spread is not None
+                    and abs(reported_spread - implied_spread) > max(2.0, implied_spread * 0.05)):
+                raise ValueError("exchange reported spread is inconsistent with best bid and ask")
         return rows
