@@ -403,3 +403,75 @@ The trial remains OPEN / PARTIAL until:
 4. A fintech, PSP, platform or merchant explicitly seeks an external crypto/stablecoin payment integration supplier with a live scope and accountable business owner.
 
 For each positive candidate, capture the exact first-party source, publication and observation times, legal entity, official domain, scope, buying authority, procurement status, public business contact route, geography/regulatory eligibility and next verification action. Keep the negative controls in the dataset so the classifier is tested against realistic false positives. No prospect is to be contacted without a separate, explicit outreach approval.
+
+
+## 15. Fresh first-party and governance-source review — 29 December 2026
+
+This pass prioritizes live official source material and explicit buying authority. It does not turn internal hiring or partner sign-up pages into procurement.
+
+### HFT — Blue Coast / proprietary trading desk recruitment (negative control)
+
+**Source:** recruiter-hosted live role, “Head of High Frequency Trading”: https://app.loxo.co/job/MjI4NDktN2lvcGNhd3djOW01NXhtaQ%3D%3D
+
+The listing describes a digital-asset proprietary trading team seeking a senior leader to scale its own market-making desk, build its team, run internal books and develop execution infrastructure. It is a live HFT/MM hiring signal, but the stated scope is an internal desk leadership hire, not an external HFT/market-making services mandate.
+
+**Disposition:** INTERNAL_BUILD / HFT buyer negative control. Keep the candidate for classifier evaluation and future re-review only if an external strategy-management or outsourced execution RFP appears. Do not infer that the firm is buying BD Master's service.
+
+### HFT / market making — Raven Trading (provider negative control)
+
+**Source:** Raven's official open position: https://raven-trading.com/open-positions/business-development-specialist-crypto-hft-trading
+
+Raven describes itself as a proprietary crypto market-making/HFT firm and is hiring a business-development specialist to find and negotiate liquidity and market-making deals with token teams, exchanges and prediction-market platforms. This is the supplier's own customer-acquisition role, not a buyer procurement notice.
+
+**Disposition:** PROVIDER_ACTIVITY / competitor negative control. Potential market intelligence about buyer segments (token teams, exchanges, prediction markets), not a buyer lead.
+
+### Market making / CEX liquidity — Lido DAO contingent LDO CEX mandate
+
+**First-party governance source:** https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839
+
+The proposal authored by Lido ecosystem operations describes an explicit, treasury-authorized contingent CEX liquidity market-making mandate. It sets an authorization envelope of up to US$1.5m equivalent in recallable LDO inventory and up to 480,000 USDC for retainers/related costs over up to 12 months after activation. The stated rationale is deteriorating organic market-making economics and risk to LDO pair liquidity/listing continuity. The proposal states that market soundings had already received quotes below the authorization cap, while final activation is conditional on liquidity deterioration and a Growth Committee decision. The forum's second page records a successful Snapshot vote on 21 September 2026 (54.7m FOR, 0 AGAINST): https://research.lido.fi/t/authorize-a-contingent-ldo-cex-liquidity-market-making-mandate/11839?page=2
+
+**Disposition:** FUNDED_CONTINGENT_BUYING_SIGNAL / REVIEW_REQUIRED, not confirmed active contract. This is the strongest market-making buyer-intent record in the current dossier because it has a named organization, first-party treasury authorization, an explicit external market-maker scope and a budget envelope. Do not claim that the mandate is currently activated, that BD Master is eligible/selected, or that procurement is still open. Next verification: check for a later official activation notice, selected-provider announcement, executed contract or remaining procurement process before any outreach consideration.
+
+### CEX/DEX liquidity management — EDX BlockConnect (partner-channel negative control)
+
+**First-party source:** https://edxmarkets.com/edx-blockconnect-crypto-rfq/
+
+EDX BlockConnect is an institutional RFQ network that routes requests for competing quotes from participating liquidity providers. It may be a channel for a liquidity provider to participate in RFQ flow, but it does not establish EDX's need to procure an outsourced managed-liquidity desk.
+
+**Disposition:** PARTNER_CHANNEL, not paid managed-liquidity buyer. Treat provider onboarding, market access and RFQ economics as separate channel qualification.
+
+### Crypto payments — Fuze Nigeria payments network build (internal-build / partner sourcing signal)
+
+**First-party role:** https://fuze.finance/careers/jobs/head-of-cross-border-payments-101126
+
+Fuze's Head of Cross-Border Payments role is explicitly Nigeria-focused. It describes building local payout relationships, stablecoin settlement, corridor pricing, partner onboarding and measurable payment performance. A separate Fuze partnership role describes sourcing and negotiating relationships with banks, PSPs, liquidity providers, stablecoin issuers and on/off-ramp providers: https://fuze.finance/careers/jobs/partnership-manager-18092026
+
+**Disposition:** INTERNAL_BUILD + PARTNER_SOURCING / REVIEW_REQUIRED. This is a strong relevant commercial signal and a potential integration/partnership conversation, but Fuze is itself a digital-asset infrastructure provider and the job descriptions do not specify an RFP for an external crypto-payment integration supplier. Do not label it a confirmed paid buyer. The Nigeria remit may be commercially relevant, but jurisdictional licensing and counterparties must be independently assessed before any business approach.
+
+### Crypto payments — pawaPay Head of Crypto (internal-build signal)
+
+**Public role source:** https://builtin.com/job/head-crypto-digital-assets/8211883
+
+The listing describes a role to establish crypto/stablecoins as a tier-one payment channel through pawaPay's API-first platform, own the product roadmap and partner ecosystem, and deliver live payment rails. It explicitly frames the role as creating internal ownership and product strategy.
+
+**Disposition:** INTERNAL_BUILD / REVIEW_REQUIRED, not a confirmed external integration procurement. Keep as a relevant account for future partnership qualification only if an official supplier-selection process or named integration requirement is found.
+
+### Crypto payments — Visa Stablecoin Platform (product/channel, not procurement)
+
+**First-party product page:** https://www.visa.com/en-us/products/visa-stablecoin-platform
+
+Visa's platform describes Wallet-as-a-Service and bring-your-own-wallet connectivity, and invites eligible institutional clients to contact a Visa representative to scope onboarding. This is evidence of an active stablecoin product and potential integration ecosystem. It is not evidence that Visa is buying an external crypto-payment integration provider.
+
+**Disposition:** PROVIDER_ACTIVITY / CHANNEL. Use as market map context and a potential integration ecosystem, not as a paid buyer.
+
+### Current shadow-trial scorecard
+
+| Opportunity type | Best evidence found | Correct disposition | Commercial acceptance |
+|---|---|---|---|
+| HFT | Blue Coast live HFT desk leadership vacancy; Raven supplier BD role | Internal build / provider negative controls | No verified external HFT procurement buyer |
+| Market making | Lido DAO first-party contingent CEX MM mandate, successful Snapshot authorization, stated budget cap and prior market soundings | Funded contingent buyer signal, activation/provider selection unverified | Strongest qualified review candidate; not an active contract or open RFP |
+| CEX/DEX liquidity management | EDX institutional RFQ liquidity-provider network | Partner channel | No currently open external managed-liquidity RFP verified |
+| Crypto-payment integration | Fuze Nigeria payment network build; pawaPay stablecoin rail product role; Visa platform | Internal build / partner sourcing / provider channel | No funded external integration procurement verified |
+
+**Overall:** The shadow trial now has stronger real-world positive and negative evidence, but it is not a four-buyer pass. It demonstrates why the classifier must distinguish budget-authorized contingent market-making demand from provider activity, partner channels and internal hiring. Continue searching for an external HFT mandate, an open CEX/DEX managed-liquidity RFP and a named crypto-payment integration procurement scope. Never relax the acceptance criteria to manufacture a pass.
