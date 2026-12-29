@@ -67,3 +67,17 @@ def test_cross_venue_price_comparison_never_mixes_same_asset_id_across_chains():
     assert len(result["groups"]) == 2
     assert result["divergent_price_count"] == 0
     assert {group["status"] for group in result["groups"]} == {"SINGLE_VENUE"}
+
+
+def test_cross_venue_prices_with_different_quote_units_are_not_compared():
+    usd = replace(
+        observation("coinbase", 100), metric_name="cex_last_price",
+        venue_id="cex:coinbase", unit="USD",
+    )
+    usdt = replace(
+        observation("kraken", 101), metric_name="cex_last_price",
+        venue_id="cex:kraken", unit="USDT",
+    )
+    result = compare_cross_venue_observations([usd, usdt])
+    assert len(result["groups"]) == 2
+    assert result["divergent_price_count"] == 0
