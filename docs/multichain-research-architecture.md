@@ -42,6 +42,8 @@ The first delivery is restricted to the requested priority list: Ethereum, Solan
 | OP Mainnet | `eip155:10` | `optimism` | PARTIALLY_SUPPORTED |
 | Hyperliquid | `hyperliquid` | `hyperliquid` | PARTIALLY_SUPPORTED |
 
+The priority adapter also exposes `fetch_market_observations`, converting returned pair data into the provider-neutral `MarketObservation` contract for liquidity, 24-hour volume, buy/sell counts and price. Each row carries network + exact asset ID, pair-specific venue identity, source URL, provider ID, retrieval time, unit and period where applicable. Missing provider fields are omitted rather than converted to zero; values remain `UNVERIFIED` until corroborated. The 24-hour window is represented as retrieval time minus 24 hours because the provider reports a rolling 24-hour aggregate, not a fixed historical candle.
+
 A first token-discovery adapter now queries DEX Screener's latest token-profile and boost feeds, filters results to the requested priority-chain slugs, and deduplicates candidates by chain + lowercased asset identifier. This is intentionally a *signal feed*, not an exhaustive token registry: profile/boost visibility is promotion-biased, absence is not evidence of no market, and candidate identity does not establish issuer ownership. Candidates must pass exact-token pair lookup, independent project/official-link verification and commercial eligibility before entering the prospect queue. The adapter records its endpoint URLs and retrieval time; no paid enrichment has been introduced.
 
 The status means a route to an address-driven DEX pair API exists; it is not a live-response certification or full chain support. Every provider response must still be checked for the requested asset identity before qualification.
