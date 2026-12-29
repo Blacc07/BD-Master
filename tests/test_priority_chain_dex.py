@@ -142,3 +142,20 @@ def test_priority_dex_normalization_preserves_missing_metrics_as_absent():
     assert len(rows) == 1
     assert rows[0].metric_name == "dex_volume_24h_usd"
     assert rows[0].value == 0
+
+
+def test_priority_research_routes_hyperliquid_perpetuals_to_native_adapter():
+    class FakeHyperliquid:
+        def __init__(self):
+            self.coins = []
+
+        def fetch_observations(self, coin):
+            self.coins.append(coin)
+            return ["native-perp-observation"]
+
+    native = FakeHyperliquid()
+    research = PriorityChainDexResearch(FakeDex(), hyperliquid_adapter=native)
+    assert research.fetch_hyperliquid_perpetual_observations("BTC") == [
+        "native-perp-observation"
+    ]
+    assert native.coins == ["BTC"]
