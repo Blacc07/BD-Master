@@ -205,3 +205,81 @@ class DexScreenerTokenPairs:
                 "pools without deduplication and quote-asset normalization."
             ),
         }
+
+
+class DexScreenerTokenDiscovery:
+    """Discover recently profiled/boosted tokens for an explicit chain allowlist.
+
+    This is signal-based discovery, not a complete token directory. A returned
+    profile/boost is only a candidate identifier and must be independently
+    verified before project attribution or commercial qualification.
+    """
+
+    name = "DEX Screener latest token profiles and boosts"
+    source_reliability = 0.75
+    ENDPOINTS = {
+        "profiles": f"{DEXSCREENER_BASE}/token-profiles/latest/v1",
+        "latest_boosts": f"{DEXSCREENER_BASE}/token-boosts/latest/v1",
+        "top_boosts": f"{DEXSCREENER_BASE}/token-boosts/top/v1",
+    }
+
+    def __init__(self, fetch_json=_read_json):
+        self._fetch_json = fetch_json
+
+    def discover(self, chain_slugs: list[str], *, include_boosts: bool = True) -> dict:
+        if not isinstance(chain_slugs, list) or not chain_slugs:
+            raise ValueError("chain_slugs must be a non-empty explicit allowlist")
+        if any(not isinstance(slug, str) or not _CHAIN_SLUG.fullmatch(slug) for slug in chain_slugs):
+            raise ValueError("every chain slug must be a documented lowercase identifier")
+        allowed = set(chain_slugs)
+        endpoint_names = ["profiles"]
+        if include_boosts:
+            endpoint_names.extend(("latest_boosts", "top_boosts"))
+
+        records: dict[tuple[str, str], dict] = {}
+        sources = []
+        for endpoint_name in endpoint_names:
+            url = self.ENDPOINTS[endpoint_name]
+            payload = self._fetch_json(url)
+            if not isinstance(payload, list):
+                raise ResearchSourceUnavailable(
+                    f"Unexpected DEX Screener {endpoint_name} response"
+                )
+            sources.append(url)
+            for item in payload:
+                if not isinstance(item, dict):
+                    continue
+                chain = item.get("chainId")
+                address = item.get("tokenAddress")
+                if chain not in allowed or not isinstance(address, str) or not _TOKEN_ADDRESS.fullmatch(address):
+                    continue
+                key = (chain, address.lower())
+                row = records.setdefault(key, {
+                    "chain_id": chain,
+                    "token_address": address,
+                    "url": item.get("url"),
+                    "icon": item.get("icon"),
+                    "description": item.get("description"),
+                    "links": item.get("links") if isinstance(item.get("links"), list) else [],
+                    "discovery_signals": [],
+                })
+                row["discovery_signals"].append(endpoint_name)
+                if item.get("url"):
+                    row["url"] = item["url"]
+                if item.get("description"):
+                    row["description"] = item["description"]
+        return {
+            "source_name": self.name,
+            "source_reliability": self.source_reliability,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "source_urls": sources,
+            "requested_chain_slugs": sorted(allowed),
+            "candidate_count": len(records),
+            "candidates": list(records.values()),
+            "coverage_warning": (
+                "Discovery covers only tokens appearing in latest public profiles/boosts. "
+                "It is not exhaustive and can be promotion-biased. A missing token is not "
+                "evidence of no market. Verify chain/address, pair data, project identity "
+                "and official ownership independently."
+            ),
+        }
