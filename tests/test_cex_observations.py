@@ -21,13 +21,13 @@ def _snapshot(provider="kraken-public-spot", price=100.0):
 
 def test_normalize_spot_snapshot_preserves_exchange_asset_units_and_provenance():
     rows = normalize_spot_snapshot(
-        _snapshot(), exchange_id="kraken", asset_identifier="BTC",
+        _snapshot(), network_id="ethereum", exchange_id="kraken", asset_identifier="BTC",
         quote_currency="USD",
     )
     assert len(rows) == 8
     price = next(row for row in rows if row.metric_name == "cex_last_price")
     volume = next(row for row in rows if row.metric_name == "cex_volume_24h")
-    assert price.network_id == "exchange:kraken"
+    assert price.network_id == "ethereum"
     assert price.asset_identifier == "BTC"
     assert price.unit == "USD_per_base"
     assert volume.unit == "base_units"
@@ -40,7 +40,7 @@ def test_normalize_spot_snapshot_preserves_exchange_asset_units_and_provenance()
 def test_normalization_does_not_silently_fill_missing_metrics_with_zero():
     snapshot = _snapshot()
     del snapshot["ticker_24h"]["base_volume"]
-    rows = normalize_spot_snapshot(snapshot, exchange_id="coinbase",
+    rows = normalize_spot_snapshot(snapshot, network_id="ethereum", exchange_id="coinbase",
                                     asset_identifier="ETH", quote_currency="USD")
     assert not any(row.metric_name == "cex_volume_24h" for row in rows)
 
@@ -49,7 +49,7 @@ def test_normalization_rejects_missing_source_provenance_and_bad_identity():
     snapshot = _snapshot()
     snapshot["order_book"]["source_url"] = ""
     with pytest.raises(ValueError, match="source URLs"):
-        normalize_spot_snapshot(snapshot, exchange_id="kraken",
+        normalize_spot_snapshot(snapshot, network_id="ethereum", exchange_id="kraken",
                                 asset_identifier="BTC", quote_currency="USD")
     with pytest.raises(ValueError, match="required"):
         normalize_spot_snapshot(_snapshot(), exchange_id="", asset_identifier="BTC",
@@ -58,10 +58,10 @@ def test_normalization_rejects_missing_source_provenance_and_bad_identity():
 
 def test_exchange_observations_remain_separate_by_venue():
     a = normalize_spot_snapshot(_snapshot("kraken-public-spot", 100),
-                                 exchange_id="kraken", asset_identifier="BTC",
+                                 network_id="ethereum", exchange_id="kraken", asset_identifier="BTC",
                                  quote_currency="USD")
     b = normalize_spot_snapshot(_snapshot("coinbase-exchange-public", 102),
-                                 exchange_id="coinbase", asset_identifier="BTC",
+                                 network_id="ethereum", exchange_id="coinbase", asset_identifier="BTC",
                                  quote_currency="USD")
     result = compare_observations(a + b)
     assert result["conflict_count"] == 0
@@ -70,9 +70,9 @@ def test_exchange_observations_remain_separate_by_venue():
 
 def test_cross_venue_comparison_flags_price_disagreement_and_retains_sources():
     kraken = normalize_spot_snapshot(_snapshot("kraken-public-spot", 100),
-        exchange_id="kraken", asset_identifier="BTC", quote_currency="USD")
+        network_id="ethereum", exchange_id="kraken", asset_identifier="BTC", quote_currency="USD")
     coinbase = normalize_spot_snapshot(_snapshot("coinbase-exchange-public", 103),
-        exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
+        network_id="ethereum", exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
     result = compare_cross_venue_observations(kraken + coinbase)
     price = next(group for group in result["groups"]
                  if group["identity"][1] == "cex_last_price")
@@ -87,9 +87,9 @@ def test_cross_venue_comparison_flags_price_disagreement_and_retains_sources():
 
 def test_cross_venue_comparison_does_not_flag_within_tolerance():
     kraken = normalize_spot_snapshot(_snapshot("kraken-public-spot", 100),
-        exchange_id="kraken", asset_identifier="BTC", quote_currency="USD")
+        network_id="ethereum", exchange_id="kraken", asset_identifier="BTC", quote_currency="USD")
     coinbase = normalize_spot_snapshot(_snapshot("coinbase-exchange-public", 100.5),
-        exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
+        network_id="ethereum", exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
     result = compare_cross_venue_observations(kraken + coinbase)
     price = next(group for group in result["groups"]
                  if group["identity"][1] == "cex_last_price")
@@ -103,9 +103,9 @@ def test_cross_venue_comparison_rejects_invalid_tolerance():
 
 def test_cross_venue_volume_is_not_mislabelled_as_a_data_conflict():
     kraken = normalize_spot_snapshot(_snapshot("kraken-public-spot", 100),
-        exchange_id="kraken", asset_identifier="BTC", quote_currency="USD")
+        network_id="ethereum", exchange_id="kraken", asset_identifier="BTC", quote_currency="USD")
     coinbase = normalize_spot_snapshot(_snapshot("coinbase-exchange-public", 100),
-        exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
+        network_id="ethereum", exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
     result = compare_cross_venue_observations(kraken + coinbase)
     volume = next(group for group in result["groups"]
                   if group["identity"][1] == "cex_volume_24h")
@@ -118,5 +118,5 @@ def test_normalization_rejects_non_https_source_urls():
     snapshot = _snapshot()
     snapshot["ticker_24h"]["source_url"] = "http://example.test/ticker"
     with pytest.raises(ValueError, match="HTTPS"):
-        normalize_spot_snapshot(snapshot, exchange_id="kraken",
+        normalize_spot_snapshot(snapshot, network_id="ethereum", exchange_id="kraken",
             asset_identifier="BTC", quote_currency="USD")
