@@ -75,7 +75,7 @@ def test_cross_venue_comparison_flags_price_disagreement_and_retains_sources():
         network_id="ethereum", exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
     result = compare_cross_venue_observations(kraken + coinbase)
     price = next(group for group in result["groups"]
-                 if group["identity"][1] == "cex_last_price")
+                 if group["identity"][2] == "cex_last_price")
     assert result["divergent_price_count"] >= 1
     assert price["status"] == "DIVERGENT"
     assert price["venues"] == ["coinbase", "kraken"]
@@ -108,7 +108,7 @@ def test_cross_venue_volume_is_not_mislabelled_as_a_data_conflict():
         network_id="ethereum", exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
     result = compare_cross_venue_observations(kraken + coinbase)
     volume = next(group for group in result["groups"]
-                  if group["identity"][1] == "cex_volume_24h")
+                  if group["identity"][2] == "cex_volume_24h")
     assert volume["status"] == "VENUE_SPECIFIC"
     assert volume["comparison_type"] == "venue_specific_metric"
     assert result["divergent_price_count"] == 0
