@@ -56,7 +56,7 @@ class CEXMarketDataProvider:
             raise ValueError("exchange snapshot provenance URLs must use HTTPS")
         metrics = [
             (ticker, "last_price", "cex_last_price", self._quote_asset_unit, ticker_url),
-            (ticker, "base_volume", "cex_base_volume_24h", self._base_asset_unit + "/24h", ticker_url),
+            (ticker, "base_volume", "cex_volume_24h", "base_units", ticker_url),
             (book, "best_bid", "cex_best_bid", self._quote_asset_unit + "_per_" + self._base_asset_unit, book_url),
             (book, "best_ask", "cex_best_ask", self._quote_asset_unit + "_per_" + self._base_asset_unit, book_url),
             (book, "spread_bps", "cex_spread_bps", "basis_points", book_url),
