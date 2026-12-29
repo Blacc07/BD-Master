@@ -290,3 +290,17 @@ def test_priority_research_exposes_coinbase_as_second_cex_source():
         "provider_id": "coinbase-exchange-public", "product_id": "ETH-USD",
     }
     assert native.products == ["ETH-USD"]
+
+
+def test_priority_research_routes_aptos_fungible_asset_observations():
+    class FakeAptos:
+        def __init__(self):
+            self.addresses = []
+        def fetch_fungible_asset_observations(self, address):
+            self.addresses.append(address)
+            return ["aptos-fa-observation"]
+    native = FakeAptos()
+    research = PriorityChainDexResearch(FakeDex(), aptos_adapter=native)
+    address = "0xabc"
+    assert research.fetch_aptos_fungible_asset_observations(address) == ["aptos-fa-observation"]
+    assert native.addresses == [address]
