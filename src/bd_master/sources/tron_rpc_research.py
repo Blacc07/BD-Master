@@ -27,16 +27,16 @@ def _decode_base58check(value: str) -> bytes:
     number = 0
     for char in value:
         if char not in _BASE58:
-            raise ValueError("invalid TRON base58 address")
+            raise ValueError("invalid TRON base58check address")
         number = number * 58 + _BASE58.index(char)
     decoded = number.to_bytes((number.bit_length() + 7) // 8, "big") if number else b""
     decoded = b"\x00" * (len(value) - len(value.lstrip("1"))) + decoded
     if len(decoded) != 25:
-        raise ValueError("invalid TRON address length")
+        raise ValueError("invalid TRON base58check address length")
     payload, checksum = decoded[:-4], decoded[-4:]
     expected = hashlib.sha256(hashlib.sha256(payload).digest()).digest()[:4]
     if checksum != expected or payload[0] != 0x41:
-        raise ValueError("invalid TRON address checksum or network prefix")
+        raise ValueError("invalid TRON base58check checksum or network prefix")
     return payload
 
 
