@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 from bd_master.research.chain_registry import get_chain
 from bd_master.research.market_data import MarketObservation
+from bd_master.sources.hyperliquid_research import HyperliquidPerpetualMarkets
 from bd_master.sources.contract_and_dex_research import (
     DexScreenerTokenDiscovery,
     DexScreenerTokenPairs,
@@ -40,9 +41,10 @@ class PriorityChainDexResearch:
 
     provider_id = "dexscreener"
 
-    def __init__(self, adapter: DexScreenerTokenPairs | None = None, discovery_adapter: DexScreenerTokenDiscovery | None = None):
+    def __init__(self, adapter: DexScreenerTokenPairs | None = None, discovery_adapter: DexScreenerTokenDiscovery | None = None, hyperliquid_adapter: HyperliquidPerpetualMarkets | None = None):
         self.adapter = adapter or DexScreenerTokenPairs()
         self.discovery_adapter = discovery_adapter or DexScreenerTokenDiscovery()
+        self.hyperliquid_adapter = hyperliquid_adapter or HyperliquidPerpetualMarkets()
 
     @staticmethod
     def provider_slug(network_id: str) -> str:
@@ -65,6 +67,10 @@ class PriorityChainDexResearch:
         result["coverage_status"] = "PARTIALLY_SUPPORTED"
         result["coverage_scope"] = "latest public token profiles and promotion feeds only"
         return result
+
+    def fetch_hyperliquid_perpetual_observations(self, coin: str) -> list[MarketObservation]:
+        """Use Hyperliquid native perp data, not a DEX pool proxy."""
+        return self.hyperliquid_adapter.fetch_observations(coin)
 
     def fetch_market_observations(self, network_id: str, token_identifier: str) -> list[MarketObservation]:
         """Return source-attributed observations without converting missing data to zero."""
