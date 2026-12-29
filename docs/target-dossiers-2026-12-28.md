@@ -562,3 +562,72 @@ The regulation states that its scope includes stablecoins, virtual-asset payment
 | CBN Nigeria virtual-asset regulations | Legal/regulatory requirements | Mandatory qualification gate | Not a buyer signal |
 
 These sources strengthen the classifier's boundary conditions. They do not close the four-service commercial shadow trial: external HFT procurement, current CEX/DEX managed-liquidity procurement and funded crypto-payment integration procurement remain unverified.
+
+
+## 17. Fresh commercial signal review — 29 December 2026
+
+The following current public evidence was screened against the paid-buyer standard. BD Master must preserve distinctions between (1) a buyer procuring our services, (2) an organization building the capability internally, (3) a provider selling services, and (4) a venue inviting liquidity providers to participate.
+
+### HFT / quantitative trading — LCX hiring is internal-build evidence
+
+**Public role listing:** https://wellfound.com/jobs/5245321-quantitative-trader-market-maker
+
+A recently indexed LCX Exchange USA role seeks a quantitative trader/market maker to develop and manage the exchange's pricing, liquidity and execution engine; aggregate liquidity-provider quotes; build inventory and risk models; integrate external liquidity providers; and own execution performance. This is a concrete operating need, but the role is a direct employee hire to build and operate LCX's own trading/pricing capability. It does not say LCX is procuring an outsourced HFT desk or external managed market-making contract. The listing is on a third-party job board; verify it on LCX's own careers channel before treating it as current outreach evidence.
+
+**Disposition:** INTERNAL_BUILD / HIGH-RELEVANCE ACCOUNT, not paid HFT buyer. It may be a potential integration or technology conversation only if a separate first-party external procurement signal appears.
+
+### HFT / capital allocation — external mandate is not a service procurement
+
+**Public recruiter/allocator listing:** https://builtin.com/job/sma-capital-allocation-crypto-quantitative-trading-teams-traders/9710172
+
+A current listing describes an allocator seeking independent crypto quant teams with live attributable track records, including HFT, statistical arbitrage and market-neutral strategies, for possible SMA/fund capital allocation. This is an external mandate opportunity for qualified trading teams to receive capital, not a company buying an HFT service from BD Master. It also has a high evidence bar (live P&L, Sharpe, drawdown, capacity and operational track record), none of which can be assumed for BD Master.
+
+**Disposition:** CAPITAL_ALLOCATION_CHANNEL / NOT A SERVICE BUYER. Do not submit or represent BD Master as an eligible trading team without verified audited track record and explicit owner approval.
+
+### CEX / DEX liquidity — Rocky is building an LP integration interface, not publishing procurement
+
+**First-party developer specification:** https://developers.rocky.exchange/spot/liquidity-provider/intro/
+
+Rocky's LP Protocol v1 specification describes two external liquidity mechanisms: resting order-book market making through REST/WebSocket, and RFQ quote provision through a hosted HTTPS service called by Rocky. The specification is marked draft (2026-09-23) and explains protocol integration requirements. It demonstrates a real technical pathway for third-party liquidity providers to connect, but does not state that Rocky is appointing or paying a managed liquidity provider, nor does it publish a provider RFP, budget, selection timetable or commercial terms.
+
+**Disposition:** PARTNER_CHANNEL / INTEGRATION OPPORTUNITY, REVIEW_REQUIRED. Good candidate for technical compatibility assessment and partner-channel tracking, not paid buyer conversion.
+
+### CEX / DEX liquidity — B3 cryptocurrency futures market-maker accreditation
+
+**First-party venue circular:** https://www.b3.com.br/data/files/96/B7/DA/CB/F9981A10F75B881AAC094EA8/CL%20071-2026-VPC%20Accreditation%20Process%20for%20the%20Market%20Maker%20Program%20for%20Cryptocurrency%20Futures%20_1_.pdf
+
+B3 published Circular Letter 071/2026-VPC on 27 October 2026 describing accreditation for its cryptocurrency futures market-maker incentive programme. It lists eligible Bitcoin, Ethereum and Solana futures products and a limited number of accreditation places, with mandatory activity conditions. This is a venue programme recruiting market participants to provide liquidity, not B3 purchasing an outsourced market-making service. The original Portuguese circular controls; the English translation is informational and non-binding.
+
+**Disposition:** PARTNER_CHANNEL / VENUE_ACCESS. Treat as a potential venue participation route only after checking the original circular, current application window, eligibility, capital and risk obligations. Not a paid managed-service lead.
+
+### Crypto payments — Fipto, Flowgate and Payhound are provider-side signals
+
+**First-party sources:**
+- Fipto PSP stablecoin infrastructure: https://www.fipto.com/psp
+- Flowgate payment-provider solution: https://flowgate.tech/payments
+- Payhound stablecoin payments: https://payhound.com/stablecoin
+
+These companies publicly market stablecoin payment, settlement, merchant acceptance or payout infrastructure to PSPs, acquirers, gateways and merchants. They identify real market demand among their target customer segments, but their public pages are supplier-side product offers. They do not establish that Fipto, Flowgate or Payhound is procuring BD Master's integration services. They may be channel/competitor candidates, or targets only if a separate request for implementation subcontractors, API integration vendors or regional distribution partners is found.
+
+**Disposition:** PROVIDER_ACTIVITY / CHANNEL. Do not mark them as paid payment-integration buyers solely because they describe merchant pain points or invite sales conversations.
+
+### Crypto payments — OSL RFP article is guidance, not an issued tender
+
+**Public article:** https://www.osl.com/en/bits/article/stablecoin-payment-provider-rfp-scoring-template
+
+The article discusses how a hypothetical or prospective platform should structure a stablecoin payment-provider RFP and compare bidders. It is useful market intelligence about procurement criteria (corridors, batch sizes, accounting, payout rails and documentary evidence), but it is not itself an RFP issued by OSL or a named buyer. The presence of the word RFP in an educational article must not trigger a procurement classification.
+
+**Disposition:** MARKET_INTELLIGENCE / NOT A BUYER SIGNAL.
+
+### Updated commercial evidence disposition
+
+| Signal | Service relevance | Disposition | Paid buyer evidence? |
+|---|---|---|---|
+| LCX Quant Trader & Market Maker job listing | HFT / market making | Internal build | No |
+| SMA capital-allocation listing | HFT / quant | Capital-allocation channel | No |
+| Rocky LP Protocol v1 draft | CEX/DEX liquidity | Partner/integration channel | No |
+| B3 crypto futures MM accreditation | CEX liquidity | Venue partner channel | No |
+| Fipto, Flowgate, Payhound product pages | Crypto payments | Provider activity / channel | No |
+| OSL RFP scoring-template article | Crypto payments | Market intelligence | No |
+
+**Commercial-trial conclusion:** This fresh pass finds useful channels, internal-build signals and realistic buyer-qualification criteria, but does not provide independently verifiable evidence of a current, funded external procurement mandate for any of the four BD Master service lines. The existing four-service trial remains REVIEW_REQUIRED; no false-positive buyer conversion, automated outreach or service commitment is justified by these sources.
