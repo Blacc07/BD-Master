@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 
 from bd_master.research.cex_observations import normalize_spot_snapshot
-from bd_master.research.market_data import compare_observations
+from bd_master.research.market_data import compare_observations, compare_cross_venue_observations
 
 
 def _snapshot(provider="kraken-public-spot", price=100.0):
@@ -66,3 +66,36 @@ def test_exchange_observations_remain_separate_by_venue():
     result = compare_observations(a + b)
     assert result["conflict_count"] == 0
     assert len(result["groups"]) == 16
+
+
+def test_cross_venue_comparison_flags_price_disagreement_and_retains_sources():
+    kraken = normalize_spot_snapshot(_snapshot("kraken-public-spot", 100),
+        exchange_id="kraken", asset_identifier="BTC", quote_currency="USD")
+    coinbase = normalize_spot_snapshot(_snapshot("coinbase-exchange-public", 103),
+        exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
+    result = compare_cross_venue_observations(kraken + coinbase)
+    price = next(group for group in result["groups"]
+                 if group["identity"][1] == "cex_last_price")
+    assert result["conflict_count"] >= 1
+    assert price["status"] == "CONFLICTING"
+    assert price["venues"] == ["coinbase", "kraken"]
+    assert len(price["observations"]) == 2
+    assert {row.provider_id for row in price["observations"]} == {
+        "kraken-public-spot", "coinbase-exchange-public"
+    }
+
+
+def test_cross_venue_comparison_does_not_flag_within_tolerance():
+    kraken = normalize_spot_snapshot(_snapshot("kraken-public-spot", 100),
+        exchange_id="kraken", asset_identifier="BTC", quote_currency="USD")
+    coinbase = normalize_spot_snapshot(_snapshot("coinbase-exchange-public", 100.5),
+        exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
+    result = compare_cross_venue_observations(kraken + coinbase)
+    price = next(group for group in result["groups"]
+                 if group["identity"][1] == "cex_last_price")
+    assert price["status"] == "PARTIALLY_VERIFIED"
+
+
+def test_cross_venue_comparison_rejects_invalid_tolerance():
+    with pytest.raises(ValueError, match="between zero and one"):
+        compare_cross_venue_observations([], tolerance_fraction=2)
