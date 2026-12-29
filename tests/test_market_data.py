@@ -81,3 +81,37 @@ def test_cross_venue_prices_with_different_quote_units_are_not_compared():
     result = compare_cross_venue_observations([usd, usdt])
     assert len(result["groups"]) == 2
     assert result["divergent_price_count"] == 0
+
+
+def test_cross_venue_spot_prices_align_within_bounded_snapshot_window():
+    a = replace(
+        observation("coinbase", 100), metric_name="cex_last_price",
+        venue_id="cex:coinbase", unit="USD",
+        retrieved_at="2026-12-29T12:00:00+00:00",
+    )
+    b = replace(
+        observation("kraken", 101), metric_name="cex_last_price",
+        venue_id="cex:kraken", unit="USD",
+        retrieved_at="2026-12-29T12:00:45+00:00",
+    )
+    result = compare_cross_venue_observations([a, b], max_snapshot_age_seconds=60)
+    assert len(result["groups"]) == 1
+    assert result["groups"][0]["status"] == "COMPARABLE"
+    assert result["groups"][0]["price_dispersion_fraction"] > 0
+
+
+def test_cross_venue_spot_prices_outside_snapshot_window_are_not_compared():
+    a = replace(
+        observation("coinbase", 100), metric_name="cex_last_price",
+        venue_id="cex:coinbase", unit="USD",
+        retrieved_at="2026-12-29T12:00:00+00:00",
+    )
+    b = replace(
+        observation("kraken", 101), metric_name="cex_last_price",
+        venue_id="cex:kraken", unit="USD",
+        retrieved_at="2026-12-29T12:10:00+00:00",
+    )
+    result = compare_cross_venue_observations([a, b], max_snapshot_age_seconds=60)
+    assert len(result["groups"]) == 1
+    assert result["groups"][0]["status"] == "TIME_MISMATCH"
+    assert result["groups"][0]["price_dispersion_fraction"] is None
