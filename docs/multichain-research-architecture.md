@@ -170,3 +170,10 @@ The research layer now contains three separate read-only CEX adapters:
 - Coinbase Exchange: exact caller-supplied product ID, 24-hour base volume and level-1 book snapshot.
 
 Kraken and Coinbase are exposed through the priority-chain research facade as separate provider calls. These adapters intentionally do not guess which exchange pair belongs to a project token. Their outputs are not yet persisted as normalized MarketObservation rows or automatically reconciled across exchanges; quote currency, product identity, timestamps and measurement windows must be normalized before cross-venue comparisons. Public endpoint availability does not settle commercial-use or redistribution rights. All three sources remain subject to terms review, and no paid API has been added.
+
+
+### Normalized CEX observation ledger
+
+Kraken and Coinbase snapshots can now be converted through `research/cex_observations.py` into the shared `MarketObservation` contract and are exposed through the priority-chain research facade. The caller must supply the exact exchange product/pair, base asset identity and quote currency; the adapter never infers these from a ticker. The normalized metrics include last price, rolling 24-hour base volume, best bid/ask, midpoint, spread in basis points and top-level bid/ask quote notional. Source URLs, provider IDs, retrieval time, units and the rolling 24-hour period are retained. Missing values are omitted, never filled with zero.
+
+CEX rows use `exchange:<venue>` as the network namespace and the exchange as venue ID. Different exchanges remain separate observations; they are not falsely treated as conflicting observations of the same order book. The records remain `UNVERIFIED` until the exact product/base/quote mapping and provider response are independently checked. This is a normalized evidence layer, not yet a historical time-series store or automated cross-venue arbitrage/price comparison.
