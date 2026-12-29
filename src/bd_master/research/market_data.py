@@ -127,6 +127,7 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
         ]
         values = [float(row.value) for row in eligible_rows if row.value is not None]
         eligible_venues = {row.venue_id for row in eligible_rows}
+        excluded_statuses = {row.verification_status for row in rows if row not in eligible_rows}
         multiple_venues = len(eligible_venues) > 1
         is_price = key[2] == "cex_last_price"
         dispersion = None
@@ -157,10 +158,11 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
             "venues": sorted(by_venue),
             "eligible_venues": sorted(eligible_venues),
             "excluded_observation_count": len(rows) - len(eligible_rows),
+            "excluded_statuses": sorted(excluded_statuses),
             "comparison_type": "cross_venue_price_dispersion" if is_price else "venue_specific_metric",
             "status": "DIVERGENT" if divergent else (
                 "TIME_MISMATCH" if time_mismatch else (
-                    "UNAVAILABLE" if not values else (
+                    ("STALE" if excluded_statuses == {"STALE"} else "UNAVAILABLE") if not values else (
                         "INSUFFICIENT_FRESH_DATA" if len(eligible_venues) < 2 and len(by_venue) > 1 else (
                             "COMPARABLE" if multiple_venues and is_price else (
                                 "VENUE_SPECIFIC" if multiple_venues else "SINGLE_VENUE"
