@@ -128,3 +128,6 @@ DEX Screener discovery deduplicates EVM hexadecimal addresses case-insensitively
 ### Provider-neutral snapshot persistence boundary
 
 Before any batch is persisted, the collector now validates every observation's exact provider/network/asset identity, credential-free HTTPS source URL, timezone-aware retrieval timestamp and timezone-aware measurement-period bounds. One invalid row rejects that request's entire observation batch, while independent requests continue; valid batches can still be saved. This prevents malformed or misattributed provider records from entering the shared market-observation store.
+
+
+Measurement-period validation now also rejects non-string period bounds and reversed ranges (`period_start` after `period_end`) before persistence. This protects downstream 7/30-day activity calculations from malformed provider windows.
