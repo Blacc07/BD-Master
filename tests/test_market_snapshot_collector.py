@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
@@ -117,3 +118,24 @@ def test_collector_rejects_provider_without_fetch_contract():
 
     with pytest.raises(ValueError, match="fetch_observations"):
         collect_market_snapshots(Repository(), [InvalidProvider()], [])
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"source_url": "http://api.example.test/data"}, "credential-free HTTPS"),
+        ({"source_url": "https://user:pass@api.example.test/data"}, "credential-free HTTPS"),
+        ({"retrieved_at": "2026-12-29T12:00:00"}, "must include a timezone"),
+        ({"period_end": "2026-12-29T12:00:00"}, "period must include a timezone"),
+        ({"retrieved_at": "not-a-timestamp"}, "must be ISO-8601"),
+    ],
+)
+def test_collector_rejects_invalid_observation_provenance_and_timestamps(changes, message):
+    provider = Provider(rows=[replace(observation(), **changes)])
+    repo = Repository()
+    result = collect_market_snapshots(repo, [provider], [
+        SnapshotRequest("provider-a", "eip155:1", "0xabc")
+    ])
+    assert result.collected_count == 0
+    assert repo.saved == []
+    assert message in result.failed_requests[0]["error"]
