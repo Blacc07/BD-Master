@@ -268,3 +268,60 @@ def test_token_discovery_deduplicates_evm_addresses_case_insensitively():
 def test_external_market_metric_parser_rejects_boolean_and_null_values(value):
     with pytest.raises(ResearchSourceUnavailable, match="Invalid numeric field"):
         _finite_nonnegative(value, "volume.h24")
+
+
+def test_token_discovery_rejects_malformed_chain_specific_asset_identifiers():
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenDiscovery
+
+    payload = [
+        {"chainId": "ethereum", "tokenAddress": "not-an-evm-contract"},
+        {"chainId": "sui", "tokenAddress": "0x2::bad"},
+        {"chainId": "aptos", "tokenAddress": "0x1::aptos_coin"},
+    ]
+    result = DexScreenerTokenDiscovery(lambda url: payload).discover(
+        ["ethereum", "sui", "aptos"], include_boosts=False
+    )
+    assert result["candidate_count"] == 0
+
+
+def test_token_discovery_sanitizes_untrusted_candidate_and_project_links():
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenDiscovery
+
+    address = "0x" + "c" * 40
+    payload = [{
+        "chainId": "ethereum", "tokenAddress": address,
+        "url": "javascript:alert(1)",
+        "icon": "https://user:pass@assets.example/icon.png",
+        "description": "Candidate " * 500,
+        "links": [
+            {"type": "website", "url": "https://project.example"},
+            {"type": "website", "url": "javascript:alert(1)"},
+            {"type": "website", "url": "https://user:pass@project.example"},
+            {"type": "website", "url": "http://project.example"},
+        ],
+    }]
+    result = DexScreenerTokenDiscovery(lambda url: payload).discover(
+        ["ethereum"], include_boosts=False
+    )
+    candidate = result["candidates"][0]
+    assert candidate["url"] is None
+    assert candidate["icon"] is None
+    assert len(candidate["description"]) == 2000
+    assert candidate["links"] == [
+        {"type": "website", "label": "", "url": "https://project.example"}
+    ]
+
+
+def test_token_discovery_records_source_provenance_for_each_signal():
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenDiscovery
+
+    address = "0x" + "e" * 40
+    payload = [{"chainId": "ethereum", "tokenAddress": address}]
+    result = DexScreenerTokenDiscovery(lambda url: payload).discover(
+        ["ethereum"], include_boosts=False
+    )
+    candidate = result["candidates"][0]
+    assert candidate["signal_sources"]["profiles"]["source_url"].endswith(
+        "/token-profiles/latest/v1"
+    )
+    assert candidate["signal_sources"]["profiles"]["observed_at"].endswith("+00:00")
