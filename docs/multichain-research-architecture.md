@@ -180,3 +180,6 @@ CEX rows use `exchange:<venue>` as the network namespace and the exchange as ven
 
 
 Cross-venue CEX comparisons use `compare_cross_venue_observations`, which groups only identical asset identifiers, metrics, units and measurement periods while deliberately excluding venue/network namespace. It flags configurable differences (default 1%) and preserves all venue-specific source rows. This detects inconsistent snapshots; it does not imply arbitrage opportunity or executable profitability. Different quote currencies or measurement windows are not comparable and remain separate.
+
+
+CEX observation persistence compatibility: normalized exchange snapshots require the caller to supply the exact underlying chain/network ID as well as the exchange venue, asset identifier and quote currency. This matches the `market_observations.network_id -> chains.network_id` foreign key; exchange names belong in `venue_id`, not in a fabricated blockchain namespace. The caller must only persist observations against a network already present in the Chain Registry. A CEX listing alone does not prove the asset's canonical chain contract; token identity verification remains a separate prerequisite.
