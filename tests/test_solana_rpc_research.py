@@ -35,7 +35,7 @@ def test_solana_rpc_rejects_invalid_supply_and_never_defaults_to_zero():
     def rpc(url, request):
         return {
             "getSlot": 10,
-            "getAccountInfo": {"value": {"owner": "TokenProgram", "data": ["", "base64"]}},
+            "getAccountInfo": {"value": {"owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "data": ["", "base64"]}},
             "getTokenSupply": {"value": {"amount": "100", "decimals": 6, "uiAmountString": "NaN"}},
         }[request["method"]]
     with pytest.raises(SolanaSourceUnavailable, match="UI supply"):
