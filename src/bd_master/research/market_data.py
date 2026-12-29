@@ -112,7 +112,7 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
             by_venue.setdefault(row.venue_id, []).append(row)
         values = [float(row.value) for row in rows if row.value is not None]
         multiple_venues = len(by_venue) > 1
-        is_price = key[1] == "cex_last_price"
+        is_price = key[2] == "cex_last_price"
         dispersion = None
         if multiple_venues and values and is_price:
             low, high = min(values), max(values)
