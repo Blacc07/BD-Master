@@ -14,7 +14,7 @@ def _utc(value: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
-def normalize_spot_snapshot(snapshot: dict, *, exchange_id: str, asset_identifier: str,
+def normalize_spot_snapshot(snapshot: dict, *, network_id: str, exchange_id: str, asset_identifier: str,
                              quote_currency: str) -> list[MarketObservation]:
     """Convert a single exchange/product snapshot; never infer asset or quote identity."""
     if not isinstance(snapshot, dict):
