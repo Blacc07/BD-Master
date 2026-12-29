@@ -64,6 +64,12 @@ class CEXMarketDataProvider:
             metrics.append((ticker, "quote_volume", "cex_quote_volume_24h", self._quote_asset_unit + "/24h", ticker_url))
         if "trade_count" in ticker:
             metrics.append((ticker, "trade_count", "cex_trade_count_24h", "trades/24h", ticker_url))
+        for field, metric in (
+            ("bid_depth_quote_notional", "cex_bid_depth_quote_notional"),
+            ("ask_depth_quote_notional", "cex_ask_depth_quote_notional"),
+        ):
+            if field in book:
+                metrics.append((book, field, metric, self._quote_asset_unit, book_url))
         rows = []
         for source, field, metric, unit, url in metrics:
             value = source.get(field)
