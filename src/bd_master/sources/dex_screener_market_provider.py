@@ -6,6 +6,7 @@ signals are not ownership evidence; this adapter never qualifies a company.
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -32,6 +33,32 @@ CHAIN_SLUGS = {
 }
 
 
+_EVM_ADDRESS = re.compile(r"^0x[a-fA-F0-9]{40}$")
+_SOLANA_MINT = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
+_TRON_ADDRESS = re.compile(r"^T[1-9A-HJ-NP-Za-km-z]{33}$")
+_MOVE_TYPE = re.compile(r"^0x[0-9a-fA-F]{1,64}::[A-Za-z_][A-Za-z0-9_]*::[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _validate_asset_identifier(network_id: str, asset_identifier: str) -> None:
+    """Reject malformed identifiers before querying a provider with an exact asset."""
+    if not isinstance(asset_identifier, str) or not asset_identifier.strip():
+        raise ValueError("asset_identifier is required")
+    if network_id.startswith("eip155:"):
+        valid = bool(_EVM_ADDRESS.fullmatch(asset_identifier))
+    elif network_id == "solana":
+        valid = bool(_SOLANA_MINT.fullmatch(asset_identifier))
+    elif network_id == "tron":
+        valid = bool(_TRON_ADDRESS.fullmatch(asset_identifier))
+    elif network_id in {"sui", "aptos"}:
+        valid = bool(_MOVE_TYPE.fullmatch(asset_identifier))
+    else:
+        # TON and Hyperliquid use provider-specific asset identifiers; require
+        # a bounded non-empty string and leave canonicalization to their adapters.
+        valid = 1 <= len(asset_identifier) <= 128
+    if not valid:
+        raise ValueError(f"asset_identifier is malformed for network {network_id}")
+
+
 class DexScreenerMarketDataProvider:
     """Implement MarketDataProvider for exact-token DEX pair snapshots."""
 
@@ -45,6 +72,7 @@ class DexScreenerMarketDataProvider:
         chain_slug = CHAIN_SLUGS.get(network_id)
         if chain_slug is None:
             raise ValueError(f"network is not in the initial DEX allowlist: {network_id}")
+        _validate_asset_identifier(network_id, asset_identifier)
         result = self._pair_source.fetch_pairs(chain_slug, asset_identifier)
         if not isinstance(result, dict):
             raise ValueError("DEX Screener source returned a malformed result")
