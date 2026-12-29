@@ -41,6 +41,9 @@ def test_cex_adapter_normalizes_ticker_and_level_one_book_with_provenance():
     assert rows[0].venue_id == "cex:coinbase"
     assert rows[0].metric_name == "cex_last_price"
     assert rows[0].unit == "USD"
+    best_bid = next(row for row in rows if row.metric_name == "cex_best_bid")
+    best_ask = next(row for row in rows if row.metric_name == "cex_best_ask")
+    assert best_bid.unit == best_ask.unit == "USD_per_ETH"
     assert rows[0].value == 2500.0
     assert rows[0].verification_status == "UNVERIFIED"
     assert rows[0].source_url == "https://exchange.example/ticker"
