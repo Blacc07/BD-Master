@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from bd_master.discovery.review import SignalReviewState, validate_transition
+from bd_master.research.chain_registry import seed_chain_registry
 from bd_master.models import AuditEvent, Company, Contact, DecisionStatus, Evidence, Opportunity, Pipeline
 from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_DIMENSIONS, _source_group
 from bd_master.qualification.automated_analyst import (
@@ -675,6 +676,7 @@ class SQLiteRepository:
         schema_path = Path(__file__).with_name("schema.sql")
         with self._connect() as connection:
             connection.executescript(schema_path.read_text(encoding="utf-8"))
+            seed_chain_registry(connection, updated_at=datetime.now(timezone.utc).isoformat())
             # CREATE TABLE IF NOT EXISTS does not update CHECK constraints on
             # existing production databases. Migrate the operation allowlist
             # explicitly so contact.create works after an in-place upgrade.
