@@ -365,6 +365,7 @@ def test_dex_screener_token_pair_source_caches_duplicate_reads_and_returns_copie
     second = source.fetch_pairs("ethereum", "0x" + "a" * 40)
     assert len(calls) == 1
     assert second["pair_count"] == 1
+    assert second["observed_at"] == first["observed_at"]
 
 
 def test_dex_screener_cache_can_be_disabled_for_live_or_test_reads():
