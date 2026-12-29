@@ -8,6 +8,9 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
+import threading
+from copy import deepcopy
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -28,6 +31,38 @@ _MOVE_TYPE_IDENTIFIER = re.compile(r"^0x[0-9a-fA-F]{1,64}::[A-Za-z_][A-Za-z0-9_]
 
 class ResearchSourceUnavailable(RuntimeError):
     """A public source failed or returned data that cannot be trusted."""
+
+
+class _TTLJsonCache:
+    """Small per-adapter GET cache to reduce duplicate public API calls."""
+
+    def __init__(self, fetch_json, *, ttl_seconds: float = 15.0, max_entries: int = 256):
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, (int, float)) or not 0 <= ttl_seconds <= 300:
+            raise ValueError("cache TTL must be between zero and 300 seconds")
+        if isinstance(max_entries, bool) or not isinstance(max_entries, int) or not 1 <= max_entries <= 2048:
+            raise ValueError("cache max_entries must be between 1 and 2048")
+        self._fetch_json = fetch_json
+        self._ttl = float(ttl_seconds)
+        self._max_entries = max_entries
+        self._entries = {}
+        self._lock = threading.RLock()
+
+    def __call__(self, url: str):
+        if self._ttl == 0:
+            return self._fetch_json(url)
+        now = time.monotonic()
+        with self._lock:
+            entry = self._entries.get(url)
+            if entry and now < entry[0]:
+                return deepcopy(entry[1])
+            if entry:
+                self._entries.pop(url, None)
+        payload = self._fetch_json(url)
+        with self._lock:
+            self._entries[url] = (time.monotonic() + self._ttl, deepcopy(payload))
+            while len(self._entries) > self._max_entries:
+                self._entries.pop(next(iter(self._entries)))
+        return deepcopy(payload)
 
 
 def _read_json(url: str, *, not_found_is_none: bool = False):
@@ -137,8 +172,8 @@ class DexScreenerTokenPairs:
     name = "DEX Screener token-pair market data"
     source_reliability = 0.85
 
-    def __init__(self, fetch_json=_read_json):
-        self._fetch_json = fetch_json
+    def __init__(self, fetch_json=_read_json, *, cache_ttl_seconds: float = 15.0):
+        self._fetch_json = _TTLJsonCache(fetch_json, ttl_seconds=cache_ttl_seconds)
 
     def fetch_pairs(self, chain_id: str, token_address: str) -> dict:
         if not isinstance(chain_id, str) or not _CHAIN_SLUG.fullmatch(chain_id):
@@ -271,8 +306,8 @@ class DexScreenerTokenDiscovery:
         "top_boosts": f"{DEXSCREENER_BASE}/token-boosts/top/v1",
     }
 
-    def __init__(self, fetch_json=_read_json):
-        self._fetch_json = fetch_json
+    def __init__(self, fetch_json=_read_json, *, cache_ttl_seconds: float = 15.0):
+        self._fetch_json = _TTLJsonCache(fetch_json, ttl_seconds=cache_ttl_seconds)
 
     def discover(self, chain_slugs: list[str], *, include_boosts: bool = True) -> dict:
         if not isinstance(chain_slugs, list) or not chain_slugs:
