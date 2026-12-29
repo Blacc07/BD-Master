@@ -112,3 +112,32 @@ def test_normalized_cex_snapshot_round_trips_through_registry_and_database(tmp_p
     assert {row["source_url"] for row in persisted} == {
         "https://api.example.test/ticker", "https://api.example.test/book"
     }
+
+
+@pytest.mark.parametrize(
+    "period_start, period_end, message",
+    [
+        ("2026-12-30T12:00:00+00:00", "2026-12-29T12:00:00+00:00",
+         "period_start must not be after period_end"),
+        ("2026-12-29T12:00:00", "2026-12-30T12:00:00+00:00",
+         "period must include a timezone"),
+        (123, "2026-12-30T12:00:00+00:00",
+         "period must be an ISO-8601 string"),
+    ],
+)
+def test_database_rejects_invalid_market_measurement_periods(
+    tmp_path, period_start, period_end, message
+):
+    repository = _repo(tmp_path)
+    row = _observation()
+    invalid = MarketObservation(
+        network_id=row.network_id, asset_identifier=row.asset_identifier,
+        venue_id=row.venue_id, metric_name=row.metric_name, value=row.value,
+        unit=row.unit, period_start=period_start, period_end=period_end,
+        provider_id=row.provider_id, source_url=row.source_url,
+        retrieved_at=row.retrieved_at, verification_status=row.verification_status,
+        methodology=row.methodology,
+    )
+    with pytest.raises(ValueError, match=message):
+        repository.save_market_observations([invalid])
+    assert repository.list_market_observations() == []
