@@ -119,3 +119,31 @@ def registry_summary() -> dict:
     for chain in CHAIN_REGISTRY:
         counts[chain.integration_status] += 1
     return {"total": len(CHAIN_REGISTRY), "by_status": counts}
+
+
+def seed_chain_registry(connection, *, updated_at: str) -> int:
+    """Idempotently upsert registry metadata into an initialized SQLite database."""
+    import json
+    if not isinstance(updated_at, str) or not updated_at.strip():
+        raise ValueError("updated_at is required")
+    for chain in CHAIN_REGISTRY:
+        connection.execute(
+            """INSERT INTO chains (
+                network_id, canonical_name, network_group, architecture, native_asset,
+                explorer_url, integration_status, supported_metrics_json, limitations, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(network_id) DO UPDATE SET
+                canonical_name=excluded.canonical_name,
+                network_group=excluded.network_group,
+                architecture=excluded.architecture,
+                native_asset=excluded.native_asset,
+                explorer_url=excluded.explorer_url,
+                integration_status=excluded.integration_status,
+                supported_metrics_json=excluded.supported_metrics_json,
+                limitations=excluded.limitations,
+                updated_at=excluded.updated_at""",
+            (chain.network_id, chain.canonical_name, chain.group, chain.architecture,
+             chain.native_asset, chain.explorer_url, chain.integration_status,
+             json.dumps(chain.supported_metrics), chain.limitations, updated_at),
+        )
+    return len(CHAIN_REGISTRY)
