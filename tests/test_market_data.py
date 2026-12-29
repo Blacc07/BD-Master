@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from bd_master.research.market_data import MarketObservation, compare_observations
+from bd_master.research.market_data import MarketObservation, compare_observations, compare_cross_venue_observations
 
 
 def observation(provider, value):
@@ -51,3 +51,19 @@ def test_different_venues_or_periods_are_not_compared():
     result = compare_observations([a, b])
     assert len(result["groups"]) == 2
     assert result["conflict_count"] == 0
+
+
+def test_cross_venue_price_comparison_never_mixes_same_asset_id_across_chains():
+    first = replace(
+        observation("coinbase", 100),
+        metric_name="cex_last_price", venue_id="cex:coinbase", unit="USD",
+    )
+    second = replace(
+        observation("kraken", 200),
+        network_id="eip155:8453", metric_name="cex_last_price",
+        venue_id="cex:kraken", unit="USD",
+    )
+    result = compare_cross_venue_observations([first, second])
+    assert len(result["groups"]) == 2
+    assert result["divergent_price_count"] == 0
+    assert {group["status"] for group in result["groups"]} == {"SINGLE_VENUE"}
