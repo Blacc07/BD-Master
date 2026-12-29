@@ -90,3 +90,8 @@ The provider is compatible with the bounded snapshot collector when an exact pai
 CEX adapter configuration must also specify the base-asset and quote-asset units for each exact pair. When these are not known, the bridge retains explicit `*_UNSPECIFIED` units, preventing unlike quote currencies from being silently treated as comparable. Cross-venue price dispersion is meaningful only when the network, asset identity, measurement period and quote unit align.
 
 The CEX bridge also persists multi-level bid/ask quote-notional depth when a source adapter exposes it (currently the Binance adapter); Coinbase's level-1 book and the current Kraken bridge do not claim equivalent full-depth coverage. Depth values retain their configured quote currency and are not extrapolated from best-level size.
+
+
+## Cross-venue CEX comparison timing
+
+Spot-price comparisons align observations by network, exact asset identifier, metric and quote unit, then require their retrieval timestamps to fall within a configurable maximum snapshot-age window (default: 120 seconds). If timestamps are missing, invalid or outside that window, the group is marked `TIME_MISMATCH` and no price-dispersion figure is calculated. This avoids presenting stale or asynchronous prices as a simultaneous cross-venue comparison. Period-based metrics retain their exact measurement-period identity.
