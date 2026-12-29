@@ -33,6 +33,22 @@ def normalize_spot_snapshot(snapshot: dict, *, network_id: str, exchange_id: str
     if any(not isinstance(url, str) or urlsplit(url).scheme != "https" or not urlsplit(url).netloc for url in source_urls):
         raise ValueError("ticker and order-book source URLs must be absolute HTTPS URLs")
     end = _utc(observed_at)
+    bid, ask = book.get("best_bid"), book.get("best_ask")
+    if bid is not None and (isinstance(bid, bool) or not isinstance(bid, (int, float)) or bid <= 0):
+        raise ValueError("best_bid must be a positive number or unavailable")
+    if ask is not None and (isinstance(ask, bool) or not isinstance(ask, (int, float)) or ask <= 0):
+        raise ValueError("best_ask must be a positive number or unavailable")
+    if bid is not None and ask is not None and bid > ask:
+        raise ValueError("best_bid cannot exceed best_ask")
+    # Derive midpoint and spread from the same top-of-book snapshot so
+    # provider-supplied inconsistent derived fields cannot corrupt analysis.
+    if bid is not None and ask is not None:
+        midpoint = (float(bid) + float(ask)) / 2
+        book = dict(book, midpoint=midpoint,
+                    spread_bps=((float(ask) - float(bid)) / midpoint) * 10000)
+    volume = ticker.get("base_volume")
+    if volume is not None and (isinstance(volume, bool) or not isinstance(volume, (int, float)) or volume < 0):
+        raise ValueError("base_volume must be non-negative or unavailable")
     start = (end - timedelta(hours=24)).isoformat()
     end_text = end.isoformat()
     rows = []
