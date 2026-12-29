@@ -502,3 +502,63 @@ Livepeer contributors published a pre-proposal seeking to allocate 250,000 LPT (
 The GnosisDAO governance post dated 8 January 2026 explicitly sought ongoing treasury-management services, including Gnosis Chain strategic and operational liquidity, multi-currency liquidity, DeFi liquidity, lending markets, bridges, solver incentives, Circles liquidity, OTC/CEX execution and 24/7 monitoring. It specified an annual budget envelope up to USD 1.5m and a proposal deadline of 23 January, with a possible extension to 30 January 2026. The thread contains multiple provider proposals, including Re7 Capital, Impossible Finance, Lucidly/MEV Capital, Tulipa/Flowdesk and others. One proposal described market-making and on-chain liquidity as specialist-partner services, rather than a direct market-making-only contract.
 
 **Disposition:** HISTORICAL_TREASURY_AND_LIQUIDITY_RFP / STALE. This is genuine evidence that a DAO sought an external ongoing treasury/liquidity operator and received competing proposals. However, the stated submission window ended in January 2026 and the thread is not evidence of an open procurement in December 2026. It is not a current buyer lead and should not count toward current CEX/DEX or market-making acceptance. Re-open only if current Gnosis governance explicitly announces a new procurement or an additional unfilled external liquidity mandate. This is a useful positive historical fixture for RFP classification and a negative control against treating stale RFPs as active opportunities.
+
+
+## 16. Additional channel controls and Nigeria payment-regulatory gate — 29 December 2026
+
+This review adds current first-party product and regulatory sources. It deliberately expands the negative-control set rather than counting every liquidity or stablecoin page as a buyer.
+
+### WhiteBIT — institutional liquidity provider / channel, not an outsourced-service buyer
+
+**First-party product source:** https://institutional.whitebit.com/liquidity-provision
+
+WhiteBIT markets its own institutional crypto-liquidity solutions to exchanges, brokerages, fintechs, payment providers and HFT firms. Its page describes pricing, order-book depth, execution, conversion, APIs and embedded crypto infrastructure, and says it works with companies looking for liquidity providers. The commercial direction is WhiteBIT offering its liquidity infrastructure to prospective customers; it does not establish that WhiteBIT is procuring an external market-making/HFT/managed-liquidity provider.
+
+**Disposition:** PROVIDER_ACTIVITY / CHANNEL. WhiteBIT may be a potential institutional channel, counterparty or competitor map entry, but it is not a buyer lead absent a separate first-party procurement notice for an outside provider. Do not interpret its target customer list as its own demand for BD Master's services.
+
+### XBO — external market-making availability enquiry, not buyer procurement
+
+**First-party product source:** https://www.xbo.com/en/corporates/liquidity/market-making
+
+XBO distinguishes access to its own spot order book from an external market-making mandate on a separate venue or token. It invites businesses to submit venue/assets, inventory responsibility, technical integration, operating coverage and reporting requirements so its institutional team can assess whether it can supply the service. This is a supplier-side availability enquiry. It does not say XBO is looking to appoint an external market maker.
+
+**Disposition:** PROVIDER_ACTIVITY / CHANNEL. Potential competitor/counterparty or a place to understand mandate qualification fields; not an external market-making buyer. An enquiry form on a supplier's page is not a procurement RFP.
+
+### Bybit RFQ — market-maker onboarding channel, not an outsourced mandate
+
+**First-party help source:** https://www.bybit.com/en/help-center/article/FAQ-Bybit-RFQ
+
+Bybit RFQ explains that institutional participants may apply to become makers by contacting their relationship manager or institutions@bybit.com and providing institution identity and product scope. This is onboarding to provide quotes/liquidity into Bybit's RFQ product. It does not establish that Bybit is paying an external firm to manage its own order-book liquidity or outsourcing an HFT desk.
+
+**Disposition:** PARTNER_CHANNEL / VENUE_ACCESS. Keep separate from paid managed-service opportunities. Any provider-side participation requires institutional eligibility, KYB, risk review and separate commercial terms; no account application or trading action is authorized by this research.
+
+### PancakeSwap — market-maker onboarding / institutional BD hiring, not direct procurement
+
+**First-party role source:** https://docs.pancakeswap.finance/welcome-to-pancakeswap/about-us/team/become-a-chef/business-development-lead-1-1
+
+The published Business Development Manager (Liquidity Hub) role describes institutional liquidity, RWA and distribution-channel expansion, market-maker onboarding, PropAMM pipeline development and integration/partnership lifecycle ownership. It indicates a real internal business-development and partner-sourcing function, but not a request to procure an outsourced liquidity manager or HFT operator.
+
+**Disposition:** INTERNAL_BUILD + PARTNER_SOURCING / REVIEW_REQUIRED. Retain as a high-relevance account and market-structure signal, not a paid-buyer conversion. Reclassify only if a DAO/Foundation or PancakeSwap-controlled entity publishes a defined external-provider mandate, selection process and budget.
+
+### Nigeria — mandatory regulatory screening for crypto/stablecoin payment opportunities
+
+**Primary regulator source:** Central Bank of Nigeria, *Regulations for the Operations of Non-Security Virtual Assets in Nigeria*, circular dated 5 November 2026 and effective 5 November 2026:
+https://www.cbn.gov.ng/Out/2026/CCD/REGULATIONS%20FOR%20THE%20OPERATIONS%20OF%20NON-SECURITY%20VIRTUAL%20ASSETS%20IN%20NIGERIA.pdf
+
+The regulation states that its scope includes stablecoins, virtual-asset payment services, custody, transfer, remittance, clearing and settlement, and applies to regulated activities carried out in or from Nigeria, directed at persons in Nigeria, or materially affecting the Nigerian payments/financial system (introductory circular, paragraphs 2 and 3). Section 9.13 says payment, transfer, settlement, remittance, merchant-acceptance or stored-value use of a stablecoin/virtual asset requires an Approved Virtual Asset Payment Instrument and the licence/authorisation required for the activity. Section 9.14 separately requires express CBN approval for cross-border transfers/remittances involving an Approved Virtual Asset Payment Instrument, alongside FX, AML/CFT/CPF, CDD, sanctions, Travel Rule, monitoring, reporting and record-keeping requirements. Section 4.10 makes clear that SEC listing/trading approval alone does not authorize payment use.
+
+**BD Master qualification impact:** Every Nigeria-related crypto-payment lead must now have a jurisdiction-and-role review before it can be treated as commercially actionable. Capture (a) where the legal entity and users are located, (b) whether the proposed supplier only writes non-custodial software or also initiates/routes/accepts/settles/transfers virtual assets, (c) whether a licensed/authorised provider is the regulated operator, (d) the approved token/instrument and permitted corridor, and (e) which party owns licensing, safeguarding, AML/Travel Rule and customer obligations. Do not assume a software-integration vendor is automatically licensed or exempt; determine the actual activities and contractual control. Where the proposed scope involves regulated payment functions and no appropriate licence/authorisation is evidenced, set REGULATORY_REVIEW_REQUIRED and do not progress to delivery or execution.
+
+**Disposition:** REGULATORY_GATE / NOT A BUYER SIGNAL. This is a hard qualification and delivery gate for Nigerian crypto-payment opportunities, not a reason to exclude all Nigeria-based software projects. This dossier is a commercial screening summary, not Nigerian legal advice; obtain qualified local counsel/regulatory confirmation before any regulated activity, product launch or customer-fund flow.
+
+### Updated channel/negative-control summary
+
+| Entity/source | Evidence type | Correct disposition | Buyer status |
+|---|---|---|---|
+| WhiteBIT institutional liquidity page | WhiteBIT sells liquidity and execution infrastructure | Provider activity / channel | Not a buyer |
+| XBO market-making enquiry | XBO assesses mandates it may supply | Provider activity / channel | Not a buyer |
+| Bybit RFQ maker application | Venue maker onboarding | Partner channel | Not a managed-service buyer |
+| PancakeSwap Liquidity Hub BD role | Internal market-maker onboarding and partner pipeline | Internal build / partner sourcing | No procurement evidenced |
+| CBN Nigeria virtual-asset regulations | Legal/regulatory requirements | Mandatory qualification gate | Not a buyer signal |
+
+These sources strengthen the classifier's boundary conditions. They do not close the four-service commercial shadow trial: external HFT procurement, current CEX/DEX managed-liquidity procurement and funded crypto-payment integration procurement remain unverified.
