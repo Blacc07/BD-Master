@@ -275,3 +275,18 @@ def test_priority_research_exposes_kraken_as_independent_cex_source():
         "provider_id": "kraken-public-spot", "pair": "XBTUSD",
     }
     assert native.calls == [("XBTUSD", 25)]
+
+
+def test_priority_research_exposes_coinbase_as_second_cex_source():
+    class FakeCoinbase:
+        def __init__(self):
+            self.products = []
+        def fetch_snapshot(self, product_id):
+            self.products.append(product_id)
+            return {"provider_id": "coinbase-exchange-public", "product_id": product_id}
+    native = FakeCoinbase()
+    research = PriorityChainDexResearch(FakeDex(), coinbase_adapter=native)
+    assert research.fetch_coinbase_spot_snapshot("ETH-USD") == {
+        "provider_id": "coinbase-exchange-public", "product_id": "ETH-USD",
+    }
+    assert native.products == ["ETH-USD"]
