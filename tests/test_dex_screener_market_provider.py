@@ -284,3 +284,16 @@ def test_provider_rejects_fractional_transaction_counts():
         DexScreenerMarketDataProvider(FractionalCountPairs()).fetch_observations(
             "eip155:1", "0xabc"
         )
+
+
+def test_provider_rejects_untrusted_source_host_even_when_https():
+    class ForeignHostPairs(FakePairs):
+        def fetch_pairs(self, chain_id, token_address):
+            result = super().fetch_pairs(chain_id, token_address)
+            result["source_url"] = "https://api.example.test/forged-dex-data"
+            return result
+
+    with pytest.raises(ValueError, match="official HTTPS API host"):
+        DexScreenerMarketDataProvider(ForeignHostPairs()).fetch_observations(
+            "eip155:1", "0xabc"
+        )
