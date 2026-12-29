@@ -3061,6 +3061,88 @@ class SQLiteRepository:
         return [dict(row) for row in rows]
 
 
+    def save_market_observations(self, observations, *, freshness_window_seconds: int = 900) -> list[int]:
+        """Persist provider-attributed chain/DEX/CEX observations without qualification side effects.
+
+        Providers and networks must already exist in the registry. Rows are append-only
+        evidence snapshots; callers can preserve multiple providers and repeated samples.
+        """
+        from math import isfinite
+        from bd_master.research.market_data import MarketObservation
+
+        if isinstance(freshness_window_seconds, bool) or not isinstance(freshness_window_seconds, int) or freshness_window_seconds < 1:
+            raise ValueError("freshness_window_seconds must be a positive integer")
+        if not isinstance(observations, (list, tuple)) or not observations:
+            raise ValueError("at least one market observation is required")
+        now = datetime.now(timezone.utc)
+        prepared = []
+        for item in observations:
+            if not isinstance(item, MarketObservation):
+                raise ValueError("all rows must be MarketObservation instances")
+            source = urlparse(item.source_url)
+            try:
+                valid_url = (source.scheme == "https" and bool(source.hostname)
+                             and not source.username and not source.password
+                             and source.port in (None, 443))
+            except ValueError:
+                valid_url = False
+            if not valid_url:
+                raise ValueError("market observation source must be a credential-free HTTPS URL")
+            try:
+                retrieved = datetime.fromisoformat(item.retrieved_at.replace("Z", "+00:00"))
+                if retrieved.tzinfo is None or retrieved.utcoffset() is None:
+                    raise ValueError
+                retrieved = retrieved.astimezone(timezone.utc)
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("market observation timestamp must include a timezone") from exc
+            if retrieved > now + timedelta(minutes=5):
+                raise ValueError("market observation timestamp is unexpectedly in the future")
+            freshness = "FRESH" if now - retrieved <= timedelta(seconds=freshness_window_seconds) else "STALE"
+            if item.value is not None and not isfinite(float(item.value)):
+                raise ValueError("market observation value must be finite")
+            prepared.append((item, retrieved.isoformat(), freshness))
+        ids = []
+        with self._connect() as connection:
+            for item, retrieved_at, freshness in prepared:
+                cursor = connection.execute(
+                    """INSERT INTO market_observations(
+                       network_id,asset_identifier,venue_id,metric_name,metric_value,unit,
+                       period_start,period_end,provider_id,source_url,retrieved_at,
+                       freshness_status,verification_status,methodology,raw_payload_json
+                       ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (item.network_id,item.asset_identifier,item.venue_id,item.metric_name,
+                     None if item.value is None else str(item.value),item.unit,
+                     item.period_start,item.period_end,item.provider_id,item.source_url,
+                     retrieved_at,freshness,item.verification_status,item.methodology,"{}"),
+                )
+                ids.append(int(cursor.lastrowid))
+        return ids
+
+    def list_market_observations(self, *, network_id: str | None = None,
+                                 asset_identifier: str | None = None,
+                                 metric_name: str | None = None,
+                                 limit: int = 500) -> list[dict]:
+        """Read persisted market evidence with optional exact identity filters."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 5000:
+            raise ValueError("limit must be between 1 and 5000")
+        clauses, params = [], []
+        for column, value in (("network_id",network_id),
+                              ("asset_identifier",asset_identifier),
+                              ("metric_name",metric_name)):
+            if value is not None:
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"{column} filter must be non-empty text")
+                clauses.append(f"{column}=?")
+                params.append(value)
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT observation_id,network_id,asset_identifier,venue_id,metric_name,metric_value,unit,period_start,period_end,provider_id,source_url,retrieved_at,freshness_status,verification_status,methodology FROM market_observations"
+                + where + " ORDER BY retrieved_at DESC,observation_id DESC LIMIT ?",
+                (*params,limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def save_hft_market_observation(self, company_id: str, observation: dict,
                                     actor: str = "market_data_research") -> int:
         """Persist raw market context only when its attribution matches reviewed evidence."""
