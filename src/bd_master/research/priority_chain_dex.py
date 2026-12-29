@@ -109,6 +109,11 @@ class PriorityChainDexResearch:
         self.provider_slug("ton")
         return self.ton_adapter.fetch_account_observations(address)
 
+    def fetch_aptos_fungible_asset_observations(self, metadata_address: str) -> list[MarketObservation]:
+        """Fetch modern Aptos Fungible Asset metadata by exact metadata object address."""
+        self.provider_slug("aptos")
+        return self.aptos_adapter.fetch_fungible_asset_observations(metadata_address)
+
     def fetch_aptos_coin_observations(self, coin_type: str) -> list[MarketObservation]:
         """Fetch Aptos legacy CoinInfo metadata via read-only REST."""
         self.provider_slug("aptos")
