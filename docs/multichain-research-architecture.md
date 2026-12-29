@@ -75,13 +75,13 @@ The chain registry is descriptive metadata, not a claim that every network is in
 | DefiLlama Stablecoins | On-chain context | Public no-key endpoint in adapter | Aggregate stablecoin supply context only; explicitly not payment activity | Terms and commercial-use review required |
 | Binance Spot | CEX | Public no-key market endpoints | Exact-symbol ticker and order book for one venue | Terms review required; not default market source |
 | GeckoTerminal | DEX | Not integrated | Candidate provider for further evaluation | Do not assume unrestricted commercial API |
-| CoinGecko | Asset identity / market | Not integrated | Candidate; free-tier limits and commercial terms require review | Not production dependency |
+| CoinGecko | Asset identity / market | Demo API free, 100 calls/min and 10,000 calls/month | Candidate for asset identity and market context; not integrated | Current official licensing FAQ says free Demo/keyless access does not include commercial rights; exclude from $0 commercial dependency unless license changes |
 | RootData | Project / people | Not integrated | Candidate; access and licensing unclear for this budget | Do not scrape or bypass |
 | GitHub public API | Development | Not integrated as chain market source | Candidate for public repository activity | Respect API limits and terms |
 | Public RPC / explorers | On-chain | No generic adapter | Chain-specific research targets only | Endpoint-specific rate and commercial review required |
 | Other CEX public APIs | CEX | Not integrated | Provider candidates, one venue at a time | Terms review per exchange |
 
-No provider is declared approved for commercial redistribution by virtue of having a public endpoint. Production provider approval requires recorded terms URL, access model, rate limits, attribution and commercial-use review.
+No provider is declared approved for unrestricted commercial use or redistribution merely because an endpoint is public. DEX Screener's API terms allow commercial use subject to limits but restrict reselling/redistributing API data and direct competing products. DefiLlama's general site terms grant personal/non-commercial use by default and restrict republishing/competitive use; keep it out of commercial production pending an applicable API-specific permission. CoinGecko's current FAQ states the free Demo/keyless plan does not include commercial rights. GeckoTerminal's free public beta has rate-limit inconsistency between docs (~10/min) and a newer support page (30/min); implement conservative throttling only after a live integration and confirm current terms. Binance publishes separate free market-data terms; use only as venue-specific CEX data and review those terms. Sourcify's API v2 docs exist and v1 is disabled; API data licensing still needs review. No paid API or data source is approved for the $0 commercial product until the precise terms are reviewed.
 
 ## Current data model
 
