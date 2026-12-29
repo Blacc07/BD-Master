@@ -139,3 +139,42 @@ def test_cross_venue_spot_prices_reject_timezone_naive_timestamps(
     assert len(result["groups"]) == 1
     assert result["groups"][0]["status"] == "TIME_MISMATCH"
     assert result["groups"][0]["price_dispersion_fraction"] is None
+
+
+def test_cross_venue_comparison_excludes_stale_observation_but_preserves_audit_row():
+    fresh = replace(
+        observation("coinbase", 100), metric_name="cex_last_price",
+        venue_id="cex:coinbase", unit="USD",
+        retrieved_at="2026-12-29T12:00:00+00:00",
+    )
+    stale = replace(
+        observation("kraken", 150), metric_name="cex_last_price",
+        venue_id="cex:kraken", unit="USD",
+        retrieved_at="2026-12-29T12:00:30+00:00",
+        verification_status="STALE",
+    )
+    result = compare_cross_venue_observations([fresh, stale])
+    group = result["groups"][0]
+    assert group["status"] == "INSUFFICIENT_FRESH_DATA"
+    assert group["eligible_venues"] == ["cex:coinbase"]
+    assert group["excluded_observation_count"] == 1
+    assert len(group["observations"]) == 2
+    assert group["eligible_observations"] == [fresh]
+    assert group["price_dispersion_fraction"] is None
+
+
+def test_cross_venue_comparison_excludes_unavailable_metrics_from_dispersion():
+    first = replace(
+        observation("coinbase", 100), metric_name="cex_last_price",
+        venue_id="cex:coinbase", unit="USD",
+    )
+    second = replace(
+        observation("kraken", None), metric_name="cex_last_price",
+        venue_id="cex:kraken", unit="USD",
+        verification_status="UNAVAILABLE",
+    )
+    result = compare_cross_venue_observations([first, second])
+    group = result["groups"][0]
+    assert group["status"] == "INSUFFICIENT_FRESH_DATA"
+    assert group["price_dispersion_fraction"] is None
+    assert group["excluded_observation_count"] == 1
