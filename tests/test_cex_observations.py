@@ -112,3 +112,11 @@ def test_cross_venue_volume_is_not_mislabelled_as_a_data_conflict():
     assert volume["status"] == "VENUE_SPECIFIC"
     assert volume["comparison_type"] == "venue_specific_metric"
     assert result["divergent_price_count"] == 0
+
+
+def test_normalization_rejects_non_https_source_urls():
+    snapshot = _snapshot()
+    snapshot["ticker_24h"]["source_url"] = "http://example.test/ticker"
+    with pytest.raises(ValueError, match="HTTPS"):
+        normalize_spot_snapshot(snapshot, exchange_id="kraken",
+            asset_identifier="BTC", quote_currency="USD")
