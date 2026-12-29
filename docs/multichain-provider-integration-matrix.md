@@ -108,3 +108,8 @@ Spot-price comparisons align observations by network, exact asset identifier, me
 ### Snapshot collector input hardening
 
 The operator-invoked snapshot collector validates its freshness window before any provider call (1 second to 31 days, integer only) and rejects provider objects that do not implement the required fetch contract. Request bounds, duplicate identities and observation/request identity checks remain enforced. This prevents malformed collection settings from reaching persistence and makes provider configuration errors fail before network access.
+
+
+### Non-EVM token identity matching
+
+DEX pair matching now preserves case for non-EVM identifiers, including Solana public keys and Move type identifiers used by Sui/Aptos. EVM hex addresses remain case-insensitive. This distinction is enforced both at the source-response filter and at the provider-to-observation bridge, preventing a case-folded non-EVM identifier from being mistaken for the requested asset.
