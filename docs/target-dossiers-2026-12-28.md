@@ -276,3 +276,69 @@ Animoca Brands advertised a Liquidity Manager role covering treasury and crypto 
 **Source:** https://careers.animocabrands.com/companies/animoca-brands/jobs/46285859-liquidity-manager
 
 **Disposition:** retain as a negative-control example for internal-build classification; do not treat as current buyer intent or outreach priority.
+
+
+## 13. Fresh market scan — 29 December 2026
+
+This scan adds current first-party and public-source evidence while preserving the buyer/partner/provider boundary. None of the records below is promoted to a confirmed paid buyer without explicit external procurement evidence.
+
+### AttuneTrade — HFT strategy recruitment / partner channel
+
+A public LinkedIn post attributed to an AttuneTrade team member says the firm is seeking HFT/quantitative trading partners and offers trading capital, negative maker fees, institutional exchange access, low-latency execution infrastructure, market data and automated risk controls. The proposed relationship is PnL-sharing and performance-based, with no fixed salary; the post invites systematic strategies and trading-edge demonstrations.
+
+**Source:** https://nl.linkedin.com/in/jingyi-lu-975a2328a (public LinkedIn post surfaced 29 Dec 2026; page could not be independently opened by this research connector).
+
+**Disposition:** PARTNER_CHANNEL / strategy recruitment, not a buyer procuring an HFT service. It may be a potential capital/venue access partnership for a qualified strategy operator. Before any engagement, verify the legal entity, counterparty, jurisdiction, custody/capital control, risk limits, API permissions, economics, and whether the opportunity is still open. Do not infer that AttuneTrade will pay BD Master for outsourced HFT.
+
+### EDX Markets — institutional RFQ liquidity network / partner channel
+
+EDX's first-party BlockConnect page describes institutional digital-asset block RFQ trading. Institutions configure quote size/type/response window; the smart order router sources competing prices from participating liquidity providers; trades clear through EDX. API access includes FIX, WebSocket and REST.
+
+**Source:** https://edxmarkets.com/edx-blockconnect-crypto-rfq/
+
+**Disposition:** PARTNER_CHANNEL / liquidity venue and provider-network route. The page describes liquidity providers supplying quotes into EDX's RFQ network, not EDX procuring a managed CEX/DEX liquidity service. Investigate provider onboarding and eligibility only if a suitable strategy/operator relationship is desired.
+
+### Breet — crypto-payment infrastructure provider / competitor negative control
+
+Breet's first-party business API page markets on/off-ramp, wallet, settlement and webhook APIs to fintechs, neobanks, gaming operators, exchanges, payroll/SaaS firms, import/export businesses and payment processors. It explicitly offers payment processors white-label/embed integration and says it provides crypto acceptance and fiat settlement. It publishes partnerships@breet.io and sales@breet.io.
+
+**Sources:**
+- https://breet.io/business/api
+- https://docs.breet.io/
+
+**Disposition:** PROVIDER_ACTIVITY / competitor negative control, not a buyer for crypto-payment integration. The page is useful for defining the actual target segment: fintechs, neobanks, marketplaces, payroll/SaaS platforms and PSPs with a specific, evidenced need to integrate an external crypto-payment provider. Breet's published contacts are provider sales/partnership routes, not BD Master buyer contacts.
+
+### Checkout.com / Coinbase Payments — completed stablecoin integration / provider activity
+
+Coinbase's first-party announcement dated 2 June 2026 says Checkout.com is making USDC/USDT acceptance available to eligible merchants in its network of 1,000+ enterprise customers, powered by Coinbase Payments, with merchant settlement through existing Checkout.com rails.
+
+**Source:** https://www.coinbase.com/blog/coinbase-powers-stablecoin-acceptance-for-checkoutcoms-network-of-enterprise-merchants
+
+**Disposition:** PROVIDER_ACTIVITY / completed integration and competitive benchmark, not open supplier procurement. Do not list Checkout.com as a buyer for the same integration without separate evidence of an unfilled scope or a new RFP.
+
+### Fireblocks Flow / Flutterwave — launched stablecoin acceptance integration / provider activity
+
+Fireblocks announced Flow on 2 June 2026 as stablecoin acceptance infrastructure for PSPs and fintechs. Flutterwave was identified as a launch partner integrating the service into its stablecoin infrastructure.
+
+**Source:** https://www.prnewswire.com/news-releases/fireblocks-launches-flow-stablecoin-acceptance-for-psps-and-fintechs-302788865.html
+
+**Disposition:** PROVIDER_ACTIVITY / existing partner integration, not a new external payment-integration buyer signal. This reinforces the negative-control rule for Flutterwave: do not interpret the existence of a stablecoin rollout as an invitation to procure a competing integration provider.
+
+### Flowgate — PSP/merchant crypto payment orchestration / partner channel
+
+Flowgate's first-party site describes a crypto/stablecoin payment orchestration layer for banks, acquirers, PSPs and PayFacs, plus provider integrations and joint go-to-market/referral arrangements. It publishes sales@flowgate.tech.
+
+**Sources:**
+- https://flowgate.tech/
+- https://flowgate.tech/payments
+
+**Disposition:** PARTNER_CHANNEL / distribution and integration partnership. It is not a buyer RFP. Potential channel discussion would require partner economics, provider coverage, territories, merchant ownership, implementation obligations and compliance responsibility to be confirmed.
+
+### Updated four-type commercial conclusion
+
+- **HFT:** still no verified external HFT procurement buyer. AttuneTrade is a performance-based strategy partner recruitment signal, not outsourced HFT procurement.
+- **Market making:** Lido remains a contingent, budget-authorized market-making mandate; no activation, selected supplier or executed contract has been verified.
+- **CEX/DEX liquidity:** EDX BlockConnect is a liquidity access/partner network; it is not a managed-liquidity procurement buyer. No current open managed-liquidity RFP is verified.
+- **Crypto payments:** Breet, Coinbase/Checkout.com and Fireblocks/Flutterwave are provider/competitor or completed integration evidence. Flowgate is a channel. PagFinance remains funding-contingent. No confirmed funded external payment-integration procurement buyer is verified.
+
+**Acceptance remains NO-GO for commercial shadow-trial completion.** Keep every record's source, observation date, exact claim, classification and next verification step. Do not turn provider announcements, partner invitations, existing integrations or roadmap statements into paid buyer intent.
