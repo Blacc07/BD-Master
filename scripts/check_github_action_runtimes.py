@@ -40,7 +40,7 @@ def find_workflow_violations(workflow_root: Path) -> list[str]:
 def main() -> int:
     violations = find_workflow_violations(Path(".github/workflows"))
     if violations:
-        print("\\n".join(violations), file=sys.stderr)
+        print("\n".join(violations), file=sys.stderr)
         return 1
     print("GitHub Actions runtime policy passed: no known deprecated action majors.")
     return 0
