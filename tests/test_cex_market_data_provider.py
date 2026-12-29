@@ -30,9 +30,9 @@ def test_cex_adapter_normalizes_ticker_and_level_one_book_with_provenance():
     exchange = FakeExchange()
     provider = CEXMarketDataProvider(
         provider_id="coinbase-exchange-public", venue_id="cex:coinbase",
-        adapter=exchange, pair_field="product_id",
+        adapter=exchange, pair_field="product_id", exact_pair="ETH-USD",
     )
-    rows = provider.fetch_observations("eip155:1", "0xasset", "ETH-USD")
+    rows = provider.fetch_observations("eip155:1", "0xasset")
     assert exchange.calls == ["ETH-USD"]
     assert len(rows) == 9
     assert rows[0].network_id == "eip155:1"
@@ -50,10 +50,10 @@ def test_cex_provider_rejects_exchange_response_for_different_pair():
     exchange = FakeExchange(pair="BTC-USD")
     provider = CEXMarketDataProvider(
         provider_id="coinbase-exchange-public", venue_id="cex:coinbase",
-        adapter=exchange, pair_field="product_id",
+        adapter=exchange, pair_field="product_id", exact_pair="ETH-USD",
     )
     with pytest.raises(ValueError, match="exact pair"):
-        provider.fetch_observations("eip155:1", "0xasset", "ETH-USD")
+        provider.fetch_observations("eip155:1", "0xasset")
 
 
 def test_cex_provider_preserves_missing_metrics_as_unavailable():
