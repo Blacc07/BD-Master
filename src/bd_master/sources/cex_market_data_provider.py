@@ -55,10 +55,10 @@ class CEXMarketDataProvider:
             (ticker, "last_price", "cex_last_price", self._quote_asset_unit, ticker_url),
             (ticker, "base_volume", "cex_base_volume_24h", self._base_asset_unit + "/24h", ticker_url),
             (book, "best_bid", "cex_best_bid", self._quote_asset_unit, book_url),
-            (book, "best_ask", "cex_best_ask", "quote_asset", book_url),
+            (book, "best_ask", "cex_best_ask", self._quote_asset_unit, book_url),
             (book, "spread_bps", "cex_spread_bps", "basis_points", book_url),
-            (book, "best_bid_quote_notional", "cex_best_bid_quote_notional", "quote_asset", book_url),
-            (book, "best_ask_quote_notional", "cex_best_ask_quote_notional", "quote_asset", book_url),
+            (book, "best_bid_quote_notional", "cex_best_bid_quote_notional", self._quote_asset_unit, book_url),
+            (book, "best_ask_quote_notional", "cex_best_ask_quote_notional", self._quote_asset_unit, book_url),
         ]
         if "quote_volume" in ticker:
             metrics.append((ticker, "quote_volume", "cex_quote_volume_24h", self._quote_asset_unit + "/24h", ticker_url))
