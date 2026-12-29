@@ -175,3 +175,6 @@ Cached observations preserve the original cache-fill retrieval timestamp rather 
 
 
 Cross-venue comparisons now retain all observations for audit but exclude rows explicitly marked `STALE` or `UNAVAILABLE` from price dispersion. The comparison output lists eligible venues and observations, counts excluded rows, and returns `INSUFFICIENT_FRESH_DATA` rather than manufacturing a multi-venue comparison when fewer than two eligible venues remain. Stale historical rows cannot dominate a current price comparison.
+
+
+If every observation in a comparison is stale, the comparison status is explicitly `STALE` (not `UNAVAILABLE`). If stale/unavailable rows leave fewer than two eligible venues, the status is `INSUFFICIENT_FRESH_DATA`; the original rows and exclusion reasons remain in the result for audit.
