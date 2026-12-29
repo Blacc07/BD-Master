@@ -76,8 +76,8 @@ def test_cross_venue_comparison_flags_price_disagreement_and_retains_sources():
     result = compare_cross_venue_observations(kraken + coinbase)
     price = next(group for group in result["groups"]
                  if group["identity"][1] == "cex_last_price")
-    assert result["conflict_count"] >= 1
-    assert price["status"] == "CONFLICTING"
+    assert result["divergent_price_count"] >= 1
+    assert price["status"] == "DIVERGENT"
     assert price["venues"] == ["coinbase", "kraken"]
     assert len(price["observations"]) == 2
     assert {row.provider_id for row in price["observations"]} == {
@@ -93,9 +93,22 @@ def test_cross_venue_comparison_does_not_flag_within_tolerance():
     result = compare_cross_venue_observations(kraken + coinbase)
     price = next(group for group in result["groups"]
                  if group["identity"][1] == "cex_last_price")
-    assert price["status"] == "PARTIALLY_VERIFIED"
+    assert price["status"] == "COMPARABLE"
 
 
 def test_cross_venue_comparison_rejects_invalid_tolerance():
     with pytest.raises(ValueError, match="between zero and one"):
         compare_cross_venue_observations([], tolerance_fraction=2)
+
+
+def test_cross_venue_volume_is_not_mislabelled_as_a_data_conflict():
+    kraken = normalize_spot_snapshot(_snapshot("kraken-public-spot", 100),
+        exchange_id="kraken", asset_identifier="BTC", quote_currency="USD")
+    coinbase = normalize_spot_snapshot(_snapshot("coinbase-exchange-public", 100),
+        exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
+    result = compare_cross_venue_observations(kraken + coinbase)
+    volume = next(group for group in result["groups"]
+                  if group["identity"][1] == "cex_volume_24h")
+    assert volume["status"] == "VENUE_SPECIFIC"
+    assert volume["comparison_type"] == "venue_specific_metric"
+    assert result["divergent_price_count"] == 0
