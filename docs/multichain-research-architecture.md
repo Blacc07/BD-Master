@@ -22,6 +22,28 @@ flowchart TD
 
 The chain registry is descriptive metadata, not a claim that every network is integrated. The provider-neutral observation contract is implemented in `research/market_data.py`; it requires exact network + asset identity, units, source, provider, retrieval timestamp and verification state. `compare_observations` only compares like-for-like venue/metric/unit/period tuples, retains every provider row and flags >1% differences without selecting a winner. On-chain, DEX and CEX data remain separate. Raw market observations cannot become qualification evidence without the existing identity, source and human-review controls. No token is linked to a company by ticker alone.
 
+## Initial implementation scope: 13 priority networks
+
+The first delivery is restricted to the requested priority list: Ethereum, Solana, BNB Smart Chain, Base, Arbitrum One, Polygon PoS, TRON, Avalanche C-Chain, TON, Sui, Aptos, OP Mainnet and Hyperliquid. A routing adapter maps each canonical network ID to its explicit DEX Screener chain slug. It only accepts an exact caller-supplied token/asset identifier and returns pair-level DEX observations. It does not discover tokens, index chain activity, identify issuers or provide CEX depth. Hyperliquid perpetual order-book, funding, open-interest and liquidation metrics remain out of scope until a native Hyperliquid adapter is implemented.
+
+| Priority network | Canonical network ID | DEX provider slug | Current claim |
+|---|---|---|---|
+| Ethereum | `eip155:1` | `ethereum` | PARTIALLY_SUPPORTED |
+| Solana | `solana` | `solana` | PARTIALLY_SUPPORTED |
+| BNB Smart Chain | `eip155:56` | `bsc` | PARTIALLY_SUPPORTED |
+| Base | `eip155:8453` | `base` | PARTIALLY_SUPPORTED |
+| Arbitrum One | `eip155:42161` | `arbitrum` | PARTIALLY_SUPPORTED |
+| Polygon PoS | `eip155:137` | `polygon` | PARTIALLY_SUPPORTED |
+| TRON | `tron` | `tron` | PARTIALLY_SUPPORTED |
+| Avalanche C-Chain | `eip155:43114` | `avalanche` | PARTIALLY_SUPPORTED |
+| TON | `ton` | `ton` | PARTIALLY_SUPPORTED |
+| Sui | `sui` | `sui` | PARTIALLY_SUPPORTED |
+| Aptos | `aptos` | `aptos` | PARTIALLY_SUPPORTED |
+| OP Mainnet | `eip155:10` | `optimism` | PARTIALLY_SUPPORTED |
+| Hyperliquid | `hyperliquid` | `hyperliquid` | PARTIALLY_SUPPORTED |
+
+The status means a route to an address-driven DEX pair API exists; it is not a live-response certification or full chain support. Every provider response must still be checked for the requested asset identity before qualification.
+
 ## Chain registry status (2026-12-29)
 
 | Group | Network | Status | Actual coverage / limitation |
