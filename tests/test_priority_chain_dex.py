@@ -232,3 +232,17 @@ def test_priority_research_routes_aptos_to_native_rest_adapter():
         "aptos-native-observation"
     ]
     assert native.coin_types == ["0x1::aptos_coin::AptosCoin"]
+
+
+def test_priority_research_routes_ton_account_observations():
+    class FakeTON:
+        def __init__(self):
+            self.addresses = []
+        def fetch_account_observations(self, address):
+            self.addresses.append(address)
+            return ["ton-account-observation"]
+    native = FakeTON()
+    research = PriorityChainDexResearch(FakeDex(), ton_adapter=native)
+    address = "0:" + "a" * 64
+    assert research.fetch_ton_account_observations(address) == ["ton-account-observation"]
+    assert native.addresses == [address]
