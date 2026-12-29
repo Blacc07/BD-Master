@@ -70,3 +70,34 @@ def test_dex_provider_allowlist_covers_all_thirteen_initial_networks():
         "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
         "eip155:10", "hyperliquid",
     }
+
+
+def test_dex_provider_snapshot_round_trips_through_real_sqlite_repository(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.research.market_snapshot_collector import (
+        SnapshotRequest, collect_market_snapshots,
+    )
+
+    repository = SQLiteRepository(tmp_path / "market.sqlite")
+    with repository._connect() as connection:
+        connection.execute(
+            """INSERT INTO data_providers(
+               provider_id,provider_name,provider_category,access_model,
+               commercial_use_status,notes)
+               VALUES('dexscreener','DEX Screener','DEX','PUBLIC_NO_KEY',
+                      'REVIEW_REQUIRED','commercial-use review pending')"""
+        )
+    provider = DexScreenerMarketDataProvider(FakePairs())
+    result = collect_market_snapshots(repository, [provider], [
+        SnapshotRequest("dexscreener", "eip155:1", "0xabc")
+    ])
+    assert result.collected_count == 10
+    assert len(result.saved_observation_ids) == 10
+    persisted = repository.list_market_observations(
+        network_id="eip155:1", asset_identifier="0xabc"
+    )
+    assert len(persisted) == 10
+    assert {row["provider_id"] for row in persisted} == {"dexscreener"}
+    assert {row["freshness_status"] for row in persisted} == {"FRESH"}
+    assert "UNAVAILABLE" in {row["verification_status"] for row in persisted}
+    assert "UNVERIFIED" in {row["verification_status"] for row in persisted}
