@@ -16,14 +16,14 @@ def test_repository_workflows_use_supported_github_action_runtime_majors():
     assert find_workflow_violations(root) == []
 
 
-def test_runtime_guard_rejects_deprecated_action_major(tmp_path):
+def test_runtime_guard_rejects_mutable_action_tag(tmp_path):
     (tmp_path / "ci.yml").write_text(
-        "steps:\n  - uses: actions/checkout@v4\n",
+        "steps:\n  - uses: actions/checkout@v6\n",
         encoding="utf-8",
     )
     violations = find_workflow_violations(tmp_path)
     assert len(violations) == 1
-    assert "actions/checkout@v4" in violations[0]
+    assert "must be pinned to a full 40-character commit SHA" in violations[0]
 
 
 def test_runtime_guard_rejects_unpinned_external_action(tmp_path):
@@ -33,12 +33,12 @@ def test_runtime_guard_rejects_unpinned_external_action(tmp_path):
     )
     violations = find_workflow_violations(tmp_path)
     assert len(violations) == 1
-    assert "not version-pinned" in violations[0]
+    assert "not pinned" in violations[0]
 
 
 def test_runtime_guard_allows_supported_and_local_actions(tmp_path):
     (tmp_path / "ci.yml").write_text(
-        "steps:\n  - uses: actions/checkout@v6\n"
+        "steps:\n  - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803\n"
         "  - uses: ./.github/actions/local-check\n",
         encoding="utf-8",
     )
