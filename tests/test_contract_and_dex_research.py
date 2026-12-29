@@ -339,3 +339,49 @@ def test_promotional_token_discovery_is_never_a_commercial_buyer_signal():
     assert candidate["discovery_signal_interpretation"] == "PROMOTIONAL_OR_PROFILE_VISIBILITY_ONLY"
     assert candidate["commercial_buying_intent"] is False
     assert candidate["qualification_status"] == "REVIEW_REQUIRED"
+
+
+def test_dex_screener_token_pair_source_caches_duplicate_reads_and_returns_copies():
+    calls = []
+    payload = [{
+        "chainId": "ethereum",
+        "baseToken": {"address": "0x" + "a" * 40},
+        "quoteToken": {"address": "0x" + "b" * 40},
+        "pairAddress": "0x" + "c" * 40,
+        "dexId": "test",
+        "priceUsd": "1.0",
+        "liquidity": {"usd": 100},
+        "volume": {"h24": 50},
+        "txns": {"h24": {"buys": 2, "sells": 1}},
+    }]
+
+    def fetch(url):
+        calls.append(url)
+        return payload
+
+    source = DexScreenerTokenPairs(fetch_json=fetch)
+    first = source.fetch_pairs("ethereum", "0x" + "a" * 40)
+    first["pairs"].clear()
+    second = source.fetch_pairs("ethereum", "0x" + "a" * 40)
+    assert len(calls) == 1
+    assert second["pair_count"] == 1
+
+
+def test_dex_screener_cache_can_be_disabled_for_live_or_test_reads():
+    calls = []
+    source = DexScreenerTokenPairs(
+        fetch_json=lambda url: calls.append(url) or [],
+        cache_ttl_seconds=0,
+    )
+    source.fetch_pairs("ethereum", "0x" + "a" * 40)
+    source.fetch_pairs("ethereum", "0x" + "a" * 40)
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("ttl, maximum", [(-1, 10), (301, 10), (True, 10), (1, 0), (1, 2049)])
+def test_dex_screener_cache_rejects_unsafe_bounds(ttl, maximum):
+    with pytest.raises(ValueError):
+        DexScreenerTokenPairs(
+            fetch_json=lambda url: [],
+            cache_ttl_seconds=ttl,
+        )
