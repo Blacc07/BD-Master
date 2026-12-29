@@ -66,3 +66,12 @@ The TON adapter now supports read-only `runGetMethod(get_jetton_data)` for an ex
 `bd_master.research.market_snapshot_collector.collect_market_snapshots` now provides a bounded collection primitive. It accepts explicit provider/network/asset requests, enforces a configurable request cap, rejects duplicate or unconfigured providers, validates every observation against the exact requested identity, records per-request failures, and persists valid observations through the repository with freshness metadata. A malformed batch is rejected as a whole for that request.
 
 The collector deliberately has no background schedule and performs no automatic token discovery. Operators control cadence and asset selection; repeated invocations create timestamped history in the append-only observation store. Historical coverage accumulates only after successful collection over time. It does not fabricate backfill or imply 30-day coverage. Provider and network registry foreign keys remain mandatory.
+
+
+### Normalized DEX observation bridge
+
+`DexScreenerMarketDataProvider` implements the provider-neutral `MarketDataProvider` contract and converts exact-token pair snapshots into append-only `MarketObservation` rows. It emits separate pair-level observations for price, reported liquidity, 24-hour volume and buy/sell transaction counts, retaining venue/pair identity, provider ID, source URL and retrieval timestamp. Missing provider metrics are persisted as `None` with `UNAVAILABLE`, never coerced to zero.
+
+The initial adapter allowlist maps the 13 priority networks to DEX Screener slugs. This is a query allowlist, not proof that all networks have equal token coverage or that DEX Screener returns a pair for every token. Pair results remain `UNVERIFIED` and do not establish token ownership, project identity, executable depth, or commercial demand. A zero-pair response means only that this endpoint returned no matching pair for the supplied identifier at that time.
+
+The bridge can be passed to `collect_market_snapshots` as a provider with explicit `SnapshotRequest("dexscreener", network_id, asset_identifier)` values. Persistence still requires the network and provider to be present in the database registries. No automatic discovery schedule or qualification side effect is introduced.
