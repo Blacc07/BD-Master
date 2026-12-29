@@ -95,3 +95,11 @@ The CEX bridge also persists multi-level bid/ask quote-notional depth when a sou
 ## Cross-venue CEX comparison timing
 
 Spot-price comparisons align observations by network, exact asset identifier, metric and quote unit, then require their retrieval timestamps to fall within a configurable maximum snapshot-age window (default: 120 seconds). If timestamps are missing, invalid or outside that window, the group is marked `TIME_MISMATCH` and no price-dispersion figure is calculated. This avoids presenting stale or asynchronous prices as a simultaneous cross-venue comparison. Period-based metrics retain their exact measurement-period identity.
+
+
+## CEX observation normalization details
+
+- Price, best-bid and best-ask units use the common `{QUOTE}_per_base` convention so adapters can compare the same quote currency without embedding exchange-specific ticker symbols in the unit.
+- Base volume uses `{BASE}/24h` or the normalized `base_units` convention; quote volume and quote-denominated depth use the quote currency.
+- A CEX snapshot with a negative volume/depth/spread, non-positive price, or crossed top-of-book (bid above ask) is rejected rather than stored as valid market evidence.
+- The exact exchange product and network/asset mapping remain caller-supplied configuration. The adapter does not infer token-contract identity from a ticker symbol; operators must independently verify the mapping before treating CEX observations as evidence about a token.
