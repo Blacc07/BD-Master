@@ -97,20 +97,30 @@ def _run_multichain(args) -> None:
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return
     if args.multichain_command == "snapshot":
-        repository = _repository(args)
         provider = DexScreenerMarketDataProvider()
-        result = collect_market_snapshots(
-            repository,
-            [provider],
-            [SnapshotRequest("dexscreener", args.network_id, args.asset_id)],
-            max_requests=1,
-        )
+        failed_requests = []
+        saved_ids = ()
+        if args.dry_run:
+            observations = provider.fetch_observations(args.network_id, args.asset_id)
+        else:
+            result = collect_market_snapshots(
+                _repository(args),
+                [provider],
+                [SnapshotRequest("dexscreener", args.network_id, args.asset_id)],
+                max_requests=1,
+            )
+            failed_requests = list(result.failed_requests)
+            saved_ids = result.saved_observation_ids
+            observations = (
+                provider.fetch_observations(args.network_id, args.asset_id)
+                if not failed_requests else []
+            )
         output = {
             "network_id": args.network_id,
             "asset_identifier": args.asset_id,
-            "collected_count": result.collected_count,
-            "saved_observation_ids": list(result.saved_observation_ids),
-            "failed_requests": list(result.failed_requests),
+            "collected_count": len(observations),
+            "saved_observation_ids": list(saved_ids),
+            "failed_requests": failed_requests,
             "dry_run": args.dry_run,
             "qualification_effect": "NONE",
             "review_status": "UNREVIEWED",
@@ -128,11 +138,11 @@ def _run_multichain(args) -> None:
                     "verification_status": row.verification_status,
                     "methodology": row.methodology,
                 }
-                for row in provider.fetch_observations(args.network_id, args.asset_id)
-            ] if args.dry_run else [],
+                for row in observations
+            ],
         }
         print(json.dumps(output, indent=2, ensure_ascii=False))
-        if result.failed_requests:
+        if failed_requests:
             raise SystemExit(2)
 
 
