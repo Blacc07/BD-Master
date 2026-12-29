@@ -38,7 +38,7 @@ def test_aptos_coin_refuses_non_mainnet_endpoint():
 
 def test_aptos_missing_coin_resource_is_not_zero_supply():
     def fetch(url):
-        return {"chain_id": "1"} if url.endswith("/v1") else None
+        return {"chain_id": "1", "ledger_version": "123"} if url.endswith("/v1") else None
     assert AptosCoinResearch(fetch).fetch_coin_observations(COIN) == []
 
 
