@@ -178,3 +178,19 @@ def test_cross_venue_comparison_excludes_unavailable_metrics_from_dispersion():
     assert group["status"] == "INSUFFICIENT_FRESH_DATA"
     assert group["price_dispersion_fraction"] is None
     assert group["excluded_observation_count"] == 1
+
+
+def test_cross_venue_comparison_reports_stale_when_all_observations_are_stale():
+    first = replace(
+        observation("coinbase", 100), metric_name="cex_last_price",
+        venue_id="cex:coinbase", unit="USD", verification_status="STALE",
+    )
+    second = replace(
+        observation("kraken", 101), metric_name="cex_last_price",
+        venue_id="cex:kraken", unit="USD", verification_status="STALE",
+    )
+    result = compare_cross_venue_observations([first, second])
+    group = result["groups"][0]
+    assert group["status"] == "STALE"
+    assert group["excluded_statuses"] == ["STALE"]
+    assert group["values"] == []
