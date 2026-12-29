@@ -20,7 +20,7 @@ flowchart TD
   L[Terms, quota, freshness and source health] --> A
 ```
 
-The chain registry is descriptive metadata, not a claim that every network is integrated. On-chain, DEX and CEX data remain separate. Raw market observations cannot become qualification evidence without the existing identity, source and human-review controls. No token is linked to a company by ticker alone.
+The chain registry is descriptive metadata, not a claim that every network is integrated. The provider-neutral observation contract is implemented in `research/market_data.py`; it requires exact network + asset identity, units, source, provider, retrieval timestamp and verification state. `compare_observations` only compares like-for-like venue/metric/unit/period tuples, retains every provider row and flags >1% differences without selecting a winner. On-chain, DEX and CEX data remain separate. Raw market observations cannot become qualification evidence without the existing identity, source and human-review controls. No token is linked to a company by ticker alone.
 
 ## Chain registry status (2026-12-29)
 
