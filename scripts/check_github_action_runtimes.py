@@ -1,4 +1,4 @@
-"""Fail CI when workflows reintroduce known deprecated GitHub Action majors."""
+"""Fail CI when workflows use mutable external GitHub Action references."""
 from __future__ import annotations
 
 import re
@@ -6,19 +6,12 @@ import sys
 from pathlib import Path
 
 
-LEGACY_MAJORS = {
-    "actions/checkout": {"v4"},
-    "actions/setup-python": {"v5"},
-    "actions/upload-artifact": {"v4", "v5"},
-    "hashicorp/setup-terraform": {"v3"},
-    "aws-actions/configure-aws-credentials": {"v4", "v5"},
-}
-
 USES_PATTERN = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)", re.MULTILINE)
+IMMUTABLE_COMMIT = re.compile(r"^[0-9a-f]{40}$")
 
 
 def find_workflow_violations(workflow_root: Path) -> list[str]:
-    """Return policy violations without modifying workflow files."""
+    """Return violations for external actions not pinned to full commit SHAs."""
     violations: list[str] = []
     for workflow in sorted(workflow_root.glob("*.yml")):
         text = workflow.read_text(encoding="utf-8")
@@ -27,12 +20,12 @@ def find_workflow_violations(workflow_root: Path) -> list[str]:
             if action.startswith("./"):
                 continue
             if "@" not in action:
-                violations.append(f"{workflow}: action is not version-pinned: {action}")
+                violations.append(f"{workflow}: external action is not pinned: {action}")
                 continue
             name, version = action.rsplit("@", 1)
-            if version in LEGACY_MAJORS.get(name, set()):
+            if not IMMUTABLE_COMMIT.fullmatch(version):
                 violations.append(
-                    f"{workflow}: {name}@{version} uses a deprecated Node.js 20-era major"
+                    f"{workflow}: {name} must be pinned to a full 40-character commit SHA, not {version}"
                 )
     return violations
 
@@ -42,7 +35,7 @@ def main() -> int:
     if violations:
         print("\n".join(violations), file=sys.stderr)
         return 1
-    print("GitHub Actions runtime policy passed: no known deprecated action majors.")
+    print("GitHub Actions supply-chain policy passed: all external actions use immutable commit SHAs.")
     return 0
 
 
