@@ -68,11 +68,19 @@ class DexScreenerMarketDataProvider:
             quote_token = pair.get("quote_token")
             if not isinstance(base_token, dict) or not isinstance(quote_token, dict):
                 continue
-            requested = asset_identifier.lower()
-            token_addresses = {
-                str(base_token.get("address", "")).lower(),
-                str(quote_token.get("address", "")).lower(),
-            }
+            if network_id.startswith("eip155:"):
+                requested = asset_identifier.lower()
+                token_addresses = {
+                    str(base_token.get("address", "")).lower(),
+                    str(quote_token.get("address", "")).lower(),
+                }
+            else:
+                # Solana keys and non-EVM asset identifiers are case-sensitive.
+                requested = asset_identifier
+                token_addresses = {
+                    str(base_token.get("address", "")),
+                    str(quote_token.get("address", "")),
+                }
             if requested not in token_addresses:
                 continue
             pair_address = pair.get("pair_address")
