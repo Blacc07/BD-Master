@@ -1,0 +1,99 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from bd_master.research.market_data import MarketObservation
+from bd_master.research.market_snapshot_collector import (
+    SnapshotRequest, collect_market_snapshots,
+)
+
+
+def observation(provider="provider-a", network="eip155:1", asset="0xabc"):
+    return MarketObservation(
+        network_id=network, asset_identifier=asset, venue_id="dex:pool",
+        metric_name="dex_pool_liquidity_usd", value=1000.0, unit="USD",
+        period_start=None, period_end=None, provider_id=provider,
+        source_url="https://api.example.test/pool",
+        retrieved_at=datetime.now(timezone.utc).isoformat(),
+        verification_status="UNVERIFIED", methodology="test fixture",
+    )
+
+
+class Provider:
+    provider_id = "provider-a"
+
+    def __init__(self, rows=None, error=None):
+        self.rows, self.error, self.calls = rows, error, []
+
+    def fetch_observations(self, network_id, asset_identifier):
+        self.calls.append((network_id, asset_identifier))
+        if self.error:
+            raise self.error
+        return self.rows if self.rows is not None else [observation(asset=asset_identifier)]
+
+
+class Repository:
+    def __init__(self):
+        self.saved = []
+
+    def save_market_observations(self, rows, *, freshness_window_seconds):
+        self.saved.extend(rows)
+        return list(range(1, len(rows) + 1))
+
+
+def test_collector_persists_valid_provider_observations():
+    provider, repo = Provider(), Repository()
+    result = collect_market_snapshots(repo, [provider], [
+        SnapshotRequest("provider-a", "eip155:1", "0xabc")
+    ])
+    assert result.collected_count == 1
+    assert result.saved_observation_ids == (1,)
+    assert repo.saved[0].verification_status == "UNVERIFIED"
+    assert provider.calls == [("eip155:1", "0xabc")]
+
+
+def test_collector_keeps_partial_provider_failure_and_saves_success():
+    provider, repo = Provider(), Repository()
+    result = collect_market_snapshots(repo, [provider], [
+        SnapshotRequest("provider-a", "eip155:1", "0xabc"),
+        SnapshotRequest("missing", "eip155:1", "0xdef"),
+    ])
+    assert result.collected_count == 1
+    assert len(repo.saved) == 1
+    assert result.failed_requests[0]["error"] == "provider is not configured"
+
+
+def test_collector_rejects_observation_identity_spoofing_without_partial_save():
+    provider = Provider(rows=[observation(), observation(asset="different")])
+    repo = Repository()
+    result = collect_market_snapshots(repo, [provider], [
+        SnapshotRequest("provider-a", "eip155:1", "0xabc")
+    ])
+    assert result.collected_count == 0
+    assert repo.saved == []
+    assert "identity does not match" in result.failed_requests[0]["error"]
+
+
+def test_collector_captures_provider_exception_and_continues():
+    broken = Provider(error=TimeoutError("source timeout"))
+    good = Provider()
+    good.provider_id = "provider-b"
+    good.rows = [observation(provider="provider-b")]
+    repo = Repository()
+    result = collect_market_snapshots(repo, [broken, good], [
+        SnapshotRequest("provider-a", "eip155:1", "0xabc"),
+        SnapshotRequest("provider-b", "eip155:1", "0xdef"),
+    ])
+    assert result.collected_count == 1
+    assert len(result.failed_requests) == 1
+    assert len(repo.saved) == 1
+
+
+def test_collector_enforces_request_bound_and_unique_provider_ids():
+    with pytest.raises(ValueError, match="max_requests"):
+        collect_market_snapshots(Repository(), [Provider()], [
+            SnapshotRequest("provider-a", "eip155:1", "a"),
+            SnapshotRequest("provider-a", "eip155:1", "b"),
+        ], max_requests=1)
+    with pytest.raises(ValueError, match="unique"):
+        collect_market_snapshots(Repository(), [Provider(), Provider()], [])
