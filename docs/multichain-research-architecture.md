@@ -24,7 +24,7 @@ The chain registry is descriptive metadata, not a claim that every network is in
 
 ## Initial implementation scope: 13 priority networks
 
-The first delivery is restricted to the requested priority list: Ethereum, Solana, BNB Smart Chain, Base, Arbitrum One, Polygon PoS, TRON, Avalanche C-Chain, TON, Sui, Aptos, OP Mainnet and Hyperliquid. A routing adapter maps each canonical network ID to its explicit DEX Screener chain slug. It only accepts an exact caller-supplied token/asset identifier and returns pair-level DEX observations. It does not discover tokens, index chain activity, identify issuers or provide CEX depth. Hyperliquid perpetual order-book, funding, open-interest and liquidation metrics remain out of scope until a native Hyperliquid adapter is implemented.
+The first delivery is restricted to the requested priority list: Ethereum, Solana, BNB Smart Chain, Base, Arbitrum One, Polygon PoS, TRON, Avalanche C-Chain, TON, Sui, Aptos, OP Mainnet and Hyperliquid. A routing adapter maps each canonical network ID to its explicit DEX Screener chain slug. It only accepts an exact caller-supplied token/asset identifier and returns pair-level DEX observations. It does not discover tokens, index chain activity, identify issuers or provide CEX depth. Hyperliquid perpetual market context is now available through a separate native read-only adapter; order-book depth snapshots, liquidations and historical candles remain out of scope.
 
 | Priority network | Canonical network ID | DEX provider slug | Current claim |
 |---|---|---|---|
@@ -48,19 +48,19 @@ The priority adapter also exposes `fetch_market_observations`, converting return
 
 A first token-discovery adapter now queries DEX Screener's latest token-profile and boost feeds, filters results to the requested priority-chain slugs, and deduplicates candidates by chain + lowercased asset identifier. This is intentionally a *signal feed*, not an exhaustive token registry: profile/boost visibility is promotion-biased, absence is not evidence of no market, and candidate identity does not establish issuer ownership. Candidates must pass exact-token pair lookup, independent project/official-link verification and commercial eligibility before entering the prospect queue. The adapter records its endpoint URLs and retrieval time; no paid enrichment has been introduced.
 
-The status means a route to an address-driven DEX pair API exists; it is not a live-response certification or full chain support. Every provider response must still be checked for the requested asset identity before qualification.
+For the initial 13, Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, Avalanche and OP Mainnet additionally have a read-only PublicNode JSON-RPC adapter that checks the returned chain ID before requesting contract bytecode, latest block height and ERC-20 total supply/decimals. This is not a full indexer and does not provide transaction history, holders, circulating supply, token metadata for non-standard contracts or historical balances. The public endpoint is a best-effort free endpoint; availability, quotas and commercial-use terms must be confirmed before production reliance. Its observations remain UNVERIFIED. The status means only the enumerated adapter capabilities exist; it is not a live-response certification or full chain support. Every provider response must still be checked for the requested asset identity before qualification.
 
 ## Chain registry status (2026-12-29)
 
 | Group | Network | Status | Actual coverage / limitation |
 |---|---|---|---|
 | L1 | Bitcoin | RESEARCH_ONLY | No UTXO adapter |
-| L1 | Ethereum | PARTIALLY_SUPPORTED | Address-driven DEX Screener pair data; no on-chain indexer |
+| L1 | Ethereum | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
 | L1 | Solana | PARTIALLY_SUPPORTED | Address-driven DEX pair data; no Solana RPC/indexer |
-| L1 | BNB Smart Chain | PARTIALLY_SUPPORTED | Address-driven DEX pair data; no chain indexer |
+| L1 | BNB Smart Chain | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
 | L1 | TRON | RESEARCH_ONLY | No TRON adapter |
-| L1 | Hyperliquid | RESEARCH_ONLY | No Hyperliquid market adapter |
-| L1 | Avalanche | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| L1 | Hyperliquid | PARTIALLY_SUPPORTED | Native perp mark/oracle price, funding, open interest and 24h notional context; no depth snapshots or historical candles |
+| L1 | Avalanche | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
 | L1 | Sui | RESEARCH_ONLY | No Sui adapter |
 | L1 | Aptos | RESEARCH_ONLY | No Aptos adapter |
 | L1 | Cardano | RESEARCH_ONLY | No Cardano indexer |
@@ -69,10 +69,10 @@ The status means a route to an address-driven DEX pair API exists; it is not a l
 | L1 | XRP Ledger | RESEARCH_ONLY | No XRPL adapter |
 | L1 | Stellar | RESEARCH_ONLY | No Horizon/Soroban adapter |
 | L1 | Internet Computer | RESEARCH_ONLY | No ICP adapter |
-| L2 | Base | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
-| L2 | Arbitrum One | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
-| L2 | OP Mainnet | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
-| L2 | Polygon PoS | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
+| L2 | Base | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
+| L2 | Arbitrum One | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
+| L2 | OP Mainnet | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
+| L2 | Polygon PoS | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
 | L2 | Starknet | RESEARCH_ONLY | No Cairo/Starknet adapter |
 | L2 | Linea | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
 | L2 | Scroll | PARTIALLY_SUPPORTED | Address-driven DEX pair data only |
@@ -98,6 +98,7 @@ The status means a route to an address-driven DEX pair API exists; it is not a l
 
 | Provider | Category | Access observed in code | Data currently used | Commercial-use position |
 |---|---|---|---|---|
+| PublicNode JSON-RPC | On-chain / EVM | Public endpoints in adapter for seven priority EVM networks; no key in current code | Chain ID, latest block, contract bytecode length, ERC-20 total supply where supported | Public endpoint quotas, terms and commercial-use position require verification; do not treat as guaranteed production SLA |
 | DEX Screener | DEX | Public no-key endpoints in adapter | Pair lookup by exact chain slug + token address; liquidity, 24h volume, buys/sells, price when returned | Terms and redistribution rights require review before production reliance |
 | Sourcify | Contract identity | Public no-key endpoint in adapter | EVM verified-contract registry lookup | Terms / attribution review required |
 | DefiLlama Stablecoins | On-chain context | Public no-key endpoint in adapter | Aggregate stablecoin supply context only; explicitly not payment activity | Terms and commercial-use review required |
