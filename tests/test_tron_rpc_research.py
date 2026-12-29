@@ -61,8 +61,8 @@ def _abi_string(value):
 
 
 def test_tron_reads_trc20_metadata_and_raw_supply():
-    selectors = {"06fdde03": _abi_string("Example Token"),
-                 "95d89b41": _abi_string("EXT"),
+    selectors = {"06fdde03": _abi_string("Example Token").hex(),
+                 "95d89b41": _abi_string("EXT").hex(),
                  "313ce567": (18).to_bytes(32, "big").hex(),
                  "18160ddd": (123456789).to_bytes(32, "big").hex()}
     def post(url, payload):
