@@ -7,6 +7,10 @@ BD Master is an evidence-first prospect discovery and qualification system for t
 
 The system is designed for a $0/month enrichment budget. Its target workflow is autonomous discovery, source verification, metric analysis, qualification, scoring, and internal submission. Current limitation: discovery and research candidates remain unreviewed; qualification currently requires explicitly reviewed, fresh evidence and commercial metrics. For Crypto Payments, product/infrastructure disclosure is not treated as proof of payment activity: the `payment_activity` metric requires a separately reviewed claim from an external source domain; live transaction measurement remains an outstanding adapter requirement. Fully autonomous evidence verification is not yet production-ready. Human review must never be replaced by invented company facts, people, roles, emails, metrics, or source evidence.
 
+## Zero-budget operating policy
+
+BD Master is designed to run at $0/month using open-source Python, SQLite, GnuPG AES-256, GitHub public-repository workflows and first-party/public research sources. The first release is a manually dispatched batch application, not an always-on hosted SaaS service. It does not require a VPS, paid database, paid enrichment API or Microsoft Entra tenant. The reviewer API remains disabled in this profile. See [the zero-budget operating model](docs/zero-budget-operating-model.md) for cost guardrails, backup boundaries and deferred capabilities.
+
 ## Principles
 
 - Preserve source URLs, retrieval timestamps, evidence excerpts, and provenance.
@@ -41,7 +45,7 @@ pytest
 
 ## Run discovery
 
-The dual-pipeline discovery and reviewed-evidence evaluation workflow is currently **manual-only**. It is configured to encrypt SQLite state with GPG/AES-256 and persist only the ciphertext on a separate private `bd-master-state` branch; the readiness report remains a short-lived private Actions artifact. Before the workflow can run, pre-create the `production-state` GitHub Actions environment, restrict it to `main`, and set `BD_MASTER_PRODUCTION_STATE_KEY` as an environment secret (not a repository-level secret). Follow [the encrypted-state restore drill](docs/encrypted-state-restore-drill.md) before sustained use. The workflow fails closed if the secret is absent or decryption fails. This provides persistent encrypted state without committing plaintext prospect data, but independent backups and a tested restore procedure are still required. Do not enable a schedule until those controls and the live acceptance gates are verified. The feed-health and live-smoke workflows are also manual-only pending acceptance.
+The dual-pipeline discovery and reviewed-evidence evaluation workflow is currently **manual-only**. It is configured to encrypt SQLite state with GPG/AES-256 and persist only ciphertext on a separate `bd-master-state` branch; because this repository is public, the ciphertext and encrypted Actions artifacts are publicly downloadable and are protected by encryption, not access control. Before the workflow can run, pre-create the `production-state` GitHub Actions environment, restrict it to `main`, and set `BD_MASTER_PRODUCTION_STATE_KEY` as an environment secret (not a repository-level secret). Follow [the encrypted-state restore drill](docs/encrypted-state-restore-drill.md) before sustained use. The workflow fails closed if the secret is absent or decryption fails. This provides persistent encrypted state without committing plaintext prospect data, but it is not an independent backup. Keep an encrypted offline recovery copy and complete a tested restore procedure before sustained use. Do not enable a schedule until those controls and the live acceptance gates are verified. The feed-health and live-smoke workflows are also manual-only pending acceptance.
 
 To run locally, run both pipelines and persist newly discovered signals to SQLite:
 
