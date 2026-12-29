@@ -387,3 +387,26 @@ def test_dex_screener_cache_rejects_unsafe_bounds(ttl, maximum):
             cache_ttl_seconds=ttl,
             cache_max_entries=maximum,
         )
+
+
+@pytest.mark.parametrize(
+    "pair_url",
+    [
+        "javascript:alert(1)",
+        "https://user:password@attacker.example/pair",
+        "https://attacker.example:8443/pair",
+        "http://attacker.example/pair",
+    ],
+)
+def test_dexscreener_pair_provenance_rejects_untrusted_provider_urls(pair_url):
+    payload = [{
+        "chainId": "ethereum",
+        "pairAddress": "0x" + "b" * 40,
+        "url": pair_url,
+        "baseToken": {"address": ADDRESS},
+        "quoteToken": {"address": "0x" + "c" * 40},
+        "priceUsd": "1.25",
+    }]
+    result = DexScreenerTokenPairs(lambda url: payload).fetch_pairs("ethereum", ADDRESS)
+    assert result["pair_count"] == 1
+    assert result["pairs"][0]["pair_url"] == result["source_url"]
