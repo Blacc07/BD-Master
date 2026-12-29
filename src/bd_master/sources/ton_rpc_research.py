@@ -64,9 +64,14 @@ class TONAccountResearch:
             raise TONSourceUnavailable("Jetton get_jetton_data returned an incomplete stack")
         try:
             def stack_integer(item):
-                if not isinstance(item, dict) or item.get("type") not in {"num", "int"}:
+                if isinstance(item, (list, tuple)) and len(item) == 2:
+                    kind, raw = item
+                    if kind not in {"num", "int"}:
+                        raise ValueError("unexpected TVM stack integer type")
+                elif isinstance(item, dict) and item.get("type") in {"num", "int"}:
+                    raw = item.get("value", item.get("num"))
+                else:
                     raise ValueError("unexpected TVM stack integer type")
-                raw = item.get("value", item.get("num"))
                 if not isinstance(raw, str) or not re.fullmatch(r"-?(?:0x[0-9a-fA-F]+|[0-9]+)", raw):
                     raise ValueError("invalid TVM stack integer")
                 return int(raw, 16) if raw.lstrip("-").startswith("0x") else int(raw)
