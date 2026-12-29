@@ -260,3 +260,18 @@ def test_priority_research_routes_tron_account_observations():
     address = "41" + "a" * 40
     assert research.fetch_tron_account_observations(address) == ["tron-account-observation"]
     assert native.addresses == [address]
+
+
+def test_priority_research_exposes_kraken_as_independent_cex_source():
+    class FakeKraken:
+        def __init__(self):
+            self.calls = []
+        def fetch_snapshot(self, pair, depth=100):
+            self.calls.append((pair, depth))
+            return {"provider_id": "kraken-public-spot", "pair": pair}
+    native = FakeKraken()
+    research = PriorityChainDexResearch(FakeDex(), kraken_adapter=native)
+    assert research.fetch_kraken_spot_snapshot("XBTUSD", depth=25) == {
+        "provider_id": "kraken-public-spot", "pair": "XBTUSD",
+    }
+    assert native.calls == [("XBTUSD", 25)]
