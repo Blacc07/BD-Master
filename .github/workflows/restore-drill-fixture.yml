@@ -46,8 +46,16 @@ jobs:
           import sqlite3, sys
           db = sqlite3.connect(sys.argv[1])
           db.execute("PRAGMA journal_mode=WAL")
-          db.execute("CREATE TABLE fixture_evidence (id INTEGER PRIMARY KEY, marker TEXT NOT NULL)")
-          db.execute("INSERT INTO fixture_evidence(marker) VALUES ('restore-drill-fixture-ok')")
+          with open("src/bd_master/database/schema.sql", encoding="utf-8") as schema:
+              db.executescript(schema.read())
+          db.execute(
+              "INSERT INTO companies(company_id,name,website,country,created_at) VALUES (?,?,?,?,?)",
+              ("fixture-company","Restore Drill Fixture","https://example.invalid","ZZ","2026-12-29T00:00:00Z"),
+          )
+          db.execute(
+              "INSERT INTO evidence(company_id,source_name,source_url,claim,excerpt,observed_at,confidence) VALUES (?,?,?,?,?,?,?)",
+              ("fixture-company","fixture","https://example.invalid/evidence","fixture_restore","restore-drill-fixture-ok","2026-12-29T00:00:00Z",1.0),
+          )
           db.commit()
           db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
           db.close()
@@ -70,7 +78,7 @@ jobs:
           python - "$target" <<'PY'
           import sqlite3, sys
           db = sqlite3.connect(sys.argv[1])
-          row = db.execute("SELECT marker FROM fixture_evidence WHERE id=1").fetchone()
+          row = db.execute("SELECT excerpt FROM evidence WHERE company_id='fixture-company'").fetchone()
           assert row == ("restore-drill-fixture-ok",), row
           db.close()
           PY
