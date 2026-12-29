@@ -200,3 +200,19 @@ def test_priority_research_routes_solana_to_native_rpc_adapter():
         "solana-native-observation"
     ]
     assert native.mints == ["So11111111111111111111111111111111111111112"]
+
+
+def test_priority_research_routes_sui_to_native_rpc_adapter():
+    class FakeSui:
+        def __init__(self):
+            self.coin_types = []
+        def fetch_coin_observations(self, coin_type):
+            self.coin_types.append(coin_type)
+            return ["sui-native-observation"]
+
+    native = FakeSui()
+    research = PriorityChainDexResearch(FakeDex(), sui_adapter=native)
+    assert research.fetch_sui_coin_observations("0x2::sui::SUI") == [
+        "sui-native-observation"
+    ]
+    assert native.coin_types == ["0x2::sui::SUI"]
