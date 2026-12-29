@@ -120,3 +120,14 @@ def test_solana_and_sui_registry_list_native_observation_metrics():
     assert "sui_latest_checkpoint" in sui.supported_metrics
     assert "sui_coin_total_supply" in sui.supported_metrics
     assert "transaction history" in sui.limitations.lower()
+
+
+def test_registry_reflects_tron_trc20_and_ton_jetton_read_only_metadata():
+    tron = get_chain("tron")
+    assert "trc20_decimals" in tron.supported_metrics
+    assert "trc20_total_supply_raw" in tron.supported_metrics
+    assert "TRC-20 balances" in tron.limitations
+    ton = get_chain("ton")
+    assert "jetton_total_supply_raw" in ton.supported_metrics
+    assert "jetton_mintable_flag" in ton.supported_metrics
+    assert "decimals" in ton.limitations
