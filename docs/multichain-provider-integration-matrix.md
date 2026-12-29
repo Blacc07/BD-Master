@@ -142,3 +142,6 @@ The provider-neutral CEX bridge now validates timezone-aware ISO-8601 snapshot t
 
 
 The SQLite persistence layer independently repeats measurement-period validation, so callers that bypass the snapshot collector cannot insert naive, malformed or reversed measurement windows. The database boundary remains authoritative rather than relying on one orchestration path.
+
+
+CEX normalization also rejects fractional 24-hour trade counts and checks provider-reported spread basis points against the spread implied by best bid/ask (with a small rounding tolerance). This prevents inconsistent book snapshots from being used in venue comparisons.
