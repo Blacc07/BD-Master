@@ -1,5 +1,6 @@
 import json
 from argparse import Namespace
+from types import SimpleNamespace
 
 from bd_master import __main__ as cli
 from bd_master.research.market_data import MarketObservation
