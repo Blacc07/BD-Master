@@ -129,8 +129,16 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
             try:
                 stamps = [datetime.fromisoformat(row.retrieved_at.replace("Z", "+00:00"))
                           for row in rows]
-                time_mismatch = (max(stamps) - min(stamps)).total_seconds() > max_snapshot_age_seconds
-            except (TypeError, ValueError):
+                # Naive timestamps cannot be safely compared with aware UTC
+                # timestamps and must never be treated as simultaneous.
+                if any(stamp.tzinfo is None or stamp.utcoffset() is None for stamp in stamps):
+                    time_mismatch = True
+                else:
+                    normalized = [stamp.astimezone(timezone.utc) for stamp in stamps]
+                    time_mismatch = (
+                        max(normalized) - min(normalized)
+                    ).total_seconds() > max_snapshot_age_seconds
+            except (TypeError, ValueError, OverflowError):
                 time_mismatch = True
             if not time_mismatch:
                 low, high = min(values), max(values)
