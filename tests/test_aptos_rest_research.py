@@ -18,6 +18,8 @@ def test_aptos_coin_metadata_requires_mainnet_and_preserves_identity():
     assert rows[0].metric_name == "aptos_coin_decimals"
     assert rows[0].value == 8
     assert rows[0].verification_status == "UNVERIFIED"
+    assert {row.metric_name for row in rows} == {"aptos_coin_decimals", "aptos_ledger_version"}
+    assert next(row for row in rows if row.metric_name == "aptos_ledger_version").value == 123
 
 
 def test_aptos_coin_rejects_invalid_move_type_before_network_call():
@@ -38,3 +40,26 @@ def test_aptos_missing_coin_resource_is_not_zero_supply():
     def fetch(url):
         return {"chain_id": "1"} if url.endswith("/v1") else None
     assert AptosCoinResearch(fetch).fetch_coin_observations(COIN) == []
+
+
+def test_aptos_rejects_missing_or_malformed_ledger_version():
+    def fetch(url):
+        if url.endswith("/v1"):
+            return {"chain_id": "1", "ledger_version": "not-a-number"}
+        raise AssertionError("resource must not be requested")
+    with pytest.raises(AptosSourceUnavailable, match="ledger identity/version"):
+        AptosCoinResearch(fetch).fetch_coin_observations(COIN)
+
+
+def test_aptos_coin_metadata_preserves_source_url_and_exact_move_type():
+    seen = []
+    def fetch(url):
+        seen.append(url)
+        if url.endswith("/v1"):
+            return {"chain_id": "1", "ledger_version": "42"}
+        return {"data": {"name": "Example", "symbol": "EX", "decimals": 6}}
+    metadata = AptosCoinResearch(fetch).fetch_coin_metadata(COIN)
+    assert metadata["coin_type"] == COIN
+    assert metadata["source_url"] == seen[-1]
+    assert metadata["ledger_version"] == 42
+    assert "/resource/" in metadata["source_url"]
