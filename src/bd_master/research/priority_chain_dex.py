@@ -96,13 +96,13 @@ class PriorityChainDexResearch:
         """Compare exact-asset CEX observations across venues without discarding conflicts."""
         return compare_cross_venue_observations(observations, tolerance_fraction)
 
-    def fetch_coinbase_observations(self, product_id: str, *, base_asset: str, quote_currency: str) -> list[MarketObservation]:
+    def fetch_coinbase_observations(self, product_id: str, *, network_id: str, base_asset: str, quote_currency: str) -> list[MarketObservation]:
         snapshot = self.fetch_coinbase_spot_snapshot(product_id)
-        return normalize_spot_snapshot(snapshot, exchange_id="coinbase", asset_identifier=base_asset, quote_currency=quote_currency)
+        return normalize_spot_snapshot(snapshot, network_id=network_id, exchange_id="coinbase", asset_identifier=base_asset, quote_currency=quote_currency)
 
-    def fetch_kraken_observations(self, pair: str, *, base_asset: str, quote_currency: str, depth: int = 100) -> list[MarketObservation]:
+    def fetch_kraken_observations(self, pair: str, *, network_id: str, base_asset: str, quote_currency: str, depth: int = 100) -> list[MarketObservation]:
         snapshot = self.fetch_kraken_spot_snapshot(pair, depth=depth)
-        return normalize_spot_snapshot(snapshot, exchange_id="kraken", asset_identifier=base_asset, quote_currency=quote_currency)
+        return normalize_spot_snapshot(snapshot, network_id=network_id, exchange_id="kraken", asset_identifier=base_asset, quote_currency=quote_currency)
 
     def fetch_coinbase_spot_snapshot(self, product_id: str) -> dict:
         """Fetch an exact Coinbase Exchange product as an independent CEX data point."""
