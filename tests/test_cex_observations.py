@@ -92,7 +92,7 @@ def test_cross_venue_comparison_does_not_flag_within_tolerance():
         network_id="ethereum", exchange_id="coinbase", asset_identifier="BTC", quote_currency="USD")
     result = compare_cross_venue_observations(kraken + coinbase)
     price = next(group for group in result["groups"]
-                 if group["identity"][1] == "cex_last_price")
+                 if group["identity"][2] == "cex_last_price")
     assert price["status"] == "COMPARABLE"
 
 
