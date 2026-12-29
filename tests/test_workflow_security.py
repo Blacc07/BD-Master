@@ -63,7 +63,7 @@ def test_audit_outbox_delivery_is_manual_main_only_and_cross_account():
     assert "if: github.ref == 'refs/heads/main'" in workflow
     assert "name: production-state" in workflow
     assert "id-token: write" in workflow
-    assert "aws-actions/configure-aws-credentials@v6" in workflow
+    assert "aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739" in workflow
     assert "BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID" in workflow
     assert "BD_MASTER_AUDIT_KMS_KEY_ARN" in workflow
     assert "BD_MASTER_PRODUCTION_STATE_KEY" in workflow
