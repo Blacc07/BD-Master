@@ -198,3 +198,26 @@ def test_optional_cex_provider_registry_is_seeded_without_commercial_approval(tm
     assert all(row["terms_url"] is None for row in providers)
     assert len(endpoints) == 3
     assert all(row["endpoint_status"] == "REVIEW_REQUIRED" for row in endpoints)
+
+
+def test_provider_preserves_case_sensitive_non_evm_token_identity():
+    class CaseSensitivePairs:
+        def fetch_pairs(self, chain_id, token_address):
+            return {
+                "observed_at": "2026-12-29T12:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/solana/example",
+                "pairs": [
+                    {"chain_id": "solana", "base_token": {"address": token_address.swapcase()},
+                     "quote_token": {"address": "USDC"}, "pair_address": "wrong",
+                     "dex_id": "test", "price_usd": 999},
+                    {"chain_id": "solana", "base_token": {"address": token_address},
+                     "quote_token": {"address": "USDC"}, "pair_address": "valid",
+                     "dex_id": "test", "price_usd": 1},
+                ],
+            }
+    mint = "So11111111111111111111111111111111111111112"
+    rows = DexScreenerMarketDataProvider(CaseSensitivePairs()).fetch_observations(
+        "solana", mint
+    )
+    assert rows
+    assert {row.venue_id for row in rows} == {"dex:test:valid"}
