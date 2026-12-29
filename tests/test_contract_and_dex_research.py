@@ -156,3 +156,15 @@ def test_dexscreener_pair_without_asset_identity_is_not_accepted():
     payload = [{"chainId": "ethereum", "pairAddress": "0x" + "b" * 40}]
     result = DexScreenerTokenPairs(lambda url: payload).fetch_pairs("ethereum", ADDRESS)
     assert result["pair_count"] == 0
+
+
+@pytest.mark.parametrize("chain,asset", [
+    ("sui", "0x2::sui::SUI"),
+    ("aptos", "0x1::aptos_coin::AptosCoin"),
+])
+def test_dexscreener_accepts_move_type_identifiers(chain, asset):
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenPairs
+
+    result = DexScreenerTokenPairs(lambda url: []).fetch_pairs(chain, asset)
+    assert result["token_address"] == asset
+    assert result["pair_count"] == 0
