@@ -306,8 +306,8 @@ class DexScreenerTokenDiscovery:
         "top_boosts": f"{DEXSCREENER_BASE}/token-boosts/top/v1",
     }
 
-    def __init__(self, fetch_json=_read_json, *, cache_ttl_seconds: float = 15.0):
-        self._fetch_json = _TTLJsonCache(fetch_json, ttl_seconds=cache_ttl_seconds)
+    def __init__(self, fetch_json=_read_json, *, cache_ttl_seconds: float = 15.0, cache_max_entries: int = 256):
+        self._fetch_json = _TTLJsonCache(fetch_json, ttl_seconds=cache_ttl_seconds, max_entries=cache_max_entries)
 
     def discover(self, chain_slugs: list[str], *, include_boosts: bool = True) -> dict:
         if not isinstance(chain_slugs, list) or not chain_slugs:
