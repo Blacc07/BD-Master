@@ -5,6 +5,10 @@ Venue-reported trading activity is never attributed to a project or company.
 """
 from __future__ import annotations
 
+import math
+from datetime import datetime
+from urllib.parse import urlparse
+
 from bd_master.research.market_data import MarketObservation
 
 
@@ -50,10 +54,21 @@ class CEXMarketDataProvider:
         if (not isinstance(observed_at, str) or not observed_at.strip()
                 or not isinstance(ticker, dict) or not isinstance(book, dict)):
             raise ValueError("exchange snapshot is missing timestamp, ticker or book")
+        try:
+            timestamp = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("exchange snapshot timestamp must be ISO-8601") from exc
+        if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+            raise ValueError("exchange snapshot timestamp must include a timezone")
         ticker_url, book_url = ticker.get("source_url"), book.get("source_url")
-        if not all(isinstance(url, str) and url.startswith("https://")
-                   for url in (ticker_url, book_url)):
-            raise ValueError("exchange snapshot provenance URLs must use HTTPS")
+        for source_url in (ticker_url, book_url):
+            if not isinstance(source_url, str):
+                raise ValueError("exchange snapshot provenance URLs must use credential-free HTTPS")
+            parsed = urlparse(source_url)
+            if (parsed.scheme != "https" or not parsed.hostname
+                    or parsed.username or parsed.password
+                    or parsed.port not in (None, 443)):
+                raise ValueError("exchange snapshot provenance URLs must use credential-free HTTPS")
         metrics = [
             (ticker, "last_price", "cex_last_price", self._quote_asset_unit, ticker_url),
             (ticker, "base_volume", "cex_volume_24h", "base_units", ticker_url),
@@ -78,8 +93,9 @@ class CEXMarketDataProvider:
         for source, field, metric, unit, url in metrics:
             value = source.get(field)
             if value is not None:
-                if isinstance(value, bool) or not isinstance(value, (int, float)):
-                    raise ValueError(f"exchange metric {field} must be numeric or unavailable")
+                if (isinstance(value, bool) or not isinstance(value, (int, float))
+                        or not math.isfinite(float(value))):
+                    raise ValueError(f"exchange metric {field} must be finite numeric or unavailable")
                 if metric in {"cex_last_price", "cex_best_bid", "cex_best_ask"}:
                     if value <= 0:
                         raise ValueError(f"exchange metric {field} must be positive")
