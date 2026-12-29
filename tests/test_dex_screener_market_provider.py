@@ -1,0 +1,72 @@
+from bd_master.sources.dex_screener_market_provider import (
+    CHAIN_SLUGS, DexScreenerMarketDataProvider,
+)
+
+
+class FakePairs:
+    def __init__(self):
+        self.calls = []
+
+    def fetch_pairs(self, chain_id, token_address):
+        self.calls.append((chain_id, token_address))
+        return {
+            "observed_at": "2026-12-29T12:00:00+00:00",
+            "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/0xabc",
+            "pairs": [{
+                "pair_address": "0xpool",
+                "dex_id": "uniswap",
+                "price_usd": 2.5,
+                "liquidity_usd": 10000.0,
+                "volume_24h_usd": 4000.0,
+                "buys_24h": 40,
+                "sells_24h": 35,
+            }, {
+                "pair_address": "0xpool2",
+                "dex_id": "sushiswap",
+                "price_usd": None,
+                "liquidity_usd": None,
+                "volume_24h_usd": None,
+                "buys_24h": None,
+                "sells_24h": None,
+            }],
+        }
+
+
+def test_provider_normalizes_pair_metrics_and_preserves_provenance():
+    source = FakePairs()
+    provider = DexScreenerMarketDataProvider(source)
+    rows = provider.fetch_observations("ethereum", "0xabc")
+    assert source.calls == [("ethereum", "0xabc")]
+    assert len(rows) == 10
+    assert rows[0].network_id == "ethereum"
+    assert rows[0].asset_identifier == "0xabc"
+    assert rows[0].venue_id == "dex:uniswap:0xpool"
+    assert rows[0].metric_name == "dex_price_usd"
+    assert rows[0].value == 2.5
+    assert rows[0].provider_id == "dexscreener"
+    assert rows[0].source_url.startswith("https://")
+    assert rows[0].verification_status == "UNVERIFIED"
+
+
+def test_provider_marks_missing_metrics_unavailable_not_zero():
+    rows = DexScreenerMarketDataProvider(FakePairs()).fetch_observations(
+        "ethereum", "0xabc"
+    )
+    missing_pair_rows = rows[5:]
+    assert all(row.value is None for row in missing_pair_rows)
+    assert all(row.verification_status == "UNAVAILABLE" for row in missing_pair_rows)
+
+
+def test_provider_rejects_networks_outside_initial_allowlist():
+    import pytest
+    provider = DexScreenerMarketDataProvider(FakePairs())
+    with pytest.raises(ValueError, match="not in the initial DEX allowlist"):
+        provider.fetch_observations("bitcoin", "asset")
+
+
+def test_dex_provider_allowlist_covers_all_thirteen_initial_networks():
+    assert set(CHAIN_SLUGS) == {
+        "ethereum", "solana", "bnb-smart-chain", "base", "arbitrum",
+        "polygon", "tron", "avalanche", "ton", "sui", "aptos",
+        "optimism", "hyperliquid",
+    }
