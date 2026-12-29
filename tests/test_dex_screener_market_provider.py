@@ -164,3 +164,15 @@ def test_provider_rejects_malformed_source_metadata():
         DexScreenerMarketDataProvider(MalformedPairs()).fetch_observations(
             "eip155:1", "0xabc"
         )
+
+
+def test_all_thirteen_canonical_network_ids_resolve_to_expected_provider_slugs():
+    expected = {
+        "eip155:1": "ethereum", "solana": "solana", "eip155:56": "bsc",
+        "eip155:8453": "base", "eip155:42161": "arbitrum",
+        "eip155:137": "polygon", "tron": "tron",
+        "eip155:43114": "avalanche", "ton": "ton", "sui": "sui",
+        "aptos": "aptos", "eip155:10": "optimism",
+        "hyperliquid": "hyperliquid",
+    }
+    assert CHAIN_SLUGS == expected
