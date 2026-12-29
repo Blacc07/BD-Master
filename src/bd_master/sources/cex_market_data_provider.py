@@ -20,6 +20,9 @@ class CEXMarketDataProvider:
                 raise ValueError(f"{name} is required")
         if not callable(getattr(adapter, "fetch_snapshot", None)):
             raise ValueError("adapter must expose fetch_snapshot")
+        adapter_provider_id = getattr(adapter, "provider_id", None)
+        if adapter_provider_id is not None and adapter_provider_id != provider_id:
+            raise ValueError("provider_id must match the exchange adapter identity")
         self.provider_id = provider_id
         self.venue_id = venue_id
         self._adapter = adapter
