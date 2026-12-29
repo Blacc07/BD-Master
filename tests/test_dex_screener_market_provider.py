@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from bd_master.sources.dex_screener_market_provider import (
     CHAIN_SLUGS, DexScreenerMarketDataProvider,
 )
