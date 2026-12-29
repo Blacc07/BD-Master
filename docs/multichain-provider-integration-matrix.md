@@ -139,3 +139,6 @@ External DEX numeric parsing rejects JSON booleans and nulls instead of allowing
 ### CEX adapter validation
 
 The provider-neutral CEX bridge now validates timezone-aware ISO-8601 snapshot timestamps, credential-free HTTPS provenance URLs (including rejecting nonstandard ports), and finite numeric market values before creating observations. It continues to preserve missing metrics as unavailable and rejects inverted best bid/ask. This validation applies to the common bridge for Coinbase, Kraken and other configured public exchange adapters.
+
+
+The SQLite persistence layer independently repeats measurement-period validation, so callers that bypass the snapshot collector cannot insert naive, malformed or reversed measurement windows. The database boundary remains authoritative rather than relying on one orchestration path.
