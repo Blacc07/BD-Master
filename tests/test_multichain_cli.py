@@ -72,3 +72,39 @@ def test_multichain_discovery_parser_accepts_only_priority_networks():
     ])
     assert args.network_ids == ["eip155:1", "solana", "hyperliquid"]
     assert args.profiles_only is True
+
+
+def test_multichain_snapshot_persists_only_through_bounded_collector(monkeypatch, capsys):
+    calls = []
+    class Provider:
+        def fetch_observations(self, network_id, asset_identifier):
+            calls.append((network_id, asset_identifier))
+            return [_observation()]
+
+    repository = object()
+    collector_calls = []
+    monkeypatch.setattr(cli, "DexScreenerMarketDataProvider", Provider)
+    monkeypatch.setattr(cli, "_repository", lambda args: repository)
+
+    def collect(repo, providers, requests, *, max_requests):
+        collector_calls.append((repo, providers[0], requests, max_requests))
+        return SimpleNamespace(
+            collected_count=1, saved_observation_ids=(42,), failed_requests=(),
+        )
+
+    monkeypatch.setattr(cli, "collect_market_snapshots", collect)
+    cli._run_multichain(Namespace(
+        multichain_command="snapshot",
+        network_id="eip155:1",
+        asset_id="0x" + "a" * 40,
+        db="bd_master.sqlite3",
+        dry_run=False,
+    ))
+    result = json.loads(capsys.readouterr().out)
+    assert collector_calls[0][0] is repository
+    assert collector_calls[0][2][0].provider_id == "dexscreener"
+    assert collector_calls[0][2][0].network_id == "eip155:1"
+    assert collector_calls[0][3] == 1
+    assert result["saved_observation_ids"] == [42]
+    assert result["qualification_effect"] == "NONE"
+    assert len(calls) == 2
