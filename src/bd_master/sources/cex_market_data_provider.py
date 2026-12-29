@@ -11,7 +11,9 @@ from bd_master.research.market_data import MarketObservation
 class CEXMarketDataProvider:
     """Bridge an existing read-only exchange adapter into the observation model."""
 
-    def __init__(self, *, provider_id: str, venue_id: str, adapter, pair_field: str, exact_pair: str | None = None):
+    def __init__(self, *, provider_id: str, venue_id: str, adapter, pair_field: str, exact_pair: str | None = None,
+                 base_asset_unit: str = 'BASE_ASSET_UNSPECIFIED',
+                 quote_asset_unit: str = 'QUOTE_ASSET_UNSPECIFIED'):
         for name, value in (("provider_id", provider_id), ("venue_id", venue_id),
                             ("pair_field", pair_field)):
             if not isinstance(value, str) or not value.strip():
@@ -23,8 +25,13 @@ class CEXMarketDataProvider:
         self._adapter = adapter
         if exact_pair is not None and (not isinstance(exact_pair, str) or not exact_pair.strip()):
             raise ValueError("exact_pair must be a non-empty string when supplied")
+        if not all(isinstance(x, str) and x.strip()
+                   for x in (base_asset_unit, quote_asset_unit)):
+            raise ValueError('base_asset_unit and quote_asset_unit must be non-empty')
         self._pair_field = pair_field
         self._exact_pair = exact_pair
+        self._base_asset_unit = base_asset_unit
+        self._quote_asset_unit = quote_asset_unit
 
     def fetch_observations(self, network_id: str, asset_identifier: str,
                            exact_pair: str | None = None) -> list[MarketObservation]:
@@ -45,16 +52,16 @@ class CEXMarketDataProvider:
                    for url in (ticker_url, book_url)):
             raise ValueError("exchange snapshot provenance URLs must use HTTPS")
         metrics = [
-            (ticker, "last_price", "cex_last_price", "quote_asset", ticker_url),
-            (ticker, "base_volume", "cex_base_volume_24h", "base_asset/24h", ticker_url),
-            (book, "best_bid", "cex_best_bid", "quote_asset", book_url),
+            (ticker, "last_price", "cex_last_price", self._quote_asset_unit, ticker_url),
+            (ticker, "base_volume", "cex_base_volume_24h", self._base_asset_unit + "/24h", ticker_url),
+            (book, "best_bid", "cex_best_bid", self._quote_asset_unit, book_url),
             (book, "best_ask", "cex_best_ask", "quote_asset", book_url),
             (book, "spread_bps", "cex_spread_bps", "basis_points", book_url),
             (book, "best_bid_quote_notional", "cex_best_bid_quote_notional", "quote_asset", book_url),
             (book, "best_ask_quote_notional", "cex_best_ask_quote_notional", "quote_asset", book_url),
         ]
         if "quote_volume" in ticker:
-            metrics.append((ticker, "quote_volume", "cex_quote_volume_24h", "quote_asset/24h", ticker_url))
+            metrics.append((ticker, "quote_volume", "cex_quote_volume_24h", self._quote_asset_unit + "/24h", ticker_url))
         if "trade_count" in ticker:
             metrics.append((ticker, "trade_count", "cex_trade_count_24h", "trades/24h", ticker_url))
         rows = []
