@@ -3,11 +3,11 @@
 This checklist distinguishes automated test coverage from verified operational
 readiness. A green unit-test run alone is not a production release.
 
-## Current integration snapshot — 2026-12-28
+## Current integration snapshot — 2026-12-29
 
-The current cumulative release candidate is draft PR [#67](https://github.com/Blacc07/BD-Master/pull/67), exact verified head `d0d37352685a65a5519bcb89f36b3b4abf97b65d`. Its pull-request CI run [#52446566140](https://github.com/Blacc07/BD-Master/actions/runs/52446566140) completed successfully: **1,333 passed, zero failed**. The exact-head job also passed the immutable GitHub Actions SHA policy, `pip-audit --strict` (no known vulnerabilities), Terraform formatting and validation, and the GPG AES-256 encryption/decryption round-trip. Production workflows have explicit execution timeouts and serialized state-writer concurrency, with regression tests. This is automated regression evidence only; it does not prove deployment, cloud configuration, restore operations, live-source acceptance, independent security approval or commercial buyer demand.
+The current release candidate is PR [#67](https://github.com/Blacc07/BD-Master/pull/67), exact verified head `ae0444313a59081ef379cd725b2dd3d4a9d3335f`. Its pull-request CI run [#52448039003](https://github.com/Blacc07/BD-Master/actions/runs/52448039003) completed successfully: **1,333 passed, zero failed**. The exact-head job also passed the immutable GitHub Actions SHA policy, `pip-audit --strict` (no known vulnerabilities), Terraform formatting and validation, and the GPG AES-256 encryption/decryption round-trip. The zero-budget hostless operating policy and README changes are included in this exact head. This is automated regression evidence only; it does not prove live-source acceptance, first production-state bootstrap, independent offline backup/restore or commercial buyer demand.
 
-PR #67 now contains the integrated reviewer security layer, backup/restore primitives, qualification/discovery implementation, associated regression tests, workflows and operational documentation. Those workflows are still proposed changes on the draft PR, not active default-branch production workflows. Keep production dispatch, scheduled execution, reviewer API deployment and all external actions disabled until every operational gate below is evidenced and independently accepted.
+PR #67 contains the integrated reviewer security layer, backup/restore primitives, qualification/discovery implementation, regression tests, workflows and operational documentation. These changes are not yet on `main`; no production workflow in this PR is active on the default branch. Keep production dispatch, scheduled execution, reviewer API deployment and all external actions disabled until every operational gate below is evidenced and independently accepted.
 
 
 ## Default-branch governance — 2026-12-28
@@ -20,7 +20,7 @@ The owner reports completing the protected `production-state` environment, main-
 
 **The legacy production entry point on `main` has now been contained.** Security hotfix PR #62 was squash-merged as `b4afaa54d10f4c657560f24ea9a55b3c911463ea`. The current `main` workflow is manual-only, read-only and fail-closed; it does not access secrets, restore or mutate state, publish artifacts, or push branches. Main CI run [#5142](https://github.com/Blacc07/BD-Master/actions/runs/52336376147) passed **340 tests, zero failures**, including the GPG AES-256 round-trip.
 
-The hardened `daily-discovery.yml` and isolated `restore-drill.yml` are included in draft PR #67 and are not yet on `main`. **Do not dispatch production bootstrap yet.** The hardened workflows and their dependencies still require staged review, synchronization with current `main`, and exact-head CI before integration. No production state branch has been initialized; do not create it manually.
+The hardened `daily-discovery.yml` and isolated `restore-drill.yml` are included in PR #67 and are not yet on `main`. **Do not dispatch production bootstrap yet.** The hardened workflows and their dependencies still require staged review, synchronization with current `main`, and exact-head CI before integration. No production state branch has been initialized; do not create it manually.
 
 
 ## Current status
@@ -476,3 +476,12 @@ These are source-attributed target and channel records; they do not close the fo
 - Exact-head PR run [#52446566140](https://github.com/Blacc07/BD-Master/actions/runs/52446566140), commit `d0d37352685a65a5519bcb89f36b3b4abf97b65d`, passed **1,333 tests, zero failures**, immutable action policy, pip-audit, Terraform formatting/validation and AES-256 encryption round-trip.
 - The 29 Dec commercial scan in `docs/target-dossiers-2026-12-28.md` records AttuneTrade and EDX as partner channels; Breet as a payment-infrastructure provider; Coinbase/Checkout.com and Fireblocks/Flutterwave as existing integrations; and Flowgate as a distribution/integration channel. None is misclassified as paid procurement. Four-type commercial shadow-trial acceptance remains open.
 
+
+
+## Zero-budget first-release scope decision — 2026-12-29
+
+The owner has set a hard $0/month budget and confirmed no VPS/host and no Microsoft Entra administrator access. Therefore the initial release scope is a **manually dispatched, hostless GitHub Actions batch application**. It does not include an always-on reviewer API, web dashboard, Entra authentication, remote multi-user mutations, scheduled jobs, AWS/S3 Object Lock, paid search/enrichment APIs or paid hosting. Those are deferred capabilities, not silently accepted risks.
+
+For the batch release, the Entra tenant and host/TLS gates below are **not applicable** because the reviewer API stays disabled. The application still requires secure manual review, local audit history, fail-closed qualification, and no external actions. The owner-approved real-prospect trial authorizes public-source research and internal shadow qualification only; it does not authorize outreach, trading, custody, payments or commercial commitments.
+
+The encrypted state branch is not an independent backup. The zero-budget recovery path is an encrypted offline copy on owner-controlled removable/offline storage, with the key held separately and a restore into a fresh target. A SQL server is not required. The initial release must pass the manual source smoke, two controlled state runs if persistent state is enabled, isolated restore/wrong-key rejection, offline backup/restore evidence, and real-prospect shadow trial. If those cannot be run without owner-side actions, status remains NO-GO rather than fabricating acceptance.
