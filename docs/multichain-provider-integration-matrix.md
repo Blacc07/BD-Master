@@ -172,3 +172,6 @@ Before any DEX Screener lookup, the adapter validates the requested asset identi
 DEX Screener token-pair and discovery adapters now use a bounded per-adapter in-memory GET cache (default 15-second TTL, 256 entries; configurable within strict bounds and disableable with TTL zero). Cached payloads are deep-copied to prevent callers mutating shared cache state. This reduces repeated identical requests while keeping market snapshots short-lived. It is not a substitute for a provider-wide distributed rate limiter; parallel independent adapter instances/processes still need orchestration-level quota coordination.
 
 Cached observations preserve the original cache-fill retrieval timestamp rather than refreshing `observed_at` on cache hits. This prevents repeated reads of a cached payload from making old market data appear newly retrieved.
+
+
+Cross-venue comparisons now retain all observations for audit but exclude rows explicitly marked `STALE` or `UNAVAILABLE` from price dispersion. The comparison output lists eligible venues and observations, counts excluded rows, and returns `INSUFFICIENT_FRESH_DATA` rather than manufacturing a multi-venue comparison when fewer than two eligible venues remain. Stale historical rows cannot dominate a current price comparison.
