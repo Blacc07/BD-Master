@@ -78,7 +78,7 @@ def test_collector_captures_provider_exception_and_continues():
     broken = Provider(error=TimeoutError("source timeout"))
     good = Provider()
     good.provider_id = "provider-b"
-    good.rows = [observation(provider="provider-b")]
+    good.rows = [observation(provider="provider-b", asset="0xdef")]
     repo = Repository()
     result = collect_market_snapshots(repo, [broken, good], [
         SnapshotRequest("provider-a", "eip155:1", "0xabc"),
