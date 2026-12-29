@@ -52,6 +52,10 @@ def _read_json(url: str, *, not_found_is_none: bool = False):
 
 
 def _finite_nonnegative(value, field: str, *, integer: bool = False):
+    # JSON booleans are numeric subclasses in Python; accepting true as 1.0
+    # would silently turn malformed provider data into a plausible metric.
+    if isinstance(value, bool) or value is None:
+        raise ResearchSourceUnavailable(f"Invalid numeric field: {field}")
     try:
         result = float(value)
     except (TypeError, ValueError) as exc:
