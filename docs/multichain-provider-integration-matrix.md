@@ -113,3 +113,8 @@ The operator-invoked snapshot collector validates its freshness window before an
 ### Non-EVM token identity matching
 
 DEX pair matching now preserves case for non-EVM identifiers, including Solana public keys and Move type identifiers used by Sui/Aptos. EVM hex addresses remain case-insensitive. This distinction is enforced both at the source-response filter and at the provider-to-observation bridge, preventing a case-folded non-EVM identifier from being mistaken for the requested asset.
+
+
+### DEX snapshot input validation
+
+The DEX Screener adapter now rejects timestamps without an explicit timezone, malformed or credential-bearing source URLs, negative/non-finite/non-numeric metric values, and fractional transaction counts. Missing metrics remain null and are persisted as UNAVAILABLE; they are never converted to zero. Cross-venue spot comparisons also reject timezone-naive retrieval timestamps as TIME_MISMATCH.
