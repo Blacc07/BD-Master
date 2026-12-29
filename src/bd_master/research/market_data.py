@@ -85,3 +85,48 @@ def compare_observations(observations: list[MarketObservation]) -> dict[str, Any
             "values": values,
         })
     return {"groups": results, "conflict_count": sum(x["status"] == "CONFLICTING" for x in results)}
+
+
+
+def compare_cross_venue_observations(observations: list[MarketObservation],
+                                    tolerance_fraction: float = 0.01) -> dict[str, Any]:
+    """Compare same-asset, same-metric observations across venues.
+
+    Unlike compare_observations, venue is intentionally excluded from the
+    grouping key. Network namespace is also excluded because CEX records use
+    exchange:<venue>. Exact asset identity, metric, unit and measurement
+    period must still match. All source rows remain in the result.
+    """
+    if (isinstance(tolerance_fraction, bool)
+            or not isinstance(tolerance_fraction, (int, float))
+            or not 0 <= tolerance_fraction <= 1):
+        raise ValueError("tolerance_fraction must be between zero and one")
+    groups: dict[tuple, list[MarketObservation]] = {}
+    for item in observations:
+        key = (item.asset_identifier, item.metric_name, item.unit,
+               item.period_start, item.period_end)
+        groups.setdefault(key, []).append(item)
+    results = []
+    for key, rows in groups.items():
+        by_venue: dict[str, list[MarketObservation]] = {}
+        for row in rows:
+            by_venue.setdefault(row.venue_id, []).append(row)
+        values = [float(row.value) for row in rows if row.value is not None]
+        multiple_venues = len(by_venue) > 1
+        conflict = multiple_venues and len(values) > 1 and any(
+            abs(left - right) > max(abs(left), abs(right), 1e-12) * tolerance_fraction
+            for index, left in enumerate(values) for right in values[index + 1:]
+        )
+        results.append({
+            "identity": key,
+            "venues": sorted(by_venue),
+            "status": "CONFLICTING" if conflict else (
+                "UNAVAILABLE" if not values else (
+                    "PARTIALLY_VERIFIED" if multiple_venues else "UNVERIFIED"
+                )
+            ),
+            "observations": rows,
+            "values": values,
+        })
+    return {"groups": results,
+            "conflict_count": sum(row["status"] == "CONFLICTING" for row in results)}
