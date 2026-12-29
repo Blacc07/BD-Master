@@ -91,3 +91,18 @@ def test_hyperliquid_registry_lists_native_perpetual_metrics_and_limits():
     assert "perp_funding_rate" in chain.supported_metrics
     assert "perp_open_interest" in chain.supported_metrics
     assert "historical candles" in chain.limitations.lower()
+
+
+def test_registry_reflects_native_hyperliquid_and_evm_adapter_metrics():
+    hyper = get_chain("hyperliquid")
+    assert "perp_funding_rate" in hyper.supported_metrics
+    assert "perp_open_interest" in hyper.supported_metrics
+    assert "perp_mark_price" in hyper.supported_metrics
+    for network_id in (
+        "eip155:1", "eip155:56", "eip155:8453", "eip155:42161",
+        "eip155:137", "eip155:43114", "eip155:10",
+    ):
+        chain = get_chain(network_id)
+        assert "erc20_total_supply" in chain.supported_metrics
+        assert "evm_contract_bytecode_bytes" in chain.supported_metrics
+        assert "evm_latest_block_number" in chain.supported_metrics
