@@ -42,8 +42,8 @@ def test_ton_negative_balance_is_not_accepted():
 def test_ton_reads_jetton_master_supply_and_mintable_flag():
     def get_json(url):
         assert "/runGetMethod?" in url
-        return {"stack": [{"type": "num", "value": "0x1dcd6500"},
-                          {"type": "num", "value": "-1"}]}
+        return {"stack": [["num", "0x1dcd6500"],
+                          ["num", "-1"]]}
     rows = TONAccountResearch(get_json).fetch_jetton_master_observations(ADDRESS)
     assert {x.metric_name for x in rows} == {"jetton_total_supply_raw", "jetton_mintable_flag"}
     assert next(x for x in rows if x.metric_name == "jetton_total_supply_raw").value == 500000000
