@@ -42,4 +42,33 @@ def seed_public_provider_registry(connection, *, updated_at: str | None = None) 
             "published rate limit and commercial-use terms require separate review.",
         ),
     )
-    return 1
+    cex_sources = [
+        ("coinbase-exchange-public", "Coinbase Exchange Public API", "https://docs.cdp.coinbase.com/exchange/docs/welcome", "Coinbase product ticker and level-1 book", "https://api.exchange.coinbase.com/products/{product_id}/stats"),
+        ("kraken-public-spot", "Kraken Public Spot API", "https://docs.kraken.com/api/docs/rest-api/get-ticker-information", "Kraken ticker and order book", "https://api.kraken.com/0/public/Ticker?pair={pair}"),
+        ("binance-public-spot", "Binance Public Spot API", "https://developers.binance.com/docs/binance-spot-api-docs/rest-api", "Binance ticker and order book", "https://data-api.binance.vision/api/v3/ticker/24hr?symbol={symbol}"),
+    ]
+    for provider_id, name, docs_url, endpoint_name, endpoint_url in cex_sources:
+        connection.execute(
+            """INSERT OR IGNORE INTO data_providers(
+               provider_id,provider_name,provider_category,access_model,
+               commercial_use_status,terms_url,attribution_required,reviewed_at,notes
+               ) VALUES(?,?,?,?,?,?,?,?,?)""",
+            (provider_id, name, "CEX", "PUBLIC_NO_KEY", "REVIEW_REQUIRED",
+             docs_url, None, None,
+             "Public read-only market-data adapter; commercial-use, attribution, "
+             "retention and applicable rate-limit review remains outstanding."),
+        )
+        connection.execute(
+            """INSERT OR IGNORE INTO provider_endpoints(
+               endpoint_id,provider_id,network_id,endpoint_name,endpoint_url,
+               data_category,access_requirement,documented_rate_limit,
+               endpoint_status,last_checked_at,notes
+               ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+            (provider_id + ".market-snapshot.v1", provider_id, None,
+             endpoint_name, endpoint_url, "CEX",
+             "Public HTTPS endpoint; no API key used by adapter", None,
+             "REVIEW_REQUIRED", None,
+             "Endpoint implementation exists; live availability and commercial terms "
+             "must be reviewed before production dependency."),
+        )
+    return 4
