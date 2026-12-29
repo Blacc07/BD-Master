@@ -78,3 +78,10 @@ The bridge can be passed to `collect_market_snapshots` as a provider with explic
 
 
 The repository now idempotently seeds DEX Screener's provider and token-pair endpoint metadata. Both records begin with `REVIEW_REQUIRED`; no terms URL, commercial-use approval, attribution status or rate-limit value is fabricated. The seed uses insert-if-absent semantics so a later human review decision is not overwritten on database initialization. Until that review is completed, the integration is technically testable but must not be represented as commercially cleared.
+
+
+### Normalized CEX observation bridge
+
+`CEXMarketDataProvider` now adapts the existing read-only Coinbase, Kraken and Binance snapshot adapters to the same `MarketDataProvider` contract used by DEX research. The caller must configure an exact exchange pair identifier and explicitly provide the independently verified chain and asset identity. The bridge normalizes last price, 24-hour base/quote volume when available, trade count when available, best bid/ask, spread in basis points and top-of-book quote notionals. It retains venue, source URL and retrieval time, and marks source observations `UNVERIFIED` until independently corroborated.
+
+The provider is compatible with the bounded snapshot collector when an exact pair is configured at construction. It does not discover symbols, infer token identity from tickers, compare unrelated quote currencies, or attribute venue-wide activity to a project. Coinbase/Kraken/Binance public adapters remain separate venue implementations; Binance is optional, not the system's market-data centre. Full-depth execution cost and 30-day history are not inferred from a level-1 snapshot or a 24-hour ticker.
