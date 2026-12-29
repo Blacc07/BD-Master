@@ -43,3 +43,12 @@ def test_tron_native_balance_does_not_claim_trc20_token_balances():
     rows = TRONAccountResearch(post).fetch_account_observations(HEX)
     assert len(rows) == 2
     assert all("TRC-20" in row.methodology or "block_header" in row.methodology for row in rows)
+
+
+def test_tron_missing_account_balance_is_not_coerced_to_zero():
+    def post(url, payload):
+        if url.endswith("getnowblock"):
+            return {"block_header": {"raw_data": {"number": 10}}}
+        return {}
+    with pytest.raises(TRONSourceUnavailable, match="fields are invalid"):
+        TRONAccountResearch(post).fetch_account_observations(HEX)
