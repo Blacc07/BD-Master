@@ -3100,6 +3100,20 @@ class SQLiteRepository:
             if retrieved > now + timedelta(minutes=5):
                 raise ValueError("market observation timestamp is unexpectedly in the future")
             freshness = "FRESH" if now - retrieved <= timedelta(seconds=freshness_window_seconds) else "STALE"
+            period_stamps = []
+            for period_value in (item.period_start, item.period_end):
+                if period_value is not None:
+                    if not isinstance(period_value, str):
+                        raise ValueError("market observation period must be an ISO-8601 string")
+                    try:
+                        period_stamp = datetime.fromisoformat(period_value.replace("Z", "+00:00"))
+                    except ValueError as exc:
+                        raise ValueError("market observation period must be ISO-8601") from exc
+                    if period_stamp.tzinfo is None or period_stamp.utcoffset() is None:
+                        raise ValueError("market observation period must include a timezone")
+                    period_stamps.append(period_stamp)
+            if len(period_stamps) == 2 and period_stamps[0] > period_stamps[1]:
+                raise ValueError("market observation period_start must not be after period_end")
             if item.value is not None and not isfinite(float(item.value)):
                 raise ValueError("market observation value must be finite")
             prepared.append((item, retrieved.isoformat(), freshness))
