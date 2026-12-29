@@ -73,6 +73,7 @@ class AptosCoinResearch:
         return {"network_id": "aptos", "coin_type": f"{address}::{module}::{struct}",
             "name": name, "symbol": symbol, "decimals": decimals,
             "source_url": url, "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "ledger_version": int(ledger.get("ledger_version", 0)),
             "verification_status": "UNVERIFIED",
             "coverage_note": "Legacy CoinInfo only; modern Fungible Asset metadata may not be represented."}
 
@@ -85,6 +86,12 @@ class AptosCoinResearch:
             venue_id="onchain:ledger", provider_id=self.provider_id,
             source_url=metadata["source_url"], retrieved_at=retrieved,
             verification_status="UNVERIFIED")
-        return [MarketObservation(**common, metric_name="aptos_coin_decimals",
-            value=float(metadata["decimals"]), unit="decimals", period_start=None,
-            period_end=retrieved, methodology="Aptos legacy CoinInfo resource; decimals field.")]
+        return [
+            MarketObservation(**common, metric_name="aptos_coin_decimals",
+                value=float(metadata["decimals"]), unit="decimals", period_start=None,
+                period_end=retrieved, methodology="Aptos legacy CoinInfo resource; decimals field."),
+            MarketObservation(**common, metric_name="aptos_ledger_version",
+                value=float(metadata["ledger_version"]), unit="ledger_version",
+                period_start=None, period_end=retrieved,
+                methodology="Ledger version read from the same Aptos mainnet REST response; freshness anchor only."),
+        ]
