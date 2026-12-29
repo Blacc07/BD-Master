@@ -123,3 +123,12 @@ def test_cex_bridge_preserves_multilevel_depth_when_source_exposes_it():
     assert bid_depth.value == 25000.0
     assert ask_depth.value == 27000.0
     assert bid_depth.unit == ask_depth.unit == "USD"
+
+
+def test_cex_provider_rejects_mislabeled_exchange_adapter():
+    import pytest
+    with pytest.raises(ValueError, match="must match"):
+        CEXMarketDataProvider(
+            provider_id="kraken-public-spot", venue_id="cex:kraken",
+            adapter=FakeExchange(), pair_field="product_id", exact_pair="ETH-USD",
+        )
