@@ -51,14 +51,14 @@ def _read_json(url: str, *, not_found_is_none: bool = False):
         raise ResearchSourceUnavailable("Public source returned invalid JSON") from exc
 
 
-def _finite_nonnegative(value, field: str):
+def _finite_nonnegative(value, field: str, *, integer: bool = False):
     try:
         result = float(value)
     except (TypeError, ValueError) as exc:
         raise ResearchSourceUnavailable(f"Invalid numeric field: {field}") from exc
-    if not math.isfinite(result) or result < 0:
+    if not math.isfinite(result) or result < 0 or (integer and not result.is_integer()):
         raise ResearchSourceUnavailable(f"Invalid numeric field: {field}")
-    return result
+    return int(result) if integer else result
 
 
 class SourcifyContractLookup:
@@ -179,7 +179,10 @@ class DexScreenerTokenPairs:
                 "pair_url": item.get("url"),
                 "base_token": item.get("baseToken"),
                 "quote_token": item.get("quoteToken"),
-                "price_usd": item.get("priceUsd"),
+                "price_usd": (
+                    _finite_nonnegative(item["priceUsd"], "priceUsd")
+                    if item.get("priceUsd") is not None else None
+                ),
                 "liquidity_usd": (
                     _finite_nonnegative(liquidity["usd"], "liquidity.usd")
                     if liquidity.get("usd") is not None else None
@@ -189,11 +192,11 @@ class DexScreenerTokenPairs:
                     if volume.get("h24") is not None else None
                 ),
                 "buys_24h": (
-                    int(_finite_nonnegative(h24_txns["buys"], "txns.h24.buys"))
+                    _finite_nonnegative(h24_txns["buys"], "txns.h24.buys", integer=True)
                     if h24_txns.get("buys") is not None else None
                 ),
                 "sells_24h": (
-                    int(_finite_nonnegative(h24_txns["sells"], "txns.h24.sells"))
+                    _finite_nonnegative(h24_txns["sells"], "txns.h24.sells", integer=True)
                     if h24_txns.get("sells") is not None else None
                 ),
                 "pair_created_at_ms": item.get("pairCreatedAt"),
