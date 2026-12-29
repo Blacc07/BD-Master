@@ -74,3 +74,36 @@ def test_evm_rpc_does_not_treat_missing_supply_as_zero():
     assert {row.metric_name for row in rows} == {
         "evm_contract_bytecode_bytes", "evm_latest_block_number",
     }
+
+
+def test_evm_rpc_non_erc20_contract_keeps_chain_observations_without_fake_supply():
+    def rpc(url, request):
+        return {
+            "eth_chainId": "0x1",
+            "eth_blockNumber": "0x123",
+            "eth_getCode": "0x60016002",
+            "eth_call": "0x",
+        }[request["method"]]
+
+    adapter = EVMTokenContractResearch(rpc_call=rpc, endpoints={"eip155:1": "https://rpc.example"})
+    rows = adapter.fetch_token_observations("eip155:1", ADDRESS)
+    assert {row.metric_name for row in rows} == {
+        "evm_contract_bytecode_bytes", "evm_latest_block_number",
+    }
+
+
+def test_evm_rpc_supply_observation_retains_exact_raw_uint256_provenance():
+    raw = str(2**200)
+    def rpc(url, request):
+        method = request["method"]
+        if method == "eth_call":
+            return hex(int(raw)) if request["params"][0]["data"] == "0x18160ddd" else "0x12"
+        return {
+            "eth_chainId": "0x1",
+            "eth_blockNumber": "0x123",
+            "eth_getCode": "0x60016002",
+        }[method]
+
+    adapter = EVMTokenContractResearch(rpc_call=rpc, endpoints={"eip155:1": "https://rpc.example"})
+    row = next(x for x in adapter.fetch_token_observations("eip155:1", ADDRESS) if x.metric_name == "erc20_total_supply")
+    assert raw in row.methodology
