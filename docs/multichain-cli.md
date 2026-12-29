@@ -57,3 +57,8 @@ Omit `--dry-run` to persist the returned observations. Replace the example asset
 - The CLI does not attribute a token to a company and does not qualify a prospect.
 - Persisted observations are market research evidence only. A human-reviewed, independently sourced commercial case is still required.
 - Public-source terms and commercial-use permissions remain subject to the provider review documented in the integration matrix.
+
+
+## Live source smoke test
+
+The GitHub Actions `live-smoke` workflow is manually dispatched only. It now includes one read-only DEX Screener latest-profile request covering the 13 priority chain slugs and writes per-chain candidate counts plus source retrieval time to the workflow summary. It does not persist candidate data or treat a zero count as absence of chain activity. Run it from the repository's **Actions → live-smoke → Run workflow** interface when you want a fresh live-source check. The normal CI suite tests adapters with deterministic fixtures; it is not a substitute for this live-source run.
