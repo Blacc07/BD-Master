@@ -22,7 +22,7 @@ Do not introduce SQL solely as a backup. SQLite remains the operational database
 
 ### First-release acceptance sequence
 
-1. Integrate PR #67 only after the required PR approval and exact-head CI are satisfied.
+1. PR #67 has been integrated into `main` as `9c2124cb8baa1ca0b3d9b97284de091a27f101d6`; verify main-branch CI before any production workflow dispatch.
 2. From main, run the manual public-source smoke workflow and inspect aggregate success/failure output; keep prospect details out of public logs.
 3. Run manual discovery only after the owner confirms the three protected environment secrets are configured and the production environment restricts deployment to main.
 4. Complete two consecutive controlled state runs and the isolated restore/wrong-key drill.
@@ -34,7 +34,7 @@ The first release may be described as a controlled batch prospect-discovery and 
 
 **Status: NO-GO / NOT PRODUCTION READY.** This document makes every external gate assignable. It does not claim that a tenant, cloud account, provider contract, production host, customer trial or independent approval exists.
 
-Keep cumulative release-candidate PR #67 draft and unmerged, and keep the reviewer API plus all outreach/trading/payment actions disabled until every release gate below has evidence tied to the exact release SHA. PR #56 is superseded by the consolidated candidate and must not be merged independently. Daily discovery is the intended product operating mode, but the workflow remains manual-only until the protected `production-state` environment, all required distinct secrets, exact-head CI, encrypted-state restore drill, commercial shadow trials, monitoring and accountable-owner approval have passed. Add the daily cron only in a separately reviewed release change after those gates pass.
+PR #67 is merged into `main` as `9c2124cb8baa1ca0b3d9b97284de091a27f101d6`. Keep the reviewer API plus all outreach/trading/payment actions disabled until every release gate below has evidence tied to the exact release SHA. PR #56 is superseded and must not be merged independently. Daily discovery is the intended product operating mode, but the workflow remains manual-only until the protected `production-state` environment, all required distinct secrets, exact-head CI, encrypted-state restore drill, commercial shadow trials, monitoring and accountable-owner approval have passed. Add the daily cron only in a separately reviewed release change after those gates pass.
 
 ## 1. Entra tenant administrator
 
@@ -143,3 +143,8 @@ For the initial hostless release, retain SQLite and create an encrypted recovery
 ### Release scope and explicit exclusions
 
 The hostless first release is a controlled prospect-discovery and qualification batch system, not an always-on SaaS/API service. It may be accepted only after its manual Actions workflows, environment secrets, ciphertext-only state, independent backup/restore, live-source smoke test, exact-head CI and real-prospect shadow trial pass. Entra and a hosted reviewer API are deferred scope, not silently waived controls. Any feature requiring live multi-user mutation, automated outreach, trading, custody or payments remains disabled.
+
+
+## Integration update — 29 December 2026
+
+PR #67 has been squash-merged to `main` as `9c2124cb8baa1ca0b3d9b97284de091a27f101d6`. This integration is not a production release. Main-branch CI run [#52459830014](https://github.com/Blacc07/BD-Master/actions/runs/52459830014) was still running when this handoff was updated. The connected GitHub integration cannot read Actions environment secret metadata; do not assume the three production-state secrets are configured merely because the owner previously reported completing configuration checks. Verify the environment and secret names in GitHub Settings, never share their values. Continue with live-source smoke, encrypted-state bootstrap and second run, isolated restore/wrong-key rejection, offline backup/fresh-target restore, and the real-prospect shadow trial. Status remains NO-GO until these gates pass. The commercial trial is PARTIAL / NOT PASSED.
