@@ -384,4 +384,5 @@ def test_dex_screener_cache_rejects_unsafe_bounds(ttl, maximum):
         DexScreenerTokenPairs(
             fetch_json=lambda url: [],
             cache_ttl_seconds=ttl,
+            cache_max_entries=maximum,
         )
