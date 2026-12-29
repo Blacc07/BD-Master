@@ -15,6 +15,9 @@ class FakePairs:
             "observed_at": datetime.now(timezone.utc).isoformat(),
             "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/0xabc",
             "pairs": [{
+                "chain_id": "ethereum",
+                "base_token": {"address": "0xabc"},
+                "quote_token": {"address": "0xquote"},
                 "pair_address": "0xpool",
                 "dex_id": "uniswap",
                 "price_usd": 2.5,
@@ -23,6 +26,9 @@ class FakePairs:
                 "buys_24h": 40,
                 "sells_24h": 35,
             }, {
+                "chain_id": "ethereum",
+                "base_token": {"address": "0xquote"},
+                "quote_token": {"address": "0xabc"},
                 "pair_address": "0xpool2",
                 "dex_id": "sushiswap",
                 "price_usd": None,
@@ -124,3 +130,37 @@ def test_provider_registry_seed_is_idempotent_and_preserves_reviewed_status(tmp_
         ).fetchone()
     assert row["commercial_use_status"] == "RESTRICTED"
     assert row["reviewed_at"] == "2026-12-29T00:00:00+00:00"
+
+
+def test_provider_discards_pairs_with_wrong_chain_or_token_identity():
+    class UntrustedPairs:
+        def fetch_pairs(self, chain_id, token_address):
+            return {
+                "observed_at": "2026-12-29T12:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/0xabc",
+                "pairs": [
+                    {"chain_id": "base", "base_token": {"address": "0xabc"},
+                     "quote_token": {"address": "0xquote"}, "pair_address": "0xwrongchain",
+                     "dex_id": "uniswap", "price_usd": 1},
+                    {"chain_id": "ethereum", "base_token": {"address": "0xother"},
+                     "quote_token": {"address": "0xquote"}, "pair_address": "0xwrongtoken",
+                     "dex_id": "uniswap", "price_usd": 1},
+                ],
+            }
+    rows = DexScreenerMarketDataProvider(UntrustedPairs()).fetch_observations(
+        "eip155:1", "0xabc"
+    )
+    assert rows == []
+
+
+def test_provider_rejects_malformed_source_metadata():
+    import pytest
+
+    class MalformedPairs:
+        def fetch_pairs(self, chain_id, token_address):
+            return {"observed_at": None, "source_url": "http://insecure.example",
+                    "pairs": []}
+    with pytest.raises(ValueError, match="observation timestamp"):
+        DexScreenerMarketDataProvider(MalformedPairs()).fetch_observations(
+            "eip155:1", "0xabc"
+        )
