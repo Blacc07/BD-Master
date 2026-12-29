@@ -82,3 +82,12 @@ def test_initial_priority_13_networks_are_all_explicitly_partially_supported():
     assert len(PRIORITY_CHAIN_SLUGS) == 13
     for network_id in PRIORITY_CHAIN_SLUGS:
         assert get_chain(network_id).integration_status == "PARTIALLY_SUPPORTED"
+
+
+def test_hyperliquid_registry_lists_native_perpetual_metrics_and_limits():
+    chain = get_chain("hyperliquid")
+    assert chain.integration_status == "PARTIALLY_SUPPORTED"
+    assert "perp_mark_price" in chain.supported_metrics
+    assert "perp_funding_rate" in chain.supported_metrics
+    assert "perp_open_interest" in chain.supported_metrics
+    assert "historical candles" in chain.limitations.lower()
