@@ -88,14 +88,13 @@ def compare_observations(observations: list[MarketObservation]) -> dict[str, Any
 
 
 
+
 def compare_cross_venue_observations(observations: list[MarketObservation],
                                     tolerance_fraction: float = 0.01) -> dict[str, Any]:
-    """Compare same-asset, same-metric observations across venues.
+    """Describe venue dispersion without mislabelling normal venue differences as data conflicts.
 
-    Unlike compare_observations, venue is intentionally excluded from the
-    grouping key. Network namespace is also excluded because CEX records use
-    exchange:<venue>. Exact asset identity, metric, unit and measurement
-    period must still match. All source rows remain in the result.
+    Only last-price observations receive a dispersion threshold. Volume, spread,
+    depth and order-book metrics are venue-specific and are retained side by side.
     """
     if (isinstance(tolerance_fraction, bool)
             or not isinstance(tolerance_fraction, (int, float))
@@ -113,20 +112,27 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
             by_venue.setdefault(row.venue_id, []).append(row)
         values = [float(row.value) for row in rows if row.value is not None]
         multiple_venues = len(by_venue) > 1
-        conflict = multiple_venues and len(values) > 1 and any(
-            abs(left - right) > max(abs(left), abs(right), 1e-12) * tolerance_fraction
-            for index, left in enumerate(values) for right in values[index + 1:]
-        )
+        is_price = key[1] == "cex_last_price"
+        dispersion = None
+        if multiple_venues and values and is_price:
+            low, high = min(values), max(values)
+            midpoint = (low + high) / 2
+            dispersion = (high - low) / midpoint if midpoint else None
+        divergent = bool(dispersion is not None and dispersion > tolerance_fraction)
         results.append({
             "identity": key,
             "venues": sorted(by_venue),
-            "status": "CONFLICTING" if conflict else (
+            "comparison_type": "cross_venue_price_dispersion" if is_price else "venue_specific_metric",
+            "status": "DIVERGENT" if divergent else (
                 "UNAVAILABLE" if not values else (
-                    "PARTIALLY_VERIFIED" if multiple_venues else "UNVERIFIED"
+                    "COMPARABLE" if multiple_venues and is_price else (
+                        "VENUE_SPECIFIC" if multiple_venues else "SINGLE_VENUE"
+                    )
                 )
             ),
+            "price_dispersion_fraction": dispersion,
             "observations": rows,
             "values": values,
         })
     return {"groups": results,
-            "conflict_count": sum(row["status"] == "CONFLICTING" for row in results)}
+            "divergent_price_count": sum(row["status"] == "DIVERGENT" for row in results)}
