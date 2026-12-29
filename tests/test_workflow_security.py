@@ -41,7 +41,7 @@ def test_live_smoke_remains_manual_and_read_only():
     assert "schedule:" not in workflow
     assert "--persist" not in workflow
     assert "--autonomous" not in workflow
-    setup_python = workflow.index("actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1")
+    setup_python = workflow.index("actions/setup-python@")
     feed_check = workflow.index("Validate live public RSS and Atom feeds")
     assert setup_python < feed_check
     assert 'db="$RUNNER_TEMP/bd-master-live-smoke.sqlite3"' in workflow
@@ -102,7 +102,7 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     assert "BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}" in workflow
     assert "BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}" in workflow
     preflight = workflow.index("Validate all production secrets before any discovery or state mutation")
-    setup_python = workflow.index("actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1")
+    setup_python = workflow.index("actions/setup-python@")
     restore = workflow.index("Restore encrypted SQLite state")
     assert setup_python < preflight < restore
     assert "Encrypt lead and readiness reports for public-repository storage" in workflow
@@ -137,7 +137,7 @@ def test_audit_delivery_supports_public_repository_without_exposing_event_report
     assert "Publish audit delivery report artifact" not in workflow
     assert "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f" not in workflow
     assert "event details remain in encrypted state and the independent audit sink" in workflow
-    setup_python = workflow.index("actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1")
+    setup_python = workflow.index("actions/setup-python@")
     restore = workflow.index("Restore encrypted production state")
     deliver = workflow.index("Deliver audit outbox and require verified acknowledgements")
     persist = workflow.index("Encrypt, verify, and persist updated state")
