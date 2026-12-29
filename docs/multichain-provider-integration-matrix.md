@@ -1,0 +1,54 @@
+# Priority-chain provider integration and commercial-use matrix
+
+**Scope:** the 13 priority networks only. **Budget:** $0. **Research boundary:** read-only public endpoints; no wallet credentials, signing, transactions or paid enrichment.
+
+This matrix distinguishes code integration from operational and legal approval. A public endpoint or successful test is not proof of an unlimited quota or commercial-use permission. Unless an authoritative provider terms page has been reviewed and recorded with a date, commercial-use status remains **REVIEW_REQUIRED**. Do not promote any provider to a production dependency based only on this matrix.
+
+| Network | Network ID | Implemented source paths | Actual available data in current code | Not covered / important limitation | Current status |
+|---|---|---|---|---|---|
+| Ethereum | `eip155:1` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; address-driven DEX pair snapshots | No full indexer, holder distribution, issuer proof or historical candles | PARTIALLY_SUPPORTED |
+| Solana | `solana` | Public Solana JSON-RPC; DEX Screener | Finalized slot, mint/account ownership checks, SPL supply; address-driven DEX pair snapshots | No transaction indexer, holders or issuer proof | PARTIALLY_SUPPORTED |
+| BNB Smart Chain | `eip155:56` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; DEX pair snapshots | No full indexer or historical candles | PARTIALLY_SUPPORTED |
+| Base | `eip155:8453` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; DEX pair snapshots | No full indexer or historical candles | PARTIALLY_SUPPORTED |
+| Arbitrum One | `eip155:42161` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; DEX pair snapshots | No full indexer or historical candles | PARTIALLY_SUPPORTED |
+| Polygon PoS | `eip155:137` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; DEX pair snapshots | Polygon zkEVM and other Polygon networks are not implied | PARTIALLY_SUPPORTED |
+| TRON | `tron` | TRON full-node API; DEX Screener | Latest block height, native TRX account balance; DEX pair snapshots | TRC-20 balances, transfers, supply and holders not yet integrated | PARTIALLY_SUPPORTED |
+| Avalanche C-Chain | `eip155:43114` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; DEX pair snapshots | No full indexer or historical candles | PARTIALLY_SUPPORTED |
+| TON | `ton` | TON Center v2; DEX Screener | Masterchain sequence, raw-format account balance; DEX pair snapshots | Jetton supply, transfers, holders and transaction history not integrated | PARTIALLY_SUPPORTED |
+| Sui | `sui` | Sui public fullnode; DEX Screener | Latest checkpoint, exact Move coin metadata and total supply; DEX pair snapshots | No transaction history or holder analytics | PARTIALLY_SUPPORTED |
+| Aptos | `aptos` | Aptos REST; DEX Screener | Ledger version, legacy CoinInfo metadata, Fungible Asset metadata decimals; DEX pair snapshots | Supply, balances, holders and transaction history not integrated | PARTIALLY_SUPPORTED |
+| OP Mainnet | `eip155:10` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; DEX pair snapshots | No full indexer or historical candles | PARTIALLY_SUPPORTED |
+| Hyperliquid | `hyperliquid` | Native public info endpoint; DEX Screener | Perpetual mark/oracle prices, funding, open interest, 24h notional volume; DEX pair snapshots | No order-book depth snapshots, liquidation history or historical candles | PARTIALLY_SUPPORTED |
+
+## Provider terms and zero-budget controls
+
+| Provider / endpoint family | Access model currently used | Key / paid dependency | Quota and availability | Commercial-use / retention decision |
+|---|---|---|---|---|
+| DEX Screener public API | Public HTTP API | No paid key used by adapter | Endpoint-specific limits can change; adapter must handle 429 and outages | REVIEW_REQUIRED; verify current API terms and attribution before production |
+| PublicNode RPC | Public HTTPS JSON-RPC | No paid key used by adapter | Public best-effort service; no guaranteed SLA | REVIEW_REQUIRED; verify endpoint terms, quotas and commercial-use permission |
+| Solana public RPC | Public HTTPS JSON-RPC | No paid key used by adapter | Public shared endpoint; rate-limited | REVIEW_REQUIRED; verify current terms and quotas |
+| TRON Grid public node | Public HTTPS full-node API | Adapter currently sends no API key | Public endpoint may throttle or require key under current policy | REVIEW_REQUIRED; verify current key/quota and commercial-use terms |
+| TON Center v2 | Public HTTPS API | Adapter currently sends no API key | Public endpoint may throttle or change anonymous access | REVIEW_REQUIRED; verify current key/quota and commercial-use terms |
+| Sui public fullnode | Public HTTPS JSON-RPC | No paid key used by adapter | Public shared endpoint; rate-limited | REVIEW_REQUIRED; verify current endpoint policy |
+| Aptos public REST | Public HTTPS REST | No paid key used by adapter | Public shared endpoint; rate-limited | REVIEW_REQUIRED; verify current endpoint policy |
+| Hyperliquid public info API | Public HTTPS POST | No paid key used by adapter | Public API limits apply; no SLA | REVIEW_REQUIRED; verify current API terms and data-use policy |
+| Coinbase Exchange public market data | Public HTTPS | No paid key for public market data | Endpoint/product-specific limits | REVIEW_REQUIRED; verify current terms and commercial-use conditions |
+| Kraken public market data | Public HTTPS | No paid key for public market data | Endpoint-specific rate limits | REVIEW_REQUIRED; verify current terms and commercial-use conditions |
+
+## Release controls
+
+1. A network is only `PARTIALLY_SUPPORTED` when an adapter exists; this does not mean the source is continuously available or commercially approved.
+2. The provider registry must record provider identity, access model, commercial-use status, endpoint, quota notes and last successful retrieval. Unknown terms remain `REVIEW_REQUIRED`.
+3. No paid API, paid enrichment, purchased contact data or credentialed scraping is permitted under the $0 constraint.
+4. Cache requests, apply per-provider rate limits/backoff, and preserve 429/5xx/source-unavailable evidence. Never convert missing data to zero.
+5. Keep observations `UNVERIFIED` until identity and source corroboration are completed. An RPC response is not proof of project ownership or commercial demand.
+6. Before production use, an operator must record a dated review of each provider's official terms, quotas, attribution, retention and commercial-use permission. If terms are ambiguous, disable that provider for production and use another permitted source.
+7. Do not advertise 30-day historical coverage until the application has collected and retained at least 30 days of timestamped observations or has a permitted historical source. Current rolling 24-hour aggregates are not historical candles.
+
+## Next engineering work
+
+- Add TRC-20 contract metadata and read-only supply/balance observations with strict address and ABI validation.
+- Add TON Jetton master metadata and supply observations with exact master-address identity.
+- Add a scheduled, operator-controlled snapshot collector with caching, bounded retention and per-provider backoff.
+- Validate all source responses in live smoke tests; keep those tests opt-in and safe for shared public endpoints.
+- Integrate market evidence into the existing service-specific qualification pipeline only after independent project/company identity and commercial buying signals are present.
