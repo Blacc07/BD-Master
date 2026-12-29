@@ -46,7 +46,7 @@ class AptosCoinResearch:
             raise ValueError("Aptos REST endpoint must use HTTPS")
         self._fetch_json, self.endpoint = fetch_json, endpoint.rstrip("/")
 
-    def fetch_coin_observations(self, coin_type: str) -> list[MarketObservation]:
+    def fetch_coin_metadata(self, coin_type: str) -> dict | None:
         match = _COIN_TYPE.fullmatch(coin_type) if isinstance(coin_type, str) else None
         if not match:
             raise ValueError("coin_type must be an exact fully-qualified Move type")
@@ -61,7 +61,7 @@ class AptosCoinResearch:
                f"{quote(resource_type, safe='')}")
         resource = self._fetch_json(url)
         if resource is None:
-            return []
+            return None
         data = resource.get("data") if isinstance(resource, dict) else None
         if not isinstance(data, dict):
             raise AptosSourceUnavailable("Unexpected Aptos CoinInfo resource")
@@ -70,18 +70,21 @@ class AptosCoinResearch:
             raise AptosSourceUnavailable("Aptos CoinInfo name/symbol missing")
         if isinstance(decimals, bool) or not isinstance(decimals, int) or not 0 <= decimals <= 255:
             raise AptosSourceUnavailable("Invalid Aptos CoinInfo decimals")
-        retrieved = datetime.now(timezone.utc).isoformat()
-        common = dict(network_id="aptos", asset_identifier=f"{address}::{module}::{struct}",
-            venue_id="onchain:ledger", provider_id=self.provider_id, source_url=url,
-            retrieved_at=retrieved, verification_status="UNVERIFIED")
-        return [
-            MarketObservation(**common, metric_name="aptos_coin_decimals",
-                value=float(decimals), unit="decimals", period_start=None, period_end=retrieved,
-                methodology="Aptos legacy CoinInfo resource; decimals field."),
-            MarketObservation(**common, metric_name="aptos_coin_name_length",
-                value=float(len(name)), unit="characters", period_start=None, period_end=retrieved,
-                methodology="Aptos legacy CoinInfo resource; name length only."),
-            MarketObservation(**common, metric_name="aptos_coin_symbol_length",
-                value=float(len(symbol)), unit="characters", period_start=None, period_end=retrieved,
-                methodology="Aptos legacy CoinInfo resource; symbol length only."),
-        ]
+        return {"network_id": "aptos", "coin_type": f"{address}::{module}::{struct}",
+            "name": name, "symbol": symbol, "decimals": decimals,
+            "source_url": url, "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "verification_status": "UNVERIFIED",
+            "coverage_note": "Legacy CoinInfo only; modern Fungible Asset metadata may not be represented."}
+
+    def fetch_coin_observations(self, coin_type: str) -> list[MarketObservation]:
+        metadata = self.fetch_coin_metadata(coin_type)
+        if metadata is None:
+            return []
+        retrieved = metadata["retrieved_at"]
+        common = dict(network_id="aptos", asset_identifier=metadata["coin_type"],
+            venue_id="onchain:ledger", provider_id=self.provider_id,
+            source_url=metadata["source_url"], retrieved_at=retrieved,
+            verification_status="UNVERIFIED")
+        return [MarketObservation(**common, metric_name="aptos_coin_decimals",
+            value=float(metadata["decimals"]), unit="decimals", period_start=None,
+            period_end=retrieved, methodology="Aptos legacy CoinInfo resource; decimals field.")]
