@@ -54,9 +54,10 @@ def seed_public_provider_registry(connection, *, updated_at: str | None = None) 
                commercial_use_status,terms_url,attribution_required,reviewed_at,notes
                ) VALUES(?,?,?,?,?,?,?,?,?)""",
             (provider_id, name, "CEX", "PUBLIC_NO_KEY", "REVIEW_REQUIRED",
-             docs_url, None, None,
-             "Public read-only market-data adapter; commercial-use, attribution, "
-             "retention and applicable rate-limit review remains outstanding."),
+             None, None, None,
+             "API documentation: " + docs_url + ". Public read-only market-data adapter; "
+             "commercial-use, attribution, retention and applicable rate-limit review "
+             "remains outstanding; documentation is not a terms approval."),
         )
         connection.execute(
             """INSERT OR IGNORE INTO provider_endpoints(
