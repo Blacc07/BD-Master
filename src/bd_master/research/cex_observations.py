@@ -28,7 +28,7 @@ def normalize_spot_snapshot(snapshot: dict, *, exchange_id: str, asset_identifie
         raise ValueError("snapshot provider and observation timestamp are required")
     if not isinstance(ticker, dict) or not isinstance(book, dict):
         raise ValueError("snapshot must contain ticker_24h and order_book")
-    end = _utc(observed_at)
+    if not ticker.get("source_url") or not book.get("source_url"):\n        raise ValueError("ticker and order-book source URLs are required")\n    end = _utc(observed_at)
     start = (end - timedelta(hours=24)).isoformat()
     end_text = end.isoformat()
     rows = []
@@ -56,7 +56,7 @@ def normalize_spot_snapshot(snapshot: dict, *, exchange_id: str, asset_identifie
 
     add("cex_last_price", ticker.get("last_price"), f"{quote_currency}_per_base",
         methodology="Exchange-reported last trade; exact product mapping supplied by caller.")
-    add("cex_volume_24h", ticker.get("base_volume"), f"{asset_identifier}_base_units",
+    add("cex_volume_24h", ticker.get("base_volume"), "base_units",
         start, end_text, "Exchange-reported rolling 24-hour base volume.")
     add("cex_best_bid", book.get("best_bid"), f"{quote_currency}_per_base")
     add("cex_best_ask", book.get("best_ask"), f"{quote_currency}_per_base")
