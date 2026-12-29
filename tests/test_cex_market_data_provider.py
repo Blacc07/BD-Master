@@ -2,7 +2,8 @@ from bd_master.sources.cex_market_data_provider import CEXMarketDataProvider
 
 
 class FakeExchange:
-    def __init__(self, pair_field="product_id", pair="ETH-USD"):
+    def __init__(self, pair_field="product_id", pair="ETH-USD", provider_id="coinbase-exchange-public"):
+        self.provider_id = provider_id
         self.pair_field = pair_field
         self.pair = pair
         self.calls = []
@@ -102,7 +103,7 @@ def test_cex_provider_persists_through_shared_snapshot_collector(tmp_path):
 
 
 def test_cex_bridge_preserves_multilevel_depth_when_source_exposes_it():
-    exchange = FakeExchange()
+    exchange = FakeExchange(provider_id="binance-public-spot")
     original = exchange.fetch_snapshot
 
     def with_depth(pair):
