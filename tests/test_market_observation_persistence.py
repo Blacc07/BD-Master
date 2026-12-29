@@ -4,6 +4,7 @@ import pytest
 
 from bd_master.database.repository import SQLiteRepository
 from bd_master.research.market_data import MarketObservation
+from bd_master.research.cex_observations import normalize_spot_snapshot
 
 
 def _repo(tmp_path):
