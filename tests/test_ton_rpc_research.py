@@ -37,3 +37,27 @@ def test_ton_negative_balance_is_not_accepted():
         return {"last": {"seqno": 1}} if url.endswith("/getMasterchainInfo") else {"balance": "-1"}
     with pytest.raises(TONSourceUnavailable, match="cannot be negative"):
         TONAccountResearch(get_json).fetch_account_observations(ADDRESS)
+
+
+def test_ton_reads_jetton_master_supply_and_mintable_flag():
+    def get_json(url):
+        assert "/runGetMethod?" in url
+        return {"stack": [{"type": "num", "value": "0x1dcd6500"},
+                          {"type": "num", "value": "-1"}]}
+    rows = TONAccountResearch(get_json).fetch_jetton_master_observations(ADDRESS)
+    assert {x.metric_name for x in rows} == {"jetton_total_supply_raw", "jetton_mintable_flag"}
+    assert next(x for x in rows if x.metric_name == "jetton_total_supply_raw").value == 500000000
+    assert next(x for x in rows if x.metric_name == "jetton_mintable_flag").value == -1
+    assert all(x.verification_status == "UNVERIFIED" for x in rows)
+
+
+def test_ton_jetton_rejects_missing_stack_values():
+    with pytest.raises(TONSourceUnavailable, match="incomplete stack"):
+        TONAccountResearch(lambda url: {"stack": []}).fetch_jetton_master_observations(ADDRESS)
+
+
+def test_ton_jetton_rejects_invalid_master_address_before_network_call():
+    calls = []
+    with pytest.raises(ValueError, match="raw TON"):
+        TONAccountResearch(lambda url: calls.append(url)).fetch_jetton_master_observations("invalid")
+    assert calls == []
