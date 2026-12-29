@@ -176,3 +176,25 @@ def test_all_thirteen_canonical_network_ids_resolve_to_expected_provider_slugs()
         "hyperliquid": "hyperliquid",
     }
     assert CHAIN_SLUGS == expected
+
+
+def test_optional_cex_provider_registry_is_seeded_without_commercial_approval(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+
+    repository = SQLiteRepository(tmp_path / "providers.sqlite")
+    with repository._connect() as connection:
+        providers = connection.execute(
+            "SELECT provider_id,commercial_use_status,terms_url FROM data_providers "
+            "WHERE provider_category='CEX' ORDER BY provider_id"
+        ).fetchall()
+        endpoints = connection.execute(
+            "SELECT provider_id,endpoint_status FROM provider_endpoints "
+            "WHERE data_category='CEX' ORDER BY provider_id"
+        ).fetchall()
+    assert {row["provider_id"] for row in providers} == {
+        "coinbase-exchange-public", "kraken-public-spot", "binance-public-spot"
+    }
+    assert all(row["commercial_use_status"] == "REVIEW_REQUIRED" for row in providers)
+    assert all(row["terms_url"] is None for row in providers)
+    assert len(endpoints) == 3
+    assert all(row["endpoint_status"] == "REVIEW_REQUIRED" for row in endpoints)
