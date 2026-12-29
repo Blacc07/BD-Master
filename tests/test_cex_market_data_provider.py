@@ -74,3 +74,26 @@ def test_cex_provider_preserves_missing_metrics_as_unavailable():
     quote_volume = next(row for row in rows if row.metric_name == "cex_quote_volume_24h")
     assert quote_volume.value is None
     assert quote_volume.verification_status == "UNAVAILABLE"
+
+
+def test_cex_provider_persists_through_shared_snapshot_collector(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.research.market_snapshot_collector import (
+        SnapshotRequest, collect_market_snapshots,
+    )
+
+    repository = SQLiteRepository(tmp_path / "cex-market.sqlite")
+    provider = CEXMarketDataProvider(
+        provider_id="coinbase-exchange-public", venue_id="cex:coinbase",
+        adapter=FakeExchange(), pair_field="product_id", exact_pair="ETH-USD",
+    )
+    result = collect_market_snapshots(repository, [provider], [
+        SnapshotRequest("coinbase-exchange-public", "eip155:1", "0xasset")
+    ])
+    assert result.collected_count == 9
+    persisted = repository.list_market_observations(
+        network_id="eip155:1", asset_identifier="0xasset"
+    )
+    assert len(persisted) == 9
+    assert {row["provider_id"] for row in persisted} == {"coinbase-exchange-public"}
+    assert {row["venue_id"] for row in persisted} == {"cex:coinbase"}
