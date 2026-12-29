@@ -677,6 +677,8 @@ class SQLiteRepository:
         with self._connect() as connection:
             connection.executescript(schema_path.read_text(encoding="utf-8"))
             seed_chain_registry(connection, updated_at=datetime.now(timezone.utc).isoformat())
+            from bd_master.research.provider_registry import seed_public_provider_registry
+            seed_public_provider_registry(connection, updated_at=datetime.now(timezone.utc).isoformat())
             # CREATE TABLE IF NOT EXISTS does not update CHECK constraints on
             # existing production databases. Migrate the operation allowlist
             # explicitly so contact.create works after an in-place upgrade.
