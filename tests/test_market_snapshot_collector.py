@@ -139,3 +139,23 @@ def test_collector_rejects_invalid_observation_provenance_and_timestamps(changes
     assert result.collected_count == 0
     assert repo.saved == []
     assert message in result.failed_requests[0]["error"]
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"period_start": "2026-12-30T12:00:00+00:00",
+          "period_end": "2026-12-29T12:00:00+00:00"},
+         "period_start must not be after period_end"),
+        ({"period_start": 123}, "period must be an ISO-8601 string"),
+    ],
+)
+def test_collector_rejects_invalid_measurement_period_order_and_types(changes, message):
+    provider = Provider(rows=[replace(observation(), **changes)])
+    repo = Repository()
+    result = collect_market_snapshots(repo, [provider], [
+        SnapshotRequest("provider-a", "eip155:1", "0xabc")
+    ])
+    assert result.collected_count == 0
+    assert repo.saved == []
+    assert message in result.failed_requests[0]["error"]
