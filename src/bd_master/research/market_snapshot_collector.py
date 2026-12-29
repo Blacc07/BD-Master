@@ -37,6 +37,10 @@ def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider]
     """
     if isinstance(max_requests, bool) or not isinstance(max_requests, int) or not 1 <= max_requests <= 500:
         raise ValueError("max_requests must be between 1 and 500")
+    if (isinstance(freshness_window_seconds, bool)
+            or not isinstance(freshness_window_seconds, int)
+            or not 1 <= freshness_window_seconds <= 31 * 24 * 60 * 60):
+        raise ValueError("freshness_window_seconds must be between 1 second and 31 days")
     provider_map = {}
     for provider in providers:
         provider_id = getattr(provider, "provider_id", None)
@@ -44,6 +48,9 @@ def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider]
             raise ValueError("each provider must expose a non-empty provider_id")
         if provider_id in provider_map:
             raise ValueError("provider_id values must be unique")
+        fetch_method = getattr(provider, "fetch_observations", None)
+        if not callable(fetch_method):
+            raise ValueError("each provider must implement fetch_observations")
         provider_map[provider_id] = provider
     request_list = list(islice(iter(requests), max_requests + 1))
     if len(request_list) > max_requests:
