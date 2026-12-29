@@ -281,7 +281,15 @@ class DexScreenerTokenDiscovery:
                 address = item.get("tokenAddress")
                 if chain not in allowed or not isinstance(address, str) or not _TOKEN_ADDRESS.fullmatch(address):
                     continue
-                key = (chain, address.lower())
+                # EVM hex addresses are case-insensitive; Solana and other
+                # non-EVM asset identifiers must retain their exact spelling.
+                normalized_address = (
+                    address.lower()
+                    if chain in {"ethereum", "bsc", "base", "arbitrum", "polygon",
+                                 "avalanche", "optimism"}
+                    else address
+                )
+                key = (chain, normalized_address)
                 row = records.setdefault(key, {
                     "chain_id": chain,
                     "token_address": address,
