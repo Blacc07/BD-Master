@@ -15,6 +15,7 @@ from bd_master.sources.solana_rpc_research import SolanaTokenResearch
 from bd_master.sources.sui_rpc_research import SuiCoinResearch
 from bd_master.sources.aptos_rest_research import AptosCoinResearch
 from bd_master.sources.ton_rpc_research import TONAccountResearch
+from bd_master.sources.tron_rpc_research import TRONAccountResearch
 from bd_master.sources.contract_and_dex_research import (
     DexScreenerTokenDiscovery,
     DexScreenerTokenPairs,
@@ -46,7 +47,7 @@ class PriorityChainDexResearch:
 
     provider_id = "dexscreener"
 
-    def __init__(self, adapter: DexScreenerTokenPairs | None = None, discovery_adapter: DexScreenerTokenDiscovery | None = None, hyperliquid_adapter: HyperliquidPerpetualMarkets | None = None, evm_adapter: EVMTokenContractResearch | None = None, solana_adapter: SolanaTokenResearch | None = None, sui_adapter: SuiCoinResearch | None = None, aptos_adapter: AptosCoinResearch | None = None, ton_adapter: TONAccountResearch | None = None):
+    def __init__(self, adapter: DexScreenerTokenPairs | None = None, discovery_adapter: DexScreenerTokenDiscovery | None = None, hyperliquid_adapter: HyperliquidPerpetualMarkets | None = None, evm_adapter: EVMTokenContractResearch | None = None, solana_adapter: SolanaTokenResearch | None = None, sui_adapter: SuiCoinResearch | None = None, aptos_adapter: AptosCoinResearch | None = None, ton_adapter: TONAccountResearch | None = None, tron_adapter: TRONAccountResearch | None = None):
         self.adapter = adapter or DexScreenerTokenPairs()
         self.discovery_adapter = discovery_adapter or DexScreenerTokenDiscovery()
         self.hyperliquid_adapter = hyperliquid_adapter or HyperliquidPerpetualMarkets()
@@ -55,6 +56,7 @@ class PriorityChainDexResearch:
         self.sui_adapter = sui_adapter or SuiCoinResearch()
         self.aptos_adapter = aptos_adapter or AptosCoinResearch()
         self.ton_adapter = ton_adapter or TONAccountResearch()
+        self.tron_adapter = tron_adapter or TRONAccountResearch()
 
     @staticmethod
     def provider_slug(network_id: str) -> str:
@@ -84,6 +86,11 @@ class PriorityChainDexResearch:
         if not network_id.startswith("eip155:"):
             raise ValueError("EVM contract adapter requires an EVM network")
         return self.evm_adapter.fetch_token_observations(network_id, token_address)
+
+    def fetch_tron_account_observations(self, address: str) -> list[MarketObservation]:
+        """Fetch TRON block height and native TRX balance via read-only node."""
+        self.provider_slug("tron")
+        return self.tron_adapter.fetch_account_observations(address)
 
     def fetch_ton_account_observations(self, address: str) -> list[MarketObservation]:
         """Fetch TON masterchain and exact account balance via read-only API."""
