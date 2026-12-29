@@ -52,12 +52,13 @@ class AptosCoinResearch:
             raise ValueError("coin_type must be an exact fully-qualified Move type")
         address, module, struct = match.groups()
         ledger = self._fetch_json(self.endpoint)
-        if (not isinstance(ledger, dict) or not isinstance(ledger.get("chain_id"), str)
-                or not isinstance(ledger.get("ledger_version"), str)
-                or not ledger["ledger_version"].isdigit()):
-            raise AptosSourceUnavailable("Invalid Aptos ledger identity/version response")
+        if not isinstance(ledger, dict) or not isinstance(ledger.get("chain_id"), str):
+            raise AptosSourceUnavailable("Invalid Aptos ledger identity response")
         if ledger["chain_id"] != "1":
             raise AptosSourceUnavailable("Aptos endpoint is not mainnet chain ID 1")
+        if (not isinstance(ledger.get("ledger_version"), str)
+                or not ledger["ledger_version"].isdigit()):
+            raise AptosSourceUnavailable("Invalid Aptos ledger identity/version response")
         resource_type = f"0x1::coin::CoinInfo<{address}::{module}::{struct}>"
         url = (f"{self.endpoint}/accounts/{quote(address, safe='')}/resource/"
                f"{quote(resource_type, safe='')}")
