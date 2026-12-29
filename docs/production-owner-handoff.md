@@ -1,5 +1,37 @@
 # Production owner handoff and evidence pack
 
+## Release scope decision — zero-budget batch release
+
+**Owner constraints:** $0/month operating budget; no dedicated hosting account/VPS; no Microsoft Entra tenant administrator. Do not block the initial batch release on acquiring these resources.
+
+The first release is limited to a **manual, hostless batch application**:
+- GitHub-hosted Actions runner for bounded discovery and qualification.
+- SQLite working database.
+- Existing GPG/AES-256 encrypted state persistence, using the already configured protected GitHub environment and three separate environment-only keys where owner-confirmed.
+- Encrypted offline recovery copy on owner-controlled removable/offline storage; keep its recovery key separately.
+- Manual review of internal reports; no public reviewer dashboard or remote reviewer API.
+- No Entra dependency, no VPS, no always-on server, no scheduled automation, no paid data APIs, no AWS/S3 Object Lock, no outreach, no trading, no custody and no payment execution.
+
+BD_REVIEW_API_ENABLED must remain false. Do not deploy the WSGI reviewer API or expose reviewer mutation endpoints. Entra and TLS-host requirements below apply only if a future hosted reviewer API is deliberately brought into scope; they are not first-release blockers for this hostless profile.
+
+The owner's approval covers real-prospect public-source research, evidence verification, classification and internal shadow qualification. It does not authorize contacting prospects, sending messages, making commercial commitments, accessing private company systems, trading, custody or payment execution.
+
+### Free backup and SQL decision
+
+Do not introduce SQL solely as a backup. SQLite remains the operational database. A separate SQL service would require a separately administered instance, credentials, backup/restore ownership and often hosting; it is not the zero-budget default. Use encrypted offline copies for the independent recovery boundary. GitHub's encrypted state branch is operational persistence, not the sole disaster-recovery copy.
+
+### First-release acceptance sequence
+
+1. Integrate PR #67 only after the required PR approval and exact-head CI are satisfied.
+2. From main, run the manual public-source smoke workflow and inspect aggregate success/failure output; keep prospect details out of public logs.
+3. Run manual discovery only after the owner confirms the three protected environment secrets are configured and the production environment restricts deployment to main.
+4. Complete two consecutive controlled state runs and the isolated restore/wrong-key drill.
+5. Download an encrypted database backup, copy it to owner-controlled offline storage, keep the key separately, and restore into a fresh target. Record hashes and integrity checks; never overwrite the only copy.
+6. Run the owner-approved four-type real-prospect shadow trial on an isolated database. Preserve evidence and explicitly classify negative controls; do not force four buyer wins if public evidence does not support them.
+7. Keep schedules, reviewer API, outreach, trading, custody and payments disabled. Owner reviews the release evidence and explicitly approves any later scope expansion.
+
+The first release may be described as a controlled batch prospect-discovery and qualification tool only after these gates pass. It must not be described as hosted SaaS or as providing operational remote maker-checker reviewer authentication.
+
 **Status: NO-GO / NOT PRODUCTION READY.** This document makes every external gate assignable. It does not claim that a tenant, cloud account, provider contract, production host, customer trial or independent approval exists.
 
 Keep cumulative release-candidate PR #67 draft and unmerged, and keep the reviewer API plus all outreach/trading/payment actions disabled until every release gate below has evidence tied to the exact release SHA. PR #56 is superseded by the consolidated candidate and must not be merged independently. Daily discovery is the intended product operating mode, but the workflow remains manual-only until the protected `production-state` environment, all required distinct secrets, exact-head CI, encrypted-state restore drill, commercial shadow trials, monitoring and accountable-owner approval have passed. Add the daily cron only in a separately reviewed release change after those gates pass.
