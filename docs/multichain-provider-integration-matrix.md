@@ -152,3 +152,6 @@ CEX normalization also rejects fractional 24-hour trade counts and checks provid
 The discovery adapter now validates EVM candidate IDs as 20-byte hexadecimal contract addresses and Sui/Aptos candidates as Move type identifiers. Candidate project URLs, icons and social/website links are retained only when they are credential-free HTTPS URLs on the default HTTPS port; untrusted links are dropped and descriptions are bounded. Each discovery signal carries its endpoint URL and observation timestamp. This is still a promotion/profile feed, not exhaustive token discovery, issuer verification or proof of buyer intent. Boost/paid-promotion appearance must never be interpreted as willingness to buy BD Master services.
 
 Official endpoint reference: https://docs.dexscreener.com/api/reference (latest profiles and boost feeds; documented 60 requests/minute). Provider commercial-use and redistribution terms remain REVIEW_REQUIRED pending a dated legal/terms review.
+
+
+Candidate records from profile and boost feeds are explicitly marked `PROMOTIONAL_OR_PROFILE_VISIBILITY_ONLY`, `commercial_buying_intent=false` and `qualification_status=REVIEW_REQUIRED`. Repeated appearances from one feed are deduplicated. Neither a paid boost nor a token profile is evidence that its issuer wants to purchase market-making, HFT or payment-card services.
