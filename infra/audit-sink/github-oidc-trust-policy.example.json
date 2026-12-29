@@ -1,0 +1,24 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "TrustOnlyBDMasterAuditDeliveryWorkflow",
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:sub": "repo:Blacc07/BD-Master:environment:production-state",
+          "token.actions.githubusercontent.com:repository_id": "1507273767",
+          "token.actions.githubusercontent.com:repository_owner_id": "163230737"
+        },
+        "StringLike": {
+          "token.actions.githubusercontent.com:workflow_ref": "Blacc07/BD-Master/.github/workflows/audit-outbox-delivery.yml@refs/heads/main"
+        }
+      }
+    }
+  ]
+}

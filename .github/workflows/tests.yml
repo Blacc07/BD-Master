@@ -5,17 +5,41 @@ on:
     branches: [main, "build/**"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: "3.11"
+      - name: Enforce immutable GitHub Actions SHA pins
+        run: python scripts/check_github_action_runtimes.py
       - run: python -m pip install -e ".[dev]"
       - run: pytest
+      - name: Remove the local editable project before third-party dependency audit
+        run: python -m pip uninstall -y bd-master
+      - name: Upgrade patched build tooling before dependency audit
+        run: python -m pip install --upgrade 'setuptools>=84.1.0,<86'
+      - name: Audit installed third-party Python dependencies for known vulnerabilities
+        run: pip-audit --strict
+      - name: Validate independent audit infrastructure
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: "1.9.8"
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive infra/audit-sink
+      - name: Validate Terraform configuration
+        working-directory: infra/audit-sink
+        run: |
+          terraform init -backend=false
+          terraform validate
       - name: Verify GPG AES-256 state encryption round-trip
         shell: bash
         run: |

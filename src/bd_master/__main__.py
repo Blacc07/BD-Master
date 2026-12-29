@@ -1,21 +1,33 @@
 """Command-line tools for discovery and human review."""
 import argparse
 import json
+import os
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
+from bd_master.database.audit_sink import deliver_audit_outbox_batch
+from bd_master.database.offsite import download_verified_backup_from_s3, upload_encrypted_backup_to_s3, verify_s3_backup_bucket_protection
+from bd_master.database.backup import backup_database, backup_database_encrypted, restore_database_encrypted, verify_database, plan_backup_retention
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
+from bd_master.exports.submission_export import export_submissions
 from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
+from bd_master.research.people_discovery import discover_public_people
 from bd_master.qualification.decision import evaluate_candidate
+from bd_master.qualification.automated_analyst import (
+    ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
+)
 from bd_master.qualification.reviewed_evidence import build_reviewed_evidence_payload
 from bd_master.qualification.readiness import qualification_readiness
 from bd_master.qualification.portfolio import portfolio_readiness
 from bd_master.research.hft_activity import assess_hft_first_party_observation
+from bd_master.qualification.first_party_verification import verify_first_party_page
+from bd_master.research.hft_external_corroboration import assess_hft_external_article
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
@@ -23,13 +35,53 @@ from bd_master.research.corroboration import assess_discovery_signal
 from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.identity_activity import assess_identity_activity_candidate
 from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
+from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import scan_database as scan_new_company_domains
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 
 
+
+def _authenticated_reviewer(requested: str | None = None) -> str:
+    """Resolve the active GitHub CLI account; never trust a caller-supplied label."""
+    try:
+        result = subprocess.run(
+            ["gh", "api", "user", "--jq", ".login"],
+            check=False, capture_output=True, text=True, timeout=10,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(
+            "Analyst review requires GitHub CLI (gh) installed and authenticated; "
+            "run 'gh auth login' and retry"
+        ) from exc
+    login = result.stdout.strip()
+    if result.returncode != 0 or not login:
+        raise ValueError(
+            "Unable to verify analyst identity with GitHub; run 'gh auth status' and 'gh auth login'"
+        )
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", login):
+        raise ValueError("GitHub returned an invalid reviewer login")
+    if requested and requested.strip().casefold() != login.casefold():
+        raise ValueError(f"Reviewer label does not match authenticated GitHub account ({login})")
+    return login
+
+def _require_protected_reviewer_api(operation: str) -> None:
+    """Fail closed: legacy CLI actor labels are not authenticated reviewer sessions."""
+    raise ValueError(
+        f"{operation} is disabled in the legacy CLI. Use the authenticated reviewer API "
+        "after Entra tenant configuration and reviewer provisioning; no actor label "
+        "or local GitHub CLI identity is accepted as reviewer authorization."
+    )
+
+
 def _repository(args) -> SQLiteRepository:
     return SQLiteRepository(args.db)
+
+
+def _signed_automated_decision(decision: dict) -> dict:
+    """Attribute persisted decisions to the authenticated software analyst."""
+    return sign_automated_decision(decision)
 
 
 def _run_discovery(args) -> None:
@@ -65,23 +117,30 @@ def _run_discovery(args) -> None:
 
 
 def _run_review(args) -> None:
-    repo = _repository(args)
     if args.review_command == "list":
+        repo = _repository(args)
         print(json.dumps(repo.list_signals(args.state, args.pipeline), indent=2, ensure_ascii=False))
     elif args.review_command == "set-state":
-        repo.update_signal_review(args.signal_id, args.target_state, args.actor, args.notes)
+        # Reject the legacy actor-label path before opening/initializing a database.
+        _require_protected_reviewer_api("Signal state changes")
+        repo = _repository(args)
+        repo.update_signal_review(args.signal_id, args.target_state, _authenticated_reviewer(args.actor), args.notes)
         print(json.dumps({"updated": args.signal_id, "review_state": args.target_state}))
     elif args.review_command == "export":
+        repo = _repository(args)
         path = export_signals(repo.list_signals(args.state, args.pipeline), args.destination)
         print(json.dumps({"exported_to": str(path)}))
     elif args.review_command == "promote":
+        # Reject the legacy actor-label path before opening/initializing a database.
+        _require_protected_reviewer_api("Signal promotion")
+        repo = _repository(args)
         company_id = repo.promote_signal(
             signal_id=args.signal_id,
             company_name=args.company_name,
             website=args.website,
             first_party_evidence_url=args.evidence_url,
             first_party_evidence_excerpt=args.evidence_excerpt,
-            actor=args.actor,
+            actor=_authenticated_reviewer(args.actor),
             country=args.country,
         )
         print(json.dumps({"promoted": args.signal_id, "company_id": company_id,
@@ -89,43 +148,25 @@ def _run_review(args) -> None:
 
 
 def _run_evidence(args) -> None:
-    evidence = Evidence(
-        source_name=args.source_name,
-        source_url=args.source_url,
-        claim=args.claim,
-        excerpt=args.excerpt,
-        confidence=args.confidence,
-    )
-    inserted = _repository(args).add_evidence(args.company_id, args.pipeline, evidence, args.actor)
-    print(json.dumps({"company_id": args.company_id, "pipeline": args.pipeline,
-                      "claim": args.claim, "inserted": inserted}))
+    _require_protected_reviewer_api("Evidence creation and independent-evidence review")
 
 
 def _run_qualification(args) -> None:
-    result = _repository(args).qualify_opportunity(args.company_id, args.pipeline, args.actor)
-    print(json.dumps(result, indent=2))
+    _require_protected_reviewer_api("Manual opportunity qualification")
 
 
 def _run_contacts(args) -> None:
-    repo = _repository(args)
-    if args.contact_command == "add":
-        contact = Contact(
-            full_name=args.full_name,
-            role=args.role,
-            source_url=args.source_url,
-            publicly_listed=True,
-            email=args.email,
-        )
-        inserted = repo.add_contact(args.company_id, contact, args.actor)
-        print(json.dumps({"company_id": args.company_id, "full_name": args.full_name,
-                          "inserted": inserted, "publicly_listed": True}))
-    elif args.contact_command == "list":
+    if args.contact_command == "list":
+        repo = _repository(args)
         print(json.dumps(repo.list_contacts(args.company_id), indent=2, ensure_ascii=False))
-
-
+        return
+    _require_protected_reviewer_api("Contact creation and candidate review")
 
 
 def _run_research(args) -> None:
+    if args.research_command == "hft-review-corroboration":
+        # Block the legacy actor-label review before opening/initializing SQLite.
+        _require_protected_reviewer_api("HFT external-corroboration review")
     repo = _repository(args)
     company = repo.get_company(args.company_id)
     if not company.get("website"):
@@ -145,10 +186,33 @@ def _run_research(args) -> None:
             max_findings=args.max_findings,
         )
         assessment_id = repo.save_hft_activity_assessment(
-            args.company_id, assessment, actor=args.actor,
+            args.company_id, assessment, actor="research_automation",
         )
         result = {"page_observation": page, "assessment_id": assessment_id,
                   "assessment": assessment, "persisted": True}
+    elif args.research_command == "hft-verify":
+        page = inspect_first_party_page(company["website"], args.url, args.purpose)
+        verification = verify_first_party_page(
+            {"company_id": args.company_id, "name": company["name"], "website": company["website"]},
+            {
+                "source_url": page["source_url"], "page_title": page["page_title"],
+                "text": page["text"], "retrieved_at": page["retrieved_at"],
+            },
+            Pipeline.MARKET_MAKING_HFT.value,
+        )
+        assessment_id = repo.save_first_party_verification(
+            args.company_id, verification, actor="research_automation",
+        )
+        result = {
+            "assessment_id": assessment_id,
+            "verification": verification,
+            "review_command": (
+                "bd-master review-first-party-verification "
+                f"{args.company_id} {assessment_id} --decision APPROVE_AS_EVIDENCE "
+                "--confirm-source-identity --confirm-claim-attribution"
+            ) if verification["status"] == "SOURCE_AND_IDENTITY_VERIFIED" else None,
+            "qualification_usable": False,
+        }
     elif args.research_command == "hft-assessments":
         result = {"assessments": repo.list_hft_activity_assessments(args.company_id)}
     elif args.research_command == "hft-market-snapshot":
@@ -158,7 +222,7 @@ def _run_research(args) -> None:
         observation_id = None
         if args.persist:
             observation_id = repo.save_hft_market_observation(
-                args.company_id, observation, actor=args.actor,
+                args.company_id, observation, actor="research_automation",
             )
         result = {
             "observation_id": observation_id,
@@ -167,6 +231,9 @@ def _run_research(args) -> None:
         }
     elif args.research_command == "hft-market-observations":
         result = {"observations": repo.list_hft_market_observations(args.company_id)}
+    elif args.research_command == "hft-market-trend":
+        observations = repo.list_hft_market_observations(args.company_id)
+        result = {"trend": assess_hft_market_context_trend(observations)}
     elif args.research_command == "payments-fetch":
         page = inspect_first_party_page(company["website"], args.url, args.purpose)
         observation = {
@@ -180,7 +247,7 @@ def _run_research(args) -> None:
             max_findings=args.max_findings,
         )
         assessment_id = repo.save_crypto_payment_assessment(
-            args.company_id, assessment, actor=args.actor,
+            args.company_id, assessment, actor="research_automation",
         )
         result = {"page_observation": page, "assessment_id": assessment_id,
                   "assessment": assessment, "persisted": True}
@@ -199,7 +266,7 @@ def _run_research(args) -> None:
             max_claims=args.max_claims,
         )
         claim_ids = repo.save_crypto_payment_metric_claims(
-            args.company_id, claims, actor=args.actor,
+            args.company_id, claims, actor="research_automation",
         )
         result = {
             "page_observation": page,
@@ -213,6 +280,76 @@ def _run_research(args) -> None:
             "claims": repo.list_crypto_payment_metric_claims(args.company_id),
             "qualification_usable": False,
         }
+    elif args.research_command == "hft-corroborate":
+        if isinstance(args.max_articles, bool) or not 1 <= args.max_articles <= 20:
+            raise ValueError("max_articles must be between 1 and 20")
+        prior = repo.list_hft_external_corroboration(args.company_id)
+        signals = repo.list_company_discovery_signals(args.company_id)
+        candidates = []
+        errors = []
+        seen_urls = set()
+        prior_sources = [item.get("publisher_domain", "") for item in prior if item.get("publisher_domain")]
+        prior_fingerprints = [
+            item.get("candidate", {}).get("content_fingerprint")
+            for item in prior if item.get("candidate", {}).get("content_fingerprint")
+        ]
+        for signal in signals:
+            article_url = signal.get("article_url") or signal.get("source_url")
+            if not isinstance(article_url, str) or article_url in seen_urls:
+                continue
+            seen_urls.add(article_url)
+            if len(candidates) + len(errors) >= args.max_articles:
+                break
+            try:
+                page = inspect_first_party_page(article_url, article_url, purpose="company")
+                observation = {
+                    "source_url": page["source_url"],
+                    "page_title": page["page_title"],
+                    "extracted_text": page["text"],
+                    "retrieved_at": page["retrieved_at"],
+                    "published_at": page.get("published_at"),
+                }
+                candidate = assess_hft_external_article(
+                    company, company["website"], observation,
+                    prior_source_urls=prior_sources,
+                    prior_content_fingerprints=prior_fingerprints,
+                )
+                candidate_id = None
+                if args.persist:
+                    candidate_id = repo.save_hft_external_corroboration(
+                        args.company_id, candidate, actor="research_automation",
+                    )
+                candidates.append({"corroboration_id": candidate_id, "candidate": candidate})
+                prior_sources.append(candidate["publisher_domain"])
+                prior_fingerprints.append(candidate["content_fingerprint"])
+            except Exception as exc:
+                errors.append({
+                    "article_url": article_url,
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
+        result = {
+            "candidates": candidates,
+            "errors": errors,
+            "articles_attempted": len(seen_urls),
+            "persisted": bool(args.persist),
+            "qualification_usable": False,
+        }
+    elif args.research_command == "hft-corroboration":
+        result = {
+            "candidates": repo.list_hft_external_corroboration(args.company_id),
+            "qualification_usable": False,
+        }
+    elif args.research_command == "hft-review-corroboration":
+        result = repo.review_hft_external_corroboration(
+            args.company_id, args.corroboration_id, args.decision, _authenticated_reviewer(args.reviewer),
+            claim_category=args.claim_category, metric_name=args.metric_name,
+            metric_value=args.metric_value, method=args.method,
+            evidence_confidence=args.evidence_confidence,
+            company_attribution_confirmed=args.confirm_company_attribution,
+            activity_claim_attribution_confirmed=args.confirm_activity_claim_attribution,
+            independent_publisher_confirmed=args.confirm_independent_publisher,
+            notes=args.notes,
+        )
     elif args.research_command == "payment-corroborate":
         if isinstance(args.max_articles, bool) or not 1 <= args.max_articles <= 20:
             raise ValueError("max_articles must be between 1 and 20")
@@ -246,7 +383,7 @@ def _run_research(args) -> None:
                 candidate_id = None
                 if args.persist:
                     candidate_id = repo.save_crypto_payment_external_corroboration(
-                        args.company_id, candidate, actor=args.actor,
+                        args.company_id, candidate, actor="research_automation",
                     )
                 candidates.append({
                     "corroboration_id": candidate_id,
@@ -278,12 +415,29 @@ def _run_research(args) -> None:
         for signal in repo.list_company_discovery_signals(args.company_id):
             assessment = assess_discovery_signal(signal, official_website=company["website"])
             candidate_id = repo.save_corroboration_candidate(
-                args.company_id, assessment, actor=args.actor,
+                args.company_id, assessment, actor="research_automation",
             )
             candidates.append({"candidate_id": candidate_id, "assessment": assessment})
         result = {"corroboration_candidates": candidates, "count": len(candidates)}
     elif args.research_command == "corroboration":
         result = {"corroboration_candidates": repo.list_corroboration_candidates(args.company_id)}
+    elif args.research_command == "people-fetch":
+        result = discover_public_people(
+            official_website=company["website"], page_url=args.url,
+            company_name=company["name"],
+        )
+        inserted = 0
+        if args.persist:
+            inserted = repo.save_public_contact_candidates(
+                args.company_id, result, actor="research_automation",
+            )
+        result["candidate_records_persisted"] = inserted
+        result["persisted"] = bool(args.persist)
+    elif args.research_command == "people-candidates":
+        result = {
+            "candidates": repo.list_public_contact_candidates(args.company_id),
+            "qualification_effect": "NONE",
+        }
     elif args.research_command == "discover-links":
         result = discover_first_party_research_links(company["website"], args.max_candidates)
     elif args.research_command == "pages":
@@ -315,8 +469,8 @@ def _run_automated_decision(args) -> None:
     reviewed_payload = build_reviewed_evidence_payload(
         repo, company_id, pipeline, metrics,
     )
-    decision = evaluate_candidate(reviewed_payload).to_dict()
-    decision_id = repo.save_automated_decision(company_id, decision, args.actor)
+    decision = _signed_automated_decision(evaluate_candidate(reviewed_payload).to_dict())
+    decision_id = repo.save_automated_decision(company_id, decision, ANALYST_PRINCIPAL)
     print(json.dumps({
         "decision_id": decision_id,
         "company_id": company_id,
@@ -348,24 +502,16 @@ def _run_qualification_readiness(args) -> None:
 
 
 def _run_metric_command(args) -> None:
-    repo = _repository(args)
-    if args.metric_command == "add":
-        metric_id = repo.save_reviewed_commercial_metric(
-            args.company_id, args.pipeline, args.name, args.value,
-            args.source_url, args.observed_at, args.method, args.reviewer,
-        )
-        result = {"metric_id": metric_id, "company_id": args.company_id,
-                  "pipeline": args.pipeline, "metric_name": args.name,
-                  "saved": True}
-    elif args.metric_command == "list":
+    if args.metric_command == "list":
+        repo = _repository(args)
         result = {
             "company_id": args.company_id,
             "pipeline": args.pipeline,
             "metrics": repo.list_reviewed_commercial_metrics(args.company_id, args.pipeline),
         }
-    else:
-        raise ValueError("Unsupported metric command")
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return
+    _require_protected_reviewer_api("Commercial metric creation and payment-claim review")
 
 
 def _run_evaluate_ready(args) -> None:
@@ -387,9 +533,9 @@ def _run_evaluate_ready(args) -> None:
                 payload = build_reviewed_evidence_payload(
                     repo, company["company_id"], pipeline, metrics,
                 )
-                decision = evaluate_candidate(payload).to_dict()
+                decision = _signed_automated_decision(evaluate_candidate(payload).to_dict())
                 decision_id = repo.save_automated_decision(
-                    company["company_id"], decision, actor=args.actor,
+                    company["company_id"], decision, actor=ANALYST_PRINCIPAL,
                 )
                 evaluated.append({
                     "company_id": company["company_id"],
@@ -443,8 +589,8 @@ def _run_reviewed_decision(args) -> None:
     payload = build_reviewed_evidence_payload(
         repo, args.company_id, args.pipeline, metrics,
     )
-    decision = evaluate_candidate(payload).to_dict()
-    decision_id = repo.save_automated_decision(args.company_id, decision, args.actor)
+    decision = _signed_automated_decision(evaluate_candidate(payload).to_dict())
+    decision_id = repo.save_automated_decision(args.company_id, decision, ANALYST_PRINCIPAL)
     company = repo.get_company(args.company_id)
     print(json.dumps({
         "decision_id": decision_id,
@@ -471,7 +617,7 @@ def _run_identity_matching(args) -> None:
     saved = []
     for signal in signals:
         for match in match_signal_to_companies(signal, companies):
-            candidate_id = repo.save_identity_match_candidate(match, actor=args.actor)
+            candidate_id = repo.save_identity_match_candidate(match, actor="research_automation")
             saved.append({"candidate_id": candidate_id, "match": match})
     print(json.dumps({
         "signals_scanned": len(signals),
@@ -491,7 +637,7 @@ def _run_identity_activity(args) -> None:
             continue
         assessment = assess_identity_activity_candidate(record)
         convergence_id = repo.save_identity_activity_candidate(
-            record["candidate_id"], assessment, actor=args.actor,
+            record["candidate_id"], assessment, actor="research_automation",
         )
         candidates.append({"convergence_id": convergence_id, "assessment": assessment})
     print(json.dumps({
@@ -502,8 +648,150 @@ def _run_identity_activity(args) -> None:
     }, indent=2, ensure_ascii=False))
 
 
+def _run_first_party_verification_review(args) -> None:
+    _require_protected_reviewer_api("First-party verification review")
+    result = _repository(args).review_first_party_verification(
+        args.company_id, args.assessment_id, args.decision, _authenticated_reviewer(args.reviewer),
+        source_identity_confirmed=args.confirm_source_identity,
+        claim_attribution_confirmed=args.confirm_claim_attribution,
+        notes=args.notes,
+    )
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
 def _run_submissions(args) -> None:
-    print(json.dumps(_repository(args).list_submissions(args.pipeline), indent=2, ensure_ascii=False))
+    submissions = _repository(args).list_submissions(args.pipeline)
+    if args.export_csv:
+        destination = export_submissions(submissions, args.export_csv)
+        result = {
+            "exported": True,
+            "path": str(destination),
+            "submission_count": len(submissions),
+            "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in submissions),
+            "outreach_sent": False,
+        }
+    else:
+        result = submissions
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+def _research_public_contacts_for_service_prospects(repo, prospects, max_companies: int = 10) -> dict:
+    """Research one official team page per bounded set of prospects; save candidates only."""
+    if isinstance(max_companies, bool) or not isinstance(max_companies, int) or not 1 <= max_companies <= 50:
+        raise ValueError("max_contact_companies must be an integer from 1 to 50")
+    companies = {}
+    for item in prospects:
+        companies.setdefault(item["company_id"], item)
+    researched = inserted = skipped = failed = 0
+    outcomes = []
+    for company_id, item in list(companies.items())[:max_companies]:
+        if repo.list_contacts(company_id) or repo.list_public_contact_candidates(company_id):
+            skipped += 1
+            outcomes.append({"company_id": company_id, "status": "CONTACTS_OR_CANDIDATES_ALREADY_EXIST"})
+            continue
+        researched += 1
+        try:
+            links = discover_first_party_research_links(item["website"], max_candidates=10)
+            candidates = links.get("candidate_urls", {}).get("decision_makers", [])
+            if not candidates:
+                outcomes.append({"company_id": company_id, "status": "NO_OFFICIAL_DECISION_MAKER_PAGE_FOUND"})
+                continue
+            selected = candidates[0]
+            people = discover_public_people(
+                official_website=item["website"],
+                page_url=selected["url"],
+                company_name=item["name"],
+            )
+            saved = repo.save_public_contact_candidates(company_id, people)
+            inserted += saved
+            outcomes.append({
+                "company_id": company_id,
+                "status": "UNREVIEWED_PUBLIC_CONTACT_CANDIDATES_SAVED" if saved
+                else "NO_EXPLICIT_PERSON_JSON_LD_FOUND",
+                "candidate_count": saved,
+                "source_url": people.get("source_url"),
+            })
+        except Exception as exc:
+            failed += 1
+            outcomes.append({
+                "company_id": company_id,
+                "status": "RESEARCH_FAILED",
+                "error": type(exc).__name__,
+            })
+    return {
+        "companies_researched": researched,
+        "companies_skipped": skipped,
+        "candidates_saved": inserted,
+        "failures": failed,
+        "outcomes": outcomes,
+        "safety": {
+            "official_domain_only": True,
+            "maximum_team_pages_per_company": 1,
+            "unreviewed_candidates_only": True,
+            "contacts_promoted": 0,
+            "outreach_authorized": False,
+        },
+    }
+
+
+def _run_service_prospects(args) -> None:
+    repo = _repository(args)
+    companies_scanned = len(repo.list_companies())
+    qualified_submissions = repo.list_submissions(args.pipeline)
+    discovery_diagnostics = {}
+    prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics)
+    contact_research = (
+        _research_public_contacts_for_service_prospects(
+            repo, prospects, args.max_contact_companies,
+        ) if args.research_contacts else None
+    )
+    if contact_research is not None:
+        prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics)
+    persisted = repo.save_service_prospect_opportunities(prospects)
+    opportunity_type_counts = {}
+    contact_status_counts = {}
+    for item in prospects:
+        opportunity_type = item.get("opportunity_type", "UNSPECIFIED")
+        opportunity_type_counts[opportunity_type] = opportunity_type_counts.get(opportunity_type, 0) + 1
+        contact_status = item.get("contact_research_status", "UNSPECIFIED")
+        contact_status_counts[contact_status] = contact_status_counts.get(contact_status, 0) + 1
+    candidate_company_count = len({item.get("company_id") for item in prospects})
+    result = {
+        "run_status": "PARTIAL" if (
+            discovery_diagnostics.get("processing_errors")
+            or (contact_research is not None and contact_research.get("failures", 0))
+        ) else "COMPLETED",
+        "pipeline_filter": args.pipeline,
+        "discovery_diagnostics": discovery_diagnostics,
+        "companies_scanned": companies_scanned,
+        "qualified_submission_count": len(qualified_submissions),
+        "service_prospect_candidate_count": len(prospects),
+        "service_prospect_company_count": candidate_company_count,
+        "companies_without_service_match": max(0, companies_scanned - candidate_company_count),
+        "opportunity_type_counts": dict(sorted(opportunity_type_counts.items())),
+        "contact_research_status_counts": dict(sorted(contact_status_counts.items())),
+        "persisted_opportunities": persisted,
+        "contact_research": contact_research,
+        "outreach_sent": False,
+        "outreach_authorized": False,
+        "qualification_note": (
+            "Service prospect candidates require analyst review and are not qualified submissions. "
+            "Companies without a service match are not necessarily rejected; this run found no matching candidate."
+        ),
+    }
+    if args.export_csv:
+        destination = export_submissions(prospects, args.export_csv)
+        result.update({
+            "exported": True,
+            "path": str(destination),
+            "csv_opportunity_count": len(prospects),
+            "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in prospects),
+        })
+    else:
+        result["opportunities"] = prospects
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    if args.fail_on_error and result["run_status"] != "COMPLETED":
+        raise SystemExit(2)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -532,7 +820,7 @@ def build_parser() -> argparse.ArgumentParser:
     state = review_commands.add_parser("set-state", help="Move a signal through the review workflow")
     state.add_argument("signal_id")
     state.add_argument("target_state", choices=["NEW", "IN_REVIEW", "DISMISSED"])
-    state.add_argument("--actor", required=True)
+    state.add_argument("--actor", default=None)
     state.add_argument("--notes")
 
     promote = review_commands.add_parser("promote", help="Create a REVIEW_REQUIRED company from a reviewed signal")
@@ -541,7 +829,7 @@ def build_parser() -> argparse.ArgumentParser:
     promote.add_argument("--website", required=True)
     promote.add_argument("--evidence-url", required=True)
     promote.add_argument("--evidence-excerpt", required=True)
-    promote.add_argument("--actor", required=True)
+    promote.add_argument("--actor", default=None)
     promote.add_argument("--country")
 
     evidence = subparsers.add_parser("evidence", help="Record source-backed evidence for one pipeline")
@@ -559,8 +847,11 @@ def build_parser() -> argparse.ArgumentParser:
         "institutional_or_professional_presence",
         "operational_business",
         "crypto_payment_product_or_infrastructure",
+        "verified_payment_activity",
         "business_customer_or_merchant_focus",
         "commercial_capacity",
+        "company_exchange_account_control",
+        "verified_company_trading_activity",
         "retail_only_signal",
         "consumer_only_signal",
         "unsupported_entity",
@@ -568,6 +859,22 @@ def build_parser() -> argparse.ArgumentParser:
     evidence_add.add_argument("--excerpt", required=True)
     evidence_add.add_argument("--confidence", type=float, default=0.5)
     evidence_add.add_argument("--actor", required=True)
+
+    evidence_review = evidence_commands.add_parser(
+        "review-independent",
+        help="Attest to exact company attribution and source independence for HFT corroboration",
+    )
+    evidence_review.add_argument("company_id")
+    evidence_review.add_argument("--pipeline", choices=[Pipeline.MARKET_MAKING_HFT.value], required=True)
+    evidence_review.add_argument("--claim", choices=[
+        "company_exchange_account_control", "verified_company_trading_activity",
+    ], required=True)
+    evidence_review.add_argument("--source-url", required=True)
+    evidence_review.add_argument("--reviewer", default=None)
+    evidence_review.add_argument("--confirm-company-attribution", action="store_true", required=True)
+    evidence_review.add_argument("--confirm-claim-attribution", action="store_true", required=True)
+    evidence_review.add_argument("--confirm-source-independence", action="store_true", required=True)
+    evidence_review.add_argument("--notes", required=True)
 
     qualification = subparsers.add_parser("qualify", help="Run hard gates for one company and pipeline")
     qualification.add_argument("company_id")
@@ -593,12 +900,30 @@ def build_parser() -> argparse.ArgumentParser:
     metric_add.add_argument("--source-url", required=True)
     metric_add.add_argument("--observed-at", required=True)
     metric_add.add_argument("--method", required=True)
-    metric_add.add_argument("--reviewer", required=True)
+    metric_add.add_argument("--reviewer", default=None)
     metric_add.add_argument("--db", default="bd_master.sqlite3")
     metric_list = metric_commands.add_parser("list", help="List latest reviewed metrics for one pipeline")
     metric_list.add_argument("company_id")
     metric_list.add_argument("--pipeline", choices=[p.value for p in Pipeline], required=True)
     metric_list.add_argument("--db", default="bd_master.sqlite3")
+    metric_review = metric_commands.add_parser(
+        "review-payment-claim",
+        help="Approve or reject one extracted first-party payment claim; approval requires explicit reviewer scoring",
+    )
+    metric_review.add_argument("company_id")
+    metric_review.add_argument("claim_id", type=int)
+    metric_review.add_argument("--decision", choices=["APPROVE_AS_METRIC", "REJECT"], required=True)
+    metric_review.add_argument("--reviewer", default=None)
+    metric_review.add_argument("--name", choices=["payment_activity", "crypto_payment_fit", "expansion_and_adoption"])
+    metric_review.add_argument("--value", type=float)
+    metric_review.add_argument("--evidence-claim", choices=[
+        "crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
+    ])
+    metric_review.add_argument("--observed-at")
+    metric_review.add_argument("--method")
+    metric_review.add_argument("--evidence-confidence", type=float)
+    metric_review.add_argument("--notes", default="")
+    metric_review.add_argument("--db", default="bd_master.sqlite3")
 
     evaluate = subparsers.add_parser(
         "evaluate-ready",
@@ -657,10 +982,14 @@ def build_parser() -> argparse.ArgumentParser:
     cycle.add_argument("--db", default="bd_master.sqlite3")
     cycle.add_argument("--config", default="config/sources.toml")
     cycle.add_argument("--pipeline", choices=[p.value for p in Pipeline])
-    cycle.add_argument("--persist", action="store_true", help="Persist discovery and unreviewed candidate records")
+    cycle.add_argument("--persist", action="store_true", help="Persist discovery and unreviewed candidate records; also persist reviewed-evidence decisions when --evaluate-reviewed is set")
+    cycle.add_argument("--evaluate-reviewed", action="store_true", help="Evaluate companies using only previously reviewed evidence and reviewed commercial metrics; dry-run previews unless --persist is also set")
     cycle.add_argument("--max-research-companies", type=int, default=10, help="Maximum matched registered companies to research per cycle (1–50)")
     cycle.add_argument("--max-corroboration-articles", type=int, default=5, help="Maximum linked Crypto Payments articles to inspect per company (1–20)")
     cycle.add_argument("--actor", default="pipeline_automation")
+    cycle.add_argument("--qualified-only", action="store_true", help="Return only the latest qualified leads; suppress internal candidate and research details")
+    cycle.add_argument("--autonomous", action="store_true", help="Run discovery, signed evidence promotion, automated scoring and qualification without a human-review gate")
+    cycle.add_argument("--fail-on-error", action="store_true", help="Exit non-zero after emitting the complete run report if any pipeline stage records an error")
 
     new_domains = subparsers.add_parser(
         "new-company-domains",
@@ -683,9 +1012,42 @@ def build_parser() -> argparse.ArgumentParser:
                                      help="Save the page as a non-qualifying observation")
     new_domain_research.add_argument("--actor", default="new_company_research")
 
+    verification_list = subparsers.add_parser(
+        "first-party-verifications",
+        help="List persisted first-party source/identity assessments (always non-qualifying)",
+    )
+    verification_list.add_argument("company_id")
+    verification_list.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    verification_list.add_argument("--db", default="bd_master.sqlite3")
+
+    verification_review = subparsers.add_parser(
+        "review-first-party-verification",
+        help="Approve or reject a verified first-party assessment; approval creates pipeline-scoped evidence only",
+    )
+    verification_review.add_argument("company_id")
+    verification_review.add_argument("assessment_id", type=int)
+    verification_review.add_argument("--decision", choices=["APPROVE_AS_EVIDENCE", "REJECT"], required=True)
+    verification_review.add_argument("--reviewer", default=None)
+    verification_review.add_argument("--confirm-source-identity", action="store_true")
+    verification_review.add_argument("--confirm-claim-attribution", action="store_true")
+    verification_review.add_argument("--notes", default="")
+    verification_review.add_argument("--db", default="bd_master.sqlite3")
+
     submissions = subparsers.add_parser("submissions", help="List latest automatically qualified leads")
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    submissions.add_argument("--export-csv", help="Write the latest qualified internal submissions to this CSV path")
+
+    service_prospects = subparsers.add_parser(
+        "service-prospects",
+        help="List evidence-backed prospects matched to BD Master's three services",
+    )
+    service_prospects.add_argument("--db", default="bd_master.sqlite3")
+    service_prospects.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    service_prospects.add_argument("--export-csv", help="Export service-specific prospect candidates to CSV")
+    service_prospects.add_argument("--research-contacts", action="store_true", help="Fetch one official team page per eligible company and save unreviewed public contact candidates")
+    service_prospects.add_argument("--max-contact-companies", type=int, default=10, help="Maximum unique companies for optional contact research (1-50)")
+    service_prospects.add_argument("--fail-on-error", action="store_true", help="Exit non-zero after emitting the report if prospect evaluation or contact research has errors")
 
     research = subparsers.add_parser("research", help="Inspect one explicitly supplied first-party company page")
     research.add_argument("company_id")
@@ -697,6 +1059,13 @@ def build_parser() -> argparse.ArgumentParser:
     hft_fetch.add_argument("--max-findings", type=int, default=20, help="Maximum keyword findings (1–100)")
     hft_fetch.add_argument("--actor", default="research_automation")
     research_commands.add_parser("hft-assessments", help="List stored unreviewed HFT activity assessments")
+    hft_verify = research_commands.add_parser(
+        "hft-verify",
+        help="Fetch and verify a first-party HFT page for explicit claims; persist a review-required assessment",
+    )
+    hft_verify.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
+    hft_verify.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership"], required=True)
+    hft_verify.add_argument("--actor", default="first_party_verifier")
     hft_market = research_commands.add_parser(
         "hft-market-snapshot",
         help="Fetch read-only Binance market context for a symbol explicitly attributed on a fresh official company page",
@@ -707,6 +1076,10 @@ def build_parser() -> argparse.ArgumentParser:
     research_commands.add_parser(
         "hft-market-observations",
         help="List saved non-qualifying HFT market snapshots",
+    )
+    research_commands.add_parser(
+        "hft-market-trend",
+        help="Summarize sufficient multi-day HFT exchange context without generating qualification metrics",
     )
     payments_fetch = research_commands.add_parser("payments-fetch", help="Fetch one official company page, extract crypto-payment language, and persist a non-qualifying assessment")
     payments_fetch.add_argument("--url", required=True, help="Explicit HTTPS page URL on the company's official domain")
@@ -725,6 +1098,38 @@ def build_parser() -> argparse.ArgumentParser:
         "payment-metric-claims",
         help="List stored unreviewed, non-qualifying payment metric claims",
     )
+    hft_corroborate = research_commands.add_parser(
+        "hft-corroborate",
+        help="Fetch linked public articles and assess HFT activity attribution and source independence",
+    )
+    hft_corroborate.add_argument("--max-articles", type=int, default=5, help="Maximum linked articles to inspect (1–20)")
+    hft_corroborate.add_argument("--persist", action="store_true", help="Persist immutable unreviewed external candidates")
+    hft_corroborate.add_argument("--actor", default="research_automation")
+    research_commands.add_parser(
+        "hft-corroboration",
+        help="List stored immutable HFT external corroboration candidates",
+    )
+    hft_review = research_commands.add_parser(
+        "hft-review-corroboration",
+        help="Approve or reject one HFT article candidate; approval requires explicit attribution and publisher-independence attestation",
+    )
+    hft_review.add_argument("corroboration_id", type=int)
+    hft_review.add_argument("--decision", choices=["APPROVE_AS_EVIDENCE", "REJECT"], required=True)
+    hft_review.add_argument("--reviewer", default=None)
+    hft_review.add_argument("--claim-category", choices=[
+        "MARKET_MAKING", "HIGH_FREQUENCY_OR_PROPRIETARY_TRADING",
+        "INSTITUTIONAL_MARKET_ACTIVITY",
+    ])
+    hft_review.add_argument("--metric-name", choices=[
+        "liquidity_and_trading_activity", "market_quality_need", "professional_maturity",
+    ])
+    hft_review.add_argument("--metric-value", type=float)
+    hft_review.add_argument("--method")
+    hft_review.add_argument("--evidence-confidence", type=float)
+    hft_review.add_argument("--confirm-company-attribution", action="store_true")
+    hft_review.add_argument("--confirm-activity-claim-attribution", action="store_true")
+    hft_review.add_argument("--confirm-independent-publisher", action="store_true")
+    hft_review.add_argument("--notes", default="")
     payment_corroborate = research_commands.add_parser(
         "payment-corroborate",
         help="Fetch linked public articles and compare explicit payment claims against first-party claims",
@@ -745,6 +1150,15 @@ def build_parser() -> argparse.ArgumentParser:
     research_fetch.add_argument("--purpose", choices=["company", "product", "institutional", "team", "leadership", "issuer_asset_registry", "reserve_transparency", "redemption"], required=True)
     research_links = research_commands.add_parser("discover-links", help="Find likely research-page links on the one recorded official homepage")
     research_links.add_argument("--max-candidates", type=int, default=30, help="Maximum candidates per category (1–50)")
+    people_fetch = research_commands.add_parser(
+        "people-fetch", help="Extract explicit public Person JSON-LD from one official team/leadership page"
+    )
+    people_fetch.add_argument("--url", required=True, help="Exact same-site HTTPS team or leadership page URL")
+    people_fetch.add_argument("--persist", action="store_true", help="Persist results as unreviewed candidates, never as contacts")
+    people_fetch.add_argument("--actor", default="research_automation")
+    research_commands.add_parser(
+        "people-candidates", help="List unreviewed public decision-maker candidates"
+    )
     research_pages = research_commands.add_parser("pages", help="List stored unreviewed first-party research observations")
     research_pages.add_argument("--purpose", choices=["issuer_asset_registry", "reserve_transparency", "redemption"])
 
@@ -760,6 +1174,83 @@ def build_parser() -> argparse.ArgumentParser:
     contact_add.add_argument("--actor", required=True)
     contact_list = contact_commands.add_parser("list", help="List contacts for a company")
     contact_list.add_argument("company_id")
+    contact_review = contact_commands.add_parser(
+        "review-candidate", help="Explicitly approve a public candidate as a contact or reject it"
+    )
+    contact_review.add_argument("company_id")
+    contact_review.add_argument("candidate_id", type=int)
+    contact_review.add_argument("--decision", choices=["APPROVE_AS_CONTACT", "REJECT"], required=True)
+    contact_review.add_argument("--actor", default=None)
+    contact_review.add_argument("--notes", default="")
+
+    db_backup = subparsers.add_parser(
+        "db-backup",
+        help="Create and verify a consistent SQLite online backup",
+    )
+    db_backup.add_argument("--db", default="bd_master.sqlite3")
+    db_backup.add_argument("--destination", required=True)
+    db_backup.add_argument("--encrypt", action="store_true", help="Encrypt the backup with GPG AES-256; passphrase comes from BD_MASTER_BACKUP_PASSPHRASE")
+
+    db_upload = subparsers.add_parser(
+        "db-backup-upload", help="Upload a GPG-encrypted backup to S3 and verify the remote object",
+    )
+    db_upload.add_argument("--backup", required=True)
+    db_upload.add_argument("--destination", required=True, help="Exact s3://bucket/key destination")
+    db_upload.add_argument("--kms-key-id", default=None, help="Optional AWS KMS key ID or ARN; otherwise use SSE-S3")
+    db_upload.add_argument("--minimum-retention-days", type=int, default=30)
+
+    db_download = subparsers.add_parser(
+        "db-backup-download", help="Download and verify an encrypted backup from S3",
+    )
+    db_download.add_argument("--source", required=True, help="Exact s3://bucket/key source")
+    db_download.add_argument("--destination", required=True, help="Local .gpg destination")
+    db_download.add_argument("--overwrite", action="store_true", help="Explicitly replace an existing local file")
+    db_download.add_argument("--minimum-retention-days", type=int, default=30)
+
+    db_protection = subparsers.add_parser(
+        "db-backup-protection-check",
+        help="Read-only check for S3 versioning and immutable COMPLIANCE retention",
+    )
+    db_protection.add_argument("--bucket", required=True)
+    db_protection.add_argument("--minimum-retention-days", type=int, default=30)
+
+    audit_delivery = subparsers.add_parser(
+        "audit-outbox-deliver",
+        help="Deliver immutable reviewer audit events to the separately administered S3 Object Lock sink",
+    )
+    audit_delivery.add_argument("--db", default="bd_master.sqlite3")
+    audit_delivery.add_argument("--destination", required=True, help="Dedicated s3://bucket/prefix in the independent audit account")
+    audit_delivery.add_argument("--kms-key-arn", required=True, help="KMS key ARN owned by the independent audit account")
+    audit_delivery.add_argument("--application-account-id", required=True)
+    audit_delivery.add_argument("--audit-bucket-owner-account-id", required=True)
+    audit_delivery.add_argument("--minimum-retention-days", type=int, required=True)
+    audit_delivery.add_argument("--worker-id", required=True)
+    audit_delivery.add_argument("--limit", type=int, default=25)
+    audit_delivery.add_argument("--lease-seconds", type=int, default=120)
+    audit_delivery.add_argument("--max-attempts", type=int, default=8)
+
+    db_check = subparsers.add_parser(
+        "db-check",
+        help="Verify SQLite integrity and foreign-key consistency",
+    )
+    db_check.add_argument("--db", default="bd_master.sqlite3")
+
+    db_prune = subparsers.add_parser(
+        "db-backup-prune", help="Preview or apply encrypted backup retention",
+    )
+    db_prune.add_argument("--directory", required=True)
+    db_prune.add_argument("--prefix", default="bd-master-")
+    db_prune.add_argument("--suffix", default=".sqlite3.gpg")
+    db_prune.add_argument("--retain-days", type=int, default=30)
+    db_prune.add_argument("--keep-latest", type=int, default=7)
+    db_prune.add_argument("--apply", action="store_true", help="Actually delete expired matching backup files; default is preview only")
+
+    db_restore = subparsers.add_parser(
+        "db-restore", help="Decrypt, verify, and restore an encrypted SQLite backup",
+    )
+    db_restore.add_argument("--backup", required=True)
+    db_restore.add_argument("--destination", required=True)
+    db_restore.add_argument("--overwrite", action="store_true", help="Explicitly replace an existing destination database")
 
     return parser
 
@@ -808,18 +1299,37 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "identity-activity-candidates":
         print(json.dumps(_repository(args).list_identity_activity_candidates(), indent=2, ensure_ascii=False))
     elif args.command == "run-cycle":
+        if args.autonomous:
+            try:
+                authenticate_automated_analyst()
+            except Exception as exc:
+                parser.error(str(exc))
         result = run_cycle(
             _repository(args), config_path=args.config, pipeline=args.pipeline,
-            persist=args.persist, actor=args.actor,
+            persist=(args.persist or args.autonomous), actor="research_automation",
             max_research_companies=args.max_research_companies,
             max_corroboration_articles=args.max_corroboration_articles,
+            evaluate_reviewed=(args.evaluate_reviewed or args.autonomous),
+            autonomous=args.autonomous,
         )
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        if args.qualified_only:
+            print(json.dumps(_repository(args).list_submissions(args.pipeline), indent=2, ensure_ascii=False))
+        else:
+            # Preserve the complete stage/error report in autonomous mode. The
+            # qualified lead list is an additional report section, not a
+            # replacement for discovery diagnostics and pipeline outcomes.
+            if args.autonomous:
+                submissions = _repository(args).list_submissions(args.pipeline)
+                result["qualified_submissions"] = submissions
+                result["qualified_submission_count"] = len(submissions)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+        if args.fail_on_error and result.get("errors"):
+            raise SystemExit(2)
     elif args.command == "new-company-domains":
         _repository(args)  # Ensure the core database schema exists before scanning.
         if args.action == "scan":
             result = scan_new_company_domains(
-                args.db, pipeline=args.pipeline, persist=args.persist, actor=args.actor,
+                args.db, pipeline=args.pipeline, persist=args.persist, actor="research_automation",
             )
         else:
             connection = sqlite3.connect(args.db)
@@ -839,11 +1349,81 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "research-new-company-domain":
         _repository(args)
         result = research_new_company_domain(
-            args.db, args.candidate_id, persist=args.persist, actor=args.actor,
+            args.db, args.candidate_id, persist=args.persist, actor="research_automation",
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.command == "db-backup":
+        if args.encrypt:
+            passphrase = os.environ.get("BD_MASTER_BACKUP_PASSPHRASE")
+            if not passphrase:
+                parser.error("--encrypt requires BD_MASTER_BACKUP_PASSPHRASE to be set")
+            result = backup_database_encrypted(args.db, args.destination, passphrase)
+        else:
+            result = backup_database(args.db, args.destination)
+        print(json.dumps(result, indent=2))
+    elif args.command == "db-backup-download":
+        result = download_verified_backup_from_s3(
+            args.source, args.destination, overwrite=args.overwrite,
+            minimum_retention_days=args.minimum_retention_days,
+        )
+        print(json.dumps(result, indent=2))
+    elif args.command == "db-backup-upload":
+        result = upload_encrypted_backup_to_s3(
+            args.backup, args.destination, kms_key_id=args.kms_key_id,
+            minimum_retention_days=args.minimum_retention_days,
+        )
+        print(json.dumps(result, indent=2))
+    elif args.command == "db-backup-protection-check":
+        result = verify_s3_backup_bucket_protection(
+            args.bucket, minimum_retention_days=args.minimum_retention_days,
+        )
+        print(json.dumps(result, indent=2))
+    elif args.command == "audit-outbox-deliver":
+        result = deliver_audit_outbox_batch(
+            _repository(args), args.destination,
+            worker_id=args.worker_id,
+            kms_key_id=args.kms_key_arn,
+            application_account_id=args.application_account_id,
+            expected_bucket_owner_account_id=args.audit_bucket_owner_account_id,
+            minimum_retention_days=args.minimum_retention_days,
+            limit=args.limit,
+            lease_seconds=args.lease_seconds,
+            max_attempts=args.max_attempts,
+        )
+        print(json.dumps(result, indent=2))
+        if result["status"] != "PASS":
+            raise SystemExit(2)
+    elif args.command == "db-check":
+        print(json.dumps(verify_database(args.db), indent=2))
+    elif args.command == "db-backup-prune":
+        result = plan_backup_retention(
+            args.directory, prefix=args.prefix, suffix=args.suffix,
+            retain_days=args.retain_days, keep_latest=args.keep_latest,
+            apply=args.apply,
+        )
+        print(json.dumps(result, indent=2))
+    elif args.command == "db-restore":
+        passphrase = os.environ.get("BD_MASTER_BACKUP_PASSPHRASE")
+        if not passphrase:
+            parser.error("db-restore requires BD_MASTER_BACKUP_PASSPHRASE to be set")
+        result = restore_database_encrypted(
+            args.backup, args.destination, passphrase, overwrite=args.overwrite,
+        )
+        print(json.dumps(result, indent=2))
+    elif args.command == "review-first-party-verification":
+        _run_first_party_verification_review(args)
+    elif args.command == "first-party-verifications":
+        records = _repository(args).list_first_party_verifications(args.company_id, args.pipeline)
+        print(json.dumps({
+            "company_id": args.company_id,
+            "count": len(records),
+            "assessments": records,
+            "qualification_usable": False,
+        }, indent=2, ensure_ascii=False))
     elif args.command == "submissions":
         _run_submissions(args)
+    elif args.command == "service-prospects":
+        _run_service_prospects(args)
 
 
 if __name__ == "__main__":

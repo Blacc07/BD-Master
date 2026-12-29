@@ -1,0 +1,5 @@
+# Curated publisher ownership/editorial-control registry.
+# Empty by design: do not add a publisher until its ownership and editorial
+# control have been independently researched and the evidence URLs recorded.
+version = 1
+publishers = []

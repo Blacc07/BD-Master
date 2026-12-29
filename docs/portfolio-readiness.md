@@ -25,18 +25,12 @@ daily production reports, and pre-deployment acceptance checks.
 
 ## Scheduled private report
 
-The private `daily-discovery` GitHub Actions workflow runs the bounded
-autonomous `run-cycle --persist` research process for both pipelines, runs
+The `daily-discovery` GitHub Actions workflow runs the bounded autonomous
+`run-cycle --persist` research process for both pipelines, runs
 `evaluate-ready --fail-on-error` against stored reviewed evidence and metric
-observations, then generates `data/portfolio-readiness.json`. SQLite state and
-the readiness report are uploaded as private GitHub Actions artifacts with
-30-day retention; neither is committed to Git history. Before each run, the
-workflow restores the latest unexpired state artifact. If state is missing
-after a previous run, the workflow fails rather than silently resetting the
-database. The research cycle stores only unreviewed candidates and does not
-create qualification decisions or send outreach.
+observations, then generates `data/portfolio-readiness.json`. The workflow is designed to operate with a public repository without publishing plaintext prospect data. It restores and republishes SQLite state only as AES-256-GPG ciphertext on the dedicated `bd-master-state` branch, and encrypts lead/readiness reports before uploading a 30-day Actions artifact. The workflow must use the protected `production-state` environment restricted to `main`, with three distinct environment-only secrets; never place plaintext prospect records, contact research or keys in Git history, logs or public artifacts. This ciphertext-only design means repository privacy is not itself a release blocker, but it does not replace environment protection, least-privilege permissions, key rotation or recovery controls. Before sustained use, verify the environment policy and secrets, run two consecutive manual cycles, and complete the separate-target restore drill. If an existing state branch is malformed or cannot be fetched, the workflow fails rather than silently resetting the database. The research cycle stores only review-required candidates and does not send outreach.
 
-Actions artifacts are transitional storage, not a durable production database.
+Actions artifacts are transitional encrypted report delivery, not a durable production database.
 Before sustained production use, configure durable encrypted storage, backup,
 retention, and least-privilege access. The workflow is not active until it is
 present on the repository's default branch and the required PR chain is

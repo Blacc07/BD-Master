@@ -1,0 +1,154 @@
+name: audit-outbox-delivery
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# Serialize with the daily state writer: both workflows update bd-master-state.
+concurrency:
+  group: bd-master-daily-discovery
+  cancel-in-progress: false
+
+jobs:
+  deliver:
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    # Pre-create this environment, restrict it to main, and configure its
+    # state key secret plus non-secret cross-account audit settings.
+    environment:
+      name: production-state
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Require default branch before accessing production state
+        env:
+          GITHUB_REF: ${{ github.ref }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Audit delivery is restricted to refs/heads/main."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11"
+
+      - name: Install BD Master
+        run: python -m pip install -e .
+
+      - name: Validate protected audit configuration
+        env:
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
+          BD_MASTER_AUDIT_ROLE_ARN: ${{ vars.BD_MASTER_AUDIT_ROLE_ARN }}
+          BD_MASTER_AUDIT_DESTINATION: ${{ vars.BD_MASTER_AUDIT_DESTINATION }}
+          BD_MASTER_AUDIT_KMS_KEY_ARN: ${{ vars.BD_MASTER_AUDIT_KMS_KEY_ARN }}
+          BD_MASTER_AWS_APPLICATION_ACCOUNT_ID: ${{ vars.BD_MASTER_AWS_APPLICATION_ACCOUNT_ID }}
+          BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID: ${{ vars.BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID }}
+          BD_MASTER_AUDIT_RETENTION_DAYS: ${{ vars.BD_MASTER_AUDIT_RETENTION_DAYS }}
+          AWS_REGION: ${{ vars.BD_MASTER_AWS_REGION }}
+        run: |
+          set -euo pipefail
+          for name in             BD_MASTER_PRODUCTION_STATE_KEY BD_MASTER_AUDIT_ROLE_ARN             BD_MASTER_AUDIT_DESTINATION BD_MASTER_AUDIT_KMS_KEY_ARN             BD_MASTER_AWS_APPLICATION_ACCOUNT_ID             BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID             BD_MASTER_AUDIT_RETENTION_DAYS AWS_REGION; do
+            if [ -z "${!name:-}" ]; then
+              echo "Required protected audit configuration is missing: $name"
+              exit 1
+            fi
+          done
+          if [ "$BD_MASTER_AWS_APPLICATION_ACCOUNT_ID" = "$BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID" ]; then
+            echo "The audit bucket must be owned by a separate AWS account."
+            exit 1
+          fi
+          case "$BD_MASTER_AUDIT_RETENTION_DAYS" in
+            ''|*[!0-9]*) echo "Audit retention must be an integer number of days."; exit 1 ;;
+          esac
+          if [ "$BD_MASTER_AUDIT_RETENTION_DAYS" -lt 30 ]; then
+            echo "Audit retention must be at least 30 days."
+            exit 1
+          fi
+
+      - name: Restore encrypted production state
+        env:
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
+        run: |
+          set -euo pipefail
+          keyfile="$RUNNER_TEMP/bd-master-state.key"
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"
+          chmod 600 "$keyfile"
+          if ! git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
+            echo "Encrypted production state branch is missing or inaccessible; refusing to create an empty audit database."
+            exit 1
+          fi
+          git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
+          git show origin/bd-master-state:bd_master.sqlite3.gpg > "$RUNNER_TEMP/bd-master-state.gpg"
+          mkdir -p data
+          gpg --batch --yes --pinentry-mode loopback             --passphrase-file "$keyfile"             --decrypt --output data/bd_master.sqlite3             "$RUNNER_TEMP/bd-master-state.gpg"
+          python scripts/verify_sqlite_state.py data/bd_master.sqlite3
+
+      - name: Configure cross-account audit workload identity
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: ${{ vars.BD_MASTER_AUDIT_ROLE_ARN }}
+          aws-region: ${{ vars.BD_MASTER_AWS_REGION }}
+          role-session-name: bd-master-audit-outbox
+
+      - name: Verify AWS CLI workload identity
+        run: |
+          set -euo pipefail
+          aws --version
+          account="$(aws sts get-caller-identity --query Account --output text)"
+          if [ "$account" != "${{ vars.BD_MASTER_AWS_APPLICATION_ACCOUNT_ID }}" ]; then
+            echo "Assumed AWS role is not in the configured BD Master application account."
+            exit 1
+          fi
+
+      - name: Deliver audit outbox and require verified acknowledgements
+        env:
+          BD_MASTER_AUDIT_DESTINATION: ${{ vars.BD_MASTER_AUDIT_DESTINATION }}
+          BD_MASTER_AUDIT_KMS_KEY_ARN: ${{ vars.BD_MASTER_AUDIT_KMS_KEY_ARN }}
+          BD_MASTER_AWS_APPLICATION_ACCOUNT_ID: ${{ vars.BD_MASTER_AWS_APPLICATION_ACCOUNT_ID }}
+          BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID: ${{ vars.BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID }}
+          BD_MASTER_AUDIT_RETENTION_DAYS: ${{ vars.BD_MASTER_AUDIT_RETENTION_DAYS }}
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          # Keep event-level delivery details out of public Actions logs and artifacts.
+          # The authoritative event data is encrypted in the state branch and in
+          # the independently administered Object Lock sink.
+          python -m bd_master audit-outbox-deliver             --db data/bd_master.sqlite3             --destination "$BD_MASTER_AUDIT_DESTINATION"             --kms-key-arn "$BD_MASTER_AUDIT_KMS_KEY_ARN"             --application-account-id "$BD_MASTER_AWS_APPLICATION_ACCOUNT_ID"             --audit-bucket-owner-account-id "$BD_MASTER_AUDIT_BUCKET_OWNER_ACCOUNT_ID"             --minimum-retention-days "$BD_MASTER_AUDIT_RETENTION_DAYS"             --worker-id github-actions-audit-outbox             > "$RUNNER_TEMP/audit-delivery-report.json"
+          echo "Audit outbox delivery completed; event details remain in encrypted state and the independent audit sink."
+
+      - name: Verify updated SQLite state
+        run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
+
+      - name: Encrypt, verify, and persist updated state
+        env:
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
+        run: |
+          set -euo pipefail
+          keyfile="$RUNNER_TEMP/bd-master-state.key"
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"
+          chmod 600 "$keyfile"
+          cp data/bd_master.sqlite3 "$RUNNER_TEMP/bd_master.sqlite3"
+          gpg --batch --yes --pinentry-mode loopback             --passphrase-file "$keyfile"             --symmetric --cipher-algo AES256             --output "$RUNNER_TEMP/bd_master.sqlite3.gpg"             "$RUNNER_TEMP/bd_master.sqlite3"
+          gpg --batch --yes --pinentry-mode loopback             --passphrase-file "$keyfile"             --decrypt --output "$RUNNER_TEMP/bd_master.sqlite3.verify"             "$RUNNER_TEMP/bd_master.sqlite3.gpg"
+          cmp "$RUNNER_TEMP/bd_master.sqlite3" "$RUNNER_TEMP/bd_master.sqlite3.verify"
+          python scripts/verify_sqlite_state.py "$RUNNER_TEMP/bd_master.sqlite3.verify"
+          git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
+          git checkout -B bd-master-state origin/bd-master-state
+          git rm -rf . >/dev/null 2>&1 || true
+          cp "$RUNNER_TEMP/bd_master.sqlite3.gpg" bd_master.sqlite3.gpg
+          git add bd_master.sqlite3.gpg
+          git -c user.name="github-actions[bot]"             -c user.email="41898282+github-actions[bot]@users.noreply.github.com"             commit -m "chore(audit): persist verified audit delivery acknowledgements"
+          git push origin HEAD:refs/heads/bd-master-state

@@ -5,7 +5,11 @@ BD Master is an evidence-first prospect discovery and qualification system for t
 1. **Market Making & HFT**
 2. **Crypto Payment Infrastructure**
 
-The system is designed for a $0/month enrichment budget. Its target workflow is autonomous discovery, source verification, metric analysis, qualification, scoring, and internal submission. Current limitation: discovery and research candidates remain unreviewed; qualification currently requires explicitly reviewed, fresh evidence and commercial metrics. Fully autonomous evidence verification is not yet production-ready. Human review must never be replaced by invented company facts, people, roles, emails, metrics, or source evidence.
+The system is designed for a $0/month enrichment budget. Its target workflow is autonomous discovery, source verification, metric analysis, qualification, scoring, and internal submission. Current limitation: discovery and research candidates remain unreviewed; qualification currently requires explicitly reviewed, fresh evidence and commercial metrics. For Crypto Payments, product/infrastructure disclosure is not treated as proof of payment activity: the `payment_activity` metric requires a separately reviewed claim from an external source domain; live transaction measurement remains an outstanding adapter requirement. Fully autonomous evidence verification is not yet production-ready. Human review must never be replaced by invented company facts, people, roles, emails, metrics, or source evidence.
+
+## Zero-budget operating policy
+
+BD Master is designed to run at $0/month using open-source Python, SQLite, GnuPG AES-256, GitHub public-repository workflows and first-party/public research sources. The first release is a manually dispatched batch application, not an always-on hosted SaaS service. It does not require a VPS, paid database, paid enrichment API or Microsoft Entra tenant. The reviewer API remains disabled in this profile. See [the zero-budget operating model](docs/zero-budget-operating-model.md) for cost guardrails, backup boundaries and deferred capabilities.
 
 ## Principles
 
@@ -41,7 +45,7 @@ pytest
 
 ## Run discovery
 
-The dual-pipeline discovery and reviewed-evidence evaluation workflow is currently **manual-only**. It is configured to encrypt SQLite state with GPG/AES-256 and persist only the ciphertext on a separate private `bd-master-state` branch; the readiness report remains a short-lived private Actions artifact. Before the workflow can run, set the repository Actions secret `BD_MASTER_STATE_KEY` to a strong random passphrase (generate one with `openssl rand -base64 32`). The workflow fails closed if the secret is absent or decryption fails. This provides persistent encrypted state without committing plaintext prospect data, but independent backups and a tested restore procedure are still required. Do not enable a schedule until those controls and the live acceptance gates are verified. The feed-health and live-smoke workflows are also manual-only pending acceptance.
+The dual-pipeline discovery and reviewed-evidence evaluation workflow is currently **manual-only**. It is configured to encrypt SQLite state with GPG/AES-256 and persist only ciphertext on a separate `bd-master-state` branch; because this repository is public, the ciphertext and encrypted Actions artifacts are publicly downloadable and are protected by encryption, not access control. Before the workflow can run, pre-create the `production-state` GitHub Actions environment, restrict it to `main`, and set `BD_MASTER_PRODUCTION_STATE_KEY` as an environment secret (not a repository-level secret). Follow [the encrypted-state restore drill](docs/encrypted-state-restore-drill.md) before sustained use. The workflow fails closed if the secret is absent or decryption fails. This provides persistent encrypted state without committing plaintext prospect data, but it is not an independent backup. Keep an encrypted offline recovery copy and complete a tested restore procedure before sustained use. Do not enable a schedule until those controls and the live acceptance gates are verified. The feed-health and live-smoke workflows are also manual-only pending acceptance.
 
 To run locally, run both pipelines and persist newly discovered signals to SQLite:
 
@@ -64,11 +68,34 @@ python -m bd_master discover --dry-run
 
 Signals are stored with source/feed URL, article URL, publisher, publication date, matched terms, and observed timestamp. Repeated runs are idempotent. The default review state is `NEW`.
 
-The configured feeds are split by pipeline: Google News plus Finextra Trade Execution for HFT/electronic trading, and Google News plus Finextra Payments/Crypto for payment infrastructure. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that is currently manual-only.
+
+## Service-specific prospect queue
+
+After company identity and evidence have been reviewed, list prospects matched to the three sellable services independently of the legacy company-activity qualification:
+
+```bash
+python -m bd_master service-prospects --db bd_master.sqlite3
+python -m bd_master service-prospects --pipeline market_making_hft --db bd_master.sqlite3
+python -m bd_master service-prospects --pipeline crypto_payments --db bd_master.sqlite3
+python -m bd_master service-prospects --export-csv exports/service-prospects.csv --db bd_master.sqlite3
+python -m bd_master service-prospects --research-contacts --max-contact-companies 10 --export-csv exports/service-prospects.csv --db bd_master.sqlite3
+```
+
+This queue requires identity-verified companies and protected, fresh, source-attributed evidence. It can identify market-making and HFT buyers from explicit partner requests or infrastructure-hiring signals, CEX/DEX liquidity needs, and crypto-payment integration buyers without requiring a company to already operate as a market maker, HFT firm or crypto-payment provider. It emits one durable opportunity per service type: HFT and market-making are separate opportunities under the HFT & Market Making service line, alongside CEX/DEX liquidity and crypto-payment integration. One deduplicated company can therefore have up to four distinct evidence-backed opportunity types. Running the command upserts records into `service_prospect_opportunities`, preserves first-seen time, updates last-seen time and appends audit events for first discovery and material refreshes. Add `--research-contacts` to inspect one same-site team/leadership page for up to ten companies per run; only explicit Person JSON-LD candidates are saved, unreviewed, for authenticated analyst approval. Existing contacts/candidates are not repeatedly fetched. CSV export produces one CRM row per service opportunity type with its pitch brief, evidence-backed metrics, approved contacts and pending candidate-review details. A published role is not proof of buying authority. All records remain analyst-review candidates: `submission_eligible=false` and `outreach_authorized=false`; no outreach is sent.
+
+The configured feeds are split by pipeline and now include buyer-intent searches: liquidity-provider requests, thin market depth, token launches/listings and CEX/DEX expansion for liquidity management; crypto-payment integration intent, cross-border payments, merchant checkout and stablecoin settlement for payment infrastructure. Existing HFT/electronic-trading and payments industry feeds remain supplementary discovery sources. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that is currently manual-only.
+
+## Production release ownership and acceptance
+
+The build is **not production-ready** until all externally owned configuration and evidence gates are closed. Use the [production owner handoff](docs/production-owner-handoff.md) as the authoritative owner-by-owner checklist and evidence pack, and [production acceptance](docs/production-acceptance.md) as the release decision record. Unknown, unrun, partial, or unapproved gates mean NO-GO. Do not enable the reviewer API, schedules, or external actions to bypass those gates.
+
+## Legacy CLI review mutations disabled
+
+Legacy CLI commands that mutate reviewer-controlled state (signal review/promotion, evidence creation/review, manual qualification, contact creation/review, commercial metric creation/review, and first-party verification review) now fail closed. A supplied `--actor`, `--reviewer`, or local GitHub CLI login is not an Entra-authenticated reviewer session and cannot authorize a protected mutation. Read-only queue/list/export commands remain available. The authenticated reviewer HTTP service must be deployed and configured before reviewer mutations can resume. The service remains disabled by default; use the [reviewer API deployment runbook](deploy/README.md) and [authorization architecture](docs/reviewer-authorization-architecture.md), and do not activate it until the production acceptance gates pass.
 
 ## Optional manual review and legacy promotion path
 
-Human review is an optional exception and audit path, not a required step in the autonomous decision engine. The legacy signal-promotion commands remain available for manual investigations and exceptional cases. A discovery signal is **not** itself a verified company or qualified opportunity; any automated discovery-to-company adapter must establish identity with attributable first-party evidence before creating a candidate. The legacy manual promotion command still requires an explicitly supplied company name, official HTTPS website, and first-party evidence URL, and creates a `REVIEW_REQUIRED` opportunity.
+Human review is a controlled, separately authenticated exception path. Legacy CLI mutation commands are disabled; reviewer mutations must use the Entra-authenticated API and persisted maker-checker requests. A discovery signal is **not** itself a verified company or qualified opportunity. Promotion requires attributable first-party evidence and creates only a `REVIEW_REQUIRED` opportunity.
 
 Review states are separate from company decision statuses:
 
@@ -81,61 +108,28 @@ Promotion and state changes are written to the audit log. Promoted signals canno
 
 ## Review queue commands
 
-List new signals:
+Read-only queue operations remain available:
 
 ```bash
 python -m bd_master review --db bd_master.sqlite3 list --state NEW
-```
-
-Mark a signal as being researched:
-
-```bash
-python -m bd_master review --db bd_master.sqlite3 set-state SIGNAL_ID IN_REVIEW --actor "reviewer" --notes "Checking official company sources"
-```
-
-Promote only after verifying the company identity and first-party source:
-
-```bash
-python -m bd_master review --db bd_master.sqlite3 promote SIGNAL_ID --company-name "Example Payments" --website "https://example.com" --evidence-url "https://example.com/about" --evidence-excerpt "Exact relevant statement from the official company page" --actor "reviewer"
-```
-
-Export the review queue:
-
-```bash
 python -m bd_master review --db bd_master.sqlite3 export review-queue.csv --state NEW
 ```
 
-All state changes and promotions are audited. Use a real reviewer identifier for human review actions.
+Signal state changes and promotions are not available through the legacy CLI. Use the protected reviewer API. Maker/checker actions first create an immutable request at `POST /v1/review-requests`; a distinct reviewer approves or rejects it at `POST /v1/review-requests/{request_id}/decision`. The API derives both identities from Entra access tokens and the persisted request, not caller-supplied reviewer labels.
 
 ## Evidence capture and qualification
 
-Evidence is attached to a specific pipeline so crypto-payment evidence cannot accidentally satisfy HFT gates, or vice versa. Each evidence record needs a source name, source URL, explicit claim label and exact excerpt. The reviewer supplies a confidence value; the default is a neutral 0.5.
+Evidence is pipeline-scoped so crypto-payment evidence cannot satisfy HFT gates, or vice versa. Human-reviewed evidence and commercial metric writes must be attributable and auditable.
 
-Add evidence for the crypto-payments pipeline:
+Legacy CLI commands for direct evidence creation, manual opportunity qualification, reviewed metric creation, payment-claim review, and public-contact review fail closed. The protected API currently supports signal review and maker/checker requests for pipeline-scoped evidence creation, promotion, first-party verification review, HFT independent-evidence review, and public-contact candidate review. The enumerated evidence, metric, first-party payment-claim, HFT corroboration, first-party verification, contact, and signal-promotion review operations now use persisted maker-checker requests. Crypto-payment external corroboration candidates can establish `payment_activity` only through the protected maker-checker workflow, with exact first-party amount/unit/period matching, independent publisher confirmation, and a confirmed publication date. Legacy direct repository methods remain compatibility surfaces and must never be exposed outside the protected API; the legacy CLI mutation handlers fail closed.
 
-```bash
-python -m bd_master evidence --db bd_master.sqlite3 add COMPANY_ID \\
-  --pipeline crypto_payments \\
-  --source-name "Official product documentation" \\
-  --source-url "https://example.com/product" \\
-  --claim crypto_payment_product_or_infrastructure \\
-  --excerpt "Exact statement from the company's product documentation" \\
-  --confidence 0.8 --actor "reviewer"
-```
-
-Run the hard gates after collecting the required evidence:
-
-```bash
-python -m bd_master qualify COMPANY_ID --pipeline crypto_payments --db bd_master.sqlite3 --actor "reviewer"
-```
-
-For Market Making & HFT, use the claim labels `market_making_or_hft_activity` and `institutional_or_professional_presence`. For Crypto Payments, use `crypto_payment_product_or_infrastructure` and `business_customer_or_merchant_focus`. Exclusion claims (`retail_only_signal`, `consumer_only_signal`, `unsupported_entity`) cause rejection when supported by recorded evidence.
+For Market Making & HFT, the claim labels include `market_making_or_hft_activity` and `institutional_or_professional_presence`. For Crypto Payments, use `crypto_payment_product_or_infrastructure` and `business_customer_or_merchant_focus`. Exclusion claims (`retail_only_signal`, `consumer_only_signal`, `unsupported_entity`) cause rejection when supported by recorded evidence.
 
 Qualification is deterministic and auditable. It only evaluates evidence assigned to the selected pipeline. A score is informational and cannot override missing evidence or a hard exclusion. Legacy evidence records are migrated with no pipeline assignment and are not used to pass either pipeline's gates.
 
 ## Autonomous qualification (Version 1.1)
 
-The autonomous decision engine is the normal decision path. It evaluates structured results supplied by research and metric adapters; it does not guess facts from article headlines or unstructured text. The two service lines use separate mandatory checks and commercial scoring dimensions.
+The autonomous decision engine is the normal decision path. It evaluates structured results supplied by research and metric adapters; it does not guess facts from article headlines or unstructured text. The three service opportunities use service-specific matching and separate commercial scoring dimensions within their two research pipelines.
 
 ### Decision outcomes
 
@@ -152,7 +146,7 @@ Identity is a separate gate. A high commercial score cannot compensate for unkno
 
 ### Scoring
 
-Commercial opportunity is scored independently from evidence confidence. Market Making & HFT uses liquidity/trading activity, market-quality need, professional maturity, buying signals, and ability to pay. Crypto Payments uses operational maturity, payment activity, expansion/adoption, crypto-payment fit, and ability to pay. The configured weights are visible in `src/bd_master/qualification/decision.py`.
+Commercial opportunity is scored independently from evidence confidence. HFT & Market Making and CEX/DEX Liquidity Management use the market-making/HFT evidence boundary, with separate service-specific claims and metric floors. Crypto Payment Infrastructure uses operational maturity, crypto-payment fit, expansion/adoption, payment activity where independently verified, and ability to pay. The configured weights are visible in `src/bd_master/qualification/decision.py`.
 
 Confidence is an internal 0–100 heuristic based on recorded source reliability (55%), mandatory-check completeness (25%), and independent source-domain breadth (20%). These are operating thresholds, not statistically calibrated probabilities. Confidence below 75 blocks submission; 75–89 and 90–100 are both eligible only when every other gate passes. The score breakdown and component calculations are persisted.
 
@@ -272,6 +266,34 @@ python -m bd_master research COMPANY_ID fetch \\
 
 The result is marked `UNREVIEWED` and has no qualification effect. A reviewer must assess the exact page text, then add a concise verbatim excerpt with the appropriate pipeline claim using the `evidence add` command. For public decision-makers, inspect official team/leadership pages and add only names and roles actually shown there with the `contact add` command. Never infer email addresses or treat a person's presence as buying intent.
 
+### HFT independent corroboration review
+
+HFT qualification requires two separate external evidence claims: verified control of the company's exchange account and verified company trading activity. Merely inserting an external URL with one of those claim labels is insufficient. Each record must receive a separate, immutable review attestation through the authenticated GitHub CLI account. The reviewer must confirm the exact company, the specific claim, and the publisher's independence; the source must be HTTPS and outside the company's official domain. The two claims must also come from distinct source groups.
+
+Add the evidence record, then explicitly review that exact source:
+
+```bash
+python -m bd_master evidence add COMPANY_ID \
+  --pipeline market_making_hft \
+  --source-name "Exchange account registry" \
+  --source-url "https://registry.example/company/account" \
+  --claim company_exchange_account_control \
+  --excerpt "Exact excerpt establishing the company's exchange-account control." \
+  --confidence 0.95 \
+  --actor "$(gh api user --jq .login)"
+
+python -m bd_master evidence review-independent COMPANY_ID \
+  --pipeline market_making_hft \
+  --claim company_exchange_account_control \
+  --source-url "https://registry.example/company/account" \
+  --confirm-company-attribution \
+  --confirm-claim-attribution \
+  --confirm-source-independence \
+  --notes "Explain how the registry independently establishes this company's account control."
+```
+
+Repeat with a separate publisher for `verified_company_trading_activity`. Do not approve an item unless the underlying source directly establishes the claim. Exchange-wide market observations and first-party company statements cannot substitute for either attestation. Review records are append-only; an incorrect review requires a new evidence record and review rather than editing the old decision.
+
 
 ## Wallet-to-transfer activity research (candidate only)
 
@@ -334,3 +356,17 @@ python -m bd_master.research.stablecoin_assessment candidate.json --db bd_master
 ```
 
 The input JSON identifies the company, exact asset name, chain ID, token contract, and stored issuer page ID (optionally a redemption page ID). The tool checks the source excerpts for the exact references and outputs an assessment candidate only. It does not authenticate the issuer, prove stablecoin backing, or affect qualification scores. Independent reserve reports are deliberately excluded from this same-site workflow. See `docs/official-page-discovery.md`.
+
+
+## Analyst reviewer identity
+
+Commands that record an analyst decision (signal review/promotion, first-party verification review, HFT article review, payment-claim review, reviewed-metric entry, and public-contact candidate review) resolve the reviewer from the authenticated GitHub CLI session using `gh api user`. A supplied `--reviewer` or `--actor` value, where accepted for compatibility, is only checked against that verified GitHub login; it is never used as the identity source.
+
+Before making an analyst decision, install GitHub CLI and authenticate the intended human account:
+
+```bash
+gh auth login
+gh auth status
+```
+
+If GitHub CLI is missing, unauthenticated, or the supplied label differs from the verified login, the review command fails closed. This is a CLI-level identity binding, not a complete multi-user authorization service: repository methods can still be called directly by trusted Python code, and anyone with unrestricted database-file access can bypass application-level controls. Production deployment must run reviews through a controlled service identity boundary, restrict direct database access, enforce reviewer roles, and retain independently protected audit backups.

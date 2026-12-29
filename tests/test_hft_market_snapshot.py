@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.models import Company, Evidence
+from bd_master.models import Company
 from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
 
 
@@ -24,17 +24,22 @@ class FakeMarketAdapter:
 
 def _company_with_evidence(tmp_path, *, claim="company_exchange_symbol_attribution",
                            source_url="https://example.com/markets",
-                           excerpt="Our company actively trades ABCUSDT on Binance.",
+                           excerpt="Our Binance spot trading symbol is ABCUSDT.",
                            observed_at="2026-12-20T10:00:00+00:00"):
     repo = SQLiteRepository(tmp_path / "market-observation.sqlite3")
     company = Company("Example Market Maker", "https://example.com")
     repo.save_company(company, actor="reviewer")
-    repo.add_evidence(
-        company.company_id, "market_making_hft",
-        Evidence("Official markets page", source_url, claim, excerpt,
-                 observed_at=datetime.fromisoformat(observed_at), confidence=0.95),
-        actor="reviewer",
-    )
+    # Seed persisted source evidence directly: this test exercises the
+    # read-only market snapshot attribution path, not reviewer authorization.
+    with repo._connect() as connection:
+        connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,
+                   observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company.company_id, "market_making_hft", "Official markets page",
+             source_url, claim, excerpt, observed_at, 0.95),
+        )
     return repo, company
 
 
@@ -104,3 +109,23 @@ def test_market_snapshot_storage_rejects_qualification_promotion(tmp_path):
     observation["qualification_usable"] = True
     with pytest.raises(ValueError, match="non-qualifying"):
         repo.save_hft_market_observation(company.company_id, observation)
+
+
+
+@pytest.mark.parametrize("mutation", [
+    lambda item: item["symbol_attribution"].update(status="INDEPENDENTLY_VERIFIED"),
+    lambda item: item["symbol_attribution"].update(source_url="https://lookalike.example/markets"),
+    lambda item: item["symbol_attribution"].update(excerpt="We trade ABCUSDT."),
+    lambda item: item.update(company_name="Different Company"),
+    lambda item: item["market_snapshot"].update(symbol="OTHERUSDT"),
+])
+def test_repository_rejects_forged_or_mismatched_symbol_attribution(tmp_path, mutation):
+    repo, company = _company_with_evidence(tmp_path)
+    observation = collect_attributed_hft_snapshot(
+        repo, company.company_id, "ABCUSDT", adapter=FakeMarketAdapter(),
+        as_of=datetime.now(timezone.utc),
+    )
+    mutation(observation)
+    with pytest.raises(ValueError):
+        repo.save_hft_market_observation(company.company_id, observation, actor="test")
+    assert repo.list_hft_market_observations(company.company_id) == []

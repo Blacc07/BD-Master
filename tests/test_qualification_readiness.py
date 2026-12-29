@@ -3,38 +3,66 @@ import json
 from datetime import datetime, timezone
 
 from bd_master.database.repository import SQLiteRepository
-from bd_master.models import Company, Evidence
+from bd_master.models import Company
 from bd_master.qualification.readiness import qualification_readiness
 
 
-def _add(repo, company_id, pipeline, claim):
-    repo.add_evidence(
-        company_id, pipeline,
-        Evidence(
-            "Reviewed source", "https://example.com/evidence", claim,
-            f"Explicit reviewed excerpt for {claim}",
-            observed_at=datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc),
-            confidence=0.95,
-        ),
-        actor="reviewer",
+def _hft_metrics():
+    names = (
+        "liquidity_and_trading_activity", "market_quality_need",
+        "professional_maturity", "buying_signals", "ability_to_pay",
     )
-
-
-def _hft_metrics(value=80):
     return {
         name: {
-            "value": value,
+            "value": 80,
             "source_url": "https://example.com/evidence",
             "observed_at": "2026-12-23T10:00:00+00:00",
-            "method": "Explicit analyst rubric",
+            "method": "Explicitly supplied analyst rubric; no inferred values",
         }
-        for name in (
-            "liquidity_and_trading_activity",
-            "market_quality_need",
-            "professional_maturity",
-        )
+        for name in names
     }
 
+
+def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evidence"):
+    observed = datetime(2026, 12, 23, 10, 0, tzinfo=timezone.utc).isoformat()
+    with repo._connect() as connection:
+        cursor = connection.execute(
+            """INSERT INTO evidence(
+                   company_id,pipeline,source_name,source_url,claim,excerpt,observed_at,confidence
+               ) VALUES(?,?,?,?,?,?,?,?)""",
+            (company_id, pipeline, "Reviewed source", source_url, claim,
+             f"Explicit reviewed excerpt for {claim}", observed, 0.95),
+        )
+        evidence_id = int(cursor.lastrowid)
+        event_type = ("first_party_verification.reviewed"
+                      if claim == "company_identity_and_first_party_presence"
+                      else "hft_independent_evidence.reviewed"
+                      if claim in {"company_exchange_account_control", "verified_company_trading_activity"}
+                      else "pipeline_evidence.created")
+        details = ({"decision":"APPROVE_AS_EVIDENCE","evidence_ids":[evidence_id]}
+                   if claim == "company_identity_and_first_party_presence"
+                   else {"evidence_id":evidence_id})
+        if claim in {"company_exchange_account_control", "verified_company_trading_activity"}:
+            connection.execute(
+                """INSERT INTO hft_independent_evidence_reviews(
+                       evidence_id,company_id,pipeline,claim,source_url,reviewer,reviewed_at,
+                       company_attribution_confirmed,claim_attribution_confirmed,
+                       source_independence_confirmed,notes
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (evidence_id, company_id, pipeline, claim, source_url,
+                 "fixture-checker", observed, 1, 1, 1,
+                 "Fixture confirms independent company and claim attribution."),
+            )
+        repo._insert_audit_outbox_event(
+            connection, event_id=f"fixture-{company_id}-{evidence_id}",
+            event_type=event_type, actor_issuer="https://fixture-issuer",
+            actor_subject="fixture-reviewer", entity_type="company",
+            entity_id=company_id,
+            payload={"operation":"test.fixture","details":details,
+                     "maker_principal_id":["https://fixture-issuer","fixture-maker"]},
+            occurred_at=observed,
+        )
+    return evidence_id
 
 def test_readiness_reports_missing_gates_and_metrics_without_writes(tmp_path):
     database = tmp_path / "readiness.sqlite3"
@@ -61,8 +89,13 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
         "market_making_or_hft_activity",
         "institutional_or_professional_presence",
         "commercial_capacity",
+        "buying_signals",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
+    _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control",
+         "https://exchange-registry.example/account")
+    _add(repo, company.company_id, "market_making_hft", "verified_company_trading_activity",
+         "https://regulator.example/trading")
 
     result = qualification_readiness(
         repo, company.company_id, "market_making_hft", _hft_metrics(),
@@ -95,7 +128,7 @@ def test_readiness_reports_stale_metric_gaps(tmp_path):
         as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
     )
     assert result["readiness_status"] == "NEEDS_EVIDENCE_OR_METRICS"
-    assert len(result["stale_metrics_excluded"]) == 3
+    assert len(result["stale_metrics_excluded"]) == 5
     assert len(result["missing_metric_names"]) == 5
 
 

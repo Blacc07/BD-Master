@@ -18,7 +18,7 @@ def test_new_company_domain_scan_defaults_to_dry_run(monkeypatch, capsys):
     result = json.loads(capsys.readouterr().out)
     assert calls == [("test.sqlite3", {
         "pipeline": "crypto_payments", "persist": False,
-        "actor": "new_company_discovery",
+        "actor": "research_automation",
     })]
     assert result["run_mode"] == "DRY_RUN"
     assert result["newly_persisted"] == 0
@@ -34,7 +34,7 @@ def test_new_company_domain_scan_persistence_requires_explicit_flag(monkeypatch,
 
     cli.main(["new-company-domains", "scan", "--persist", "--actor", "operator"])
     assert calls == [{
-        "pipeline": None, "persist": True, "actor": "operator",
+        "pipeline": None, "persist": True, "actor": "research_automation",
     }]
     assert json.loads(capsys.readouterr().out)["run_mode"] == "PERSIST"
 
@@ -52,7 +52,7 @@ def test_new_company_homepage_research_is_dry_run_by_default(monkeypatch, capsys
     cli.main(["research-new-company-domain", "7", "--db", "test.sqlite3"])
     result = json.loads(capsys.readouterr().out)
     assert calls == [("test.sqlite3", 7, {
-        "persist": False, "actor": "new_company_research",
+        "persist": False, "actor": "research_automation",
     })]
     assert result["persisted"] is False
 
@@ -67,5 +67,5 @@ def test_new_company_homepage_research_persist_is_explicit(monkeypatch, capsys):
     )
 
     cli.main(["research-new-company-domain", "7", "--persist"])
-    assert calls == [{"persist": True, "actor": "new_company_research"}]
+    assert calls == [{"persist": True, "actor": "research_automation"}]
     assert json.loads(capsys.readouterr().out)["persisted"] is True

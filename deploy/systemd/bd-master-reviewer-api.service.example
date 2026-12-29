@@ -1,0 +1,35 @@
+[Unit]
+Description=BD Master authenticated reviewer API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bd-master
+Group=bd-master
+WorkingDirectory=/opt/bd-master
+EnvironmentFile=/etc/bd-master/reviewer-api.env
+ExecStart=/opt/bd-master/venv/bin/python -m bd_master.api
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+UMask=0077
+StateDirectory=bd-master
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/bd-master
+
+[Install]
+WantedBy=multi-user.target

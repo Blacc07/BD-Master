@@ -7,9 +7,11 @@ intentionally not queried here.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import json
+import sqlite3
 from urllib.parse import urlparse
 
-from bd_master.qualification.decision import PIPELINE_CHECKS
+from bd_master.qualification.decision import METRIC_EVIDENCE_CLAIMS, PIPELINE_CHECKS
 
 
 IDENTITY_CLAIM = "company_identity_and_first_party_presence"
@@ -21,6 +23,8 @@ MAX_EVIDENCE_AGE_DAYS = {
     "institutional_or_professional_presence": 180,
     "operational_business": 180,
     "crypto_payment_product_or_infrastructure": 90,
+    "crypto_payment_integration_intent": 90,
+    "verified_payment_activity": 90,
     "business_customer_or_merchant_focus": 180,
     "commercial_capacity": 180,
 }
@@ -36,7 +40,7 @@ CHECK_CLAIMS = {
     },
     "crypto_payments": {
         "operational_business": "operational_business",
-        "genuine_payment_use_case": "crypto_payment_product_or_infrastructure",
+        "genuine_payment_use_case": "crypto_payment_integration_intent",
         "business_customer_or_merchant_focus": "business_customer_or_merchant_focus",
         "commercial_capacity": "commercial_capacity",
     },
@@ -84,6 +88,99 @@ def _freshness(value: str, *, now: datetime, max_age_days: int) -> tuple[bool, s
     return True, None
 
 
+
+
+def _protected_evidence_ids(repository, company_id: str) -> set[int]:
+    """Return evidence IDs backed by protected review outbox events."""
+    try:
+        with repository._connect() as connection:
+            rows = connection.execute(
+                """SELECT event_type,payload_json FROM audit_outbox_events
+                   WHERE entity_type='company' AND entity_id=?
+                     AND event_type IN (
+                       'pipeline_evidence.created',
+                       'first_party_verification.reviewed',
+                       'hft_independent_evidence.reviewed',
+                       'hft_external_corroboration.reviewed',
+                       'crypto_payment_metric_claim.reviewed',
+                       'crypto_payment_external_corroboration.reviewed'
+                     )""",
+                (company_id,),
+            ).fetchall()
+    except sqlite3.Error:
+        return set()
+    evidence_ids: set[int] = set()
+    for row in rows:
+        try:
+            payload = json.loads(row["payload_json"])
+            details = payload.get("details", {})
+            if not isinstance(details, dict):
+                continue
+            if row["event_type"] == "first_party_verification.reviewed":
+                if details.get("decision") != "APPROVE_AS_EVIDENCE":
+                    continue
+                values = details.get("evidence_ids", [])
+                if isinstance(values, list):
+                    evidence_ids.update(
+                        int(value) for value in values
+                        if isinstance(value, int) and not isinstance(value, bool)
+                    )
+            else:
+                value = details.get("evidence_id")
+                if isinstance(value, int) and not isinstance(value, bool):
+                    evidence_ids.add(value)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+    return evidence_ids
+
+
+def _protected_reviewed_metric_ids(repository, company_id: str) -> set[int]:
+    """Return metric IDs created by protected reviewer transactions only."""
+    try:
+        with repository._connect() as connection:
+            rows = connection.execute(
+                """SELECT payload_json FROM audit_outbox_events
+                   WHERE entity_type='company' AND entity_id=?
+                     AND event_type IN (
+                       'commercial_metric.reviewed',
+                       'crypto_payment_metric_claim.reviewed',
+                       'hft_external_corroboration.reviewed',
+                       'crypto_payment_external_corroboration.reviewed'
+                     )""",
+                (company_id,),
+            ).fetchall()
+    except sqlite3.Error:
+        return set()
+    metric_ids: set[int] = set()
+    for row in rows:
+        try:
+            payload = json.loads(row["payload_json"])
+            details = payload.get("details", {})
+            value = details.get("metric_id") if isinstance(details, dict) else None
+            if isinstance(value, int) and not isinstance(value, bool):
+                metric_ids.add(value)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+    return metric_ids
+
+def _approved_crypto_payment_review_ids(repository, company_id: str) -> tuple[set[int], set[int]]:
+    """Fail closed unless evidence and metrics are linked to an approved external review."""
+    try:
+        with repository._connect() as connection:
+            rows = connection.execute(
+                """SELECT evidence_id,metric_id
+                   FROM crypto_payment_external_corroboration_reviews
+                   WHERE company_id=? AND decision='APPROVE_AS_METRIC'
+                     AND evidence_id IS NOT NULL AND metric_id IS NOT NULL""",
+                (company_id,),
+            ).fetchall()
+    except sqlite3.Error:
+        return set(), set()
+    return (
+        {int(row["evidence_id"]) for row in rows},
+        {int(row["metric_id"]) for row in rows},
+    )
+
 def build_reviewed_evidence_payload(
     repository,
     company_id: str,
@@ -104,6 +201,14 @@ def build_reviewed_evidence_payload(
 
     company = repository.get_company(company_id)
     rows = repository.list_pipeline_evidence(company_id, pipeline)
+    approved_payment_evidence_ids, approved_payment_metric_ids = (
+        _approved_crypto_payment_review_ids(repository, company_id)
+        if pipeline == "crypto_payments" else (set(), set())
+    )
+    protected_evidence_ids = _protected_evidence_ids(
+        repository, company_id,
+    )
+    protected_metric_ids = _protected_reviewed_metric_ids(repository, company_id)
     evidence = []
     stale_evidence = []
     all_https_urls = set()
@@ -111,7 +216,59 @@ def build_reviewed_evidence_payload(
 
     for row in rows:
         source_url = row["source_url"]
+        claim = row["claim"]
+        if (claim == IDENTITY_CLAIM
+                and int(row.get("evidence_id", -1)) not in protected_evidence_ids):
+            stale_evidence.append({
+                "claim": claim, "source_url": source_url,
+                "observed_at": row["observed_at"],
+                "reason": "MISSING_PROTECTED_FIRST_PARTY_REVIEW_OUTBOX_EVENT",
+            })
+            continue
+        if (pipeline == "market_making_hft"
+                and claim in {
+                    "company_exchange_account_control",
+                    "verified_company_trading_activity",
+                }
+                and (
+                    not row.get("independent_reviewed_by")
+                    or not row.get("independent_reviewed_at")
+                    or row.get("company_attribution_confirmed") != 1
+                    or row.get("claim_attribution_confirmed") != 1
+                    or row.get("source_independence_confirmed") != 1
+                    or int(row.get("evidence_id", -1)) not in protected_evidence_ids
+                )):
+            stale_evidence.append({
+                "claim": claim,
+                "source_url": source_url,
+                "observed_at": row["observed_at"],
+                "reason": "MISSING_EXPLICIT_HFT_INDEPENDENT_REVIEW",
+            })
+            continue
         parsed = urlparse(source_url)
+        if claim == "verified_payment_activity" and _same_official_domain(source_url, company["website"]):
+            stale_evidence.append({
+                "claim": claim,
+                "source_url": source_url,
+                "observed_at": row["observed_at"],
+                "reason": "PAYMENT_ACTIVITY_REQUIRES_EXTERNAL_CORROBORATION",
+            })
+            continue
+        if (pipeline == "crypto_payments" and claim == "verified_payment_activity"
+                and int(row.get("evidence_id", -1)) not in approved_payment_evidence_ids):
+            stale_evidence.append({
+                "claim": claim, "source_url": source_url,
+                "observed_at": row["observed_at"],
+                "reason": "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW",
+            })
+            continue
+        if int(row.get("evidence_id", -1)) not in protected_evidence_ids:
+            stale_evidence.append({
+                "claim": claim, "source_url": source_url,
+                "observed_at": row["observed_at"],
+                "reason": "MISSING_PROTECTED_REVIEW_OUTBOX_EVENT",
+            })
+            continue
         try:
             standard_port = parsed.port in (None, 443)
         except ValueError:
@@ -120,7 +277,6 @@ def build_reviewed_evidence_payload(
                 or parsed.password or not standard_port):
             continue
         all_https_urls.add(source_url)
-        claim = row["claim"]
         max_age = MAX_EVIDENCE_AGE_DAYS.get(claim, DEFAULT_EVIDENCE_AGE_DAYS)
         is_fresh, reason = _freshness(row["observed_at"], now=now, max_age_days=max_age)
         if not is_fresh:
@@ -145,17 +301,75 @@ def build_reviewed_evidence_payload(
     stale_metrics = []
     fresh_metrics = {}
     for name, metric in commercial_metrics.items():
-        if not isinstance(metric, dict):
-            fresh_metrics[name] = metric
+        if name not in METRIC_EVIDENCE_CLAIMS[pipeline]:
+            stale_metrics.append({
+                "metric": name,
+                "reason": "UNSUPPORTED_COMMERCIAL_METRIC",
+            })
             continue
+        if not isinstance(metric, dict):
+            stale_metrics.append({
+                "metric": name,
+                "reason": "INVALID_METRIC_RECORD",
+            })
+            continue
+        metric_id = metric.get("metric_id")
+        if (pipeline == "crypto_payments" and name == "payment_activity"
+                and int(metric.get("metric_id", -1)) not in approved_payment_metric_ids):
+            stale_metrics.append({
+                "metric": name, "source_url": metric.get("source_url"),
+                "reason": "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW",
+            })
+            continue
+        if (metric_id is not None and int(metric_id) not in protected_metric_ids):
+            stale_metrics.append({
+                "metric": name, "source_url": metric.get("source_url"),
+                "reason": "MISSING_PROTECTED_REVIEW_OUTBOX_EVENT",
+            })
+            continue
+
         source_url = metric.get("source_url")
-        if isinstance(source_url, str) and source_url in all_https_urls and source_url not in fresh_https_urls:
+        parsed_metric_source = urlparse(source_url) if isinstance(source_url, str) else None
+        try:
+            standard_metric_port = parsed_metric_source.port in (None, 443) if parsed_metric_source else False
+        except ValueError:
+            standard_metric_port = False
+        if (not parsed_metric_source or parsed_metric_source.scheme != "https"
+                or not parsed_metric_source.hostname or parsed_metric_source.username
+                or parsed_metric_source.password or not standard_metric_port):
+            stale_metrics.append({
+                "metric": name,
+                "source_url": source_url,
+                "reason": "INVALID_METRIC_SOURCE_URL",
+            })
+            continue
+        if source_url not in all_https_urls:
+            stale_metrics.append({
+                "metric": name,
+                "source_url": source_url,
+                "reason": "METRIC_SOURCE_EVIDENCE_MISSING",
+            })
+            continue
+        if source_url not in fresh_https_urls:
             stale_metrics.append({
                 "metric": name,
                 "source_url": source_url,
                 "reason": "METRIC_SOURCE_EVIDENCE_STALE",
             })
             continue
+
+        supporting_claims = METRIC_EVIDENCE_CLAIMS[pipeline][name]
+        if not any(
+            item["source_url"] == source_url and item["claim"] in supporting_claims
+            for item in evidence
+        ):
+            stale_metrics.append({
+                "metric": name,
+                "source_url": source_url,
+                "reason": "METRIC_SOURCE_CLAIM_MISMATCH",
+            })
+            continue
+
         is_fresh, reason = _freshness(
             metric.get("observed_at", ""), now=now, max_age_days=MAX_METRIC_AGE_DAYS,
         )
