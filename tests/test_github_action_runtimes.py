@@ -10,7 +10,7 @@ SPEC.loader.exec_module(RUNTIME_GUARD)
 find_workflow_violations = RUNTIME_GUARD.find_workflow_violations
 
 
-def test_repository_workflows_use_supported_github_action_runtime_majors():
+def test_repository_workflows_use_immutable_github_action_sha_pins():
     root = Path(".github/workflows")
     assert root.is_dir()
     assert find_workflow_violations(root) == []
