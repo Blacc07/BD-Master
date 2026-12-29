@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from bd_master.research.chain_registry import get_chain
-from bd_master.research.market_data import MarketObservation
+from bd_master.research.market_data import MarketObservation, compare_cross_venue_observations
 from bd_master.research.cex_observations import normalize_spot_snapshot
 from bd_master.sources.hyperliquid_research import HyperliquidPerpetualMarkets
 from bd_master.sources.evm_rpc_research import EVMTokenContractResearch
@@ -91,6 +91,10 @@ class PriorityChainDexResearch:
         if not network_id.startswith("eip155:"):
             raise ValueError("EVM contract adapter requires an EVM network")
         return self.evm_adapter.fetch_token_observations(network_id, token_address)
+
+    def compare_cex_observations(self, observations: list[MarketObservation], *, tolerance_fraction: float = 0.01) -> dict:
+        """Compare exact-asset CEX observations across venues without discarding conflicts."""
+        return compare_cross_venue_observations(observations, tolerance_fraction)
 
     def fetch_coinbase_observations(self, product_id: str, *, base_asset: str, quote_currency: str) -> list[MarketObservation]:
         snapshot = self.fetch_coinbase_spot_snapshot(product_id)
