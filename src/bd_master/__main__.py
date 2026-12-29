@@ -89,8 +89,8 @@ def _signed_automated_decision(decision: dict) -> dict:
 
 def _run_multichain(args) -> None:
     """Run explicit, read-only multi-chain discovery or exact-token snapshots."""
-    research = PriorityChainDexResearch()
     if args.multichain_command == "discover":
+        research = PriorityChainDexResearch()
         result = research.discover_candidates(
             args.network_ids, include_boosts=not args.profiles_only,
         )
