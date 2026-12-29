@@ -159,3 +159,23 @@ def test_collector_rejects_invalid_measurement_period_order_and_types(changes, m
     assert result.collected_count == 0
     assert repo.saved == []
     assert message in result.failed_requests[0]["error"]
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"retrieved_at": "2099-01-01T00:00:00+00:00"},
+         "retrieved_at cannot be in the future"),
+        ({"period_end": "2099-01-01T00:00:00+00:00"},
+         "measurement period cannot end in the future"),
+    ],
+)
+def test_collector_rejects_future_dated_market_observations(changes, message):
+    provider = Provider(rows=[replace(observation(), **changes)])
+    repo = Repository()
+    result = collect_market_snapshots(repo, [provider], [
+        SnapshotRequest("provider-a", "eip155:1", "0xabc")
+    ])
+    assert result.collected_count == 0
+    assert repo.saved == []
+    assert message in result.failed_requests[0]["error"]
