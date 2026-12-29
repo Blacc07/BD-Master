@@ -6,6 +6,8 @@ MarketObservation records. It does not schedule itself or qualify prospects.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
+from urllib.parse import urlparse
 from itertools import islice
 from typing import Iterable
 
@@ -92,6 +94,25 @@ def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider]
                         or row.network_id != request.network_id
                         or row.asset_identifier != request.asset_identifier):
                     raise ValueError("provider observation identity does not match request")
+                parsed_source = urlparse(row.source_url)
+                if (parsed_source.scheme != "https" or not parsed_source.hostname
+                        or parsed_source.username or parsed_source.password
+                        or parsed_source.port not in (None, 443)):
+                    raise ValueError("provider observation source URL must be credential-free HTTPS")
+                try:
+                    retrieved = datetime.fromisoformat(row.retrieved_at.replace("Z", "+00:00"))
+                except ValueError as exc:
+                    raise ValueError("provider observation retrieved_at must be ISO-8601") from exc
+                if retrieved.tzinfo is None or retrieved.utcoffset() is None:
+                    raise ValueError("provider observation retrieved_at must include a timezone")
+                for period_value in (row.period_start, row.period_end):
+                    if period_value is not None:
+                        try:
+                            period_stamp = datetime.fromisoformat(period_value.replace("Z", "+00:00"))
+                        except ValueError as exc:
+                            raise ValueError("provider observation period must be ISO-8601") from exc
+                        if period_stamp.tzinfo is None or period_stamp.utcoffset() is None:
+                            raise ValueError("provider observation period must include a timezone")
                 validated_rows.append(row)
             observations.extend(validated_rows)
         except Exception as exc:
