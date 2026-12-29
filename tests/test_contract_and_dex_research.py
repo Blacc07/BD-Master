@@ -126,3 +126,33 @@ def test_token_discovery_rejects_invalid_chain_allowlist(chains):
 
     with pytest.raises(ValueError):
         DexScreenerTokenDiscovery(lambda url: []).discover(chains)
+
+
+def test_dexscreener_discards_pairs_for_wrong_chain_or_wrong_token_identity():
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenPairs
+
+    wrong_chain = {
+        "chainId": "base", "pairAddress": "0x" + "b" * 40,
+        "baseToken": {"address": ADDRESS}, "quoteToken": {"address": "0x" + "c" * 40},
+    }
+    wrong_token = {
+        "chainId": "ethereum", "pairAddress": "0x" + "e" * 40,
+        "baseToken": {"address": "0x" + "f" * 40},
+        "quoteToken": {"address": "0x" + "c" * 40},
+    }
+    valid = {
+        "chainId": "ethereum", "pairAddress": "0x" + "1" * 40,
+        "baseToken": {"address": ADDRESS.upper()},
+        "quoteToken": {"address": "0x" + "c" * 40},
+    }
+    result = DexScreenerTokenPairs(lambda url: [wrong_chain, wrong_token, valid]).fetch_pairs(
+        "ethereum", ADDRESS
+    )
+    assert result["pair_count"] == 1
+    assert result["pairs"][0]["pair_address"] == valid["pairAddress"]
+
+
+def test_dexscreener_pair_without_asset_identity_is_not_accepted():
+    payload = [{"chainId": "ethereum", "pairAddress": "0x" + "b" * 40}]
+    result = DexScreenerTokenPairs(lambda url: payload).fetch_pairs("ethereum", ADDRESS)
+    assert result["pair_count"] == 0
