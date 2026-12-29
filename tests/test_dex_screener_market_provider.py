@@ -15,10 +15,10 @@ class FakePairs:
         self.calls.append((chain_id, token_address))
         return {
             "observed_at": datetime.now(timezone.utc).isoformat(),
-            "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/0xabc",
+            "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "pairs": [{
                 "chain_id": "ethereum",
-                "base_token": {"address": "0xabc"},
+                "base_token": {"address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
                 "quote_token": {"address": "0xquote"},
                 "pair_address": "0xpool",
                 "dex_id": "uniswap",
@@ -30,7 +30,7 @@ class FakePairs:
             }, {
                 "chain_id": "ethereum",
                 "base_token": {"address": "0xquote"},
-                "quote_token": {"address": "0xabc"},
+                "quote_token": {"address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
                 "pair_address": "0xpool2",
                 "dex_id": "sushiswap",
                 "price_usd": None,
@@ -45,11 +45,11 @@ class FakePairs:
 def test_provider_normalizes_pair_metrics_and_preserves_provenance():
     source = FakePairs()
     provider = DexScreenerMarketDataProvider(source)
-    rows = provider.fetch_observations("eip155:1", "0xabc")
-    assert source.calls == [("ethereum", "0xabc")]
+    rows = provider.fetch_observations("eip155:1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+    assert source.calls == [("ethereum", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     assert len(rows) == 10
     assert rows[0].network_id == "eip155:1"
-    assert rows[0].asset_identifier == "0xabc"
+    assert rows[0].asset_identifier == "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     assert rows[0].venue_id == "dex:uniswap:0xpool"
     assert rows[0].metric_name == "dex_price_usd"
     assert rows[0].value == 2.5
@@ -60,7 +60,7 @@ def test_provider_normalizes_pair_metrics_and_preserves_provenance():
 
 def test_provider_marks_missing_metrics_unavailable_not_zero():
     rows = DexScreenerMarketDataProvider(FakePairs()).fetch_observations(
-        "eip155:1", "0xabc"
+        "eip155:1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     )
     missing_pair_rows = rows[5:]
     assert all(row.value is None for row in missing_pair_rows)
@@ -100,12 +100,12 @@ def test_dex_provider_snapshot_round_trips_through_real_sqlite_repository(tmp_pa
     assert endpoint_row["endpoint_status"] == "REVIEW_REQUIRED"
     provider = DexScreenerMarketDataProvider(FakePairs())
     result = collect_market_snapshots(repository, [provider], [
-        SnapshotRequest("dexscreener", "eip155:1", "0xabc")
+        SnapshotRequest("dexscreener", "eip155:1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
     ])
     assert result.collected_count == 10
     assert len(result.saved_observation_ids) == 10
     persisted = repository.list_market_observations(
-        network_id="eip155:1", asset_identifier="0xabc"
+        network_id="eip155:1", asset_identifier="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     )
     assert len(persisted) == 10
     assert {row["provider_id"] for row in persisted} == {"dexscreener"}
@@ -139,9 +139,9 @@ def test_provider_discards_pairs_with_wrong_chain_or_token_identity():
         def fetch_pairs(self, chain_id, token_address):
             return {
                 "observed_at": "2026-12-29T12:00:00+00:00",
-                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/0xabc",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                 "pairs": [
-                    {"chain_id": "base", "base_token": {"address": "0xabc"},
+                    {"chain_id": "base", "base_token": {"address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
                      "quote_token": {"address": "0xquote"}, "pair_address": "0xwrongchain",
                      "dex_id": "uniswap", "price_usd": 1},
                     {"chain_id": "ethereum", "base_token": {"address": "0xother"},
@@ -150,7 +150,7 @@ def test_provider_discards_pairs_with_wrong_chain_or_token_identity():
                 ],
             }
     rows = DexScreenerMarketDataProvider(UntrustedPairs()).fetch_observations(
-        "eip155:1", "0xabc"
+        "eip155:1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     )
     assert rows == []
 
@@ -164,7 +164,7 @@ def test_provider_rejects_malformed_source_metadata():
                     "pairs": []}
     with pytest.raises(ValueError, match="observation timestamp"):
         DexScreenerMarketDataProvider(MalformedPairs()).fetch_observations(
-            "eip155:1", "0xabc"
+            "eip155:1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         )
 
 
@@ -236,7 +236,7 @@ def test_provider_rejects_naive_observation_timestamp():
 
     with pytest.raises(ValueError, match="must include a timezone"):
         DexScreenerMarketDataProvider(NaiveTimestampPairs()).fetch_observations(
-            "eip155:1", "0xabc"
+            "eip155:1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         )
 
 
@@ -251,7 +251,7 @@ def test_provider_rejects_source_url_with_embedded_credentials():
 
     with pytest.raises(ValueError, match="without credentials"):
         DexScreenerMarketDataProvider(CredentialUrlPairs()).fetch_observations(
-            "eip155:1", "0xabc"
+            "eip155:1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         )
 
 
@@ -267,7 +267,7 @@ def test_provider_rejects_invalid_market_metric_values(invalid_metric):
 
     with pytest.raises(ValueError, match="invalid non-negative metric"):
         DexScreenerMarketDataProvider(InvalidMetricPairs()).fetch_observations(
-            "eip155:1", "0xabc"
+            "eip155:1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         )
 
 
@@ -282,7 +282,7 @@ def test_provider_rejects_fractional_transaction_counts():
 
     with pytest.raises(ValueError, match="must be an integer"):
         DexScreenerMarketDataProvider(FractionalCountPairs()).fetch_observations(
-            "eip155:1", "0xabc"
+            "eip155:1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         )
 
 
@@ -295,5 +295,49 @@ def test_provider_rejects_untrusted_source_host_even_when_https():
 
     with pytest.raises(ValueError, match="official HTTPS API host"):
         DexScreenerMarketDataProvider(ForeignHostPairs()).fetch_observations(
-            "eip155:1", "0xabc"
+            "eip155:1", "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         )
+
+
+@pytest.mark.parametrize(
+    "network_id, asset_identifier",
+    [
+        ("eip155:1", "0xabc"),
+        ("solana", "not-a-solana-mint"),
+        ("tron", "T-not-a-tron-address"),
+        ("sui", "0x2::bad"),
+        ("aptos", "0x1::aptos_coin"),
+    ],
+)
+def test_provider_rejects_malformed_chain_specific_asset_before_source_call(
+    network_id, asset_identifier
+):
+    source = FakePairs()
+    with pytest.raises(ValueError, match="asset_identifier is malformed"):
+        DexScreenerMarketDataProvider(source).fetch_observations(
+            network_id, asset_identifier
+        )
+    assert source.calls == []
+
+
+def test_provider_accepts_valid_move_type_identifiers_for_sui_and_aptos():
+    class EmptyPairs:
+        def __init__(self):
+            self.calls = []
+        def fetch_pairs(self, chain_id, token_address):
+            self.calls.append((chain_id, token_address))
+            return {
+                "observed_at": "2026-12-29T12:00:00+00:00",
+                "source_url": f"https://api.dexscreener.com/token-pairs/v1/{chain_id}/asset",
+                "pairs": [],
+            }
+
+    for network_id, asset, slug in [
+        ("sui", "0x2::sui::SUI", "sui"),
+        ("aptos", "0x1::aptos_coin::AptosCoin", "aptos"),
+    ]:
+        source = EmptyPairs()
+        assert DexScreenerMarketDataProvider(source).fetch_observations(
+            network_id, asset
+        ) == []
+        assert source.calls == [(slug, asset)]
