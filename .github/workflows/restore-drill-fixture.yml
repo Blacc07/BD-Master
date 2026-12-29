@@ -1,0 +1,95 @@
+name: restore-drill-fixture
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/restore-drill-fixture.yml"
+      - "src/bd_master/database/**"
+      - "src/bd_master/cli.py"
+      - "scripts/verify_sqlite_state.py"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/restore-drill-fixture.yml"
+      - "src/bd_master/database/**"
+      - "src/bd_master/cli.py"
+      - "scripts/verify_sqlite_state.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-fixture-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Install BD Master and GPG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnupg
+          python -m pip install -e .
+      - name: Create synthetic SQLite state and encrypt it
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_db="$RUNNER_TEMP/fixture-source.sqlite3"
+          encrypted="$RUNNER_TEMP/fixture-state.gpg"
+          keyfile="$RUNNER_TEMP/fixture-key"
+          printf '%s' 'BD-Master-fixture-only-key-not-production' > "$keyfile"
+          chmod 600 "$keyfile"
+          python - "$source_db" <<'PY'
+          import sqlite3, sys
+          db = sqlite3.connect(sys.argv[1])
+          db.execute("PRAGMA journal_mode=WAL")
+          db.execute("CREATE TABLE fixture_evidence (id INTEGER PRIMARY KEY, marker TEXT NOT NULL)")
+          db.execute("INSERT INTO fixture_evidence(marker) VALUES ('restore-drill-fixture-ok')")
+          db.commit()
+          db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+          db.close()
+          PY
+          python scripts/verify_sqlite_state.py "$source_db"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-file "$keyfile" --symmetric --cipher-algo AES256 --output "$encrypted" "$source_db"
+          test -s "$encrypted"
+          echo "FIXTURE_ENCRYPTED=$encrypted" >> "$GITHUB_ENV"
+          echo "FIXTURE_KEYFILE=$keyfile" >> "$GITHUB_ENV"
+          echo "FIXTURE_SOURCE=$source_db" >> "$GITHUB_ENV"
+      - name: Restore fixture to isolated target and verify contents
+        shell: bash
+        env:
+          BD_MASTER_BACKUP_PASSPHRASE: BD-Master-fixture-only-key-not-production
+        run: |
+          set -euo pipefail
+          target="$RUNNER_TEMP/fixture-restored.sqlite3"
+          python -m bd_master db-restore --backup "$FIXTURE_ENCRYPTED" --destination "$target"
+          python scripts/verify_sqlite_state.py "$target"
+          python - "$target" <<'PY'
+          import sqlite3, sys
+          db = sqlite3.connect(sys.argv[1])
+          row = db.execute("SELECT marker FROM fixture_evidence WHERE id=1").fetchone()
+          assert row == ("restore-drill-fixture-ok",), row
+          db.close()
+          PY
+      - name: Reject wrong-key restore without publishing a target
+        shell: bash
+        env:
+          BD_MASTER_BACKUP_PASSPHRASE: deliberately-wrong-fixture-key
+        run: |
+          set -euo pipefail
+          target="$RUNNER_TEMP/fixture-wrong-key.sqlite3"
+          if python -m bd_master db-restore --backup "$FIXTURE_ENCRYPTED" --destination "$target"; then
+            echo "::error::Wrong-key restore unexpectedly succeeded."
+            exit 1
+          fi
+          if [ -e "$target" ]; then
+            echo "::error::Wrong-key restore created a destination."
+            exit 1
+          fi
+          echo "Credential-free restore fixture passed: isolated restore verified and wrong-key publication rejected."
+      - name: Remove temporary fixture material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/fixture-source.sqlite3" "$RUNNER_TEMP/fixture-source.sqlite3-wal" "$RUNNER_TEMP/fixture-source.sqlite3-shm" "$RUNNER_TEMP/fixture-state.gpg" "$RUNNER_TEMP/fixture-key" "$RUNNER_TEMP/fixture-restored.sqlite3" "$RUNNER_TEMP/fixture-wrong-key.sqlite3"
