@@ -48,7 +48,8 @@ def test_cex_adapter_normalizes_ticker_and_level_one_book_with_provenance():
     assert rows[0].verification_status == "UNVERIFIED"
     assert rows[0].source_url == "https://exchange.example/ticker"
     assert rows[-1].metric_name == "cex_trade_count_24h"
-    assert rows[1].unit == "ETH/24h"
+    assert rows[1].metric_name == "cex_volume_24h"
+    assert rows[1].unit == "base_units"
 
 
 def test_cex_provider_rejects_exchange_response_for_different_pair():
