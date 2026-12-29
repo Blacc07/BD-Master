@@ -30,7 +30,7 @@ def test_cex_adapter_normalizes_ticker_and_level_one_book_with_provenance():
     exchange = FakeExchange()
     provider = CEXMarketDataProvider(
         provider_id="coinbase-exchange-public", venue_id="cex:coinbase",
-        adapter=exchange, pair_field="product_id", exact_pair="ETH-USD",
+        adapter=exchange, pair_field="product_id", exact_pair="ETH-USD", base_asset_unit="ETH", quote_asset_unit="USD",
     )
     rows = provider.fetch_observations("eip155:1", "0xasset")
     assert exchange.calls == ["ETH-USD"]
@@ -39,10 +39,12 @@ def test_cex_adapter_normalizes_ticker_and_level_one_book_with_provenance():
     assert rows[0].asset_identifier == "0xasset"
     assert rows[0].venue_id == "cex:coinbase"
     assert rows[0].metric_name == "cex_last_price"
+    assert rows[0].unit == "USD"
     assert rows[0].value == 2500.0
     assert rows[0].verification_status == "UNVERIFIED"
     assert rows[0].source_url == "https://exchange.example/ticker"
     assert rows[-1].metric_name == "cex_trade_count_24h"
+    assert rows[1].unit == "ETH/24h"
 
 
 def test_cex_provider_rejects_exchange_response_for_different_pair():
