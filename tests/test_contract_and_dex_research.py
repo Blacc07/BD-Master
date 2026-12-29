@@ -325,3 +325,17 @@ def test_token_discovery_records_source_provenance_for_each_signal():
         "/token-profiles/latest/v1"
     )
     assert candidate["signal_sources"]["profiles"]["observed_at"].endswith("+00:00")
+
+
+def test_promotional_token_discovery_is_never_a_commercial_buyer_signal():
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenDiscovery
+
+    address = "0x" + "f" * 40
+    payload = [{"chainId": "ethereum", "tokenAddress": address}]
+    result = DexScreenerTokenDiscovery(lambda url: payload).discover(
+        ["ethereum"], include_boosts=False
+    )
+    candidate = result["candidates"][0]
+    assert candidate["discovery_signal_interpretation"] == "PROMOTIONAL_OR_PROFILE_VISIBILITY_ONLY"
+    assert candidate["commercial_buying_intent"] is False
+    assert candidate["qualification_status"] == "REVIEW_REQUIRED"
