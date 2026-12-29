@@ -22,7 +22,7 @@ MAX_RESPONSE_BYTES = 2_000_000
 _EVM_ADDRESS = re.compile(r"^0x[a-fA-F0-9]{40}$")
 _CHAIN_ID = re.compile(r"^[1-9][0-9]{0,8}$")
 _CHAIN_SLUG = re.compile(r"^[a-z0-9-]{2,40}$")
-_TOKEN_ADDRESS = re.compile(r"^[A-Za-z0-9_-]{20,100}$")
+_TOKEN_ADDRESS = re.compile(r"^[A-Za-z0-9_:-]{20,160}$")
 
 
 class ResearchSourceUnavailable(RuntimeError):
