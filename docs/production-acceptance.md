@@ -7,12 +7,12 @@ readiness. A green unit-test run alone is not a production release.
 
 The current release candidate is PR [#67](https://github.com/Blacc07/BD-Master/pull/67), exact verified head `b621556245769699f9a01bd3e280e88d8bf9e2a1`. Its pull-request CI run [#52449570403](https://github.com/Blacc07/BD-Master/actions/runs/52449570403) completed successfully: **1,335 passed, zero failed**. The exact-head job also passed immutable GitHub Actions SHA pin enforcement, `pip-audit --strict` (no known vulnerabilities), Terraform formatting and validation, and the GPG AES-256 encryption/decryption round-trip. This includes the zero-budget hostless release policy, updated owner handoff, commercial shadow-trial research and workflow-boundary regression tests. This is automated regression evidence only; it does not prove production-state bootstrap, live-source smoke acceptance, offline backup/restore or four-service commercial acceptance.
 
-PR #67 contains the integrated reviewer security layer, backup/restore primitives, qualification/discovery implementation, regression tests, workflows and operational documentation. These changes are not yet on `main`; no production workflow in this PR is active on the default branch. Keep production dispatch, scheduled execution, reviewer API deployment and all external actions disabled until every operational gate below is evidenced and independently accepted.
+PR #67 was squash-merged into `main` as commit `9c2124cb8baa1ca0b3d9b97284de091a27f101d6` on 29 December 2026. The merged code includes reviewer security primitives, backup/restore workflows, qualification/discovery, regression tests and operational documentation. Merge does not constitute production acceptance. Keep production dispatch, scheduled execution, reviewer API deployment and all external actions disabled until every operational gate below is evidenced and accepted.
 
 
 ## Default-branch governance — 2026-12-28
 
-**Resolved 28 Dec 2026:** GitHub now returns active repository ruleset `Protect main` (ID `30732742`), targeting `~DEFAULT_BRANCH`. It requires one PR approval, dismisses stale approvals after pushes, requires the `pytest` status check, requires review-thread resolution, and blocks deletion and non-fast-forward updates. The `pytest` context was verified against the actual `tests` workflow job and its latest successful run. GitHub also reports `main.protected=true`. Tracking issue [#68](https://github.com/Blacc07/BD-Master/issues/68) was closed after verification. The ruleset's status-check strictness is currently false, so it does not additionally require the PR branch to be up to date with `main`; consider enabling strict checks as a further hardening step.
+**Resolved 28 Dec 2026:** GitHub now returns active repository ruleset `Protect main` (ID `30732742`), targeting `~DEFAULT_BRANCH`. It requires PRs, zero independent approvals (single-maintainer exception), dismisses stale approvals after pushes, requires the `pytest` status check, requires review-thread resolution, and blocks deletion and non-fast-forward updates. The `pytest` context was verified against the actual `tests` workflow job and its latest successful run. GitHub also reports `main.protected=true`. Tracking issue [#68](https://github.com/Blacc07/BD-Master/issues/68) was closed after verification. The ruleset's status-check strictness is currently false, so it does not additionally require the PR branch to be up to date with `main`; consider enabling strict checks as a further hardening step.
 
 ## Default-branch deployment safety — 2026-12-28
 
@@ -20,7 +20,7 @@ The owner reports completing the protected `production-state` environment, main-
 
 **The legacy production entry point on `main` has now been contained.** Security hotfix PR #62 was squash-merged as `b4afaa54d10f4c657560f24ea9a55b3c911463ea`. The current `main` workflow is manual-only, read-only and fail-closed; it does not access secrets, restore or mutate state, publish artifacts, or push branches. Main CI run [#5142](https://github.com/Blacc07/BD-Master/actions/runs/52336376147) passed **340 tests, zero failures**, including the GPG AES-256 round-trip.
 
-The hardened `daily-discovery.yml` and isolated `restore-drill.yml` are included in PR #67 and are not yet on `main`. **Do not dispatch production bootstrap yet.** The hardened workflows and their dependencies still require staged review, synchronization with current `main`, and exact-head CI before integration. No production state branch has been initialized; do not create it manually.
+The hardened `daily-discovery.yml` and isolated `restore-drill.yml` are now on `main` through PR #67. **Do not dispatch production bootstrap yet.** First confirm the owner-configured `production-state` environment and its three distinct environment-only secrets through GitHub Settings; the connected integration cannot inspect secret values or metadata. No production state branch has been independently verified as bootstrapped.
 
 
 ## Current status
@@ -495,3 +495,12 @@ The encrypted state branch is not an independent backup. The zero-budget recover
 - Owner-reported protected environment/secrets configuration is not independently inspectable through the connected GitHub integration. Do not repeat or request secret values.
 - Remaining true first-release acceptance gates: (1) human review/approval and merge; (2) manual live-source smoke on `main`; (3) two controlled encrypted-state runs if persistent state is retained; (4) isolated restore and wrong-key rejection; (5) encrypted offline backup and fresh-target restore; and (6) end-to-end isolated shadow trial with truthful partial/negative outcomes. The current commercial trial is PARTIAL / NOT PASSED, not a four-service buyer pass.
 
+
+
+## Post-integration update — 29 December 2026
+
+- PR #67 merged successfully using squash after exact PR head `996e204bc8f39172a7240d31c3c57648d936a77d` had a successful `pytest` check and GitHub reported the PR clean/mergeable. Main merge commit: `9c2124cb8baa1ca0b3d9b97284de091a27f101d6`.
+- Main-branch push CI run [#52459830014](https://github.com/Blacc07/BD-Master/actions/runs/52459830014) must complete successfully before claiming the integrated main head is verified. At documentation update time it was still in progress.
+- Main protection remains active. `pytest` is required; required approvals are zero because the owner is the sole collaborator. This is a documented single-maintainer exception, not independent review.
+- The first release remains hostless/manual-only. Entra reviewer API, schedules, outreach, trading, custody and payment execution remain disabled/deferred.
+- Remaining acceptance gates: verify main CI; confirm protected `production-state` environment and three distinct environment-only secrets without exposing values; run manual live-source smoke; bootstrap encrypted state; run a second state cycle; run isolated restore and wrong-key rejection; create and restore an encrypted offline backup on a fresh target; and complete the four-service shadow trial. Commercial trial remains PARTIAL / NOT PASSED. Do not claim production-ready until evidence is retained for each applicable gate.
