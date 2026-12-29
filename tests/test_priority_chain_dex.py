@@ -182,7 +182,7 @@ def test_priority_research_routes_evm_contract_observations():
 
 def test_priority_research_rejects_non_evm_chain_for_evm_contract_adapter():
     research = PriorityChainDexResearch(FakeDex())
-    with pytest.raises(ValueError, match="outside"):
+    with pytest.raises(ValueError, match="EVM network"):
         research.fetch_evm_token_observations("solana", "0x" + "a" * 40)
 
 
