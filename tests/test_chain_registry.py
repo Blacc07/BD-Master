@@ -52,3 +52,26 @@ def test_registry_filters_and_summary_are_consistent():
     summary = registry_summary()
     assert summary["total"] == len(CHAIN_REGISTRY)
     assert sum(summary["by_status"].values()) == summary["total"]
+
+
+def test_registry_is_seeded_into_database_with_explicit_status_and_metadata(tmp_path):
+    import sqlite3
+    from pathlib import Path
+    from bd_master.research.chain_registry import seed_chain_registry
+
+    schema = Path(__file__).parents[1] / "src" / "bd_master" / "database" / "schema.sql"
+    db = sqlite3.connect(tmp_path / "registry.sqlite3")
+    db.execute("PRAGMA foreign_keys=ON")
+    db.executescript(schema.read_text(encoding="utf-8"))
+    inserted = seed_chain_registry(db, updated_at="2026-12-29T00:00:00+00:00")
+    assert inserted == len(CHAIN_REGISTRY)
+    assert db.execute("SELECT COUNT(*) FROM chains").fetchone()[0] == len(CHAIN_REGISTRY)
+    ethereum = db.execute(
+        "SELECT integration_status, supported_metrics_json FROM chains WHERE network_id='eip155:1'"
+    ).fetchone()
+    assert ethereum[0] == "PARTIALLY_SUPPORTED"
+    assert "dex_pool_liquidity_usd" in ethereum[1]
+    # Re-seeding is idempotent: no duplicate chain records.
+    seed_chain_registry(db, updated_at="2026-12-29T00:01:00+00:00")
+    assert db.execute("SELECT COUNT(*) FROM chains").fetchone()[0] == len(CHAIN_REGISTRY)
+    db.close()
