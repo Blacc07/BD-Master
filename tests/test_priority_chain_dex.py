@@ -159,3 +159,27 @@ def test_priority_research_routes_hyperliquid_perpetuals_to_native_adapter():
         "native-perp-observation"
     ]
     assert native.coins == ["BTC"]
+
+
+def test_priority_research_routes_evm_contract_observations():
+    class FakeEVM:
+        def __init__(self):
+            self.calls = []
+
+        def fetch_token_observations(self, network_id, address):
+            self.calls.append((network_id, address))
+            return ["evm-contract-observation"]
+
+    evm = FakeEVM()
+    research = PriorityChainDexResearch(FakeDex(), evm_adapter=evm)
+    address = "0x" + "a" * 40
+    assert research.fetch_evm_token_observations("eip155:8453", address) == [
+        "evm-contract-observation"
+    ]
+    assert evm.calls == [("eip155:8453", address)]
+
+
+def test_priority_research_rejects_non_evm_chain_for_evm_contract_adapter():
+    research = PriorityChainDexResearch(FakeDex())
+    with pytest.raises(ValueError, match="outside"):
+        research.fetch_evm_token_observations("solana", "0x" + "a" * 40)
