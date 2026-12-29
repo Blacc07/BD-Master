@@ -62,9 +62,10 @@ class DexScreenerMarketDataProvider:
         if not isinstance(source_url, str):
             raise ValueError("DEX Screener result is missing a secure source URL")
         parsed_url = urlparse(source_url)
-        if (parsed_url.scheme != "https" or not parsed_url.hostname
-                or parsed_url.username or parsed_url.password):
-            raise ValueError("DEX Screener source URL must be a valid HTTPS URL without credentials")
+        if (parsed_url.scheme != "https" or parsed_url.hostname != "api.dexscreener.com"
+                or parsed_url.username or parsed_url.password
+                or parsed_url.port not in (None, 443)):
+            raise ValueError("DEX Screener source URL must use the official HTTPS API host without credentials")
         if not isinstance(pairs, list):
             raise ValueError("DEX Screener result pairs must be a list")
         observations = []
