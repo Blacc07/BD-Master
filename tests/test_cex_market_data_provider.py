@@ -136,3 +136,42 @@ def test_cex_provider_rejects_mislabeled_exchange_adapter():
             provider_id="kraken-public-spot", venue_id="cex:kraken",
             adapter=FakeExchange(), pair_field="product_id", exact_pair="ETH-USD",
         )
+
+
+def test_cex_provider_rejects_negative_or_nonpositive_market_metrics():
+    import pytest
+    exchange = FakeExchange()
+    original = exchange.fetch_snapshot
+
+    def invalid(pair):
+        result = original(pair)
+        result["ticker_24h"]["base_volume"] = -1
+        return result
+
+    exchange.fetch_snapshot = invalid
+    provider = CEXMarketDataProvider(
+        provider_id="coinbase-exchange-public", venue_id="cex:coinbase",
+        adapter=exchange, pair_field="product_id", exact_pair="ETH-USD",
+    )
+    with pytest.raises(ValueError, match="cannot be negative"):
+        provider.fetch_observations("eip155:1", "0xasset")
+
+
+def test_cex_provider_rejects_inverted_top_of_book():
+    import pytest
+    exchange = FakeExchange()
+    original = exchange.fetch_snapshot
+
+    def inverted(pair):
+        result = original(pair)
+        result["order_book"]["best_bid"] = 2502
+        result["order_book"]["best_ask"] = 2501
+        return result
+
+    exchange.fetch_snapshot = inverted
+    provider = CEXMarketDataProvider(
+        provider_id="coinbase-exchange-public", venue_id="cex:coinbase",
+        adapter=exchange, pair_field="product_id", exact_pair="ETH-USD",
+    )
+    with pytest.raises(ValueError, match="best bid cannot exceed"):
+        provider.fetch_observations("eip155:1", "0xasset")
