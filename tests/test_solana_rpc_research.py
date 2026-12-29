@@ -56,5 +56,5 @@ def test_solana_rpc_validates_decoded_public_key_length():
     calls = []
     adapter = SolanaTokenResearch(lambda url, req: calls.append(req))
     with pytest.raises(ValueError, match="base58"):
-        adapter.fetch_token_observations("11111111111111111111111111111111")
+        adapter.fetch_token_observations("1111111111111111111111111111111")
     assert calls == []
