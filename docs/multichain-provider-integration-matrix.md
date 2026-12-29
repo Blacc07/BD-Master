@@ -59,3 +59,10 @@ This matrix distinguishes code integration from operational and legal approval. 
 The TRON adapter now supports read-only `triggerconstantcontract` calls for TRC-20 `name()`, `symbol()`, `decimals()` and `totalSupply()`. It validates Base58Check or hex contract and caller addresses, validates ABI response shape and bounds dynamic string decoding, and records raw total supply separately from decimals. No token transfers, signing or transaction submission are performed.
 
 The TON adapter now supports read-only `runGetMethod(get_jetton_data)` for an exact raw-format Jetton master address. It extracts raw total supply and the TVM mintable flag from the stack, validates the stack types and values, and does not infer decimal-adjusted supply or user activity. Both adapters retain `UNVERIFIED` status pending independent contract/project identity verification.
+
+
+### Operator-invoked historical snapshot collection
+
+`bd_master.research.market_snapshot_collector.collect_market_snapshots` now provides a bounded collection primitive. It accepts explicit provider/network/asset requests, enforces a configurable request cap, rejects duplicate or unconfigured providers, validates every observation against the exact requested identity, records per-request failures, and persists valid observations through the repository with freshness metadata. A malformed batch is rejected as a whole for that request.
+
+The collector deliberately has no background schedule and performs no automatic token discovery. Operators control cadence and asset selection; repeated invocations create timestamped history in the append-only observation store. Historical coverage accumulates only after successful collection over time. It does not fabricate backfill or imply 30-day coverage. Provider and network registry foreign keys remain mandatory.
