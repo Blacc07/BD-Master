@@ -64,13 +64,13 @@ For the initial 13, Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, Avalanch
 | L1 | Ethereum | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
 | L1 | Solana | PARTIALLY_SUPPORTED | Native finalized slot + exact SPL mint supply and address-driven DEX pair data; no transaction-history indexer |
 | L1 | BNB Smart Chain | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
-| L1 | TRON | RESEARCH_ONLY | No TRON adapter |
+| L1 | TRON | PARTIALLY_SUPPORTED | Native block height + native TRX account balance; no TRC-20 balance/transfer indexer |
 | L1 | Hyperliquid | PARTIALLY_SUPPORTED | Native perp mark/oracle price, funding, open interest and 24h notional context; no depth snapshots or historical candles |
 | L1 | Avalanche | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
 | L1 | Sui | PARTIALLY_SUPPORTED | Native Move coin metadata + total supply and address-driven DEX pair data; no transaction history |
-| L1 | Aptos | RESEARCH_ONLY | No Aptos adapter |
+| L1 | Aptos | PARTIALLY_SUPPORTED | Legacy CoinInfo decimals + ledger version; no modern Fungible Asset coverage or transaction history |
 | L1 | Cardano | RESEARCH_ONLY | No Cardano indexer |
-| L1 | TON | RESEARCH_ONLY | No TON adapter |
+| L1 | TON | PARTIALLY_SUPPORTED | Masterchain sequence + exact raw-format account balance; no jetton supply or transaction history |
 | L1 | NEAR | RESEARCH_ONLY | No NEAR adapter |
 | L1 | XRP Ledger | RESEARCH_ONLY | No XRPL adapter |
 | L1 | Stellar | RESEARCH_ONLY | No Horizon/Soroban adapter |
@@ -108,7 +108,7 @@ For the initial 13, Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, Avalanch
 | DEX Screener | DEX | Public no-key endpoints in adapter | Pair lookup by exact chain slug + token address; liquidity, 24h volume, buys/sells, price when returned | Terms and redistribution rights require review before production reliance |
 | Sourcify | Contract identity | Public no-key endpoint in adapter | EVM verified-contract registry lookup | Terms / attribution review required |
 | DefiLlama Stablecoins | On-chain context | Public no-key endpoint in adapter | Aggregate stablecoin supply context only; explicitly not payment activity | Terms and commercial-use review required |
-| Binance Spot | CEX | Public no-key market endpoints | Exact-symbol ticker and order book for one venue | Terms review required; not default market source |
+| Binance Spot | CEX | Public no-key market endpoints | Exact-symbol ticker and order book for one venue | Terms review required; not default market source |\n| Kraken Spot | CEX | Public no-key Ticker and Depth endpoints | Exact-pair 24h base volume, best bid/ask, spread and top-level quote notional | Terms and commercial-use review required; no redistribution approval assumed |\n| Coinbase Exchange | CEX | Public no-key product stats and level-1 book endpoints | Exact-product 24h base volume, best bid/ask, spread and top-level quote notional | Terms and commercial-use review required; no redistribution approval assumed |
 | GeckoTerminal | DEX | Not integrated | Candidate provider for further evaluation | Do not assume unrestricted commercial API |
 | CoinGecko | Asset identity / market | Demo API free, 100 calls/min and 10,000 calls/month | Candidate for asset identity and market context; not integrated | Current official licensing FAQ says free Demo/keyless access does not include commercial rights; exclude from $0 commercial dependency unless license changes |
 | RootData | Project / people | Not integrated | Candidate; access and licensing unclear for this budget | Do not scrape or bypass |
@@ -150,7 +150,7 @@ Initial implementation acceptance for this increment:
 
 Not yet accepted:
 - Live response evidence for one real token on every network marked SUPPORTED (none marked SUPPORTED).
-- Generic chain-specific on-chain adapters, full DEX token discovery, multi-CEX comparison, 30-day historical DEX metrics, decision-maker integration, and independent commercial-use approval.
+- Generic chain-specific on-chain adapters, full DEX token discovery, multi-CEX live market corroboration, 7/30-day historical DEX metrics, decision-maker integration, and independent commercial-use approval.
 - A $0 free endpoint being technically accessible does not prove its commercial rights.
 
 ## Next engineering increments
@@ -158,5 +158,15 @@ Not yet accepted:
 1. Add provider policy/terms metadata and live endpoint health probes with cache, bounded rate limits and quota telemetry.
 2. Add an explicit multi-provider observation normalizer and conflict detector.
 3. Add chain-specific on-chain adapters in priority order only after source terms and live response tests.
-4. Expand DEX history and independent CEX sources.
+4. Expand DEX history, add comparable CEX normalization across Binance/Kraken/Coinbase, and validate pair/quote asset identity before comparing values.
 5. Add evidence-gated links to qualification; preserve existing hard gates and human review.
+
+
+### Independent CEX adapters (incremental implementation)
+
+The research layer now contains three separate read-only CEX adapters:
+- Binance Spot: exact uppercase symbol, rolling 24-hour ticker and configurable order-book depth.
+- Kraken Spot: exact caller-supplied pair, rolling 24-hour base volume and public depth snapshot.
+- Coinbase Exchange: exact caller-supplied product ID, 24-hour base volume and level-1 book snapshot.
+
+Kraken and Coinbase are exposed through the priority-chain research facade as separate provider calls. These adapters intentionally do not guess which exchange pair belongs to a project token. Their outputs are not yet persisted as normalized MarketObservation rows or automatically reconciled across exchanges; quote currency, product identity, timestamps and measurement windows must be normalized before cross-venue comparisons. Public endpoint availability does not settle commercial-use or redistribution rights. All three sources remain subject to terms review, and no paid API has been added.
