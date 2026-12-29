@@ -75,3 +75,18 @@ After the trial, run the full regression suite, verify the database and backup,
 review logs/retries/errors, and preserve the trial report for release review.
 Production schedules remain disabled until the repository owner explicitly
 approves the release and the operational controls are verified.
+
+
+## Current owner-authorized research intake — 29 December 2026
+
+The owner explicitly approved public-source research and internal shadow qualification. This is not authorization for external outreach or commercial commitments.
+
+Current strongest candidates and controls are documented in [target dossiers, sections 14–15](target-dossiers-2026-12-28.md):
+
+- **Market making:** Lido DAO has a first-party, treasury-authorized contingent CEX market-making mandate with stated inventory and retainer caps; the mandate is conditional and provider selection/activation are not confirmed.
+- **Market making:** SSV Network DIP-60 proposes an additional external market maker, 250,000 SSV inventory allocation and 12–18 month commercial agreement; approval, funding and provider-selection status require current confirmation.
+- **DEX liquidity:** Livepeer's Arrakis/Uniswap v4 IDOL proposal is a historical pre-proposal with explicit external DEX liquidity-management scope; accessible evidence does not establish that it was approved or remains open, so it is stale and excluded from current qualified counts.
+- **HFT:** Blue Coast's HFT desk leadership vacancy is internal build, and Raven's BD role is a market-making provider's customer-acquisition activity. Neither is an outsourced HFT buyer.
+- **Crypto payments:** Fuze's Nigeria payment-network build and pawaPay's Head of Crypto role show internal product/partner sourcing, not an RFP for an external crypto-payment integration supplier. Visa's stablecoin platform is provider/channel activity.
+
+**Trial result so far: PARTIAL / NOT PASSED.** We have multiple real, source-attributed signals and strong negative controls, but no verified external HFT procurement buyer, no currently open CEX/DEX managed-liquidity RFP, and no funded crypto-payment integration procurement buyer. A funded contingent market-making authorization is a qualified review candidate, not a signed contract. Do not lower thresholds or claim a four-service buyer pass. The final end-to-end software trial still requires the manual live-source smoke, isolated database execution, review/qualification/export reconciliation and retained run evidence after PR integration.
