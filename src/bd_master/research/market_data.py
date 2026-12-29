@@ -119,8 +119,15 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
         by_venue: dict[str, list[MarketObservation]] = {}
         for row in rows:
             by_venue.setdefault(row.venue_id, []).append(row)
-        values = [float(row.value) for row in rows if row.value is not None]
-        multiple_venues = len(by_venue) > 1
+        # Stale or explicitly unavailable observations remain in the audit
+        # output, but must not influence current cross-venue comparisons.
+        eligible_rows = [
+            row for row in rows
+            if row.verification_status not in {"STALE", "UNAVAILABLE"}
+        ]
+        values = [float(row.value) for row in eligible_rows if row.value is not None]
+        eligible_venues = {row.venue_id for row in eligible_rows}
+        multiple_venues = len(eligible_venues) > 1
         is_price = key[2] == "cex_last_price"
         dispersion = None
         time_mismatch = False
@@ -128,7 +135,7 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
             from datetime import datetime
             try:
                 stamps = [datetime.fromisoformat(row.retrieved_at.replace("Z", "+00:00"))
-                          for row in rows]
+                          for row in eligible_rows]
                 # Naive timestamps cannot be safely compared with aware UTC
                 # timestamps and must never be treated as simultaneous.
                 if any(stamp.tzinfo is None or stamp.utcoffset() is None for stamp in stamps):
@@ -148,18 +155,23 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
         results.append({
             "identity": key,
             "venues": sorted(by_venue),
+            "eligible_venues": sorted(eligible_venues),
+            "excluded_observation_count": len(rows) - len(eligible_rows),
             "comparison_type": "cross_venue_price_dispersion" if is_price else "venue_specific_metric",
             "status": "DIVERGENT" if divergent else (
                 "TIME_MISMATCH" if time_mismatch else (
                     "UNAVAILABLE" if not values else (
-                        "COMPARABLE" if multiple_venues and is_price else (
-                            "VENUE_SPECIFIC" if multiple_venues else "SINGLE_VENUE"
+                        "INSUFFICIENT_FRESH_DATA" if len(eligible_venues) < 2 and len(by_venue) > 1 else (
+                            "COMPARABLE" if multiple_venues and is_price else (
+                                "VENUE_SPECIFIC" if multiple_venues else "SINGLE_VENUE"
+                            )
                         )
                     )
                 )
             ),
             "price_dispersion_fraction": dispersion,
             "observations": rows,
+            "eligible_observations": eligible_rows,
             "values": values,
         })
     return {"groups": results,
