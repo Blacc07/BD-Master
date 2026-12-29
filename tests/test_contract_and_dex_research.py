@@ -84,3 +84,45 @@ def test_dexscreener_rejects_malformed_numeric_metrics():
     payload = [{"liquidity": {"usd": "NaN"}}]
     with pytest.raises(ResearchSourceUnavailable):
         DexScreenerTokenPairs(lambda url: payload).fetch_pairs("ethereum", ADDRESS)
+
+
+def test_token_discovery_filters_priority_chains_and_deduplicates_feeds():
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenDiscovery
+
+    address = "0x" + "d" * 40
+    profile = {"chainId": "ethereum", "tokenAddress": address,
+               "url": "https://dexscreener.com/ethereum/example",
+               "description": "Example project", "links": [{"type": "website", "url": "https://example.org"}]}
+    boost = {"chainId": "ethereum", "tokenAddress": address, "url": profile["url"]}
+    other_chain = {"chainId": "bitcoin", "tokenAddress": "a" * 32}
+    responses = {
+        "token-profiles": [profile, other_chain],
+        "token-boosts/latest": [boost],
+        "token-boosts/top": [],
+    }
+
+    def fetch(url):
+        return next(value for key, value in responses.items() if key in url)
+
+    result = DexScreenerTokenDiscovery(fetch).discover(["ethereum"])
+    assert result["candidate_count"] == 1
+    candidate = result["candidates"][0]
+    assert candidate["token_address"] == address
+    assert set(candidate["discovery_signals"]) == {"profiles", "latest_boosts"}
+    assert "promotion-biased" in result["coverage_warning"]
+
+
+def test_token_discovery_never_claims_exhaustive_coverage():
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenDiscovery
+
+    result = DexScreenerTokenDiscovery(lambda url: []).discover(["solana"], include_boosts=False)
+    assert result["candidate_count"] == 0
+    assert "not exhaustive" in result["coverage_warning"]
+
+
+@pytest.mark.parametrize("chains", [[], ["Ethereum"], ["bad/slug"]])
+def test_token_discovery_rejects_invalid_chain_allowlist(chains):
+    from bd_master.sources.contract_and_dex_research import DexScreenerTokenDiscovery
+
+    with pytest.raises(ValueError):
+        DexScreenerTokenDiscovery(lambda url: []).discover(chains)
