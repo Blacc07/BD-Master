@@ -47,22 +47,30 @@ class _TTLJsonCache:
         self._entries = {}
         self._lock = threading.RLock()
 
-    def __call__(self, url: str):
+    def fetch_with_metadata(self, url: str):
         if self._ttl == 0:
-            return self._fetch_json(url)
+            payload = self._fetch_json(url)
+            return deepcopy(payload), datetime.now(timezone.utc).isoformat()
         now = time.monotonic()
         with self._lock:
             entry = self._entries.get(url)
             if entry and now < entry[0]:
-                return deepcopy(entry[1])
+                return deepcopy(entry[1]), entry[2]
             if entry:
                 self._entries.pop(url, None)
         payload = self._fetch_json(url)
+        retrieved_at = datetime.now(timezone.utc).isoformat()
         with self._lock:
-            self._entries[url] = (time.monotonic() + self._ttl, deepcopy(payload))
+            self._entries[url] = (
+                time.monotonic() + self._ttl, deepcopy(payload), retrieved_at
+            )
             while len(self._entries) > self._max_entries:
                 self._entries.pop(next(iter(self._entries)))
-        return deepcopy(payload)
+        return deepcopy(payload), retrieved_at
+
+    def __call__(self, url: str):
+        payload, _ = self.fetch_with_metadata(url)
+        return payload
 
 
 def _read_json(url: str, *, not_found_is_none: bool = False):
@@ -187,7 +195,7 @@ class DexScreenerTokenPairs:
             f"{DEXSCREENER_BASE}/token-pairs/v1/"
             f"{quote(chain_id, safe='')}/{quote(token_address, safe='')}"
         )
-        payload = self._fetch_json(url)
+        payload, source_retrieved_at = self._fetch_json.fetch_with_metadata(url)
         if not isinstance(payload, list):
             raise ResearchSourceUnavailable("Unexpected DEX Screener token-pairs response")
 
@@ -258,7 +266,7 @@ class DexScreenerTokenPairs:
             "source_reliability": self.source_reliability,
             "chain_id": chain_id,
             "token_address": token_address,
-            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "observed_at": source_retrieved_at,
             "source_url": url,
             "pair_count": len(pairs),
             "pairs": pairs,
@@ -323,7 +331,7 @@ class DexScreenerTokenDiscovery:
         sources = []
         for endpoint_name in endpoint_names:
             url = self.ENDPOINTS[endpoint_name]
-            payload = self._fetch_json(url)
+            payload, source_retrieved_at = self._fetch_json.fetch_with_metadata(url)
             if not isinstance(payload, list):
                 raise ResearchSourceUnavailable(
                     f"Unexpected DEX Screener {endpoint_name} response"
@@ -377,7 +385,7 @@ class DexScreenerTokenDiscovery:
                     row["discovery_signals"].append(endpoint_name)
                 row["signal_sources"][endpoint_name] = {
                     "source_url": url,
-                    "observed_at": datetime.now(timezone.utc).isoformat(),
+                    "observed_at": source_retrieved_at,
                 }
                 if candidate_url:
                     row["url"] = candidate_url
