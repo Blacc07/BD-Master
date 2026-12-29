@@ -105,6 +105,11 @@ def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider]
                     raise ValueError("provider observation retrieved_at must be ISO-8601") from exc
                 if retrieved.tzinfo is None or retrieved.utcoffset() is None:
                     raise ValueError("provider observation retrieved_at must include a timezone")
+                from datetime import timezone, timedelta
+                retrieved_utc = retrieved.astimezone(timezone.utc)
+                now_utc = datetime.now(timezone.utc)
+                if retrieved_utc > now_utc + timedelta(minutes=5):
+                    raise ValueError("provider observation retrieved_at cannot be in the future")
                 period_stamps = []
                 for period_value in (row.period_start, row.period_end):
                     if period_value is not None:
@@ -119,6 +124,8 @@ def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider]
                         period_stamps.append(period_stamp)
                 if len(period_stamps) == 2 and period_stamps[0] > period_stamps[1]:
                     raise ValueError("provider observation period_start must not be after period_end")
+                if period_stamps and period_stamps[-1].astimezone(timezone.utc) > retrieved_utc + timedelta(minutes=5):
+                    raise ValueError("provider observation measurement period cannot end in the future")
                 validated_rows.append(row)
             observations.extend(validated_rows)
         except Exception as exc:
