@@ -12,9 +12,9 @@ This matrix distinguishes code integration from operational and legal approval. 
 | Base | `eip155:8453` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; DEX pair snapshots | No full indexer or historical candles | PARTIALLY_SUPPORTED |
 | Arbitrum One | `eip155:42161` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; DEX pair snapshots | No full indexer or historical candles | PARTIALLY_SUPPORTED |
 | Polygon PoS | `eip155:137` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; DEX pair snapshots | Polygon zkEVM and other Polygon networks are not implied | PARTIALLY_SUPPORTED |
-| TRON | `tron` | TRON full-node API; DEX Screener | Latest block height, native TRX account balance; DEX pair snapshots | TRC-20 decimals and raw totalSupply() now supported for a supplied exact contract address; transfers, holders and token discovery not yet integrated | PARTIALLY_SUPPORTED |
+| TRON | `tron` | TRON full-node API; DEX Screener | Latest block height, native TRX account balance, TRC-20 name/symbol/decimals/raw total supply for exact contract and caller addresses; DEX pair snapshots | TRC-20 decimals and raw totalSupply() now supported for a supplied exact contract address; transfers, holders and token discovery not yet integrated | PARTIALLY_SUPPORTED |
 | Avalanche C-Chain | `eip155:43114` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; DEX pair snapshots | No full indexer or historical candles | PARTIALLY_SUPPORTED |
-| TON | `ton` | TON Center v2; DEX Screener | Masterchain sequence, raw-format account balance; DEX pair snapshots | Jetton master raw total_supply and mintable flag now supported for an exact master address; decimals, transfers, holders and token discovery not integrated | PARTIALLY_SUPPORTED |
+| TON | `ton` | TON Center v2; DEX Screener | Masterchain sequence, raw-format account balance, Jetton raw total supply and mintable flag for exact master address; DEX pair snapshots | Jetton master raw total_supply and mintable flag now supported for an exact master address; decimals, transfers, holders and token discovery not integrated | PARTIALLY_SUPPORTED |
 | Sui | `sui` | Sui public fullnode; DEX Screener | Latest checkpoint, exact Move coin metadata and total supply; DEX pair snapshots | No transaction history or holder analytics | PARTIALLY_SUPPORTED |
 | Aptos | `aptos` | Aptos REST; DEX Screener | Ledger version, legacy CoinInfo metadata, Fungible Asset metadata decimals; DEX pair snapshots | Supply, balances, holders and transaction history not integrated | PARTIALLY_SUPPORTED |
 | OP Mainnet | `eip155:10` | PublicNode JSON-RPC; DEX Screener | Chain ID, block height, bytecode, ERC-20 supply/decimals; DEX pair snapshots | No full indexer or historical candles | PARTIALLY_SUPPORTED |
@@ -49,7 +49,7 @@ This matrix distinguishes code integration from operational and legal approval. 
 
 - Add TRC-20 contract metadata and read-only supply/balance observations with strict address and ABI validation.
 - Add TON Jetton master metadata and supply observations with exact master-address identity.
-- Add a scheduled, operator-controlled snapshot collector with caching, bounded retention and per-provider backoff.
+- Add operator-invoked snapshot collection with caching, bounded requests, explicit cadence and per-provider backoff.
 - Validate all source responses in live smoke tests; keep those tests opt-in and safe for shared public endpoints.
 - Integrate market evidence into the existing service-specific qualification pipeline only after independent project/company identity and commercial buying signals are present.
 
