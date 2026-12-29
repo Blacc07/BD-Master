@@ -81,7 +81,12 @@ def test_dexscreener_rejects_malformed_identifiers(chain, address):
 
 
 def test_dexscreener_rejects_malformed_numeric_metrics():
-    payload = [{"liquidity": {"usd": "NaN"}}]
+    payload = [{
+        "chainId": "ethereum", "pairAddress": "0x" + "1" * 40,
+        "baseToken": {"address": ADDRESS},
+        "quoteToken": {"address": "0x" + "2" * 40},
+        "liquidity": {"usd": "NaN"},
+    }]
     with pytest.raises(ResearchSourceUnavailable):
         DexScreenerTokenPairs(lambda url: payload).fetch_pairs("ethereum", ADDRESS)
 
