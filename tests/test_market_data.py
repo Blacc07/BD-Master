@@ -1,0 +1,53 @@
+from dataclasses import replace
+
+import pytest
+
+from bd_master.research.market_data import MarketObservation, compare_observations
+
+
+def observation(provider, value):
+    return MarketObservation(
+        network_id="eip155:1", asset_identifier="0x" + "a" * 40,
+        venue_id="uniswap-v3", metric_name="pool_liquidity",
+        value=value, unit="USD", period_start=None, period_end=None,
+        provider_id=provider, source_url=f"https://{provider}.example/data",
+        retrieved_at="2026-12-29T00:00:00+00:00",
+        verification_status="UNVERIFIED",
+    )
+
+
+def test_market_observation_requires_exact_identity_and_source_provenance():
+    with pytest.raises(ValueError, match="network_id"):
+        MarketObservation("", "asset", "venue", "metric", 1, "USD", None, None,
+                          "provider", "https://provider.example", "2026-12-29T00:00:00Z",
+                          "UNVERIFIED")
+
+
+def test_missing_metric_is_none_not_zero_and_is_unavailable():
+    item = replace(observation("provider-a", None), verification_status="UNAVAILABLE")
+    result = compare_observations([item])
+    assert result["groups"][0]["status"] == "UNAVAILABLE"
+    assert result["groups"][0]["values"] == []
+
+
+def test_provider_disagreement_is_preserved_and_flagged():
+    a, b = observation("provider-a", 100_000), observation("provider-b", 140_000)
+    result = compare_observations([a, b])
+    assert result["conflict_count"] == 1
+    group = result["groups"][0]
+    assert group["status"] == "CONFLICTING"
+    assert {row.provider_id for row in group["observations"]} == {"provider-a", "provider-b"}
+
+
+def test_close_provider_values_are_not_flagged_as_material_conflict():
+    result = compare_observations([observation("provider-a", 100), observation("provider-b", 100.5)])
+    assert result["conflict_count"] == 0
+    assert result["groups"][0]["status"] == "PARTIALLY_VERIFIED"
+
+
+def test_different_venues_or_periods_are_not_compared():
+    a = observation("provider-a", 100)
+    b = replace(observation("provider-b", 500), venue_id="sushiswap")
+    result = compare_observations([a, b])
+    assert len(result["groups"]) == 2
+    assert result["conflict_count"] == 0
