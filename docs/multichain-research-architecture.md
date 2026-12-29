@@ -183,3 +183,10 @@ Cross-venue CEX comparisons use `compare_cross_venue_observations`, which groups
 
 
 CEX observation persistence compatibility: normalized exchange snapshots require the caller to supply the exact underlying chain/network ID as well as the exchange venue, asset identifier and quote currency. This matches the `market_observations.network_id -> chains.network_id` foreign key; exchange names belong in `venue_id`, not in a fabricated blockchain namespace. The caller must only persist observations against a network already present in the Chain Registry. A CEX listing alone does not prove the asset's canonical chain contract; token identity verification remains a separate prerequisite.
+
+
+### Persistent normalized market evidence
+
+`SQLiteRepository.save_market_observations` persists normalized `MarketObservation` rows to the existing `market_observations` table. The network and provider must already be registered; invalid foreign keys fail closed. The method validates credential-free HTTPS provenance, timezone-aware retrieval timestamps, finite values, and derives `FRESH` / `STALE` using a configurable freshness window (15 minutes by default). Old observations are retained and marked stale rather than dropped. `list_market_observations` supports exact network, asset and metric filters with a bounded result limit.
+
+This storage path is append-only and deliberately has no qualification side effects. Rows remain `UNVERIFIED` unless a separate review process changes their evidence status; persistence is not commercial qualification. Provider registration and commercial-use assessment remain prerequisites, and a missing provider/network is rejected by the database foreign keys.
