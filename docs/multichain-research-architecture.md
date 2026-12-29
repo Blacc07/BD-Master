@@ -60,12 +60,12 @@ For the initial 13, Ethereum, BNB Smart Chain, Base, Arbitrum, Polygon, Avalanch
 |---|---|---|---|
 | L1 | Bitcoin | RESEARCH_ONLY | No UTXO adapter |
 | L1 | Ethereum | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
-| L1 | Solana | PARTIALLY_SUPPORTED | Address-driven DEX pair data; no Solana RPC/indexer |
+| L1 | Solana | PARTIALLY_SUPPORTED | Native finalized slot + exact SPL mint supply and address-driven DEX pair data; no transaction-history indexer |
 | L1 | BNB Smart Chain | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
 | L1 | TRON | RESEARCH_ONLY | No TRON adapter |
 | L1 | Hyperliquid | PARTIALLY_SUPPORTED | Native perp mark/oracle price, funding, open interest and 24h notional context; no depth snapshots or historical candles |
 | L1 | Avalanche | PARTIALLY_SUPPORTED | Address-driven DEX pairs plus chain-ID-checked public RPC for code, block height and ERC-20 supply; no full indexer |
-| L1 | Sui | RESEARCH_ONLY | No Sui adapter |
+| L1 | Sui | PARTIALLY_SUPPORTED | Native Move coin metadata + total supply and address-driven DEX pair data; no transaction history |
 | L1 | Aptos | RESEARCH_ONLY | No Aptos adapter |
 | L1 | Cardano | RESEARCH_ONLY | No Cardano indexer |
 | L1 | TON | RESEARCH_ONLY | No TON adapter |
