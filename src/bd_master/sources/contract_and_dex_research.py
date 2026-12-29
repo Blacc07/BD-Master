@@ -172,8 +172,8 @@ class DexScreenerTokenPairs:
     name = "DEX Screener token-pair market data"
     source_reliability = 0.85
 
-    def __init__(self, fetch_json=_read_json, *, cache_ttl_seconds: float = 15.0):
-        self._fetch_json = _TTLJsonCache(fetch_json, ttl_seconds=cache_ttl_seconds)
+    def __init__(self, fetch_json=_read_json, *, cache_ttl_seconds: float = 15.0, cache_max_entries: int = 256):
+        self._fetch_json = _TTLJsonCache(fetch_json, ttl_seconds=cache_ttl_seconds, max_entries=cache_max_entries)
 
     def fetch_pairs(self, chain_id: str, token_address: str) -> dict:
         if not isinstance(chain_id, str) or not _CHAIN_SLUG.fullmatch(chain_id):
