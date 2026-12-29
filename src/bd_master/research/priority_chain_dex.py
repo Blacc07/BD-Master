@@ -77,6 +77,8 @@ class PriorityChainDexResearch:
     def fetch_evm_token_observations(self, network_id: str, token_address: str) -> list[MarketObservation]:
         """Fetch chain-verified contract observations on configured EVM networks."""
         self.provider_slug(network_id)
+        if not network_id.startswith("eip155:"):
+            raise ValueError("EVM contract adapter requires an EVM network")
         return self.evm_adapter.fetch_token_observations(network_id, token_address)
 
     def fetch_sui_coin_observations(self, coin_type: str) -> list[MarketObservation]:
