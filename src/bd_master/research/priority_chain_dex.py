@@ -8,7 +8,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from bd_master.research.chain_registry import get_chain
-from bd_master.research.market_data import MarketObservation\nfrom bd_master.research.cex_observations import normalize_spot_snapshot
+from bd_master.research.market_data import MarketObservation
+from bd_master.research.cex_observations import normalize_spot_snapshot
 from bd_master.sources.hyperliquid_research import HyperliquidPerpetualMarkets
 from bd_master.sources.evm_rpc_research import EVMTokenContractResearch
 from bd_master.sources.solana_rpc_research import SolanaTokenResearch
@@ -91,7 +92,15 @@ class PriorityChainDexResearch:
             raise ValueError("EVM contract adapter requires an EVM network")
         return self.evm_adapter.fetch_token_observations(network_id, token_address)
 
-    def fetch_coinbase_observations(self, product_id: str, *, base_asset: str, quote_currency: str) -> list[MarketObservation]:\n        snapshot = self.fetch_coinbase_spot_snapshot(product_id)\n        return normalize_spot_snapshot(snapshot, exchange_id="coinbase", asset_identifier=base_asset, quote_currency=quote_currency)\n\n    def fetch_kraken_observations(self, pair: str, *, base_asset: str, quote_currency: str, depth: int = 100) -> list[MarketObservation]:\n        snapshot = self.fetch_kraken_spot_snapshot(pair, depth=depth)\n        return normalize_spot_snapshot(snapshot, exchange_id="kraken", asset_identifier=base_asset, quote_currency=quote_currency)\n\n    def fetch_coinbase_spot_snapshot(self, product_id: str) -> dict:
+    def fetch_coinbase_observations(self, product_id: str, *, base_asset: str, quote_currency: str) -> list[MarketObservation]:
+        snapshot = self.fetch_coinbase_spot_snapshot(product_id)
+        return normalize_spot_snapshot(snapshot, exchange_id="coinbase", asset_identifier=base_asset, quote_currency=quote_currency)
+
+    def fetch_kraken_observations(self, pair: str, *, base_asset: str, quote_currency: str, depth: int = 100) -> list[MarketObservation]:
+        snapshot = self.fetch_kraken_spot_snapshot(pair, depth=depth)
+        return normalize_spot_snapshot(snapshot, exchange_id="kraken", asset_identifier=base_asset, quote_currency=quote_currency)
+
+    def fetch_coinbase_spot_snapshot(self, product_id: str) -> dict:
         """Fetch an exact Coinbase Exchange product as an independent CEX data point."""
         return self.coinbase_adapter.fetch_snapshot(product_id)
 
