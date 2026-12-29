@@ -99,3 +99,27 @@ def test_cex_provider_persists_through_shared_snapshot_collector(tmp_path):
     assert len(persisted) == 9
     assert {row["provider_id"] for row in persisted} == {"coinbase-exchange-public"}
     assert {row["venue_id"] for row in persisted} == {"cex:coinbase"}
+
+
+def test_cex_bridge_preserves_multilevel_depth_when_source_exposes_it():
+    exchange = FakeExchange()
+    original = exchange.fetch_snapshot
+
+    def with_depth(pair):
+        result = original(pair)
+        result["order_book"]["bid_depth_quote_notional"] = 25000.0
+        result["order_book"]["ask_depth_quote_notional"] = 27000.0
+        return result
+
+    exchange.fetch_snapshot = with_depth
+    provider = CEXMarketDataProvider(
+        provider_id="binance-public-spot", venue_id="cex:binance",
+        adapter=exchange, pair_field="product_id", exact_pair="ETH-USD",
+        base_asset_unit="ETH", quote_asset_unit="USD",
+    )
+    rows = provider.fetch_observations("eip155:1", "0xasset")
+    bid_depth = next(row for row in rows if row.metric_name == "cex_bid_depth_quote_notional")
+    ask_depth = next(row for row in rows if row.metric_name == "cex_ask_depth_quote_notional")
+    assert bid_depth.value == 25000.0
+    assert ask_depth.value == 27000.0
+    assert bid_depth.unit == ask_depth.unit == "USD"
