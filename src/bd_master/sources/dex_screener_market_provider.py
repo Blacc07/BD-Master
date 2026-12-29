@@ -5,6 +5,10 @@ signals are not ownership evidence; this adapter never qualifies a company.
 """
 from __future__ import annotations
 
+import math
+from datetime import datetime
+from urllib.parse import urlparse
+
 from bd_master.research.market_data import MarketObservation
 from bd_master.sources.contract_and_dex_research import DexScreenerTokenPairs
 
@@ -49,8 +53,18 @@ class DexScreenerMarketDataProvider:
         pairs = result.get("pairs")
         if not isinstance(observed_at, str) or not observed_at.strip():
             raise ValueError("DEX Screener result is missing its observation timestamp")
-        if not isinstance(source_url, str) or not source_url.startswith("https://"):
+        try:
+            timestamp = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("DEX Screener observation timestamp must be ISO-8601") from exc
+        if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+            raise ValueError("DEX Screener observation timestamp must include a timezone")
+        if not isinstance(source_url, str):
             raise ValueError("DEX Screener result is missing a secure source URL")
+        parsed_url = urlparse(source_url)
+        if (parsed_url.scheme != "https" or not parsed_url.hostname
+                or parsed_url.username or parsed_url.password):
+            raise ValueError("DEX Screener source URL must be a valid HTTPS URL without credentials")
         if not isinstance(pairs, list):
             raise ValueError("DEX Screener result pairs must be a list")
         observations = []
@@ -92,6 +106,12 @@ class DexScreenerMarketDataProvider:
             venue_id = f"dex:{dex_id}:{pair_address}"
             for field, metric, unit in metrics:
                 value = pair.get(field)
+                if value is not None:
+                    if (isinstance(value, bool) or not isinstance(value, (int, float))
+                            or not math.isfinite(float(value)) or value < 0):
+                        raise ValueError(f"DEX Screener returned an invalid non-negative metric: {field}")
+                    if field in {"buys_24h", "sells_24h"} and not isinstance(value, int):
+                        raise ValueError(f"DEX Screener transaction count must be an integer: {field}")
                 observations.append(MarketObservation(
                     network_id=network_id,
                     asset_identifier=asset_identifier,
