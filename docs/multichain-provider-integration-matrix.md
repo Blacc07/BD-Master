@@ -165,3 +165,8 @@ The shared snapshot collector rejects provider timestamps more than five minutes
 ### Exact asset identifier validation at the DEX boundary
 
 Before any DEX Screener lookup, the adapter validates the requested asset identifier against its network format: EVM networks require a 20-byte hexadecimal contract address; Solana requires a base58 mint-like identifier; TRON requires a Base58Check-style `T` address shape; Sui and Aptos require Move type identifiers. TON and Hyperliquid currently retain bounded provider-specific identifiers and should not be treated as canonicalized until dedicated format adapters are implemented. Invalid identifiers fail before network access. This prevents malformed symbols, truncated addresses and cross-network identifiers from being mistaken for exact token identity.
+
+
+### Free-source request efficiency
+
+DEX Screener token-pair and discovery adapters now use a bounded per-adapter in-memory GET cache (default 15-second TTL, 256 entries; configurable within strict bounds and disableable with TTL zero). Cached payloads are deep-copied to prevent callers mutating shared cache state. This reduces repeated identical requests while keeping market snapshots short-lived. It is not a substitute for a provider-wide distributed rate limiter; parallel independent adapter instances/processes still need orchestration-level quota coordination.
