@@ -97,3 +97,23 @@ def test_collector_enforces_request_bound_and_unique_provider_ids():
         ], max_requests=1)
     with pytest.raises(ValueError, match="unique"):
         collect_market_snapshots(Repository(), [Provider(), Provider()], [])
+
+
+@pytest.mark.parametrize("freshness_window", [0, -1, True, 1.5, "900", 31 * 24 * 60 * 60 + 1])
+def test_collector_rejects_invalid_freshness_window_before_provider_calls(freshness_window):
+    provider = Provider()
+    with pytest.raises(ValueError, match="freshness_window_seconds"):
+        collect_market_snapshots(
+            Repository(), [provider],
+            [SnapshotRequest("provider-a", "eip155:1", "0xabc")],
+            freshness_window_seconds=freshness_window,
+        )
+    assert provider.calls == []
+
+
+def test_collector_rejects_provider_without_fetch_contract():
+    class InvalidProvider:
+        provider_id = "invalid"
+
+    with pytest.raises(ValueError, match="fetch_observations"):
+        collect_market_snapshots(Repository(), [InvalidProvider()], [])
