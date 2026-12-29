@@ -84,7 +84,7 @@ class TRONAccountResearch:
             {"address": hex_address, "visible": False})
         try:
             height = int(block["block_header"]["raw_data"]["number"])
-            balance = int(account.get("balance", 0))
+            balance = int(account["balance"])
         except (KeyError, TypeError, ValueError) as exc:
             raise TRONSourceUnavailable("TRON block/account response fields are invalid") from exc
         if height < 0 or balance < 0:
