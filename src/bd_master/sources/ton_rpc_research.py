@@ -52,6 +52,46 @@ class TONAccountResearch:
             raise ValueError("TON endpoint must use HTTPS")
         self._get_json, self.endpoint = get_json, endpoint.rstrip("/")
 
+    def fetch_jetton_master_observations(self, master_address: str) -> list[MarketObservation]:
+        """Read Jetton master get_jetton_data total supply and mintable flag."""
+        if not isinstance(master_address, str) or not _RAW_ADDRESS.fullmatch(master_address):
+            raise ValueError("master_address must be a raw TON workchain:64-hex address")
+        url = (f"{self.endpoint}/runGetMethod?"
+               f"{urlencode({'address': master_address, 'method': 'get_jetton_data'})}")
+        result = self._get_json(url)
+        stack = result.get("stack") if isinstance(result, dict) else None
+        if not isinstance(stack, list) or len(stack) < 2:
+            raise TONSourceUnavailable("Jetton get_jetton_data returned an incomplete stack")
+        try:
+            def stack_integer(item):
+                if not isinstance(item, dict) or item.get("type") not in {"num", "int"}:
+                    raise ValueError("unexpected TVM stack integer type")
+                raw = item.get("value", item.get("num"))
+                if not isinstance(raw, str) or not re.fullmatch(r"-?(?:0x[0-9a-fA-F]+|[0-9]+)", raw):
+                    raise ValueError("invalid TVM stack integer")
+                return int(raw, 16) if raw.lstrip("-").startswith("0x") else int(raw)
+            supply = stack_integer(stack[0])
+            mintable = stack_integer(stack[1])
+        except (TypeError, ValueError) as exc:
+            raise TONSourceUnavailable("Jetton master returned malformed supply/mintable values") from exc
+        if supply < 0 or mintable not in (0, 1, -1):
+            raise TONSourceUnavailable("Jetton master supply or mintable flag is outside accepted bounds")
+        retrieved = datetime.now(timezone.utc).isoformat()
+        common = dict(network_id="ton", asset_identifier=master_address,
+            venue_id="onchain:jetton-master", provider_id=self.provider_id,
+            source_url=url.split("?", 1)[0], retrieved_at=retrieved,
+            verification_status="UNVERIFIED")
+        return [
+            MarketObservation(**common, metric_name="jetton_total_supply_raw",
+                value=float(supply), unit="raw_jetton_units", period_start=None,
+                period_end=retrieved,
+                methodology="TON runGetMethod get_jetton_data stack[0]; raw units, not decimal-adjusted."),
+            MarketObservation(**common, metric_name="jetton_mintable_flag",
+                value=float(mintable), unit="tvm_boolean", period_start=None,
+                period_end=retrieved,
+                methodology="TON runGetMethod get_jetton_data stack[1]; -1=true, 0=false."),
+        ]
+
     def fetch_account_observations(self, address: str) -> list[MarketObservation]:
         if not isinstance(address, str) or not _RAW_ADDRESS.fullmatch(address):
             raise ValueError("address must be a raw TON workchain:64-hex account address")
