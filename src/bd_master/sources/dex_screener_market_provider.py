@@ -12,18 +12,18 @@ from bd_master.sources.contract_and_dex_research import DexScreenerTokenPairs
 # Explicit allowlist for the 13 initial networks. Slugs are provider identifiers,
 # not assertions that every chain has equivalent data coverage.
 CHAIN_SLUGS = {
-    "ethereum": "ethereum",
+    "eip155:1": "ethereum",
     "solana": "solana",
-    "bnb-smart-chain": "bsc",
-    "base": "base",
-    "arbitrum": "arbitrum",
-    "polygon": "polygon",
+    "eip155:56": "bsc",
+    "eip155:8453": "base",
+    "eip155:42161": "arbitrum",
+    "eip155:137": "polygon",
     "tron": "tron",
-    "avalanche": "avalanche",
+    "eip155:43114": "avalanche",
     "ton": "ton",
     "sui": "sui",
     "aptos": "aptos",
-    "optimism": "optimism",
+    "eip155:10": "optimism",
     "hyperliquid": "hyperliquid",
 }
 
