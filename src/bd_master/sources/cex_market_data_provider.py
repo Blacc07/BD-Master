@@ -11,7 +11,7 @@ from bd_master.research.market_data import MarketObservation
 class CEXMarketDataProvider:
     """Bridge an existing read-only exchange adapter into the observation model."""
 
-    def __init__(self, *, provider_id: str, venue_id: str, adapter, pair_field: str):
+    def __init__(self, *, provider_id: str, venue_id: str, adapter, pair_field: str, exact_pair: str | None = None):
         for name, value in (("provider_id", provider_id), ("venue_id", venue_id),
                             ("pair_field", pair_field)):
             if not isinstance(value, str) or not value.strip():
@@ -21,13 +21,17 @@ class CEXMarketDataProvider:
         self.provider_id = provider_id
         self.venue_id = venue_id
         self._adapter = adapter
+        if exact_pair is not None and (not isinstance(exact_pair, str) or not exact_pair.strip()):
+            raise ValueError("exact_pair must be a non-empty string when supplied")
         self._pair_field = pair_field
+        self._exact_pair = exact_pair
 
     def fetch_observations(self, network_id: str, asset_identifier: str,
-                           exact_pair: str) -> list[MarketObservation]:
+                           exact_pair: str | None = None) -> list[MarketObservation]:
+        exact_pair = exact_pair or self._exact_pair
         if not all(isinstance(x, str) and x.strip()
                    for x in (network_id, asset_identifier, exact_pair)):
-            raise ValueError("network, asset and exact exchange pair are required")
+            raise ValueError("network, asset and configured exact exchange pair are required")
         snapshot = self._adapter.fetch_snapshot(exact_pair)
         if not isinstance(snapshot, dict) or snapshot.get(self._pair_field) != exact_pair:
             raise ValueError("exchange snapshot does not match the requested exact pair")
