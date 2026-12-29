@@ -52,3 +52,39 @@ def test_tron_missing_account_balance_is_not_coerced_to_zero():
         return {}
     with pytest.raises(TRONSourceUnavailable, match="fields are invalid"):
         TRONAccountResearch(post).fetch_account_observations(HEX)
+
+
+def _abi_string(value):
+    raw = value.encode()
+    padded = raw + b"\\x00" * ((32 - len(raw) % 32) % 32)
+    return (32).to_bytes(32, "big") + len(raw).to_bytes(32, "big") + padded
+
+
+def test_tron_reads_trc20_metadata_and_raw_supply():
+    selectors = {"06fdde03": _abi_string("Example Token"),
+                 "95d89b41": _abi_string("EXT"),
+                 "313ce567": (18).to_bytes(32, "big").hex(),
+                 "18160ddd": (123456789).to_bytes(32, "big").hex()}
+    def post(url, payload):
+        assert url.endswith("/wallet/triggerconstantcontract")
+        return {"result": {"result": True},
+                "constant_result": [selectors[payload["function_selector"]]]}
+    rows = TRONAccountResearch(post).fetch_trc20_metadata_observations(HEX, HEX)
+    assert {x.metric_name for x in rows} == {"trc20_decimals", "trc20_total_supply_raw"}
+    assert next(x for x in rows if x.metric_name == "trc20_decimals").value == 18
+    assert next(x for x in rows if x.metric_name == "trc20_total_supply_raw").value == 123456789
+    assert all(x.verification_status == "UNVERIFIED" for x in rows)
+
+
+def test_tron_trc20_rejects_failed_constant_call():
+    def post(url, payload):
+        return {"result": {"result": False}, "constant_result": []}
+    with pytest.raises(TRONSourceUnavailable, match="not successful"):
+        TRONAccountResearch(post).fetch_trc20_metadata_observations(HEX, HEX)
+
+
+def test_tron_trc20_rejects_invalid_contract_before_network_call():
+    calls = []
+    with pytest.raises(ValueError):
+        TRONAccountResearch(lambda url, payload: calls.append(url)).fetch_trc20_metadata_observations("bad", HEX)
+    assert calls == []
