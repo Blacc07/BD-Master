@@ -5,7 +5,10 @@ asset discovery, Hyperliquid perpetual data, or issuer attribution.
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from bd_master.research.chain_registry import get_chain
+from bd_master.research.market_data import MarketObservation
 from bd_master.sources.contract_and_dex_research import (
     DexScreenerTokenDiscovery,
     DexScreenerTokenPairs,
@@ -62,6 +65,50 @@ class PriorityChainDexResearch:
         result["coverage_status"] = "PARTIALLY_SUPPORTED"
         result["coverage_scope"] = "latest public token profiles and promotion feeds only"
         return result
+
+    def fetch_market_observations(self, network_id: str, token_identifier: str) -> list[MarketObservation]:
+        """Return source-attributed observations without converting missing data to zero."""
+        result = self.fetch_token_pairs(network_id, token_identifier)
+        retrieved_at = result["observed_at"]
+        observed = datetime.fromisoformat(retrieved_at.replace("Z", "+00:00"))
+        if observed.tzinfo is None:
+            observed = observed.replace(tzinfo=timezone.utc)
+        start_24h = (observed - timedelta(hours=24)).isoformat()
+        observations = []
+        metric_fields = (
+            ("liquidity_usd", "dex_pool_liquidity_usd", "USD", None, None),
+            ("volume_24h_usd", "dex_volume_24h_usd", "USD", start_24h, retrieved_at),
+            ("buys_24h", "dex_buys_24h", "transactions", start_24h, retrieved_at),
+            ("sells_24h", "dex_sells_24h", "transactions", start_24h, retrieved_at),
+            ("price_usd", "dex_price_usd", "USD_per_token", None, None),
+        )
+        for pair in result["pairs"]:
+            venue = f'{pair.get("dex_id") or "unknown-dex"}:{pair.get("pair_address") or "unknown-pair"}'
+            source_url = pair.get("pair_url") or result["source_url"]
+            for field, metric, unit, period_start, period_end in metric_fields:
+                value = pair.get(field)
+                if value is None:
+                    continue
+                try:
+                    numeric = float(value)
+                except (TypeError, ValueError):
+                    continue
+                observations.append(MarketObservation(
+                    network_id=network_id,
+                    asset_identifier=token_identifier,
+                    venue_id=venue,
+                    metric_name=metric,
+                    value=numeric,
+                    unit=unit,
+                    period_start=period_start,
+                    period_end=period_end,
+                    provider_id=self.provider_id,
+                    source_url=source_url,
+                    retrieved_at=retrieved_at,
+                    verification_status="UNVERIFIED",
+                    methodology="DEX Screener pair-level response; exact chain and base/quote token identity matched; provider-reported value.",
+                ))
+        return observations
 
     def fetch_token_pairs(self, network_id: str, token_identifier: str) -> dict:
         slug = self.provider_slug(network_id)
