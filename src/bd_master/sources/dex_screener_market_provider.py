@@ -42,8 +42,17 @@ class DexScreenerMarketDataProvider:
         if chain_slug is None:
             raise ValueError(f"network is not in the initial DEX allowlist: {network_id}")
         result = self._pair_source.fetch_pairs(chain_slug, asset_identifier)
-        observed_at = result["observed_at"]
-        source_url = result["source_url"]
+        if not isinstance(result, dict):
+            raise ValueError("DEX Screener source returned a malformed result")
+        observed_at = result.get("observed_at")
+        source_url = result.get("source_url")
+        pairs = result.get("pairs")
+        if not isinstance(observed_at, str) or not observed_at.strip():
+            raise ValueError("DEX Screener result is missing its observation timestamp")
+        if not isinstance(source_url, str) or not source_url.startswith("https://"):
+            raise ValueError("DEX Screener result is missing a secure source URL")
+        if not isinstance(pairs, list):
+            raise ValueError("DEX Screener result pairs must be a list")
         observations = []
         metrics = (
             ("price_usd", "dex_price_usd", "USD"),
@@ -52,7 +61,20 @@ class DexScreenerMarketDataProvider:
             ("buys_24h", "dex_buys_24h", "transactions/24h"),
             ("sells_24h", "dex_sells_24h", "transactions/24h"),
         )
-        for pair in result["pairs"]:
+        for pair in pairs:
+            if not isinstance(pair, dict) or pair.get("chain_id") != chain_slug:
+                continue
+            base_token = pair.get("base_token")
+            quote_token = pair.get("quote_token")
+            if not isinstance(base_token, dict) or not isinstance(quote_token, dict):
+                continue
+            requested = asset_identifier.lower()
+            token_addresses = {
+                str(base_token.get("address", "")).lower(),
+                str(quote_token.get("address", "")).lower(),
+            }
+            if requested not in token_addresses:
+                continue
             pair_address = pair.get("pair_address")
             dex_id = pair.get("dex_id")
             if not isinstance(pair_address, str) or not pair_address.strip():
