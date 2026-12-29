@@ -231,8 +231,14 @@ class DexScreenerTokenPairs:
             pairs.append({
                 "chain_id": item.get("chainId"),
                 "dex_id": item.get("dexId"),
-                "pair_address": item.get("pairAddress"),
-                "pair_url": item.get("url"),
+                "pair_address": (
+                    item.get("pairAddress")[:256]
+                    if isinstance(item.get("pairAddress"), str) and item.get("pairAddress")
+                    else None
+                ),
+                # Provider response URLs are untrusted metadata. Never persist
+                # arbitrary schemes, embedded credentials or nonstandard ports.
+                "pair_url": _safe_public_https_url(item.get("url")) or url,
                 "base_token": item.get("baseToken"),
                 "quote_token": item.get("quoteToken"),
                 "price_usd": (
