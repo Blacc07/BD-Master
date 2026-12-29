@@ -19,7 +19,7 @@ def normalize_spot_snapshot(snapshot: dict, *, exchange_id: str, asset_identifie
     """Convert a single exchange/product snapshot; never infer asset or quote identity."""
     if not isinstance(snapshot, dict):
         raise ValueError("snapshot must be a mapping")
-    if not exchange_id or not asset_identifier or not quote_currency:
+    if not network_id or not exchange_id or not asset_identifier or not quote_currency:
         raise ValueError("exchange, exact asset identifier and quote currency are required")
     provider = snapshot.get("provider_id")
     observed_at = snapshot.get("observed_at")
@@ -42,7 +42,7 @@ def normalize_spot_snapshot(snapshot: dict, *, exchange_id: str, asset_identifie
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(f"{metric} must be numeric or unavailable")
         rows.append(MarketObservation(
-            network_id=f"exchange:{exchange_id}",
+            network_id=network_id,
             asset_identifier=asset_identifier,
             venue_id=exchange_id,
             metric_name=metric,
