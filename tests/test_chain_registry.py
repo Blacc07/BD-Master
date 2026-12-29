@@ -106,3 +106,14 @@ def test_registry_reflects_native_hyperliquid_and_evm_adapter_metrics():
         assert "erc20_total_supply" in chain.supported_metrics
         assert "evm_contract_bytecode_bytes" in chain.supported_metrics
         assert "evm_latest_block_number" in chain.supported_metrics
+
+
+def test_solana_and_sui_registry_list_native_observation_metrics():
+    solana = get_chain("solana")
+    assert "solana_finalized_slot" in solana.supported_metrics
+    assert "solana_token_supply" in solana.supported_metrics
+    assert "transaction history" in solana.limitations.lower()
+    sui = get_chain("sui")
+    assert "sui_latest_checkpoint" in sui.supported_metrics
+    assert "sui_coin_total_supply" in sui.supported_metrics
+    assert "transaction history" in sui.limitations.lower()
