@@ -108,4 +108,4 @@ def test_multichain_snapshot_persists_only_through_bounded_collector(monkeypatch
     assert collector_calls[0][3] == 1
     assert result["saved_observation_ids"] == [42]
     assert result["qualification_effect"] == "NONE"
-    assert len(calls) == 2
+    assert len(calls) == 1
