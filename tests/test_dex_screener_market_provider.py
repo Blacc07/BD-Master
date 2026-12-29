@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from bd_master.sources.dex_screener_market_provider import (
     CHAIN_SLUGS, DexScreenerMarketDataProvider,
 )
@@ -10,7 +12,7 @@ class FakePairs:
     def fetch_pairs(self, chain_id, token_address):
         self.calls.append((chain_id, token_address))
         return {
-            "observed_at": "2026-12-29T12:00:00+00:00",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
             "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/0xabc",
             "pairs": [{
                 "pair_address": "0xpool",
@@ -50,7 +52,7 @@ def test_provider_normalizes_pair_metrics_and_preserves_provenance():
 
 def test_provider_marks_missing_metrics_unavailable_not_zero():
     rows = DexScreenerMarketDataProvider(FakePairs()).fetch_observations(
-        "ethereum", "0xabc"
+        "eip155:1", "0xabc"
     )
     missing_pair_rows = rows[5:]
     assert all(row.value is None for row in missing_pair_rows)
