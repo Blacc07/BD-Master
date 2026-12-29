@@ -4,6 +4,7 @@ from bd_master.sources.contract_and_dex_research import (
     DexScreenerTokenPairs,
     ResearchSourceUnavailable,
     SourcifyContractLookup,
+    _finite_nonnegative,
 )
 
 ADDRESS = "0x" + "a" * 40
@@ -261,3 +262,9 @@ def test_token_discovery_deduplicates_evm_addresses_case_insensitively():
         ["ethereum"], include_boosts=False
     )
     assert result["candidate_count"] == 1
+
+
+@pytest.mark.parametrize("value", [True, False, None])
+def test_external_market_metric_parser_rejects_boolean_and_null_values(value):
+    with pytest.raises(ResearchSourceUnavailable, match="Invalid numeric field"):
+        _finite_nonnegative(value, "volume.h24")
