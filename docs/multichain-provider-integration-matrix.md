@@ -88,3 +88,5 @@ The provider is compatible with the bounded snapshot collector when an exact pai
 
 
 CEX adapter configuration must also specify the base-asset and quote-asset units for each exact pair. When these are not known, the bridge retains explicit `*_UNSPECIFIED` units, preventing unlike quote currencies from being silently treated as comparable. Cross-venue price dispersion is meaningful only when the network, asset identity, measurement period and quote unit align.
+
+The CEX bridge also persists multi-level bid/ask quote-notional depth when a source adapter exposes it (currently the Binance adapter); Coinbase's level-1 book and the current Kraken bridge do not claim equivalent full-depth coverage. Depth values retain their configured quote currency and are not extrapolated from best-level size.
