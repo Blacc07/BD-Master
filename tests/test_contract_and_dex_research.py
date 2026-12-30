@@ -464,3 +464,50 @@ def test_dexscreener_market_metrics_preserve_decimal_string_precision():
     assert pair["price_usd"] == Decimal(raw_price)
     assert pair["liquidity_usd"] == Decimal(raw_price)
     assert pair["volume_24h_usd"] == Decimal(raw_price)
+\n
+
+def test_public_json_reader_retries_rate_limit_with_bounded_retry_after(monkeypatch):
+    from email.message import Message
+    from urllib.error import HTTPError
+    import bd_master.sources.contract_and_dex_research as module
+
+    calls = []
+    sleeps = []
+    class Response:
+        headers = {"Content-Type": "application/json"}
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self, limit): return b'{"price":1.234567890123456789}'
+    def fake_urlopen(request, timeout):
+        calls.append(timeout)
+        if len(calls) == 1:
+            headers = Message()
+            headers["Retry-After"] = "0"
+            raise HTTPError(request.full_url, 429, "rate limited", headers, None)
+        return Response()
+    monkeypatch.setattr(module, "urlopen", fake_urlopen)
+    monkeypatch.setattr(module.time, "sleep", sleeps.append)
+    result = module._read_json("https://api.example.test/data")
+    assert result["price"] == Decimal("1.234567890123456789")
+    assert len(calls) == 2
+    assert sleeps == [0.0]
+
+
+def test_public_json_reader_caps_retry_after_and_stops_after_bounded_attempts(monkeypatch):
+    from email.message import Message
+    from urllib.error import HTTPError
+    import bd_master.sources.contract_and_dex_research as module
+
+    calls = []
+    sleeps = []
+    def always_throttled(request, timeout):
+        calls.append(timeout)
+        headers = Message()
+        headers["Retry-After"] = "3600"
+        raise HTTPError(request.full_url, 429, "rate limited", headers, None)
+    monkeypatch.setattr(module, "urlopen", always_throttled)
+    monkeypatch.setattr(module.time, "sleep", sleeps.append)
+    with pytest.raises(ResearchSourceUnavailable, match="HTTP error: 429"):
+        module._read_json("https://api.example.test/data")
+    assert len(calls) == 3
+    assert sleeps == [2.0, 2.0]
