@@ -106,6 +106,7 @@ promoting any result.
 ## Additional crypto discovery routes (free tiers only)
 
 The multi-source token discovery command now also supports:
+- **Pump.fun** — recent Solana token feed. Its launchpad-reported market cap and lifecycle fields are retained as reported observations only. The adapted provider deliberately does not invent liquidity, volume, prices or other market metrics.
 
 - **CoinMarketCap Keyless Public API** — DEX token search at
   `/public-api/v1/dex/search`. No account or API key is required for this
@@ -123,7 +124,8 @@ The multi-source token discovery command now also supports:
 No paid fallback is configured. Missing optional keys are reported as
 `SKIPPED_NO_KEY`, not as source failures. Keep API keys in environment
 variables; never commit them to the repository. The CoinGecko and DEXTools
-free-tier quotas are provider limits and may change.
+free-tier quotas are provider limits and may change. Pump.fun's frontend API is an
+unofficial public endpoint and may change without notice.
 
 Example:
 
