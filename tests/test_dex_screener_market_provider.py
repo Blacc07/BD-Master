@@ -341,3 +341,12 @@ def test_provider_accepts_valid_move_type_identifiers_for_sui_and_aptos():
             network_id, asset
         ) == []
         assert source.calls == [(slug, asset)]
+
+
+def test_provider_accepts_aptos_fungible_asset_metadata_object_address():
+    source = FakePairs()
+    metadata_address = "0x" + "a" * 64
+    assert DexScreenerMarketDataProvider(source).fetch_observations(
+        "aptos", metadata_address
+    ) == []
+    assert source.calls == [("aptos", metadata_address)]
