@@ -17,6 +17,29 @@ def _candidate():
     }
 
 
+def test_authenticated_autonomous_exact_domain_link_accepts_unreviewed_candidate(tmp_path, monkeypatch):
+    import sqlite3
+
+    db = tmp_path / "bd.sqlite3"
+    persist_token_candidates(db, [_candidate()], observed_at=datetime.now(timezone.utc).isoformat())
+    connection = sqlite3.connect(db)
+    connection.execute("CREATE TABLE companies(company_id TEXT PRIMARY KEY,name TEXT,website TEXT)")
+    connection.execute("INSERT INTO companies VALUES('co-1','Example Protocol','https://example.org')")
+    connection.execute("CREATE TABLE audit_events(event_id INTEGER PRIMARY KEY,entity_id TEXT,action TEXT,actor TEXT,details_json TEXT,occurred_at TEXT)")
+    connection.commit()
+    connection.close()
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
+
+    result = link_token_candidate_to_company(
+        db, 1, "co-1", actor="ignored-actor",
+        notes="Exact official HTTPS domain match", automated=True,
+    )
+    assert result["status"] == "LINKED"
+    assert result["qualification_effect"] == "NONE"
+    links = list_token_candidate_company_links(db)
+    assert links[0]["actor"] == "bd-master-automated-analyst"
+
+
 def test_token_candidate_persistence_is_idempotent_and_review_only(tmp_path):
     db = tmp_path / "bd.sqlite3"
     observed = datetime.now(timezone.utc).isoformat()
