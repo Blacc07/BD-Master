@@ -96,6 +96,15 @@ def _run_multichain(args) -> None:
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return
+    if args.multichain_command == "pool-discover":
+        research = PriorityChainDexResearch()
+        result = research.discover_geckoterminal_pools(
+            args.network_ids,
+            include_trending=args.include_trending,
+            max_networks=args.max_networks,
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return
     if args.multichain_command == "snapshot":
         provider = DexScreenerMarketDataProvider()
         failed_requests = []
@@ -961,6 +970,20 @@ def build_parser() -> argparse.ArgumentParser:
         ],
     )
     multichain_discover.add_argument("--profiles-only", action="store_true")
+
+    pool_discover = multichain_commands.add_parser(
+        "pool-discover", help="Find new/trending DEX pools via GeckoTerminal public API",
+    )
+    pool_discover.add_argument(
+        "--network-ids", nargs="+", required=True,
+        choices=[
+            "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+            "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos", "eip155:10",
+        ],
+    )
+    pool_discover.add_argument("--include-trending", action="store_true")
+    pool_discover.add_argument("--max-networks", type=int, default=3,
+                               help="Bound public API calls; maximum 3 networks per invocation by default")
 
     multichain_snapshot = multichain_commands.add_parser(
         "snapshot", help="Collect an exact token's DEX pair observations; no qualification",
