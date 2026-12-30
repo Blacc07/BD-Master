@@ -69,15 +69,34 @@ def main(argv: list[str] | None = None) -> int:
         search_queries=tuple(args.query),
         gecko_pages=args.gecko_pages,
     )
+    candidates = sorted(
+        batch.candidates,
+        key=lambda item: (
+            item.get("market_gap_assessment", {}).get("automated_prospect_decision", {}).get("status") == "AUTO_QUALIFIED_PROSPECT",
+            item.get("market_gap_assessment", {}).get("automated_prospect_decision", {}).get("priority_score", 0),
+        ),
+        reverse=True,
+    )
+    decisions = [
+        item.get("market_gap_assessment", {}).get("automated_prospect_decision", {})
+        for item in candidates
+    ]
+    qualified = [item for item in decisions if item.get("status") == "AUTO_QUALIFIED_PROSPECT"]
     report = {
         "observed_at": batch.observed_at,
-        "candidate_count": len(batch.candidates),
+        "candidate_count": len(candidates),
+        "auto_qualified_prospect_count": len(qualified),
+        "priority_band_counts": {
+            band: sum(1 for item in qualified if item.get("priority_band") == band)
+            for band in ("HIGH", "MEDIUM", "LOW")
+        },
         "source_status": batch.source_status,
-        "candidates": batch.candidates,
+        "candidates": candidates,
         "safety": {
             "read_only": True,
             "paid_services_required": False,
             "qualification_usable": False,
+            "market_gap_prospect_qualification_automatic": True,
             "company_identity_verified": False,
             "commercial_need_verified": False,
             "database_mutations": False,
