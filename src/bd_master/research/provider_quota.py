@@ -53,6 +53,16 @@ def consume_provider_quota(
         raise ValueError("endpoint_id must belong to the supplied provider_id")
 
     if quota_limit == 0:
+        # Persist the explicit disabled cap without counting a request.
+        connection.execute(
+            """INSERT INTO provider_quotas(
+                   provider_id, endpoint_id, window_started_at, window_seconds,
+                   request_count, quota_limit, observed_at
+               ) VALUES(?,?,?,?,0,0,?)
+               ON CONFLICT(provider_id, endpoint_id, window_started_at, window_seconds)
+               DO UPDATE SET quota_limit=0, observed_at=excluded.observed_at""",
+            (provider_id, endpoint_id, window_start, window_seconds, observed_at),
+        )
         return False
 
     cursor = connection.execute(
