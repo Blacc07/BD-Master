@@ -367,3 +367,72 @@ def test_priority_research_requires_repository_persistence_contract():
         research.persist_dex_market_observations(
             object(), "eip155:1", "0x" + "a" * 40
         )
+
+
+def test_discovered_token_research_joins_exact_address_market_data_without_qualifying():
+    class Discovery:
+        def discover(self, slugs, *, include_boosts=True):
+            assert slugs == ["ethereum"]
+            return {
+                "candidate_count": 1,
+                "candidates": [{
+                    "chain_id": "ethereum",
+                    "token_address": "0x" + "a" * 40,
+                    "links": [{"type": "website", "url": "https://project.example"}],
+                    "qualification_status": "REVIEW_REQUIRED",
+                }],
+            }
+
+    class Market:
+        def __init__(self):
+            self.calls = []
+        def fetch_pairs(self, slug, address):
+            self.calls.append((slug, address))
+            return {
+                "pair_count": 2,
+                "pairs": [
+                    {"dex_id": "uniswap", "liquidity_usd": 50000.0,
+                     "volume_24h_usd": 12000.0},
+                    {"dex_id": "sushiswap", "liquidity_usd": 20000.0,
+                     "volume_24h_usd": 7000.0},
+                ],
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/token",
+            }
+
+    market = Market()
+    research = PriorityChainDexResearch(adapter=market, discovery_adapter=Discovery())
+    result = research.research_discovered_candidates(["eip155:1"], max_candidates=10)
+    assert market.calls == [("ethereum", "0x" + "a" * 40)]
+    item = result["candidates"][0]
+    assert item["market_summary"]["observed_pair_count"] == 2
+    assert item["market_summary"]["venue_count"] == 2
+    assert item["market_summary"]["highest_reported_pool_liquidity_usd"] == 50000.0
+    assert item["market_summary"]["highest_reported_pool_volume_24h_usd"] == 12000.0
+    assert item["identity_research"]["status"] == "UNVERIFIED"
+    assert item["commercial_qualification"]["status"] == "NOT_QUALIFIED"
+    assert item["commercial_qualification"]["qualification_usable"] is False
+
+
+def test_discovered_token_market_source_failure_is_unknown_not_zero():
+    class Discovery:
+        def discover(self, slugs, *, include_boosts=True):
+            return {"candidate_count": 1, "candidates": [{
+                "chain_id": "ethereum", "token_address": "0x" + "a" * 40,
+            }]}
+    class Market:
+        def fetch_pairs(self, slug, address):
+            raise RuntimeError("provider timeout")
+    result = PriorityChainDexResearch(
+        adapter=Market(), discovery_adapter=Discovery(),
+    ).research_discovered_candidates(["eip155:1"])
+    item = result["candidates"][0]
+    assert item["market_summary"]["market_metrics_status"] == "UNAVAILABLE"
+    assert item["market_summary"]["highest_reported_pool_liquidity_usd"] is None
+    assert result["source_failures"][0]["error_type"] == "RuntimeError"
+
+
+def test_discovered_token_research_caps_candidate_lookups():
+    with pytest.raises(ValueError, match="between 1 and 50"):
+        PriorityChainDexResearch().research_discovered_candidates(
+            ["eip155:1"], max_candidates=51,
+        )
