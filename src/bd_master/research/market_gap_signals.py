@@ -31,6 +31,8 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
     fdv = _metric(metrics.get("fdv_usd"))
     volume = _metric(metrics.get("volume_24h_usd"))
     liquidity = _metric(metrics.get("liquidity_usd"))
+    cex_spread_bps = _metric(metrics.get("cex_spread_bps_max"))
+    cex_depth = _metric(metrics.get("cex_depth_1pct_usd_min"))
     # FDV is deliberately not substituted for circulating market cap.
     cap_source = "market_cap_usd" if market_cap is not None else None
     turnover = volume / market_cap if volume is not None and market_cap and market_cap > 0 else None
@@ -77,6 +79,19 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
                 "interpretation": "Reported pool liquidity is limited relative to circulating market capitalisation.",
             })
 
+
+    if cex_spread_bps is not None and cex_depth is not None and (
+        cex_spread_bps >= 100 or cex_depth < 25_000
+    ):
+        signals.append({
+            "code": "CEX_WIDE_SPREAD_OR_THIN_DEPTH",
+            "severity": "HIGH" if cex_spread_bps >= 300 or cex_depth < 5_000 else "MEDIUM",
+            "observed_value": {"max_spread_bps": cex_spread_bps, "min_depth_within_1pct_usd": cex_depth},
+            "threshold": "observed spot spread >= 100 bps or combined bid/ask notional within 1% < $25,000",
+            "service_opportunity": "CEX_MARKET_MAKING_AND_LIQUIDITY",
+            "interpretation": "One or more observed CEX spot books show a wide spread or thin displayed depth; verify persistence, venue importance and executable size before commercial conclusions.",
+        })
+
     if volume is not None and liquidity is not None and liquidity > 0 and volume >= 5 * liquidity:
         signals.append({
             "code": "HIGH_VOLUME_TO_POOL_LIQUIDITY",
@@ -112,6 +127,8 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
             "liquidity_usd": liquidity,
             "volume_to_market_cap_ratio": turnover,
             "liquidity_to_market_cap_ratio": liquidity_ratio,
+            "cex_spread_bps_max": cex_spread_bps,
+            "cex_depth_1pct_usd_min": cex_depth,
             "market_cap_source_field": cap_source,
         },
         "observed_at": timestamp,
