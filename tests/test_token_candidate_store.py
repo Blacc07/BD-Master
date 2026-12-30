@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from bd_master.token_candidate_store import list_token_candidates, persist_token_candidates
+from bd_master.token_candidate_store import (\n    list_token_candidates, persist_token_candidates,\n    list_token_candidate_review_events, set_token_candidate_review_status,\n)
 
 
 def _candidate():
@@ -95,3 +95,36 @@ def test_invalid_metadata_is_filtered_and_missing_metrics_do_not_erase_values(tm
     assert item["source_urls"] == ["https://example.org"]
     assert item["market_observations"]["liquidity_usd"] == 1000
     assert item["market_observations"]["volume_24h_usd"] == 50
+
+
+
+def test_token_candidate_review_state_is_audited_and_never_qualifies(tmp_path):
+    db = tmp_path / "bd.sqlite3"
+    observed = datetime.now(timezone.utc).isoformat()
+    persist_token_candidates(db, [_candidate()], observed_at=observed)
+
+    changed = set_token_candidate_review_status(
+        db, 1, "IN_REVIEW", actor="analyst", notes="Checking official project identity",
+        changed_at=observed,
+    )
+    repeated = set_token_candidate_review_status(db, 1, "IN_REVIEW", actor="analyst")
+    dismissed = set_token_candidate_review_status(db, 1, "DISMISSED", actor="analyst")
+
+    assert changed["previous_status"] == "UNREVIEWED"
+    assert changed["qualification_usable"] is False
+    assert repeated["changed"] is False
+    assert dismissed["previous_status"] == "IN_REVIEW"
+    history = list_token_candidate_review_events(db, 1)
+    assert [event["target_status"] for event in history] == ["IN_REVIEW", "DISMISSED"]
+    assert history[0]["actor"] == "analyst"
+
+
+def test_token_candidate_review_rejects_unknown_candidate_and_invalid_state(tmp_path):
+    db = tmp_path / "bd.sqlite3"
+    persist_token_candidates(db, [_candidate()], observed_at=datetime.now(timezone.utc).isoformat())
+    import pytest
+
+    with pytest.raises(ValueError, match="does not exist"):
+        set_token_candidate_review_status(db, 99, "IN_REVIEW")
+    with pytest.raises(ValueError, match="target_status"):
+        set_token_candidate_review_status(db, 1, "PROMOTED")
