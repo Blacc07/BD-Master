@@ -74,6 +74,42 @@ def _entry_link(entry: ET.Element) -> str:
     return ""
 
 
+def _entry_reference_urls(entry: ET.Element, article_url: str, *, limit: int = 5) -> tuple[str, ...]:
+    """Keep a few explicit HTTPS references embedded in feed metadata.
+
+    Publisher-linked project sites are useful discovery clues when an article
+    summary omits the company's domain. They remain unverified candidates; the
+    downstream domain scanner excludes the article publisher and registered
+    companies, and never promotes these links into qualification evidence.
+    """
+    found: list[str] = []
+    seen = {article_url}
+    for child in entry.iter():
+        local = _local_name(child.tag)
+        if local == "link":
+            raw = child.attrib.get("href") or (child.text or "")
+        elif local == "source":
+            raw = child.attrib.get("url") or ""
+        else:
+            continue
+        raw = raw.strip()
+        if not raw or len(raw) > 2048 or raw in seen:
+            continue
+        parsed = urlparse(raw)
+        try:
+            standard_port = parsed.port in (None, 443)
+        except ValueError:
+            standard_port = False
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+                or parsed.password or not standard_port):
+            continue
+        seen.add(raw)
+        found.append(raw)
+        if len(found) >= limit:
+            break
+    return tuple(found)
+
+
 def parse_feed(payload: bytes, config: RSSFeedConfig, now: datetime | None = None) -> list[DiscoverySignal]:
     """Parse RSS 2.0 or Atom entries; preserve feed/article URLs without guessing publishers."""
     root = ET.fromstring(payload)
@@ -86,6 +122,14 @@ def parse_feed(payload: bytes, config: RSSFeedConfig, now: datetime | None = Non
         article_url = _entry_link(entry)
         if not title or urlparse(article_url).scheme not in {"http", "https"}:
             continue
+        # Some feeds omit the target company's domain from their text excerpt but
+        # include an explicit project/site link in metadata. Preserve a small,
+        # validated set in the untrusted summary so the existing review-only
+        # domain-candidate scanner can discover it without fetching or trusting it.
+        reference_urls = _entry_reference_urls(entry, article_url)
+        if reference_urls:
+            reference_text = "Referenced publisher links: " + " ".join(reference_urls)
+            summary = (summary + " " + reference_text).strip()[:4000]
         searchable = f"{title} {summary}".casefold()
         matched = tuple(term for term in config.terms if term.casefold() in searchable)
         if not matched:
