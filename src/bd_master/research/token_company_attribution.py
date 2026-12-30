@@ -201,10 +201,17 @@ def research_first_party_token_company_attributions(
         try:
             company_name = seed["company_name"]
             official_website = seed["official_website"]
-            chain_id = seed["chain_id"].lower()
+            chain_id = seed["chain_id"]
             token_address = seed["token_address"]
-            if not isinstance(chain_id, str) or not _CHAIN.fullmatch(chain_id):
+            if not isinstance(company_name, str) or not company_name.strip():
+                raise ValueError("company_name is required")
+            if not isinstance(chain_id, str) or not _CHAIN.fullmatch(chain_id.lower()):
                 raise ValueError("Invalid chain_id")
+            chain_id = chain_id.lower()
+            if not isinstance(token_address, str) or not (
+                _EVM.fullmatch(token_address) or _SOLANA.fullmatch(token_address)
+            ):
+                raise ValueError("token_address must be an exact supported contract/account address")
             matching = [
                 candidate for candidate in candidates
                 if isinstance(candidate, dict)
@@ -221,8 +228,6 @@ def research_first_party_token_company_attributions(
                 raise ValueError(
                     "Seed must match exactly one discovered candidate by chain and full token address"
                 )
-            if not isinstance(company_name, str) or not company_name.strip():
-                raise ValueError("company_name is required")
             # Validate the official website before any network request.
             _host(official_website, "official_website")
             batch = fetch_discovered_research_pages(
