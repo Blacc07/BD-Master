@@ -1,7 +1,6 @@
-"""Discover explicit company-domain mentions in RSS signals as review-only candidates.
+"""Discover company-domain leads from RSS mentions and free web-search results.
 
-This module does not infer company names, fetch domains, create company records,
-link signals, qualify prospects, or treat a domain mention as identity proof.
+Domains are review-only candidates; first-party research is required to assess identity.
 """
 from __future__ import annotations
 
@@ -10,8 +9,8 @@ import ipaddress
 import json
 import re
 import sqlite3
-from urllib.parse import urlparse
 from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import urlparse
 
 _DOMAIN_RE = re.compile(
