@@ -105,7 +105,7 @@ def build_prospect_dossier(researched: dict) -> dict:
                 "source_provider": "candidate_first_party_website",
                 "category": "FIRST_PARTY_COMMERCIAL_DISCLOSURE",
                 "metric": claim.get("claim"),
-                "value": claim.get("evidence_excerpt") or claim.get("matched_text"),
+                "value": claim.get("excerpt") or claim.get("matched_phrase"),
                 "unit": None,
                 "measurement_period": None,
                 "network": chain,
