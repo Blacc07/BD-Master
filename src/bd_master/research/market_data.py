@@ -6,7 +6,7 @@ Conflicting providers are preserved as separate records and explicitly flagged.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from datetime import datetime, timezone
 from typing import Any, Protocol, runtime_checkable
 
@@ -77,10 +77,13 @@ def compare_observations(observations: list[MarketObservation]) -> dict[str, Any
         # binary float during provider-conflict detection.
         values = [row.value for row in rows if row.value is not None]
         comparable = [Decimal(str(value)) for value in values]
-        conflict = len(comparable) > 1 and any(
-            abs(left - right) > max(abs(left), abs(right), Decimal(1)) * Decimal("0.01")
-            for index, left in enumerate(comparable) for right in comparable[index + 1:]
-        )
+        precision = max((len(value.as_tuple().digits) for value in comparable), default=28) + 12
+        with localcontext() as context:
+            context.prec = max(28, precision)
+            conflict = len(comparable) > 1 and any(
+                abs(left - right) > max(abs(left), abs(right), Decimal(1)) * Decimal("0.01")
+                for index, left in enumerate(comparable) for right in comparable[index + 1:]
+            )
         results.append({
             "identity": key,
             "status": "CONFLICTING" if conflict else (
@@ -158,8 +161,11 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
                 time_mismatch = True
             if not time_mismatch:
                 low, high = min(values), max(values)
-                midpoint = (low + high) / Decimal(2)
-                dispersion = (high - low) / midpoint if midpoint else None
+                precision = max(len(value.as_tuple().digits) for value in values) + 12
+                with localcontext() as context:
+                    context.prec = max(28, precision)
+                    midpoint = (low + high) / Decimal(2)
+                    dispersion = (high - low) / midpoint if midpoint else None
         divergent = bool(dispersion is not None
                          and dispersion > Decimal(str(tolerance_fraction)))
         results.append({
