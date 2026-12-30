@@ -1,0 +1,215 @@
+"""Bounded public procurement discovery using the existing free search adapter.
+
+Search snippets are discovery-only. A candidate is created only after the source
+page is fetched and an exact supporting excerpt is extracted. Non-company
+governance domains must be supplied through an operator-maintained allowlist.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import re
+from urllib.parse import urlparse
+
+from bd_master.discovery.web_search import DuckDuckGoSearchProvider
+from bd_master.research.commercial_intelligence import (
+    OPPORTUNITY_TO_SERVICE,
+    build_procurement_candidate,
+    build_research_queries,
+)
+from bd_master.research.first_party import inspect_first_party_page
+
+
+SERVICE_TERMS = {
+    "hft": ("high-frequency trading", "hft", "algorithmic execution", "execution provider", "quantitative execution"),
+    "market_making": ("market maker", "market-making", "market making", "liquidity provider"),
+    "cex-dex-liquidity-management": ("liquidity management", "liquidity monitoring", "market monitoring", "liquidity provider"),
+    "crypto-payment-infrastructure": ("payment processor", "card issuing", "payment infrastructure",
+                                      "stablecoin settlement", "merchant acquiring", "payout infrastructure"),
+}
+EXTERNAL_TERMS = (
+    "external provider", "service provider", "vendor", "partner", "market maker",
+    "liquidity provider", "payment processor", "issuing partner", "execution provider",
+    "submit proposals", "request for proposal", "rfp", "tender",
+)
+PROCUREMENT_RULES = (
+    ("OPEN_RFP", ("request for proposal", " rfp ", "call for proposals")),
+    ("OPEN_TENDER", ("tender", "invitation to tender")),
+    ("ACTIVE_VENDOR_SELECTION", ("vendor selection", "select a provider", "evaluate providers",
+                                 "reviewing proposals", "proposals received")),
+    ("EXPLICIT_EXTERNAL_PARTNER_SEARCH", ("seeking an external", "looking for an external",
+                                          "seeking a provider", "looking for a provider",
+                                          "seeking market makers", "seeking a liquidity provider",
+                                          "seeking a payment processor")),
+    ("MANDATE_AUTHORIZED_CONTINGENT", ("authorize negotiations", "authorise negotiations",
+                                       "authorized to negotiate", "authorised to negotiate",
+                                       "contingent mandate")),
+    ("EXISTING_PROVIDER", ("existing provider", "current provider", "market-making agreement",
+                           "market maker agreement", "appointed provider", "selected provider")),
+)
+
+
+def _trusted_hosts(official_website: str, trusted_domains: tuple[str, ...]) -> set[str]:
+    official = urlparse(official_website)
+    if official.scheme != "https" or not official.hostname or official.username or official.password:
+        raise ValueError("Company website must be a credential-free HTTPS URL")
+    hosts = {official.hostname.lower().removeprefix("www.")}
+    for item in trusted_domains:
+        value = item.strip().lower().removeprefix("https://").removeprefix("http://").split("/")[0]
+        if not value or any(char in value for char in "@?#"):
+            raise ValueError("Trusted source domains must be hostnames only")
+        hosts.add(value.removeprefix("www."))
+    return hosts
+
+
+def _matches_service(text: str, opportunity_type: str) -> bool:
+    lowered = text.casefold()
+    return any(term in lowered for term in SERVICE_TERMS[opportunity_type])
+
+
+def _classify_status(text: str) -> str:
+    lowered = f" {re.sub(r'\\s+', ' ', text.casefold())} "
+    if not any(term in lowered for term in EXTERNAL_TERMS):
+        return "UNKNOWN"
+    for status, phrases in PROCUREMENT_RULES:
+        if any(phrase in lowered for phrase in phrases):
+            return status
+    if any(term in lowered for term in ("identified need", "operational problem", "liquidity problem",
+                                        "payment limitation", "execution gap")):
+        return "NEED_IDENTIFIED_NO_PROCUREMENT"
+    return "UNKNOWN"
+
+
+def _supporting_excerpt(text: str, opportunity_type: str) -> str | None:
+    sentences = re.split(r"(?<=[.!?])\\s+|\\n+", text)
+    required = SERVICE_TERMS[opportunity_type]
+    external = EXTERNAL_TERMS
+    candidates = []
+    for sentence in sentences:
+        excerpt = " ".join(sentence.split()).strip()
+        lowered = excerpt.casefold()
+        if (len(excerpt) >= 25 and any(term in lowered for term in required)
+                and any(term in lowered for term in external)):
+            candidates.append(excerpt[:1000])
+    return candidates[0] if candidates else None
+
+
+def discover_procurement_candidates(
+    *,
+    company_id: str,
+    company_name: str,
+    official_website: str,
+    opportunity_type: str,
+    trusted_source_domains: tuple[str, ...] = (),
+    provider: DuckDuckGoSearchProvider | None = None,
+    max_queries: int = 5,
+    max_results_per_query: int = 5,
+    max_pages: int = 10,
+) -> dict:
+    """Discover and inspect bounded procurement pages; return unreviewed candidates."""
+    if opportunity_type not in OPPORTUNITY_TO_SERVICE:
+        raise ValueError("Unsupported opportunity type")
+    if not 1 <= max_queries <= 5 or not 1 <= max_results_per_query <= 10 or not 1 <= max_pages <= 10:
+        raise ValueError("Research limits exceed the bounded procurement research policy")
+    trusted = _trusted_hosts(official_website, trusted_source_domains)
+    service_id = OPPORTUNITY_TO_SERVICE[opportunity_type]
+    queries = build_research_queries(company_name, service_id, urlparse(official_website).hostname)
+    # The four opportunity types have distinct procurement vocabulary.
+    terms = SERVICE_TERMS[opportunity_type]
+    queries = [f'"{company_name}" "{term}" RFP OR tender OR "external provider"' for term in terms[:max_queries]]
+    searcher = provider or DuckDuckGoSearchProvider()
+    discovered = []
+    skipped_untrusted = 0
+    inspected = 0
+    errors = []
+    seen_urls = set()
+    for query in queries[:max_queries]:
+        try:
+            results = searcher.search(query, limit=max_results_per_query)
+        except Exception as exc:
+            errors.append({"stage": "search", "error": type(exc).__name__})
+            continue
+        for result in results:
+            url = result.get("url")
+            if not isinstance(url, str):
+                continue
+            parsed = urlparse(url)
+            try:
+                port = parsed.port
+            except ValueError:
+                continue
+            host = (parsed.hostname or "").lower().removeprefix("www.")
+            if (parsed.scheme != "https" or host not in trusted or parsed.username
+                    or parsed.password or port not in (None, 443) or url in seen_urls):
+                skipped_untrusted += 1
+                continue
+            seen_urls.add(url)
+            if inspected >= max_pages:
+                break
+            inspected += 1
+            try:
+                page = inspect_first_party_page(f"https://{host}", url, "company")
+            except Exception as exc:
+                errors.append({"stage": "page_fetch", "url": url, "error": type(exc).__name__})
+                continue
+            page_text = page.get("text", "")
+            if not isinstance(page_text, str) or not page_text:
+                continue
+            excerpt = _supporting_excerpt(page_text, opportunity_type)
+            if not excerpt:
+                continue
+            status = _classify_status(page_text)
+            service_attribution = _matches_service(excerpt, opportunity_type)
+            same_company_domain = host in {
+                urlparse(official_website).hostname.lower().removeprefix("www."),
+            }
+            verified_domain = host in trusted
+            candidate = build_procurement_candidate(
+                company_id=company_id,
+                service_id=service_id,
+                title=page.get("page_title") or result.get("title") or "Public procurement research candidate",
+                procurement_status=status,
+                source_url=page["source_url"],
+                excerpt=excerpt,
+                observed_at=page["retrieved_at"],
+                publication_date=page.get("published_at"),
+                source_verified=verified_domain,
+                company_attribution_verified=same_company_domain,
+                service_attribution_verified=service_attribution,
+                external_provider_required=True if status in {
+                    "OPEN_RFP", "OPEN_TENDER", "ACTIVE_VENDOR_SELECTION",
+                    "EXPLICIT_EXTERNAL_PARTNER_SEARCH", "MANDATE_AUTHORIZED_CONTINGENT",
+                } else None,
+            )
+            candidate["opportunity_type"] = opportunity_type
+            candidate["search_result_title"] = result.get("title")
+            candidate["search_result_snippet"] = result.get("snippet", "")
+            candidate["source_domain"] = host
+            candidate["source_domain_is_company_domain"] = same_company_domain
+            candidate["source_domain_allowlisted"] = verified_domain
+            candidate["qualification_effect"] = "NONE"
+            discovered.append(candidate)
+        if inspected >= max_pages:
+            break
+    return {
+        "record_type": "PROCUREMENT_RESEARCH_CANDIDATES",
+        "company_id": company_id,
+        "company_name": company_name,
+        "opportunity_type": opportunity_type,
+        "service_id": service_id,
+        "query_count": min(len(queries), max_queries),
+        "pages_inspected": inspected,
+        "skipped_untrusted_results": skipped_untrusted,
+        "candidate_count": len(discovered),
+        "candidates": discovered,
+        "errors": errors,
+        "persisted": False,
+        "qualification_effect": "NONE",
+        "safety": {
+            "search_snippets_are_not_evidence": True,
+            "only_allowlisted_https_sources_fetched": True,
+            "non_company_forums_require_operator_allowlist": True,
+            "candidates_require_human_review": True,
+            "external_buying_mandate_gate_bypassed": False,
+            "outreach_sent": False,
+        },
+    }
