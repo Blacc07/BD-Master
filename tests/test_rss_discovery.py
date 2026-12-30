@@ -186,3 +186,49 @@ def test_adapter_filters_by_pipeline_and_deduplicates():
     signals = adapter.discover(Pipeline.MARKET_MAKING_HFT)
     assert len(signals) == 1
     assert signals[0].pipeline == Pipeline.MARKET_MAKING_HFT
+
+
+def test_rss_parser_preserves_explicit_publisher_linked_project_domains_for_review_only_discovery():
+    payload = b"""<?xml version="1.0"?>
+    <rss version="2.0"><channel><item>
+    <title>New liquidity partnership announced</title>
+    <link>https://publisher.example/story/3</link>
+    <description>A project expands trading support.</description>
+    <source url="https://project-example.xyz/">Publisher News</source>
+    <link rel="related" href="https://project-example.xyz/about"/>
+    <link rel="related" href="http://unsafe.example/path"/>
+    <link rel="related" href="https://user:pass@private.example/"/>
+    </item></channel></rss>"""
+    config = RSSFeedConfig(
+        "Liquidity news", "https://feed.example/rss",
+        Pipeline.MARKET_MAKING_HFT, ("liquidity partnership",),
+    )
+    signals = parse_feed(payload, config)
+    assert len(signals) == 1
+    assert "https://project-example.xyz/" in signals[0].summary
+    assert "https://project-example.xyz/about" in signals[0].summary
+    assert "http://unsafe.example/path" not in signals[0].summary
+    assert "https://user:pass@private.example/" not in signals[0].summary
+
+
+def test_rss_linked_domains_are_still_review_only_candidates_not_qualification_evidence():
+    from bd_master.new_company_discovery import extract_domain_candidates
+
+    payload = b"""<?xml version="1.0"?>
+    <rss version="2.0"><channel><item>
+    <title>New liquidity partnership announced</title>
+    <link>https://publisher.example/story/4</link>
+    <description>A project expands trading support.</description>
+    <link rel="related" href="https://project-example.xyz/"/>
+    </item></channel></rss>"""
+    config = RSSFeedConfig(
+        "Liquidity news", "https://feed.example/rss",
+        Pipeline.MARKET_MAKING_HFT, ("liquidity partnership",),
+    )
+    signal = parse_feed(payload, config)[0]
+    candidates = extract_domain_candidates(
+        signal.summary, excluded_domains={"publisher.example"},
+    )
+    assert [item["candidate_domain"] for item in candidates] == ["project-example.xyz"]
+    assert candidates[0]["match_method"] == "EXPLICIT_DOMAIN_TEXT_MENTION"
+    assert candidates[0]["qualification_usable"] is False
