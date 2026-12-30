@@ -8,6 +8,18 @@ market-data sources:
 - **GeckoTerminal API V2:** cross-network newly indexed pools. Official docs:
   https://api.geckoterminal.com/docs/index.html
 
+## Run
+
+```bash
+python -m bd_master.token_discovery_cli
+python -m bd_master.token_discovery_cli --query "market maker" --query "new token listing"
+python -m bd_master.token_discovery_cli --gecko-pages 2 --output exports/token-discovery.json
+```
+
+The command prints JSON by default. An output file is optional and is not
+overwritten unless `--overwrite` is explicitly supplied. It does not persist
+records into the company database.
+
 ## Usage
 
 ```python
