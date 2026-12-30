@@ -101,3 +101,47 @@ of purchasing intent. The search command creates no company records, adds no
 qualification evidence, sends no outreach, and uses no paid search API.
 Use the existing signal review and first-party company research workflow before
 promoting any result.
+
+
+## Additional crypto discovery routes (free tiers only)
+
+The multi-source token discovery command now also supports:
+
+- **CoinMarketCap Keyless Public API** — DEX token search at
+  `/public-api/v1/dex/search`. No account or API key is required for this
+  endpoint. BD Master runs a small default query set (stablecoin, payment,
+  exchange and liquidity); override it with repeated `--cmc-query` flags.
+- **CoinGecko Demo API** — `/api/v3/onchain/tokens/info_recently_updated`.
+  This is a metadata-update feed, not a newly-listed-token feed. It is enabled
+  only when `COINGECKO_DEMO_API_KEY` is configured. The Demo plan is free and
+  currently advertises 10,000 monthly credits and 100 requests/minute.
+- **DEXTools API Free tier** — `/v3/features/{chain}/hotpairs`. This provides
+  hot-pair activity, not a new-listing feed. It is enabled only when
+  `DEXTOOLS_API_KEY` is configured. The Free plan currently advertises
+  10,000 monthly credits and 60 requests/minute.
+
+No paid fallback is configured. Missing optional keys are reported as
+`SKIPPED_NO_KEY`, not as source failures. Keep API keys in environment
+variables; never commit them to the repository. The CoinGecko and DEXTools
+free-tier quotas are provider limits and may change.
+
+Example:
+
+```bash
+export COINGECKO_DEMO_API_KEY="..."
+export DEXTOOLS_API_KEY="..."
+python -m bd_master token-discovery --persist
+```
+
+CoinMarketCap query overrides:
+
+```bash
+python -m bd_master token-discovery --cmc-query "stablecoin" --cmc-query "payment"
+```
+
+Sources and plan limits checked against provider documentation on 30 December
+2026: CoinMarketCap Keyless API
+(https://coinmarketcap.com/api/keyless/), CoinGecko Demo endpoint overview
+(https://docs.coingecko.com/demo/reference/endpoint-overview) and Demo pricing
+(https://www.coingecko.com/en/api/pricing), and DEXTools API Free tier
+(https://api-portal-dev.dextools.io/pricing).
