@@ -5,6 +5,8 @@ Run with: python -m bd_master.token_discovery_cli
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import os
 import stat
@@ -82,6 +84,47 @@ def derive_company_attribution_seeds(candidates: list[dict], *, max_seeds: int =
     return seeds
 
 
+
+def write_company_prospects_csv(
+    path: str | Path, company_report: dict, *, overwrite: bool = False
+) -> Path:
+    """Export the attributed company view as a spreadsheet-friendly CSV."""
+    fields = [
+        "company_name", "official_website", "company_prospect_status",
+        "priority_score", "priority_band", "auto_qualified_token_count",
+        "business_weaknesses", "matched_service_opportunities",
+        "contact_channels", "attribution_evidence", "purchase_intent_confirmed",
+        "decision_maker_found", "qualification_effect", "qualification_usable",
+    ]
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
+    writer.writeheader()
+    for company in company_report.get("companies", []):
+        if not isinstance(company, dict):
+            continue
+        row = dict(company)
+        for key in ("business_weaknesses", "matched_service_opportunities",
+                    "contact_channels", "attribution_evidence"):
+            row[key] = json.dumps(row.get(key, []), ensure_ascii=False)
+        writer.writerow(row)
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.is_symlink():
+        raise ValueError("Refusing to write company-prospect CSV through a symbolic link")
+    flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    flags |= os.O_TRUNC if overwrite else os.O_EXCL
+    descriptor = os.open(destination, flags, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Company-prospect CSV output must be a regular file")
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as stream:
+            descriptor = -1
+            stream.write(output.getvalue())
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    return destination
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Discover public token profiles, boosts, DEX pairs and new pools"
@@ -112,6 +155,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--output", help="Optional JSON output path; existing files are never replaced by default",
+    )
+    parser.add_argument(
+        "--company-prospects-csv",
+        help="Optional CSV export path for evidence-attributed company prospects and public contact channels",
     )
     parser.add_argument(
         "--overwrite", action="store_true",
@@ -217,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         for item in candidates
     ]
     qualified = [item for item in decisions if item.get("status") == "AUTO_QUALIFIED_PROSPECT"]
+    company_prospect_report = build_company_prospect_report(batch.candidates, company_contact_reports)
     report = {
         "observed_at": batch.observed_at,
         "candidate_count": len(candidates),
@@ -236,7 +284,7 @@ def main(argv: list[str] | None = None) -> int:
             "identity_requires_first_party_exact_address_and_role_evidence": True,
         },
         "company_contact_research": company_contact_reports,
-        "company_prospects": build_company_prospect_report(batch.candidates, company_contact_reports),
+        "company_prospects": company_prospect_report,
         "cex_candidates_enriched": cex_attached,
         "candidates": candidates,
         "safety": {
@@ -252,6 +300,12 @@ def main(argv: list[str] | None = None) -> int:
         },
     }
     rendered = json.dumps(report, indent=2, ensure_ascii=False)
+    if args.company_prospects_csv:
+        csv_path = write_company_prospects_csv(
+            args.company_prospects_csv, company_prospect_report, overwrite=args.overwrite,
+        )
+        report["company_prospects_csv"] = str(csv_path)
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
     if args.output:
         destination = write_json_output(args.output, rendered, overwrite=args.overwrite)
         print(json.dumps({"output": str(destination), "candidate_count": len(batch.candidates)}))
