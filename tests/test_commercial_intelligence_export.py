@@ -12,7 +12,7 @@ def test_export_brief_combines_procurement_people_and_contacts(tmp_path):
     repo.save_company(company)
     repo.save_person_relationship_candidates(company.company_id, "crypto-payment-infrastructure", [{
         "full_name": "Ada Example", "observed_title": "Head of Payments",
-        "opportunity_type": "crypto-payment-infrastructure",
+        "opportunity_type": "crypto_payments_integration",
         "source_url": "https://example.org/team",
         "source_excerpt": "Ada Example — Head of Payments",
         "profile_urls": ["https://www.linkedin.com/in/ada-example"],
