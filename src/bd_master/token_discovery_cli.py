@@ -104,7 +104,7 @@ def write_company_prospects_csv(
             continue
         row = dict(company)
         for key in ("business_weaknesses", "matched_service_opportunities",
-                    "contact_channels", "attribution_evidence"):
+                    "contact_channels", "attribution_evidence", "crypto_payment_research"):
             row[key] = json.dumps(row.get(key, []), ensure_ascii=False)
         writer.writerow(row)
     destination = Path(path)
