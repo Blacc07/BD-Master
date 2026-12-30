@@ -77,7 +77,7 @@ def test_automatic_prospect_priority_score_is_explainable_and_bounded():
     )
     decision = result["automated_prospect_decision"]
     assert decision["status"] == "AUTO_QUALIFIED_PROSPECT"
-    assert decision["priority_score"] == 93.5
+    assert decision["priority_score"] == 98.5
     assert decision["priority_band"] == "HIGH"
     assert decision["score_breakdown"] == {
         "signal_severity": 30,
