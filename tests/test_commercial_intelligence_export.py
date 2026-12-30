@@ -15,6 +15,7 @@ def test_export_brief_combines_procurement_people_and_contacts(tmp_path):
         "opportunity_type": "crypto-payment-infrastructure",
         "source_url": "https://example.org/team",
         "source_excerpt": "Ada Example — Head of Payments",
+        "profile_urls": ["https://www.linkedin.com/in/ada-example"],
         "first_observed_at": "2026-12-30T12:00:00+00:00",
         "last_verified_at": "2026-12-30T12:00:00+00:00",
     }])
@@ -45,6 +46,7 @@ def test_export_brief_combines_procurement_people_and_contacts(tmp_path):
         row = next(csv.DictReader(handle))
     assert row["company_name"] == "Example Protocol"
     assert "Ada Example" in row["decision_makers"]
+    assert "https://www.linkedin.com/in/ada-example" in row["decision_maker_profiles"]
     assert "OFFICIAL_CONTACT_FORM" in row["public_contact_channels"]
     assert row["procurement_status"] == "OPEN_RFP"
     assert row["outreach_sent"] == "false"
