@@ -116,7 +116,7 @@ def test_discovered_domain_research_cli_initializes_db_and_keeps_identity_unappr
     monkeypatch.setattr(cli, "_repository", lambda args: calls.append(("init", args.db)))
     monkeypatch.setattr(
         cli, "build_discovered_domain_prospect_report",
-        lambda database, limit: calls.append(("research", database, limit)) or expected,
+        lambda database, limit, pipeline=None: calls.append(("research", database, limit, pipeline)) or expected,
     )
     cli.main(["research-discovered-company-domains", "--db", "leads.sqlite3", "--limit", "9"])
     result = json.loads(capsys.readouterr().out)
@@ -191,7 +191,7 @@ def test_discovered_domain_cli_can_run_free_search_through_contact_research(monk
         "contact_research": {"channels_found": 5},
         "service_research": {"source_status_counts": {"OK": 2}, "pages_attempted": 2, "pages_fetched": 2},
     }
-    monkeypatch.setattr(cli, "build_discovered_domain_prospect_report", lambda database, limit: expected)
+    monkeypatch.setattr(cli, "build_discovered_domain_prospect_report", lambda database, limit, pipeline=None: expected)
     cli.main([
         "research-discovered-company-domains", "--db", "leads.sqlite3",
         "--limit", "50", "--max-queries", "4", "--search-results-per-query", "7",
