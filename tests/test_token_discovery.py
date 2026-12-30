@@ -275,7 +275,9 @@ def test_cex_orderbook_snapshots_attach_to_token_and_recompute_prospect_assessme
     assert attached == 1
     assert candidates[0]["market_observations"]["cex_spread_bps_max"] == 250
     assert candidates[0]["market_observations"]["cex_depth_1pct_usd_min"] == 10_000
-    assert any(
+    assert candidates[0]["market_observations"]["cex_asset_mapping_verified"] is False
+    assert candidates[0]["market_observations"]["cex_asset_mapping_status"] == "SYMBOL_ONLY_UNVERIFIED"
+    assert not any(
         row["code"] == "CEX_WIDE_SPREAD_OR_THIN_DEPTH"
         for row in candidates[0]["market_gap_assessment"]["signals"]
     )
