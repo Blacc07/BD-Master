@@ -72,7 +72,7 @@ def assess_crypto_payment_first_party_observation(
         raise ValueError("Observation source must belong to the recorded official website")
     if observation.get("status") != "UNREVIEWED":
         raise ValueError("Only UNREVIEWED stored first-party observations are accepted")
-    if observation.get("qualification_effect") not in (None, "NONE"):
+    if observation.get("qualification_effect") not in (None, "NONE", "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE"):
         raise ValueError("Observation with a qualification effect cannot be assessed here")
     if observation.get("purpose") not in {"company", "product", "institutional", "team", "leadership", "payment_infrastructure"}:
         raise ValueError("Unsupported first-party observation purpose")
@@ -135,6 +135,7 @@ def assess_crypto_payment_first_party_observation(
             r"\b(?:announced|announcing) plans to (?:integrate|add|support|accept) (?:crypto|cryptocurrency|stablecoin) payments?\b",
             r"\b(?:crypto|stablecoin) payment integration (?:is )?(?:planned|on our roadmap|coming soon)\b",
             r"\b(?:seeking|looking for|evaluating|exploring|selecting|requesting) (?:a |an )?(?:crypto|cryptocurrency|stablecoin) payment (?:providers?|processors?|gateways?|partners?|integrations?|solutions?|infrastructure|rails?)\b",
+            r"\b(?:seeking|looking for|evaluating|exploring|selecting|requesting) (?:a |an )?(?:crypto|cryptocurrency|stablecoin) payment integration (?:providers?|partners?|solutions?|platforms?)\b",
             r"\b(?:RFP|request for proposal|vendor selection)\b.{0,100}\b(?:crypto|cryptocurrency|stablecoin) payment (?:provider|processor|gateway|integration|infrastructure|rails?)\b",
             r"\b(?:plans?|planning|intends?|intending|aims?|aiming|preparing|wants?) to (?:integrate|add|adopt|enable|launch) (?:a |an )?(?:crypto|cryptocurrency|stablecoin) payment (?:provider|processor|gateway|integration|solution|infrastructure|rails?)\b",
         ),
@@ -167,6 +168,10 @@ def assess_crypto_payment_first_party_observation(
             break
 
     consumer_only = bool(findings) and not business
+    explicit_integration_intent = any(
+        item["signal_category"] == "PAYMENT_INTEGRATION_INTENT"
+        for item in buyer_fit_findings
+    )
     return {
         "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE",
         "source_url": source_url,
@@ -176,7 +181,11 @@ def assess_crypto_payment_first_party_observation(
         "findings": findings,
         "buyer_fit_signal_count": len(buyer_fit_findings),
         "buyer_fit_signals": buyer_fit_findings,
-        "buyer_fit_status": "POTENTIAL_BUYER_REQUIRES_REVIEW" if buyer_fit_findings else "NO_BUYER_SIGNAL_FOUND",
+        "buyer_fit_status": (
+            "POTENTIAL_BUYER_REQUIRES_REVIEW" if explicit_integration_intent else
+            "BUYER_CONTEXT_ONLY" if buyer_fit_findings else "NO_BUYER_SIGNAL_FOUND"
+        ),
+        "explicit_payment_integration_intent": explicit_integration_intent,
         "business_payment_language_found": business,
         "consumer_or_exchange_language_only": consumer_only,
         "assessment": (

@@ -198,3 +198,106 @@ def test_cross_source_chain_aliases_deduplicate_same_evm_token():
     assert set(batch.candidates[0]["signals"]) == {
         "dexscreener_pair_search", "coinmarketcap_dex_search"
     }
+
+
+def test_binance_public_orderbook_calculates_spread_and_one_percent_depth():
+    payload = {
+        "bids": [["99", "100"], ["98.5", "50"], ["97", "1000"]],
+        "asks": [["101", "80"], ["101.5", "40"], ["103", "900"]],
+    }
+    adapter = PublicTokenDiscovery(fetch_json=lambda url: payload)
+    result = adapter.cex_orderbook_snapshot("binance", "ACMEUSDT")
+    assert result["best_bid"] == 99
+    assert result["best_ask"] == 101
+    assert result["mid_price"] == 100
+    assert result["spread_bps"] == 200
+    assert result["bid_notional_within_1pct_usd"] == 9900
+    assert result["ask_notional_within_1pct_usd"] == 8080
+    assert result["total_notional_within_1pct_usd"] == 17980
+    assert result["depth_band"] == "THIN"
+    assert result["qualification_effect"] == "NONE"
+
+
+def test_coinbase_public_orderbook_endpoint_is_read_only_and_normalized():
+    calls = []
+    def fetch(url):
+        calls.append(url)
+        return {"bids": [["10", "20"]], "asks": [["10.1", "30"]]}
+    result = PublicTokenDiscovery(fetch_json=fetch).cex_orderbook_snapshot("coinbase", "ACME-USD")
+    assert "/products/ACME-USD/book?level=2" in calls[0]
+    assert result["spread_bps"] > 0
+    assert result["bid_notional_within_1pct_usd"] == 200
+    assert result["ask_notional_within_1pct_usd"] == 303
+
+
+def test_orderbook_rejects_invalid_symbols_exchanges_and_crossed_books():
+    import pytest
+    adapter = PublicTokenDiscovery(fetch_json=lambda _url: {"bids": [["10", "1"]], "asks": [["9", "1"]]})
+    with pytest.raises(ValueError):
+        adapter.cex_orderbook_snapshot("binance", "bad symbol")
+    with pytest.raises(ValueError):
+        adapter.cex_orderbook_snapshot("other", "ACMEUSDT")
+    with pytest.raises(Exception, match="crossed or locked"):
+        adapter.cex_orderbook_snapshot("binance", "ACMEUSDT")
+
+
+def test_cex_orderbook_research_is_bounded_and_reports_per_exchange_failures():
+    calls = []
+    def fetch(url):
+        calls.append(url)
+        if "BADUSDT" in url or "BAD-USD" in url:
+            raise TimeoutError("no data")
+        return {"bids": [["10", "10"]], "asks": [["10.1", "10"]]}
+    report = PublicTokenDiscovery(fetch_json=fetch).cex_orderbook_research(
+        ["ACME", "BAD", "ACME", "x" * 30], max_symbols=3,
+    )
+    assert len(calls) == 4
+    assert report["snapshot_count"] == 2
+    assert len(report["errors"]) == 2
+    assert report["safety"]["read_only"] is True
+    assert report["safety"]["orders_placed"] is False
+
+
+def test_cex_orderbook_snapshots_attach_to_token_and_recompute_prospect_assessment():
+    from bd_master.sources.token_discovery import PublicTokenDiscovery
+    candidates = [{
+        "token_symbol": "ACM",
+        "market_observations": {"market_cap_usd": 50_000_000, "volume_24h_usd": 1_000_000},
+    }]
+    report = {"snapshots": [{
+        "symbol": "ACMUSDT",
+        "spread_bps": 250,
+        "total_notional_within_1pct_usd": 10_000,
+    }]}
+    attached = PublicTokenDiscovery.attach_cex_orderbook_research(
+        candidates, report, observed_at="2026-12-30T12:00:00+00:00",
+    )
+    assert attached == 1
+    assert candidates[0]["market_observations"]["cex_spread_bps_max"] == 250
+    assert candidates[0]["market_observations"]["cex_depth_1pct_usd_min"] == 10_000
+    assert candidates[0]["market_observations"]["cex_asset_mapping_verified"] is False
+    assert candidates[0]["market_observations"]["cex_asset_mapping_status"] == "SYMBOL_ONLY_UNVERIFIED"
+    assert not any(
+        row["code"] == "CEX_WIDE_SPREAD_OR_THIN_DEPTH"
+        for row in candidates[0]["market_gap_assessment"]["signals"]
+    )
+
+
+def test_token_discovery_cli_accepts_optional_cex_orderbooks():
+    from bd_master.token_discovery_cli import build_parser
+    args = build_parser().parse_args(["--cex-orderbooks"])
+    assert args.cex_orderbooks is True
+
+
+def test_cex_ticker_collision_prevents_ambiguous_candidate_attachment():
+    candidates = [
+        {"token_symbol": "SAME", "market_observations": {}},
+        {"token_symbol": "SAME", "market_observations": {}},
+    ]
+    report = {"snapshots": [{
+        "symbol": "SAMEUSDT", "spread_bps": 400,
+        "total_notional_within_1pct_usd": 1000,
+    }]}
+    attached = PublicTokenDiscovery.attach_cex_orderbook_research(candidates, report)
+    assert attached == 0
+    assert all("cex_orderbook_snapshots" not in row["market_observations"] for row in candidates)

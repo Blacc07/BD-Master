@@ -34,6 +34,7 @@ def persist_token_candidates(database_path: str | Path, candidates: list[dict], 
                 signals_json TEXT NOT NULL,
                 source_urls_json TEXT NOT NULL,
                 market_observations_json TEXT NOT NULL,
+                market_gap_assessment_json TEXT NOT NULL DEFAULT '{}',
                 first_observed_at TEXT NOT NULL,
                 last_observed_at TEXT NOT NULL,
                 review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
@@ -42,6 +43,9 @@ def persist_token_candidates(database_path: str | Path, candidates: list[dict], 
                 UNIQUE(chain_id, token_address)
             )
         """)
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(token_discovery_candidates)")}
+        if "market_gap_assessment_json" not in columns:
+            connection.execute("ALTER TABLE token_discovery_candidates ADD COLUMN market_gap_assessment_json TEXT NOT NULL DEFAULT '{}'")
         connection.execute("BEGIN")
         for row in candidates:
             if not isinstance(row, dict):
@@ -64,11 +68,20 @@ def persist_token_candidates(database_path: str | Path, candidates: list[dict], 
             signals = sorted({value.strip() for value in row.get("signals", []) if isinstance(value, str) and value.strip()}) if isinstance(row.get("signals"), list) else []
             urls = sorted({value.strip() for value in row.get("source_urls", []) if isinstance(value, str) and value.strip()}) if isinstance(row.get("source_urls"), list) else []
             raw_metrics = row.get("market_observations") if isinstance(row.get("market_observations"), dict) else {}
+            raw_gap = row.get("market_gap_assessment") if isinstance(row.get("market_gap_assessment"), dict) else {}
             # Keep only JSON-serializable scalar/list/object values; reject NaN/Infinity.
             try:
                 metrics = json.loads(json.dumps(raw_metrics, allow_nan=False))
             except (TypeError, ValueError):
                 metrics = {}
+            try:
+                gap_assessment = json.loads(json.dumps(raw_gap, allow_nan=False))
+            except (TypeError, ValueError):
+                gap_assessment = {}
+            if gap_assessment and (gap_assessment.get("review_status") != "UNREVIEWED"
+                    or gap_assessment.get("qualification_usable") is not False
+                    or gap_assessment.get("qualification_effect") != "NONE"):
+                raise ValueError("Market-gap assessments must remain unreviewed and non-qualifying")
             def _optional_text(field: str, maximum: int) -> str | None:
                 value = row.get(field)
                 return value.strip()[:maximum] if isinstance(value, str) and value.strip() else None
@@ -80,11 +93,11 @@ def persist_token_candidates(database_path: str | Path, candidates: list[dict], 
                     INSERT INTO token_discovery_candidates(
                         chain_id,token_address,token_name,token_symbol,project_url,
                         signals_json,source_urls_json,market_observations_json,
-                        first_observed_at,last_observed_at
-                    ) VALUES(?,?,?,?,?,?,?,?,?,?)
+                        market_gap_assessment_json,first_observed_at,last_observed_at
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
                 """, (chain,address,token_name,token_symbol,project_url,
                       json.dumps(sorted(set(signals))),json.dumps(sorted(set(urls))),
-                      json.dumps(metrics,sort_keys=True),observed_at,observed_at))
+                      json.dumps(metrics,sort_keys=True),json.dumps(gap_assessment,sort_keys=True),observed_at,observed_at))
                 inserted += 1
             else:
                 merged_signals = sorted(set(json.loads(existing["signals_json"])) | set(signals))
@@ -97,11 +110,11 @@ def persist_token_candidates(database_path: str | Path, candidates: list[dict], 
                         token_symbol=COALESCE(?,token_symbol),
                         project_url=COALESCE(?,project_url),
                         signals_json=?,source_urls_json=?,market_observations_json=?,
-                        last_observed_at=?
+                        market_gap_assessment_json=?,last_observed_at=?
                     WHERE token_candidate_id=?
                 """, (token_name,token_symbol,project_url,
                       json.dumps(merged_signals),json.dumps(merged_urls),
-                      json.dumps(merged_metrics,sort_keys=True),observed_at,existing["token_candidate_id"]))
+                      json.dumps(merged_metrics,sort_keys=True),json.dumps(gap_assessment,sort_keys=True),observed_at,existing["token_candidate_id"]))
                 updated += 1
         connection.commit()
         return {"inserted": inserted, "updated": updated, "skipped": skipped,
@@ -123,7 +136,7 @@ def list_token_candidates(database_path: str | Path, *, limit: int = 100) -> dic
             rows = connection.execute("""
                 SELECT token_candidate_id,chain_id,token_address,token_name,token_symbol,
                        project_url,signals_json,source_urls_json,market_observations_json,
-                       first_observed_at,last_observed_at,review_status,qualification_usable
+                       market_gap_assessment_json,first_observed_at,last_observed_at,review_status,qualification_usable
                 FROM token_discovery_candidates
                 ORDER BY last_observed_at DESC,token_candidate_id DESC LIMIT ?
             """, (limit,)).fetchall()
@@ -133,7 +146,8 @@ def list_token_candidates(database_path: str | Path, *, limit: int = 100) -> dic
         for row in rows:
             item = dict(row)
             for field, key in (("signals_json","signals"),("source_urls_json","source_urls"),
-                               ("market_observations_json","market_observations")):
+                               ("market_observations_json","market_observations"),
+                               ("market_gap_assessment_json","market_gap_assessment")):
                 item[key] = json.loads(item.pop(field))
             candidates.append(item)
         return {"count": len(candidates), "candidates": candidates,

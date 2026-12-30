@@ -39,8 +39,17 @@ def test_live_smoke_remains_manual_and_read_only():
     workflow = Path(".github/workflows/live-smoke.yml").read_text()
     assert "workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
-    assert "--persist" not in workflow
     assert "--autonomous" not in workflow
+    # Persistence is permitted only in the explicitly isolated, disposable
+    # temporary SQLite smoke database; production state is never mounted.
+    domain_smoke = workflow.split(
+        "Smoke-test free company-domain discovery and first-party research", 1
+    )[1]
+    assert 'db="$RUNNER_TEMP/bd-master-domain-smoke.sqlite3"' in domain_smoke
+    assert '--db "$db"' in domain_smoke
+    assert "--persist" in domain_smoke
+    assert 'trap cleanup EXIT' in domain_smoke
+    assert 'rm -f "$db" "$db-wal" "$db-shm"' in domain_smoke
     setup_python = workflow.index("actions/setup-python@")
     feed_check = workflow.index("Validate live public RSS and Atom feeds")
     assert setup_python < feed_check
@@ -201,3 +210,60 @@ def test_first_release_workflows_remain_manual_and_schedules_disabled():
         workflow = Path(".github/workflows", name).read_text()
         assert "workflow_dispatch:" in workflow
         assert "schedule:" not in workflow
+
+
+
+def test_daily_discovery_runs_free_domain_prospecting_and_encrypts_its_reports():
+    workflow = Path(".github/workflows/daily-discovery.yml").read_text()
+    discovery = workflow.index("Discover new company domains and build HFT/liquidity/payment prospects")
+    services = workflow.index("Build and persist service-specific prospect opportunities")
+    assert discovery < services
+    stage = workflow[discovery:services]
+    assert "research-discovered-company-domains" in stage
+    assert "--web-search" in stage
+    assert "--persist" in stage
+    assert "--max-queries 6" in stage
+    assert "--search-results-per-query 10" in stage
+    assert "--limit 50" in stage
+    assert "discovered-domain-prospects.json" in stage
+    assert "discovered-domain-prospects.csv" in stage
+
+    encryption = workflow.split("Encrypt lead and readiness reports for public-repository storage", 1)[1]
+    for report in (
+        "discovered-domain-prospects.json",
+        "discovered-domain-prospects.csv",
+        "discovered-domain-run-report.json",
+    ):
+        assert report in encryption
+    assert "discovered-domain-prospects.json" in workflow.split("tar -czf", 1)[1]
+    assert "discovered-domain-prospects.csv" in workflow.split("tar -czf", 1)[1]
+    assert "discovered-domain-prospects.json" in workflow.split("Remove encrypted report bundle", 1)[0]
+
+
+
+def test_live_smoke_exercises_bounded_free_company_domain_discovery_without_qualification():
+    workflow = Path(".github/workflows/live-smoke.yml").read_text()
+    assert "Smoke-test free company-domain discovery and first-party research" in workflow
+    stage = workflow.split(
+        "Smoke-test free company-domain discovery and first-party research", 1
+    )[1]
+    for required in (
+        "research-discovered-company-domains",
+        "--max-queries 1",
+        "--search-results-per-query 3",
+        "--limit 3",
+        "--pipeline market_making_hft",
+        "--pipeline crypto_payments",
+        "bd-master-payment-domain-smoke.json",
+        'item.get("pipeline") == "crypto_payments"',
+        'item.get("source_pipeline") == "crypto_payments"',
+        'item.get("source_pipeline") == "market_making_hft"',
+        "--web-search",
+        "--persist",
+        "purchase_intent_confirmed",
+        "outreach_sent",
+        'report.get("qualification_effect") == "NONE"',
+        'report.get("purchase_intent_confirmed") is False',
+        'report.get("outreach_sent") is False',
+    ):
+        assert required in stage

@@ -19,6 +19,15 @@ from bd_master.exports.submission_export import export_submissions
 from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.research.people_discovery import discover_public_people
+from bd_master.research.people_discovery import discover_company_people
+from bd_master.research.github_ecosystem import discover_github_ecosystem
+from bd_master.research.contact_discovery import discover_company_contact_channels
+from bd_master.research.company_prospect_report import build_company_prospect_report
+from bd_master.research.company_payment_prospecting import research_company_payment_opportunities
+from bd_master.research.registered_company_opportunities import (
+    build_registered_company_prospect_report, build_discovered_domain_prospect_report,
+    research_unreviewed_domain_candidates,
+)
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import (
     ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
@@ -38,10 +47,17 @@ from bd_master.research.identity_activity import assess_identity_activity_candid
 from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
 from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master.orchestration import run_cycle
-from bd_master.new_company_discovery import scan_database as scan_new_company_domains
+from bd_master.new_company_discovery import (scan_database as scan_new_company_domains, scan_web_search as discover_new_company_domains_from_web)
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 from bd_master.sources.token_discovery import PublicTokenDiscovery, DEFAULT_CMC_QUERIES
-from bd_master.token_discovery_cli import write_json_output
+from bd_master.token_discovery_cli import (
+    write_json_output, write_company_prospects_csv, derive_company_attribution_seeds,
+)
+from bd_master.research.token_company_attribution import (
+    attach_token_company_attributions,
+    research_first_party_token_company_attributions,
+)
+from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events, link_token_candidate_to_company, list_token_candidate_company_links
 from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
 
@@ -891,9 +907,21 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--query", action="append", default=[],
                                  help="DEX Screener pair-search query; repeat as needed")
     token_discovery.add_argument("--cmc-query", action="append", default=[],
-                                 help="CoinMarketCap keyless DEX token-search query; repeat as needed")
+                                 help="CoinMarketCap Basic-tier DEX token-search query (requires CMC_API_KEY); repeat as needed")
     token_discovery.add_argument("--gecko-pages", type=int, default=1,
                                  help="GeckoTerminal pages to fetch (1–10)")
+    token_discovery.add_argument("--cex-orderbooks", action="store_true")
+    token_discovery.add_argument("--attribution-evidence", default=None)
+    token_discovery.add_argument("--company-seeds", default=None)
+    token_discovery.add_argument("--company-contacts", action="store_true")
+    token_discovery.add_argument("--company-payment-research", dest="company_payment_research",
+                                 action="store_true", default=True,
+                                 help="Run bounded official payment-page research (default)")
+    token_discovery.add_argument("--skip-company-payment-research", dest="company_payment_research",
+                                 action="store_false",
+                                 help="Skip official payment-page research for this run")
+    token_discovery.add_argument("--company-prospects-csv", default=None,
+                                 help="Optional CSV export for attributed company prospects and public contact channels")
     token_discovery.add_argument("--output", default=None,
                                  help="Optional JSON output path")
     token_discovery.add_argument("--overwrite", action="store_true",
@@ -1117,14 +1145,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     new_domains = subparsers.add_parser(
         "new-company-domains",
-        help="Find explicit unregistered domain mentions in stored discovery signals",
+        help="Find unregistered company domains from stored signals or free web search",
     )
-    new_domains.add_argument("action", choices=["scan", "list"])
+    new_domains.add_argument("action", choices=["scan", "list", "web-search"])
     new_domains.add_argument("--db", default="bd_master.sqlite3")
     new_domains.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     new_domains.add_argument("--persist", action="store_true",
                              help="Save review-only candidates (scan only)")
     new_domains.add_argument("--actor", default="new_company_discovery")
+    new_domains.add_argument("--max-queries", type=int, default=6, help="Bounded web-search query count (web-search only)")
+    new_domains.add_argument("--limit", type=int, default=10, help="Maximum results per web-search query (1–20)")
 
     new_domain_research = subparsers.add_parser(
         "research-new-company-domain",
@@ -1135,6 +1165,30 @@ def build_parser() -> argparse.ArgumentParser:
     new_domain_research.add_argument("--persist", action="store_true",
                                      help="Save the page as a non-qualifying observation")
     new_domain_research.add_argument("--actor", default="new_company_research")
+
+    company_service_research = subparsers.add_parser(
+        "research-company-services",
+        help="Assess registered companies for first-party HFT, liquidity and crypto-payment opportunities",
+    )
+    company_service_research.add_argument("--db", default="bd_master.sqlite3")
+    company_service_research.add_argument("--limit", type=int, default=50)
+    company_service_research.add_argument("--output", help="Optional JSON report path")
+    company_service_research.add_argument("--csv", help="Optional spreadsheet-friendly CSV path")
+
+    discovered_domain_research = subparsers.add_parser(
+        "research-discovered-company-domains",
+        help="Research unreviewed first-party JSON-LD company identities without registering them",
+    )
+    discovered_domain_research.add_argument("--db", default="bd_master.sqlite3")
+    discovered_domain_research.add_argument("--limit", type=int, default=50)
+    discovered_domain_research.add_argument("--output", help="Optional JSON report path")
+    discovered_domain_research.add_argument("--csv", help="Optional spreadsheet-friendly CSV path")
+    discovered_domain_research.add_argument("--research-domains", action="store_true", help="Fetch all bounded unreviewed domain candidates before building the report")
+    discovered_domain_research.add_argument("--web-search", action="store_true", help="Run free DuckDuckGo domain discovery before first-party research")
+    discovered_domain_research.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    discovered_domain_research.add_argument("--max-queries", type=int, default=6, help="Bounded DuckDuckGo query count (1–12)")
+    discovered_domain_research.add_argument("--search-results-per-query", type=int, default=10, help="DuckDuckGo result bound per query (1–20)")
+    discovered_domain_research.add_argument("--persist", action="store_true", help="Persist homepage observations and identity candidates; required with --research-domains")
 
     verification_list = subparsers.add_parser(
         "first-party-verifications",
@@ -1172,6 +1226,89 @@ def build_parser() -> argparse.ArgumentParser:
     service_prospects.add_argument("--research-contacts", action="store_true", help="Fetch one official team page per eligible company and save unreviewed public contact candidates")
     service_prospects.add_argument("--max-contact-companies", type=int, default=10, help="Maximum unique companies for optional contact research (1-50)")
     service_prospects.add_argument("--fail-on-error", action="store_true", help="Exit non-zero after emitting the report if prospect evaluation or contact research has errors")
+
+    commercial = subparsers.add_parser(
+        "commercial-intelligence",
+        help="Research founders, service owners, public contact routes and procurement evidence",
+    )
+    commercial_commands = commercial.add_subparsers(dest="commercial_command", required=True)
+    people_research = commercial_commands.add_parser(
+        "research-people", help="Inspect up to five linked official team/founder pages and persist unreviewed candidates",
+    )
+    people_research.add_argument("company_id")
+    people_research.add_argument("--service", choices=[
+        "hft-market-making", "cex-dex-liquidity-management", "crypto-payment-infrastructure",
+    ])
+    people_research.add_argument("--max-pages", type=int, default=5)
+    people_research.add_argument("--search-fallback", action="store_true",
+                                 help="Use free search only to locate additional same-site official pages; snippets are never evidence")
+    people_research.add_argument("--db", default="bd_master.sqlite3")
+    people_research.add_argument("--fail-on-error", action="store_true")
+    person_history = commercial_commands.add_parser(
+        "person-history", help="List all source-backed positions linked to one exact public-profile identity",
+    )
+    person_history.add_argument("identity_key", help="Use the profile:<URL> key shown in the people research record")
+    person_history.add_argument("--db", default="bd_master.sqlite3")
+    github_research = commercial_commands.add_parser(
+        "github-research", help="Inspect public GitHub repositories linked from the verified official homepage",
+    )
+    github_research.add_argument("company_id")
+    github_research.add_argument("--max-repos", type=int, default=5)
+    github_research.add_argument("--max-contributors", type=int, default=10)
+    github_research.add_argument("--max-releases", type=int, default=5)
+    github_research.add_argument("--db", default="bd_master.sqlite3")
+    contact_discover = commercial_commands.add_parser(
+        "contact-discover", help="Discover public business contact routes from official company pages",
+    )
+    contact_discover.add_argument("company_id")
+    contact_discover.add_argument("--max-pages", type=int, default=3)
+    contact_discover.add_argument("--db", default="bd_master.sqlite3")
+    contact_discover.add_argument("--fail-on-error", action="store_true")
+    procurement_research = commercial_commands.add_parser(
+        "procurement-discover", help="Search free public sources and inspect allowlisted procurement pages",
+    )
+    procurement_research.add_argument("company_id")
+    procurement_research.add_argument("--opportunity-type", choices=[
+        "hft", "market_making", "cex_dex_liquidity", "crypto_payments_integration",
+    ], required=True)
+    procurement_research.add_argument("--trusted-source-domain", action="append", default=[],
+                                      help="Verified official governance/procurement hostname; repeat as needed")
+    procurement_research.add_argument("--max-queries", type=int, default=5)
+    procurement_research.add_argument("--max-results-per-query", type=int, default=5)
+    procurement_research.add_argument("--max-pages", type=int, default=10)
+    procurement_research.add_argument("--persist", action="store_true",
+                                      help="Persist inspected procurement candidates as unreviewed, non-qualifying records")
+    procurement_research.add_argument("--db", default="bd_master.sqlite3")
+
+    for action, help_text in (
+        ("people-list", "List unreviewed service-specific people candidates"),
+        ("github-list", "List raw public GitHub ecosystem observations"),
+        ("contact-list", "List public business contact-channel candidates"),
+        ("procurement-list", "List procurement and buying-intent candidates"),
+        ("signal-list", "List interpreted commercial signal candidates"),
+        ("provider-list", "List existing-provider candidates"),
+    ):
+        item = commercial_commands.add_parser(action, help=help_text)
+        item.add_argument("company_id")
+        item.add_argument("--service", choices=[
+            "hft-market-making", "cex-dex-liquidity-management", "crypto-payment-infrastructure",
+        ])
+        item.add_argument("--db", default="bd_master.sqlite3")
+    brief_export = commercial_commands.add_parser(
+        "export-brief", help="Export an evidence-linked analyst brief for one company without overwriting files",
+    )
+    brief_export.add_argument("company_id")
+    brief_export.add_argument("--output", required=True)
+    brief_export.add_argument("--db", default="bd_master.sqlite3")
+    for action, help_text in (
+        ("procurement-add", "Persist a procurement candidate from a JSON file"),
+        ("signal-add", "Persist a commercial signal candidate from a JSON file"),
+        ("provider-add", "Persist an existing-provider candidate from a JSON file"),
+        ("contact-add", "Persist an explicitly published public contact channel from a JSON file"),
+    ):
+        item = commercial_commands.add_parser(action, help=help_text)
+        item.add_argument("json_file")
+        item.add_argument("--db", default="bd_master.sqlite3")
 
     research = subparsers.add_parser("research", help="Inspect one explicitly supplied first-party company page")
     research.add_argument("company_id")
@@ -1387,6 +1524,166 @@ def normalize_argv(argv: list[str]) -> list[str]:
     return normalized
 
 
+def _run_commercial_intelligence(args) -> None:
+    repo = _repository(args)
+    command = args.commercial_command
+    if command == "export-brief":
+        from bd_master.exports.commercial_intelligence import export_commercial_intelligence_brief
+        result = export_commercial_intelligence_brief(repo, args.company_id, args.output)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return
+
+    if command == "procurement-discover":
+        from bd_master.research.procurement_discovery import discover_procurement_candidates
+        company = repo.get_company(args.company_id)
+        if not company.get("website"):
+            raise ValueError("Company has no recorded official website")
+        report = discover_procurement_candidates(
+            company_id=args.company_id,
+            company_name=company["name"],
+            official_website=company["website"],
+            opportunity_type=args.opportunity_type,
+            trusted_source_domains=tuple(args.trusted_source_domain),
+            max_queries=args.max_queries,
+            max_results_per_query=args.max_results_per_query,
+            max_pages=args.max_pages,
+        )
+        persisted = 0
+        if args.persist:
+            for candidate in report["candidates"]:
+                repo.save_procurement_candidate(candidate, actor="research_automation")
+                persisted += 1
+        report["persisted"] = bool(args.persist)
+        report["persisted_candidates"] = persisted
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+
+    if command == "contact-discover":
+        if not 1 <= args.max_pages <= 5:
+            raise ValueError("--max-pages must be between 1 and 5")
+        company = repo.get_company(args.company_id)
+        if not company.get("website"):
+            raise ValueError("Company has no recorded official website")
+        report = discover_company_contact_channels(
+            official_website=company["website"],
+            company_name=company["name"],
+            max_pages=args.max_pages,
+        )
+        saved = repo.save_contact_channel_candidates(
+            args.company_id, report["candidates"], actor="research_automation",
+        )
+        report["persisted_candidates"] = saved
+        report["persisted"] = True
+        if args.fail_on_error and report["errors"]:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+            raise SystemExit(2)
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+
+    if command == "github-research":
+        company = repo.get_company(args.company_id)
+        if not company.get("website"):
+            raise ValueError("Company has no recorded official website")
+        if not (1 <= args.max_repos <= 10 and 1 <= args.max_contributors <= 20
+                and 1 <= args.max_releases <= 10):
+            raise ValueError("GitHub research limits exceed the bounded policy")
+        homepage = inspect_first_party_page(
+            official_website=company["website"],
+            page_url=company["website"],
+            purpose="company",
+        )
+        report = discover_github_ecosystem(
+            official_website=company["website"],
+            homepage_page=homepage,
+            max_repos=args.max_repos,
+            max_contributors=args.max_contributors,
+            max_releases=args.max_releases,
+        )
+        persisted = repo.save_github_ecosystem_observation(args.company_id, report)
+        report["persisted_observations"] = persisted
+        report["persisted"] = True
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+
+    if command == "research-people":
+        if not 1 <= args.max_pages <= 5:
+            raise ValueError("--max-pages must be between 1 and 5")
+        company = repo.get_company(args.company_id)
+        if not company.get("website"):
+            raise ValueError("Company has no recorded official website")
+        report = discover_company_people(
+            official_website=company["website"],
+            company_name=company["name"],
+            max_pages=args.max_pages,
+            search_fallback=args.search_fallback,
+        )
+        groups = {}
+        for candidate in report["people_candidates"]:
+            service_id = candidate["service_id"]
+            if args.service and service_id != args.service:
+                continue
+            groups.setdefault(service_id, []).append(candidate)
+        saved = 0
+        for service_id, candidates in groups.items():
+            saved += repo.save_person_relationship_candidates(
+                args.company_id, service_id, candidates, actor="research_automation",
+            )
+        report["persisted_candidates"] = saved
+        report["persisted"] = True
+        report["service_filter"] = args.service
+        if args.fail_on_error and report["errors"]:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+            raise SystemExit(2)
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+
+    if command == "person-history":
+        records = repo.list_person_position_history(args.identity_key)
+        print(json.dumps({"identity_key": args.identity_key, "count": len(records),
+                          "positions": records, "qualification_effect": "NONE"}, indent=2,
+                         ensure_ascii=False))
+        return
+
+    list_methods = {
+        "people-list": "list_person_relationship_candidates",
+        "github-list": "list_github_ecosystem_observations",
+        "contact-list": "list_contact_channel_candidates",
+        "procurement-list": "list_procurement_candidates",
+        "signal-list": "list_commercial_signal_candidates",
+        "provider-list": "list_provider_relationship_candidates",
+    }
+    if command in list_methods:
+        method = getattr(repo, list_methods[command])
+        if args.service and command in {"people-list", "procurement-list"}:
+            records = method(args.company_id, args.service)
+        else:
+            records = method(args.company_id)
+        print(json.dumps({"company_id": args.company_id, "count": len(records),
+                          "records": records, "qualification_effect": "NONE"}, indent=2,
+                         ensure_ascii=False))
+        return
+
+    with open(args.json_file, "r", encoding="utf-8") as handle:
+        candidate = json.load(handle)
+    if command == "procurement-add":
+        result = {"procurement_id": repo.save_procurement_candidate(candidate)}
+    elif command == "signal-add":
+        result = {"signal_record_id": repo.save_commercial_signal_candidate(candidate)}
+    elif command == "provider-add":
+        result = {"provider_id": repo.save_provider_relationship_candidate(candidate)}
+    elif command == "contact-add":
+        if not isinstance(candidate, dict) or not isinstance(candidate.get("company_id"), str):
+            raise ValueError("Contact-channel JSON must include company_id")
+        channels = candidate.get("channels")
+        if not isinstance(channels, list):
+            channels = [candidate]
+        result = {"inserted": repo.save_contact_channel_candidates(candidate["company_id"], channels)}
+    else:
+        raise ValueError("Unsupported commercial-intelligence command")
+    result.update({"persisted": True, "qualification_effect": "NONE", "outreach_sent": False})
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(normalize_argv(sys.argv[1:] if argv is None else argv))
@@ -1406,6 +1703,8 @@ def main(argv: list[str] | None = None) -> None:
         _run_contacts(args)
     elif args.command == "research":
         _run_research(args)
+    elif args.command == "commercial-intelligence":
+        _run_commercial_intelligence(args)
     elif args.command == "decide":
         _run_automated_decision(args)
     elif args.command == "decide-reviewed":
@@ -1434,28 +1733,142 @@ def main(argv: list[str] | None = None) -> None:
             gecko_pages=args.gecko_pages,
             cmc_queries=tuple(args.cmc_query) if args.cmc_query else DEFAULT_CMC_QUERIES,
         )
+        cex_report = None
+        cex_attached = 0
+        if args.cex_orderbooks:
+            symbols = [
+                item.get("token_symbol") for item in batch.candidates
+                if isinstance(item.get("token_symbol"), str)
+            ]
+            discovery = PublicTokenDiscovery()
+            cex_report = discovery.cex_orderbook_research(symbols, max_symbols=20)
+            cex_attached = discovery.attach_cex_orderbook_research(
+                batch.candidates, cex_report, observed_at=batch.observed_at,
+            )
+        attach_token_company_attributions(batch.candidates, [])
+        attribution_research_report = None
+        attribution_report = {
+            "evidence_records_received": 0,
+            "attributions_attached": 0,
+            "evidence_records_rejected": [],
+            "company_attribution_verified_count": 0,
+            "qualification_effect": "NONE",
+        }
+        attribution_seed_mode = "DISABLED"
+        company_seeds = []
+        if args.company_seeds:
+            try:
+                company_seeds = json.loads(
+                    Path(args.company_seeds).read_text(encoding="utf-8")
+                )
+            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                parser.error(f"Cannot read --company-seeds JSON: {type(exc).__name__}")
+            if not isinstance(company_seeds, list):
+                parser.error("--company-seeds must contain a JSON array")
+            attribution_seed_mode = "USER_SUPPLIED"
+        else:
+            company_seeds = derive_company_attribution_seeds(batch.candidates)
+            attribution_seed_mode = "AUTOMATIC_TOKEN_METADATA_HYPOTHESES"
+        if company_seeds:
+            attribution_research_report = research_first_party_token_company_attributions(
+                batch.candidates, company_seeds, max_pages_per_company=3,
+            )
+            attribution_report = attribution_research_report["attachment"]
+        if args.attribution_evidence:
+            try:
+                evidence_records = json.loads(
+                    Path(args.attribution_evidence).read_text(encoding="utf-8")
+                )
+            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                parser.error(f"Cannot read --attribution-evidence JSON: {type(exc).__name__}")
+            if not isinstance(evidence_records, list):
+                parser.error("--attribution-evidence must contain a JSON array")
+            attribution_report = attach_token_company_attributions(
+                batch.candidates, evidence_records
+            )
+        company_contact_reports = []
+        if args.company_contacts:
+            seen_companies = set()
+            for candidate in batch.candidates:
+                attribution = candidate.get("company_attribution", {})
+                if attribution.get("attribution_status") != "VERIFIED_FIRST_PARTY_TOKEN_COMPANY_RELATIONSHIP":
+                    continue
+                company_name = attribution["company_name"]
+                official_website = attribution["official_website"]
+                key = (company_name.casefold(), official_website.casefold())
+                if key in seen_companies:
+                    continue
+                seen_companies.add(key)
+                company_contact_reports.append(
+                    discover_company_contact_channels(
+                        official_website=official_website,
+                        company_name=company_name,
+                        max_pages=3,
+                    )
+                )
         persistence = None
         if args.persist:
             persistence = persist_token_candidates(
                 args.db, batch.candidates, observed_at=batch.observed_at,
             )
+        company_prospect_report = build_company_prospect_report(batch.candidates, company_contact_reports)
+        company_payment_report = research_company_payment_opportunities(
+            company_prospect_report["companies"], max_companies=50, max_pages_per_company=3,
+        ) if args.company_payment_research else None
+        if company_payment_report:
+            for payment_company in company_payment_report["companies"]:
+                company_key = (
+                    payment_company["company_name"].casefold(),
+                    payment_company["official_website"].casefold(),
+                )
+                for company in company_prospect_report["companies"]:
+                    if (company["company_name"].casefold(), company["official_website"].casefold()) == company_key:
+                        company["payment_provider_candidate"] = payment_company["payment_provider_candidate"]
+                        company["potential_crypto_payment_buyer"] = payment_company["potential_crypto_payment_buyer"]
+                        company["buyer_context_candidate"] = payment_company["buyer_context_candidate"]
+                        company["crypto_payment_research"] = payment_company
+                        break
         report = {
             "observed_at": batch.observed_at,
             "candidate_count": len(batch.candidates),
             "source_status": batch.source_status,
+            "cex_orderbook_research": cex_report,
+            "cex_candidates_enriched": cex_attached,
+            "token_company_attribution": attribution_report,
+            "token_company_attribution_research": attribution_research_report,
+            "company_attribution_seed_discovery": {
+                "mode": attribution_seed_mode,
+                "seed_count": len(company_seeds),
+                "seed_basis_is_company_identity": False,
+                "identity_requires_first_party_exact_address_and_role_evidence": True,
+            },
+            "company_contact_research": company_contact_reports,
+            "company_prospects": company_prospect_report,
+            "company_payment_research": company_payment_report,
             "candidates": batch.candidates,
             "persistence": persistence,
             "safety": {
                 "read_only_sources": True,
                 "paid_services_required": False,
                 "qualification_usable": False,
-                "company_identity_verified": False,
+                "company_identity_verified": attribution_report.get("company_attribution_verified_count", 0) > 0,
+                "automatic_company_seed_discovery": True,
+                "company_payment_research_enabled": args.company_payment_research,
                 "commercial_need_verified": False,
                 "companies_created": 0,
                 "outreach_sent": False,
             },
         }
         rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if args.company_prospects_csv:
+            try:
+                csv_path = write_company_prospects_csv(
+                    args.company_prospects_csv, company_prospect_report, overwrite=args.overwrite,
+                )
+            except (OSError, ValueError) as exc:
+                parser.error(str(exc))
+            report["company_prospects_csv"] = str(csv_path)
+            rendered = json.dumps(report, indent=2, ensure_ascii=False)
         if args.output:
             try:
                 destination = write_json_output(args.output, rendered, overwrite=args.overwrite)
@@ -1533,6 +1946,12 @@ def main(argv: list[str] | None = None) -> None:
             result = scan_new_company_domains(
                 args.db, pipeline=args.pipeline, persist=args.persist, actor="research_automation",
             )
+        elif args.action == "web-search":
+            result = discover_new_company_domains_from_web(
+                args.db, pipeline=args.pipeline, persist=args.persist,
+                max_queries=args.max_queries, max_results_per_query=args.search_results_per_query,
+                actor="research_automation",
+            )
         else:
             connection = sqlite3.connect(args.db)
             connection.row_factory = sqlite3.Row
@@ -1554,6 +1973,81 @@ def main(argv: list[str] | None = None) -> None:
             args.db, args.candidate_id, persist=args.persist, actor="research_automation",
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.command == "research-discovered-company-domains":
+        _repository(args)
+        if (args.research_domains or args.web_search) and not args.persist:
+            parser.error("--research-domains/--web-search requires explicit --persist")
+        if not 1 <= args.max_queries <= 12:
+            parser.error("--max-queries must be between 1 and 12")
+        if not 1 <= args.search_results_per_query <= 20:
+            parser.error("--search-results-per-query must be between 1 and 20")
+        web_search_report = None
+        if args.web_search:
+            web_search_report = discover_new_company_domains_from_web(
+                args.db, pipeline=args.pipeline, persist=True,
+                max_queries=args.max_queries, max_results_per_query=args.search_results_per_query,
+            )
+        domain_research = None
+        if args.research_domains or args.web_search:
+            domain_research = research_unreviewed_domain_candidates(
+                args.db, limit=args.limit, pipeline=args.pipeline,
+            )
+        result = build_discovered_domain_prospect_report(
+            args.db, limit=args.limit, pipeline=args.pipeline,
+        )
+        if web_search_report is not None:
+            result["web_search"] = web_search_report
+        if domain_research is not None:
+            result["domain_research"] = domain_research
+        rendered = json.dumps(result, indent=2, ensure_ascii=False)
+        if args.output:
+            write_json_output(args.output, rendered)
+        if args.csv:
+            write_company_prospects_csv(args.csv, result)
+        print(json.dumps({
+            "record_type": result["record_type"],
+            "company_count": result["company_count"],
+            "identity_candidates_loaded": result["identity_research"]["identity_candidates_loaded"],
+            "company_records_created": result["identity_research"]["company_records_created"],
+            "service_buyer_research_candidate_count": result["service_buyer_research_candidate_count"],
+            "contact_channels_found": result["contact_research"]["channels_found"],
+            "service_source_status_counts": result["service_research"]["source_status_counts"],
+            "service_pages_attempted": result["service_research"]["pages_attempted"],
+            "service_pages_fetched": result["service_research"]["pages_fetched"],
+            "web_search_candidates_discovered": web_search_report["candidate_count"] if web_search_report else 0,
+            "web_search_candidates_persisted": web_search_report["new_candidates_persisted"] if web_search_report else 0,
+            "domain_candidates_researched": domain_research["researched_count"] if domain_research else 0,
+            "domain_identity_candidates_found": domain_research["identity_candidates_found"] if domain_research else 0,
+            "domain_candidate_fetch_failures": domain_research["fetch_failed_count"] if domain_research else 0,
+            "json_output": args.output,
+            "csv_output": args.csv,
+            "qualification_effect": "NONE",
+            "purchase_intent_confirmed": False,
+            "outreach_sent": False,
+        }, indent=2))
+    elif args.command == "research-company-services":
+        _repository(args)
+        result = build_registered_company_prospect_report(args.db, limit=args.limit)
+        rendered = json.dumps(result, indent=2, ensure_ascii=False)
+        if args.output:
+            write_json_output(args.output, rendered)
+        if args.csv:
+            write_company_prospects_csv(args.csv, result)
+        print(json.dumps({
+            "record_type": result["record_type"],
+            "company_count": result["company_count"],
+            "service_buyer_research_candidate_count": result["service_buyer_research_candidate_count"],
+            "service_provider_or_competitor_count": result["service_provider_or_competitor_count"],
+            "contact_channels_found": result["contact_research"]["channels_found"],
+            "service_source_status_counts": result["service_research"]["source_status_counts"],
+            "service_pages_attempted": result["service_research"]["pages_attempted"],
+            "service_pages_fetched": result["service_research"]["pages_fetched"],
+            "json_output": args.output,
+            "csv_output": args.csv,
+            "qualification_effect": "NONE",
+            "purchase_intent_confirmed": False,
+            "outreach_sent": False,
+        }, indent=2))
     elif args.command == "db-backup":
         if args.encrypt:
             passphrase = os.environ.get("BD_MASTER_BACKUP_PASSPHRASE")

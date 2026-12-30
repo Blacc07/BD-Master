@@ -1,7 +1,6 @@
-"""Discover explicit company-domain mentions in RSS signals as review-only candidates.
+"""Discover company-domain leads from RSS mentions and free web-search results.
 
-This module does not infer company names, fetch domains, create company records,
-link signals, qualify prospects, or treat a domain mention as identity proof.
+Domains are review-only candidates; first-party research is required to assess identity.
 """
 from __future__ import annotations
 
@@ -11,6 +10,7 @@ import json
 import re
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import urlparse
 
 _DOMAIN_RE = re.compile(
@@ -72,6 +72,118 @@ def extract_domain_candidates(text: str, *, excluded_domains: set[str] | None = 
             "qualification_usable": False,
         })
     return list(found.values())
+
+
+def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
+                    persist: bool = False, max_queries: int = 6,
+                    max_results_per_query: int = 10, provider=None,
+                    actor: str = "new_company_web_discovery") -> dict:
+    """Turn free web-search result domains into bounded, non-qualifying company research candidates.
+
+    A search-result host is only a domain lead, never proof that the named business
+    owns it. First-party homepage/JSON-LD research remains a separate step.
+    """
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.discovery.web_search import discover_web_signals
+    from bd_master.models import Pipeline
+
+    if not isinstance(actor, str) or not actor.strip():
+        raise ValueError("An actor label is required")
+    selected_pipeline = Pipeline(pipeline) if pipeline else None
+    report = discover_web_signals(
+        pipeline=selected_pipeline, max_queries=max_queries,
+        max_results_per_query=max_results_per_query, provider=provider,
+    )
+    registered = set()
+    connection = sqlite3.connect(str(database_path))
+    connection.row_factory = sqlite3.Row
+    for row in connection.execute("SELECT website FROM companies").fetchall():
+        host = urlparse(row["website"]).hostname
+        normal = _normalise_domain(host or "")
+        if normal:
+            registered.add(normal)
+    excluded_hosts = {
+        "duckduckgo.com", "google.com", "google.co.uk", "bing.com",
+        "youtube.com", "linkedin.com", "facebook.com", "instagram.com",
+        "x.com", "twitter.com", "reddit.com", "medium.com", "substack.com",
+        "cointelegraph.com", "coindesk.com", "theblock.co", "decrypt.co",
+        "cryptoslate.com", "finextra.com", "techcrunch.com", "bloomberg.com",
+        "reuters.com", "forbes.com", "businesswire.com", "globenewswire.com",
+    }
+    candidates = []
+    seen = set()
+    for signal in report.signals:
+        parsed = urlparse(signal.article_url)
+        host = _normalise_domain(parsed.hostname or "")
+        if not host or host in excluded_hosts or any(_is_same_or_subdomain(host, item) for item in excluded_hosts):
+            continue
+        if any(_is_same_or_subdomain(host, item) for item in registered) or (host, signal.pipeline.value) in seen:
+            continue
+        seen.add((host, signal.pipeline.value))
+        candidates.append({
+            "candidate_domain": host, "signal_id": signal.signal_id,
+            "pipeline": signal.pipeline.value, "source_url": signal.article_url,
+            "matched_text": f"Explicit HTTPS search-result URL host: {host}",
+            "match_method": "EXPLICIT_DOMAIN_TEXT_MENTION",
+            "status": "DOMAIN_MENTION_CANDIDATE",
+            "review_status": "UNREVIEWED", "qualification_usable": False,
+            "search_result_title": signal.title,
+        })
+    inserted_signals = 0
+    inserted_candidates = 0
+    if persist and report.signals:
+        inserted_signals = SQLiteRepository(str(database_path)).save_signals(
+            report.signals, actor="duckduckgo_company_domain_discovery",
+        )
+        connection.executescript("""
+            CREATE TABLE IF NOT EXISTS new_company_candidates (
+                candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                signal_id TEXT NOT NULL REFERENCES discovery_signals(signal_id),
+                pipeline TEXT NOT NULL, source_url TEXT NOT NULL,
+                candidate_domain TEXT NOT NULL, matched_text TEXT NOT NULL,
+                match_method TEXT NOT NULL CHECK(match_method='EXPLICIT_DOMAIN_TEXT_MENTION'),
+                status TEXT NOT NULL CHECK(status='DOMAIN_MENTION_CANDIDATE'),
+                review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
+                qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable=0),
+                created_at TEXT NOT NULL, UNIQUE(signal_id,candidate_domain)
+            );
+            CREATE INDEX IF NOT EXISTS idx_new_company_candidates_domain
+            ON new_company_candidates(candidate_domain,pipeline,candidate_id);
+        """)
+        now = datetime.now(timezone.utc).isoformat()
+        with connection:
+            for item in candidates:
+                cursor = connection.execute("""
+                    INSERT OR IGNORE INTO new_company_candidates(
+                        signal_id,pipeline,source_url,candidate_domain,matched_text,
+                        match_method,status,review_status,qualification_usable,created_at
+                    ) VALUES(?,?,?,?,?,'EXPLICIT_DOMAIN_TEXT_MENTION',
+                             'DOMAIN_MENTION_CANDIDATE','UNREVIEWED',0,?)
+                """, (item["signal_id"], item["pipeline"], item["source_url"],
+                      item["candidate_domain"], item["matched_text"], now))
+                if cursor.rowcount:
+                    inserted_candidates += 1
+                    connection.execute("""
+                        INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                        VALUES(?,?,?,?,?)
+                    """, (item["signal_id"], "new_company_search_domain_candidate_saved", actor,
+                          json.dumps({"candidate_domain": item["candidate_domain"],
+                                      "source_url": item["source_url"],
+                                      "pipeline": item["pipeline"],
+                                      "qualification_usable": False}, sort_keys=True), now))
+    connection.close()
+    return {
+        "run_mode": "PERSIST" if persist else "DRY_RUN",
+        "query_count": report.query_count, "signal_count": len(report.signals),
+        "new_signals_persisted": inserted_signals,
+        "candidate_count": len(candidates), "new_candidates_persisted": inserted_candidates,
+        "source_status": report.source_status, "candidates": candidates,
+        "safety": {
+            "company_records_created": 0, "first_party_pages_fetched": 0,
+            "qualification_decisions_created": 0, "qualification_usable": False,
+            "purchase_intent_confirmed": False, "outreach_sent": False,
+        },
+    }
 
 
 def scan_database(database_path: str | Path, *, pipeline: str | None = None,
@@ -175,14 +287,22 @@ def scan_database(database_path: str | Path, *, pipeline: str | None = None,
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Discover explicit unregistered company-domain mentions")
-    parser.add_argument("command", choices=["scan", "list"])
+    parser.add_argument("command", choices=["scan", "list", "web-search"])
     parser.add_argument("--db", default="bd_master.sqlite3")
     parser.add_argument("--pipeline", choices=["market_making_hft", "crypto_payments"])
     parser.add_argument("--persist", action="store_true")
+    parser.add_argument("--max-queries", type=int, default=6)
+    parser.add_argument("--limit", type=int, default=10)
     parser.add_argument("--actor", default="new_company_discovery")
     args = parser.parse_args(argv)
     if args.command == "scan":
         result = scan_database(args.db, pipeline=args.pipeline, persist=args.persist, actor=args.actor)
+    elif args.command == "web-search":
+        result = scan_web_search(
+            args.db, pipeline=args.pipeline, persist=args.persist,
+            max_queries=args.max_queries, max_results_per_query=args.limit,
+            actor=args.actor,
+        )
     else:
         connection = sqlite3.connect(args.db)
         connection.row_factory = sqlite3.Row

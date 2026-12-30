@@ -19,6 +19,19 @@ A signal is not proof that the publisher-mentioned company is a target. An analy
 
 Crypto Briefing's RSS URL is retained as a disabled configuration entry only. The publisher's current feed page announces that RSS is being retired and directs code-based consumers to its News API instead. It must remain disabled unless its terms and availability are rechecked; the project does not depend on a paid API.
 
+## Free web-search discovery
+
+The optional DuckDuckGo HTML/Lite adapter adds a second discovery route without a paid search fallback:
+
+```bash
+python -m bd_master web-search-discovery --pipeline market_making_hft
+python -m bd_master web-search-discovery --pipeline crypto_payments
+```
+
+Its bounded query sets cover direct market-making/liquidity procurement, crypto exchange order books and perpetual-futures expansion, digital-asset exchange execution infrastructure, crypto-payment integrations, stablecoin settlement, cross-border payouts/remittance, and merchant-acquiring/e-commerce platforms. Results remain source-linked discovery signals; search snippets and publisher domains do not establish a buyer, company identity, missing capability, or purchase intent. Official-domain company research and the independent qualification gates remain separate stages.
+
+The adapter uses DuckDuckGo HTML with its Lite endpoint as a free fallback, caps each response and result set, and reports source unavailability rather than treating it as zero prospects. It never falls back to a paid provider and does not send outreach.
+
 ## Feed health validation
 
 A read-only validator is available:

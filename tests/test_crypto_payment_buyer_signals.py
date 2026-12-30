@@ -18,7 +18,8 @@ def _observe(text):
 
 def test_buyer_side_platform_profile_is_separate_from_crypto_payment_provider_activity():
     result = _observe("We operate an e-commerce platform and marketplace for international merchants.")
-    assert result["buyer_fit_status"] == "POTENTIAL_BUYER_REQUIRES_REVIEW"
+    assert result["buyer_fit_status"] == "BUYER_CONTEXT_ONLY"
+    assert result["explicit_payment_integration_intent"] is False
     assert result["buyer_fit_signal_count"] >= 2
     assert result["business_payment_language_found"] is False
     assert result["qualification_usable"] is False

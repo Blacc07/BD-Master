@@ -19,12 +19,34 @@ class Response:
     def read(self,size=-1): return self.body[:size]
 
 def run(body=HTML,**kw):
+    from datetime import datetime, timezone
+    from bd_master.research.people_discovery import _JsonLdExtractor
+
     args=dict(official_website="https://example.com",page_url="https://example.com/team",company_name="Example Co")
     args.update(kw)
-    with patch("bd_master.research.people_discovery._assert_public_host"):
-        with patch("bd_master.research.people_discovery.build_opener") as opener:
-            opener.return_value.open.return_value=Response(body)
-            return discover_public_people(**args)
+    parser = _JsonLdExtractor()
+    parser.feed(body.decode("utf-8", errors="replace"))
+
+    def inspect(official_website, page_url, purpose):
+        from urllib.parse import urlparse
+        official = urlparse(official_website)
+        page = urlparse(page_url)
+        if page.scheme != "https" or page.hostname != official.hostname:
+            raise ValueError("People research page must be on the recorded official website domain")
+        if page.port not in (None, 443):
+            raise ValueError("Research pages must use standard HTTPS port")
+        if body.startswith(b"%PDF"):
+            raise ValueError("People research accepts HTML pages only")
+        assert purpose == "team"
+        return {
+            "source_url": page_url,
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "structured_data": parser.blocks,
+        }
+
+    with patch("bd_master.research.people_discovery.inspect_first_party_page", side_effect=inspect):
+        return discover_public_people(**args)
+
 
 def test_only_person_records_with_name_and_role_are_returned():
     result=run()
@@ -56,12 +78,16 @@ def test_nonstandard_port_is_rejected():
         run(page_url="https://example.com:8443/team")
 
 def test_non_html_is_rejected():
-    with patch("bd_master.research.people_discovery._assert_public_host"):
-        with patch("bd_master.research.people_discovery.build_opener") as opener:
-            response=Response(); response.headers=Message(); response.headers["Content-Type"]="application/pdf"
-            opener.return_value.open.return_value=response
-            with pytest.raises(ValueError,match="HTML"):
-                discover_public_people(official_website="https://example.com",page_url="https://example.com/team",company_name="Example Co")
+    with patch(
+        "bd_master.research.people_discovery.inspect_first_party_page",
+        side_effect=ValueError("Expected an HTML page, received application/pdf"),
+    ):
+        with pytest.raises(ValueError,match="HTML"):
+            discover_public_people(
+                official_website="https://example.com",
+                page_url="https://example.com/team",
+                company_name="Example Co",
+            )
 
 
 
@@ -164,3 +190,114 @@ def test_organization_person_discovery_deduplicates_people_across_graph_paths():
 
     assert result["candidate_count"] == 1
     assert result["candidates"][0]["full_name"] == "Ari Founder"
+
+
+def test_visible_team_text_extracts_founder_and_service_owner_candidates():
+    from bd_master.research.people_discovery import extract_company_people_candidates
+
+    result = extract_company_people_candidates(
+        official_website="https://example.com",
+        company_name="Example Co",
+        page={
+            "source_url": "https://example.com/about",
+            "retrieved_at": "2026-12-30T10:00:00+00:00",
+            "structured_data": [],
+            "text": "Our leadership: Ada Lovelace — Founder and CEO. Morgan Freeman — Head of Payments.",
+        },
+    )
+    people = {(item["full_name"], item["observed_title"], item["service_id"]) for item in result["candidates"]}
+    assert ("Ada Lovelace", "Founder and CEO", "crypto-payment-infrastructure") in people
+    assert ("Morgan Freeman", "Head of Payments", "crypto-payment-infrastructure") in people
+    assert all(item["review_status"] == "UNREVIEWED" for item in result["candidates"])
+    assert all(item["qualification_effect"] == "NONE" for item in result["candidates"])
+
+
+def test_visible_text_does_not_extract_names_without_explicit_role():
+    from bd_master.research.people_discovery import extract_company_people_candidates
+
+    result = extract_company_people_candidates(
+        official_website="https://example.com",
+        company_name="Example Co",
+        page={
+            "source_url": "https://example.com/team",
+            "retrieved_at": "2026-12-30T10:00:00+00:00",
+            "structured_data": [],
+            "text": "Our team includes Ada Lovelace and Morgan Freeman. Contact the team.",
+        },
+    )
+    assert result["candidate_count"] == 0
+
+
+def test_people_extraction_preserves_officially_linked_professional_profiles():
+    from bd_master.research.people_discovery import extract_company_people_candidates
+
+    result = extract_company_people_candidates(
+        official_website="https://example.com",
+        company_name="Example Co",
+        page={
+            "source_url": "https://example.com/team",
+            "retrieved_at": "2026-12-30T10:00:00+00:00",
+            "structured_data": [json.dumps({
+                "@type": "Person", "name": "Ada Example", "jobTitle": "Head of Trading",
+                "sameAs": ["https://www.linkedin.com/in/ada-example"],
+            })],
+            "text": "",
+        },
+    )
+    assert result["candidate_count"] >= 1
+    assert all("https://www.linkedin.com/in/ada-example" in item["profile_urls"]
+               for item in result["candidates"])
+    assert all(item["role_status"] == "UNKNOWN" for item in result["candidates"])
+
+
+def test_search_fallback_only_fetches_same_site_pages_and_ignores_snippets():
+    from bd_master.research.people_discovery import discover_company_people
+
+    class Search:
+        def search(self, query, limit):
+            return [
+                {"title": "Founder profile", "url": "https://example.com/about", "snippet": "Snippet is not evidence"},
+                {"title": "External profile", "url": "https://linkedin.com/in/ada", "snippet": "Not fetched"},
+            ]
+
+    with patch(
+        "bd_master.research.first_party.discover_first_party_research_links",
+        return_value={"candidate_urls": {"decision_makers": []}},
+    ), patch(
+        "bd_master.research.first_party.inspect_first_party_page",
+        return_value={
+            "source_url": "https://example.com/about",
+            "retrieved_at": "2026-12-30T10:00:00+00:00",
+            "structured_data": [],
+            "text": "Ada Example — Founder and CEO",
+        },
+    ) as inspect:
+        result = discover_company_people(
+            official_website="https://example.com",
+            company_name="Example Co",
+            max_pages=2,
+            search_fallback=True,
+            search_provider=Search(),
+        )
+
+    assert result["candidate_count"] >= 1
+    assert any(item["full_name"] == "Ada Example" for item in result["people_candidates"])
+    assert inspect.call_count == 1
+    assert result["safety"]["search_snippets_used_as_evidence"] is False
+    assert result["safety"]["external_profiles_scraped"] is False
+
+
+def test_search_fallback_is_disabled_by_default():
+    from bd_master.research.people_discovery import discover_company_people
+
+    with patch(
+        "bd_master.research.first_party.discover_first_party_research_links",
+        return_value={"candidate_urls": {"decision_makers": []}},
+    ):
+        result = discover_company_people(
+            official_website="https://example.com",
+            company_name="Example Co",
+            max_pages=2,
+        )
+    assert result["candidate_count"] == 0
+    assert result["safety"]["search_fallback_enabled"] is False

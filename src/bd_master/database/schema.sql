@@ -867,3 +867,274 @@ BEFORE DELETE ON review_idempotency_results
 BEGIN
     SELECT RAISE(ABORT, 'review idempotency results are immutable');
 END;
+
+
+-- Commercial-intelligence extension: person/company/service relationships,
+-- public contact routes, procurement events, commercial signals and providers.
+-- These are immutable research candidates, not qualification evidence.
+CREATE TABLE IF NOT EXISTS person_relationships (
+    relationship_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_key TEXT NOT NULL,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    service_id TEXT NOT NULL CHECK(service_id IN (
+        'hft-market-making','cex-dex-liquidity-management',
+        'crypto-payment-infrastructure'
+    )),
+    full_name TEXT NOT NULL,
+    observed_title TEXT NOT NULL,
+    normalized_role TEXT NOT NULL,
+    role_category TEXT NOT NULL,
+    seniority TEXT NOT NULL,
+    role_status TEXT NOT NULL DEFAULT 'UNKNOWN'
+        CHECK(role_status IN ('CURRENT','FORMER','UNKNOWN')),
+    role_source TEXT NOT NULL,
+    role_verified_at TEXT,
+    source_url TEXT NOT NULL,
+    source_excerpt TEXT NOT NULL,
+    first_observed_at TEXT NOT NULL,
+    last_verified_at TEXT NOT NULL,
+    decision_authority_status TEXT NOT NULL DEFAULT 'UNKNOWN',
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status='UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect='NONE'),
+    relationship_json TEXT NOT NULL,
+    UNIQUE(company_id,person_key,service_id,source_url)
+);
+CREATE INDEX IF NOT EXISTS idx_person_relationship_company_service
+    ON person_relationships(company_id,service_id,review_status);
+
+CREATE TABLE IF NOT EXISTS contact_channels (
+    channel_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    relationship_id INTEGER REFERENCES person_relationships(relationship_id),
+    channel_type TEXT NOT NULL CHECK(channel_type IN (
+        'OFFICIAL_WORK_EMAIL','OFFICIAL_CONTACT_FORM','OFFICIAL_TELEGRAM',
+        'OFFICIAL_X_PROFILE','PUBLIC_LINKEDIN_PROFILE','OFFICIAL_BUSINESS_PHONE',
+        'OTHER_PUBLIC_BUSINESS_CHANNEL'
+    )),
+    channel_value TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    source_excerpt TEXT NOT NULL,
+    verification_status TEXT NOT NULL CHECK(verification_status IN (
+        'PUBLISHED_BY_COMPANY','LINKED_FROM_OFFICIAL_DOMAIN',
+        'IDENTITY_MATCH_CONFIRMED','DOMAIN_CHECKED_ONLY','UNVERIFIED',
+        'STALE','CONTRADICTED'
+    )),
+    first_observed_at TEXT NOT NULL,
+    last_verified_at TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status='UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect='NONE'),
+    channel_json TEXT NOT NULL,
+    UNIQUE(company_id,channel_type,channel_value,source_url)
+);
+CREATE INDEX IF NOT EXISTS idx_contact_channels_company
+    ON contact_channels(company_id,review_status);
+
+CREATE TABLE IF NOT EXISTS procurement_events (
+    procurement_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    service_id TEXT NOT NULL CHECK(service_id IN (
+        'hft-market-making','cex-dex-liquidity-management',
+        'crypto-payment-infrastructure'
+    )),
+    procurement_title TEXT NOT NULL,
+    procurement_type TEXT NOT NULL,
+    procurement_status TEXT NOT NULL CHECK(procurement_status IN (
+        'OPEN_RFP','OPEN_TENDER','ACTIVE_VENDOR_SELECTION',
+        'EXPLICIT_EXTERNAL_PARTNER_SEARCH','MANDATE_AUTHORIZED_CONTINGENT',
+        'NEED_IDENTIFIED_NO_PROCUREMENT','INFERRED_NEED','EXISTING_PROVIDER',
+        'PROCUREMENT_CLOSED','PROCUREMENT_CANCELLED','HISTORICAL','UNKNOWN'
+    )),
+    buying_intent_class TEXT NOT NULL CHECK(buying_intent_class IN (
+        'ACTIVE_PROCUREMENT','EXPLICIT_NEED','MANDATE_AUTHORIZED_CONTINGENT',
+        'STRONG_TRIGGER','INFERRED_NEED','EXISTING_PROVIDER','HISTORICAL_NEED',
+        'NO_DEMONSTRATED_NEED','UNKNOWN'
+    )),
+    buyer_entity TEXT,
+    requested_deliverables TEXT,
+    external_provider_required INTEGER CHECK(external_provider_required IN (0,1)),
+    budget_amount TEXT,
+    budget_currency TEXT,
+    budget_status TEXT,
+    submission_deadline TEXT,
+    source_url TEXT NOT NULL,
+    supporting_excerpt TEXT NOT NULL,
+    publication_date TEXT,
+    last_verified_at TEXT NOT NULL,
+    source_attribution_verified INTEGER NOT NULL DEFAULT 0
+        CHECK(source_attribution_verified IN (0,1)),
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status='UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect='NONE'),
+    procurement_json TEXT NOT NULL,
+    UNIQUE(company_id,service_id,source_url,procurement_title)
+);
+CREATE INDEX IF NOT EXISTS idx_procurement_company_service
+    ON procurement_events(company_id,service_id,procurement_status,last_verified_at);
+
+CREATE TABLE IF NOT EXISTS commercial_signals (
+    signal_record_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    service_id TEXT NOT NULL CHECK(service_id IN (
+        'hft-market-making','cex-dex-liquidity-management',
+        'crypto-payment-infrastructure'
+    )),
+    signal_type TEXT NOT NULL CHECK(signal_type IN (
+        'PROCUREMENT','EXTERNAL_PARTNER_REQUEST','TREASURY_AUTHORIZATION',
+        'GOVERNANCE_DISCUSSION','OPERATIONAL_PROBLEM','FUNDING','EXPANSION',
+        'HIRING','LEADERSHIP_CHANGE','PRODUCT_LAUNCH','EXISTING_PROVIDER',
+        'PROVIDER_TERMINATION','LISTING_ANNOUNCEMENT','INTERNAL_CAPABILITY_BUILD'
+    )),
+    event_time TEXT,
+    observed_at TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    source_excerpt TEXT NOT NULL,
+    entity_attribution TEXT NOT NULL DEFAULT 'UNVERIFIED',
+    interpretation TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status='UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect='NONE'),
+    signal_json TEXT NOT NULL,
+    UNIQUE(company_id,service_id,signal_type,source_url,source_excerpt)
+);
+CREATE INDEX IF NOT EXISTS idx_commercial_signals_company_service
+    ON commercial_signals(company_id,service_id,signal_type,observed_at);
+
+CREATE TABLE IF NOT EXISTS provider_relationships (
+    provider_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    service_id TEXT NOT NULL CHECK(service_id IN (
+        'hft-market-making','cex-dex-liquidity-management',
+        'crypto-payment-infrastructure'
+    )),
+    provider_name TEXT NOT NULL,
+    provider_service TEXT NOT NULL,
+    agreement_status TEXT NOT NULL CHECK(agreement_status IN (
+        'NO_PROVIDER_FOUND','PROVIDER_CONFIRMED_ACTIVE','PROVIDER_CONFIRMED_FORMER',
+        'PROVIDER_STATUS_UNKNOWN','MULTIPLE_PROVIDERS'
+    )),
+    agreement_start TEXT,
+    agreement_end TEXT,
+    source_url TEXT NOT NULL,
+    source_excerpt TEXT NOT NULL,
+    last_verified_at TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status='UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect='NONE'),
+    provider_json TEXT NOT NULL,
+    UNIQUE(company_id,service_id,provider_name,source_url)
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_person_relationships_no_update
+BEFORE UPDATE ON person_relationships
+BEGIN SELECT RAISE(ABORT, 'person relationship observations are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS trg_person_relationships_no_delete
+BEFORE DELETE ON person_relationships
+BEGIN SELECT RAISE(ABORT, 'person relationship observations cannot be deleted'); END;
+CREATE TRIGGER IF NOT EXISTS trg_contact_channels_no_update
+BEFORE UPDATE ON contact_channels
+BEGIN SELECT RAISE(ABORT, 'contact channel observations are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS trg_contact_channels_no_delete
+BEFORE DELETE ON contact_channels
+BEGIN SELECT RAISE(ABORT, 'contact channel observations cannot be deleted'); END;
+CREATE TRIGGER IF NOT EXISTS trg_procurement_events_no_update
+BEFORE UPDATE ON procurement_events
+BEGIN SELECT RAISE(ABORT, 'procurement observations are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS trg_procurement_events_no_delete
+BEFORE DELETE ON procurement_events
+BEGIN SELECT RAISE(ABORT, 'procurement observations cannot be deleted'); END;
+CREATE TRIGGER IF NOT EXISTS trg_commercial_signals_no_update
+BEFORE UPDATE ON commercial_signals
+BEGIN SELECT RAISE(ABORT, 'commercial signal observations are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS trg_commercial_signals_no_delete
+BEFORE DELETE ON commercial_signals
+BEGIN SELECT RAISE(ABORT, 'commercial signal observations cannot be deleted'); END;
+CREATE TRIGGER IF NOT EXISTS trg_provider_relationships_no_update
+BEFORE UPDATE ON provider_relationships
+BEGIN SELECT RAISE(ABORT, 'provider relationship observations are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS trg_provider_relationships_no_delete
+BEFORE DELETE ON provider_relationships
+BEGIN SELECT RAISE(ABORT, 'provider relationship observations cannot be deleted'); END;
+
+
+-- A public professional profile is a conservative cross-company identity key.
+-- Names alone never merge people. Each source-backed role remains a separate,
+-- immutable position observation with unknown dates/status unless explicitly stated.
+CREATE TABLE IF NOT EXISTS person_identity_registry (
+    identity_key TEXT PRIMARY KEY,
+    canonical_profile_url TEXT UNIQUE,
+    display_name TEXT NOT NULL,
+    first_observed_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS person_position_history (
+    position_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    identity_key TEXT NOT NULL REFERENCES person_identity_registry(identity_key),
+    relationship_id INTEGER NOT NULL UNIQUE REFERENCES person_relationships(relationship_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    role_title TEXT NOT NULL,
+    role_status TEXT NOT NULL DEFAULT 'UNKNOWN'
+        CHECK(role_status IN ('CURRENT','FORMER','UNKNOWN')),
+    role_start_date TEXT,
+    role_end_date TEXT,
+    role_verified_at TEXT,
+    source_url TEXT NOT NULL,
+    source_excerpt TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status='UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect='NONE'),
+    created_at TEXT NOT NULL,
+    CHECK(role_start_date IS NULL OR length(role_start_date)=10),
+    CHECK(role_end_date IS NULL OR length(role_end_date)=10)
+);
+CREATE INDEX IF NOT EXISTS idx_person_position_identity
+    ON person_position_history(identity_key, observed_at);
+CREATE INDEX IF NOT EXISTS idx_person_position_company
+    ON person_position_history(company_id, observed_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_person_position_history_no_update
+BEFORE UPDATE ON person_position_history
+BEGIN
+    SELECT RAISE(ABORT, 'person position observations are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_person_position_history_no_delete
+BEFORE DELETE ON person_position_history
+BEGIN
+    SELECT RAISE(ABORT, 'person position observations are immutable');
+END;
+
+
+-- Public GitHub ecosystem research is a raw, immutable, non-qualifying observation.
+CREATE TABLE IF NOT EXISTS github_ecosystem_observations (
+    observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    github_org_url TEXT NOT NULL,
+    official_link_source_url TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    observation_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status='UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect='NONE'),
+    UNIQUE(company_id,github_org_url,observed_at)
+);
+CREATE INDEX IF NOT EXISTS idx_github_ecosystem_company
+    ON github_ecosystem_observations(company_id,observed_at);
+CREATE TRIGGER IF NOT EXISTS trg_github_ecosystem_no_update
+BEFORE UPDATE ON github_ecosystem_observations
+BEGIN
+    SELECT RAISE(ABORT, 'GitHub ecosystem observations are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_github_ecosystem_no_delete
+BEFORE DELETE ON github_ecosystem_observations
+BEGIN
+    SELECT RAISE(ABORT, 'GitHub ecosystem observations are immutable');
+END;

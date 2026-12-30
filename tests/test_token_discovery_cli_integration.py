@@ -8,6 +8,9 @@ def test_main_cli_exposes_token_discovery_with_safe_defaults():
     assert args.query == []
     assert args.output is None
     assert args.overwrite is False
+    assert args.cex_orderbooks is False
+    assert args.attribution_evidence is None
+    assert args.company_contacts is False
 
 
 def test_main_cli_accepts_multiple_token_search_queries():
@@ -59,3 +62,95 @@ def test_main_cli_exposes_first_party_token_research_and_observations():
     ])
     assert observations.token_candidate_command == "observations"
     assert observations.limit == 30
+
+
+
+def test_main_cli_exposes_attribution_and_public_company_contact_research():
+    args = build_parser().parse_args([
+        "token-discovery",
+        "--attribution-evidence", "attribution.json",
+        "--company-contacts", "--company-seeds", "companies.json",
+        "--cex-orderbooks",
+    ])
+    assert args.attribution_evidence == "attribution.json"
+    assert args.company_contacts is True
+    assert args.company_seeds == "companies.json"
+    assert args.cex_orderbooks is True
+
+def test_main_cli_exposes_company_prospect_csv_export():
+    args = build_parser().parse_args([
+        "token-discovery", "--company-prospects-csv", "exports/company-prospects.csv",
+    ])
+    assert args.company_prospects_csv == "exports/company-prospects.csv"
+
+def test_main_cli_exposes_company_payment_research():
+    args = build_parser().parse_args([
+        "token-discovery", "--company-payment-research",
+    ])
+    assert args.company_payment_research is True
+
+def test_main_cli_attaches_official_payment_research_to_company_prospect_export(monkeypatch, tmp_path):
+    import json
+    from types import SimpleNamespace
+    from bd_master import __main__ as cli
+
+    class FakeDiscovery:
+        def discover(self, **kwargs):
+            return SimpleNamespace(
+                observed_at="2026-12-30T12:00:00+00:00",
+                candidates=[],
+                source_status={"dexscreener_profiles": {"status": "OK"}},
+            )
+
+    company_report = {
+        "companies": [{
+            "company_name": "Example Payments",
+            "official_website": "https://example.org",
+            "company_prospect_status": "ATTRIBUTED_COMPANY_RESEARCH_ONLY",
+        }],
+        "company_count": 1,
+    }
+    payment_report = {
+        "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_COMPANY_RESEARCH",
+        "company_count": 1,
+        "companies": [{
+            "company_name": "Example Payments",
+            "official_website": "https://example.org",
+            "payment_provider_candidate": False,
+            "potential_crypto_payment_buyer": True,
+            "buyer_context_candidate": False,
+            "purchase_intent_confirmed": False,
+            "qualification_effect": "NONE",
+            "qualification_usable": False,
+        }],
+        "purchase_intent_confirmed": False,
+        "qualification_effect": "NONE",
+        "qualification_usable": False,
+    }
+    monkeypatch.setattr(cli, "PublicTokenDiscovery", FakeDiscovery)
+    monkeypatch.setattr(cli, "build_company_prospect_report", lambda *a, **k: company_report)
+    calls = []
+    def fake_payment_research(companies, **kwargs):
+        calls.append((companies, kwargs))
+        return payment_report
+    monkeypatch.setattr(cli, "research_company_payment_opportunities", fake_payment_research)
+
+    target = tmp_path / "report.json"
+    cli.main([
+        "token-discovery", "--company-payment-research", "--output", str(target),
+    ])
+    report = json.loads(target.read_text(encoding="utf-8"))
+    assert calls and calls[0][0] == company_report["companies"]
+    assert report["company_payment_research"]["company_count"] == 1
+    assert report["safety"]["company_payment_research_enabled"] is True
+    exported_company = report["company_prospects"]["companies"][0]
+    assert exported_company["potential_crypto_payment_buyer"] is True
+    assert exported_company["crypto_payment_research"]["purchase_intent_confirmed"] is False
+
+def test_company_payment_research_is_enabled_by_default_and_can_be_skipped():
+    default_args = build_parser().parse_args(["token-discovery"])
+    skipped_args = build_parser().parse_args([
+        "token-discovery", "--skip-company-payment-research",
+    ])
+    assert default_args.company_payment_research is True
+    assert skipped_args.company_payment_research is False

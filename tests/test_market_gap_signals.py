@@ -1,0 +1,123 @@
+import pytest
+
+from bd_master.research.market_gap_signals import detect_market_gap_signals
+
+
+def _candidate(**metrics):
+    return {"market_observations": metrics}
+
+
+def test_large_cap_low_volume_flags_market_making_opportunity():
+    result = detect_market_gap_signals(_candidate(
+        market_cap_usd=100_000_000, volume_24h_usd=500_000,
+        liquidity_usd=2_000_000,
+    ))
+    codes = {row["code"] for row in result["signals"]}
+    assert "LARGE_CAP_LOW_TRADING_TURNOVER" in codes
+    assert result["review_status"] == "UNREVIEWED"
+    assert result["qualification_usable"] is False
+    assert result["qualification_effect"] == "NONE"
+    assert result["automated_prospect_decision"]["status"] == "AUTO_QUALIFIED_PROSPECT"
+    assert result["automated_prospect_decision"]["human_review_required"] is False
+    assert result["automated_prospect_decision"]["purchase_intent_confirmed"] is False
+
+
+def test_low_pool_liquidity_relative_to_cap_is_flagged():
+    result = detect_market_gap_signals(_candidate(
+        market_cap_usd=50_000_000, volume_24h_usd=4_000_000,
+        liquidity_usd=100_000,
+    ))
+    assert "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP" in {
+        row["code"] for row in result["signals"]
+    }
+
+
+def test_high_turnover_to_liquidity_is_flagged():
+    result = detect_market_gap_signals(_candidate(
+        volume_24h_usd=2_000_000, liquidity_usd=100_000,
+    ))
+    assert "HIGH_VOLUME_TO_POOL_LIQUIDITY" in {
+        row["code"] for row in result["signals"]
+    }
+
+
+def test_fdv_is_never_used_as_market_cap_substitute():
+    result = detect_market_gap_signals(_candidate(
+        fdv_usd=100_000_000, volume_24h_usd=10_000,
+        liquidity_usd=100_000,
+    ))
+    assert result["signals"] == []
+    assert result["automated_prospect_decision"]["status"] == "NOT_QUALIFIED"
+    assert result["automated_prospect_decision"]["human_review_required"] is False
+    assert result["metrics_used"]["volume_to_market_cap_ratio"] is None
+    assert any("Only FDV" in item for item in result["limitations"])
+
+
+@pytest.mark.parametrize("bad", [True, -1, float("nan"), "not-a-number"])
+def test_invalid_market_metrics_are_ignored(bad):
+    result = detect_market_gap_signals(_candidate(
+        market_cap_usd=bad, volume_24h_usd=100,
+    ))
+    assert result["signals"] == []
+    assert result["metrics_used"]["market_cap_usd"] is None
+
+
+def test_automatic_prospect_priority_score_is_explainable_and_bounded():
+    result = detect_market_gap_signals(
+        {
+            "market_observations": {
+                "market_cap_usd": 250_000_000,
+                "volume_24h_usd": 500_000,
+                "liquidity_usd": 1_000_000,
+            },
+            "source_reliability": 0.9,
+            "public_contact_count": 2,
+        },
+        observed_at="2026-12-30T10:00:00+00:00",
+    )
+    decision = result["automated_prospect_decision"]
+    assert decision["status"] == "AUTO_QUALIFIED_PROSPECT"
+    assert decision["priority_score"] == 98.5
+    assert decision["priority_band"] == "HIGH"
+    assert decision["score_breakdown"] == {
+        "signal_severity": 30,
+        "service_fit": 25,
+        "commercial_scale": 15,
+        "evidence_quality": 13.5,
+        "freshness": 10,
+        "public_contact_availability": 5,
+    }
+    assert decision["purchase_intent_confirmed"] is False
+
+
+def test_unknown_evidence_and_contacts_receive_no_score_credit():
+    result = detect_market_gap_signals(
+        {"market_observations": {"market_cap_usd": 20_000_000, "volume_24h_usd": 10_000}},
+        observed_at="not-a-timestamp",
+    )
+    decision = result["automated_prospect_decision"]
+    assert decision["priority_score"] == 65
+    assert decision["priority_band"] == "MEDIUM"
+    assert decision["score_breakdown"]["evidence_quality"] == 0
+    assert decision["score_breakdown"]["freshness"] == 0
+    assert decision["score_breakdown"]["public_contact_availability"] == 0
+
+
+def test_wide_cex_spread_or_thin_depth_creates_market_making_signal():
+    result = detect_market_gap_signals(
+        {"market_observations": {
+            "cex_spread_bps_max": 175,
+            "cex_depth_1pct_usd_min": 18_000,
+            "cex_asset_mapping_verified": True,
+        }},
+        observed_at="2026-12-30T12:00:00+00:00",
+    )
+    signal = next(item for item in result["signals"] if item["code"] == "CEX_WIDE_SPREAD_OR_THIN_DEPTH")
+    assert signal["severity"] == "MEDIUM"
+    assert signal["service_opportunity"] == "CEX_MARKET_MAKING_AND_LIQUIDITY"
+    assert result["automated_prospect_decision"]["status"] == "AUTO_QUALIFIED_PROSPECT"
+
+
+def test_missing_cex_book_metrics_do_not_create_a_cex_signal():
+    result = detect_market_gap_signals({"market_observations": {}}, observed_at="2026-12-30T12:00:00+00:00")
+    assert not any(item["code"] == "CEX_WIDE_SPREAD_OR_THIN_DEPTH" for item in result["signals"])

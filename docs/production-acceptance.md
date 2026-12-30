@@ -3,6 +3,19 @@
 This checklist distinguishes automated test coverage from verified operational
 readiness. A green unit-test run alone is not a production release.
 
+
+## Current integration update — 2026-12-30
+
+The current work remains split across three unmerged pull requests:
+
+- PR [#88](https://github.com/Blacc07/BD-Master/pull/88), branch `feat/external-buyer-mandate-hard-gate`, exact tested head `ed2769917b6835f13b9270dcd53f141f2c16ea93`. Pull-request CI run [#52833722875](https://github.com/Blacc07/BD-Master/actions/runs/52833722875) passed **1,348 tests** and restore/wrong-key drill [#52833722839](https://github.com/Blacc07/BD-Master/actions/runs/52833722839) passed. External buying mandate is separate buyer-intent evidence, not a prerequisite for qualifying an independently evidenced business weakness.
+- PR [#89](https://github.com/Blacc07/BD-Master/pull/89), branch `feat/multi-source-token-discovery`, exact tested head `e632092b0f488c940ba6af3c9ec999c22a52429d`. Pull-request CI run [#52773404257](https://github.com/Blacc07/BD-Master/actions/runs/52773404257) passed **1,387 tests**.
+- PR [#90](https://github.com/Blacc07/BD-Master/pull/90), draft branch `feat/founder-procurement-intelligence`, stacked on PR #89, latest exact tested head `91a04761d5a815fa4a846d4d8b2735a4eab07511`. Pull-request CI run [#52839027546](https://github.com/Blacc07/BD-Master/actions/runs/52839027546) passed **1,558 tests**; exact-head isolated restore/wrong-key drill [#52839027703](https://github.com/Blacc07/BD-Master/actions/runs/52839027703) passed. Company-domain research now filters homepage fetches and identity reports by HFT/market-making versus crypto-payment pipeline. The live-smoke workflow exercises both pipelines against one disposable database, checks pipeline isolation and validates JSON/CSV output. This workflow has not yet been manually dispatched.
+
+The production workflow remains manual-only and main-only. Production-state environment configuration and secret metadata cannot be independently inspected through the connected GitHub integration. No production database run, encrypted-state bootstrap, offline backup/fresh-target restore, consecutive production runs, four-opportunity real-prospect shadow trial, operational monitoring handoff or release approval has been evidenced.
+
+**Release status remains NO-GO / NOT PRODUCTION READY.** All three PRs remain open and unmerged; PR #90 remains draft and depends on PR #89. Keep schedules, reviewer API deployment and all external actions disabled. Do not merge or deploy without explicit owner approval. A green exact-head CI and fixture restore drill are necessary engineering evidence, not production acceptance.
+
 ## Current integration snapshot — 2026-12-29
 
 The current release candidate is PR [#67](https://github.com/Blacc07/BD-Master/pull/67), exact verified head `b621556245769699f9a01bd3e280e88d8bf9e2a1`. Its pull-request CI run [#52449570403](https://github.com/Blacc07/BD-Master/actions/runs/52449570403) completed successfully: **1,335 passed, zero failed**. The exact-head job also passed immutable GitHub Actions SHA pin enforcement, `pip-audit --strict` (no known vulnerabilities), Terraform formatting and validation, and the GPG AES-256 encryption/decryption round-trip. This includes the zero-budget hostless release policy, updated owner handoff, commercial shadow-trial research and workflow-boundary regression tests. This is automated regression evidence only; it does not prove production-state bootstrap, live-source smoke acceptance, offline backup/restore or four-service commercial acceptance.
@@ -75,8 +88,7 @@ source availability, not that real prospects qualify.
 
 Do not call BD Master production-ready until all NOT YET PASS and PENDING
 gates above have passing evidence, a durable database and restore procedure
-are configured, the latest PR #50 changes and required dependency chain are
-integrated and validated on `main`, and both pipelines pass real-prospect
+are configured, the current required PR dependency chain is integrated and validated on `main`, and both pipelines pass real-prospect
 end-to-end acceptance. Do not lower thresholds to manufacture a passing result.
 
 

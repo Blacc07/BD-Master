@@ -39,3 +39,100 @@ jobs:
             --max-research-companies 1 \
             --max-corroboration-articles 1 \
             > "$report" 2>&1
+      - name: Smoke-test free company-domain discovery and first-party research
+        shell: bash
+        run: |
+          set -euo pipefail
+          db="$RUNNER_TEMP/bd-master-domain-smoke.sqlite3"
+          report="$RUNNER_TEMP/bd-master-domain-smoke.json"
+          summary="$RUNNER_TEMP/bd-master-domain-smoke-summary.json"
+          csv="$RUNNER_TEMP/bd-master-domain-smoke.csv"
+          cleanup() { rm -f "$db" "$db-wal" "$db-shm" "$report" "$summary" "$csv" "$RUNNER_TEMP/bd-master-payment-domain-smoke.json" "$RUNNER_TEMP/bd-master-payment-domain-smoke-summary.json" "$RUNNER_TEMP/bd-master-payment-domain-smoke.csv"; }
+          trap cleanup EXIT
+          python -m bd_master research-discovered-company-domains \
+            --db "$db" \
+            --limit 3 \
+            --max-queries 1 \
+            --search-results-per-query 3 \
+            --pipeline market_making_hft \
+            --web-search \
+            --persist \
+            --output "$report" \
+            --csv "$csv" \
+            > "$summary"
+          python - "$report" "$summary" "$csv" <<'PY'
+          import json, pathlib, sys
+          report_path, summary_path, csv_path = map(pathlib.Path, sys.argv[1:])
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          summary = json.loads(summary_path.read_text(encoding="utf-8"))
+          assert report.get("qualification_effect") == "NONE", report
+          assert report.get("purchase_intent_confirmed") is False, report
+          assert report.get("outreach_sent") is False, report
+          assert all(
+              item.get("source_pipeline") == "market_making_hft"
+              for item in report.get("companies", [])
+          )
+          assert all(
+              item.get("pipeline") == "market_making_hft"
+              for item in report.get("web_search", {}).get("candidates", [])
+          )
+          assert summary.get("qualification_effect") == "NONE", summary
+          assert summary.get("purchase_intent_confirmed") is False, summary
+          assert summary.get("outreach_sent") is False, summary
+          assert csv_path.is_file() and csv_path.stat().st_size > 0
+          print(json.dumps({
+              "web_search_candidates_discovered": summary.get("web_search_candidates_discovered", 0),
+              "domain_candidates_researched": summary.get("domain_candidates_researched", 0),
+              "domain_identity_candidates_found": summary.get("domain_identity_candidates_found", 0),
+              "qualification_effect": "NONE",
+              "purchase_intent_confirmed": False,
+              "outreach_sent": False,
+              "result": "PASS",
+          }, indent=2))
+          PY
+          # Exercise the second, independent service pipeline against the same
+          # disposable database and verify it cannot inherit HFT candidates.
+          payment_report="$RUNNER_TEMP/bd-master-payment-domain-smoke.json"
+          payment_summary="$RUNNER_TEMP/bd-master-payment-domain-smoke-summary.json"
+          payment_csv="$RUNNER_TEMP/bd-master-payment-domain-smoke.csv"
+          python -m bd_master research-discovered-company-domains \
+            --db "$db" \
+            --limit 3 \
+            --max-queries 1 \
+            --search-results-per-query 3 \
+            --pipeline crypto_payments \
+            --web-search \
+            --persist \
+            --output "$payment_report" \
+            --csv "$payment_csv" \
+            > "$payment_summary"
+          python - "$payment_report" "$payment_summary" "$payment_csv" <<'PY'
+          import json, pathlib, sys
+          report_path, summary_path, csv_path = map(pathlib.Path, sys.argv[1:])
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          summary = json.loads(summary_path.read_text(encoding="utf-8"))
+          assert report.get("qualification_effect") == "NONE", report
+          assert report.get("purchase_intent_confirmed") is False, report
+          assert report.get("outreach_sent") is False, report
+          assert summary.get("qualification_effect") == "NONE", summary
+          assert summary.get("purchase_intent_confirmed") is False, summary
+          assert summary.get("outreach_sent") is False, summary
+          assert csv_path.is_file() and csv_path.stat().st_size > 0
+          assert all(
+              item.get("pipeline") == "crypto_payments"
+              for item in report.get("web_search", {}).get("candidates", [])
+          )
+          assert all(
+              item.get("source_pipeline") == "crypto_payments"
+              for item in report.get("companies", [])
+          )
+          print(json.dumps({
+              "pipeline": "crypto_payments",
+              "web_search_candidates_discovered": summary.get("web_search_candidates_discovered", 0),
+              "domain_candidates_researched": summary.get("domain_candidates_researched", 0),
+              "qualification_effect": "NONE",
+              "purchase_intent_confirmed": False,
+              "outreach_sent": False,
+              "result": "PASS",
+          }, indent=2))
+          PY

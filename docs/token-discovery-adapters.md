@@ -148,3 +148,16 @@ Sources and plan limits checked against provider documentation on 30 December
 CoinGecko licensing
 (https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses)
 and DEXTools API Free tier (https://api-portal-dev.dextools.io/pricing).
+
+
+## Market-gap prospecting (new)
+
+Every discovered token candidate now receives a `market_gap_assessment`. The
+initial heuristics flag large circulating market cap with low reported 24-hour
+turnover, low DEX pool liquidity relative to circulating market cap, and high
+reported volume relative to pool liquidity. These flags suggest which BD Master
+service may be relevant; they do not establish buying intent or company-level
+need. FDV is never substituted for circulating market cap. Missing data stays
+missing. All assessments remain unreviewed and have no qualification effect.
+See [market-gap prospecting](market-gap-prospecting.md) for thresholds and
+limitations.

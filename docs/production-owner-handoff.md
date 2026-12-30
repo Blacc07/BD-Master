@@ -1,5 +1,18 @@
 # Production owner handoff and evidence pack
 
+## Current release-candidate integration — 30 December 2026
+
+The previously integrated base release (PR #67) is not the complete current BD Master feature set. Three additional feature branches remain open and unmerged:
+
+- [PR #88](https://github.com/Blacc07/BD-Master/pull/88): explicit external buying-mandate evidence is separated from automatic prospect qualification. Exact tested head `ed2769917b6835f13b9270dcd53f141f2c16ea93`; 1,348 tests and isolated restore/wrong-key drill passed.
+- [PR #89](https://github.com/Blacc07/BD-Master/pull/89): free multi-source token and pool discovery. Exact tested head `e632092b0f488c940ba6af3c9ec999c22a52429d`; 1,387 tests passed.
+- [PR #90](https://github.com/Blacc07/BD-Master/pull/90): founder/service-owner research, public company contact channels, procurement intelligence, first-party company-domain discovery and encrypted daily report integration. It is stacked on PR #89. Latest documented exact tested head at this handoff revision is `e41f7599dfdab2a44a4ab8e07e1a64a9048c23d9`; 1,558 tests and isolated restore/wrong-key drill passed.
+
+PR #88 is independent of the PR #89 → PR #90 dependency chain. Do not treat a passing feature-branch test as proof that the three branches are integrated on `main`. PR #90 remains draft. The live-smoke workflow now tests both HFT/market-making and crypto-payment company-domain research in a shared disposable database, but it has not been manually dispatched from the integrated default branch.
+
+**Current release status: NO-GO / NOT PRODUCTION READY.** Keep all PRs open until the owner approves integration. After integration, rerun exact-main CI, dispatch live smoke, complete the protected encrypted-state bootstrap and independent restore, and execute the four-opportunity real-prospect software shadow trial. No merge, production-state mutation, deployment or outreach is authorized by this handoff.
+
+
 ## Release scope decision — zero-budget batch release
 
 **Owner constraints:** $0/month operating budget; no dedicated hosting account/VPS; no Microsoft Entra tenant administrator. Do not block the initial batch release on acquiring these resources.

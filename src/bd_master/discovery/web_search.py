@@ -30,15 +30,15 @@ DEFAULT_QUERIES = {
         '"market making partner" crypto exchange OR token',
         '"liquidity provider" crypto project partnership',
         '"CEX liquidity" OR "DEX liquidity" crypto project partner',
-        '"market maker" "token launch" crypto project',
-        '"institutional market making" crypto exchange partnership',
+        '"crypto exchange" ("order book" OR "spot markets" OR "perpetual futures") liquidity expansion',
+        '"digital asset exchange" ("low latency" OR "execution infrastructure" OR "market making")',
     ),
     Pipeline.CRYPTO_PAYMENTS: (
         '"crypto payment gateway" merchant integration partnership',
         '"stablecoin payments" fintech platform integration',
         '"accept crypto payments" merchant platform',
-        '"crypto payment processor" web3 company partnership',
-        '"stablecoin payment infrastructure" fintech',
+        'fintech ("cross-border payouts" OR remittance OR merchant acquiring) stablecoin infrastructure',
+        'ecommerce OR marketplace platform ("stablecoin settlement" OR "crypto checkout" OR "digital asset payments")',
         '"crypto checkout" merchant integration provider',
     ),
 }
@@ -291,7 +291,9 @@ def discover_web_signals(
                     "market making", "market maker", "liquidity provider",
                     "CEX liquidity", "DEX liquidity", "crypto payments",
                     "stablecoin payments", "payment gateway", "merchant payments",
-                    "payment integration", "crypto checkout",
+                    "payment integration", "crypto checkout", "centralized exchange",
+                    "perpetual futures", "order book", "cross-border payouts",
+                    "remittance", "merchant acquiring", "stablecoin settlement",
                 )
                 if term.casefold() in f"{title} {snippet}".casefold()
             )
