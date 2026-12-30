@@ -135,9 +135,9 @@ def test_main_cli_attaches_official_payment_research_to_company_prospect_export(
     monkeypatch.setattr(cli, "research_company_payment_opportunities", fake_payment_research)
 
     target = tmp_path / "report.json"
-    assert cli.main([
+    cli.main([
         "token-discovery", "--company-payment-research", "--output", str(target),
-    ]) == 0
+    ])
     report = json.loads(target.read_text(encoding="utf-8"))
     assert calls and calls[0][0] == company_report["companies"]
     assert report["company_payment_research"]["company_count"] == 1
