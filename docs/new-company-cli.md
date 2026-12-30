@@ -75,3 +75,9 @@ three candidate pages per supported category per company and prints source-linke
 observations. It does not create company records, qualify leads, infer missing
 capabilities, confirm purchase intent, or send outreach. A provider match is not
 a buyer match, and absence of a phrase is not evidence of a business weakness.
+
+Research ordering is deliberately not a buyer-probability score: HIGH is reserved
+for explicit first-party liquidity-provider requests or payment integration/vendor
+selection language; MEDIUM is liquidity-need context without an explicit provider
+request; LOW is business-model context or provider/competitor activity. No score
+changes pipeline qualification or confirms purchase intent.
