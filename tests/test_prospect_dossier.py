@@ -1,0 +1,79 @@
+from bd_master.research.prospect_dossier import build_prospect_dossier
+
+
+def sample():
+    return {
+        "candidate": {
+            "name": "Example Token", "symbol": "EXT",
+            "chain_id": "eip155:1", "token_address": "0xabc",
+        },
+        "market_research": {
+            "source_name": "DEX Screener",
+            "pairs": [{
+                "dex_id": "uniswap", "volume_24h_usd": 12000,
+                "liquidity_usd": None, "url": "https://dexscreener.com/ethereum/0xabc",
+            }],
+        },
+        "market_summary": {
+            "observed_pair_count": 1, "venue_count": 1,
+            "venues": ["uniswap"], "highest_reported_pool_liquidity_usd": None,
+            "highest_reported_pool_volume_24h_usd": 12000,
+            "market_metrics_status": "OBSERVED",
+        },
+        "identity_research": {
+            "status": "IDENTITY_CANDIDATE_FOUND",
+            "token_issuer_ownership": "UNVERIFIED",
+        },
+        "first_party_research": {
+            "observations": [{
+                "page_category": "decision_makers",
+                "text_excerpt": "Founder profile",
+                "source_url": "https://example.org/team",
+                "retrieved_at": "2026-12-30T07:00:00+00:00",
+            }],
+            "commercial_claim_reviews": [{
+                "review_status": "UNREVIEWED_FIRST_PARTY_DISCLOSURE",
+                "independent_corroboration": False,
+                "qualification_effect": "NONE",
+            }],
+            "service_aligned_public_contacts": {"hft_market_making": []},
+            "decision_maker_candidates": [],
+        },
+        "commercial_qualification": {
+            "missing_requirements": ["independent corroboration", "commercial capacity"],
+        },
+    }
+
+
+def test_dossier_preserves_source_attribution_and_unknown_metrics():
+    dossier = build_prospect_dossier(sample())
+    assert dossier["record_type"] == "BD_MASTER_PROSPECT_RESEARCH_DOSSIER"
+    assert dossier["candidate"]["network"] == "eip155:1"
+    market = next(item for item in dossier["evidence_observations"] if item["category"] == "DEX_MARKET" and item["metric"] == "liquidity_usd")
+    assert market["value"] is None
+    assert market["source_provider"] == "DEX Screener"
+    assert market["source_url"] == "https://dexscreener.com/ethereum/0xabc"
+    assert all(item["qualification_effect"] == "NONE" for item in dossier["evidence_observations"])
+
+
+def test_dossier_does_not_promote_first_party_claims_or_contacts_to_qualification():
+    dossier = build_prospect_dossier(sample())
+    assert dossier["evidence_checks"]["issuer_ownership"] is False
+    assert dossier["evidence_checks"]["independent_buying_signal"] is False
+    assert dossier["evidence_checks"]["commercial_capacity"] is False
+    assert dossier["lead_status"] == "RESEARCH_ONLY_REVIEW_REQUIRED"
+    assert dossier["qualification_usable"] is False
+    assert dossier["submission_created"] is False
+    assert dossier["outreach_performed"] is False
+    assert dossier["data_policy"]["paid_enrichment_used"] is False
+
+
+def test_dossier_rejects_missing_exact_token_identity():
+    data = sample()
+    data["candidate"]["token_address"] = ""
+    try:
+        build_prospect_dossier(data)
+    except ValueError as exc:
+        assert "exact chain identifier" in str(exc)
+    else:
+        raise AssertionError("missing token identity must fail closed")
