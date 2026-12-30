@@ -1184,6 +1184,9 @@ def build_parser() -> argparse.ArgumentParser:
     discovered_domain_research.add_argument("--output", help="Optional JSON report path")
     discovered_domain_research.add_argument("--csv", help="Optional spreadsheet-friendly CSV path")
     discovered_domain_research.add_argument("--research-domains", action="store_true", help="Fetch all bounded unreviewed domain candidates before building the report")
+    discovered_domain_research.add_argument("--web-search", action="store_true", help="Run free DuckDuckGo domain discovery before first-party research")
+    discovered_domain_research.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    discovered_domain_research.add_argument("--max-queries", type=int, default=6, help="Bounded DuckDuckGo query count (1–12)")
     discovered_domain_research.add_argument("--persist", action="store_true", help="Persist homepage observations and identity candidates; required with --research-domains")
 
     verification_list = subparsers.add_parser(
@@ -1971,12 +1974,22 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "research-discovered-company-domains":
         _repository(args)
-        if args.research_domains and not args.persist:
-            parser.error("--research-domains requires explicit --persist")
+        if (args.research_domains or args.web_search) and not args.persist:
+            parser.error("--research-domains/--web-search requires explicit --persist")
+        if not 1 <= args.max_queries <= 12:
+            parser.error("--max-queries must be between 1 and 12")
+        web_search_report = None
+        if args.web_search:
+            web_search_report = discover_new_company_domains_from_web(
+                args.db, pipeline=args.pipeline, persist=True,
+                max_queries=args.max_queries, max_results_per_query=args.limit,
+            )
         domain_research = None
-        if args.research_domains:
+        if args.research_domains or args.web_search:
             domain_research = research_unreviewed_domain_candidates(args.db, limit=args.limit)
         result = build_discovered_domain_prospect_report(args.db, limit=args.limit)
+        if web_search_report is not None:
+            result["web_search"] = web_search_report
         if domain_research is not None:
             result["domain_research"] = domain_research
         rendered = json.dumps(result, indent=2, ensure_ascii=False)
@@ -1994,6 +2007,8 @@ def main(argv: list[str] | None = None) -> None:
             "service_source_status_counts": result["service_research"]["source_status_counts"],
             "service_pages_attempted": result["service_research"]["pages_attempted"],
             "service_pages_fetched": result["service_research"]["pages_fetched"],
+            "web_search_candidates_discovered": web_search_report["candidate_count"] if web_search_report else 0,
+            "web_search_candidates_persisted": web_search_report["newly_persisted"] if web_search_report else 0,
             "domain_candidates_researched": domain_research["researched_count"] if domain_research else 0,
             "domain_identity_candidates_found": domain_research["identity_candidates_found"] if domain_research else 0,
             "domain_candidate_fetch_failures": domain_research["fetch_failed_count"] if domain_research else 0,
