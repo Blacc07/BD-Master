@@ -109,3 +109,43 @@ def test_multichain_snapshot_persists_only_through_bounded_collector(monkeypatch
     assert result["saved_observation_ids"] == [42]
     assert result["qualification_effect"] == "NONE"
     assert len(calls) == 1
+
+
+def test_geckoterminal_pool_discovery_parser_is_explicit_and_rate_bounded():
+    parser = cli.build_parser()
+    args = parser.parse_args([
+        "multichain", "pool-discover",
+        "--network-ids", "eip155:1", "solana",
+        "--include-trending",
+    ])
+    assert args.multichain_command == "pool-discover"
+    assert args.network_ids == ["eip155:1", "solana"]
+    assert args.include_trending is True
+    assert args.max_networks == 3
+
+
+def test_geckoterminal_pool_discovery_cli_returns_unqualified_candidates(monkeypatch, capsys):
+    class Research:
+        def discover_geckoterminal_pools(self, network_ids, *, include_trending, max_networks):
+            assert network_ids == ["eip155:1"]
+            assert include_trending is False
+            assert max_networks == 3
+            return {
+                "candidate_count": 1,
+                "candidates": [{
+                    "pool_address": "0xpool",
+                    "qualification_status": "REVIEW_REQUIRED",
+                    "commercial_buying_intent": False,
+                }],
+            }
+
+    monkeypatch.setattr(cli, "PriorityChainDexResearch", Research)
+    cli._run_multichain(Namespace(
+        multichain_command="pool-discover",
+        network_ids=["eip155:1"],
+        include_trending=False,
+        max_networks=3,
+    ))
+    result = json.loads(capsys.readouterr().out)
+    assert result["candidate_count"] == 1
+    assert result["candidates"][0]["commercial_buying_intent"] is False
