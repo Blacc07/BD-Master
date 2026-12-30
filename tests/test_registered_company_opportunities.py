@@ -252,6 +252,12 @@ def test_discovered_domain_identity_research_runs_without_company_promotion(tmp_
         str(db), pipeline="crypto_payments",
     )
     assert [item["company_name"] for item in payment_identities] == ["Payments Example"]
+    payment_report = research.build_discovered_domain_prospect_report(
+        str(db), pipeline="crypto_payments",
+    )
+    assert payment_report["identity_research"]["identity_candidates_loaded"] == 1
+    assert payment_report["companies"][0]["company_name"] == "Payments Example"
+    assert payment_report["companies"][0]["source_pipeline"] == "crypto_payments"
 
 
 
