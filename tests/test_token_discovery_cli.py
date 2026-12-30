@@ -8,6 +8,7 @@ def test_token_discovery_cli_defaults_to_one_gecko_page():
     assert args.output is None
     assert args.attribution_evidence is None
     assert args.company_contacts is False
+    assert args.company_seeds is None
 
 
 def test_json_export_refuses_existing_file_without_overwrite(tmp_path):
