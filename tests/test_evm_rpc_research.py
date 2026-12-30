@@ -107,5 +107,5 @@ def test_evm_rpc_supply_observation_retains_exact_raw_uint256_provenance():
     adapter = EVMTokenContractResearch(rpc_call=rpc, endpoints={"eip155:1": "https://rpc.example"})
     row = next(x for x in adapter.fetch_token_observations("eip155:1", ADDRESS) if x.metric_name == "erc20_total_supply")
     from decimal import Decimal
-    assert row.value == Decimal(2**200) / (Decimal(10) ** 18)
+    assert row.value == Decimal(f"{2**200}e-18")
     assert raw in row.methodology
