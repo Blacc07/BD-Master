@@ -27,7 +27,7 @@ SERVICE_TERMS = {
 }
 EXTERNAL_TERMS = (
     "external provider", "service provider", "vendor", "partner", "market maker",
-    "liquidity provider", "payment processor", "issuing partner", "execution provider",
+    "liquidity provider", "liquidity manager", "payment processor", "issuing partner", "execution provider",
     "submit proposals", "request for proposal", "rfp", "tender",
 )
 PROCUREMENT_RULES = (
@@ -40,10 +40,14 @@ PROCUREMENT_RULES = (
     ("OPEN_TENDER", ("tender", "invitation to tender")),
     ("ACTIVE_VENDOR_SELECTION", ("vendor selection", "select a provider", "evaluate providers",
                                  "reviewing proposals", "proposals received")),
-    ("EXPLICIT_EXTERNAL_PARTNER_SEARCH", ("seeking an external", "looking for an external",
-                                          "seeking a provider", "looking for a provider",
-                                          "seeking market makers", "seeking a liquidity provider",
-                                          "seeking a payment processor")),
+    ("EXPLICIT_EXTERNAL_PARTNER_SEARCH", (
+        "seeking an external", "seeks an external", "looking for an external",
+        "seeking a provider", "seeks a provider", "looking for a provider",
+        "seeking market makers", "seeking a liquidity provider", "seeking a liquidity manager",
+        "seeks an external liquidity manager", "seeking an external payment processor",
+        "seeks an external payment processor", "looking for an external payment processor",
+        "seeking a payment processor",
+    )),
     ("MANDATE_AUTHORIZED_CONTINGENT", ("authorize negotiations", "authorise negotiations",
                                        "authorized to negotiate", "authorised to negotiate",
                                        "contingent mandate")),
