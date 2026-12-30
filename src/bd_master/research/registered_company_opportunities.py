@@ -110,10 +110,17 @@ def research_registered_company_services(
         except (OSError, ValueError, KeyError, TypeError) as exc:
             item["source_status"] = "UNAVAILABLE"
             item["errors"].append({"error_type": type(exc).__name__})
-        explicit_liquidity_request = any(
-            entry["status"] == "EXPLICIT_BUYING_SIGNAL_CANDIDATE"
+        explicit_hft_request = any(
+            finding.get("signal_category") == "EXPLICIT_HFT_SERVICE_REQUEST"
             for entry in item["liquidity_need_findings"]
+            for finding in entry.get("findings", [])
         )
+        explicit_liquidity_request = any(
+            finding.get("signal_category") == "EXPLICIT_LIQUIDITY_PARTNER_REQUEST"
+            for entry in item["liquidity_need_findings"]
+            for finding in entry.get("findings", [])
+        )
+        item["explicit_hft_buyer_candidate"] = explicit_hft_request
         item["market_making_provider_candidate"] = any(
             any(f.get("direct_market_making_language") for f in entry["findings"])
             for entry in item["hft_activity_findings"]
@@ -123,7 +130,9 @@ def research_registered_company_services(
         item["explicit_crypto_payment_buyer_candidate"] = bool(item["payment_buyer_findings"])
         item["buyer_context_candidate"] = bool(item["buyer_context_findings"])
         item["potential_buyer_candidate"] = (
-            item["explicit_liquidity_buyer_candidate"] or item["explicit_crypto_payment_buyer_candidate"]
+            item["explicit_hft_buyer_candidate"]
+            or item["explicit_liquidity_buyer_candidate"]
+            or item["explicit_crypto_payment_buyer_candidate"]
         )
         item["service_provider_or_competitor_candidate"] = (
             item["market_making_provider_candidate"] or item["crypto_payment_provider_candidate"]
@@ -136,7 +145,7 @@ def research_registered_company_services(
         if item["potential_buyer_candidate"]:
             item["research_priority_score"] = 80
             item["research_priority_band"] = "HIGH"
-            item["research_priority_reason"] = "Explicit first-party provider request or payment integration/procurement language"
+            item["research_priority_reason"] = "Explicit first-party HFT/liquidity provider request or payment integration/procurement language"
         elif liquidity_context:
             item["research_priority_score"] = 60
             item["research_priority_band"] = "MEDIUM"
