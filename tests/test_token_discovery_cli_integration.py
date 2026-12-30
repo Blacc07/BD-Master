@@ -88,3 +88,59 @@ def test_main_cli_exposes_company_payment_research():
         "token-discovery", "--company-payment-research",
     ])
     assert args.company_payment_research is True
+
+def test_main_cli_attaches_official_payment_research_to_company_prospect_export(monkeypatch, tmp_path):
+    import json
+    from types import SimpleNamespace
+    from bd_master import __main__ as cli
+
+    class FakeDiscovery:
+        def discover(self, **kwargs):
+            return SimpleNamespace(
+                observed_at="2026-12-30T12:00:00+00:00",
+                candidates=[],
+                source_status={"dexscreener_profiles": {"status": "OK"}},
+            )
+
+    company_report = {
+        "companies": [{
+            "company_name": "Example Payments",
+            "official_website": "https://example.org",
+            "company_prospect_status": "ATTRIBUTED_COMPANY_RESEARCH_ONLY",
+        }],
+        "company_count": 1,
+    }
+    payment_report = {
+        "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_COMPANY_RESEARCH",
+        "company_count": 1,
+        "companies": [{
+            "company_name": "Example Payments",
+            "official_website": "https://example.org",
+            "payment_provider_candidate": False,
+            "potential_crypto_payment_buyer": True,
+            "purchase_intent_confirmed": False,
+            "qualification_effect": "NONE",
+            "qualification_usable": False,
+        }],
+        "purchase_intent_confirmed": False,
+        "qualification_effect": "NONE",
+        "qualification_usable": False,
+    }
+    monkeypatch.setattr(cli, "PublicTokenDiscovery", FakeDiscovery)
+    monkeypatch.setattr(cli, "build_company_prospect_report", lambda *a, **k: company_report)
+    calls = []
+    def fake_payment_research(companies, **kwargs):
+        calls.append((companies, kwargs))
+        return payment_report
+    monkeypatch.setattr(cli, "research_company_payment_opportunities", fake_payment_research)
+
+    target = tmp_path / "report.json"
+    assert cli.main([
+        "token-discovery", "--company-payment-research", "--output", str(target),
+    ]) == 0
+    report = json.loads(target.read_text(encoding="utf-8"))
+    assert calls and calls[0][0] == company_report["companies"]
+    assert report["company_payment_research"]["company_count"] == 1
+    exported_company = report["company_prospects"]["companies"][0]
+    assert exported_company["potential_crypto_payment_buyer"] is True
+    assert exported_company["crypto_payment_research"]["purchase_intent_confirmed"] is False
