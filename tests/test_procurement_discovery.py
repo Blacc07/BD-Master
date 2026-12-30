@@ -224,3 +224,36 @@ def test_canonical_crypto_payments_opportunity_maps_to_payment_service(monkeypat
     assert report["opportunity_type"] == "crypto_payments_integration"
     assert report["service_id"] == "crypto-payment-infrastructure"
     assert report["candidate_count"] == 1
+
+
+def test_explicit_budget_and_deadline_are_extracted_from_fetched_evidence(monkeypatch):
+    provider = SearchProvider([{"title": "Market maker RFP", "url": "https://example.org/rfp", "snippet": "ignored"}])
+    monkeypatch.setattr(
+        "bd_master.research.procurement_discovery.inspect_first_party_page",
+        lambda *_: {
+            "source_url": "https://example.org/rfp",
+            "page_title": "Market maker RFP",
+            "text": "Example DAO invites external market makers to submit proposals. The submission deadline is January 15, 2027. The approved budget is up to $1.5m and 480,000 USDC for expenses.",
+            "retrieved_at": "2026-12-30T12:00:00+00:00",
+            "published_at": "2026-12-28T10:00:00+00:00",
+        },
+    )
+    report = discover_procurement_candidates(
+        company_id="company-1", company_name="Example DAO",
+        official_website="https://example.org", opportunity_type="market_making", provider=provider,
+    )
+    candidate = report["candidates"][0]
+    assert candidate["submission_deadline"] == "2027-01-15"
+    assert candidate["budget_amount"] == "1.5m"
+    assert candidate["budget_currency"] == "$"
+    assert candidate["budget_status"] == "EXPLICIT_AMOUNT"
+    assert candidate["review_status"] == "UNREVIEWED"
+    assert candidate["qualification_effect"] == "NONE"
+
+
+def test_explicit_no_fixed_budget_is_not_misreported_as_zero(monkeypatch):
+    from bd_master.research.procurement_discovery import _extract_budget, _extract_deadline
+    budget = _extract_budget("There is no fixed budget for this proposal.")
+    assert budget == {"budget_amount": None, "budget_currency": None, "budget_status": "NO_FIXED_BUDGET"}
+    assert _extract_deadline("Applicants are encouraged to submit within two weeks.") is None
+    assert _extract_deadline("Submission deadline: 2027-02-03.") == "2027-02-03"
