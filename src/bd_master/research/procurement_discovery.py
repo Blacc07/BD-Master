@@ -136,6 +136,41 @@ def _supporting_excerpt(text: str, opportunity_type: str) -> str | None:
     return candidates[0] if candidates else None
 
 
+def _extract_budget(text: str) -> dict:
+    """Extract explicit budget values without estimating missing amounts."""
+    normalized = " ".join(text.split())
+    if re.search(r"\bno\s+(?:fixed|specified|set)\s+budget\b|\bbudget\s+(?:is\s+)?not\s+(?:fixed|specified|set)\b", normalized, re.I):
+        return {"budget_amount": None, "budget_currency": None, "budget_status": "NO_FIXED_BUDGET"}
+    currency = r"(?:USD|USDC|USDT|EUR|GBP|BTC|ETH|SOL|LDO|\$|€|£)"
+    amount = r"(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?:\s*(?:k|m|bn|million|billion))?"
+    patterns = (re.compile(rf"(?P<currency>{currency})\s*(?P<amount>{amount})", re.I), re.compile(rf"(?P<amount>{amount})\s*(?P<currency>{currency})", re.I))
+    for pattern in patterns:
+        match = pattern.search(normalized)
+        if match:
+            return {"budget_amount": match.group("amount"), "budget_currency": match.group("currency").upper(), "budget_status": "EXPLICIT_AMOUNT"}
+    if re.search(r"\bbudget\b|\bfunding\b|\bexpenses?\b|\bcompensation\b|\bremuneration\b", normalized, re.I):
+        return {"budget_amount": None, "budget_currency": None, "budget_status": "BUDGET_MENTIONED_AMOUNT_UNCLEAR"}
+    return {"budget_amount": None, "budget_currency": None, "budget_status": None}
+
+
+def _extract_deadline(text: str) -> str | None:
+    """Parse a date only when it appears in an explicit submission-deadline clause."""
+    clause = re.search(r"(?:submission|proposal|application|bid|response)\s+(?:deadline|due|must be received|closes?)[^.\n]{0,120}", text, re.I)
+    if not clause:
+        return None
+    fragment = clause.group(0)
+    patterns = (r"\b20\d{2}-\d{2}-\d{2}\b", r"\b\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+20\d{2}\b", r"\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+20\d{2}\b")
+    formats = ("%Y-%m-%d", "%d %B %Y", "%B %d, %Y", "%B %d %Y")
+    for pattern in patterns:
+        match = re.search(pattern, fragment, re.I)
+        if match:
+            for fmt in formats:
+                try:
+                    return datetime.strptime(match.group(0), fmt).date().isoformat()
+                except ValueError:
+                    pass
+    return None
+
 def discover_procurement_candidates(
     *,
     company_id: str,
@@ -260,6 +295,8 @@ def discover_procurement_candidates(
                     "EXPLICIT_EXTERNAL_PARTNER_SEARCH", "MANDATE_AUTHORIZED_CONTINGENT",
                 } else None,
             )
+            candidate.update(_extract_budget(evidence_text))
+            candidate["submission_deadline"] = _extract_deadline(evidence_text)
             candidate["opportunity_type"] = opportunity_type
             candidate["service_attribution_verified"] = service_attribution
             candidate["opportunity_subcategory"] = opportunity_subcategory
