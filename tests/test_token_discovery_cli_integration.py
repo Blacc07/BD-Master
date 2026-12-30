@@ -144,3 +144,11 @@ def test_main_cli_attaches_official_payment_research_to_company_prospect_export(
     exported_company = report["company_prospects"]["companies"][0]
     assert exported_company["potential_crypto_payment_buyer"] is True
     assert exported_company["crypto_payment_research"]["purchase_intent_confirmed"] is False
+
+def test_company_payment_research_is_enabled_by_default_and_can_be_skipped():
+    default_args = build_parser().parse_args(["token-discovery"])
+    skipped_args = build_parser().parse_args([
+        "token-discovery", "--skip-company-payment-research",
+    ])
+    assert default_args.company_payment_research is True
+    assert skipped_args.company_payment_research is False
