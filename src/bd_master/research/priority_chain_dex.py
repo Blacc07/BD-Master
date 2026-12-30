@@ -295,7 +295,7 @@ class PriorityChainDexResearch:
                 if isinstance(link, dict) and link.get("url")
             ]
             first_party = self._research_candidate_first_party(candidate)
-            researched.append({
+            research_record = {
                 "candidate": candidate,
                 "market_research": market,
                 "market_summary": {
@@ -329,7 +329,10 @@ class PriorityChainDexResearch:
                         "relevant public decision-maker",
                     ],
                 },
-            })
+            }
+            from bd_master.research.prospect_dossier import build_prospect_dossier
+            research_record["prospect_dossier"] = build_prospect_dossier(research_record)
+            researched.append(research_record)
         return {
             "record_type": "MULTICHAIN_TOKEN_RESEARCH_REVIEW_QUEUE",
             "network_ids": sorted(set(network_ids)),
