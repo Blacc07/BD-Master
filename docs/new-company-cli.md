@@ -120,3 +120,24 @@ The unified report and CLI summary expose official-page coverage states:
 `NO_MATCHING_PAGES` means the official-site index returned no candidate pages
 for the requested categories. A no-match or unavailable result is not evidence
 that the company lacks a service or capability.
+
+### Research unregistered discovered-domain identities
+
+After persisting a first-party identity observation with
+`research-new-company-domain ID --persist`, the domain can be assessed for
+HFT, market-making, CEX/DEX liquidity, crypto-payment opportunities and published
+contact routes without approving or creating a company record:
+
+```bash
+python -m bd_master research-discovered-company-domains \
+  --db bd_master.sqlite3 --limit 50 \
+  --output exports/discovered-domain-prospects.json \
+  --csv exports/discovered-domain-prospects.csv
+```
+
+This command uses only unreviewed same-domain Schema.org organization identity
+candidates. The identity evidence and its source URL remain attached to each
+record. It does not create company records, approve identity candidates, qualify
+leads, infer purchase intent, or send outreach. Explicit service requests are
+labelled research candidates, while identity-only records remain
+`UNREVIEWED_COMPANY_IDENTITY_RESEARCH_ONLY`.
