@@ -1,0 +1,120 @@
+"""Candidate-only market structure gap detection for token prospecting.
+
+Metrics indicate observable market conditions that may create a service opportunity.
+They are not proof of issuer ownership, buyer intent, or a mandate.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import math
+
+
+def _metric(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
+
+
+def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None) -> dict:
+    if not isinstance(candidate, dict):
+        raise ValueError("candidate must be an object")
+    metrics = candidate.get("market_observations")
+    if not isinstance(metrics, dict):
+        metrics = {}
+    market_cap = _metric(metrics.get("market_cap_usd"))
+    fdv = _metric(metrics.get("fdv_usd"))
+    volume = _metric(metrics.get("volume_24h_usd"))
+    liquidity = _metric(metrics.get("liquidity_usd"))
+    # FDV is deliberately not substituted for circulating market cap.
+    cap_source = "market_cap_usd" if market_cap is not None else None
+    turnover = volume / market_cap if volume is not None and market_cap and market_cap > 0 else None
+    liquidity_ratio = liquidity / market_cap if liquidity is not None and market_cap and market_cap > 0 else None
+    signals = []
+
+    if market_cap is not None and market_cap >= 10_000_000 and volume is not None:
+        if turnover < 0.01:
+            signals.append({
+                "code": "LARGE_CAP_LOW_TRADING_TURNOVER",
+                "severity": "HIGH",
+                "observed_value": turnover,
+                "threshold": "24h reported volume / circulating market cap < 1%",
+                "service_opportunity": "MARKET_MAKING_AND_LIQUIDITY",
+                "interpretation": "Large reported market capitalisation with low reported 24-hour turnover; investigate market depth, venue coverage and sustained activity.",
+            })
+        elif turnover < 0.03:
+            signals.append({
+                "code": "LOW_TRADING_TURNOVER",
+                "severity": "MEDIUM",
+                "observed_value": turnover,
+                "threshold": "24h reported volume / circulating market cap < 3%",
+                "service_opportunity": "MARKET_MAKING_AND_LIQUIDITY",
+                "interpretation": "Reported turnover is modest relative to circulating market capitalisation.",
+            })
+
+    if market_cap is not None and market_cap >= 10_000_000 and liquidity is not None:
+        if liquidity_ratio < 0.005:
+            signals.append({
+                "code": "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP",
+                "severity": "HIGH",
+                "observed_value": liquidity_ratio,
+                "threshold": "reported DEX liquidity / circulating market cap < 0.5%",
+                "service_opportunity": "DEX_LIQUIDITY_MANAGEMENT",
+                "interpretation": "Reported pool liquidity is small relative to circulating market capitalisation; check pool coverage and executable depth.",
+            })
+        elif liquidity_ratio < 0.01:
+            signals.append({
+                "code": "LIMITED_LIQUIDITY_RELATIVE_TO_MARKET_CAP",
+                "severity": "MEDIUM",
+                "observed_value": liquidity_ratio,
+                "threshold": "reported DEX liquidity / circulating market cap < 1%",
+                "service_opportunity": "DEX_LIQUIDITY_MANAGEMENT",
+                "interpretation": "Reported pool liquidity is limited relative to circulating market capitalisation.",
+            })
+
+    if volume is not None and liquidity is not None and liquidity > 0 and volume >= 5 * liquidity:
+        signals.append({
+            "code": "HIGH_VOLUME_TO_POOL_LIQUIDITY",
+            "severity": "MEDIUM",
+            "observed_value": volume / liquidity,
+            "threshold": "reported 24h volume / reported pool liquidity >= 5x",
+            "service_opportunity": "LIQUIDITY_DEPTH_AND_RISK_MANAGEMENT",
+            "interpretation": "Reported daily turnover is high relative to displayed pool liquidity; assess slippage, concentration and whether the volume is organic.",
+        })
+
+    if market_cap is None and fdv is not None:
+        cap_limitation = "Only FDV is available; no market-cap-relative gap is inferred."
+    elif market_cap is None:
+        cap_limitation = "Circulating market capitalisation is unavailable."
+    else:
+        cap_limitation = None
+
+    timestamp = observed_at or datetime.now(timezone.utc).isoformat()
+    return {
+        "status": "MARKET_GAP_CANDIDATE" if signals else "NO_THRESHOLD_GAP_DETECTED",
+        "signals": signals,
+        "metrics_used": {
+            "market_cap_usd": market_cap,
+            "fdv_usd": fdv,
+            "volume_24h_usd": volume,
+            "liquidity_usd": liquidity,
+            "volume_to_market_cap_ratio": turnover,
+            "liquidity_to_market_cap_ratio": liquidity_ratio,
+            "market_cap_source_field": cap_source,
+        },
+        "observed_at": timestamp,
+        "review_status": "UNREVIEWED",
+        "qualification_usable": False,
+        "qualification_effect": "NONE",
+        "limitations": [
+            "DEX pair volume and liquidity are venue/pool observations, not necessarily project-wide market metrics.",
+            "Market cap, volume and liquidity definitions differ by provider and may be stale, manipulated or incomplete.",
+            "Low turnover or pool liquidity is a prospecting hypothesis, not proof the issuer wants or needs an external provider.",
+            "No market-cap ratio is calculated using FDV as a substitute for circulating market capitalisation.",
+            "Verify token-to-project/company attribution from an official source before presenting a company-specific finding.",
+            *([cap_limitation] if cap_limitation else []),
+        ],
+    }
