@@ -68,3 +68,22 @@ def test_feed_config_accepts_explicit_boolean_and_integer_types(tmp_path):
     assert len(loaded) == 1
     assert loaded[0].enabled is False
     assert loaded[0].max_items == 25
+
+
+def test_token_listing_platform_discovery_routes_are_configured_for_hft():
+    feeds = load_feeds(Path(__file__).parents[1] / "config" / "sources.toml")
+    platform_feeds = {
+        feed.name: feed for feed in feeds
+        if feed.enabled and any(name in feed.name for name in (
+            "CoinGecko", "CoinMarketCap", "DEXTools", "DEX Screener", "GeckoTerminal",
+        ))
+    }
+    assert {
+        "Google News — CoinGecko New Listings",
+        "Google News — CoinMarketCap New Listings",
+        "Google News — DEXTools Token Listings",
+        "Google News — DEX Screener New Tokens and Pairs",
+        "Google News — GeckoTerminal New Pools",
+    } <= set(platform_feeds)
+    assert all(feed.pipeline == Pipeline.MARKET_MAKING_HFT for feed in platform_feeds.values())
+    assert all("https://news.google.com/rss/search?" in feed.url for feed in platform_feeds.values())
