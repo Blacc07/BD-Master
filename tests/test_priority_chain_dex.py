@@ -587,7 +587,9 @@ def test_discovered_token_research_fetches_bounded_same_site_commercial_and_team
     assert {item["page_category"] for item in research["observations"] if item.get("page_category")} == {
         "issuer_asset_registry", "decision_makers", "market_activity", "payment_infrastructure",
     }
-    assert research["decision_maker_candidate_count"] == 1
-    assert research["decision_maker_candidates"][0]["source_url"] == "https://example.org/team"
+    assert research["decision_maker_candidate_count"] == 2
+    assert {person["source_url"] for person in research["decision_maker_candidates"]} == {
+        "https://example.org/", "https://example.org/team",
+    }
     assert research["qualification_effect"] == "NONE"
     assert research["persisted"] is False
