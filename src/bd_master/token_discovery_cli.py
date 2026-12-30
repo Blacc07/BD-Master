@@ -105,7 +105,8 @@ def main(argv: list[str] | None = None) -> int:
             for band in ("HIGH", "MEDIUM", "LOW")
         },
         "source_status": batch.source_status,
-        "cex_orderbook_research": cex_report,\n        "token_company_attribution": attribution_report,
+        "cex_orderbook_research": cex_report,
+        "token_company_attribution": attribution_report,
         "cex_candidates_enriched": cex_attached,
         "candidates": candidates,
         "safety": {
