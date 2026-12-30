@@ -45,7 +45,7 @@ from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import scan_database as scan_new_company_domains
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 from bd_master.sources.token_discovery import PublicTokenDiscovery, DEFAULT_CMC_QUERIES
-from bd_master.token_discovery_cli import write_json_output, derive_company_attribution_seeds
+from bd_master.token_discovery_cli import (\n    write_json_output, write_company_prospects_csv, derive_company_attribution_seeds,\n)
 from bd_master.research.token_company_attribution import (
     attach_token_company_attributions,
     research_first_party_token_company_attributions,
@@ -906,7 +906,7 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--cex-orderbooks", action="store_true")
     token_discovery.add_argument("--attribution-evidence", default=None)
     token_discovery.add_argument("--company-seeds", default=None)
-    token_discovery.add_argument("--company-contacts", action="store_true")
+    token_discovery.add_argument("--company-contacts", action="store_true")\n    token_discovery.add_argument("--company-prospects-csv", default=None,\n                                 help="Optional CSV export for attributed company prospects and public contact channels")
     token_discovery.add_argument("--output", default=None,
                                  help="Optional JSON output path")
     token_discovery.add_argument("--overwrite", action="store_true",
@@ -1770,8 +1770,7 @@ def main(argv: list[str] | None = None) -> None:
             persistence = persist_token_candidates(
                 args.db, batch.candidates, observed_at=batch.observed_at,
             )
-        report = {
-            "observed_at": batch.observed_at,
+        company_prospect_report = build_company_prospect_report(batch.candidates, company_contact_reports)\n        report = {\n            "observed_at": batch.observed_at,
             "candidate_count": len(batch.candidates),
             "source_status": batch.source_status,
             "cex_orderbook_research": cex_report,
@@ -1785,7 +1784,7 @@ def main(argv: list[str] | None = None) -> None:
                 "identity_requires_first_party_exact_address_and_role_evidence": True,
             },
             "company_contact_research": company_contact_reports,
-        "company_prospects": build_company_prospect_report(batch.candidates, company_contact_reports),
+        "company_prospects": company_prospect_report,
             "candidates": batch.candidates,
             "persistence": persistence,
             "safety": {
@@ -1799,8 +1798,7 @@ def main(argv: list[str] | None = None) -> None:
                 "outreach_sent": False,
             },
         }
-        rendered = json.dumps(report, indent=2, ensure_ascii=False)
-        if args.output:
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)\n        if args.company_prospects_csv:\n            try:\n                csv_path = write_company_prospects_csv(\n                    args.company_prospects_csv, company_prospect_report, overwrite=args.overwrite,\n                )\n            except (OSError, ValueError) as exc:\n                parser.error(str(exc))\n            report["company_prospects_csv"] = str(csv_path)\n            rendered = json.dumps(report, indent=2, ensure_ascii=False)\n        if args.output:
             try:
                 destination = write_json_output(args.output, rendered, overwrite=args.overwrite)
             except (OSError, ValueError) as exc:
