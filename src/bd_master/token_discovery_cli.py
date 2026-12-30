@@ -40,6 +40,47 @@ def write_json_output(path: str | Path, rendered: str, *, overwrite: bool = Fals
     return destination
 
 
+
+def derive_company_attribution_seeds(candidates: list[dict], *, max_seeds: int = 100) -> list[dict]:
+    """Create cautious attribution hypotheses from discovered token metadata.
+
+    A token/project name is only a search seed, never a company identity claim.
+    The attribution researcher still requires exact chain/address plus explicit
+    company-role language on the candidate website's first-party pages.
+    """
+    if isinstance(max_seeds, bool) or not isinstance(max_seeds, int) or not 1 <= max_seeds <= 500:
+        raise ValueError("max_seeds must be between 1 and 500")
+    seeds, seen = [], set()
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            continue
+        name = candidate.get("token_name")
+        chain = candidate.get("chain_id")
+        address = candidate.get("token_address")
+        website = candidate.get("project_url")
+        if not website:
+            for link in candidate.get("links", []):
+                if isinstance(link, dict) and link.get("type", "").casefold() in {"website", "web"}:
+                    website = link.get("url")
+                    break
+        if not all(isinstance(value, str) and value.strip() for value in (name, chain, address, website)):
+            continue
+        key = (name.strip().casefold(), website.strip().casefold(), chain.strip().casefold(), address.strip().casefold())
+        if key in seen:
+            continue
+        seen.add(key)
+        seeds.append({
+            "company_name": name.strip(),
+            "official_website": website.strip(),
+            "chain_id": chain.strip().lower(),
+            "token_address": address.strip(),
+            "seed_basis": "TOKEN_PROJECT_METADATA_HYPOTHESIS_NOT_COMPANY_IDENTITY",
+        })
+        if len(seeds) >= max_seeds:
+            break
+    return seeds
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Discover public token profiles, boosts, DEX pairs and new pools"
@@ -109,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
     }
     attach_token_company_attributions(batch.candidates, [])
     attribution_research_report = None
+    attribution_seed_mode = "DISABLED"
+    company_seeds = []
     if args.company_seeds:
         try:
             company_seeds = json.loads(
@@ -118,6 +161,11 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(f"Cannot read --company-seeds JSON: {type(exc).__name__}")
         if not isinstance(company_seeds, list):
             parser.error("--company-seeds must contain a JSON array")
+        attribution_seed_mode = "USER_SUPPLIED"
+    else:
+        company_seeds = derive_company_attribution_seeds(batch.candidates)
+        attribution_seed_mode = "AUTOMATIC_TOKEN_METADATA_HYPOTHESES"
+    if company_seeds:
         attribution_research_report = research_first_party_token_company_attributions(
             batch.candidates, company_seeds, max_pages_per_company=3,
         )
@@ -180,6 +228,12 @@ def main(argv: list[str] | None = None) -> int:
         "cex_orderbook_research": cex_report,
         "token_company_attribution": attribution_report,
         "token_company_attribution_research": attribution_research_report,
+        "company_attribution_seed_discovery": {
+            "mode": attribution_seed_mode,
+            "seed_count": len(company_seeds),
+            "seed_basis_is_company_identity": False,
+            "identity_requires_first_party_exact_address_and_role_evidence": True,
+        },
         "company_contact_research": company_contact_reports,
         "company_prospects": build_company_prospect_report(batch.candidates, company_contact_reports),
         "cex_candidates_enriched": cex_attached,
@@ -189,7 +243,8 @@ def main(argv: list[str] | None = None) -> int:
             "paid_services_required": False,
             "qualification_usable": False,
             "market_gap_prospect_qualification_automatic": True,
-            "company_identity_verified": False,
+            "company_identity_verified": attribution_report.get("company_attribution_verified_count", 0) > 0,
+            "automatic_company_seed_discovery": True,
             "commercial_need_verified": False,
             "database_mutations": False,
             "outreach_sent": False,
