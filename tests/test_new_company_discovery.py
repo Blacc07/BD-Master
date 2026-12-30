@@ -83,3 +83,50 @@ def test_scan_dry_run_and_persist_are_separate(tmp_path):
 def test_invalid_actor_rejected(tmp_path):
     with pytest.raises(ValueError, match="actor"):
         scan_database(tmp_path / "missing.sqlite3", persist=True, actor=" ")
+
+
+
+def test_web_search_domains_enter_first_party_research_queue_without_qualification(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.models import Company
+    from bd_master.new_company_discovery import scan_web_search
+
+    db = tmp_path / "web-company-discovery.sqlite3"
+    SQLiteRepository(db)
+
+    class Provider:
+        def search(self, query, limit):
+            return [
+                {"title": "Acme Exchange expands perpetual futures markets",
+                 "url": "https://acmeexchange.example/markets",
+                 "snippet": "Digital asset exchange order book and execution expansion.",
+                 "source": "DuckDuckGo HTML"},
+                {"title": "Industry coverage",
+                 "url": "https://coindesk.com/story",
+                 "snippet": "Exchange market structure news.",
+                 "source": "DuckDuckGo HTML"},
+            ]
+
+    result = scan_web_search(
+        db, pipeline="market_making_hft", persist=True,
+        max_queries=1, provider=Provider(),
+    )
+    assert result["candidate_count"] == 1
+    assert result["new_candidates_persisted"] == 1
+    candidate = result["candidates"][0]
+    assert candidate["candidate_domain"] == "acmeexchange.example"
+    assert candidate["qualification_usable"] is False
+    assert result["safety"]["company_records_created"] == 0
+    assert result["safety"]["outreach_sent"] is False
+
+    connection = sqlite3.connect(db)
+    row = connection.execute(
+        "SELECT candidate_domain,source_url,review_status,qualification_usable "
+        "FROM new_company_candidates"
+    ).fetchone()
+    signal_count = connection.execute("SELECT COUNT(*) FROM discovery_signals").fetchone()[0]
+    connection.close()
+    assert row == (
+        "acmeexchange.example", "https://acmeexchange.example/markets", "UNREVIEWED", 0,
+    )
+    assert signal_count == 1
