@@ -30,6 +30,8 @@ def test_registered_company_research_separates_provider_from_explicit_buyer(monk
     assert company["explicit_liquidity_buyer_candidate"] is True
     assert company["buyer_context_candidate"] is True
     assert company["potential_buyer_candidate"] is True
+    assert company["research_priority_band"] == "HIGH"
+    assert company["research_priority_score"] == 80
     assert company["service_provider_or_competitor_candidate"] is True
     assert company["business_weaknesses"] == []
     assert company["missing_capability_inferred"] is False
@@ -52,6 +54,7 @@ def test_market_activity_without_explicit_request_is_not_a_buyer(monkeypatch):
     }])["companies"][0]
     assert company["market_making_provider_candidate"] is True
     assert company["potential_buyer_candidate"] is False
+    assert company["research_priority_score"] == 20
 
 
 def test_company_without_activity_language_is_not_assigned_a_weakness(monkeypatch):
