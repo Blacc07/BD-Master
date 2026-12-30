@@ -38,4 +38,18 @@ def test_sui_rpc_rejects_malformed_supply():
                 "suix_getTotalSupply": {"value": "NaN"}}[request["method"]]
     with pytest.raises(SuiSourceUnavailable, match="total supply"):
         SuiCoinResearch(rpc).fetch_coin_observations(COIN)
-undefined
+
+
+
+def test_sui_supply_preserves_large_raw_integer_exactly():
+    from decimal import Decimal
+    raw = str(2**200)
+    def rpc(url, request):
+        return {
+            "sui_getLatestCheckpointSequenceNumber": "12345",
+            "suix_getCoinMetadata": {"decimals": 9, "name": "Sui", "symbol": "SUI"},
+            "suix_getTotalSupply": {"value": raw},
+        }[request["method"]]
+    row = next(x for x in SuiCoinResearch(rpc).fetch_coin_observations(COIN)
+               if x.metric_name == "sui_coin_total_supply")
+    assert row.value == Decimal(f"{raw}e-9")
