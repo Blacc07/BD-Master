@@ -352,7 +352,7 @@ class PublicTokenDiscovery:
     def _normalize_dextools_pair(row: dict, chain: str, source_url: str) -> dict:
         token = row.get("mainToken") if isinstance(row.get("mainToken"), dict) else {}
         return {
-            "chain_id": chain,
+            "chain_id": _chain(chain),
             "token_address": _text(token.get("address"), 200),
             "token_name": _text(token.get("name"), 160),
             "token_symbol": _text(token.get("symbol"), 40),
@@ -398,7 +398,7 @@ class PublicTokenDiscovery:
         liquidity = row.get("liquidity") if isinstance(row.get("liquidity"), dict) else {}
         volume = row.get("volume") if isinstance(row.get("volume"), dict) else {}
         candidate = {
-            "chain_id": _text(row.get("chainId"), 80),
+            "chain_id": _chain(row.get("chainId")),
             "token_address": _text(base.get("address"), 200),
             "token_name": _text(base.get("name"), 160),
             "token_symbol": _text(base.get("symbol"), 40),
