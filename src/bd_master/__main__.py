@@ -39,6 +39,7 @@ from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import scan_database as scan_new_company_domains
 from bd_master.new_company_research import research_candidate as research_new_company_domain
+from bd_master.sources.token_discovery import PublicTokenDiscovery
 
 
 
@@ -813,6 +814,20 @@ def build_parser() -> argparse.ArgumentParser:
     discover.add_argument("--dry-run", action="store_true")
     discover.add_argument("--fail-on-error", action="store_true", help="Exit non-zero if any feed is unavailable")
 
+    token_discovery = subparsers.add_parser(
+        "token-discovery",
+        help="Discover public token profiles, boosts, DEX pairs and newly indexed pools",
+    )
+    token_discovery.add_argument("--query", action="append", default=[],
+                                 help="DEX Screener pair-search query; repeat as needed")
+    token_discovery.add_argument("--gecko-pages", type=int, default=1,
+                                 help="GeckoTerminal pages to fetch (1–10)")
+    token_discovery.add_argument("--output", default=None,
+                                 help="Optional JSON output path")
+    token_discovery.add_argument("--overwrite", action="store_true",
+                                 help="Explicitly replace an existing output file")
+    token_discovery.add_argument("--fail-on-source-error", action="store_true")
+
     review = subparsers.add_parser("review", help="Inspect and review stored discovery signals")
     review.add_argument("--db", default="bd_master.sqlite3")
     review_commands = review.add_subparsers(dest="review_command", required=True)
@@ -1307,6 +1322,43 @@ def main(argv: list[str] | None = None) -> None:
         _run_identity_activity(args)
     elif args.command == "identity-activity-candidates":
         print(json.dumps(_repository(args).list_identity_activity_candidates(), indent=2, ensure_ascii=False))
+    elif args.command == "token-discovery":
+        if not 1 <= args.gecko_pages <= 10:
+            parser.error("--gecko-pages must be between 1 and 10")
+        if args.output and Path(args.output).exists() and not args.overwrite:
+            parser.error("--output already exists; pass --overwrite to replace it")
+        batch = PublicTokenDiscovery().discover(
+            search_queries=tuple(args.query),
+            gecko_pages=args.gecko_pages,
+        )
+        report = {
+            "observed_at": batch.observed_at,
+            "candidate_count": len(batch.candidates),
+            "source_status": batch.source_status,
+            "candidates": batch.candidates,
+            "safety": {
+                "read_only": True,
+                "paid_services_required": False,
+                "qualification_usable": False,
+                "company_identity_verified": False,
+                "commercial_need_verified": False,
+                "database_mutations": False,
+                "outreach_sent": False,
+            },
+        }
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if args.output:
+            destination = Path(args.output)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(rendered + "\\n", encoding="utf-8")
+            print(json.dumps({"output": str(destination),
+                              "candidate_count": len(batch.candidates)}))
+        else:
+            print(rendered)
+        if args.fail_on_source_error and any(
+            item.get("status") != "OK" for item in batch.source_status.values()
+        ):
+            raise SystemExit(2)
     elif args.command == "run-cycle":
         if args.autonomous:
             try:
