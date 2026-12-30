@@ -220,3 +220,8 @@ Aptos DEX token-pair lookup accepts both legacy Move Coin type tags and modern F
 ### Public-provider resilience
 
 The shared public JSON reader now retries transient HTTP 429 and selected 5xx responses at most twice after the initial attempt. It uses a bounded delay (maximum two seconds per retry), honors numeric `Retry-After` values only within that cap, and then returns a typed source-unavailable error rather than looping. Network-level URL/timeout failures also receive bounded retries. This is best-effort resilience, not a provider SLA or a substitute for endpoint-specific quota monitoring; caching remains enabled at the adapter layer.
+
+
+### Persistent provider quota gate
+
+A SQLite-backed quota ledger now atomically reserves request slots by provider, endpoint and fixed UTC window. The optional `quota_gate` hook on `collect_market_snapshots` is evaluated before a provider is contacted; an exhausted quota skips the outbound request, while a quota-store error is recorded as a failed request and also fails closed. The supplied `SQLiteProviderQuotaGate` maps seeded provider IDs to endpoint IDs. Reviewed limits can be supplied per provider; where limits are unknown, request counts are still recorded with a NULL limit rather than inventing a provider quota. This is an enforceable local budget gate, not automatic discovery of provider-side limits. The operator must update configured caps from current provider terms and retain `REVIEW_REQUIRED` status until that review is done.
