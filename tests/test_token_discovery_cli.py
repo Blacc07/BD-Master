@@ -6,6 +6,7 @@ def test_token_discovery_cli_defaults_to_one_gecko_page():
     assert args.gecko_pages == 1
     assert args.query == []
     assert args.output is None
+    assert args.attribution_evidence is None
 
 
 def test_json_export_refuses_existing_file_without_overwrite(tmp_path):
