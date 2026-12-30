@@ -200,7 +200,7 @@ def test_dex_observation_collection_persists_real_repository_evidence_rows(tmp_p
 def test_market_observation_database_round_trip_preserves_exact_decimal_text(tmp_path):
     from decimal import Decimal
     repository = _repo(tmp_path)
-    exact = Decimal(2**200) / (Decimal(10) ** 18)
+    exact = Decimal(f"{2**200}e-18")
     item = MarketObservation(
         network_id="eip155:1", asset_identifier="0x" + "a" * 40,
         venue_id="ethereum:token-contract", metric_name="erc20_total_supply",
