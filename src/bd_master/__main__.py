@@ -41,7 +41,7 @@ from bd_master.new_company_discovery import scan_database as scan_new_company_do
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 from bd_master.sources.token_discovery import PublicTokenDiscovery
 from bd_master.token_discovery_cli import write_json_output
-from bd_master.token_candidate_store import (
+from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events
     persist_token_candidates, list_token_candidates, set_token_candidate_review_status,
     list_token_candidate_review_events,
 )
