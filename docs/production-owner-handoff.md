@@ -12,7 +12,7 @@ Integrated main head: `d188b0d3cc054d6ff5361a521a635d731334c584`. Exact-main CI 
 
 **Release status: NO-GO / NOT PRODUCTION READY.** The manual live-source smoke has not been dispatched. The `production-state` branch was checked and is absent. The GitHub connector cannot inspect environment secret metadata; owner confirmation is still required. Production state bootstrap, two consecutive controlled runs, independent offline backup/fresh-target restore and the four-opportunity real-prospect shadow trial remain outstanding.
 
-The live-smoke workflow is `workflow_dispatch` only. The available connected GitHub actions in this session are read-oriented for workflow runs and do not provide a workflow-dispatch operation, so I cannot launch it from this connection. Do not substitute a claim of live acceptance. The production owner can dispatch it from GitHub Actions after confirming the intended source configuration. Keep schedules, reviewer API, outreach, trading, custody and payment execution disabled until all gates pass.
+The live-smoke, production-state-preflight, daily-discovery and restore-drill workflows are `workflow_dispatch` only. The available connected GitHub actions in this session do not provide a workflow-dispatch operation, so I cannot launch them from this connection. Do not substitute a claim of live acceptance. The production owner can dispatch it from GitHub Actions after confirming the intended source configuration. Keep schedules, reviewer API, outreach, trading, custody and payment execution disabled until all gates pass.
 
 ## Release scope decision — zero-budget batch release
 
@@ -37,9 +37,10 @@ Do not introduce SQL solely as a backup. SQLite remains the operational database
 ### First-release acceptance sequence
 
 1. PRs #88, #89 and #90 have been integrated into `main` as the current release-candidate head `d188b0d3cc054d6ff5361a521a635d731334c584`; exact-main CI [#52843219470](https://github.com/Blacc07/BD-Master/actions/runs/52843219470) and isolated restore drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
-2. From main, run the manual public-source smoke workflow and inspect aggregate success/failure output; keep prospect details out of public logs.
-3. Run manual discovery only after the owner confirms the three protected environment secrets are configured and the production environment restricts deployment to main.
-4. Complete two consecutive controlled state runs and the isolated restore/wrong-key drill.
+2. From main, run the new manual `production-state-preflight` workflow. It validates the three distinct protected environment secrets and, if the encrypted state branch exists, decrypts a temporary copy and verifies SQLite integrity without mutating production state. If the branch is absent, it reports first-run readiness but does not create the branch.
+3. Run the manual public-source `live-smoke` workflow and inspect aggregate success/failure output; keep prospect details out of public logs.
+4. Only after the preflight passes and the owner confirms the production environment is main-restricted, run manual `daily-discovery` once to initialize (if needed) and persist the encrypted database. Verify the resulting `bd-master-state` branch contains exactly one regular encrypted database file.
+5. Complete two consecutive controlled state runs and the production-state restore/wrong-key drill.
 5. Download an encrypted database backup, copy it to owner-controlled offline storage, keep the key separately, and restore into a fresh target. Record hashes and integrity checks; never overwrite the only copy.
 6. Run the owner-approved four-type real-prospect shadow trial on an isolated database. Preserve evidence and explicitly classify negative controls; do not force four buyer wins if public evidence does not support them.
 7. Keep schedules, reviewer API, outreach, trading, custody and payments disabled. Owner reviews the release evidence and explicitly approves any later scope expansion.
