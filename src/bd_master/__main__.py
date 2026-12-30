@@ -96,6 +96,15 @@ def _run_multichain(args) -> None:
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return
+    if args.multichain_command == "research":
+        research = PriorityChainDexResearch()
+        result = research.research_discovered_candidates(
+            args.network_ids,
+            include_boosts=not args.profiles_only,
+            max_candidates=args.max_candidates,
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return
     if args.multichain_command == "pool-discover":
         research = PriorityChainDexResearch()
         result = research.discover_geckoterminal_pools(
@@ -970,6 +979,22 @@ def build_parser() -> argparse.ArgumentParser:
         ],
     )
     multichain_discover.add_argument("--profiles-only", action="store_true")
+
+    multichain_research = multichain_commands.add_parser(
+        "research",
+        help="Join newly discovered token profiles to exact-address DEX market research; outputs an unqualified review queue",
+    )
+    multichain_research.add_argument(
+        "--network-ids", nargs="+", required=True,
+        choices=[
+            "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+            "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
+            "eip155:10", "hyperliquid",
+        ],
+    )
+    multichain_research.add_argument("--profiles-only", action="store_true")
+    multichain_research.add_argument("--max-candidates", type=int, default=20,
+                                     help="Maximum exact-token market lookups (1-50)")
 
     pool_discover = multichain_commands.add_parser(
         "pool-discover", help="Find new/trending DEX pools via GeckoTerminal public API",
