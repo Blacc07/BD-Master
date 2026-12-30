@@ -20,7 +20,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 DEXSCREENER_BASE = "https://api.dexscreener.com"
 GECKOTERMINAL_BASE = "https://api.geckoterminal.com/api/v2"
-CMC_BASE = "https://pro-api.coinmarketcap.com/public-api"
+CMC_BASE = "https://pro-api.coinmarketcap.com"
 DEXTOOLS_BASE = "https://public-api.dextools.io/v3"
 PUMPFUN_BASE = "https://frontend-api.pump.fun"
 DEFAULT_CMC_QUERIES = ("stablecoin", "payment", "exchange", "liquidity")
@@ -60,7 +60,7 @@ def _fetch_json(url: str, *, headers: dict | None = None, max_attempts: int = 3)
     except ValueError:
         safe_port = False
     if parsed.scheme != "https" or parsed.hostname not in {
-        "api.dexscreener.com", "api.geckoterminal.com", "api.coingecko.com",
+        "api.dexscreener.com", "api.geckoterminal.com",
         "pro-api.coinmarketcap.com", "public-api.dextools.io", "frontend-api.pump.fun",
     } or parsed.username or parsed.password or not safe_port:
         raise ValueError("Only approved public discovery API hosts are allowed")
