@@ -15,11 +15,10 @@ from urllib.parse import urlparse
 _EVM = re.compile(r"^0x[a-fA-F0-9]{40}$")
 _SOLANA = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
 _CHAIN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
-_ROLE_PATTERNS = {
-    "ISSUER": re.compile(r"\b(issued|issues|issuer|issuance|token issuer)\b", re.I),
-    "DEVELOPER": re.compile(r"\b(developed|develops|developer|built|builds)\b", re.I),
-    "OPERATOR": re.compile(r"\b(operates|operator|operated by|maintains|maintained by)\b", re.I),
-    "ECOSYSTEM_AFFILIATE": re.compile(r"\b(ecosystem|foundation|governance|community)\b", re.I),
+_ROLE_TERMS = {
+    "ISSUER": r"(issued|issues|issuer|issuance)",
+    "DEVELOPER": r"(developed|develops|developer|built|builds)",
+    "OPERATOR": r"(operates|operator|operated|maintains|maintained)",
 }
 
 
@@ -75,9 +74,19 @@ def verify_token_company_attribution(
         raise TokenCompanyAttributionError("excerpt must contain the exact token address")
     if company_name.casefold() not in excerpt.casefold():
         raise TokenCompanyAttributionError("excerpt must explicitly name the company")
-    roles = [role for role, pattern in _ROLE_PATTERNS.items() if pattern.search(excerpt)]
+    company_pattern = re.escape(company_name.strip())
+    roles = []
+    for role, terms in _ROLE_TERMS.items():
+        company_to_role = re.search(
+            rf"\\b{company_pattern}\\b.{{0,120}}\\b{terms}\\b", excerpt, re.I
+        )
+        role_to_company = re.search(
+            rf"\\b{terms}\\b.{{0,120}}\\bby\\s+{company_pattern}\\b", excerpt, re.I
+        )
+        if company_to_role or role_to_company:
+            roles.append(role)
     if not roles:
-        raise TokenCompanyAttributionError("excerpt must explicitly describe the company's relationship to the token")
+        raise TokenCompanyAttributionError("excerpt must explicitly connect the named company to its token role")
     return {
         "attribution_status": "VERIFIED_FIRST_PARTY_TOKEN_COMPANY_RELATIONSHIP",
         "company_name": company_name.strip(),
