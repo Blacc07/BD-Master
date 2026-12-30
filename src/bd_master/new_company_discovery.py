@@ -95,14 +95,13 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
         max_results_per_query=max_results_per_query, provider=provider,
     )
     registered = set()
-    connection = sqlite3.connect(str(database_path)) if persist else None
-    if connection is not None:
-        connection.row_factory = sqlite3.Row
-        for row in connection.execute("SELECT website FROM companies").fetchall():
-            host = urlparse(row["website"]).hostname
-            normal = _normalise_domain(host or "")
-            if normal:
-                registered.add(normal)
+    connection = sqlite3.connect(str(database_path))
+    connection.row_factory = sqlite3.Row
+    for row in connection.execute("SELECT website FROM companies").fetchall():
+        host = urlparse(row["website"]).hostname
+        normal = _normalise_domain(host or "")
+        if normal:
+            registered.add(normal)
     excluded_hosts = {
         "duckduckgo.com", "google.com", "google.co.uk", "bing.com",
         "youtube.com", "linkedin.com", "facebook.com", "instagram.com",
@@ -118,7 +117,7 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
         host = _normalise_domain(parsed.hostname or "")
         if not host or host in excluded_hosts or any(_is_same_or_subdomain(host, item) for item in excluded_hosts):
             continue
-        if host in registered or (host, signal.pipeline.value) in seen:
+        if any(_is_same_or_subdomain(host, item) for item in registered) or (host, signal.pipeline.value) in seen:
             continue
         seen.add((host, signal.pipeline.value))
         candidates.append({
@@ -136,7 +135,6 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
         inserted_signals = SQLiteRepository(str(database_path)).save_signals(
             report.signals, actor="duckduckgo_company_domain_discovery",
         )
-        assert connection is not None
         connection.executescript("""
             CREATE TABLE IF NOT EXISTS new_company_candidates (
                 candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -173,7 +171,7 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
                                       "source_url": item["source_url"],
                                       "pipeline": item["pipeline"],
                                       "qualification_usable": False}, sort_keys=True), now))
-        connection.close()
+    connection.close()
     return {
         "run_mode": "PERSIST" if persist else "DRY_RUN",
         "query_count": report.query_count, "signal_count": len(report.signals),
