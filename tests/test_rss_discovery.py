@@ -232,3 +232,19 @@ def test_rss_linked_domains_are_still_review_only_candidates_not_qualification_e
     assert [item["candidate_domain"] for item in candidates] == ["project-example.xyz"]
     assert candidates[0]["match_method"] == "EXPLICIT_DOMAIN_TEXT_MENTION"
     assert candidates[0]["qualification_usable"] is False
+
+
+def test_rss_parser_extracts_https_project_href_from_description_cdata():
+    payload = b"""<?xml version="1.0"?>
+    <rss version="2.0"><channel><item>
+    <title>Stablecoin payment launch</title>
+    <link>https://publisher.example/story/5</link>
+    <description><![CDATA[New merchant product: <a href="https://merchant-project.example/product">product page</a>.]]></description>
+    </item></channel></rss>"""
+    config = RSSFeedConfig(
+        "Payment news", "https://feed.example/rss",
+        Pipeline.CRYPTO_PAYMENTS, ("stablecoin payment",),
+    )
+    signals = parse_feed(payload, config)
+    assert len(signals) == 1
+    assert "https://merchant-project.example/product" in signals[0].summary
