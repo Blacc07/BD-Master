@@ -354,6 +354,8 @@ def build_discovered_domain_prospect_report(database_path: str, *, limit: int = 
                 "review_status": identity["review_status"],
                 "qualification_usable": False,
             }
+            if company["company_prospect_status"] == "COMPANY_SERVICE_RESEARCH_ONLY":
+                company["company_prospect_status"] = "UNREVIEWED_COMPANY_IDENTITY_RESEARCH_ONLY"
     report["record_type"] = "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH"
     report["identity_research"] = {
         "identity_candidates_loaded": len(identities),
