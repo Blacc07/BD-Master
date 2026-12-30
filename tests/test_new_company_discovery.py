@@ -128,4 +128,4 @@ def test_web_search_domains_enter_first_party_research_queue_without_qualificati
     assert row == (
         "acmeexchange.example", "https://acmeexchange.example/markets", "UNREVIEWED", 0,
     )
-    assert signal_count == 1
+    assert signal_count == 2
