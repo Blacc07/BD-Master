@@ -11,6 +11,8 @@ import re
 from datetime import datetime
 from urllib.parse import urlparse
 
+from bd_master.research.first_party import fetch_discovered_research_pages
+
 
 _EVM = re.compile(r"^0x[a-fA-F0-9]{40}$")
 _SOLANA = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
@@ -175,4 +177,113 @@ def attach_token_company_attributions(
             == "VERIFIED_FIRST_PARTY_TOKEN_COMPANY_RELATIONSHIP"
         ),
         "qualification_effect": "NONE",
+    }
+
+
+
+def research_first_party_token_company_attributions(
+    candidates: list[dict], company_seeds: list[dict], *, max_pages_per_company: int = 3
+) -> dict:
+    """Search bounded official-domain token/asset pages for exact candidate addresses."""
+    if not isinstance(candidates, list) or not isinstance(company_seeds, list):
+        raise ValueError("candidates and company_seeds must be lists")
+    if (isinstance(max_pages_per_company, bool)
+            or not isinstance(max_pages_per_company, int)
+            or not 1 <= max_pages_per_company <= 3):
+        raise ValueError("max_pages_per_company must be from 1 to 3")
+    evidence_records = []
+    research_reports = []
+    rejected_seeds = []
+    for index, seed in enumerate(company_seeds):
+        if not isinstance(seed, dict):
+            rejected_seeds.append({"index": index, "reason": "Company seed must be an object"})
+            continue
+        try:
+            company_name = seed["company_name"]
+            official_website = seed["official_website"]
+            chain_id = seed["chain_id"].lower()
+            token_address = seed["token_address"]
+            if not isinstance(chain_id, str) or not _CHAIN.fullmatch(chain_id):
+                raise ValueError("Invalid chain_id")
+            matching = [
+                candidate for candidate in candidates
+                if isinstance(candidate, dict)
+                and isinstance(candidate.get("chain_id"), str)
+                and candidate["chain_id"].lower() == chain_id
+                and isinstance(candidate.get("token_address"), str)
+                and (candidate["token_address"].lower()
+                     if candidate["token_address"].startswith("0x")
+                     else candidate["token_address"]) ==
+                    (token_address.lower() if isinstance(token_address, str)
+                     and token_address.startswith("0x") else token_address)
+            ]
+            if len(matching) != 1:
+                raise ValueError(
+                    "Seed must match exactly one discovered candidate by chain and full token address"
+                )
+            if not isinstance(company_name, str) or not company_name.strip():
+                raise ValueError("company_name is required")
+            # Validate the official website before any network request.
+            _host(official_website, "official_website")
+            batch = fetch_discovered_research_pages(
+                official_website,
+                max_per_category=max_pages_per_company,
+                include_categories=["issuer_asset_registry"],
+            )
+            page_evidence = []
+            for page in batch.get("pages", {}).get("issuer_asset_registry", []):
+                observation = page.get("observation") if isinstance(page, dict) else None
+                if not isinstance(observation, dict):
+                    continue
+                body = observation.get("text", "")
+                if not isinstance(body, str):
+                    continue
+                lower_body = body.casefold()
+                if token_address.lower() not in lower_body or company_name.casefold() not in lower_body:
+                    continue
+                combined = f"{observation.get('page_title', '')}. {body}"
+                address_pos = lower_body.find(token_address.lower())
+                start = max(0, address_pos - 700)
+                excerpt = combined[start:start + 1800]
+                record = {
+                    "company_name": company_name,
+                    "official_website": official_website,
+                    "source_page_url": observation["source_url"],
+                    "source_page_title": observation.get("page_title") or "Official token/asset page",
+                    "excerpt": excerpt,
+                    "observed_at": observation["retrieved_at"],
+                    "chain_id": chain_id,
+                    "token_address": token_address,
+                }
+                try:
+                    verified = verify_token_company_attribution(**record)
+                except TokenCompanyAttributionError:
+                    continue
+                page_evidence.append(verified)
+                evidence_records.append(record)
+            research_reports.append({
+                "company_name": company_name,
+                "official_website": official_website,
+                "candidate_pages_attempted": batch.get("candidate_pages_attempted", 0),
+                "candidate_pages_fetched": batch.get("candidate_pages_fetched", 0),
+                "matching_first_party_evidence_count": len(page_evidence),
+                "pages": batch.get("pages", {}),
+            })
+        except (KeyError, TypeError, ValueError, TokenCompanyAttributionError) as exc:
+            rejected_seeds.append({"index": index, "reason": str(exc)})
+    attachment = attach_token_company_attributions(candidates, evidence_records)
+    return {
+        "company_seeds_received": len(company_seeds),
+        "company_seeds_rejected": rejected_seeds,
+        "company_research_reports": research_reports,
+        "evidence_records_discovered": len(evidence_records),
+        "attachment": attachment,
+        "qualification_effect": "NONE",
+        "safety": {
+            "official_domain_pages_only": True,
+            "maximum_pages_per_company": max_pages_per_company,
+            "recursive_crawling": False,
+            "paid_services_required": False,
+            "purchase_intent_confirmed": False,
+        },
     }
