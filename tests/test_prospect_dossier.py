@@ -149,3 +149,31 @@ def test_dossier_keeps_market_making_and_payment_opportunities_separate():
     assert market["independent_buying_signal_verified"] is False
     assert payments["operational_payment_activity_verified"] is False
     assert dossier["qualification_usable"] is False
+
+
+def test_dossier_preserves_first_party_claim_excerpt_as_unreviewed_evidence_observation():
+    data = sample()
+    data["first_party_research"]["commercial_claim_reviews"] = [{
+        "pipeline": "market_making_hft",
+        "source_url": "https://example.org/markets",
+        "retrieved_at": "2026-12-30T07:00:00+00:00",
+        "review_status": "UNREVIEWED_FIRST_PARTY_DISCLOSURE",
+        "independent_corroboration": False,
+        "qualification_effect": "NONE",
+        "claims": [{
+            "claim": "buying_signals",
+            "matched_phrase": "seeking liquidity providers",
+            "excerpt": "Example Protocol is seeking liquidity providers for its token markets.",
+        }],
+    }]
+    dossier = build_prospect_dossier(data)
+    observation = next(
+        item for item in dossier["evidence_observations"]
+        if item["category"] == "FIRST_PARTY_COMMERCIAL_DISCLOSURE"
+    )
+    assert observation["metric"] == "buying_signals"
+    assert observation["value"] == "Example Protocol is seeking liquidity providers for its token markets."
+    assert observation["source_url"] == "https://example.org/markets"
+    assert observation["review_status"] == "UNREVIEWED_FIRST_PARTY_DISCLOSURE"
+    assert observation["independent_corroboration"] is False
+    assert observation["qualification_effect"] == "NONE"
