@@ -85,7 +85,7 @@ def test_registered_company_services_initializes_database_before_unified_researc
     }
     monkeypatch.setattr(
         cli, "build_registered_company_prospect_report",
-        lambda database, limit: calls.append(("research", database, limit)) or expected,
+        lambda database, limit, pipeline=None: calls.append(("research", database, limit, pipeline)) or expected,
     )
     cli.main(["research-company-services", "--db", "fresh.sqlite3", "--limit", "12"])
     output = json.loads(capsys.readouterr().out)
@@ -120,7 +120,7 @@ def test_discovered_domain_research_cli_initializes_db_and_keeps_identity_unappr
     )
     cli.main(["research-discovered-company-domains", "--db", "leads.sqlite3", "--limit", "9"])
     result = json.loads(capsys.readouterr().out)
-    assert calls == [("init", "leads.sqlite3"), ("research", "leads.sqlite3", 9)]
+    assert calls == [("init", "leads.sqlite3"), ("research", "leads.sqlite3", 9, None)]
     assert result["identity_candidates_loaded"] == 1
     assert result["company_records_created"] == 0
     assert result["contact_channels_found"] == 2
@@ -142,7 +142,7 @@ def test_discovered_domain_cli_runs_bulk_homepage_research_when_persist_is_expli
     monkeypatch.setattr(cli, "_repository", lambda args: calls.append("init"))
     monkeypatch.setattr(
         cli, "research_unreviewed_domain_candidates",
-        lambda database, limit: calls.append(("research", database, limit)) or {
+        lambda database, limit, pipeline=None: calls.append(("research", database, limit, pipeline)) or {
             "candidate_count": 3, "researched_count": 2,
             "identity_candidates_found": 2, "fetch_failed_count": 1,
         },
@@ -155,13 +155,13 @@ def test_discovered_domain_cli_runs_bulk_homepage_research_when_persist_is_expli
         "contact_research": {"channels_found": 1},
         "service_research": {"source_status_counts": {"OK": 1}, "pages_attempted": 1, "pages_fetched": 1},
     }
-    monkeypatch.setattr(cli, "build_discovered_domain_prospect_report", lambda database, limit: expected)
+    monkeypatch.setattr(cli, "build_discovered_domain_prospect_report", lambda database, limit, pipeline=None: expected)
     cli.main([
         "research-discovered-company-domains", "--db", "leads.sqlite3",
         "--limit", "5", "--research-domains", "--persist",
     ])
     result = json.loads(capsys.readouterr().out)
-    assert calls == ["init", ("research", "leads.sqlite3", 5)]
+    assert calls == ["init", ("research", "leads.sqlite3", 5, None)]
     assert result["domain_candidates_researched"] == 2
     assert result["domain_identity_candidates_found"] == 2
     assert result["company_records_created"] == 0
@@ -179,7 +179,7 @@ def test_discovered_domain_cli_can_run_free_search_through_contact_research(monk
     )
     monkeypatch.setattr(
         cli, "research_unreviewed_domain_candidates",
-        lambda database, limit: calls.append(("homepage", database, limit)) or {
+        lambda database, limit, pipeline=None: calls.append(("homepage", database, limit, pipeline)) or {
             "researched_count": 3, "identity_candidates_found": 2, "fetch_failed_count": 1,
         },
     )
@@ -204,7 +204,7 @@ def test_discovered_domain_cli_can_run_free_search_through_contact_research(monk
             "pipeline": "crypto_payments", "persist": True,
             "max_queries": 4, "max_results_per_query": 7,
         }),
-        ("homepage", "leads.sqlite3", 50),
+        ("homepage", "leads.sqlite3", 50, "crypto_payments"),
     ]
     assert result["web_search_candidates_discovered"] == 4
     assert result["web_search_candidates_persisted"] == 3
