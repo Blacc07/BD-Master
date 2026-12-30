@@ -4332,7 +4332,30 @@ class SQLiteRepository:
         from bd_master.research.commercial_intelligence import build_procurement_candidate
         if not isinstance(candidate, dict) or not isinstance(actor, str) or not actor.strip():
             raise ValueError("A procurement candidate and actor label are required")
-        normalized = build_procurement_candidate(**candidate)
+        normalized = build_procurement_candidate(
+            company_id=candidate.get("company_id"),
+            service_id=candidate.get("service_id"),
+            title=candidate.get("title") or candidate.get("procurement_title"),
+            procurement_status=candidate.get("procurement_status"),
+            source_url=candidate.get("source_url"),
+            excerpt=candidate.get("excerpt") or candidate.get("supporting_excerpt"),
+            observed_at=candidate.get("observed_at") or candidate.get("last_verified_at"),
+            publication_date=candidate.get("publication_date"),
+            buyer_entity=candidate.get("buyer_entity"),
+            requested_deliverables=candidate.get("requested_deliverables"),
+            budget_amount=candidate.get("budget_amount"),
+            budget_currency=candidate.get("budget_currency"),
+            budget_status=candidate.get("budget_status"),
+            submission_deadline=candidate.get("submission_deadline"),
+            external_provider_required=candidate.get("external_provider_required"),
+            source_verified=candidate.get("source_verified", candidate.get("source_attribution_verified", False)),
+            company_attribution_verified=candidate.get("company_attribution_verified", candidate.get("source_attribution_verified", False)),
+            service_attribution_verified=candidate.get("service_attribution_verified", candidate.get("source_attribution_verified", False)),
+        )
+        for optional_key in ("opportunity_type", "source_domain", "source_domain_is_company_domain",
+                             "source_domain_allowlisted", "search_result_title", "search_result_snippet"):
+            if optional_key in candidate:
+                normalized[optional_key] = candidate[optional_key]
         now = datetime.now(timezone.utc).isoformat()
         company_id = normalized["company_id"]
         with self._connect() as connection:
