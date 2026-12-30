@@ -230,21 +230,90 @@ class PriorityChainDexResearch:
 
     def discover_geckoterminal_pools(
         self, network_ids: list[str], *, include_trending: bool = True,
-        max_networks: int = 3,
+        max_networks: int = 3, adapter=None,
     ) -> dict:
         """Discover new/trending DEX pools; never qualifies a token or issuer."""
-        from bd_master.sources.geckoterminal_pool_discovery import GeckoTerminalPoolDiscovery
-
-        adapter = GeckoTerminalPoolDiscovery()
+        if adapter is None:
+            from bd_master.sources.geckoterminal_pool_discovery import GeckoTerminalPoolDiscovery
+            adapter = GeckoTerminalPoolDiscovery()
         return adapter.discover(
             network_ids, include_trending=include_trending,
             max_networks=max_networks,
         )
 
+    @staticmethod
+    def _merge_gecko_pool_candidates(candidates: list[dict], pool_report: dict) -> tuple[list[dict], int]:
+        """Merge GeckoTerminal base-token discoveries by chain and exact asset ID."""
+        from bd_master.sources.geckoterminal_pool_discovery import NETWORKS
+        slug_by_network = dict(PRIORITY_CHAIN_SLUGS)
+        by_key = {}
+        for item in candidates:
+            if not isinstance(item, dict):
+                continue
+            chain, address = item.get("chain_id"), item.get("token_address")
+            if isinstance(chain, str) and isinstance(address, str):
+                normalized = address.lower() if chain in {
+                    "ethereum", "bsc", "base", "arbitrum", "polygon",
+                    "avalanche", "optimism",
+                } else address
+                by_key[(chain, normalized)] = item
+
+        added = 0
+        for pool in pool_report.get("candidates", []):
+            if not isinstance(pool, dict):
+                continue
+            chain_slug = slug_by_network.get(pool.get("network_id"))
+            address = pool.get("base_token_address")
+            if not chain_slug or not isinstance(address, str) or not address.strip():
+                continue
+            normalized = address.lower() if chain_slug in {
+                "ethereum", "bsc", "base", "arbitrum", "polygon",
+                "avalanche", "optimism",
+            } else address
+            key = (chain_slug, normalized)
+            observation = {
+                "provider": "geckoterminal",
+                "network_id": pool.get("network_id"),
+                "pool_address": pool.get("pool_address"),
+                "pool_name": pool.get("pool_name"),
+                "pool_created_at": pool.get("pool_created_at"),
+                "reserve_in_usd": pool.get("reserve_in_usd"),
+                "volume_usd_24h": pool.get("volume_usd_24h"),
+                "discovery_signals": list(pool.get("discovery_signals", [])),
+                "signal_sources": list(pool.get("signal_sources", [])),
+                "interpretation": "POOL_VISIBILITY_ONLY",
+            }
+            candidate = by_key.get(key)
+            if candidate is None:
+                candidate = {
+                    "chain_id": chain_slug, "token_address": address,
+                    "url": None, "description": pool.get("pool_name"),
+                    "links": [], "discovery_signals": [],
+                    "signal_sources": {},
+                    "discovery_signal_interpretation": "NEW_OR_TRENDING_POOL_VISIBILITY_ONLY",
+                    "commercial_buying_intent": False,
+                    "qualification_status": "REVIEW_REQUIRED",
+                    "discovery_providers": ["geckoterminal"],
+                }
+                candidates.append(candidate)
+                by_key[key] = candidate
+                added += 1
+            providers = candidate.setdefault("discovery_providers", ["dexscreener"])
+            if "geckoterminal" not in providers:
+                providers.append("geckoterminal")
+            pools = candidate.setdefault("geckoterminal_pool_observations", [])
+            pool_key = (pool.get("network_id"), pool.get("pool_address"))
+            if not any((row.get("network_id"), row.get("pool_address")) == pool_key
+                       for row in pools if isinstance(row, dict)):
+                pools.append(observation)
+            candidate["multi_source_discovery"] = True
+        return candidates, added
+
 
     def research_discovered_candidates(
         self, network_ids: list[str], *, include_boosts: bool = True,
-        max_candidates: int = 20,
+        max_candidates: int = 20, include_geckoterminal: bool = False,
+        gecko_max_networks: int = 3,
     ) -> dict:
         """Join public token discovery to exact-address DEX market research.
 
@@ -257,6 +326,41 @@ class PriorityChainDexResearch:
         candidates = discovered.get("candidates")
         if not isinstance(candidates, list):
             raise ValueError("Discovery adapter returned an invalid candidate list")
+        gecko_research = {"status": "NOT_REQUESTED", "candidate_count": 0,
+                          "new_token_candidates_added": 0, "qualification_effect": "NONE"}
+        if include_geckoterminal:
+            from bd_master.sources.geckoterminal_pool_discovery import NETWORKS
+            if isinstance(gecko_max_networks, bool) or not isinstance(gecko_max_networks, int) or not 1 <= gecko_max_networks <= 3:
+                raise ValueError("gecko_max_networks must be between 1 and 3")
+            selected_gecko_networks = [n for n in network_ids if n in NETWORKS][:gecko_max_networks]
+            if selected_gecko_networks:
+                try:
+                    pool_report = self.discover_geckoterminal_pools(
+                        selected_gecko_networks, include_trending=True,
+                        max_networks=gecko_max_networks,
+                    )
+                    candidates, added = self._merge_gecko_pool_candidates(candidates, pool_report)
+                    gecko_research = {
+                        "status": "FETCHED_REVIEW_ONLY",
+                        "network_ids": selected_gecko_networks,
+                        "candidate_count": pool_report.get("candidate_count", 0),
+                        "new_token_candidates_added": added,
+                        "source_requests": pool_report.get("source_requests", 0),
+                        "sources": pool_report.get("sources", []),
+                        "warning": pool_report.get("warning"),
+                        "qualification_effect": "NONE",
+                    }
+                except Exception as exc:
+                    gecko_research = {
+                        "status": "UNAVAILABLE", "network_ids": selected_gecko_networks,
+                        "error_type": type(exc).__name__, "qualification_effect": "NONE",
+                    }
+            else:
+                gecko_research = {
+                    "status": "NOT_APPLICABLE",
+                    "reason": "No selected network is mapped to GeckoTerminal pool discovery.",
+                    "qualification_effect": "NONE",
+                }
         researched = []
         source_failures = []
         # Fetch a bounded sample of configured independent-publication feeds once
@@ -368,6 +472,11 @@ class PriorityChainDexResearch:
                     external_corroboration.append(assessed)
             research_record = {
                 "candidate": candidate,
+                "discovery_provenance": {
+                    "providers": candidate.get("discovery_providers", ["dexscreener"]),
+                    "geckoterminal_pool_observations": candidate.get("geckoterminal_pool_observations", []),
+                    "qualification_effect": "NONE",
+                },
                 "market_research": market,
                 "market_summary": {
                     "observed_pair_count": len(pairs),
@@ -418,6 +527,7 @@ class PriorityChainDexResearch:
             "researched_candidate_count": len(researched),
             "max_candidates": max_candidates,
             "source_failures": source_failures,
+            "geckoterminal_research": gecko_research,
             "candidates": researched,
             "qualification_policy": "No automatic qualification from token profiles, boosts, trending ranks, or pool metrics.",
             "truncated": len(candidates) > max_candidates,
