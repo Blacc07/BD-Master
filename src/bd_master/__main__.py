@@ -1218,6 +1218,12 @@ def build_parser() -> argparse.ArgumentParser:
             "hft-market-making", "cex-dex-liquidity-management", "crypto-payment-infrastructure",
         ])
         item.add_argument("--db", default="bd_master.sqlite3")
+    brief_export = commercial_commands.add_parser(
+        "export-brief", help="Export an evidence-linked analyst brief for one company without overwriting files",
+    )
+    brief_export.add_argument("company_id")
+    brief_export.add_argument("--output", required=True)
+    brief_export.add_argument("--db", default="bd_master.sqlite3")
     for action, help_text in (
         ("procurement-add", "Persist a procurement candidate from a JSON file"),
         ("signal-add", "Persist a commercial signal candidate from a JSON file"),
@@ -1445,6 +1451,12 @@ def normalize_argv(argv: list[str]) -> list[str]:
 def _run_commercial_intelligence(args) -> None:
     repo = _repository(args)
     command = args.commercial_command
+    if command == "export-brief":
+        from bd_master.exports.commercial_intelligence import export_commercial_intelligence_brief
+        result = export_commercial_intelligence_brief(repo, args.company_id, args.output)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return
+
     if command == "procurement-discover":
         from bd_master.research.procurement_discovery import discover_procurement_candidates
         company = repo.get_company(args.company_id)
