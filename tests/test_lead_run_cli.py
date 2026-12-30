@@ -149,3 +149,51 @@ def test_lead_run_returns_lead_records_in_stdout_when_no_export_paths_given(monk
     result = json.loads(capsys.readouterr().out)
     assert result["service_prospect_candidates"][0]["opportunity_id"] == "candidate-1"
     assert result["qualified_submissions"][0]["opportunity_id"] == "qualified-1"
+
+
+def test_lead_run_filters_distinct_opportunity_type_before_persist_and_export(monkeypatch, tmp_path, capsys):
+    repo = FakeRepository()
+    candidates = [
+        {
+            "opportunity_id": "mm-1", "company_id": "co-1",
+            "opportunity_type": "market_making", "status": "REVIEW_REQUIRED",
+        },
+        {
+            "opportunity_id": "hft-1", "company_id": "co-1",
+            "opportunity_type": "hft", "status": "REVIEW_REQUIRED",
+        },
+        {
+            "opportunity_id": "dex-1", "company_id": "co-2",
+            "opportunity_type": "cex_dex_liquidity", "status": "REVIEW_REQUIRED",
+        },
+    ]
+    repo.list_service_prospect_candidates = lambda pipeline, diagnostics=None: candidates
+    monkeypatch.setattr(cli, "_repository", lambda args: repo)
+    monkeypatch.setattr(cli, "run_cycle", lambda *a, **k: {
+        "totals": {}, "stages": {}, "errors": [],
+    })
+
+    cli._run_lead_run(_args(
+        tmp_path,
+        opportunity_type="hft",
+        export_prospects_jsonl=str(tmp_path / "hft.jsonl"),
+        export_qualified_jsonl=None,
+    ))
+    result = json.loads(capsys.readouterr().out)
+    exported = [
+        json.loads(line)
+        for line in (tmp_path / "hft.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert [item["opportunity_type"] for item in exported] == ["hft"]
+    assert [item["opportunity_id"] for item in repo.saved] == ["hft-1"]
+    assert result["service_prospect_candidate_count"] == 1
+
+
+def test_lead_run_parser_accepts_each_distinct_opportunity_type():
+    for opportunity_type in (
+        "hft", "market_making", "cex_dex_liquidity", "crypto_payments_integration",
+    ):
+        args = cli.build_parser().parse_args([
+            "lead-run", "--opportunity-type", opportunity_type,
+        ])
+        assert args.opportunity_type == opportunity_type
