@@ -22,6 +22,12 @@ _GENERIC_MAILBOXES = frozenset({
     "liquidity", "marketmaking", "market-maker", "trading",
     "procurement", "vendors", "investors", "press", "media", "team",
 })
+# Free-provider addresses are accepted only when the company explicitly
+# publishes the exact generic mailbox on its official website.
+_PUBLIC_EMAIL_HOSTS = frozenset({
+    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com",
+    "live.com", "yahoo.com", "proton.me", "protonmail.com",
+})
 _EMAIL_RE = re.compile(r"(?P<local>[A-Za-z0-9._%+-]{1,64})@(?P<domain>[A-Za-z0-9.-]{1,253})")
 _PHONE_RE = re.compile(r"^[+0-9(). xX-]{7,40}$")
 _HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{3,32}$")
@@ -103,10 +109,13 @@ def extract_public_contact_channel_candidates(
                 continue
             local = match.group("local").lower()
             domain = match.group("domain").lower().removeprefix("www.").rstrip(".")
+            first_party_domain = domain == official_host or domain.endswith("." + official_host)
+            public_provider = domain in _PUBLIC_EMAIL_HOSTS
             if (local not in _GENERIC_MAILBOXES or "+" in local
-                    or (domain != official_host and not domain.endswith("." + official_host))):
+                    or not (first_party_domain or public_provider)):
                 continue
-            add("OFFICIAL_WORK_EMAIL", raw_email, excerpt, "PUBLISHED_BY_COMPANY")
+            verification = "PUBLISHED_BY_COMPANY" if first_party_domain else "COMPANY_PUBLISHED_PUBLIC_MAILBOX"
+            add("OFFICIAL_WORK_EMAIL", raw_email, excerpt, verification)
             continue
 
         if lowered.startswith("tel:"):
@@ -132,6 +141,10 @@ def extract_public_contact_channel_candidates(
             add("OFFICIAL_TELEGRAM", absolute, excerpt, "LINKED_FROM_OFFICIAL_DOMAIN")
         elif host in {"x.com", "twitter.com"} and len(parts) == 1 and _HANDLE_RE.fullmatch(parts[0]):
             add("OFFICIAL_X_PROFILE", absolute, excerpt, "LINKED_FROM_OFFICIAL_DOMAIN")
+        elif host == "discord.gg" and len(parts) == 1 and _HANDLE_RE.fullmatch(parts[0]):
+            add("OFFICIAL_DISCORD", absolute, excerpt, "LINKED_FROM_OFFICIAL_DOMAIN")
+        elif host == "discord.com" and len(parts) == 2 and parts[0].casefold() in {"invite", "servers"} and _HANDLE_RE.fullmatch(parts[1]):
+            add("OFFICIAL_DISCORD", absolute, excerpt, "LINKED_FROM_OFFICIAL_DOMAIN")
         elif host == "linkedin.com" and len(parts) == 2 and parts[0].casefold() == "company" and _COMPANY_SLUG_RE.fullmatch(parts[1]):
             add("PUBLIC_LINKEDIN_PROFILE", absolute, excerpt, "LINKED_FROM_OFFICIAL_DOMAIN")
 
@@ -159,7 +172,8 @@ def extract_public_contact_channel_candidates(
         "warnings": [
             "Only contact routes explicitly published or linked from the official website are retained.",
             "Only generic role mailboxes are retained; personal email addresses are deliberately excluded.",
-            "External social profiles are recorded as links only and are never fetched or scraped.",
+            "Free-provider mailboxes are retained only when the exact generic address is explicitly published on the official company website.",
+            "Discord, X, Telegram and LinkedIn profiles are accepted only when linked from the official company domain; external profiles are not scraped.",
             "All candidates remain unreviewed and non-qualifying; no outreach is sent.",
         ],
     }
