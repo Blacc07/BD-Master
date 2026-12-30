@@ -206,6 +206,12 @@ def build_company_prospect_report(
             item.get("company_prospect_status") == "SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH"
             for item in prospects
         ),
+        "auto_qualified_company_prospect_count": sum(
+            item["company_prospect_status"] == "AUTO_QUALIFIED_COMPANY_PROSPECT"
+            for item in prospects
+        ),
+        "companies_without_decision_makers_retained": True,
+        "companies": prospects,
         "qualification_effect": "NONE",
         "purchase_intent_confirmed": False,
         "outreach_sent": False,
