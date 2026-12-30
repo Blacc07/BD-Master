@@ -1,5 +1,4 @@
-import pytest
-from bd_master.sources.solana_rpc_research import SolanaSourceUnavailable, SolanaTokenResearch
+import pytestdfrom bd_master.sources.solana_rpc_research import SolanaSourceUnavailable, SolanaTokenResearch
 
 MINT = "So11111111111111111111111111111111111111112"
 
@@ -36,7 +35,7 @@ def test_solana_rpc_rejects_invalid_supply_and_never_defaults_to_zero():
         return {
             "getSlot": 10,
             "getAccountInfo": {"value": {"owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "data": ["", "base64"]}},
-            "getTokenSupply": {"value": {"amount": "100", "decimals": 6, "uiAmountString": "NaN"}},
+            "getTokenSupply": {"value": {"amount": "NaN", "decimals": 6, "uiAmountString": "0"}},
         }[request["method"]]
     with pytest.raises(SolanaSourceUnavailable, match="UI supply"):
         SolanaTokenResearch(rpc).fetch_token_observations(MINT)
@@ -58,3 +57,4 @@ def test_solana_rpc_validates_decoded_public_key_length():
     with pytest.raises(ValueError, match="base58"):
         adapter.fetch_token_observations("1111111111111111111111111111111")
     assert calls == []
+undefined
