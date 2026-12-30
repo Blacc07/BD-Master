@@ -31,3 +31,15 @@ def test_main_cli_exposes_persisted_token_review_queue():
     assert review.token_candidate_command == "set-state"
     assert review.candidate_id == 7
     assert review.target_state == "IN_REVIEW"
+
+
+def test_main_cli_exposes_exact_domain_token_company_link():
+    args = build_parser().parse_args([
+        "token-candidates", "link-company", "7", "company-123",
+        "--actor", "reviewer", "--notes", "Official domain confirmed",
+    ])
+    assert args.command == "token-candidates"
+    assert args.token_candidate_command == "link-company"
+    assert args.candidate_id == 7
+    assert args.company_id == "company-123"
+    assert args.actor == "reviewer"
