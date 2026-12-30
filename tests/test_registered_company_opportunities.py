@@ -183,3 +183,54 @@ def test_failed_first_party_page_fetch_is_not_reported_as_success(monkeypatch):
     assert company["pages_assessed"] == 0
     assert company["errors"][0]["error_type"] == "FIRST_PARTY_PAGE_FETCH_FAILED"
     assert company["potential_buyer_candidate"] is False
+
+
+
+def test_discovered_domain_identity_research_runs_without_company_promotion(tmp_path, monkeypatch):
+    import sqlite3
+    db = tmp_path / "discovered.sqlite3"
+    connection = sqlite3.connect(db)
+    connection.executescript("""
+        CREATE TABLE new_company_candidates (
+            candidate_id INTEGER PRIMARY KEY, candidate_domain TEXT, pipeline TEXT
+        );
+        CREATE TABLE new_company_identity_candidates (
+            identity_candidate_id INTEGER PRIMARY KEY,
+            candidate_id INTEGER, company_name TEXT, legal_name TEXT,
+            organization_types_json TEXT, official_website TEXT, source_url TEXT,
+            retrieved_at TEXT, source_type TEXT, review_status TEXT,
+            qualification_usable INTEGER, created_at TEXT
+        );
+        CREATE TABLE new_company_identity_reviews (
+            review_id INTEGER PRIMARY KEY, identity_candidate_id INTEGER UNIQUE,
+            decision TEXT
+        );
+        INSERT INTO new_company_candidates VALUES (7,'exchange.example','market_making_hft');
+        INSERT INTO new_company_identity_candidates VALUES (
+            11,7,'Exchange Example','Exchange Example Ltd','["organization"]',
+            'https://exchange.example','https://exchange.example/','2026-12-30T10:00:00+00:00',
+            'SCHEMA_ORG_ORGANIZATION_JSON_LD','UNREVIEWED',0,'2026-12-30T10:00:00+00:00'
+        );
+    """)
+    connection.commit()
+    connection.close()
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda website, **kwargs: {
+        "candidate_pages_attempted": 0, "candidate_pages_fetched": 0, "pages": {},
+    })
+    monkeypatch.setattr(research, "discover_company_contact_channels", lambda **kwargs: {
+        "company_name": kwargs["company_name"], "official_website": kwargs["official_website"],
+        "candidate_count": 0, "candidates": [], "pages_inspected": 0, "errors": [],
+        "outreach_sent": False,
+    })
+    report = research.build_discovered_domain_prospect_report(str(db))
+    assert report["record_type"] == "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH"
+    assert report["identity_research"]["identity_candidates_loaded"] == 1
+    assert report["identity_research"]["company_records_created"] == 0
+    company = report["companies"][0]
+    assert company["company_name"] == "Exchange Example"
+    assert company["company_identity_status"] == "UNREVIEWED_FIRST_PARTY_JSONLD_IDENTITY_CANDIDATE"
+    assert company["identity_candidate_id"] == 11
+    assert company["company_prospect_status"] == "UNREVIEWED_COMPANY_IDENTITY_RESEARCH_ONLY"
+    assert company["purchase_intent_confirmed"] is False
+    assert company["qualification_usable"] is False
+    assert report["outreach_sent"] is False
