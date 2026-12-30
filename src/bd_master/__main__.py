@@ -103,8 +103,8 @@ def _run_multichain(args) -> None:
             args.network_ids,
             include_boosts=not args.profiles_only,
             max_candidates=args.max_candidates,
-            include_geckoterminal=args.include_geckoterminal,
-            gecko_max_networks=args.gecko_max_networks,
+            include_geckoterminal=getattr(args, "include_geckoterminal", False),
+            gecko_max_networks=getattr(args, "gecko_max_networks", 3),
         )
         dossier_export = None
         export_path = getattr(args, "export_dossiers_jsonl", None)
