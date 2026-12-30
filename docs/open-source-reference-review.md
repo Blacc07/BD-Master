@@ -69,3 +69,41 @@ python -m bd_master lead-run --pipeline crypto_payments \
 ```
 
 The command runs the existing bounded discovery/research cycle with persistence enabled, builds service-specific prospect candidates, optionally researches public decision-maker candidates, and writes separate JSONL files for review-required prospects and already-qualified submissions. It reports stage errors and can return a non-zero exit with `--fail-on-error`. It does not run in autonomous analyst-signing mode and never sends outreach.
+
+
+## Additional repositories inspected
+
+### KeeLead
+
+- Repository: https://github.com/Atum246/keelead
+- Licence: MIT.
+- Product shape: self-hosted lead-generation dashboard, source registry, lead scoring, enrichment, email verification, MCP tools and exports.
+- Useful ideas: a source registry with capability/rate-limit metadata, one normalized lead model, and configurable per-source enablement.
+- **Not safe to copy wholesale.** The README advertises 35 no-key sources and 27 optional premium sources, but source inspection found synthetic data paths: the Product Hunt adapter generates random names, email addresses, phone numbers and companies rather than retrieving verified Product Hunt records; parts of the lead engine also generate demo businesses/contacts. The compliance module includes stub behavior such as consent always returning true and hard-coded deletion/retention results. The generic HTTP source helper also swallows errors and does not itself provide BD Master's pinned-DNS/SSRF protections. These are unsuitable as production qualification or compliance components.
+- Decision: no code imported. Only the general idea of explicit provider capability metadata is retained for future adapter work. Each source would need independent implementation, terms review, evidence provenance, and adversarial tests before use.
+
+### Lead Search Agent
+
+- Repository: https://github.com/kandarpa02/lead_agent
+- Licence: MIT.
+- Product shape: local-first FastAPI/PostgreSQL campaign prospecting, public-web evidence collection, deterministic qualification, lead audits and human-approved outreach.
+- Useful ideas: structured campaign briefs, an eight-factor transparent score, evidence and opportunity-gap audit, and explicit approval before sending.
+- Limitations: requires a configured OpenAI-compatible model API and Docker/PostgreSQL deployment; optional Gmail OAuth is required for sending. Its general-purpose marketing qualification model is not a substitute for BD Master's HFT/liquidity/payment-specific hard eligibility rules.
+- Decision: reuse the human-review and lead-audit pattern conceptually; do not import its AI API dependency or generic scoring weights.
+
+### AI Lead Generation Agent
+
+- Repository: https://github.com/ruchspatil/AI-Lead-Generation-Agent
+- Product shape: n8n workflow using OpenAI, Apify and CRM/Sheets storage.
+- Limitations: paid/provider-dependent workflow components; the inspected repository did not expose a clear licence file. It is not a zero-budget code-reuse candidate.
+- Decision: reference only; no code imported.
+
+### Rejected or unverified earlier names
+
+- The exact repository previously described as ProspectFinder could not be verified.
+- The candidate path for Lead-Generation-Agents--7.AI-SDR-Prospecting-Agent returned 404 during inspection.
+- These names are not used as implementation references.
+
+## Reuse decision
+
+The only changes made in this implementation are original BD Master code: a JSON Lines hand-off and a single bounded command that composes BD Master's existing discovery, research, service-prospect, contact-candidate and export stages. No third-party source files or runtime dependencies were copied. This avoids inheriting synthetic-data paths, paid enrichment requirements, generic scoring assumptions or weaker network-security controls.
