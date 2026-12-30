@@ -21,9 +21,10 @@ that DEX pair metrics represent the entire token market.
 
 - Circulating market cap is used only when the source supplies `market_cap_usd`. FDV is never silently substituted for market cap.
 - A missing metric means the relevant ratio is not calculated.
-- Every assessment records its observation time and remains `UNREVIEWED`, `qualification_usable=false`, and `qualification_effect=NONE`.
+- Every assessment records an automatic prospect decision: `AUTO_QUALIFIED_PROSPECT` when at least one configured threshold is met, otherwise `NOT_QUALIFIED`. No human review is required for this market-gap prospecting decision.
+- The legacy token-candidate review metadata remains non-qualifying for the separate formal submission pipeline; the automated prospect decision is independently exposed and must not be confused with confirmed purchase intent.
 - The token contract and project/company are not assumed to be the same legal entity. Verify token-to-project/company attribution using an official source before making a company-specific claim.
-- A market gap is not proof of a buyer, budget, procurement, or willingness to appoint an external provider. Label it as a potential commercial gap.
+- A detected market gap is sufficient for BD Master's automated prospect qualification and service-fit routing. It is not proof of a buyer's budget, procurement process, or willingness to appoint an external provider; label it as a potential commercial opportunity.
 - DEX volume and liquidity can be venue-specific, stale, manipulated, or incomplete. Corroborate across venues and time windows before prioritizing.
 - A high market cap with low volume is a lead hypothesis, not a diagnosis: low turnover may be normal for the asset, and reported market cap may be unreliable.
 
