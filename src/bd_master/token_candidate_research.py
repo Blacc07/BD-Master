@@ -85,12 +85,18 @@ def research_token_candidate(
     *,
     persist: bool = False,
     actor: str = "token_candidate_research",
+    autonomous: bool = False,
 ) -> dict:
     """Inspect one candidate's HTTPS project homepage and retain unqualified observations."""
     if isinstance(candidate_id, bool) or not isinstance(candidate_id, int) or candidate_id < 1:
         raise ValueError("candidate_id must be a positive integer")
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("actor must be a non-empty string")
+    if not isinstance(autonomous, bool):
+        raise ValueError("autonomous must be a boolean")
+    if autonomous:
+        from bd_master.qualification.automated_analyst import authenticate_automated_analyst
+        authenticate_automated_analyst()
 
     connection = sqlite3.connect(str(database_path))
     connection.row_factory = sqlite3.Row
@@ -102,8 +108,9 @@ def research_token_candidate(
         """, (candidate_id,)).fetchone()
         if candidate is None:
             raise KeyError(f"Unknown token candidate: {candidate_id}")
-        if candidate["review_status"] != "IN_REVIEW":
-            raise ValueError("Token candidate must be IN_REVIEW before first-party research")
+        allowed_states = {"IN_REVIEW", "UNREVIEWED"} if autonomous else {"IN_REVIEW"}
+        if candidate["review_status"] not in allowed_states:
+            raise ValueError("Token candidate must be IN_REVIEW, or UNREVIEWED in authenticated autonomous mode")
         if candidate["qualification_usable"] != 0:
             raise ValueError("Token discovery records must remain non-qualifying")
         website, domain = _official_url(candidate["project_url"])
@@ -125,6 +132,7 @@ def research_token_candidate(
             "identity_candidates": identity_candidates,
             "service_interest_signals": service_signals,
             "review_status": "UNREVIEWED",
+            "research_mode": "AUTHENTICATED_AUTONOMOUS" if autonomous else "REVIEWER_QUEUED",
             "qualification_usable": False,
             "qualification_effect": "NONE",
             "limitations": [
