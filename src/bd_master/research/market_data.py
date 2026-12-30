@@ -23,7 +23,7 @@ class MarketObservation:
     asset_identifier: str
     venue_id: str
     metric_name: str
-    value: float | None
+    value: int | float | Decimal | None
     unit: str
     period_start: str | None
     period_end: str | None
