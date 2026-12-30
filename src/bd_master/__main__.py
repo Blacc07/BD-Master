@@ -932,6 +932,10 @@ def _run_lead_run(args) -> None:
             "presented as qualified submissions."
         ),
     }
+    if not args.export_prospects_jsonl:
+        result["service_prospect_candidates"] = prospects
+    if not args.export_qualified_jsonl:
+        result["qualified_submissions"] = qualified
     print(json.dumps(result, indent=2, ensure_ascii=False))
     if args.fail_on_error and errors:
         raise SystemExit(2)
