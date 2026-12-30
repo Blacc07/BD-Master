@@ -103,6 +103,8 @@ def _run_multichain(args) -> None:
             args.network_ids,
             include_boosts=not args.profiles_only,
             max_candidates=args.max_candidates,
+            include_geckoterminal=args.include_geckoterminal,
+            gecko_max_networks=args.gecko_max_networks,
         )
         dossier_export = None
         export_path = getattr(args, "export_dossiers_jsonl", None)
@@ -1028,6 +1030,10 @@ def build_parser() -> argparse.ArgumentParser:
         ],
     )
     multichain_research.add_argument("--profiles-only", action="store_true")
+    multichain_research.add_argument("--include-geckoterminal", action="store_true",
+                                     help="Merge GeckoTerminal new/trending pool candidates with DEX Screener profiles")
+    multichain_research.add_argument("--gecko-max-networks", type=int, default=3,
+                                     help="Maximum GeckoTerminal networks per run (1-3; respects public rate limits)")
     multichain_research.add_argument("--max-candidates", type=int, default=20,
                                      help="Maximum exact-token market lookups (1-50)")
     multichain_research.add_argument(
