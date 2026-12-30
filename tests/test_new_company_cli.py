@@ -85,7 +85,7 @@ def test_registered_company_services_initializes_database_before_unified_researc
     }
     monkeypatch.setattr(
         cli, "build_registered_company_prospect_report",
-        lambda database, limit, pipeline=None: calls.append(("research", database, limit, pipeline)) or expected,
+        lambda database, limit: calls.append(("research", database, limit)) or expected,
     )
     cli.main(["research-company-services", "--db", "fresh.sqlite3", "--limit", "12"])
     output = json.loads(capsys.readouterr().out)
