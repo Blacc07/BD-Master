@@ -110,7 +110,9 @@ def test_provider_quota_zero_limit_blocks_without_creating_a_request(quota_db):
         window_seconds=60,
         quota_limit=0,
     )
-    assert quota_db.execute("SELECT COUNT(*) FROM provider_quotas").fetchone()[0] == 0
+    assert quota_db.execute(
+        "SELECT request_count, quota_limit FROM provider_quotas"
+    ).fetchone() == (0, 0)
 
 
 def test_sqlite_quota_gate_reserves_snapshot_requests(quota_db):
