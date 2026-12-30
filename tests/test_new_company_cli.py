@@ -165,3 +165,49 @@ def test_discovered_domain_cli_runs_bulk_homepage_research_when_persist_is_expli
     assert result["domain_candidates_researched"] == 2
     assert result["domain_identity_candidates_found"] == 2
     assert result["company_records_created"] == 0
+
+
+
+def test_discovered_domain_cli_can_run_free_search_through_contact_research(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(cli, "_repository", lambda args: calls.append("init"))
+    monkeypatch.setattr(
+        cli, "discover_new_company_domains_from_web",
+        lambda database, **kwargs: calls.append(("web", database, kwargs)) or {
+            "candidate_count": 4, "new_candidates_persisted": 3,
+        },
+    )
+    monkeypatch.setattr(
+        cli, "research_unreviewed_domain_candidates",
+        lambda database, limit: calls.append(("homepage", database, limit)) or {
+            "researched_count": 3, "identity_candidates_found": 2, "fetch_failed_count": 1,
+        },
+    )
+    expected = {
+        "record_type": "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
+        "company_count": 2,
+        "identity_research": {"identity_candidates_loaded": 2, "company_records_created": 0},
+        "service_buyer_research_candidate_count": 1,
+        "contact_research": {"channels_found": 5},
+        "service_research": {"source_status_counts": {"OK": 2}, "pages_attempted": 2, "pages_fetched": 2},
+    }
+    monkeypatch.setattr(cli, "build_discovered_domain_prospect_report", lambda database, limit: expected)
+    cli.main([
+        "research-discovered-company-domains", "--db", "leads.sqlite3",
+        "--limit", "10", "--max-queries", "4", "--pipeline", "crypto_payments",
+        "--web-search", "--persist",
+    ])
+    result = json.loads(capsys.readouterr().out)
+    assert calls == [
+        "init",
+        ("web", "leads.sqlite3", {
+            "pipeline": "crypto_payments", "persist": True,
+            "max_queries": 4, "max_results_per_query": 10,
+        }),
+        ("homepage", "leads.sqlite3", 10),
+    ]
+    assert result["web_search_candidates_discovered"] == 4
+    assert result["web_search_candidates_persisted"] == 3
+    assert result["domain_candidates_researched"] == 3
+    assert result["domain_identity_candidates_found"] == 2
+    assert result["company_records_created"] == 0
