@@ -19,6 +19,7 @@ from bd_master.exports.submission_export import export_submissions
 from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.research.people_discovery import discover_public_people
+from bd_master.research.people_discovery import discover_company_people
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import (
     ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
@@ -1173,6 +1174,44 @@ def build_parser() -> argparse.ArgumentParser:
     service_prospects.add_argument("--max-contact-companies", type=int, default=10, help="Maximum unique companies for optional contact research (1-50)")
     service_prospects.add_argument("--fail-on-error", action="store_true", help="Exit non-zero after emitting the report if prospect evaluation or contact research has errors")
 
+    commercial = subparsers.add_parser(
+        "commercial-intelligence",
+        help="Research founders, service owners, public contact routes and procurement evidence",
+    )
+    commercial_commands = commercial.add_subparsers(dest="commercial_command", required=True)
+    people_research = commercial_commands.add_parser(
+        "research-people", help="Inspect up to five linked official team/founder pages and persist unreviewed candidates",
+    )
+    people_research.add_argument("company_id")
+    people_research.add_argument("--service", choices=[
+        "hft-market-making", "cex-dex-liquidity-management", "crypto-payment-infrastructure",
+    ])
+    people_research.add_argument("--max-pages", type=int, default=5)
+    people_research.add_argument("--db", default="bd_master.sqlite3")
+    people_research.add_argument("--fail-on-error", action="store_true")
+    for action, help_text in (
+        ("people-list", "List unreviewed service-specific people candidates"),
+        ("contact-list", "List public business contact-channel candidates"),
+        ("procurement-list", "List procurement and buying-intent candidates"),
+        ("signal-list", "List interpreted commercial signal candidates"),
+        ("provider-list", "List existing-provider candidates"),
+    ):
+        item = commercial_commands.add_parser(action, help=help_text)
+        item.add_argument("company_id")
+        item.add_argument("--service", choices=[
+            "hft-market-making", "cex-dex-liquidity-management", "crypto-payment-infrastructure",
+        ])
+        item.add_argument("--db", default="bd_master.sqlite3")
+    for action, help_text in (
+        ("procurement-add", "Persist a procurement candidate from a JSON file"),
+        ("signal-add", "Persist a commercial signal candidate from a JSON file"),
+        ("provider-add", "Persist an existing-provider candidate from a JSON file"),
+        ("contact-add", "Persist an explicitly published public contact channel from a JSON file"),
+    ):
+        item = commercial_commands.add_parser(action, help=help_text)
+        item.add_argument("json_file")
+        item.add_argument("--db", default="bd_master.sqlite3")
+
     research = subparsers.add_parser("research", help="Inspect one explicitly supplied first-party company page")
     research.add_argument("company_id")
     research.add_argument("--db", default="bd_master.sqlite3")
@@ -1387,6 +1426,79 @@ def normalize_argv(argv: list[str]) -> list[str]:
     return normalized
 
 
+def _run_commercial_intelligence(args) -> None:
+    repo = _repository(args)
+    command = args.commercial_command
+    if command == "research-people":
+        if not 1 <= args.max_pages <= 5:
+            raise ValueError("--max-pages must be between 1 and 5")
+        company = repo.get_company(args.company_id)
+        if not company.get("website"):
+            raise ValueError("Company has no recorded official website")
+        report = discover_company_people(
+            official_website=company["website"],
+            company_name=company["name"],
+            max_pages=args.max_pages,
+        )
+        groups = {}
+        for candidate in report["people_candidates"]:
+            service_id = candidate["service_id"]
+            if args.service and service_id != args.service:
+                continue
+            groups.setdefault(service_id, []).append(candidate)
+        saved = 0
+        for service_id, candidates in groups.items():
+            saved += repo.save_person_relationship_candidates(
+                args.company_id, service_id, candidates, actor="research_automation",
+            )
+        report["persisted_candidates"] = saved
+        report["persisted"] = True
+        report["service_filter"] = args.service
+        if args.fail_on_error and report["errors"]:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+            raise SystemExit(2)
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+
+    list_methods = {
+        "people-list": "list_person_relationship_candidates",
+        "contact-list": "list_contact_channel_candidates",
+        "procurement-list": "list_procurement_candidates",
+        "signal-list": "list_commercial_signal_candidates",
+        "provider-list": "list_provider_relationship_candidates",
+    }
+    if command in list_methods:
+        method = getattr(repo, list_methods[command])
+        if args.service and command in {"people-list", "procurement-list"}:
+            records = method(args.company_id, args.service)
+        else:
+            records = method(args.company_id)
+        print(json.dumps({"company_id": args.company_id, "count": len(records),
+                          "records": records, "qualification_effect": "NONE"}, indent=2,
+                         ensure_ascii=False))
+        return
+
+    with open(args.json_file, "r", encoding="utf-8") as handle:
+        candidate = json.load(handle)
+    if command == "procurement-add":
+        result = {"procurement_id": repo.save_procurement_candidate(candidate)}
+    elif command == "signal-add":
+        result = {"signal_record_id": repo.save_commercial_signal_candidate(candidate)}
+    elif command == "provider-add":
+        result = {"provider_id": repo.save_provider_relationship_candidate(candidate)}
+    elif command == "contact-add":
+        if not isinstance(candidate, dict) or not isinstance(candidate.get("company_id"), str):
+            raise ValueError("Contact-channel JSON must include company_id")
+        channels = candidate.get("channels")
+        if not isinstance(channels, list):
+            channels = [candidate]
+        result = {"inserted": repo.save_contact_channel_candidates(candidate["company_id"], channels)}
+    else:
+        raise ValueError("Unsupported commercial-intelligence command")
+    result.update({"persisted": True, "qualification_effect": "NONE", "outreach_sent": False})
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(normalize_argv(sys.argv[1:] if argv is None else argv))
@@ -1406,6 +1518,8 @@ def main(argv: list[str] | None = None) -> None:
         _run_contacts(args)
     elif args.command == "research":
         _run_research(args)
+    elif args.command == "commercial-intelligence":
+        _run_commercial_intelligence(args)
     elif args.command == "decide":
         _run_automated_decision(args)
     elif args.command == "decide-reviewed":
