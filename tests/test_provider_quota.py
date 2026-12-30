@@ -111,3 +111,33 @@ def test_provider_quota_zero_limit_blocks_without_creating_a_request(quota_db):
         quota_limit=0,
     )
     assert quota_db.execute("SELECT COUNT(*) FROM provider_quotas").fetchone()[0] == 0
+
+
+def test_sqlite_quota_gate_reserves_snapshot_requests(quota_db):
+    from bd_master.research.market_snapshot_collector import SnapshotRequest
+    from bd_master.research.provider_quota import SQLiteProviderQuotaGate
+
+    gate = SQLiteProviderQuotaGate(
+        quota_db,
+        endpoint_ids={"dexscreener": "dexscreener.token-pairs.v1"},
+        limits={"dexscreener": 1},
+        window_seconds=60,
+    )
+    request = SnapshotRequest("dexscreener", "eip155:1", "0x" + "a" * 40)
+    assert gate(request) is True
+    assert gate(request) is False
+    assert quota_db.execute(
+        "SELECT request_count, quota_limit FROM provider_quotas"
+    ).fetchone() == (1, 1)
+
+
+def test_sqlite_quota_gate_fails_closed_for_unconfigured_provider(quota_db):
+    from bd_master.research.market_snapshot_collector import SnapshotRequest
+    from bd_master.research.provider_quota import SQLiteProviderQuotaGate
+
+    gate = SQLiteProviderQuotaGate(
+        quota_db,
+        endpoint_ids={"dexscreener": "dexscreener.token-pairs.v1"},
+    )
+    with pytest.raises(ValueError, match="no quota endpoint configured"):
+        gate(SnapshotRequest("unknown", "eip155:1", "asset"))
