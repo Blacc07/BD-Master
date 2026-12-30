@@ -24,6 +24,7 @@ from bd_master.research.github_ecosystem import discover_github_ecosystem
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.company_prospect_report import build_company_prospect_report
 from bd_master.research.company_payment_prospecting import research_company_payment_opportunities
+from bd_master.research.registered_company_opportunities import research_registered_companies_from_database
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import (
     ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
@@ -1162,6 +1163,13 @@ def build_parser() -> argparse.ArgumentParser:
                                      help="Save the page as a non-qualifying observation")
     new_domain_research.add_argument("--actor", default="new_company_research")
 
+    company_service_research = subparsers.add_parser(
+        "research-company-services",
+        help="Assess registered companies for first-party HFT, liquidity and crypto-payment opportunities",
+    )
+    company_service_research.add_argument("--db", default="bd_master.sqlite3")
+    company_service_research.add_argument("--limit", type=int, default=50)
+
     verification_list = subparsers.add_parser(
         "first-party-verifications",
         help="List persisted first-party source/identity assessments (always non-qualifying)",
@@ -1944,6 +1952,9 @@ def main(argv: list[str] | None = None) -> None:
         result = research_new_company_domain(
             args.db, args.candidate_id, persist=args.persist, actor="research_automation",
         )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.command == "research-company-services":
+        result = research_registered_companies_from_database(args.db, limit=args.limit)
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "db-backup":
         if args.encrypt:
