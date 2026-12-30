@@ -208,3 +208,15 @@ def test_market_observation_rejects_non_finite_decimal_values():
     from decimal import Decimal
     with pytest.raises(ValueError, match="finite"):
         observation("evm-rpc", Decimal("NaN"))
+
+
+def test_provider_comparison_preserves_uint256_decimal_values_without_float_rounding():
+    from decimal import Decimal
+    large = Decimal(2**200)
+    first = observation("provider-a", large)
+    second = observation("provider-b", large + Decimal(1))
+    result = compare_observations([first, second])
+    group = result["groups"][0]
+    assert group["values"] == [large, large + Decimal(1)]
+    assert all(isinstance(value, Decimal) for value in group["values"])
+    assert result["conflict_count"] == 0
