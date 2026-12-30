@@ -156,3 +156,25 @@ def test_procurement_candidate_accepts_date_only_publication_and_deadline():
     )
     assert result["publication_date"] == "2026-12-20"
     assert result["submission_deadline"] == "2027-01-15"
+
+
+def test_unverified_company_attribution_suppresses_buyer_entity():
+    from bd_master.research.commercial_intelligence import build_procurement_candidate
+
+    candidate = build_procurement_candidate(
+        company_id="company-1",
+        service_id="crypto-payment-infrastructure",
+        title="Payment provider RFP",
+        procurement_status="OPEN_RFP",
+        source_url="https://forum.example.org/t/42",
+        excerpt="External payment processors are invited to submit proposals.",
+        observed_at="2026-12-30T12:00:00+00:00",
+        buyer_entity="Example DAO",
+        source_verified=True,
+        company_attribution_verified=False,
+        service_attribution_verified=True,
+    )
+    assert candidate["buyer_entity"] is None
+    assert candidate["source_attribution_verified"] is False
+    assert candidate["buying_intent_class"] == "UNKNOWN"
+    assert candidate["hard_gate_satisfied"] is False
