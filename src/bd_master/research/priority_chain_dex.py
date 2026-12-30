@@ -259,6 +259,39 @@ class PriorityChainDexResearch:
             raise ValueError("Discovery adapter returned an invalid candidate list")
         researched = []
         source_failures = []
+        # Fetch a bounded sample of configured independent-publication feeds once
+        # per research run, then match only explicit candidate identity mentions.
+        external_signals = []
+        feed_research = {"status": "UNAVAILABLE", "feed_count": 0, "signal_count": 0}
+        try:
+            from pathlib import Path
+            from bd_master.discovery.config import load_feeds
+            from bd_master.discovery.rss import RSSDiscoveryAdapter
+            from bd_master.models import Pipeline
+            from bd_master.research.corroboration import assess_discovery_signal
+            configured_feeds = load_feeds(Path("config/sources.toml"))
+            selected_feeds = tuple(
+                feed for feed in configured_feeds if feed.enabled
+            )[:12]
+            if selected_feeds:
+                external_signals = RSSDiscoveryAdapter(
+                    selected_feeds, requests_per_second=0.5,
+                    max_attempts=2,
+                ).discover()
+                feed_research = {
+                    "status": "FETCHED_REVIEW_ONLY",
+                    "feed_count": len(selected_feeds),
+                    "signal_count": len(external_signals),
+                    "qualification_effect": "NONE",
+                }
+        except (OSError, ValueError, TimeoutError) as exc:
+            feed_research = {
+                "status": "UNAVAILABLE",
+                "feed_count": 0,
+                "signal_count": 0,
+                "error_type": type(exc).__name__,
+                "qualification_effect": "NONE",
+            }
         for candidate in candidates[:max_candidates]:
             if not isinstance(candidate, dict):
                 continue
@@ -295,6 +328,42 @@ class PriorityChainDexResearch:
                 if isinstance(link, dict) and link.get("url")
             ]
             first_party = self._research_candidate_first_party(candidate)
+            official_website = first_party.get("identity_research", {}).get("official_website")
+            external_corroboration = []
+            if isinstance(official_website, str):
+                from urllib.parse import urlparse
+                from bd_master.research.corroboration import assess_discovery_signal
+                official_domain = (urlparse(official_website).hostname or "").lower().removeprefix("www.")
+                identity_terms = [
+                    str(candidate.get("name") or "").strip(),
+                    str(first_party.get("identity_research", {}).get("project_name") or "").strip(),
+                    official_domain,
+                ]
+                identity_terms = [term.casefold() for term in identity_terms if len(term) >= 4]
+                for signal in external_signals:
+                    signal_text = f"{signal.title} {signal.summary}".casefold()
+                    if not any(term in signal_text for term in identity_terms):
+                        continue
+                    try:
+                        assessed = assess_discovery_signal(
+                            {
+                                "pipeline": signal.pipeline.value,
+                                "signal_id": signal.signal_id,
+                                "source_name": signal.source_name,
+                                "publisher": signal.publisher,
+                                "article_url": signal.article_url,
+                                "title": signal.title,
+                                "summary": signal.summary,
+                                "published_at": signal.published_at,
+                                "observed_at": signal.observed_at.isoformat(),
+                            },
+                            official_website=official_website,
+                        )
+                    except ValueError:
+                        continue
+                    assessed["candidate_identity_match"] = "EXPLICIT_NAME_OR_DOMAIN_MENTION"
+                    assessed["qualification_effect"] = "NONE"
+                    external_corroboration.append(assessed)
             research_record = {
                 "candidate": candidate,
                 "market_research": market,
@@ -316,6 +385,13 @@ class PriorityChainDexResearch:
                     "next_required_step": "Independently verify issuer ownership of this exact chain and token contract; first-party website identity candidates are not sufficient.",
                 },
                 "first_party_research": first_party["first_party_research"],
+                "external_corroboration": {
+                    "status": "CANDIDATES_FOUND" if external_corroboration else "NO_MATCHING_EXTERNAL_SIGNALS",
+                    "candidate_count": len(external_corroboration),
+                    "candidates": external_corroboration,
+                    "feed_research": feed_research,
+                    "qualification_usable": False,
+                },
                 "commercial_qualification": {
                     "status": "NOT_QUALIFIED",
                     "review_status": "REVIEW_REQUIRED",
