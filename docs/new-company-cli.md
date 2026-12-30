@@ -2,6 +2,28 @@
 
 The new-company research stages are available through the main BD Master command.
 
+## Discover company domains directly from the market
+
+Run bounded free DuckDuckGo discovery for the market-making/HFT or crypto-payment
+company segments. Dry-run is the default:
+
+    python -m bd_master new-company-domains web-search --pipeline market_making_hft --db bd_master.sqlite3
+    python -m bd_master new-company-domains web-search --pipeline crypto_payments --db bd_master.sqlite3
+
+Persist the resulting domain leads and source-linked discovery signals:
+
+    python -m bd_master new-company-domains web-search --pipeline market_making_hft --persist --db bd_master.sqlite3
+
+The search result's HTTPS host is queued as a **domain candidate**, not asserted to
+be the company named in the snippet. Known social networks and major news publishers
+are excluded. Each candidate stays unreviewed and non-qualifying until the bounded
+first-party homepage research stage finds same-domain organization data. Search
+results, reachable websites and JSON-LD claims do not establish buyer intent,
+missing capabilities or purchase intent.
+
+Use `--max-queries` (1–12) and `--limit` (1–20) to bound the web-search run.
+DuckDuckGo HTML/Lite is the only search route; there is no paid fallback.
+
 ## Find explicit domain mentions
 
 Dry-run (default; no candidate records are written):
