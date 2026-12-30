@@ -130,7 +130,10 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
             row for row in rows
             if row.verification_status not in {"STALE", "UNAVAILABLE"}
         ]
-        values = [float(row.value) for row in eligible_rows if row.value is not None]
+        # Cross-venue price comparisons must preserve exact large integer/
+        # Decimal observations too; float conversion can erase small but
+        # material differences at uint256-scale magnitudes.
+        values = [Decimal(str(row.value)) for row in eligible_rows if row.value is not None]
         eligible_venues = {row.venue_id for row in eligible_rows}
         excluded_statuses = {row.verification_status for row in rows if row not in eligible_rows}
         multiple_venues = len(eligible_venues) > 1
@@ -155,9 +158,10 @@ def compare_cross_venue_observations(observations: list[MarketObservation],
                 time_mismatch = True
             if not time_mismatch:
                 low, high = min(values), max(values)
-                midpoint = (low + high) / 2
+                midpoint = (low + high) / Decimal(2)
                 dispersion = (high - low) / midpoint if midpoint else None
-        divergent = bool(dispersion is not None and dispersion > tolerance_fraction)
+        divergent = bool(dispersion is not None
+                         and dispersion > Decimal(str(tolerance_fraction)))
         results.append({
             "identity": key,
             "venues": sorted(by_venue),
