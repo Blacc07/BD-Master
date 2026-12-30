@@ -23,6 +23,7 @@ from bd_master.research.people_discovery import discover_company_people
 from bd_master.research.github_ecosystem import discover_github_ecosystem
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.company_prospect_report import build_company_prospect_report
+from bd_master.research.company_payment_prospecting import research_company_payment_opportunities
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import (
     ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
@@ -909,6 +910,8 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--attribution-evidence", default=None)
     token_discovery.add_argument("--company-seeds", default=None)
     token_discovery.add_argument("--company-contacts", action="store_true")
+    token_discovery.add_argument("--company-payment-research", action="store_true",
+                                 help="Inspect bounded official payment pages for provider and potential-buyer signals")
     token_discovery.add_argument("--company-prospects-csv", default=None,
                                  help="Optional CSV export for attributed company prospects and public contact channels")
     token_discovery.add_argument("--output", default=None,
@@ -1775,6 +1778,9 @@ def main(argv: list[str] | None = None) -> None:
                 args.db, batch.candidates, observed_at=batch.observed_at,
             )
         company_prospect_report = build_company_prospect_report(batch.candidates, company_contact_reports)
+        company_payment_report = research_company_payment_opportunities(
+            company_prospect_report["companies"], max_companies=50, max_pages_per_company=3,
+        ) if args.company_payment_research else None
         report = {
             "observed_at": batch.observed_at,
             "candidate_count": len(batch.candidates),
@@ -1791,6 +1797,7 @@ def main(argv: list[str] | None = None) -> None:
             },
             "company_contact_research": company_contact_reports,
             "company_prospects": company_prospect_report,
+            "company_payment_research": company_payment_report,
             "candidates": batch.candidates,
             "persistence": persistence,
             "safety": {
