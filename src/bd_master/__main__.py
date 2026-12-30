@@ -827,19 +827,35 @@ def _research_public_contacts_for_service_prospects(repo, prospects, max_compani
     }
 
 
+def _filter_opportunity_type(prospects: list[dict], opportunity_type: str | None) -> list[dict]:
+    """Select one independently evidenced opportunity type without merging company mandates."""
+    if opportunity_type is None:
+        return prospects
+    return [
+        item for item in prospects
+        if isinstance(item, dict) and item.get("opportunity_type") == opportunity_type
+    ]
+
+
 def _run_service_prospects(args) -> None:
     repo = _repository(args)
     companies_scanned = len(repo.list_companies())
     qualified_submissions = repo.list_submissions(args.pipeline)
     discovery_diagnostics = {}
-    prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics)
+    prospects = _filter_opportunity_type(
+        repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics),
+        getattr(args, "opportunity_type", None),
+    )
     contact_research = (
         _research_public_contacts_for_service_prospects(
             repo, prospects, args.max_contact_companies,
         ) if args.research_contacts else None
     )
     if contact_research is not None:
-        prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics)
+        prospects = _filter_opportunity_type(
+            repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics),
+            getattr(args, "opportunity_type", None),
+        )
     persisted = repo.save_service_prospect_opportunities(prospects)
     opportunity_type_counts = {}
     contact_status_counts = {}
@@ -912,13 +928,19 @@ def _run_lead_run(args) -> None:
 
     qualified = repo.list_submissions(args.pipeline)
     diagnostics = {}
-    prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=diagnostics)
+    prospects = _filter_opportunity_type(
+        repo.list_service_prospect_candidates(args.pipeline, diagnostics=diagnostics),
+        getattr(args, "opportunity_type", None),
+    )
     contact_research = None
     if args.research_contacts:
         contact_research = _research_public_contacts_for_service_prospects(
             repo, prospects, args.max_contact_companies,
         )
-        prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=diagnostics)
+        prospects = _filter_opportunity_type(
+            repo.list_service_prospect_candidates(args.pipeline, diagnostics=diagnostics),
+            getattr(args, "opportunity_type", None),
+        )
     persisted_opportunities = repo.save_service_prospect_opportunities(prospects)
 
     exports = {}
@@ -1236,6 +1258,11 @@ def build_parser() -> argparse.ArgumentParser:
     lead_run.add_argument("--db", default="bd_master.sqlite3")
     lead_run.add_argument("--config", default="config/sources.toml")
     lead_run.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    lead_run.add_argument(
+        "--opportunity-type",
+        choices=["hft", "market_making", "cex_dex_liquidity", "crypto_payments_integration"],
+        help="Limit the prospect handoff to one opportunity type; qualified submissions remain pipeline-scoped",
+    )
     lead_run.add_argument("--actor", default="lead_run")
     lead_run.add_argument("--max-research-companies", type=int, default=10)
     lead_run.add_argument("--max-corroboration-articles", type=int, default=5)
@@ -1300,6 +1327,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     service_prospects.add_argument("--db", default="bd_master.sqlite3")
     service_prospects.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    service_prospects.add_argument(
+        "--opportunity-type",
+        choices=["hft", "market_making", "cex_dex_liquidity", "crypto_payments_integration"],
+        help="Limit the report/export to one independently evidenced opportunity type",
+    )
     service_prospects.add_argument("--export-csv", help="Export service-specific prospect candidates to CSV")
     service_prospects.add_argument("--export-jsonl", help="Export service-specific prospect candidates as one JSON Lines record per opportunity")
     service_prospects.add_argument("--research-contacts", action="store_true", help="Fetch one official team page per eligible company and save unreviewed public contact candidates")
