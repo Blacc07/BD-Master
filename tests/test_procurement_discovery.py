@@ -93,3 +93,56 @@ def test_procurement_research_rejects_unknown_opportunity_and_unbounded_limits()
         discover_procurement_candidates(**common, opportunity_type="not-a-service")
     with pytest.raises(ValueError, match="limits"):
         discover_procurement_candidates(**common, opportunity_type="hft", max_pages=50)
+
+
+def test_closed_and_cancelled_procurement_are_not_reported_as_open(monkeypatch):
+    provider = SearchProvider([
+        {"title": "RFP closed", "url": "https://forum.example.org/t/closed", "snippet": "RFP closed."},
+        {"title": "Tender cancelled", "url": "https://forum.example.org/t/cancelled", "snippet": "Tender cancelled."},
+    ])
+    def inspect(_official, url, _purpose):
+        text = (
+            "The market maker RFP closed and submissions are closed."
+            if "closed" in url else
+            "The market maker tender was cancelled."
+        )
+        return {
+            "source_url": url, "page_title": "Procurement update", "text": text,
+            "retrieved_at": "2026-12-30T12:00:00+00:00",
+            "published_at": "2026-12-29T12:00:00+00:00",
+        }
+    monkeypatch.setattr(
+        "bd_master.research.procurement_discovery.inspect_first_party_page", inspect
+    )
+    report = discover_procurement_candidates(
+        company_id="company-1", company_name="Example DAO",
+        official_website="https://example.org", opportunity_type="market_making",
+        trusted_source_domains=("forum.example.org",), provider=provider,
+    )
+    statuses = {item["procurement_status"] for item in report["candidates"]}
+    assert statuses == {"PROCUREMENT_CLOSED", "PROCUREMENT_CANCELLED"}
+    assert all(item["buying_intent_class"] == "HISTORICAL_NEED"
+               for item in report["candidates"])
+
+
+def test_old_open_rfp_is_marked_historical(monkeypatch):
+    provider = SearchProvider([
+        {"title": "Market maker RFP", "url": "https://forum.example.org/t/old", "snippet": "RFP"},
+    ])
+    monkeypatch.setattr(
+        "bd_master.research.procurement_discovery.inspect_first_party_page",
+        lambda *_: {
+            "source_url": "https://forum.example.org/t/old",
+            "page_title": "Market maker RFP",
+            "text": "The market maker RFP invites external providers to submit proposals.",
+            "retrieved_at": "2026-12-30T12:00:00+00:00",
+            "published_at": "2026-01-01T12:00:00+00:00",
+        },
+    )
+    report = discover_procurement_candidates(
+        company_id="company-1", company_name="Example DAO",
+        official_website="https://example.org", opportunity_type="market_making",
+        trusted_source_domains=("forum.example.org",), provider=provider,
+    )
+    assert report["candidates"][0]["procurement_status"] == "HISTORICAL"
+    assert report["candidates"][0]["buying_intent_class"] == "HISTORICAL_NEED"
