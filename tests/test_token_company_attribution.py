@@ -107,3 +107,29 @@ def test_attachment_does_not_match_ticker_or_ambiguous_candidates():
     assert report["attributions_attached"] == 0
     assert report["evidence_records_rejected"][0]["matching_candidate_count"] == 2
     assert first["company_attribution"]["attribution_status"] == "UNVERIFIED"
+
+
+
+def test_conflicting_company_attribution_is_not_silently_overwritten():
+    candidate = {
+        "chain_id": "ethereum",
+        "token_address": ADDRESS,
+        "company_attribution": {
+            "attribution_status": "VERIFIED_FIRST_PARTY_TOKEN_COMPANY_RELATIONSHIP",
+            "company_name": "Different Entity",
+            "source_page_url": "https://different.example/token",
+        },
+    }
+    report = attach_token_company_attributions([candidate], [{
+        "company_name": "Example Foundation",
+        "official_website": "https://example.org",
+        "source_page_url": "https://docs.example.org/token",
+        "source_page_title": "Official token documentation",
+        "excerpt": f"Example Foundation developed the token identified by contract address {ADDRESS} for its ecosystem.",
+        "observed_at": "2026-12-30T12:00:00+00:00",
+        "chain_id": "ethereum",
+        "token_address": ADDRESS,
+    }])
+    assert report["attributions_attached"] == 0
+    assert "Conflicting" in report["evidence_records_rejected"][0]["reason"]
+    assert candidate["company_attribution"]["company_name"] == "Different Entity"
