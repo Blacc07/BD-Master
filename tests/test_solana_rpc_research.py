@@ -58,4 +58,18 @@ def test_solana_rpc_validates_decoded_public_key_length():
     with pytest.raises(ValueError, match="base58"):
         adapter.fetch_token_observations("1111111111111111111111111111111")
     assert calls == []
-undefined
+
+
+
+def test_solana_supply_uses_raw_amount_without_float_rounding():
+    from decimal import Decimal
+    raw = str(2**200)
+    def rpc(url, request):
+        return {
+            "getSlot": 123,
+            "getAccountInfo": {"value": {"owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "data": ["", "base64"]}},
+            "getTokenSupply": {"value": {"amount": raw, "decimals": 9, "uiAmountString": "display-only"}},
+        }[request["method"]]
+    row = next(x for x in SolanaTokenResearch(rpc).fetch_token_observations(MINT)
+               if x.metric_name == "solana_token_supply")
+    assert row.value == Decimal(f"{raw}e-9")
