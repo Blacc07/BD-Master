@@ -4186,7 +4186,18 @@ class SQLiteRepository:
                 excerpt = candidate.get("source_excerpt")
                 if not isinstance(excerpt, str) or not excerpt.strip() or len(excerpt) > 4000:
                     raise ValueError("Exact source excerpt is required")
-                opportunity_type = candidate.get("opportunity_type", service_id)
+                # The sellable HFT & Market Making service contains two
+                # distinct opportunity taxonomies. Keep an explicit candidate
+                # opportunity when supplied; default the service-level API to
+                # HFT rather than passing the non-taxonomy service ID.
+                opportunity_type = candidate.get("opportunity_type")
+                if opportunity_type is None:
+                    opportunity_type = (
+                        "hft" if service_id == "hft-market-making" else service_id
+                    )
+                from bd_master.research.commercial_intelligence import OPPORTUNITY_TO_SERVICE
+                if OPPORTUNITY_TO_SERVICE.get(opportunity_type) != service_id:
+                    raise ValueError("Person opportunity type must belong to the selected service")
                 role = classify_service_role(title, opportunity_type)
                 role_status = candidate.get("role_status", "UNKNOWN")
                 if role_status not in {"CURRENT", "FORMER", "UNKNOWN"}:
