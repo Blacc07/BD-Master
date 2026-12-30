@@ -112,10 +112,12 @@ The multi-source token discovery command now also supports:
   `/v1/dex/search`. Configure `CMC_API_KEY` from the free Basic plan. This
   keeps the integration on the provider's authenticated commercial-use tier;
   the keyless public route is not used by BD Master for commercial prospecting.
+  The Basic plan is currently free, includes 15,000 monthly call credits, and
+  carries commercial-use rights.
 - **DEXTools API Free tier** — `/v3/features/{chain}/hotpairs`. This provides
   hot-pair activity, not a new-listing feed. It is enabled only when
   `DEXTOOLS_API_KEY` is configured. The Free plan currently advertises
-  10,000 monthly credits and 60 requests/minute.
+  10,000 monthly credits and 60 requests/minute, with no payment method required.
 
 No paid fallback is configured. Missing optional keys are reported as
 `SKIPPED_NO_KEY`, not as source failures. Keep API keys in environment
