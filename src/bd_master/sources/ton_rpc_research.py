@@ -88,7 +88,7 @@ class TONAccountResearch:
             verification_status="UNVERIFIED")
         return [
             MarketObservation(**common, metric_name="jetton_total_supply_raw",
-                value=float(supply), unit="raw_jetton_units", period_start=None,
+                value=supply, unit="raw_jetton_units", period_start=None,
                 period_end=retrieved,
                 methodology="TON runGetMethod get_jetton_data stack[0]; raw units, not decimal-adjusted."),
             MarketObservation(**common, metric_name="jetton_mintable_flag",
@@ -124,7 +124,7 @@ class TONAccountResearch:
                 methodology="TON Center getMasterchainInfo last.seqno; mainnet endpoint configured by default.",
             ),
             MarketObservation(
-                **common, metric_name="ton_account_balance_nanotons", value=float(balance),
+                **common, metric_name="ton_account_balance_nanotons", value=balance,
                 unit="nanoton", period_start=None, period_end=retrieved,
                 methodology="TON Center getAddressInformation balance in nanotons; account balance is not jetton supply or user activity.",
             ),
