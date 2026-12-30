@@ -903,7 +903,7 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--query", action="append", default=[],
                                  help="DEX Screener pair-search query; repeat as needed")
     token_discovery.add_argument("--cmc-query", action="append", default=[],
-                                 help="CoinMarketCap keyless DEX token-search query; repeat as needed")
+                                 help="CoinMarketCap Basic-tier DEX token-search query (requires CMC_API_KEY); repeat as needed")
     token_discovery.add_argument("--gecko-pages", type=int, default=1,
                                  help="GeckoTerminal pages to fetch (1–10)")
     token_discovery.add_argument("--cex-orderbooks", action="store_true")
