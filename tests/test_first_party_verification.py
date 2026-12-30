@@ -360,3 +360,57 @@ def test_company_name_or_page_title_does_not_prove_market_making_activity():
     assert "company_identity_and_first_party_presence" in claims
     assert "market_making_activity" not in claims
     assert "market_making_or_hft_activity" not in claims
+
+
+def test_explicit_external_market_making_procurement_is_separate_from_generic_buying_signals():
+    result = verify_first_party_page(
+        _company(),
+        _page("Example Market Makers invites proposals from external market-making providers for a new exchange liquidity mandate."),
+        "market_making_hft",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "external_buying_mandate" in claims
+
+
+def test_hiring_and_token_launch_are_not_external_buying_mandates():
+    result = verify_first_party_page(
+        _company(),
+        _page("Example Market Makers is hiring low-latency engineers and preparing a token launch."),
+        "market_making_hft",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "buying_signals" in claims
+    assert "external_buying_mandate" not in claims
+
+
+def test_explicit_crypto_payment_vendor_procurement_is_detected():
+    result = verify_first_party_page(
+        {"company_id": "co_2", "name": "Example Merchant Group", "website": "https://merchant.example"},
+        _page(
+            "Example Merchant Group is seeking an external stablecoin payment processor for merchant checkout.",
+            url="https://merchant.example/procurement",
+            title="Example Merchant Group procurement",
+        ),
+        "crypto_payments",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "external_buying_mandate" in claims
+
+
+def test_vendor_marketing_is_not_a_buyer_mandate():
+    result = verify_first_party_page(
+        {"company_id": "co_3", "name": "Example Payments", "website": "https://payments.example"},
+        _page(
+            "Example Payments offers crypto payment gateway infrastructure to merchants.",
+            url="https://payments.example/product",
+            title="Example Payments products",
+        ),
+        "crypto_payments",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "crypto_payment_product_or_infrastructure" in claims
+    assert "external_buying_mandate" not in claims

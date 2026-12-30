@@ -27,6 +27,7 @@ MAX_EVIDENCE_AGE = {
     "market_making_activity": timedelta(days=90),
     "hft_activity": timedelta(days=90),
     "buying_signals": timedelta(days=90),
+    "external_buying_mandate": timedelta(days=90),
     "institutional_or_professional_presence": timedelta(days=180),
     "operational_business": timedelta(days=180),
     "crypto_payment_product_or_infrastructure": timedelta(days=90),
@@ -52,12 +53,14 @@ CHECK_EVIDENCE_CLAIMS = {
         "active_market_activity": "market_making_or_hft_activity",
         "professional_market_presence": "institutional_or_professional_presence",
         "commercial_capacity": "commercial_capacity",
+        "external_buying_mandate": "external_buying_mandate",
     },
     "crypto_payments": {
         "operational_business": "operational_business",
         "genuine_payment_use_case": "crypto_payment_integration_intent",
         "business_customer_or_merchant_focus": "business_customer_or_merchant_focus",
         "commercial_capacity": "commercial_capacity",
+        "external_buying_mandate": "external_buying_mandate",
     },
 }
 
@@ -149,6 +152,7 @@ class AutomatedDecision:
     pipeline: str
     status: str
     submission_eligible: bool
+    buyer_mandate_evidence_present: bool
     opportunity_score: float
     evidence_confidence: float
     confidence_band: str
@@ -458,6 +462,7 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
         pipeline=pipeline,
         status=status,
         submission_eligible=eligible,
+        buyer_mandate_evidence_present=("external_buying_mandate" in claims_present),
         opportunity_score=opportunity_score,
         evidence_confidence=confidence,
         confidence_band=confidence_band,

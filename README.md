@@ -374,3 +374,17 @@ gh auth status
 ```
 
 If GitHub CLI is missing, unauthenticated, or the supplied label differs from the verified login, the review command fails closed. This is a CLI-level identity binding, not a complete multi-user authorization service: repository methods can still be called directly by trusted Python code, and anyone with unrestricted database-file access can bypass application-level controls. Production deployment must run reviews through a controlled service identity boundary, restrict direct database access, enforce reviewer roles, and retain independently protected audit backups.
+
+
+## External buying-mandate evidence
+
+A company is not a confirmed buyer merely because it launches a token, lists on an exchange, hires trading engineers, describes a liquidity problem, announces a partnership, or sells market-making/payment services itself. Those are discovery or service-fit clues, not proof of procurement.
+
+BD Master keeps two concepts separate:
+
+- **Automatically qualified prospect:** a verified company with an evidenced business weakness or service opportunity. This is eligible for the lead-generation pipeline under the configured evidence, freshness, identity and service-fit rules. A published RFP or external buying mandate is not required.
+- **Confirmed external buying mandate:** a separate evidence field set only when fresh, source-attributed evidence explicitly shows the company is seeking or procuring an outside provider. Examples include a published RFP, tender, vendor-selection notice, or explicit appointment search.
+
+Generic hiring, token launch/listing, market expansion, product roadmaps, provider-side marketing, vendor-announced partnerships, or a company merely describing its existing product cannot establish a buying mandate. Missing mandate evidence means buyer intent is unknown; it does not invalidate an otherwise qualified prospect.
+
+The mandate evidence remains available to downstream prioritisation and reporting. It does not trigger outreach, and it does not become a prerequisite for lead discovery or automatic business-weakness qualification.

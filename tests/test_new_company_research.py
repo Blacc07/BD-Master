@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from datetime import datetime, timezone
 
 import pytest
 
@@ -48,7 +49,7 @@ def _page(website, page_url, purpose):
         "source_url": website,
         "page_title": "New Firm | Institutional Liquidity",
         "text": "Public homepage text about the company.",
-        "retrieved_at": "2026-12-23T10:00:00+00:00",
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
     }
 
 

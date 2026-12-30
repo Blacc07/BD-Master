@@ -645,7 +645,7 @@ def create_pipeline_evidence(
 
     selected_pipeline = Pipeline(pipeline).value
     shared_claims = {
-        "buying_signals", "commercial_capacity", "retail_only_signal",
+        "buying_signals", "commercial_capacity", "external_buying_mandate", "retail_only_signal",
         "consumer_only_signal", "unsupported_entity", "operational_business",
     }
     pipeline_claims = (
