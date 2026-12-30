@@ -17,3 +17,12 @@ def test_main_cli_accepts_multiple_token_search_queries():
     ])
     assert args.query == ["market maker", "new listing"]
     assert args.gecko_pages == 2
+
+def test_main_cli_exposes_persisted_token_review_queue():
+    args = build_parser().parse_args(["token-discovery", "--persist", "--db", "research.sqlite3"])
+    assert args.persist is True
+    assert args.db == "research.sqlite3"
+
+    listing = build_parser().parse_args(["token-candidates", "--limit", "25"])
+    assert listing.command == "token-candidates"
+    assert listing.limit == 25
