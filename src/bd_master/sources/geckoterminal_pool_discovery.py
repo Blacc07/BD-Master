@@ -6,6 +6,7 @@ The public API is beta and rate-limited; callers must keep requests bounded.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import time
 from urllib.parse import quote
 from bd_master.sources.contract_and_dex_research import _TTLJsonCache, _read_json, ResearchSourceUnavailable
 
@@ -50,8 +51,13 @@ class GeckoTerminalPoolDiscovery:
 
     provider_id = "geckoterminal"
 
-    def __init__(self, fetch_json=_read_json, *, cache_ttl_seconds: int = 60):
+    def __init__(self, fetch_json=_read_json, *, cache_ttl_seconds: int = 60,
+                 min_interval_seconds: float = 6.1, sleeper=time.sleep):
+        if isinstance(min_interval_seconds, bool) or not isinstance(min_interval_seconds, (int, float)) or not 6 <= min_interval_seconds <= 60:
+            raise ValueError("min_interval_seconds must be between 6 and 60")
         self._cache = _TTLJsonCache(fetch_json, ttl_seconds=cache_ttl_seconds, max_entries=128)
+        self._min_interval_seconds = float(min_interval_seconds)
+        self._sleeper = sleeper
 
     def discover(self, network_ids: list[str], *, include_trending: bool = True,
                  max_networks: int = 3) -> dict:
@@ -74,6 +80,8 @@ class GeckoTerminalPoolDiscovery:
             network = NETWORKS[network_id]
             for kind in endpoint_kinds:
                 url = f"{GECKOTERMINAL_BASE}/networks/{quote(network, safe='')}/{kind}?page=1"
+                if sources:
+                    self._sleeper(self._min_interval_seconds)
                 payload, retrieved_at = self._cache.fetch_with_metadata(url)
                 if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
                     raise ResearchSourceUnavailable(f"Unexpected GeckoTerminal {kind} response")
