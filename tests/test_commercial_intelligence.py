@@ -30,7 +30,7 @@ def test_service_role_mapping_is_explicit_and_authority_stays_unknown(service, t
 
 
 def test_unmapped_role_is_not_promoted_to_decision_maker():
-    result = classify_service_role("Community Moderator", "hft")
+    result = classify_service_role("Community Contributor", "hft")
     assert result["role_category"] == "influencer"
     assert result["decision_authority_status"] == "UNKNOWN"
 
