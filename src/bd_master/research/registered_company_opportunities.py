@@ -246,6 +246,12 @@ def build_registered_company_prospect_report(database_path: str, *, limit: int =
         "company_count": service_report["company_count"],
         "potential_buyer_count": service_report["potential_buyer_count"],
         "service_provider_candidate_count": service_report["service_provider_candidate_count"],
+        "source_status_counts": {
+            status: sum(company.get("source_status") == status for company in service_report["companies"])
+            for status in ("OK", "PARTIAL", "UNAVAILABLE", "NO_MATCHING_PAGES")
+        },
+        "pages_attempted": sum(company.get("pages_attempted", 0) for company in service_report["companies"]),
+        "pages_fetched": sum(company.get("pages_fetched", 0) for company in service_report["companies"]),
         "priority_score_meaning": service_report["priority_score_meaning"],
         "qualification_effect": "NONE",
     }
