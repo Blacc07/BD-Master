@@ -215,3 +215,8 @@ The DEX Screener JSON reader now parses JSON decimal numbers as `Decimal` and va
 
 
 Aptos DEX token-pair lookup accepts both legacy Move Coin type tags and modern Fungible Asset Metadata object addresses. These are distinct asset identity forms; callers must supply the exact metadata object address or exact Move type rather than a ticker or display symbol. This is lookup compatibility only and does not establish issuer ownership.
+
+
+### Public-provider resilience
+
+The shared public JSON reader now retries transient HTTP 429 and selected 5xx responses at most twice after the initial attempt. It uses a bounded delay (maximum two seconds per retry), honors numeric `Retry-After` values only within that cap, and then returns a typed source-unavailable error rather than looping. Network-level URL/timeout failures also receive bounded retries. This is best-effort resilience, not a provider SLA or a substitute for endpoint-specific quota monitoring; caching remains enabled at the adapter layer.
