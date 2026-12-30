@@ -457,6 +457,40 @@ class PriorityChainDexResearch:
                             people.extend(people_result.get("candidates", []))
             except (ValueError, OSError, TimeoutError) as exc:
                 failures.append({"website": websites[0], "research_stage": "same_site_page_discovery", "error_type": type(exc).__name__})
+        # Extract explicit first-party commercial wording as review candidates.
+        # This is not independent corroboration and never changes qualification.
+        from bd_master.qualification.first_party_verification import verify_first_party_page
+        project_label = str(candidate.get("name") or candidate.get("symbol") or "Unverified project")
+        commercial_claim_reviews = []
+        for observation in observations:
+            if not isinstance(observation.get("source_url"), str):
+                continue
+            page_for_review = {
+                "source_url": observation["source_url"],
+                "page_title": observation.get("page_title") or "",
+                "text": observation.get("text_excerpt") or "",
+                "retrieved_at": observation.get("retrieved_at"),
+            }
+            for pipeline in ("market_making_hft", "crypto_payments"):
+                try:
+                    review = verify_first_party_page(
+                        {"name": project_label, "website": websites[0]},
+                        page_for_review,
+                        pipeline,
+                    )
+                except (TypeError, ValueError):
+                    continue
+                if review.get("verified_claims"):
+                    commercial_claim_reviews.append({
+                        "pipeline": pipeline,
+                        "source_url": observation["source_url"],
+                        "page_category": observation.get("page_category", "homepage"),
+                        "retrieved_at": observation.get("retrieved_at"),
+                        "claims": review["verified_claims"],
+                        "review_status": "UNREVIEWED_FIRST_PARTY_DISCLOSURE",
+                        "independent_corroboration": False,
+                        "qualification_effect": "NONE",
+                    })
         # De-duplicate explicit public people by normalized name, role and source.
         unique_people = {}
         for person in people:
@@ -490,6 +524,8 @@ class PriorityChainDexResearch:
                 "same_site_page_research": page_batch,
                 "research_page_count": len(observations),
                 "decision_maker_candidate_count": len(people),
+                "commercial_claim_reviews": commercial_claim_reviews,
+                "commercial_claim_review_count": len(commercial_claim_reviews),
                 "failures": failures,
                 "persisted": False,
                 "qualification_effect": "NONE",
