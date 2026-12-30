@@ -190,3 +190,31 @@ records are JSON-encoded within their CSV cells so source URLs and provenance
 are retained. Existing files are not replaced unless `--overwrite` is supplied.
 Only companies with verified first-party token/company attribution appear in
 the company CSV; token-only and unverified ticker matches remain excluded.
+
+### Official crypto-payment provider and buyer research
+
+For each first-party-attributed company, the primary token-discovery command can
+optionally inspect up to three same-site payment/integration pages. It separates:
+
+- **Provider candidates:** explicit official-page wording that the company
+  offers crypto payment processing, merchant acceptance, settlement, payouts,
+  or payment infrastructure.
+- **Potential buyer candidates:** explicit official-page wording that the
+  company is evaluating/seeking/selecting crypto-payment providers, issuing an
+  RFP, or planning an integration. Marketplace and cross-border payment context
+  is retained as supporting fit evidence, not buyer intent by itself.
+
+Run:
+
+```bash
+python -m bd_master token-discovery \
+  --company-payment-research \
+  --company-prospects-csv exports/company-prospects.csv \
+  --output exports/token-research.json
+```
+
+The research uses the bounded first-party page fetcher and only pages on the
+recorded official domain. Findings are unreviewed candidates; neither provider
+language nor buyer-fit language changes qualification, purchase-intent state,
+or ranking. Absence of payment wording is not evidence of a missing capability.
+The company CSV includes provider/buyer flags and JSON-encoded source evidence.
