@@ -114,6 +114,10 @@ jobs:
               item.get("pipeline") == "crypto_payments"
               for item in report.get("web_search", {}).get("candidates", [])
           )
+          assert all(
+              item.get("source_pipeline") == "crypto_payments"
+              for item in report.get("companies", [])
+          )
           print(json.dumps({
               "pipeline": "crypto_payments",
               "web_search_candidates_discovered": summary.get("web_search_candidates_discovered", 0),
