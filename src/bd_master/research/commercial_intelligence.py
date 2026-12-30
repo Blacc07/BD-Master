@@ -18,23 +18,34 @@ SERVICE_IDS = (
 )
 
 ROLE_RULES = {
-    "hft-market-making": {
+    "hft": {
         "decision_maker": (
             "founder", "co-founder", "chief executive", "ceo", "chief operating officer",
-            "coo", "head of trading", "head of markets", "head of execution",
-            "head of electronic trading", "head of quantitative research",
+            "coo", "head of trading", "head of execution", "head of electronic trading",
+            "head of quantitative research", "head of markets",
         ),
         "budget_owner": ("chief financial officer", "cfo", "treasury director", "head of treasury"),
         "technical_evaluator": ("chief technology officer", "cto", "quantitative researcher",
-                                "quant developer", "trading infrastructure"),
+                                "quant developer", "trading infrastructure", "low latency"),
         "procurement_contact": ("procurement", "vendor management", "partnerships"),
-        "operational_stakeholder": ("trading operations", "market operations", "token operations"),
+        "operational_stakeholder": ("trading operations", "execution operations"),
+    },
+    "market_making": {
+        "decision_maker": (
+            "founder", "co-founder", "chief executive", "ceo", "foundation executive director",
+            "head of markets", "head of market making", "head of token operations",
+            "head of growth", "listing partnerships", "growth committee",
+        ),
+        "budget_owner": ("chief financial officer", "cfo", "head of treasury", "treasury director"),
+        "technical_evaluator": ("market structure", "trading infrastructure", "liquidity strategy"),
+        "procurement_contact": ("procurement", "vendor selection", "exchange partnerships"),
+        "operational_stakeholder": ("dao delegate", "governance contributor", "market operations"),
     },
     "cex-dex-liquidity-management": {
         "decision_maker": (
             "foundation executive director", "head of liquidity", "head of markets",
-            "head of market making", "head of token operations", "head of ecosystem",
-            "liquidity committee", "growth committee", "treasury director",
+            "head of ecosystem", "liquidity committee", "growth committee",
+            "protocol operations lead",
         ),
         "budget_owner": ("chief financial officer", "cfo", "head of treasury", "treasury manager"),
         "technical_evaluator": ("defi strategy", "market structure", "protocol operations"),
@@ -52,6 +63,12 @@ ROLE_RULES = {
         "procurement_contact": ("procurement", "partnerships", "business development"),
         "operational_stakeholder": ("payments operations", "merchant operations", "payouts"),
     },
+}
+OPPORTUNITY_TO_SERVICE = {
+    "hft": "hft-market-making",
+    "market_making": "hft-market-making",
+    "cex-dex-liquidity-management": "cex-dex-liquidity-management",
+    "crypto-payment-infrastructure": "crypto-payment-infrastructure",
 }
 
 PROCUREMENT_STATUSES = frozenset({
@@ -129,7 +146,7 @@ def classify_service_role(title: str, service_id: str) -> dict:
     """Map an observed title to a transparent role category; never infer authority."""
     title = _clean_text(title, "title", 300)
     if service_id not in ROLE_RULES:
-        raise ValueError("Unsupported service opportunity")
+        raise ValueError("Unsupported service opportunity or opportunity type")
     normalized = re.sub(r"[^a-z0-9]+", " ", title.casefold()).strip()
     rules = ROLE_RULES[service_id]
     matched = []
