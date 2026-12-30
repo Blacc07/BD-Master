@@ -87,6 +87,35 @@ python -m bd_master service-prospects --research-contacts --max-contact-companie
 
 This queue requires identity-verified companies and protected, fresh, source-attributed evidence. It can identify market-making and HFT buyers from explicit partner requests or infrastructure-hiring signals, CEX/DEX liquidity needs, and crypto-payment integration buyers without requiring a company to already operate as a market maker, HFT firm or crypto-payment provider. It emits one durable opportunity per service type: HFT and market-making are separate opportunities under the HFT & Market Making service line, alongside CEX/DEX liquidity and crypto-payment integration. One deduplicated company can therefore have up to four distinct evidence-backed opportunity types. Running the command upserts records into `service_prospect_opportunities`, preserves first-seen time, updates last-seen time and appends audit events for first discovery and material refreshes. Add `--research-contacts` to inspect one same-site team/leadership page for up to ten companies per run; only explicit Person JSON-LD candidates are saved, unreviewed, for authenticated analyst approval. Existing contacts/candidates are not repeatedly fetched. CSV export produces one CRM row per service opportunity type with its pitch brief, evidence-backed metrics, approved contacts and pending candidate-review details. A published role is not proof of buying authority. All records remain analyst-review candidates: `submission_eligible=false` and `outreach_authorized=false`; no outreach is sent.
 
+### Founder, decision-maker and procurement research
+
+The `commercial-intelligence` commands extend the existing same-site people research rather than creating a second company/contact database:
+
+```bash
+# Inspect at most five founder/team pages linked from a company's verified official homepage
+python -m bd_master commercial-intelligence research-people COMPANY_ID --max-pages 5 --db bd_master.sqlite3
+
+# Restrict candidate role mapping to one service line
+python -m bd_master commercial-intelligence research-people COMPANY_ID --service crypto-payment-infrastructure
+
+# Review the unreviewed person/service relationship candidates
+python -m bd_master commercial-intelligence people-list COMPANY_ID --db bd_master.sqlite3
+
+# Inspect procurement, contact-channel, signal and provider candidates
+python -m bd_master commercial-intelligence procurement-list COMPANY_ID
+python -m bd_master commercial-intelligence contact-list COMPANY_ID
+python -m bd_master commercial-intelligence signal-list COMPANY_ID
+python -m bd_master commercial-intelligence provider-list COMPANY_ID
+```
+
+People research starts from the recorded official homepage, follows relevant same-site links and inspects no more than five pages per run. It extracts explicit Person JSON-LD and narrowly formatted visible name/title pairs. Professional profile URLs are retained only when the official page explicitly links them; external profiles are not scraped. Role mapping is separate for HFT, market making, CEX/DEX liquidity management and crypto-payment infrastructure. A role match does not prove current employment, budget ownership or decision authority: those remain `UNKNOWN` until independently verified.
+
+The new SQLite tables preserve person/service relationships, public contact channels, procurement events, raw commercial signals and existing-provider observations. Each record stores its source URL, exact excerpt, event/observation timestamps where available, review status and a non-qualifying effect. Observations are immutable; corrected or refreshed information is appended as a new observation. Public contact channels must be explicitly published and source-backed. No email patterns are guessed, no mailboxes are probed and no outreach is sent.
+
+Procurement status and buying-intent class are separate from commercial scoring. Active RFP/tender/vendor selection, explicit external-partner requests, contingent mandates, identified need without procurement, inferred need, existing providers and historical/closed procurement are distinguished. Even verified procurement candidates remain `UNREVIEWED` and `qualification_effect=NONE`; this subsystem does not satisfy or bypass the existing `external_buying_mandate` hard gate. Missing budgets, deadlines, people, providers and dates remain unknown rather than being inferred.
+
+The `procurement-add`, `signal-add`, `provider-add` and `contact-add` subcommands accept a JSON file for source-backed candidate ingestion. See `src/bd_master/research/commercial_intelligence.py` and the repository tests for the accepted fields and state vocabulary.
+
 The configured feeds are split by pipeline and now include buyer-intent searches: liquidity-provider requests, thin market depth, token launches/listings and CEX/DEX expansion for liquidity management; crypto-payment integration intent, cross-border payments, merchant checkout and stablecoin settlement for payment infrastructure. Existing HFT/electronic-trading and payments industry feeds remain supplementary discovery sources. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that is currently manual-only.
 
 ## Production release ownership and acceptance
