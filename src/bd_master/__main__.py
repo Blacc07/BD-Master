@@ -2008,7 +2008,7 @@ def main(argv: list[str] | None = None) -> None:
             "service_pages_attempted": result["service_research"]["pages_attempted"],
             "service_pages_fetched": result["service_research"]["pages_fetched"],
             "web_search_candidates_discovered": web_search_report["candidate_count"] if web_search_report else 0,
-            "web_search_candidates_persisted": web_search_report["newly_persisted"] if web_search_report else 0,
+            "web_search_candidates_persisted": web_search_report["new_candidates_persisted"] if web_search_report else 0,
             "domain_candidates_researched": domain_research["researched_count"] if domain_research else 0,
             "domain_identity_candidates_found": domain_research["identity_candidates_found"] if domain_research else 0,
             "domain_candidate_fetch_failures": domain_research["fetch_failed_count"] if domain_research else 0,
