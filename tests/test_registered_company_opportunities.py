@@ -158,3 +158,28 @@ def test_unified_report_distinguishes_company_research_only_and_surfaces_contact
     assert report["contact_research"]["companies_with_contact_errors"] == 1
     assert report["contact_research"]["error_count"] == 1
     assert report["contact_research"]["pages_inspected"] == 1
+
+
+
+def test_failed_first_party_page_fetch_is_not_reported_as_success(monkeypatch):
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda website, **kwargs: {
+        "candidate_pages_attempted": 1,
+        "candidate_pages_fetched": 0,
+        "pages": {"market_activity": [{
+            "url": website + "/markets",
+            "status": "FETCH_FAILED",
+            "observation": None,
+            "error": "timeout",
+        }]},
+    })
+    report = research.research_registered_company_services([{
+        "company_id": "c3", "name": "Unavailable Exchange",
+        "website": "https://unavailable.example",
+    }])
+    company = report["companies"][0]
+    assert company["source_status"] == "UNAVAILABLE"
+    assert company["pages_attempted"] == 1
+    assert company["pages_fetched"] == 0
+    assert company["pages_assessed"] == 0
+    assert company["errors"][0]["error_type"] == "FIRST_PARTY_PAGE_FETCH_FAILED"
+    assert company["potential_buyer_candidate"] is False
