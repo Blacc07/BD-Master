@@ -2,16 +2,17 @@
 
 ## Current release-candidate integration — 30 December 2026
 
-The previously integrated base release (PR #67) is not the complete current BD Master feature set. Three additional feature branches remain open and unmerged:
+All three feature PRs are merged into `main`:
 
-- [PR #88](https://github.com/Blacc07/BD-Master/pull/88): explicit external buying-mandate evidence is separated from automatic prospect qualification. Exact tested head `ed2769917b6835f13b9270dcd53f141f2c16ea93`; 1,348 tests and isolated restore/wrong-key drill passed.
-- [PR #89](https://github.com/Blacc07/BD-Master/pull/89): free multi-source token and pool discovery. Exact tested head `e632092b0f488c940ba6af3c9ec999c22a52429d`; 1,387 tests passed.
-- [PR #90](https://github.com/Blacc07/BD-Master/pull/90): founder/service-owner research, public company contact channels, procurement intelligence, first-party company-domain discovery and encrypted daily report integration. It is stacked on PR #89. Latest documented exact tested head at this handoff revision is `e41f7599dfdab2a44a4ab8e07e1a64a9048c23d9`; 1,558 tests and isolated restore/wrong-key drill passed.
+- [PR #88](https://github.com/Blacc07/BD-Master/pull/88) merged as `778622af5281cbe76d7099febfa08e152d4d7705` (external buyer-mandate evidence remains separate from automatic qualification).
+- [PR #89](https://github.com/Blacc07/BD-Master/pull/89) merged as `ed22b10f813eb9608c43665ccb91633f7f375fb7` (free multi-source token and pool discovery).
+- [PR #90](https://github.com/Blacc07/BD-Master/pull/90) merged as `d188b0d3cc054d6ff5361a521a635d731334c584` (founder/service-owner research, public company contact channels, procurement intelligence, company-domain discovery and encrypted report integration).
 
-PR #88 is independent of the PR #89 → PR #90 dependency chain. Do not treat a passing feature-branch test as proof that the three branches are integrated on `main`. PR #90 remains draft. The live-smoke workflow now tests both HFT/market-making and crypto-payment company-domain research in a shared disposable database, but it has not been manually dispatched from the integrated default branch.
+Integrated main head: `d188b0d3cc054d6ff5361a521a635d731334c584`. Exact-main CI [#52843219470](https://github.com/Blacc07/BD-Master/actions/runs/52843219470) passed **1,565 tests** and dependency, action-pin, Terraform and GPG checks. Exact-main isolated restore/wrong-key drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
 
-**Current release status: NO-GO / NOT PRODUCTION READY.** Keep all PRs open until the owner approves integration. After integration, rerun exact-main CI, dispatch live smoke, complete the protected encrypted-state bootstrap and independent restore, and execute the four-opportunity real-prospect software shadow trial. No merge, production-state mutation, deployment or outreach is authorized by this handoff.
+**Release status: NO-GO / NOT PRODUCTION READY.** The manual live-source smoke has not been dispatched. The `production-state` branch was checked and is absent. The GitHub connector cannot inspect environment secret metadata; owner confirmation is still required. Production state bootstrap, two consecutive controlled runs, independent offline backup/fresh-target restore and the four-opportunity real-prospect shadow trial remain outstanding.
 
+The live-smoke workflow is `workflow_dispatch` only. The available connected GitHub actions in this session are read-oriented for workflow runs and do not provide a workflow-dispatch operation, so I cannot launch it from this connection. Do not substitute a claim of live acceptance. The production owner can dispatch it from GitHub Actions after confirming the intended source configuration. Keep schedules, reviewer API, outreach, trading, custody and payment execution disabled until all gates pass.
 
 ## Release scope decision — zero-budget batch release
 
@@ -35,7 +36,7 @@ Do not introduce SQL solely as a backup. SQLite remains the operational database
 
 ### First-release acceptance sequence
 
-1. PR #67 has been integrated into `main` as `9c2124cb8baa1ca0b3d9b97284de091a27f101d6`; verify main-branch CI before any production workflow dispatch.
+1. PRs #88, #89 and #90 have been integrated into `main` as the current release-candidate head `d188b0d3cc054d6ff5361a521a635d731334c584`; exact-main CI [#52843219470](https://github.com/Blacc07/BD-Master/actions/runs/52843219470) and isolated restore drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
 2. From main, run the manual public-source smoke workflow and inspect aggregate success/failure output; keep prospect details out of public logs.
 3. Run manual discovery only after the owner confirms the three protected environment secrets are configured and the production environment restricts deployment to main.
 4. Complete two consecutive controlled state runs and the isolated restore/wrong-key drill.
