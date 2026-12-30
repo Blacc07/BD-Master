@@ -230,3 +230,150 @@ def list_token_candidate_review_events(database_path: str | Path, candidate_id: 
         return [dict(row) for row in rows]
     finally:
         connection.close()
+
+
+
+def link_token_candidate_to_company(
+    database_path: str | Path,
+    candidate_id: int,
+    company_id: str,
+    *,
+    actor: str,
+    notes: str = "",
+    linked_at: str | None = None,
+) -> dict:
+    """Link a reviewed token to an existing company only after exact HTTPS domain corroboration.
+
+    This is an attribution/research link only: it never creates a company,
+    opportunity, qualification evidence, or outreach.
+    """
+    from urllib.parse import urlparse
+
+    if isinstance(candidate_id, bool) or not isinstance(candidate_id, int) or candidate_id < 1:
+        raise ValueError("candidate_id must be a positive integer")
+    if not isinstance(company_id, str) or not company_id.strip():
+        raise ValueError("company_id is required")
+    if not isinstance(actor, str) or not actor.strip():
+        raise ValueError("actor is required")
+    if not isinstance(notes, str):
+        raise ValueError("notes must be text")
+    timestamp = linked_at or datetime.now(timezone.utc).isoformat()
+    try:
+        parsed_time = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("linked_at must be timezone-aware ISO-8601") from exc
+    if parsed_time.tzinfo is None or parsed_time.utcoffset() is None:
+        raise ValueError("linked_at must include a timezone")
+    timestamp = parsed_time.astimezone(timezone.utc).isoformat()
+
+    def verified_host(value: str | None) -> str:
+        parsed = urlparse(value or "")
+        try:
+            valid_port = parsed.port in (None, 443)
+        except ValueError:
+            valid_port = False
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+                or parsed.password or not valid_port):
+            raise ValueError("Project and company websites must be credential-free HTTPS URLs")
+        return parsed.hostname.lower().removeprefix("www.").rstrip(".")
+
+    connection = sqlite3.connect(str(database_path))
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        candidate = connection.execute("""
+            SELECT token_candidate_id,project_url,review_status,qualification_usable
+            FROM token_discovery_candidates WHERE token_candidate_id=?
+        """, (candidate_id,)).fetchone()
+        if candidate is None:
+            raise ValueError(f"token candidate {candidate_id} does not exist")
+        if candidate["review_status"] != "IN_REVIEW":
+            raise ValueError("Token candidate must be IN_REVIEW before company attribution")
+        if candidate["qualification_usable"] != 0:
+            raise ValueError("Token candidates must remain non-qualifying")
+        company = connection.execute(
+            "SELECT company_id,website FROM companies WHERE company_id=?",
+            (company_id.strip(),),
+        ).fetchone()
+        if company is None:
+            raise ValueError(f"company {company_id} does not exist")
+        project_host = verified_host(candidate["project_url"])
+        company_host = verified_host(company["website"])
+        if project_host != company_host:
+            raise ValueError("Token project URL and registered company website domains do not match")
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS token_candidate_company_links (
+                link_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                token_candidate_id INTEGER NOT NULL UNIQUE,
+                company_id TEXT NOT NULL,
+                verified_domain TEXT NOT NULL,
+                actor TEXT NOT NULL,
+                notes TEXT NOT NULL DEFAULT '',
+                linked_at TEXT NOT NULL,
+                qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+                    CHECK(qualification_effect='NONE')
+            )
+        """)
+        connection.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_token_candidate_company_links_no_update
+            BEFORE UPDATE ON token_candidate_company_links
+            BEGIN SELECT RAISE(ABORT, 'token company attribution links are immutable'); END;
+        """)
+        connection.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_token_candidate_company_links_no_delete
+            BEFORE DELETE ON token_candidate_company_links
+            BEGIN SELECT RAISE(ABORT, 'token company attribution links are immutable'); END;
+        """)
+        existing = connection.execute(
+            "SELECT company_id FROM token_candidate_company_links WHERE token_candidate_id=?",
+            (candidate_id,),
+        ).fetchone()
+        if existing:
+            if existing["company_id"] == company_id.strip():
+                connection.commit()
+                return {"token_candidate_id": candidate_id, "company_id": company_id.strip(),
+                        "verified_domain": project_host, "status": "ALREADY_LINKED",
+                        "qualification_effect": "NONE", "companies_created": 0, "outreach_sent": False}
+            raise ValueError("Token candidate is already linked to a different company")
+        connection.execute("""
+            INSERT INTO token_candidate_company_links(
+                token_candidate_id,company_id,verified_domain,actor,notes,linked_at
+            ) VALUES(?,?,?,?,?,?)
+        """, (candidate_id, company_id.strip(), project_host, actor.strip()[:120],
+              notes.strip()[:2000], timestamp))
+        connection.execute("""
+            INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+            VALUES(?,?,?,?,?)
+        """, (company_id.strip(), "token_candidate_attributed_to_existing_company",
+              actor.strip()[:120], json.dumps({
+                  "token_candidate_id": candidate_id,
+                  "verified_domain": project_host,
+                  "qualification_effect": "NONE",
+                  "source": "manual_reviewed_exact_domain_match",
+              }, sort_keys=True), timestamp))
+        connection.commit()
+        return {"token_candidate_id": candidate_id, "company_id": company_id.strip(),
+                "verified_domain": project_host, "status": "LINKED",
+                "qualification_effect": "NONE", "companies_created": 0, "outreach_sent": False}
+    except BaseException:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def list_token_candidate_company_links(database_path: str | Path) -> list[dict]:
+    connection = sqlite3.connect(str(database_path))
+    connection.row_factory = sqlite3.Row
+    try:
+        try:
+            rows = connection.execute("""
+                SELECT link_id,token_candidate_id,company_id,verified_domain,actor,notes,linked_at,
+                       qualification_effect
+                FROM token_candidate_company_links ORDER BY link_id
+            """).fetchall()
+        except sqlite3.OperationalError:
+            return []
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
