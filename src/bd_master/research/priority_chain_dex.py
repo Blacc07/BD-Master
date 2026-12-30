@@ -284,7 +284,9 @@ class PriorityChainDexResearch:
                     "signal_count": len(external_signals),
                     "qualification_effect": "NONE",
                 }
-        except (OSError, ValueError, TimeoutError) as exc:
+        except Exception as exc:
+            # Feed/XML/provider failures remain unavailable and never become
+            # negative market evidence or abort the token research batch.
             feed_research = {
                 "status": "UNAVAILABLE",
                 "feed_count": 0,
