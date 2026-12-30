@@ -153,8 +153,11 @@ and homepage fetch failures.
 The `--web-search` option runs the free DuckDuckGo domain discovery stage first.
 It accepts an optional `--pipeline market_making_hft` or
 `--pipeline crypto_payments` filter and a bounded `--max-queries` (1–12).
-It then performs the bounded homepage identity research and assembles the
-service/contact prospect report. Thus one command can run search → domain
+The selected pipeline filter is applied consistently to domain-candidate
+homepage fetches, first-party identity retrieval, and the resulting report; a
+HFT/market-making run cannot consume crypto-payment candidates and vice versa.
+The JSON and CSV exports retain the originating `source_pipeline` for each
+identity candidate. Thus one command can run search → pipeline-scoped domain
 candidate persistence → first-party identity extraction → HFT/liquidity/payment
 research → public contact discovery → JSON/CSV export. Search-result domains
 remain unverified leads until the same-domain JSON-LD identity candidate exists;
