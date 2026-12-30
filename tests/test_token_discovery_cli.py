@@ -161,13 +161,13 @@ def test_company_seed_hypotheses_are_derived_from_token_metadata_without_claimin
             "token_name": "Example Protocol",
             "chain_id": "ethereum",
             "token_address": address,
-            "project_url": "https://example.org",
+            "links": [{"type": "website", "url": "https://example.org"}],
         },
         {
             "token_name": "Example Protocol",
             "chain_id": "ethereum",
             "token_address": address,
-            "project_url": "https://example.org",
+            "links": [{"type": "website", "url": "https://example.org"}],
         },
         {
             "token_name": "No website",
@@ -192,7 +192,7 @@ def test_cli_automatically_researches_project_website_attribution_hypotheses(mon
         "token_symbol": "EXM",
         "chain_id": "ethereum",
         "token_address": address,
-        "project_url": "https://example.org",
+        "links": [{"type": "website", "url": "https://example.org"}],
     }
 
     class FakeDiscovery:
