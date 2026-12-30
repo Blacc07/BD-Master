@@ -49,7 +49,7 @@ The reference repositories advertise Apache 2.0. This implementation adapts gene
 
 ## Search accuracy correction
 
-The earlier suggestions named ProspectFinder and Lead Search Agent as though they were verified repository matches. A reproducible exact-name GitHub repository inspection did not establish those as the specific projects previously described. They are therefore withdrawn as implementation references. OpenOutreach / OpenOutFind / OpenOutSend are the verified primary reference set for this review.
+The earlier suggestions named ProspectFinder and Lead Search Agent without giving reproducible repository paths. The exact ProspectFinder candidate remains unverified and is withdrawn. Lead Search Agent is now grounded to the actual repository listed above (kandarpa02/lead_agent); it is a valid secondary reference, but it is not the exact generic project description from the earlier answer. OpenOutreach / OpenOutFind / OpenOutSend remain the closest integrated finder-and-sender reference set.
 
 
 ## One-command BD Master workflow
