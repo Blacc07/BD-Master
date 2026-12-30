@@ -16,10 +16,10 @@ _EVM = re.compile(r"^0x[a-fA-F0-9]{40}$")
 _SOLANA = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
 _CHAIN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 _ROLE_PATTERNS = {
-    "ISSUER": re.compile(r"\\b(issued|issues|issuer|issuance|token issuer)\\b", re.I),
-    "DEVELOPER": re.compile(r"\\b(developed|develops|developer|built|builds)\\b", re.I),
-    "OPERATOR": re.compile(r"\\b(operates|operator|operated by|maintains|maintained by)\\b", re.I),
-    "ECOSYSTEM_AFFILIATE": re.compile(r"\\b(ecosystem|foundation|governance|community)\\b", re.I),
+    "ISSUER": re.compile(r"\b(issued|issues|issuer|issuance|token issuer)\\b", re.I),
+    "DEVELOPER": re.compile(r"\b(developed|develops|developer|built|builds)\\b", re.I),
+    "OPERATOR": re.compile(r"\b(operates|operator|operated by|maintains|maintained by)\\b", re.I),
+    "ECOSYSTEM_AFFILIATE": re.compile(r"\b(ecosystem|foundation|governance|community)\\b", re.I),
 }
 
 
