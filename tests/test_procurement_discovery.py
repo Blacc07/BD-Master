@@ -27,7 +27,7 @@ def test_procurement_search_inspects_only_allowlisted_https_source(monkeypatch):
         return {
             "source_url": page_url,
             "page_title": "Call for market-making proposals",
-            "text": "The DAO invites external market makers to submit proposals for its token markets.",
+            "text": "Example DAO invites external market makers to submit proposals for its token markets.",
             "retrieved_at": "2026-12-30T12:00:00+00:00",
             "published_at": "2026-12-28T10:00:00+00:00",
         }
@@ -146,3 +146,31 @@ def test_old_open_rfp_is_marked_historical(monkeypatch):
     )
     assert report["candidates"][0]["procurement_status"] == "HISTORICAL"
     assert report["candidates"][0]["buying_intent_class"] == "HISTORICAL_NEED"
+
+
+def test_allowlisted_forum_does_not_attribute_other_projects_procurement_to_company(monkeypatch):
+    provider = SearchProvider([
+        {"title": "Market maker RFP", "url": "https://forum.example.org/t/42",
+         "snippet": "Example DAO market maker RFP"},
+    ])
+    monkeypatch.setattr(
+        "bd_master.research.procurement_discovery.inspect_first_party_page",
+        lambda *_: {
+            "source_url": "https://forum.example.org/t/42",
+            "page_title": "Market maker RFP",
+            "text": "Another DAO invites external market makers to submit proposals for its token markets.",
+            "retrieved_at": "2026-12-30T12:00:00+00:00",
+            "published_at": "2026-12-28T10:00:00+00:00",
+        },
+    )
+    report = discover_procurement_candidates(
+        company_id="company-1", company_name="Example DAO",
+        official_website="https://example.org", opportunity_type="market_making",
+        trusted_source_domains=("forum.example.org",), provider=provider,
+    )
+    assert report["candidate_count"] == 1
+    candidate = report["candidates"][0]
+    assert candidate["source_attribution_verified"] is True
+    assert candidate["buyer_entity"] is None
+    assert candidate["buying_intent_class"] == "UNKNOWN"
+    assert candidate["hard_gate_satisfied"] is False
