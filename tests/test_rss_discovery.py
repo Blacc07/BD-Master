@@ -186,3 +186,84 @@ def test_adapter_filters_by_pipeline_and_deduplicates():
     signals = adapter.discover(Pipeline.MARKET_MAKING_HFT)
     assert len(signals) == 1
     assert signals[0].pipeline == Pipeline.MARKET_MAKING_HFT
+
+
+def test_discover_with_report_keeps_healthy_feeds_when_another_feed_fails():
+    import urllib.error
+
+    healthy = RSSFeedConfig(
+        "Healthy HFT", "https://healthy.example/rss", Pipeline.MARKET_MAKING_HFT,
+        ("market making",),
+    )
+    unavailable = RSSFeedConfig(
+        "Unavailable payments", "https://offline.example/rss", Pipeline.CRYPTO_PAYMENTS,
+        ("stablecoin payments",),
+    )
+
+    def fetch(url):
+        if "offline" in url:
+            raise urllib.error.URLError("private provider detail must not leak")
+        return RSS
+
+    adapter = RSSDiscoveryAdapter(
+        [healthy, unavailable], fetcher=fetch, requests_per_second=10000,
+        max_attempts=1, sleeper=lambda _: None,
+    )
+    report = adapter.discover_with_report()
+
+    assert report["status"] == "PARTIAL"
+    assert report["selected_feed_count"] == 2
+    assert report["completed_feed_count"] == 1
+    assert report["unavailable_feed_count"] == 1
+    assert report["discovered_signal_count"] == 1
+    assert report["feeds"][0]["status"] == "COMPLETED"
+    assert report["feeds"][0]["signal_count"] == 1
+    assert report["feeds"][1]["status"] == "UNAVAILABLE"
+    assert report["feeds"][1]["signal_count"] is None
+    assert report["feeds"][1]["error_type"] == "URLError"
+    assert "private provider detail" not in str(report)
+
+
+def test_discover_with_report_distinguishes_empty_success_from_outage():
+    empty = RSSFeedConfig(
+        "Healthy but no matches", "https://empty.example/rss",
+        Pipeline.CRYPTO_PAYMENTS, ("stablecoin payments",),
+    )
+    unavailable = RSSFeedConfig(
+        "Unavailable", "https://offline.example/rss",
+        Pipeline.CRYPTO_PAYMENTS, ("stablecoin payments",),
+    )
+
+    def fetch(url):
+        if "offline" in url:
+            raise OSError("offline")
+        return RSS
+
+    adapter = RSSDiscoveryAdapter(
+        [empty, unavailable], fetcher=fetch, max_attempts=1,
+        requests_per_second=10000, sleeper=lambda _: None,
+    )
+    report = adapter.discover_with_report(Pipeline.CRYPTO_PAYMENTS)
+
+    assert report["status"] == "PARTIAL"
+    assert report["feeds"][0]["status"] == "COMPLETED"
+    assert report["feeds"][0]["signal_count"] == 0
+    assert report["feeds"][1]["status"] == "UNAVAILABLE"
+    assert report["feeds"][1]["signal_count"] is None
+
+
+def test_discover_with_report_reports_all_sources_unavailable():
+    feed = RSSFeedConfig(
+        "Offline", "https://offline.example/rss",
+        Pipeline.MARKET_MAKING_HFT, ("market making",),
+    )
+    adapter = RSSDiscoveryAdapter(
+        [feed], fetcher=lambda _: (_ for _ in ()).throw(OSError("offline")),
+        max_attempts=1, sleeper=lambda _: None,
+    )
+    report = adapter.discover_with_report()
+
+    assert report["status"] == "UNAVAILABLE"
+    assert report["completed_feed_count"] == 0
+    assert report["unavailable_feed_count"] == 1
+    assert report["discovered_signal_count"] == 0
