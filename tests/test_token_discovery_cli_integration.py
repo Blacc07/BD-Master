@@ -76,3 +76,9 @@ def test_main_cli_exposes_attribution_and_public_company_contact_research():
     assert args.company_contacts is True
     assert args.company_seeds == "companies.json"
     assert args.cex_orderbooks is True
+
+def test_main_cli_exposes_company_prospect_csv_export():
+    args = build_parser().parse_args([
+        "token-discovery", "--company-prospects-csv", "exports/company-prospects.csv",
+    ])
+    assert args.company_prospects_csv == "exports/company-prospects.csv"
