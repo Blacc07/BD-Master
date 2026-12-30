@@ -88,6 +88,12 @@ SIGNAL_TYPES = frozenset({
     "HIRING", "LEADERSHIP_CHANGE", "PRODUCT_LAUNCH", "EXISTING_PROVIDER",
     "PROVIDER_TERMINATION", "LISTING_ANNOUNCEMENT", "INTERNAL_CAPABILITY_BUILD",
 })
+PUBLIC_PROFILE_HOSTS = frozenset({
+    "linkedin.com", "x.com", "twitter.com", "github.com", "gitlab.com",
+    "medium.com", "mirror.xyz", "warpcast.com", "farcaster.xyz",
+    "speakerdeck.com", "ethglobal.com", "devpost.com", "lu.ma",
+})
+
 CONTACT_CHANNEL_TYPES = frozenset({
     "OFFICIAL_WORK_EMAIL", "OFFICIAL_CONTACT_FORM", "OFFICIAL_TELEGRAM",
     "OFFICIAL_X_PROFILE", "PUBLIC_LINKEDIN_PROFILE", "OFFICIAL_BUSINESS_PHONE",
