@@ -89,8 +89,6 @@ def _entry_reference_urls(entry: ET.Element, article_url: str, *, limit: int = 5
         local = _local_name(child.tag)
         if local == "link":
             raw_candidates.append(child.attrib.get("href") or (child.text or ""))
-        elif local == "source":
-            raw_candidates.append(child.attrib.get("url") or "")
         # RSS descriptions often contain HTML in CDATA. Extract href attributes
         # without rendering or fetching the markup.
         for fragment in child.itertext():
