@@ -90,7 +90,7 @@ def test_invalid_metadata_is_filtered_and_missing_metrics_do_not_erase_values(tm
     persist_token_candidates(db, [updated], observed_at=observed)
     item = list_token_candidates(db)["candidates"][0]
 
-    assert item["token_name"] is None
+    assert item["token_name"] == "Example Protocol"
     assert item["signals"] == ["good"]
     assert item["source_urls"] == ["https://example.org"]
     assert item["market_observations"]["liquidity_usd"] == 1000
