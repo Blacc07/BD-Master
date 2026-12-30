@@ -26,6 +26,7 @@ from bd_master.research.company_prospect_report import build_company_prospect_re
 from bd_master.research.company_payment_prospecting import research_company_payment_opportunities
 from bd_master.research.registered_company_opportunities import (
     build_registered_company_prospect_report, build_discovered_domain_prospect_report,
+    research_unreviewed_domain_candidates,
 )
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import (
@@ -1182,6 +1183,8 @@ def build_parser() -> argparse.ArgumentParser:
     discovered_domain_research.add_argument("--limit", type=int, default=50)
     discovered_domain_research.add_argument("--output", help="Optional JSON report path")
     discovered_domain_research.add_argument("--csv", help="Optional spreadsheet-friendly CSV path")
+    discovered_domain_research.add_argument("--research-domains", action="store_true", help="Fetch all bounded unreviewed domain candidates before building the report")
+    discovered_domain_research.add_argument("--persist", action="store_true", help="Persist homepage observations and identity candidates; required with --research-domains")
 
     verification_list = subparsers.add_parser(
         "first-party-verifications",
@@ -1968,7 +1971,14 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "research-discovered-company-domains":
         _repository(args)
+        if args.research_domains and not args.persist:
+            parser.error("--research-domains requires explicit --persist")
+        domain_research = None
+        if args.research_domains:
+            domain_research = research_unreviewed_domain_candidates(args.db, limit=args.limit)
         result = build_discovered_domain_prospect_report(args.db, limit=args.limit)
+        if domain_research is not None:
+            result["domain_research"] = domain_research
         rendered = json.dumps(result, indent=2, ensure_ascii=False)
         if args.output:
             write_json_output(args.output, rendered)
