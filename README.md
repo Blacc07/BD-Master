@@ -376,15 +376,15 @@ gh auth status
 If GitHub CLI is missing, unauthenticated, or the supplied label differs from the verified login, the review command fails closed. This is a CLI-level identity binding, not a complete multi-user authorization service: repository methods can still be called directly by trusted Python code, and anyone with unrestricted database-file access can bypass application-level controls. Production deployment must run reviews through a controlled service identity boundary, restrict direct database access, enforce reviewer roles, and retain independently protected audit backups.
 
 
-## External buying-mandate qualification gate
+## External buying-mandate evidence
 
-A company is not a qualified buyer merely because it launches a token, lists on an exchange, hires trading engineers, describes a liquidity problem, announces a partnership, or sells market-making/payment services itself. Those are discovery or review clues only.
+A company is not a confirmed buyer merely because it launches a token, lists on an exchange, hires trading engineers, describes a liquidity problem, announces a partnership, or sells market-making/payment services itself. Those are discovery or service-fit clues, not proof of procurement.
 
-Both service pipelines now require a separately reviewed `external_buying_mandate` evidence claim before an autonomous decision can become submission-eligible. The claim must be supported by a fresh, source-attributed excerpt that explicitly shows the prospect is seeking or procuring an outside provider, such as:
-- A published RFP, tender, or request for proposal for market making, external liquidity management, HFT/execution, crypto-payment processing, or payment integration.
-- An explicit statement that the company is seeking, selecting, or appointing an external market maker, liquidity manager, execution provider, or crypto-payment infrastructure vendor.
-- A published vendor-selection or procurement notice naming the relevant external service need.
+BD Master keeps two concepts separate:
 
-Generic hiring, token launch/listing, market expansion, product roadmaps, provider-side marketing, a vendor announcing its own partnership, or a company merely describing its existing product cannot satisfy the gate. Such signals can remain in discovery/review queues. The evidence excerpt must establish the buying organisation and its external-provider intent; a matching keyword alone is insufficient.
+- **Automatically qualified prospect:** a verified company with an evidenced business weakness or service opportunity. This is eligible for the lead-generation pipeline under the configured evidence, freshness, identity and service-fit rules. A published RFP or external buying mandate is not required.
+- **Confirmed external buying mandate:** a separate evidence field set only when fresh, source-attributed evidence explicitly shows the company is seeking or procuring an outside provider. Examples include a published RFP, tender, vendor-selection notice, or explicit appointment search.
 
-The gate applies to `market_making_hft` (including HFT, market making and CEX/DEX liquidity management) and `crypto_payments`. Existing identity, activity, independent-source, freshness, confidence, and commercial checks remain in force. Missing buying-mandate evidence blocks submission; a high score cannot override it. This is a qualification control, not an outreach action.
+Generic hiring, token launch/listing, market expansion, product roadmaps, provider-side marketing, vendor-announced partnerships, or a company merely describing its existing product cannot establish a buying mandate. Missing mandate evidence means buyer intent is unknown; it does not invalidate an otherwise qualified prospect.
+
+The mandate evidence remains available to downstream prioritisation and reporting. It does not trigger outreach, and it does not become a prerequisite for lead discovery or automatic business-weakness qualification.
