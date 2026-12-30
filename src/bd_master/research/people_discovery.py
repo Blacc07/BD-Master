@@ -252,6 +252,10 @@ def extract_company_people_candidates(*, official_website: str, company_name: st
                 if not isinstance(value, str) or len(value) > 2048:
                     continue
                 parsed_profile = urlparse(value)
+                try:
+                    profile_port = parsed_profile.port
+                except ValueError:
+                    continue
                 host = (parsed_profile.hostname or "").lower().removeprefix("www.")
                 allowed_profile_hosts = {
                     "linkedin.com", "x.com", "twitter.com", "github.com", "gitlab.com",
@@ -260,7 +264,7 @@ def extract_company_people_candidates(*, official_website: str, company_name: st
                 }
                 if (parsed_profile.scheme == "https" and host in allowed_profile_hosts
                         and parsed_profile.username is None and parsed_profile.password is None
-                        and parsed_profile.port in (None, 443) and not parsed_profile.query):
+                        and profile_port in (None, 443) and not parsed_profile.query):
                     profiles.append(value.split("#", 1)[0])
                 if len(profiles) >= 10:
                     break
