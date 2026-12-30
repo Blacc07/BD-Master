@@ -102,7 +102,7 @@ def export_submissions_jsonl(submissions: list[dict], destination: str | Path) -
 
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = "".join(line + "\\n" for line in lines)
+    payload = "".join(line + "\n" for line in lines)
     temporary = path.with_name(path.name + ".tmp")
     try:
         temporary.write_text(payload, encoding="utf-8")
