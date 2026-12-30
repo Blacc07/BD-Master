@@ -226,3 +226,17 @@ class PriorityChainDexResearch:
                 "Hyperliquid native perpetual order book, funding, open interest and liquidations"
             )
         return result
+
+
+    def discover_geckoterminal_pools(
+        self, network_ids: list[str], *, include_trending: bool = True,
+        max_networks: int = 3,
+    ) -> dict:
+        """Discover new/trending DEX pools; never qualifies a token or issuer."""
+        from bd_master.sources.geckoterminal_pool_discovery import GeckoTerminalPoolDiscovery
+
+        adapter = GeckoTerminalPoolDiscovery()
+        return adapter.discover(
+            network_ids, include_trending=include_trending,
+            max_networks=max_networks,
+        )
