@@ -1985,7 +1985,7 @@ def main(argv: list[str] | None = None) -> None:
         if args.web_search:
             web_search_report = discover_new_company_domains_from_web(
                 args.db, pipeline=args.pipeline, persist=True,
-                max_queries=args.max_queries, max_results_per_query=args.limit,
+                max_queries=args.max_queries, max_results_per_query=args.search_results_per_query,
             )
         domain_research = None
         if args.research_domains or args.web_search:
