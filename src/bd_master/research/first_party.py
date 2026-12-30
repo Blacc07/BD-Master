@@ -369,7 +369,7 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
     allowed_purposes = {
         "company", "product", "institutional", "team", "leadership",
         "issuer_asset_registry", "reserve_transparency", "redemption",
-        "market_activity", "payment_infrastructure",
+        "market_activity", "payment_infrastructure", "contact",
     }
     if purpose not in allowed_purposes:
         raise ValueError(f"purpose must be one of: {', '.join(sorted(allowed_purposes))}")
@@ -403,8 +403,11 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
     except (HTTPError, URLError, TimeoutError) as exc:
         raise ValueError(f"Could not retrieve first-party page: {exc}") from exc
 
+    html = raw.decode(charset, errors="replace")
     parser = _TextExtractor()
-    parser.feed(raw.decode(charset, errors="replace"))
+    parser.feed(html)
+    link_parser = _LinkExtractor()
+    link_parser.feed(html)
     safe_text_parts = _safe_text_fragments(parser.text_parts)
     safe_title_parts = _safe_text_fragments(parser.title_parts)
     text = " ".join(safe_text_parts)
@@ -424,6 +427,11 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
         "text": text[:20000],
         "truncated": len(text) > 20000,
         "structured_data": parser.structured_data[:20],
+        "links": [
+            {"href": href, "label": label}
+            for href, label in link_parser.links[:200]
+        ],
+        "form_actions": link_parser.form_actions[:50],
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
         "published_at": published_at,
         "review_status": "UNREVIEWED",
@@ -438,16 +446,22 @@ class _LinkExtractor(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.links: list[tuple[str, str]] = []
+        self.form_actions: list[str] = []
         self._href: str | None = None
         self._text: list[str] = []
         self._skip_depth = 0
 
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
+        attributes = dict(attrs)
         if tag in {"script", "style", "noscript", "svg"}:
             self._skip_depth += 1
+        if tag == "form" and not self._skip_depth:
+            action = attributes.get("action", "")
+            if isinstance(action, str) and len(action) <= 2048 and not _contains_secret_material(action):
+                self.form_actions.append(action.strip())
         if tag == "a" and not self._skip_depth:
-            self._href = dict(attrs).get("href")
+            self._href = attributes.get("href")
             self._text = []
 
     def handle_endtag(self, tag):
@@ -501,6 +515,10 @@ _PAGE_KEYWORDS = {
         "payment infrastructure", "crypto payments", "merchant payments",
         "payment api", "payment processing", "settlement", "payouts",
         "accept payments", "merchant services", "checkout",
+    ),
+    "public_contact_channels": (
+        "contact", "contact us", "get in touch", "partnerships", "business enquiries",
+        "business inquiries", "sales", "support", "merchant contact", "talk to sales",
     ),
 }
 
