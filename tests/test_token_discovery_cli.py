@@ -92,6 +92,7 @@ def test_cli_sorts_and_summarizes_automatically_qualified_prospects(monkeypatch,
     assert report["priority_band_counts"] == {"HIGH": 1, "MEDIUM": 1, "LOW": 0}
     assert report["safety"]["market_gap_prospect_qualification_automatic"] is True
     assert report["safety"]["qualification_usable"] is False
+    assert report["company_prospects"]["company_count"] == 0
 
 
 
