@@ -224,16 +224,22 @@ class DexScreenerTokenPairs:
                 matched_addresses = {base_address, quote_address}
             if requested not in matched_addresses:
                 continue
-            liquidity = item.get("liquidity") or {}
-            volume = item.get("volume") or {}
-            txns = item.get("txns") or {}
-            h24_txns = txns.get("h24") or {}
+            # Provider payloads are untrusted and nested objects may be
+            # absent or malformed. Missing/malformed containers mean unknown
+            # metrics, not a request failure or fabricated zero.
+            liquidity = item.get("liquidity") if isinstance(item.get("liquidity"), dict) else {}
+            volume = item.get("volume") if isinstance(item.get("volume"), dict) else {}
+            txns = item.get("txns") if isinstance(item.get("txns"), dict) else {}
+            h24_txns = txns.get("h24") if isinstance(txns.get("h24"), dict) else {}
+            dex_id = item.get("dexId")
+            pair_address = item.get("pairAddress")
+            created_at = item.get("pairCreatedAt")
             pairs.append({
                 "chain_id": item.get("chainId"),
-                "dex_id": item.get("dexId"),
+                "dex_id": dex_id[:80] if isinstance(dex_id, str) else None,
                 "pair_address": (
-                    item.get("pairAddress")[:256]
-                    if isinstance(item.get("pairAddress"), str) and item.get("pairAddress")
+                    pair_address[:256]
+                    if isinstance(pair_address, str) and pair_address
                     else None
                 ),
                 # Provider response URLs are untrusted metadata. Never persist
@@ -261,7 +267,7 @@ class DexScreenerTokenPairs:
                     _finite_nonnegative(h24_txns["sells"], "txns.h24.sells", integer=True)
                     if h24_txns.get("sells") is not None else None
                 ),
-                "pair_created_at_ms": item.get("pairCreatedAt"),
+                "pair_created_at_ms": (created_at if isinstance(created_at, int) and not isinstance(created_at, bool) and created_at > 0 else None),
             })
         pairs.sort(
             key=lambda pair: pair["liquidity_usd"] if pair["liquidity_usd"] is not None else -1,
