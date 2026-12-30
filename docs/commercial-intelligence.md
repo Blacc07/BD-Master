@@ -41,16 +41,16 @@ The current first release does not yet include a public search-engine fallback f
 
 ## Public contact-channel waterfall
 
-Contact channels can be recorded from explicitly published sources:
+Discover contact routes from the official homepage and up to four linked contact/partnership pages:
 
-1. Official company contact and partnerships pages.
-2. Official project announcements.
-3. Official social profiles linked by the project.
-4. Public governance documentation.
-5. Public professional profiles that publish a business contact route.
-6. Official press releases and company documents.
+```bash
+python -m bd_master commercial-intelligence contact-discover COMPANY_ID --max-pages 3 --fail-on-error
+python -m bd_master commercial-intelligence contact-list COMPANY_ID
+```
 
-Use `contact-add` with a JSON file that includes the company ID and an array of source-backed channels:
+The bounded extractor records only generic role mailboxes on the company's domain, explicitly published business phone numbers, actual HTML form actions, and company/social profiles linked from the official site (LinkedIn company pages, X and Telegram). It does not retain named personal email addresses, guess aliases, submit forms, fetch external profiles or send messages. Every result is a source-linked unreviewed candidate.
+
+Manual evidence intake is also available for channels found by a human reviewer. Use `contact-add` with a JSON file that includes the company ID and an array of source-backed channels:
 
 ```json
 {
@@ -134,7 +134,7 @@ The current implementation is a bounded research and candidate-persistence found
 - Public search fallback for founders and decision-maker discovery.
 - GitHub organisation/repository research with strict role separation.
 - Cross-company person identity and role history with current/former verification.
-- Complete contact-channel refresh and authenticated reviewer decision workflows for the new tables.
+- Stale contact-channel refresh and authenticated reviewer decision workflows for the new tables.
 - Service-specific provider lifecycle refresh and RFP deadline/closure detection.
 - Source-aware daily refresh, cache/retry policy and source licensing registry.
 - Full 40-project commercial acceptance exercise (10 per service opportunity type), including human-reviewed positives, negatives, historical examples and false-positive metrics.
