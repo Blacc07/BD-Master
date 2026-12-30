@@ -194,17 +194,17 @@ def test_discovered_domain_cli_can_run_free_search_through_contact_research(monk
     monkeypatch.setattr(cli, "build_discovered_domain_prospect_report", lambda database, limit: expected)
     cli.main([
         "research-discovered-company-domains", "--db", "leads.sqlite3",
-        "--limit", "10", "--max-queries", "4", "--pipeline", "crypto_payments",
-        "--web-search", "--persist",
+        "--limit", "50", "--max-queries", "4", "--search-results-per-query", "7",
+        "--pipeline", "crypto_payments", "--web-search", "--persist",
     ])
     result = json.loads(capsys.readouterr().out)
     assert calls == [
         "init",
         ("web", "leads.sqlite3", {
             "pipeline": "crypto_payments", "persist": True,
-            "max_queries": 4, "max_results_per_query": 10,
+            "max_queries": 4, "max_results_per_query": 7,
         }),
-        ("homepage", "leads.sqlite3", 10),
+        ("homepage", "leads.sqlite3", 50),
     ]
     assert result["web_search_candidates_discovered"] == 4
     assert result["web_search_candidates_persisted"] == 3
