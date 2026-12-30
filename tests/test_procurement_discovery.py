@@ -174,3 +174,53 @@ def test_allowlisted_forum_does_not_attribute_other_projects_procurement_to_comp
     assert candidate["buyer_entity"] is None
     assert candidate["buying_intent_class"] == "UNKNOWN"
     assert candidate["hard_gate_satisfied"] is False
+
+
+def test_canonical_cex_dex_opportunity_maps_to_liquidity_service(monkeypatch):
+    provider = SearchProvider([
+        {"title": "Liquidity manager procurement", "url": "https://example.org/procurement",
+         "snippet": "Example Fintech seeks an external liquidity manager."},
+    ])
+    monkeypatch.setattr(
+        "bd_master.research.procurement_discovery.inspect_first_party_page",
+        lambda _official, url, _purpose: {
+            "source_url": url,
+            "page_title": "Liquidity manager procurement",
+            "text": "Example Fintech seeks an external liquidity manager for its new CEX trading pairs.",
+            "retrieved_at": "2026-12-30T12:00:00+00:00",
+            "published_at": "2026-12-29T12:00:00+00:00",
+        },
+    )
+    report = discover_procurement_candidates(
+        company_id="company-1", company_name="Example Fintech",
+        official_website="https://example.org", opportunity_type="cex_dex_liquidity",
+        provider=provider,
+    )
+    assert report["opportunity_type"] == "cex_dex_liquidity"
+    assert report["service_id"] == "cex-dex-liquidity-management"
+    assert report["candidate_count"] == 1
+
+
+def test_canonical_crypto_payments_opportunity_maps_to_payment_service(monkeypatch):
+    provider = SearchProvider([
+        {"title": "Stablecoin payment provider RFP", "url": "https://example.org/payments-rfp",
+         "snippet": "Example Fintech seeks an external payment processor."},
+    ])
+    monkeypatch.setattr(
+        "bd_master.research.procurement_discovery.inspect_first_party_page",
+        lambda _official, url, _purpose: {
+            "source_url": url,
+            "page_title": "Stablecoin payment provider RFP",
+            "text": "Example Fintech seeks an external payment processor for stablecoin settlement.",
+            "retrieved_at": "2026-12-30T12:00:00+00:00",
+            "published_at": "2026-12-29T12:00:00+00:00",
+        },
+    )
+    report = discover_procurement_candidates(
+        company_id="company-1", company_name="Example Fintech",
+        official_website="https://example.org",
+        opportunity_type="crypto_payments_integration", provider=provider,
+    )
+    assert report["opportunity_type"] == "crypto_payments_integration"
+    assert report["service_id"] == "crypto-payment-infrastructure"
+    assert report["candidate_count"] == 1
