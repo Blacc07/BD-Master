@@ -76,17 +76,34 @@ class _TTLJsonCache:
 
 def _read_json(url: str, *, not_found_is_none: bool = False):
     request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    try:
-        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-            if "json" not in response.headers.get("Content-Type", "").lower():
-                raise ResearchSourceUnavailable("Source returned a non-JSON content type")
-            raw = response.read(MAX_RESPONSE_BYTES + 1)
-    except HTTPError as exc:
-        if not_found_is_none and exc.code == 404:
-            return None
-        raise ResearchSourceUnavailable(f"Public source HTTP error: {exc.code}") from exc
-    except (URLError, TimeoutError, OSError) as exc:
-        raise ResearchSourceUnavailable(f"Public source unavailable: {exc}") from exc
+    raw = None
+    # Small bounded backoff for transient throttling/provider failures. Never
+    # spin indefinitely or sleep according to an untrusted unbounded header.
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+                if "json" not in response.headers.get("Content-Type", "").lower():
+                    raise ResearchSourceUnavailable("Source returned a non-JSON content type")
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+            break
+        except HTTPError as exc:
+            if not_found_is_none and exc.code == 404:
+                return None
+            if exc.code not in {429, 500, 502, 503, 504} or attempt == 2:
+                raise ResearchSourceUnavailable(f"Public source HTTP error: {exc.code}") from exc
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            try:
+                delay = float(retry_after) if retry_after is not None else 0.25 * (2 ** attempt)
+            except (TypeError, ValueError):
+                delay = 0.25 * (2 ** attempt)
+            exc.close()
+            time.sleep(min(2.0, max(0.0, delay)))
+        except (URLError, TimeoutError, OSError) as exc:
+            if attempt == 2:
+                raise ResearchSourceUnavailable(f"Public source unavailable: {exc}") from exc
+            time.sleep(0.25 * (2 ** attempt))
+    if raw is None:
+        raise ResearchSourceUnavailable("Public source did not return a response")
     if len(raw) > MAX_RESPONSE_BYTES:
         raise ResearchSourceUnavailable("Public source response exceeded 2 MB")
     try:
