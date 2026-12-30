@@ -469,6 +469,7 @@ def test_dexscreener_market_metrics_preserve_decimal_string_precision():
 def test_public_json_reader_retries_rate_limit_with_bounded_retry_after(monkeypatch):
     from decimal import Decimal
     from email.message import Message
+    from io import BytesIO
     from urllib.error import HTTPError
     import bd_master.sources.contract_and_dex_research as module
 
@@ -505,7 +506,7 @@ def test_public_json_reader_caps_retry_after_and_stops_after_bounded_attempts(mo
         calls.append(timeout)
         headers = Message()
         headers["Retry-After"] = "3600"
-        raise HTTPError(request.full_url, 429, "rate limited", headers, None)
+        raise HTTPError(request.full_url, 429, "rate limited", headers, BytesIO())
     monkeypatch.setattr(module, "urlopen", always_throttled)
     monkeypatch.setattr(module.time, "sleep", sleeps.append)
     with pytest.raises(ResearchSourceUnavailable, match="HTTP error: 429"):
