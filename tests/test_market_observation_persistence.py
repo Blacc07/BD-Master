@@ -141,3 +141,50 @@ def test_database_rejects_invalid_market_measurement_periods(
     with pytest.raises(ValueError, match=message):
         repository.save_market_observations([invalid])
     assert repository.list_market_observations() == []
+
+
+def test_dex_observation_collection_persists_real_repository_evidence_rows(tmp_path):
+    from bd_master.research.priority_chain_dex import PriorityChainDexResearch
+
+    repository = _repo(tmp_path)
+    with repository._connect() as connection:
+        connection.execute(
+            """INSERT INTO data_providers(
+               provider_id,provider_name,provider_category,access_model,
+               commercial_use_status,notes)
+               VALUES('dexscreener','DEX Screener','DEX','PUBLIC_NO_KEY','REVIEW_REQUIRED','fixture')"""
+        )
+
+    class FakeDexScreener:
+        def fetch_pairs(self, chain, token):
+            return {
+                "observed_at": datetime.now(timezone.utc).isoformat(),
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/" + token,
+                "pairs": [{
+                    "dex_id": "uniswap",
+                    "pair_address": "0x" + "b" * 40,
+                    "pair_url": "https://dexscreener.com/ethereum/pair",
+                    "liquidity_usd": 12345.0,
+                    "volume_24h_usd": 6789.0,
+                    "buys_24h": 23,
+                    "sells_24h": 19,
+                    "price_usd": 1.75,
+                }],
+            }
+
+    research = PriorityChainDexResearch(adapter=FakeDexScreener())
+    ids = research.persist_dex_market_observations(
+        repository, "eip155:1", "0x" + "a" * 40
+    )
+    rows = repository.list_market_observations(
+        network_id="eip155:1", asset_identifier="0x" + "a" * 40
+    )
+    assert len(ids) == 5
+    assert len(rows) == 5
+    assert {row["provider_id"] for row in rows} == {"dexscreener"}
+    assert {row["venue_id"] for row in rows} == {"uniswap:0x" + "b" * 40}
+    assert all(row["verification_status"] == "UNVERIFIED" for row in rows)
+    assert all(row["freshness_status"] == "FRESH" for row in rows)
+    assert {row["source_url"] for row in rows} == {
+        "https://dexscreener.com/ethereum/pair"
+    }
