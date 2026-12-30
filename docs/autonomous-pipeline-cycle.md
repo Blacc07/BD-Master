@@ -40,14 +40,14 @@ For the authenticated no-human-review mode, provision `BD_MASTER_ANALYST_KEY` th
 python -m bd_master run-cycle --db bd_master.sqlite3 --autonomous
 ```
 
-`--autonomous` implies persistence and qualification, requires the authenticated analyst credential, and prints only the latest qualified leads. Each lead includes evidence-backed business opportunity themes and source references. Intermediate candidates, rejected assessments, and audit details remain internal; they are not included in the lead feed. The `submissions` command provides the same qualified-only list without running a new cycle. Use `--qualified-only` with other cycle modes when you want the same output filtering without enabling autonomous persistence.
+`--autonomous` implies persistence and qualification, adds the free DuckDuckGo HTML/Lite prospect-search adapter for each selected pipeline (up to six bounded queries per pipeline), requires the authenticated analyst credential, and prints only the latest qualified leads. Web results enter the ordinary identity-matching and first-party research flow; they are not qualified directly. Each lead includes evidence-backed business opportunity themes and source references. Intermediate candidates, rejected assessments, and audit details remain internal; they are not included in the lead feed. The `submissions` command provides the same qualified-only list without running a new cycle. Use `--qualified-only` with other cycle modes when you want the same output filtering without enabling autonomous persistence.
 
 The command returns a structured JSON report with per-pipeline discovery counts, identity-match candidate counts, activity-language convergence counts, bounded first-party homepage research counts, separate HFT and crypto-payment external-corroboration stage statuses/counts, optional reviewed-evidence qualification previews/decisions, existing internal submissions, and source errors. A failure in one pipeline's RSS fetch or external article inspection is reported without suppressing the other pipeline's run.
 
 ## What it currently automates
 
-1. Loads the explicit RSS/Atom feed allowlist.
-2. Discovers and optionally persists source-attributed signals.
+1. Loads the explicit RSS/Atom feed allowlist. In `--autonomous` mode it also runs the free DuckDuckGo HTML/Lite search adapter for up to six service-specific queries per selected pipeline; no paid search fallback is configured.
+2. Discovers and persists source-attributed RSS and web-search signals in autonomous mode. Search snippets and result URLs are discovery leads only, not qualification evidence.
 3. Compares newly discovered and previously stored unlinked signals against companies already registered in the database using exact official-domain or full multi-word company-name matching. In dry-run mode, newly discovered signals are matched in memory without being written to the database.
 4. Creates unreviewed identity-match candidates, and activity-language convergence candidates where the text contains a supported activity phrase.
 5. For unambiguous matches to already registered companies, fetches at most one official homepage per company using the existing HTTPS, public-IP, same-site redirect, 1 MB, and 12-second safeguards. It extracts HFT and/or business crypto-payment language into separate unreviewed candidate assessments.
@@ -81,16 +81,16 @@ This stage verifies source attribution and explicit wording. It does not establi
 
 ## Deliberate stopping points
 
-This is an integration milestone, not yet full autonomous prospect qualification.
+This is an autonomous lead-discovery and evidence-based qualification workflow, with explicit high-risk evidence gates that remain reviewable.
 
 - It automatically registers a company research target when a fresh, same-domain Schema.org Organization candidate passes strict checks and the signed automated analyst authorizes the identity decision. This does not create qualification evidence or a qualified lead. The legacy manual identity-review command remains available for exceptional investigation, but it is not a required stage in the automated cycle.
 - It does not recursively crawl arbitrary websites. For registered companies, it fetches the recorded official homepage after an unambiguous match. For newly queued companies, the one-page homepage link index can select up to three same-site HTTPS leadership/team/founder pages for decision-maker extraction, while market-activity or payment-infrastructure research remains capped at one page per category. These pages are selected only from homepage links, fetched under the same public-IP, same-site redirect, 1 MB and 12-second safeguards, and never become qualification evidence merely because they were fetched. Per-cycle company caps apply (10 by default, configurable from 1 to 50).
 - Identity matches and raw activity assessments remain candidate-only. A separate verified first-party assessment can now be automatically promoted into evidence by the signed service analyst when `--persist` is supplied; raw observations themselves never satisfy qualification gates.
 - It does not construct decision JSON from raw market/payment data. The qualification engine still requires complete, provenance-checked inputs from trusted adapters.
-- It never promotes discovery signals, identity matches, or unreviewed raw candidates into qualification evidence. The optional qualification stage reads only approved evidence records (including signed automated first-party promotions) and the commercial-metric records currently accepted by the scoring adapter. It can persist decisions only when both `--persist` and `--evaluate-reviewed` are explicitly supplied.
+- It never promotes discovery signals, identity matches, or unreviewed raw candidates into qualification evidence. The autonomous qualification stage reads only admitted pipeline-scoped evidence (including signed automated first-party promotions) and commercial metrics accepted by the scoring adapter. In `--autonomous` mode, evaluation and signed decision persistence are enabled automatically. High-risk external claims—especially HFT exchange-account control and verified company trading activity—still require explicit independent attribution review; this is a targeted evidence-integrity gate, not a blanket manual qualification step.
 - It never sends outreach, trades, or moves funds.
 
-The JSON report makes skipped qualification explicit and records whether qualification used reviewed inputs only, whether decisions were persisted, and any per-company evaluation errors.
+The JSON report includes web-search query/signal counts and per-query source status, and records whether qualification used admitted evidence only, whether decisions were persisted, and any per-company evaluation errors. Web-search failures are isolated and reported without suppressing RSS discovery or the other pipeline.
 
 ## End-to-end acceptance coverage
 
