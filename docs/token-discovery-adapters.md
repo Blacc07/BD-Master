@@ -25,6 +25,8 @@ python -m bd_master token-candidates --db bd_master.sqlite3 --limit 100
 python -m bd_master token-candidates set-state 12 IN_REVIEW --actor analyst --notes "Verify official project identity"
 python -m bd_master token-candidates set-state 12 DISMISSED --actor analyst --notes "No attributable operating company found"
 python -m bd_master token-candidates link-company 12 COMPANY_UUID --actor your-github-login --notes "Official project domain independently checked"
+python -m bd_master token-candidates research 12 --persist
+python -m bd_master token-candidates observations --limit 100
 ```
 
 The persistent queue is deduplicated by chain and token address. Repeat runs
@@ -34,6 +36,8 @@ signals, does not create evidence, and does not qualify or submit prospects.
 Candidate status starts as `UNREVIEWED`; operators may move it to `IN_REVIEW` or `DISMISSED`. Every actual state change is appended to a review-event history with actor, timestamp and optional notes. Review status never changes `qualification_usable=0`.
 
 A token can be linked to an **already registered** company only while `IN_REVIEW`, after the project URL and company website pass an exact HTTPS hostname match. The link command requires an authenticated GitHub CLI session (`gh auth login`); a supplied actor label must match the authenticated account. Links are immutable and audited. The workflow never creates a company or opportunity and never adds qualification evidence. A domain match is attribution evidence for further human research, not proof that the company controls the token or operates the token project.
+
+First-party project research is available only for `IN_REVIEW` token candidates with an HTTPS project URL. It uses the bounded SSRF-resistant first-party fetcher (public-IP pinning, same-site redirects, size/time limits), extracts same-domain Schema.org organization assertions, and records literal phrase matches for HFT/market-making, CEX/DEX liquidity and crypto-payment topics. These are **unreviewed observations**, not independently verified identity, buyer intent, qualification evidence or a score. Research can be refreshed and is stored separately from companies and qualification evidence. `set-state` and `link-company` both require an authenticated GitHub CLI reviewer; actor text alone is not accepted.
 
 ## Meaning and safeguards
 
