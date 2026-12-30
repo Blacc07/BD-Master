@@ -106,6 +106,13 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
             "market_cap_source_field": cap_source,
         },
         "observed_at": timestamp,
+        "automated_prospect_decision": {
+            "status": "AUTO_QUALIFIED_PROSPECT" if signals else "NOT_QUALIFIED",
+            "human_review_required": False,
+            "matched_service_opportunities": sorted({item["service_opportunity"] for item in signals}),
+            "qualification_basis": "One or more configured market-gap thresholds were met." if signals else "No configured market-gap threshold was met.",
+            "purchase_intent_confirmed": False,
+        },
         "review_status": "UNREVIEWED",
         "qualification_usable": False,
         "qualification_effect": "NONE",
