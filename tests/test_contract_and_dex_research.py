@@ -484,7 +484,7 @@ def test_public_json_reader_retries_rate_limit_with_bounded_retry_after(monkeypa
         if len(calls) == 1:
             headers = Message()
             headers["Retry-After"] = "0"
-            raise HTTPError(request.full_url, 429, "rate limited", headers, None)
+            raise HTTPError(request.full_url, 429, "rate limited", headers, BytesIO())
         return Response()
     monkeypatch.setattr(module, "urlopen", fake_urlopen)
     monkeypatch.setattr(module.time, "sleep", sleeps.append)
