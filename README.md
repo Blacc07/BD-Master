@@ -93,7 +93,8 @@ The `commercial-intelligence` commands extend the existing same-site people rese
 
 ```bash
 # Inspect at most five founder/team pages linked from a company's verified official homepage
-python -m bd_master commercial-intelligence research-people COMPANY_ID --max-pages 5 --search-fallback\npython -m bd_master commercial-intelligence person-history "profile:https://www.linkedin.com/in/example" --db bd_master.sqlite3
+python -m bd_master commercial-intelligence research-people COMPANY_ID --max-pages 5 --search-fallback
+python -m bd_master commercial-intelligence person-history "profile:https://www.linkedin.com/in/example" --db bd_master.sqlite3
 
 # Restrict candidate role mapping to one service line
 python -m bd_master commercial-intelligence research-people COMPANY_ID --service crypto-payment-infrastructure

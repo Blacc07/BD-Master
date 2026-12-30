@@ -105,9 +105,11 @@ def export_commercial_intelligence_brief(repository, company_id: str, destinatio
             "budget_status": procurement.get("budget_status") or "",
             "submission_deadline": procurement.get("submission_deadline") or "",
             "decision_makers": decision,
-            "decision_maker_profiles": decision_profiles,\n            "decision_maker_role_history": decision_history,
+            "decision_maker_profiles": decision_profiles,
+            "decision_maker_role_history": decision_history,
             "other_people_candidates": others,
-            "other_people_profiles": other_profiles,\n            "other_people_role_history": other_history,
+            "other_people_profiles": other_profiles,
+            "other_people_role_history": other_history,
             "public_contact_channels": "; ".join(
                 f'{item["channel_type"]}: {item["channel_value"]} [{item["verification_status"]}]'
                 for item in service_channels
@@ -140,7 +142,9 @@ def export_commercial_intelligence_brief(repository, company_id: str, destinatio
                 "company_id": company_id, "company_name": company["name"],
                 "official_website": company["website"], "service_id": service_id,
                 "decision_makers": decision, "decision_maker_profiles": decision_profiles,
+                "decision_maker_role_history": decision_history,
                 "other_people_candidates": others, "other_people_profiles": other_profiles,
+                "other_people_role_history": other_history,
                 "public_contact_channels": "; ".join(
                     f'{item["channel_type"]}: {item["channel_value"]} [{item["verification_status"]}]'
                     for item in channels
