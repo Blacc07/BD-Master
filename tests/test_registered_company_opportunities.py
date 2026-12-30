@@ -243,6 +243,7 @@ def test_discovered_domain_identity_research_runs_without_company_promotion(tmp_
     assert company["company_name"] == "Exchange Example"
     assert company["company_identity_status"] == "UNREVIEWED_FIRST_PARTY_JSONLD_IDENTITY_CANDIDATE"
     assert company["identity_candidate_id"] == 11
+    assert company["source_pipeline"] == "market_making_hft"
     assert company["company_prospect_status"] == "UNREVIEWED_COMPANY_IDENTITY_RESEARCH_ONLY"
     assert company["purchase_intent_confirmed"] is False
     assert company["qualification_usable"] is False
