@@ -1,5 +1,4 @@
-import pytest
-
+import pytestd
 from bd_master.sources.ton_rpc_research import TONAccountResearch, TONSourceUnavailable
 
 ADDRESS = "0:" + "a" * 64
@@ -61,3 +60,4 @@ def test_ton_jetton_rejects_invalid_master_address_before_network_call():
     with pytest.raises(ValueError, match="raw TON"):
         TONAccountResearch(lambda url: calls.append(url)).fetch_jetton_master_observations("invalid")
     assert calls == []
+undefined
