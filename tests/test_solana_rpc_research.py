@@ -38,7 +38,7 @@ def test_solana_rpc_rejects_invalid_supply_and_never_defaults_to_zero():
             "getAccountInfo": {"value": {"owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "data": ["", "base64"]}},
             "getTokenSupply": {"value": {"amount": "NaN", "decimals": 6, "uiAmountString": "0"}},
         }[request["method"]]
-    with pytest.raises(SolanaSourceUnavailable, match="UI supply"):
+    with pytest.raises(SolanaSourceUnavailable, match="supply fields"):
         SolanaTokenResearch(rpc).fetch_token_observations(MINT)
 
 
