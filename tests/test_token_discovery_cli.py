@@ -241,3 +241,40 @@ def test_seed_derivation_ignores_malformed_link_types():
     seeds = derive_company_attribution_seeds(candidates)
     assert len(seeds) == 1
     assert seeds[0]["official_website"] == "https://example.org"
+
+def test_company_prospect_csv_export_preserves_nested_evidence_and_refuses_overwrite(tmp_path):
+    import csv
+    import json
+    import pytest
+    from bd_master.token_discovery_cli import write_company_prospects_csv
+
+    report = {"companies": [{
+        "company_name": "Example Protocol",
+        "official_website": "https://example.org",
+        "company_prospect_status": "AUTO_QUALIFIED_COMPANY_PROSPECT",
+        "priority_score": 88,
+        "priority_band": "HIGH",
+        "auto_qualified_token_count": 1,
+        "business_weaknesses": [{"signal_code": "LOW_LIQUIDITY"}],
+        "matched_service_opportunities": ["DEX_LIQUIDITY_MANAGEMENT"],
+        "contact_channels": [{"channel": "X", "url": "https://x.com/example"}],
+        "attribution_evidence": [{"source_page_url": "https://example.org/token"}],
+        "purchase_intent_confirmed": False,
+        "decision_maker_found": False,
+        "qualification_effect": "NONE",
+        "qualification_usable": False,
+    }]}
+    target = tmp_path / "companies.csv"
+    write_company_prospects_csv(target, report)
+    with target.open(encoding="utf-8", newline="") as stream:
+        row = next(csv.DictReader(stream))
+    assert row["company_name"] == "Example Protocol"
+    assert json.loads(row["business_weaknesses"])[0]["signal_code"] == "LOW_LIQUIDITY"
+    assert json.loads(row["contact_channels"])[0]["channel"] == "X"
+    with pytest.raises(FileExistsError):
+        write_company_prospects_csv(target, report)
+
+
+def test_token_discovery_parser_exposes_company_prospect_csv_export():
+    args = build_parser().parse_args(["--company-prospects-csv", "companies.csv"])
+    assert args.company_prospects_csv == "companies.csv"
