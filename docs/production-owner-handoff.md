@@ -37,7 +37,7 @@ Do not introduce SQL solely as a backup. SQLite remains the operational database
 ### First-release acceptance sequence
 
 1. PRs #88, #89 and #90 have been integrated into `main` as the current release-candidate head `496aae72eabb8d854bfeafedfea11fd61a88f468`; exact-main CI [#52843219470](https://github.com/Blacc07/BD-Master/actions/runs/52843219470) and isolated restore drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
-2. From main, run the new manual `production-state-preflight` workflow. It validates the three distinct protected environment secrets and, if the encrypted state branch exists, decrypts a temporary copy and verifies SQLite integrity without mutating production state. If the branch is absent, it reports first-run readiness but does not create the branch.
+2. After this preflight workflow is merged, run `production-state-preflight` manually from `main`. It validates the three distinct protected environment secrets and, if the encrypted state branch exists, decrypts a temporary copy and verifies SQLite integrity without mutating production state. If the branch is absent, it reports first-run readiness but does not create the branch.
 3. Run the manual public-source `live-smoke` workflow and inspect aggregate success/failure output; keep prospect details out of public logs.
 4. Only after the preflight passes and the owner confirms the production environment is main-restricted, run manual `daily-discovery` once to initialize (if needed) and persist the encrypted database. Verify the resulting `bd-master-state` branch contains exactly one regular encrypted database file.
 5. Complete two consecutive controlled state runs and the production-state restore/wrong-key drill.
