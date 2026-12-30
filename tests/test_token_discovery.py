@@ -194,3 +194,24 @@ def test_pumpfun_recent_tokens_preserve_only_reported_values_without_fabricating
     assert "liquidity_usd" not in row["market_observations"]
     assert "volume_24h_usd" not in row["market_observations"]
     assert row["qualification_usable"] is False
+
+
+def test_coinmarketcap_free_basic_key_uses_authenticated_endpoint_without_logging_key():
+    calls = []
+    payload = {"data": {"tks": [{
+        "plt": "ethereum", "addr": "0xabc", "n": "Acme", "s": "ACM"
+    }]}}
+
+    def fetch_with_headers(url, headers):
+        calls.append((url, headers))
+        return payload
+
+    adapter = PublicTokenDiscovery(
+        fetch_json=lambda url: {},
+        fetch_json_with_headers=fetch_with_headers,
+        environ={"CMC_API_KEY": "free-basic-key"},
+    )
+    rows = adapter.coinmarketcap_dex_search("ACM")
+    assert rows[0]["token_address"] == "0xabc"
+    assert "/public-api/" not in calls[0][0]
+    assert calls[0][1] == {"X-CMC_PRO_API_KEY": "free-basic-key"}
