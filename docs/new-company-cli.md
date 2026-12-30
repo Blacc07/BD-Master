@@ -112,3 +112,11 @@ algorithmic-trading providers, infrastructure, platforms or partners. These are
 mapped to `HFT_MARKET_MAKING`, separately from CEX/DEX liquidity-provider requests.
 Generic mentions of algorithmic trading or HFT activity are not treated as
 procurement intent.
+
+The unified report and CLI summary expose official-page coverage states:
+`OK` means at least one candidate page was fetched and assessed;
+`PARTIAL` means some pages were assessed while one or more failed;
+`UNAVAILABLE` means no candidate page could be assessed;
+`NO_MATCHING_PAGES` means the official-site index returned no candidate pages
+for the requested categories. A no-match or unavailable result is not evidence
+that the company lacks a service or capability.
