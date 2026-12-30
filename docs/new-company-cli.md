@@ -61,7 +61,8 @@ homepage proves company identity. These records cannot qualify or submit a lead.
 Once a company identity is registered, run bounded official-site research across
 its market-activity and payment-infrastructure pages:
 
-    python -m bd_master research-company-services --db bd_master.sqlite3 --limit 50
+    python -m bd_master research-company-services --db bd_master.sqlite3 --limit 50 \\
+      --output exports/company-prospects.json --csv exports/company-prospects.csv
 
 The command now emits one unified company prospect report, combining first-party service findings with publicly published contact routes. The report separates:
 - market-making/liquidity service providers (potential competitors or partners);
@@ -92,3 +93,9 @@ Existing market-making/payment providers are labelled
 `SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH`. Public contacts are evidence-backed
 contact routes only; they do not imply a decision-maker, buying authority, or
 permission to send outreach.
+
+Both exports are optional. The JSON output retains the complete source excerpts,
+research findings, verification statuses and safety metadata. The CSV output is
+spreadsheet-friendly and includes prospect status, service-research priority,
+provider/buyer distinctions and published contact channels. Output files are
+created without silently overwriting an existing file.
