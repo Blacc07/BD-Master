@@ -14,7 +14,7 @@ from bd_master.database.backup import backup_database, backup_database_encrypted
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
-from bd_master.exports.submission_export import export_submissions
+from bd_master.exports.submission_export import export_submissions, export_submissions_jsonl
 from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.research.people_discovery import discover_public_people
@@ -723,15 +723,21 @@ def _run_first_party_verification_review(args) -> None:
 
 def _run_submissions(args) -> None:
     submissions = _repository(args).list_submissions(args.pipeline)
-    if args.export_csv:
-        destination = export_submissions(submissions, args.export_csv)
+    export_csv = getattr(args, "export_csv", None)
+    export_jsonl = getattr(args, "export_jsonl", None)
+    if export_csv or export_jsonl:
         result = {
             "exported": True,
-            "path": str(destination),
             "submission_count": len(submissions),
             "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in submissions),
             "outreach_sent": False,
         }
+        if export_csv:
+            destination = export_submissions(submissions, export_csv)
+            result["csv_path"] = str(destination)
+        if export_jsonl:
+            destination = export_submissions_jsonl(submissions, export_jsonl)
+            result["jsonl_path"] = str(destination)
     else:
         result = submissions
     print(json.dumps(result, indent=2, ensure_ascii=False))
@@ -841,14 +847,21 @@ def _run_service_prospects(args) -> None:
             "Companies without a service match are not necessarily rejected; this run found no matching candidate."
         ),
     }
-    if args.export_csv:
-        destination = export_submissions(prospects, args.export_csv)
+    export_csv = getattr(args, "export_csv", None)
+    export_jsonl = getattr(args, "export_jsonl", None)
+    if export_csv or export_jsonl:
         result.update({
             "exported": True,
-            "path": str(destination),
-            "csv_opportunity_count": len(prospects),
+            "csv_opportunity_count": len(prospects) if export_csv else 0,
+            "jsonl_opportunity_count": len(prospects) if export_jsonl else 0,
             "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in prospects),
         })
+        if export_csv:
+            destination = export_submissions(prospects, export_csv)
+            result["csv_path"] = str(destination)
+        if export_jsonl:
+            destination = export_submissions_jsonl(prospects, export_jsonl)
+            result["jsonl_path"] = str(destination)
     else:
         result["opportunities"] = prospects
     print(json.dumps(result, indent=2, ensure_ascii=False))
@@ -1131,6 +1144,7 @@ def build_parser() -> argparse.ArgumentParser:
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     submissions.add_argument("--export-csv", help="Write the latest qualified internal submissions to this CSV path")
+    submissions.add_argument("--export-jsonl", help="Write one complete qualified lead record per JSON Lines row")
 
     service_prospects = subparsers.add_parser(
         "service-prospects",
@@ -1139,6 +1153,7 @@ def build_parser() -> argparse.ArgumentParser:
     service_prospects.add_argument("--db", default="bd_master.sqlite3")
     service_prospects.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     service_prospects.add_argument("--export-csv", help="Export service-specific prospect candidates to CSV")
+    service_prospects.add_argument("--export-jsonl", help="Export service-specific prospect candidates as one JSON Lines record per opportunity")
     service_prospects.add_argument("--research-contacts", action="store_true", help="Fetch one official team page per eligible company and save unreviewed public contact candidates")
     service_prospects.add_argument("--max-contact-companies", type=int, default=10, help="Maximum unique companies for optional contact research (1-50)")
     service_prospects.add_argument("--fail-on-error", action="store_true", help="Exit non-zero after emitting the report if prospect evaluation or contact research has errors")
