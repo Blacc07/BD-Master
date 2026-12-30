@@ -20,8 +20,8 @@ The authoritative catalogue has three service IDs, with HFT and market making se
 |---|---|---|
 | `hft` | `hft-market-making` | CEO/founder, CTO, COO, Head of Trading, Quant Research, Execution, Electronic Trading |
 | `market_making` | `hft-market-making` | CEO/founder, Foundation Executive Director, Head of Markets, Head of Market Making, Token Operations, Treasury, Growth Committee |
-| `cex-dex-liquidity-management` | same | Foundation Executive Director, Head of Liquidity, Treasury, DeFi Strategy, Ecosystem, Liquidity Committee, DAO delegate |
-| `crypto-payment-infrastructure` | same | CEO/founder, COO, CPO, Head of Payments, Cards, Issuing, Banking Partnerships, Treasury/Settlement |
+| `cex_dex_liquidity` | `cex-dex-liquidity-management` | Foundation Executive Director, Head of Liquidity, Treasury, DeFi Strategy, Ecosystem, Liquidity Committee, DAO delegate |
+| `crypto_payments_integration` | `crypto-payment-infrastructure` | CEO/founder, COO, CPO, Head of Payments, Cards, Issuing, Banking Partnerships, Treasury/Settlement |
 
 Role matching is deterministic and explainable. The matched category is not proof of buying authority. `role_status` and `decision_authority_status` default to `UNKNOWN` until separately supported by evidence.
 
