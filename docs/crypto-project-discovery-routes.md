@@ -160,3 +160,14 @@ Each researched token candidate now receives a `BD_MASTER_PROSPECT_RESEARCH_DOSS
 Market observations preserve provider, venue, measurement period, units and source URL when supplied. Missing values remain null. Pool-level liquidity and volume are not summed into token-wide totals. The dossier explicitly marks issuer ownership, independent buying signals, commercial capacity and independent corroboration as unproven unless separately verified. All observations remain unreviewed and have no qualification effect.
 
 The dossier is a handoff/review artifact only: `qualification_usable=false`, `submission_created=false`, and `outreach_performed=false`. It does not bypass the reviewed-evidence repository, hard qualification checks or human approval.
+
+
+### Four opportunity-specific public-contact routes
+
+The public-contact stage now keeps four separate role-alignment lists:
+- HFT: founders/executives, CIO/CTO, heads of trading/execution/quant and trading-infrastructure leadership.
+- Market making: founders/executives, COO, heads of liquidity/markets, market structure, listings, tokenomics, treasury and ecosystem leadership.
+- CEX/DEX liquidity management: a dedicated list for liquidity operations, market structure, listings, exchange partnerships, treasury and DEX/ecosystem leadership.
+- Crypto payment infrastructure: roles matched by the existing payment-service buyer-role catalogue.
+
+These lists are generated from source-attributed public names and published roles only. A high role match is not a verified decision-maker relationship or buying authority. The three sellable service lines remain unchanged; CEX/DEX liquidity management is a distinct opportunity type under the existing market-making qualification pipeline.
