@@ -147,3 +147,21 @@ results remain unverified. The automated crawler is bounded to official-domain
 pages only, does not recurse, does not use paid services, and does not confirm
 buyer intent. Contact discovery runs only after a first-party relationship is
 verified.
+
+
+## Unified company prospect output
+
+The CLI now emits `company_prospects` alongside token candidates and raw
+contact research. It aggregates a token's market-gap weaknesses and service
+opportunities to a company only when a verified first-party token/company
+attribution is present. It retains the evidence URL, title, excerpt, chain and
+full token address, and includes the public contact channels found for that
+company. Companies with verified attribution but no market-gap threshold are
+retained as `ATTRIBUTED_COMPANY_RESEARCH_ONLY`; unverified ticker/name matches
+are excluded entirely from company-level output.
+
+A company can be an `AUTO_QUALIFIED_COMPANY_PROSPECT` without a named
+decision-maker. Decision-maker discovery is not a hard gate. The report
+explicitly states that purchase intent is unconfirmed, qualification effect is
+NONE, and no outreach is sent. Company priority is inherited from the strongest
+attributed token candidate; it is a prospecting rank, not a buyer probability.
