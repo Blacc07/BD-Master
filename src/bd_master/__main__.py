@@ -1956,6 +1956,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "research-company-services":
+        _repository(args)
         result = build_registered_company_prospect_report(args.db, limit=args.limit)
         rendered = json.dumps(result, indent=2, ensure_ascii=False)
         if args.output:
