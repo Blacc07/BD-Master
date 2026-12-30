@@ -292,7 +292,7 @@ class PublicTokenDiscovery:
         return [self._normalize_pool(row, related, url) for row in rows]
 
     def coinmarketcap_dex_search(self, query: str) -> list[dict]:
-        """Use CoinMarketCap's no-key public DEX token search endpoint."""
+        """Use CoinMarketCap's free Basic authenticated DEX token search endpoint."""
         if not isinstance(query, str) or not query.strip() or len(query) > 100:
             raise ValueError("CoinMarketCap query must contain 1–100 characters")
         key = self._environ.get("CMC_API_KEY")
