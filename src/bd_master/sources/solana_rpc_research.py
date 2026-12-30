@@ -1,6 +1,7 @@
 """Read-only Solana public JSON-RPC token research."""
 from __future__ import annotations
 import json, math, re
+from decimal import Decimal
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -87,11 +88,9 @@ class SolanaTokenResearch:
         if (not isinstance(raw, str) or not raw.isdigit() or isinstance(decimals, bool)
             or not isinstance(decimals, int) or not 0 <= decimals <= 255 or not isinstance(ui, str)):
             raise SolanaSourceUnavailable("Invalid Solana token supply fields")
-        try:
-            amount = float(ui)
-        except ValueError as exc:
-            raise SolanaSourceUnavailable("Invalid Solana UI supply") from exc
-        if not math.isfinite(amount) or amount < 0:
+        # Use raw integer amount + decimals; uiAmountString is display-only.
+        amount = Decimal(f"{raw}e-{decimals}")
+        if not amount.is_finite():
             raise SolanaSourceUnavailable("Invalid Solana UI supply")
         now = datetime.now(timezone.utc).isoformat()
         common = dict(network_id="solana", asset_identifier=mint_address,
