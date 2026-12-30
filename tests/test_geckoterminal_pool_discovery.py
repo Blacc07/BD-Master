@@ -37,6 +37,7 @@ def test_new_pool_discovery_returns_chain_attributed_candidates_and_provenance()
     cache = FakeCache()
     result = GeckoTerminalPoolDiscovery.__new__(GeckoTerminalPoolDiscovery)
     result._cache = cache
+    result._sleeper = lambda _: None
     report = result.discover(["eip155:1", "solana"], include_trending=False)
 
     assert report["candidate_count"] == 2
@@ -56,6 +57,7 @@ def test_new_and_trending_pool_discovery_deduplicates_same_pool():
     cache = FakeCache()
     adapter = GeckoTerminalPoolDiscovery.__new__(GeckoTerminalPoolDiscovery)
     adapter._cache = cache
+    adapter._sleeper = lambda _: None
     report = adapter.discover(["eip155:1"], include_trending=True)
     assert report["source_requests"] == 2
     assert report["candidate_count"] == 1
@@ -66,6 +68,7 @@ def test_geckoterminal_discovery_rejects_hyperliquid_and_unknown_network_before_
     cache = FakeCache()
     adapter = GeckoTerminalPoolDiscovery.__new__(GeckoTerminalPoolDiscovery)
     adapter._cache = cache
+    adapter._sleeper = lambda _: None
     for network in ("hyperliquid", "bitcoin"):
         try:
             adapter.discover([network])
@@ -80,6 +83,7 @@ def test_geckoterminal_discovery_bounds_network_count_before_requests():
     cache = FakeCache()
     adapter = GeckoTerminalPoolDiscovery.__new__(GeckoTerminalPoolDiscovery)
     adapter._cache = cache
+    adapter._sleeper = lambda _: None
     try:
         adapter.discover(["eip155:1", "solana"], max_networks=1)
     except ValueError as exc:
@@ -98,6 +102,7 @@ def test_geckoterminal_discovery_hard_caps_batches_to_three_networks():
     cache = FakeCache()
     adapter = GeckoTerminalPoolDiscovery.__new__(GeckoTerminalPoolDiscovery)
     adapter._cache = cache
+    adapter._sleeper = lambda _: None
     try:
         adapter.discover(["eip155:1"], max_networks=4)
     except ValueError as exc:
@@ -125,3 +130,18 @@ def test_geckoterminal_provider_is_registered_without_commercial_approval(tmp_pa
     assert provider["terms_url"].startswith("https://")
     assert endpoint["endpoint_status"] == "REVIEW_REQUIRED"
     assert "10 calls/minute" in endpoint["documented_rate_limit"]
+
+
+def test_geckoterminal_requests_are_spaced_to_respect_public_rate_limit():
+    calls = []
+    delays = []
+    def fetch(url):
+        calls.append(url)
+        network = next(slug for slug in NETWORKS.values() if f"/{slug}/" in url)
+        return _payload(network)
+    adapter = GeckoTerminalPoolDiscovery(
+        fetch_json=fetch, min_interval_seconds=6.0, sleeper=delays.append,
+    )
+    adapter.discover(["eip155:1", "solana"], include_trending=False)
+    assert len(calls) == 2
+    assert delays == [6.0]
