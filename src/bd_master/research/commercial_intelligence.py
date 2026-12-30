@@ -216,27 +216,31 @@ def classify_service_role(title: str, service_id: str) -> dict:
 def classify_procurement_status(status: str, *, external_provider_required: bool | None = None,
                                 source_verified: bool = False, company_attribution_verified: bool = False,
                                 service_attribution_verified: bool = False) -> dict:
-    """Classify only explicitly supplied and verified procurement states."""
+    """Classify buying intent independently from service fit.
+
+    Source and buyer attribution determine whether the procurement event is
+    credible. Service attribution separately determines whether it can create
+    a BD Master qualification effect.
+    """
     if status not in PROCUREMENT_STATUSES:
         raise ValueError("Unsupported procurement status")
-    verified = all(value is True for value in (
-        source_verified, company_attribution_verified, service_attribution_verified,
-    ))
+    evidence_verified = source_verified is True and company_attribution_verified is True
+    service_fit_verified = service_attribution_verified is True
     active = status in {"OPEN_RFP", "OPEN_TENDER", "ACTIVE_VENDOR_SELECTION"}
     explicit = status == "EXPLICIT_EXTERNAL_PARTNER_SEARCH"
     contingent = status == "MANDATE_AUTHORIZED_CONTINGENT"
-    if not verified:
+    if not evidence_verified:
         intent = "UNKNOWN"
         qualification_effect = "NONE"
     elif active:
         intent = "ACTIVE_PROCUREMENT"
-        qualification_effect = "REVIEW_REQUIRED"
+        qualification_effect = "REVIEW_REQUIRED" if service_fit_verified else "NONE"
     elif explicit:
         intent = "EXPLICIT_NEED"
-        qualification_effect = "REVIEW_REQUIRED"
+        qualification_effect = "REVIEW_REQUIRED" if service_fit_verified else "NONE"
     elif contingent:
         intent = "MANDATE_AUTHORIZED_CONTINGENT"
-        qualification_effect = "REVIEW_REQUIRED"
+        qualification_effect = "REVIEW_REQUIRED" if service_fit_verified else "NONE"
     elif status == "EXISTING_PROVIDER":
         intent = "EXISTING_PROVIDER"
         qualification_effect = "NONE"
@@ -256,12 +260,14 @@ def classify_procurement_status(status: str, *, external_provider_required: bool
         "procurement_status": status,
         "buying_intent_class": intent,
         "external_provider_required": external_provider_required,
-        "source_attribution_verified": verified,
+        "source_attribution_verified": evidence_verified,
+        "service_attribution_verified": service_fit_verified,
         "qualification_effect": qualification_effect,
         "hard_gate_satisfied": False,
         "reason": (
-            "Candidate requires authenticated human review; this classifier never "
-            "satisfies the existing external_buying_mandate hard gate."
+            "Buying intent is evidence-attributed independently from service fit. "
+            "Any qualification effect still requires a matching service and authenticated review; "
+            "this classifier never satisfies the external_buying_mandate hard gate."
         ),
     }
 

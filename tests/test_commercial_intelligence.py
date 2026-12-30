@@ -191,3 +191,19 @@ def test_role_classifier_accepts_authoritative_service_ids(title, service_id, ex
     result = classify_service_role(title, service_id)
     assert result["role_category"] == expected
     assert result["decision_authority_status"] == "UNKNOWN"
+
+
+
+def test_buying_intent_is_independent_from_service_fit():
+    result = classify_procurement_status(
+        "OPEN_RFP",
+        source_verified=True,
+        company_attribution_verified=True,
+        service_attribution_verified=False,
+        external_provider_required=True,
+    )
+    assert result["buying_intent_class"] == "ACTIVE_PROCUREMENT"
+    assert result["source_attribution_verified"] is True
+    assert result["service_attribution_verified"] is False
+    assert result["qualification_effect"] == "NONE"
+    assert result["hard_gate_satisfied"] is False
