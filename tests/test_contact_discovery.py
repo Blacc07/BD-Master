@@ -89,6 +89,8 @@ def test_discovery_is_bounded_deduplicates_and_keeps_errors(monkeypatch):
 
     def inspect(official, url, purpose):
         calls.append((url, purpose))
+        if url == "https://example.org":
+            return _page(url)
         if url.endswith("/contact"):
             return _page(url)
         if url.endswith("/partners"):
@@ -114,7 +116,7 @@ def test_discovery_is_bounded_deduplicates_and_keeps_errors(monkeypatch):
     assert len([item for item in result["candidates"]
                 if item["channel_type"] == "OFFICIAL_WORK_EMAIL"
                 and item["channel_value"] == "partnerships@example.org"]) == 1
-    assert result["errors"] == [{"url": "https://example.org", "error": "TimeoutError"}]
+    assert result["errors"] == [{"url": "https://example.org/sales", "error": "TimeoutError"}]
 
 
 def test_contact_discovery_rejects_invalid_page_limit():
