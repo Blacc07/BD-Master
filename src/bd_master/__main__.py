@@ -42,6 +42,7 @@ from bd_master.new_company_research import research_candidate as research_new_co
 from bd_master.sources.token_discovery import PublicTokenDiscovery
 from bd_master.token_discovery_cli import write_json_output
 from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events, link_token_candidate_to_company, list_token_candidate_company_links
+from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
 
 
 
@@ -852,6 +853,11 @@ def build_parser() -> argparse.ArgumentParser:
     token_candidate_link.add_argument("company_id")
     token_candidate_link.add_argument("--actor")
     token_candidate_link.add_argument("--notes", default="")
+    token_candidate_research = token_candidate_commands.add_parser("research", help="Inspect an IN_REVIEW project's official website; persist review-only observations")
+    token_candidate_research.add_argument("candidate_id", type=int)
+    token_candidate_research.add_argument("--persist", action="store_true")
+    token_candidate_observations = token_candidate_commands.add_parser("observations", help="List saved first-party project observations")
+    token_candidate_observations.add_argument("--limit", type=int, default=100)
 
     review = subparsers.add_parser("review", help="Inspect and review stored discovery signals")
     review.add_argument("--db", default="bd_master.sqlite3")
@@ -1391,10 +1397,14 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(2)
     elif args.command == "token-candidates":
         if args.token_candidate_command == "set-state":
-            result = set_token_candidate_review_status(
-                args.db, args.candidate_id, args.target_state, actor=args.actor, notes=args.notes,
-            )
-            result["review_history"] = list_token_candidate_review_events(args.db, args.candidate_id)
+            try:
+                actor = _authenticated_reviewer(args.actor)
+                result = set_token_candidate_review_status(
+                    args.db, args.candidate_id, args.target_state, actor=actor, notes=args.notes,
+                )
+                result["review_history"] = list_token_candidate_review_events(args.db, args.candidate_id)
+            except (ValueError, KeyError) as exc:
+                parser.error(str(exc))
         elif args.token_candidate_command == "link-company":
             try:
                 actor = _authenticated_reviewer(args.actor)
@@ -1404,6 +1414,15 @@ def main(argv: list[str] | None = None) -> None:
                 )
             except (ValueError, KeyError) as exc:
                 parser.error(str(exc))
+        elif args.token_candidate_command == "research":
+            try:
+                result = research_token_candidate(
+                    args.db, args.candidate_id, persist=args.persist,
+                )
+            except (ValueError, KeyError) as exc:
+                parser.error(str(exc))
+        elif args.token_candidate_command == "observations":
+            result = list_token_candidate_project_observations(args.db, limit=args.limit)
         else:
             result = list_token_candidates(args.db, limit=args.limit)
         print(json.dumps(result, indent=2, ensure_ascii=False))
