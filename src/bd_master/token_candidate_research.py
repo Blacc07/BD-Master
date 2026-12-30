@@ -29,7 +29,7 @@ _SERVICE_PHRASES = {
         "dex liquidity", "cex liquidity", "liquidity pool", "token launch",
     ),
     "crypto_payments": (
-        "accept crypto", "accept cryptocurrency", "crypto payments",
+        "accept crypto", "accept cryptocurrency", "crypto payments", "crypto payment provider", "crypto payment providers", "stablecoin payment provider",
         "stablecoin payments", "merchant payments", "crypto checkout",
         "payment gateway", "payment integration", "pay with crypto",
     ),
