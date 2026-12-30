@@ -21,14 +21,14 @@ from bd_master.research.first_party import inspect_first_party_page
 SERVICE_TERMS = {
     "hft": ("high-frequency trading", "hft", "algorithmic execution", "execution provider", "quantitative execution"),
     "market_making": ("market maker", "market-making", "market making", "liquidity provider"),
-    "cex_dex_liquidity": ("liquidity management", "liquidity manager", "liquidity monitoring", "market monitoring", "liquidity provider"),
+    "cex_dex_liquidity": ("liquidity management", "liquidity manager", "liquidity monitoring", "market monitoring", "liquidity provider", "risk assessment"),
     "crypto_payments_integration": ("payment processor", "card issuing", "payment infrastructure",
                                       "stablecoin settlement", "merchant acquiring", "payout infrastructure"),
 }
 EXTERNAL_TERMS = (
     "external provider", "service provider", "vendor", "partner", "market maker",
     "liquidity provider", "liquidity manager", "payment processor", "issuing partner", "execution provider",
-    "submit proposals", "request for proposal", "rfp", "tender",
+    "submit proposals", "request for proposal", "call for proposals", "call for bids", "rfp", "tender",
 )
 PROCUREMENT_RULES = (
     ("PROCUREMENT_CANCELLED", ("procurement cancelled", "procurement canceled", "rfp cancelled",
@@ -52,7 +52,11 @@ PROCUREMENT_RULES = (
                                        "authorized to negotiate", "authorised to negotiate",
                                        "authority to negotiate", "contingent mandate")),
     ("EXISTING_PROVIDER", ("existing provider", "current provider", "market-making agreement",
-                           "market maker agreement", "appointed provider", "selected provider")),
+                           "market maker agreement", "appointed provider", "selected provider",
+                           "official market making partner", "official market-making partner",
+                           "market making partner", "market-making partner",
+                           "appointed market maker", "selected market maker",
+                           "agreement for market making services")),
 )
 
 
@@ -67,6 +71,37 @@ def _trusted_hosts(official_website: str, trusted_domains: tuple[str, ...]) -> s
             raise ValueError("Trusted source domains must be hostnames only")
         hosts.add(value.removeprefix("www."))
     return hosts
+
+
+
+ACTIVE_LIQUIDITY_TERMS = (
+    "active liquidity management", "manage liquidity", "managing liquidity",
+    "liquidity manager", "liquidity provider", "provide liquidity",
+    "liquidity operations", "cross-venue liquidity management",
+)
+LIQUIDITY_MONITORING_TERMS = (
+    "market monitoring", "liquidity monitoring", "market risk monitoring",
+    "monitoring active markets", "market-risk monitoring",
+)
+LIQUIDITY_ADVISORY_TERMS = (
+    "risk assessment", "liquidity advisory", "risk advisory", "risk consulting",
+)
+LIQUIDITY_STRATEGY_TERMS = (
+    "liquidity strategy", "treasury liquidity strategy", "liquidity allocation strategy",
+)
+
+
+def _liquidity_subcategory(text: str) -> str:
+    lowered = text.casefold()
+    if any(term in lowered for term in ACTIVE_LIQUIDITY_TERMS):
+        return "ACTIVE_LIQUIDITY_MANAGEMENT"
+    if any(term in lowered for term in LIQUIDITY_STRATEGY_TERMS):
+        return "LIQUIDITY_STRATEGY"
+    if any(term in lowered for term in LIQUIDITY_MONITORING_TERMS):
+        return "LIQUIDITY_MONITORING"
+    if any(term in lowered for term in LIQUIDITY_ADVISORY_TERMS):
+        return "LIQUIDITY_ADVISORY"
+    return "UNKNOWN"
 
 
 def _matches_service(text: str, opportunity_type: str) -> bool:
@@ -166,10 +201,11 @@ def discover_procurement_candidates(
             page_text = page.get("text", "")
             if not isinstance(page_text, str) or not page_text:
                 continue
-            excerpt = _supporting_excerpt(page_text, opportunity_type)
+            evidence_text = " ".join([str(page.get("page_title") or ""), page_text]).strip()
+            excerpt = _supporting_excerpt(evidence_text, opportunity_type)
             if not excerpt:
                 continue
-            status = _classify_status(page_text)
+            status = _classify_status(evidence_text)
             publication_date = page.get("published_at")
             if status in {"OPEN_RFP", "OPEN_TENDER", "ACTIVE_VENDOR_SELECTION",
                           "EXPLICIT_EXTERNAL_PARTNER_SEARCH"} and publication_date:
@@ -182,6 +218,14 @@ def discover_procurement_candidates(
                 except (TypeError, ValueError):
                     publication_date = None
             service_attribution = _matches_service(excerpt, opportunity_type)
+            opportunity_subcategory = (
+                _liquidity_subcategory(evidence_text)
+                if opportunity_type == "cex_dex_liquidity" else "UNKNOWN"
+            )
+            if (opportunity_type == "cex_dex_liquidity"
+                    and opportunity_subcategory in {"LIQUIDITY_MONITORING", "LIQUIDITY_ADVISORY"}
+                    and not any(term in evidence_text.casefold() for term in ACTIVE_LIQUIDITY_TERMS)):
+                service_attribution = False
             same_company_domain = host in {
                 urlparse(official_website).hostname.lower().removeprefix("www."),
             }
@@ -217,6 +261,14 @@ def discover_procurement_candidates(
                 } else None,
             )
             candidate["opportunity_type"] = opportunity_type
+            candidate["opportunity_subcategory"] = opportunity_subcategory
+            candidate["service_attribution_reason"] = (
+                "EXPLICIT_ACTIVE_LIQUIDITY_MANAGEMENT_SCOPE"
+                if service_attribution and opportunity_type == "cex_dex_liquidity"
+                else "MONITORING_OR_ADVISORY_ONLY_NOT_ACTIVE_MANAGEMENT"
+                if opportunity_type == "cex_dex_liquidity" and not service_attribution
+                else "SERVICE_TERMS_FOUND" if service_attribution else "UNKNOWN"
+            )
             candidate["procurement_type"] = {
                 "OPEN_RFP": "RFP", "OPEN_TENDER": "TENDER",
                 "ACTIVE_VENDOR_SELECTION": "VENDOR_SELECTION",
