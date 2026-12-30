@@ -92,3 +92,28 @@ Promotion activity, paid boosts, trending ranks, newly created pools, TVL and ra
 - DEXTools API: no integration until a permitted $0 access path and commercial-use terms are verified.
 - Platform website crawling: not implemented; BD Master does not bypass authentication, paywalls, CAPTCHAs or access controls.
 - GeckoTerminal does not list Hyperliquid; Hyperliquid perp discovery remains a separate native market-data route.
+
+
+## Token-to-market research queue (new)
+
+The `multichain research` command now joins DEX Screener's latest token profile/boost candidates to exact-address pair lookups. It returns one JSON research bundle per bounded candidate, including:
+- exact chain slug and token address from the discovery record;
+- pair-level DEX observations returned for that exact address;
+- observed pair count and distinct venue count;
+- highest individual-pool reported liquidity and 24h volume (not summed);
+- official-link candidates surfaced by the discovery source;
+- explicit identity verification and commercial qualification gaps;
+- source failures as UNAVAILABLE/unknown, never fabricated zeroes.
+
+Run:
+
+```bash
+python -m bd_master multichain research --network-ids \
+  eip155:1 solana eip155:56 eip155:8453 eip155:42161 \
+  eip155:137 tron eip155:43114 ton sui aptos eip155:10 \
+  --max-candidates 20
+```
+
+Hyperliquid is accepted in the same discovery command but its perpetual-market data remains on its separate native adapter; it is not treated as a GeckoTerminal pool network.
+
+**Important:** this is an enriched review queue, not a qualified lead export. Token profile/boost metadata and DEX pair metrics cannot prove issuer ownership, that a website belongs to the issuer, company buying intent, commercial capacity or decision-maker identity. The output deliberately sets identity to UNVERIFIED and commercial status to NOT_QUALIFIED. The existing hard qualification engine and its reviewed evidence gates are unchanged. Human/first-party research must close those gaps before any lead can be submitted.
