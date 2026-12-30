@@ -179,3 +179,56 @@ def test_collector_rejects_future_dated_market_observations(changes, message):
     assert result.collected_count == 0
     assert repo.saved == []
     assert message in result.failed_requests[0]["error"]
+
+
+def test_collector_reserves_quota_before_provider_call_and_skips_when_exhausted():
+    provider, repo = Provider(), Repository()
+    requests = [SnapshotRequest("provider-a", "eip155:1", "0xabc")]
+    gate_calls = []
+    def exhausted(request):
+        gate_calls.append(request)
+        return False
+    result = collect_market_snapshots(
+        repo, [provider], requests, quota_gate=exhausted
+    )
+    assert result.collected_count == 0
+    assert provider.calls == []
+    assert repo.saved == []
+    assert len(gate_calls) == 1
+    assert result.failed_requests[0]["error"] == "provider quota exhausted"
+
+
+def test_collector_proceeds_only_after_quota_gate_reserves_request():
+    provider, repo = Provider(), Repository()
+    result = collect_market_snapshots(
+        repo, [provider],
+        [SnapshotRequest("provider-a", "eip155:1", "0xabc")],
+        quota_gate=lambda request: request.provider_id == "provider-a",
+    )
+    assert result.collected_count == 1
+    assert provider.calls == [("eip155:1", "0xabc")]
+
+
+def test_collector_records_quota_gate_failure_without_calling_provider():
+    provider, repo = Provider(), Repository()
+    def broken_gate(request):
+        raise RuntimeError("quota database unavailable")
+    result = collect_market_snapshots(
+        repo, [provider],
+        [SnapshotRequest("provider-a", "eip155:1", "0xabc")],
+        quota_gate=broken_gate,
+    )
+    assert result.collected_count == 0
+    assert provider.calls == []
+    assert "quota database unavailable" in result.failed_requests[0]["error"]
+
+
+def test_collector_rejects_non_callable_quota_gate_before_provider_calls():
+    provider = Provider()
+    with pytest.raises(ValueError, match="quota_gate"):
+        collect_market_snapshots(
+            Repository(), [provider],
+            [SnapshotRequest("provider-a", "eip155:1", "0xabc")],
+            quota_gate=True,
+        )
+    assert provider.calls == []
