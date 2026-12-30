@@ -4177,7 +4177,8 @@ class SQLiteRepository:
                 excerpt = candidate.get("source_excerpt")
                 if not isinstance(excerpt, str) or not excerpt.strip() or len(excerpt) > 4000:
                     raise ValueError("Exact source excerpt is required")
-                role = classify_service_role(title, service_id)
+                opportunity_type = candidate.get("opportunity_type", service_id)
+                role = classify_service_role(title, opportunity_type)
                 role_status = candidate.get("role_status", "UNKNOWN")
                 if role_status not in {"CURRENT", "FORMER", "UNKNOWN"}:
                     raise ValueError("Unsupported role status")
@@ -4186,9 +4187,10 @@ class SQLiteRepository:
                 role_verified = candidate.get("role_verified_at")
                 if role_verified is not None:
                     role_verified = _normalize_aware_utc_timestamp(role_verified, "role_verified_at")
-                person_key = candidate_id(name, candidate.get("profile_url") or source_url)
+                person_key = candidate_id(name, candidate.get("profile_url") or source_url, opportunity_type)
                 payload = {
                     **role, "full_name": name.strip(), "service_id": service_id,
+                    "opportunity_type": opportunity_type,
                     "role_status": role_status, "role_source": candidate.get("role_source", "OFFICIAL_PAGE"),
                     "role_verified_at": role_verified, "source_url": source_url,
                     "source_excerpt": excerpt.strip(), "profile_url": candidate.get("profile_url"),
