@@ -256,3 +256,32 @@ def test_cex_orderbook_research_is_bounded_and_reports_per_exchange_failures():
     assert len(report["errors"]) == 2
     assert report["safety"]["read_only"] is True
     assert report["safety"]["orders_placed"] is False
+
+
+def test_cex_orderbook_snapshots_attach_to_token_and_recompute_prospect_assessment():
+    from bd_master.sources.token_discovery import PublicTokenDiscovery
+    candidates = [{
+        "token_symbol": "ACM",
+        "market_observations": {"market_cap_usd": 50_000_000, "volume_24h_usd": 1_000_000},
+    }]
+    report = {"snapshots": [{
+        "symbol": "ACMUSDT",
+        "spread_bps": 250,
+        "total_notional_within_1pct_usd": 10_000,
+    }]}
+    attached = PublicTokenDiscovery.attach_cex_orderbook_research(
+        candidates, report, observed_at="2026-12-30T12:00:00+00:00",
+    )
+    assert attached == 1
+    assert candidates[0]["market_observations"]["cex_spread_bps_max"] == 250
+    assert candidates[0]["market_observations"]["cex_depth_1pct_usd_min"] == 10_000
+    assert any(
+        row["code"] == "CEX_WIDE_SPREAD_OR_THIN_DEPTH"
+        for row in candidates[0]["market_gap_assessment"]["signals"]
+    )
+
+
+def test_token_discovery_cli_accepts_optional_cex_orderbooks():
+    from bd_master.token_discovery_cli import build_parser
+    args = build_parser().parse_args(["--cex-orderbooks"])
+    assert args.cex_orderbooks is True
