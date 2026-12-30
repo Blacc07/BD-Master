@@ -43,7 +43,7 @@ from bd_master.research.identity_activity import assess_identity_activity_candid
 from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
 from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master.orchestration import run_cycle
-from bd_master.new_company_discovery import scan_database as scan_new_company_domains
+from bd_master.new_company_discovery import (scan_database as scan_new_company_domains, scan_web_search as discover_new_company_domains_from_web)
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 from bd_master.sources.token_discovery import PublicTokenDiscovery, DEFAULT_CMC_QUERIES
 from bd_master.token_discovery_cli import (
@@ -1141,14 +1141,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     new_domains = subparsers.add_parser(
         "new-company-domains",
-        help="Find explicit unregistered domain mentions in stored discovery signals",
+        help="Find unregistered company domains from stored signals or free web search",
     )
-    new_domains.add_argument("action", choices=["scan", "list"])
+    new_domains.add_argument("action", choices=["scan", "list", "web-search"])
     new_domains.add_argument("--db", default="bd_master.sqlite3")
     new_domains.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     new_domains.add_argument("--persist", action="store_true",
                              help="Save review-only candidates (scan only)")
     new_domains.add_argument("--actor", default="new_company_discovery")
+    new_domains.add_argument("--max-queries", type=int, default=6, help="Bounded web-search query count (web-search only)")
+    new_domains.add_argument("--limit", type=int, default=10, help="Maximum results per web-search query (1–20)")
 
     new_domain_research = subparsers.add_parser(
         "research-new-company-domain",
@@ -1915,6 +1917,12 @@ def main(argv: list[str] | None = None) -> None:
         if args.action == "scan":
             result = scan_new_company_domains(
                 args.db, pipeline=args.pipeline, persist=args.persist, actor="research_automation",
+            )
+        elif args.action == "web-search":
+            result = discover_new_company_domains_from_web(
+                args.db, pipeline=args.pipeline, persist=args.persist,
+                max_queries=args.max_queries, max_results_per_query=args.limit,
+                actor="research_automation",
             )
         else:
             connection = sqlite3.connect(args.db)
