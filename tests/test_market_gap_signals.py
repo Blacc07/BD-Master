@@ -17,6 +17,9 @@ def test_large_cap_low_volume_flags_market_making_opportunity():
     assert result["review_status"] == "UNREVIEWED"
     assert result["qualification_usable"] is False
     assert result["qualification_effect"] == "NONE"
+    assert result["automated_prospect_decision"]["status"] == "AUTO_QUALIFIED_PROSPECT"
+    assert result["automated_prospect_decision"]["human_review_required"] is False
+    assert result["automated_prospect_decision"]["purchase_intent_confirmed"] is False
 
 
 def test_low_pool_liquidity_relative_to_cap_is_flagged():
@@ -44,6 +47,8 @@ def test_fdv_is_never_used_as_market_cap_substitute():
         liquidity_usd=100_000,
     ))
     assert result["signals"] == []
+    assert result["automated_prospect_decision"]["status"] == "NOT_QUALIFIED"
+    assert result["automated_prospect_decision"]["human_review_required"] is False
     assert result["metrics_used"]["volume_to_market_cap_ratio"] is None
     assert any("Only FDV" in item for item in result["limitations"])
 
