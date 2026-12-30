@@ -146,3 +146,8 @@ These pages help distinguish a token project from an operating issuer and surfac
 The bounded page research stage now passes fetched first-party page observations through the existing conservative wording verifier for both service lines. It extracts explicit, non-negated phrases matching existing market-making/HFT and crypto-payments claim patterns, including buying signals and service-fit disclosures. Each result retains the page URL, category, timestamp and excerpt and is labelled `UNREVIEWED_FIRST_PARTY_DISCLOSURE`.
 
 This is a research aid only: first-party marketing language is not independent corroboration, proof of actual demand, operational usage, financial capacity or authority. The records are not persisted as approved evidence and have `qualification_effect=NONE`. Existing evidence review, independent corroboration and hard qualification gates remain unchanged.
+
+
+### Service-aligned public contact routing
+
+Public people extracted from the candidate's first-party homepage and bounded leadership pages are now ranked independently for HFT/market-making and crypto-payment infrastructure using the existing published-role matching rules. Results preserve the person's source attribution and published role, and are labelled with role-alignment rationale. This only helps a reviewer find the most relevant public contact; it does not establish current employment, decision authority, willingness to buy or qualification eligibility. No email discovery or outreach is performed.
