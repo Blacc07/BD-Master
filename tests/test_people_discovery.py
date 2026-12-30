@@ -34,7 +34,7 @@ def run(body=HTML,**kw):
         if page.scheme != "https" or page.hostname != official.hostname:
             raise ValueError("People research page must be on the recorded official website domain")
         if page.port not in (None, 443):
-            raise ValueError("People research requires standard-port HTTPS")
+            raise ValueError("Research pages must use standard HTTPS port")
         if body.startswith(b"%PDF"):
             raise ValueError("People research accepts HTML pages only")
         assert purpose == "team"
