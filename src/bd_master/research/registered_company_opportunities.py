@@ -12,6 +12,7 @@ from bd_master.research.crypto_payment_activity import assess_crypto_payment_fir
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.company_prospect_report import build_company_prospect_report
 from bd_master.new_company_research import research_candidate as research_new_company_domain_candidate
+from bd_master.models import Pipeline
 
 _CATEGORIES = ["market_activity", "payment_infrastructure"]
 
@@ -218,11 +219,14 @@ def research_registered_companies_from_database(database_path: str, *, limit: in
     """Load already-registered company identities and research their official websites."""
     return research_registered_company_services(load_registered_companies(database_path, limit=limit), max_companies=limit)
 
-def load_unreviewed_company_identity_candidates(database_path: str, *, limit: int = 50) -> list[dict]:
+def load_unreviewed_company_identity_candidates(
+    database_path: str, *, limit: int = 50, pipeline: str | None = None,
+) -> list[dict]:
     """Load first-party JSON-LD identity candidates without promoting them to companies."""
     import sqlite3
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
         raise ValueError("limit must be between 1 and 100")
+    selected_pipeline = Pipeline(pipeline).value if pipeline is not None else None
     connection = sqlite3.connect(database_path)
     connection.row_factory = sqlite3.Row
     try:
@@ -246,9 +250,10 @@ def load_unreviewed_company_identity_candidates(database_path: str, *, limit: in
             WHERE r.review_id IS NULL
               AND i.review_status='UNREVIEWED'
               AND i.qualification_usable=0
+              AND (? IS NULL OR c.pipeline=?)
             ORDER BY i.created_at DESC,i.identity_candidate_id DESC
             LIMIT ?
-        """, (limit,)).fetchall()
+        """, (selected_pipeline, selected_pipeline, limit)).fetchall()
         import json
         return [
             {**dict(row), "organization_types": json.loads(row["organization_types_json"])}
@@ -321,9 +326,13 @@ def build_registered_company_prospect_report(database_path: str, *, limit: int =
     )
 
 
-def build_discovered_domain_prospect_report(database_path: str, *, limit: int = 50) -> dict:
+def build_discovered_domain_prospect_report(
+    database_path: str, *, limit: int = 50, pipeline: str | None = None,
+) -> dict:
     """Research unreviewed, first-party identity candidates without creating company records."""
-    identities = load_unreviewed_company_identity_candidates(database_path, limit=limit)
+    identities = load_unreviewed_company_identity_candidates(
+        database_path, limit=limit, pipeline=pipeline,
+    )
     companies = [{
         "company_id": None,
         "name": item["company_name"],
@@ -372,6 +381,7 @@ def build_discovered_domain_prospect_report(database_path: str, *, limit: int = 
 
 def research_unreviewed_domain_candidates(
     database_path: str, *, limit: int = 50, actor: str = "domain_prospect_research",
+    pipeline: str | None = None,
 ) -> dict:
     """Fetch persisted domain candidates and save only unreviewed, non-qualifying identity observations."""
     import sqlite3
@@ -379,6 +389,7 @@ def research_unreviewed_domain_candidates(
         raise ValueError("limit must be between 1 and 100")
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("actor must be a non-empty string")
+    selected_pipeline = Pipeline(pipeline).value if pipeline is not None else None
     connection = sqlite3.connect(database_path)
     try:
         exists = connection.execute(
@@ -395,8 +406,9 @@ def research_unreviewed_domain_candidates(
             WHERE status='DOMAIN_MENTION_CANDIDATE'
               AND review_status='UNREVIEWED'
               AND qualification_usable=0
+              AND (? IS NULL OR pipeline=?)
             ORDER BY candidate_id DESC LIMIT ?
-        """, (limit,)).fetchall()
+        """, (selected_pipeline, selected_pipeline, limit)).fetchall()
         candidate_ids = [row[0] for row in rows]
     finally:
         connection.close()
