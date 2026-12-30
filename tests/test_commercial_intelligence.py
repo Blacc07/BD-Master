@@ -13,8 +13,8 @@ from bd_master.research.commercial_intelligence import (
 @pytest.mark.parametrize(
     ("service", "title", "category"),
     [
-        ("hft-market-making", "Head of Trading", "decision_maker"),
-        ("hft-market-making", "Chief Technology Officer", "technical_evaluator"),
+        ("hft", "Head of Trading", "decision_maker"),
+        ("hft", "Chief Technology Officer", "technical_evaluator"),
         ("cex-dex-liquidity-management", "Treasury Manager", "budget_owner"),
         ("cex-dex-liquidity-management", "Liquidity Committee Member", "decision_maker"),
         ("crypto-payment-infrastructure", "Head of Payments", "decision_maker"),
@@ -30,7 +30,7 @@ def test_service_role_mapping_is_explicit_and_authority_stays_unknown(service, t
 
 
 def test_unmapped_role_is_not_promoted_to_decision_maker():
-    result = classify_service_role("Community Moderator", "hft-market-making")
+    result = classify_service_role("Community Moderator", "hft")
     assert result["role_category"] == "influencer"
     assert result["decision_authority_status"] == "UNKNOWN"
 
