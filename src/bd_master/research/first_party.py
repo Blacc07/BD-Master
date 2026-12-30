@@ -517,8 +517,8 @@ _PAGE_KEYWORDS = {
         "accept payments", "merchant services", "checkout",
     ),
     "public_contact_channels": (
-        "contact", "contact us", "get in touch", "partnerships", "business enquiries",
-        "business inquiries", "sales", "support", "merchant contact", "talk to sales",
+        "contact us", "get in touch", "contact page", "partnerships", "business enquiries",
+        "business inquiries", "sales team", "support team", "merchant contact", "talk to sales",
     ),
 }
 
