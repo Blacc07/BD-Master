@@ -96,7 +96,7 @@ def _entry_reference_urls(entry: ET.Element, article_url: str, *, limit: int = 5
         for fragment in child.itertext():
             raw_candidates.extend(
                 match.group(1) for match in re.finditer(
-                    r"""(?is)\\bhref\\s*=\\s*["']([^"']+)["']""", fragment,
+                    r"""(?is)\bhref\s*=\s*["']([^"']+)["']""", fragment,
                 )
             )
     for raw in raw_candidates:
