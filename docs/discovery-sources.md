@@ -63,7 +63,7 @@ These references describe feed availability, not guaranteed accuracy, completene
 
 ## Publisher-linked project-domain discovery
 
-RSS/Atom parsing also preserves up to five explicit credential-free HTTPS links found in entry link metadata, source URL attributes, or HTML links embedded in feed descriptions. These are included in the stored summary as publisher-referenced URLs so the review-only new-company domain scanner can discover a project website even when the feed's visible title/description omits the domain.
+RSS/Atom parsing also preserves up to five explicit credential-free HTTPS links found in entry link metadata or HTML links embedded in feed descriptions. These are included in the stored summary as publisher-referenced URLs so the review-only new-company domain scanner can discover a project website even when the feed's visible title/description omits the domain.
 
 This is a discovery improvement, not identity verification:
 - Only absolute HTTPS URLs on the standard port are retained; embedded credentials and non-HTTPS links are ignored.
