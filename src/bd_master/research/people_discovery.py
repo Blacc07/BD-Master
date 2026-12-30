@@ -291,11 +291,16 @@ def extract_company_people_candidates(*, official_website: str, company_name: st
             excerpt = " ".join(line.split())[:1000]
             if not excerpt:
                 continue
+            # One page may list several people on the same visual line.
+            # Extract every explicit name/title pair rather than stopping at
+            # the first match and silently dropping the remaining leadership.
             for pattern in patterns:
-                match = pattern.search(excerpt)
-                if match:
+                for match in pattern.finditer(excerpt):
                     add(match.group("name"), match.group("title"), excerpt,
                         "EXPLICIT_VISIBLE_TEAM_TEXT")
+                    if len(candidates) >= 200:
+                        break
+                if len(candidates) >= 200:
                     break
             if len(candidates) >= 200:
                 break
