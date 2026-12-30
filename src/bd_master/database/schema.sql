@@ -930,6 +930,9 @@ CREATE TABLE IF NOT EXISTS provider_quotas (
     observed_at TEXT NOT NULL
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_provider_quotas_window
+    ON provider_quotas(provider_id, endpoint_id, window_started_at, window_seconds);
+
 CREATE TABLE IF NOT EXISTS market_observations (
     observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
     network_id TEXT NOT NULL REFERENCES chains(network_id),
