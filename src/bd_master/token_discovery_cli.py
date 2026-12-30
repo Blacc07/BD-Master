@@ -57,12 +57,13 @@ def derive_company_attribution_seeds(candidates: list[dict], *, max_seeds: int =
         name = candidate.get("token_name")
         chain = candidate.get("chain_id")
         address = candidate.get("token_address")
-        website = candidate.get("project_url")
-        if not website:
-            for link in candidate.get("links", []):
-                if isinstance(link, dict) and link.get("type", "").casefold() in {"website", "web"}:
-                    website = link.get("url")
-                    break
+        # Never treat a discovery-platform token URL as the project website.
+        # Only use an explicit website link carried in the source metadata.
+        website = None
+        for link in candidate.get("links", []):
+            if isinstance(link, dict) and link.get("type", "").casefold() in {"website", "web"}:
+                website = link.get("url")
+                break
         if not all(isinstance(value, str) and value.strip() for value in (name, chain, address, website)):
             continue
         key = (name.strip().casefold(), website.strip().casefold(), chain.strip().casefold(), address.strip().casefold())
