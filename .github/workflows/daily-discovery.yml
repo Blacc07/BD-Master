@@ -111,6 +111,20 @@ jobs:
             --max-research-companies 10 \
             --max-corroboration-articles 5 \
             > data/autonomous-run-report.json 2> "$RUNNER_TEMP/autonomous-run.stderr"
+      - name: Discover new company domains and build HFT/liquidity/payment prospects
+        run: |
+          set -euo pipefail
+          python -m bd_master research-discovered-company-domains \
+            --db data/bd_master.sqlite3 \
+            --limit 50 \
+            --max-queries 6 \
+            --search-results-per-query 10 \
+            --web-search \
+            --persist \
+            --output data/discovered-domain-prospects.json \
+            --csv data/discovered-domain-prospects.csv \
+            > data/discovered-domain-run-report.json
+
       - name: Build and persist service-specific prospect opportunities
         run: |
           set -euo pipefail
@@ -208,8 +222,9 @@ jobs:
           printf '%s' "$BD_MASTER_REPORT_ENCRYPTION_KEY" > "$keyfile"
           chmod 600 "$keyfile"
           for report in portfolio-readiness.json service-prospects.csv \
-            service-prospects-run-report.json autonomous-run-report.json \
-            report-manifest.json; do
+            service-prospects-run-report.json discovered-domain-prospects.json \
+            discovered-domain-prospects.csv discovered-domain-run-report.json \
+            autonomous-run-report.json report-manifest.json; do
             if [ ! -f "data/$report" ] || [ -L "data/$report" ] || [ ! -s "data/$report" ]; then
               echo "::error::Required lead report is missing, empty, or not a regular file: $report"
               exit 1
@@ -219,6 +234,9 @@ jobs:
             portfolio-readiness.json \
             service-prospects.csv \
             service-prospects-run-report.json \
+            discovered-domain-prospects.json \
+            discovered-domain-prospects.csv \
+            discovered-domain-run-report.json \
             autonomous-run-report.json \
             report-manifest.json
           gpg --batch --yes --pinentry-mode loopback \
@@ -229,8 +247,9 @@ jobs:
           cmp "$archive" "$verified"
           test -s "$encrypted"
           rm -f data/portfolio-readiness.json data/service-prospects.csv \
-            data/service-prospects-run-report.json data/autonomous-run-report.json \
-            data/report-manifest.json
+            data/service-prospects-run-report.json data/discovered-domain-prospects.json \
+            data/discovered-domain-prospects.csv data/discovered-domain-run-report.json \
+            data/autonomous-run-report.json data/report-manifest.json
 
       - name: Publish encrypted lead report artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
