@@ -45,7 +45,10 @@ from bd_master.new_company_discovery import scan_database as scan_new_company_do
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 from bd_master.sources.token_discovery import PublicTokenDiscovery, DEFAULT_CMC_QUERIES
 from bd_master.token_discovery_cli import write_json_output
-from bd_master.research.token_company_attribution import attach_token_company_attributions
+from bd_master.research.token_company_attribution import (
+    attach_token_company_attributions,
+    research_first_party_token_company_attributions,
+)
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events, link_token_candidate_to_company, list_token_candidate_company_links
 from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
@@ -901,6 +904,7 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="GeckoTerminal pages to fetch (1–10)")
     token_discovery.add_argument("--cex-orderbooks", action="store_true")
     token_discovery.add_argument("--attribution-evidence", default=None)
+    token_discovery.add_argument("--company-seeds", default=None)
     token_discovery.add_argument("--company-contacts", action="store_true")
     token_discovery.add_argument("--output", default=None,
                                  help="Optional JSON output path")
@@ -1700,6 +1704,7 @@ def main(argv: list[str] | None = None) -> None:
                 batch.candidates, cex_report, observed_at=batch.observed_at,
             )
         attach_token_company_attributions(batch.candidates, [])
+        attribution_research_report = None
         attribution_report = {
             "evidence_records_received": 0,
             "attributions_attached": 0,
@@ -1707,6 +1712,19 @@ def main(argv: list[str] | None = None) -> None:
             "company_attribution_verified_count": 0,
             "qualification_effect": "NONE",
         }
+        if args.company_seeds:
+            try:
+                company_seeds = json.loads(
+                    Path(args.company_seeds).read_text(encoding="utf-8")
+                )
+            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                parser.error(f"Cannot read --company-seeds JSON: {type(exc).__name__}")
+            if not isinstance(company_seeds, list):
+                parser.error("--company-seeds must contain a JSON array")
+            attribution_research_report = research_first_party_token_company_attributions(
+                batch.candidates, company_seeds, max_pages_per_company=3,
+            )
+            attribution_report = attribution_research_report["attachment"]
         if args.attribution_evidence:
             try:
                 evidence_records = json.loads(
@@ -1751,6 +1769,7 @@ def main(argv: list[str] | None = None) -> None:
             "cex_orderbook_research": cex_report,
             "cex_candidates_enriched": cex_attached,
             "token_company_attribution": attribution_report,
+            "token_company_attribution_research": attribution_research_report,
             "company_contact_research": company_contact_reports,
             "candidates": batch.candidates,
             "persistence": persistence,
