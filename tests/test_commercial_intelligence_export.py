@@ -61,3 +61,23 @@ def test_export_brief_refuses_to_overwrite_existing_file(tmp_path):
     with pytest.raises(FileExistsError):
         export_commercial_intelligence_brief(repo, company.company_id, destination)
     assert destination.read_text(encoding="utf-8") == "preserve me"
+
+
+def test_procurement_candidate_rejects_opportunity_service_mismatch(tmp_path):
+    repo = SQLiteRepository(tmp_path / "procurement-mismatch.sqlite3")
+    company = Company("Example Protocol", "https://example.org")
+    repo.save_company(company)
+    with pytest.raises(ValueError, match="belong to the selected service"):
+        repo.save_procurement_candidate({
+            "company_id": company.company_id,
+            "service_id": "crypto-payment-infrastructure",
+            "title": "Market maker RFP",
+            "procurement_status": "OPEN_RFP",
+            "source_url": "https://example.org/rfp",
+            "excerpt": "External providers are invited to submit proposals.",
+            "observed_at": "2026-12-30T12:00:00+00:00",
+            "source_verified": True,
+            "company_attribution_verified": True,
+            "service_attribution_verified": True,
+            "opportunity_type": "hft",
+        })
