@@ -306,7 +306,7 @@ def discover_web_signals(
                     summary=snippet,
                     publisher=parsed.hostname.lower(),
                     published_at=None,
-                    matched_terms=terms,,
+                    matched_terms=terms,
                     observed_at=now,
                 )
             else:
