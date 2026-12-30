@@ -68,3 +68,26 @@ def test_feed_config_accepts_explicit_boolean_and_integer_types(tmp_path):
     assert len(loaded) == 1
     assert loaded[0].enabled is False
     assert loaded[0].max_items == 25
+
+
+def test_procurement_feeds_cover_external_hft_liquidity_and_payment_buyers():
+    feeds = load_feeds(Path(__file__).parents[1] / "config" / "sources.toml")
+    enabled = {feed.name: feed for feed in feeds if feed.enabled}
+
+    market_making = enabled["Google News — External Market-Making Procurement"]
+    cex_dex = enabled["Google News — CEX DEX External Liquidity Procurement"]
+    hft = enabled["Google News — External HFT and Execution Procurement"]
+    payments = enabled["Google News — Stablecoin Payment Vendor Procurement"]
+    integration = enabled["Google News — External Crypto Payment Integration"]
+
+    assert market_making.pipeline == Pipeline.MARKET_MAKING_HFT
+    assert {"seeking external market maker", "market making RFP", "liquidity provider mandate"} <= set(market_making.terms)
+    assert cex_dex.pipeline == Pipeline.MARKET_MAKING_HFT
+    assert {"seeking market makers", "external liquidity manager"} <= set(cex_dex.terms)
+    assert hft.pipeline == Pipeline.MARKET_MAKING_HFT
+    assert {"outsourced HFT", "external HFT provider"} <= set(hft.terms)
+    assert payments.pipeline == Pipeline.CRYPTO_PAYMENTS
+    assert {"stablecoin payment processor", "crypto payment gateway RFP"} <= set(payments.terms)
+    assert integration.pipeline == Pipeline.CRYPTO_PAYMENTS
+    assert {"external crypto payment provider", "crypto payment infrastructure RFP"} <= set(integration.terms)
+    assert all(feed.max_items == 50 for feed in (market_making, cex_dex, hft, payments, integration))
