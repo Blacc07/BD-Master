@@ -111,15 +111,20 @@ unlinked third-party social profiles are excluded. The contact report retains
 source URL, excerpt, timestamp and verification status; channels remain
 unreviewed and do not create buyer intent or qualification.
 
-The flags are also available through the dedicated
-`python -m bd_master.token_discovery_cli` command. Attribution evidence is
-currently an explicit input file; automatic extraction of contract-address
-relationships from crawled official pages remains a separate implementation
-task. Contact research is automatically run only for companies with a validated
-first-party attribution record, never for ticker-only candidates.
+The primary `python -m bd_master token-discovery` command and dedicated
+`python -m bd_master.token_discovery_cli` command now derive bounded attribution
+research hypotheses automatically from discovered token names, exact chain and
+address values, and explicit website links published in source metadata. A
+project/token name is only a search seed, never a company identity claim. The
+researcher still requires exact-address evidence and explicit issuer, developer
+or operator language on the official domain before attaching an attribution.
+Discovery-platform token URLs are never treated as official project websites.
+Manually supplied `--company-seeds` remain available when a stronger company
+name/domain hypothesis is known. Contact research is run only for companies with
+a validated first-party attribution record, never for ticker-only candidates.
 
 
-For automated attribution research, `companies.json` is a JSON array of
+For optional manually supplied attribution research, `companies.json` is a JSON array of
 company/token seed objects. Each object must supply
 `company_name`, `official_website`, `chain_id`, and the full
 `token_address`. The tool indexes the supplied company's official homepage,
