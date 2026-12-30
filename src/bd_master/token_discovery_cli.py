@@ -16,6 +16,7 @@ from bd_master.research.token_company_attribution import (
     research_first_party_token_company_attributions,
 )
 from bd_master.research.contact_discovery import discover_company_contact_channels
+from bd_master.research.company_prospect_report import build_company_prospect_report
 
 
 def write_json_output(path: str | Path, rendered: str, *, overwrite: bool = False) -> Path:
@@ -180,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         "token_company_attribution": attribution_report,
         "token_company_attribution_research": attribution_research_report,
         "company_contact_research": company_contact_reports,
+        "company_prospects": build_company_prospect_report(batch.candidates, company_contact_reports),
         "cex_candidates_enriched": cex_attached,
         "candidates": candidates,
         "safety": {
