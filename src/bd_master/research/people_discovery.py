@@ -157,7 +157,7 @@ def discover_public_people(*, official_website: str, page_url: str, company_name
 # scraping external professional profiles or treating candidates as approved.
 def extract_company_people_candidates(*, official_website: str, company_name: str, page: dict) -> dict:
     from bd_master.research.commercial_intelligence import (
-        OPPORTUNITY_TO_SERVICE, candidate_id, classify_service_role,
+        OPPORTUNITY_TO_SERVICE, PUBLIC_PROFILE_HOSTS, candidate_id, classify_service_role,
     )
 
     source_url = page.get("source_url") if isinstance(page, dict) else None
@@ -234,12 +234,7 @@ def extract_company_people_candidates(*, official_website: str, company_name: st
                 except ValueError:
                     continue
                 host = (parsed_profile.hostname or "").lower().removeprefix("www.")
-                allowed_profile_hosts = {
-                    "linkedin.com", "x.com", "twitter.com", "github.com", "gitlab.com",
-                    "medium.com", "mirror.xyz", "warpcast.com", "farcaster.xyz",
-                    "speakerdeck.com", "ethglobal.com", "devpost.com", "lu.ma",
-                }
-                if (parsed_profile.scheme == "https" and host in allowed_profile_hosts
+                if (parsed_profile.scheme == "https" and host in PUBLIC_PROFILE_HOSTS
                         and parsed_profile.username is None and parsed_profile.password is None
                         and profile_port in (None, 443) and not parsed_profile.query):
                     profiles.append(value.split("#", 1)[0])
