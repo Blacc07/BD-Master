@@ -41,9 +41,11 @@ each component are included in `automated_prospect_decision`.
 ## Output
 
 Each token candidate receives `market_gap_assessment`, including status,
-individual signals, raw ratios and metrics used, observation time, review state,
-qualification effect, and limitations. The assessment is attached to the
-existing token discovery report; it does not promote or qualify a company.
+individual signals, raw ratios and metrics used, observation time, priority
+score, review state, qualification effect, and limitations. The token-discovery
+CLI sorts automatic prospects by priority and reports qualification counts.
+This qualifies a token/market candidate for prospecting, not a legal company or
+confirmed buyer; company attribution still requires official-source evidence.
 
 The same design should be extended with independent CEX order-book spread and
 depth, multi-venue fragmentation, stablecoin/payment adoption indicators,
