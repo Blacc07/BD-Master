@@ -85,3 +85,85 @@ def test_invalid_query_and_page_are_rejected():
         adapter.dexscreener_search(" ")
     with pytest.raises(ValueError):
         adapter.geckoterminal_new_pools(11)
+
+
+def test_coinmarketcap_keyless_dex_search_maps_real_api_fields_including_negative_change():
+    payload = {"data": {"tks": [{
+        "plt": "solana", "addr": "MintABC", "n": "Acme Payments", "s": "ACME",
+        "pltId": 16, "cid": 9001, "pu": 0.12, "pc24h": -7.5,
+        "v24h": 45000, "fdv": 1200000, "mc": 800000, "liq": 95000,
+        "ut24h": 220
+    }]}}
+    adapter = PublicTokenDiscovery(fetch_json=lambda url: payload)
+    row = adapter.coinmarketcap_dex_search("ACME")[0]
+    assert row["chain_id"] == "solana"
+    assert row["token_address"] == "MintABC"
+    assert row["market_observations"]["price_change_24h_pct"] == -7.5
+    assert row["market_observations"]["liquidity_usd"] == 95000
+    assert row["qualification_usable"] is False
+
+
+def test_coingecko_demo_recently_updated_tokens_requires_key_and_normalizes_network():
+    calls = []
+    payload = {
+        "data": [{
+            "id": "solana_MintABC",
+            "attributes": {
+                "address": "MintABC", "name": "Acme", "symbol": "ACM",
+                "websites": ["https://acme.example"], "twitter_handle": "acme",
+                "metadata_updated_at": "2026-12-30T10:00:00Z",
+                "coingecko_coin_id": "acme-token", "gt_score": 72
+            },
+            "relationships": {"network": {"data": {"id": "solana", "type": "network"}}}
+        }],
+        "included": [{"id": "solana", "attributes": {"name": "Solana"}}]
+    }
+
+    def fetch_with_headers(url, headers):
+        calls.append((url, headers))
+        return payload
+
+    adapter = PublicTokenDiscovery(
+        fetch_json=lambda url: {},
+        fetch_json_with_headers=fetch_with_headers,
+        environ={"COINGECKO_DEMO_API_KEY": "demo-key"},
+    )
+    rows = adapter.coingecko_recently_updated_tokens()
+    assert rows[0]["chain_id"] == "solana"
+    assert rows[0]["project_url"] == "https://acme.example"
+    assert calls[0][1] == {"x-cg-demo-api-key": "demo-key"}
+    assert rows[0]["qualification_usable"] is False
+
+
+def test_dextools_free_hotpairs_requires_key_and_keeps_only_reported_market_facts():
+    calls = []
+    payload = [{
+        "address": "PoolABC", "exchangeName": "Uniswap V3",
+        "creationTime": "2026-12-29T09:00:00Z", "rank": 3, "fee": 0.003,
+        "mainToken": {"address": "0xABC", "name": "Acme", "symbol": "ACM"}
+    }]
+
+    def fetch_with_headers(url, headers):
+        calls.append((url, headers))
+        return payload
+
+    adapter = PublicTokenDiscovery(
+        fetch_json=lambda url: [],
+        fetch_json_with_headers=fetch_with_headers,
+        environ={"DEXTOOLS_API_KEY": "free-key"},
+    )
+    rows = adapter.dextools_hotpairs("base")
+    assert rows[0]["token_address"] == "0xABC"
+    assert rows[0]["market_observations"]["rank"] == 3
+    assert "liquidity_usd" not in rows[0]["market_observations"]
+    assert calls[0][1] == {"X-API-Key": "free-key"}
+
+
+def test_optional_free_key_sources_are_reported_as_skipped_not_failed():
+    batch = PublicTokenDiscovery(
+        fetch_json=lambda url: {"data": {"tks": []}},
+        environ={},
+    ).discover(cmc_queries=("stablecoin",), gecko_pages=1)
+    assert batch.source_status["coingecko_recently_updated_tokens"]["status"] == "SKIPPED_NO_KEY"
+    assert batch.source_status["dextools_hotpairs"]["status"] == "SKIPPED_NO_KEY"
+    assert batch.source_status["coinmarketcap_dex_search:stablecoin"]["status"] == "OK"
