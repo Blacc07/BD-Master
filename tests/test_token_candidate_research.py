@@ -97,6 +97,28 @@ def test_first_party_token_research_persists_only_unqualified_observation(tmp_pa
     connection.close()
 
 
+def test_authenticated_autonomous_research_can_process_unreviewed_candidate(monkeypatch, tmp_path):
+    db = tmp_path / "bd.sqlite3"
+    persist_token_candidates(db, [_candidate()], observed_at=datetime.now(timezone.utc).isoformat())
+    monkeypatch.setenv("BD_MASTER_ANALYST_KEY", "test-only-secret-material-that-is-at-least-32-bytes-long")
+    page = {
+        "source_url": "https://example.org/",
+        "page_title": "Example Protocol",
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "text": "Example Protocol provides market making and crypto payments.",
+        "structured_data": [],
+    }
+    monkeypatch.setattr(
+        "bd_master.token_candidate_research.inspect_first_party_page",
+        lambda website, page_url, purpose: page,
+    )
+    result = research_token_candidate(db, 1, persist=True, autonomous=True)
+    assert result["research_mode"] == "AUTHENTICATED_AUTONOMOUS"
+    assert result["review_status"] == "UNREVIEWED"
+    assert result["qualification_usable"] is False
+    assert result["qualification_effect"] == "NONE"
+
+
 def test_token_research_requires_review_and_https_project_site(tmp_path, monkeypatch):
     db = tmp_path / "bd.sqlite3"
     persist_token_candidates(db, [_candidate()], observed_at=datetime.now(timezone.utc).isoformat())
