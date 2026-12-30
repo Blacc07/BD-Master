@@ -182,3 +182,10 @@ bd-master multichain research --network-ids eip155:1 solana eip155:56 eip155:845
 ```
 
 Each line is one source-attributed dossier containing exact chain/token identity, DEX observations, first-party page observations, commercial claim candidates, public contact routing and explicit reviewer next steps. Unknown metrics remain null. Export refuses dossiers marked as qualification-usable or otherwise promoted out of the research-only state. The export is a handoff/review artifact, not a qualified-lead submission and not an outreach action.
+
+
+### Dossier service routing and evidence traceability
+
+Prospect dossiers now consume the canonical HFT public-contact route emitted by the research stage (while retaining the legacy short-key alias for compatibility). Market-making/HFT and crypto-payment infrastructure are represented as separate service-opportunity review sections. Each section reports first-party disclosure counts and role-aligned public-contact presence while explicitly leaving issuer ownership, independent buying signals, commercial capacity and independent corroboration unverified.
+
+First-party commercial claim excerpts are also copied into the dossier's evidence-observation list with pipeline, source URL and retrieval timestamp. They remain marked unreviewed, non-independent and qualification-neutral. This closes a traceability gap between a detected commercial phrase and the review packet without turning a website claim into an approved lead.
