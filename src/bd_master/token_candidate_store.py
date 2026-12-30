@@ -241,6 +241,7 @@ def link_token_candidate_to_company(
     actor: str,
     notes: str = "",
     linked_at: str | None = None,
+    automated: bool = False,
 ) -> dict:
     """Link a reviewed token to an existing company only after exact HTTPS domain corroboration.
 
@@ -257,6 +258,12 @@ def link_token_candidate_to_company(
         raise ValueError("actor is required")
     if not isinstance(notes, str):
         raise ValueError("notes must be text")
+    if not isinstance(automated, bool):
+        raise ValueError("automated must be a boolean")
+    if automated:
+        from bd_master.qualification.automated_analyst import ANALYST_PRINCIPAL, authenticate_automated_analyst
+        authenticate_automated_analyst()
+        actor = ANALYST_PRINCIPAL
     timestamp = linked_at or datetime.now(timezone.utc).isoformat()
     try:
         parsed_time = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
@@ -287,8 +294,9 @@ def link_token_candidate_to_company(
         """, (candidate_id,)).fetchone()
         if candidate is None:
             raise ValueError(f"token candidate {candidate_id} does not exist")
-        if candidate["review_status"] != "IN_REVIEW":
-            raise ValueError("Token candidate must be IN_REVIEW before company attribution")
+        allowed_states = {"IN_REVIEW", "UNREVIEWED"} if automated else {"IN_REVIEW"}
+        if candidate["review_status"] not in allowed_states:
+            raise ValueError("Token candidate must be IN_REVIEW, or UNREVIEWED in authenticated autonomous mode")
         if candidate["qualification_usable"] != 0:
             raise ValueError("Token candidates must remain non-qualifying")
         company = connection.execute(
@@ -349,7 +357,7 @@ def link_token_candidate_to_company(
                   "token_candidate_id": candidate_id,
                   "verified_domain": project_host,
                   "qualification_effect": "NONE",
-                  "source": "manual_reviewed_exact_domain_match",
+                  "source": "authenticated_automated_exact_domain_match" if automated else "manual_reviewed_exact_domain_match",
               }, sort_keys=True), timestamp))
         connection.commit()
         return {"token_candidate_id": candidate_id, "company_id": company_id.strip(),
