@@ -1,4 +1,5 @@
-import pytestdfrom bd_master.sources.sui_rpc_research import SuiCoinResearch, SuiSourceUnavailable
+import pytest
+from bd_master.sources.sui_rpc_research import SuiCoinResearch, SuiSourceUnavailable
 
 COIN = "0x2::sui::SUI"
 
