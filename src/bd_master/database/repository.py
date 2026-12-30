@@ -4152,7 +4152,8 @@ class SQLiteRepository:
     ) -> int:
         """Persist source-backed person/service relationships as unreviewed candidates."""
         from bd_master.research.commercial_intelligence import (
-            SERVICE_IDS, candidate_id, classify_service_role, validate_source_url,
+            OPPORTUNITY_TO_SERVICE, PUBLIC_PROFILE_HOSTS, SERVICE_IDS,
+            candidate_id, classify_service_role, validate_source_url,
         )
         if service_id not in SERVICE_IDS or not isinstance(candidates, list):
             raise ValueError("A supported service and candidate list are required")
@@ -4195,7 +4196,6 @@ class SQLiteRepository:
                     opportunity_type = (
                         "hft" if service_id == "hft-market-making" else service_id
                     )
-                from bd_master.research.commercial_intelligence import OPPORTUNITY_TO_SERVICE
                 if OPPORTUNITY_TO_SERVICE.get(opportunity_type) != service_id:
                     raise ValueError("Person opportunity type must belong to the selected service")
                 role = classify_service_role(title, opportunity_type)
@@ -4207,13 +4207,34 @@ class SQLiteRepository:
                 role_verified = candidate.get("role_verified_at")
                 if role_verified is not None:
                     role_verified = _normalize_aware_utc_timestamp(role_verified, "role_verified_at")
-                person_key = candidate_id(name, candidate.get("profile_url") or source_url, opportunity_type)
+                raw_profiles = candidate.get("profile_urls", [])
+                if not isinstance(raw_profiles, list) or len(raw_profiles) > 10:
+                    raise ValueError("At most ten officially linked public profile URLs may be stored")
+                profile_urls = []
+                for profile in raw_profiles:
+                    if not isinstance(profile, str) or len(profile) > 2048:
+                        raise ValueError("Public profile URLs must be bounded HTTPS URLs")
+                    parsed_profile = urlparse(profile)
+                    try:
+                        profile_port = parsed_profile.port
+                    except ValueError as exc:
+                        raise ValueError("Public profile URL must use standard-port HTTPS") from exc
+                    profile_host = (parsed_profile.hostname or "").lower().removeprefix("www.").rstrip(".")
+                    if (parsed_profile.scheme != "https" or profile_host not in PUBLIC_PROFILE_HOSTS
+                            or parsed_profile.username or parsed_profile.password
+                            or profile_port not in (None, 443) or parsed_profile.query):
+                        raise ValueError("Public profile URL host is not in the approved profile allowlist")
+                    normalized_profile = profile.split("#", 1)[0]
+                    if normalized_profile not in profile_urls:
+                        profile_urls.append(normalized_profile)
+                person_key = candidate_id(name, profile_urls[0] if profile_urls else source_url, opportunity_type)
                 payload = {
                     **role, "full_name": name.strip(), "service_id": service_id,
                     "opportunity_type": opportunity_type,
                     "role_status": role_status, "role_source": candidate.get("role_source", "OFFICIAL_PAGE"),
                     "role_verified_at": role_verified, "source_url": source_url,
-                    "source_excerpt": excerpt.strip(), "profile_url": candidate.get("profile_url"),
+                    "source_excerpt": excerpt.strip(), "profile_url": profile_urls[0] if profile_urls else None,
+                    "profile_urls": profile_urls,
                     "review_status": "UNREVIEWED", "qualification_effect": "NONE",
                 }
                 cursor = connection.execute(
