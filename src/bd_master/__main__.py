@@ -942,6 +942,10 @@ def _run_lead_run(args) -> None:
             getattr(args, "opportunity_type", None),
         )
     persisted_opportunities = repo.save_service_prospect_opportunities(prospects)
+    opportunity_type_counts: dict[str, int] = {}
+    for prospect in prospects:
+        opportunity_type = prospect.get("opportunity_type", "UNSPECIFIED")
+        opportunity_type_counts[opportunity_type] = opportunity_type_counts.get(opportunity_type, 0) + 1
 
     exports = {}
     if args.export_prospects_jsonl:
@@ -967,6 +971,8 @@ def _run_lead_run(args) -> None:
         "service_prospect_company_count": len({
             item.get("company_id") for item in prospects if item.get("company_id")
         }),
+        "opportunity_type_filter": getattr(args, "opportunity_type", None),
+        "opportunity_type_counts": dict(sorted(opportunity_type_counts.items())),
         "persisted_service_prospect_opportunities": persisted_opportunities,
         "discovery_diagnostics": diagnostics,
         "contact_research": contact_research,
