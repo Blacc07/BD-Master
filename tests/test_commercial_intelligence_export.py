@@ -37,7 +37,7 @@ def test_export_brief_combines_procurement_people_and_contacts(tmp_path):
         "source_verified": True,
         "company_attribution_verified": True,
         "service_attribution_verified": True,
-        "opportunity_type": "crypto-payment-infrastructure",
+        "opportunity_type": "crypto_payments_integration",
     })
     destination = tmp_path / "exports" / "brief.csv"
     result = export_commercial_intelligence_brief(repo, company.company_id, destination)
