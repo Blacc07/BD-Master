@@ -67,3 +67,23 @@ def test_payment_research_bounds_company_and_page_limits():
         research.research_company_payment_opportunities([], max_companies=101)
     with pytest.raises(ValueError):
         research.research_company_payment_opportunities([], max_pages_per_company=4)
+
+def test_marketplace_fit_context_does_not_create_potential_buyer(monkeypatch):
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda *a, **k: {
+        "candidate_pages_attempted": 1,
+        "pages": {"payment_infrastructure": [{
+            "observation": {
+                "purpose": "payment_infrastructure",
+                "source_url": "https://example.org/business",
+                "page_title": "Business",
+                "text": "We operate a global marketplace with cross-border payments.",
+                "retrieved_at": "2026-12-30T10:00:00+00:00",
+            },
+        }]},
+    })
+    company = research.research_company_payment_opportunities([{
+        "company_name": "Example Co", "official_website": "https://example.org",
+    }])["companies"][0]
+    assert company["buyer_context_candidate"] is True
+    assert company["potential_crypto_payment_buyer"] is False
+    assert company["potential_buyer_findings"] == []
