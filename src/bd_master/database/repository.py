@@ -4182,7 +4182,7 @@ class SQLiteRepository:
                 source = urlparse(source_url)
                 source_host = (source.hostname or "").lower().removeprefix("www.").rstrip(".")
                 if source_host != official_host and not source_host.endswith("." + official_host):
-                    raise ValueError("Person relationship source must remain on the recorded official website")
+                    raise ValueError("Person relationship source must use HTTPS on the recorded official website")
                 excerpt = candidate.get("source_excerpt")
                 if not isinstance(excerpt, str) or not excerpt.strip() or len(excerpt) > 4000:
                     raise ValueError("Exact source excerpt is required")
