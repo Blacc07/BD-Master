@@ -4377,6 +4377,11 @@ class SQLiteRepository:
         from bd_master.research.commercial_intelligence import build_procurement_candidate
         if not isinstance(candidate, dict) or not isinstance(actor, str) or not actor.strip():
             raise ValueError("A procurement candidate and actor label are required")
+        opportunity_type = candidate.get("opportunity_type")
+        if opportunity_type is not None:
+            from bd_master.research.commercial_intelligence import OPPORTUNITY_TO_SERVICE
+            if OPPORTUNITY_TO_SERVICE.get(opportunity_type) != candidate.get("service_id"):
+                raise ValueError("Procurement opportunity type must belong to the selected service")
         normalized = build_procurement_candidate(
             company_id=candidate.get("company_id"),
             service_id=candidate.get("service_id"),
