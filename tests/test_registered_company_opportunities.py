@@ -206,11 +206,18 @@ def test_discovered_domain_identity_research_runs_without_company_promotion(tmp_
             decision TEXT
         );
         INSERT INTO new_company_candidates VALUES (7,'exchange.example','market_making_hft');
+        INSERT INTO new_company_candidates VALUES (8,'rejected.example','market_making_hft');
         INSERT INTO new_company_identity_candidates VALUES (
             11,7,'Exchange Example','Exchange Example Ltd','["organization"]',
             'https://exchange.example','https://exchange.example/','2026-12-30T10:00:00+00:00',
             'SCHEMA_ORG_ORGANIZATION_JSON_LD','UNREVIEWED',0,'2026-12-30T10:00:00+00:00'
         );
+        INSERT INTO new_company_identity_candidates VALUES (
+            12,8,'Rejected Identity','Rejected Ltd','[\"organization\"]',
+            'https://rejected.example','https://rejected.example/','2026-12-30T10:00:00+00:00',
+            'SCHEMA_ORG_ORGANIZATION_JSON_LD','UNREVIEWED',0,'2026-12-30T10:00:00+00:00'
+        );
+        INSERT INTO new_company_identity_reviews VALUES (1,12,'REJECT');
     """)
     connection.commit()
     connection.close()
