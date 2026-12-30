@@ -84,7 +84,7 @@ DAO, protocol and token labels are not collapsed into one legal entity.
 An optional JSON array of evidence records can be supplied to the CLI:
 
 ```bash
-python -m bd_master token-discovery --attribution-evidence attribution.json --company-contacts --cex-orderbooks --output report.json
+python -m bd_master token-discovery --company-seeds companies.json --company-contacts --cex-orderbooks --output report.json
 ```
 
 Each record contains the fields accepted by
@@ -117,3 +117,33 @@ currently an explicit input file; automatic extraction of contract-address
 relationships from crawled official pages remains a separate implementation
 task. Contact research is automatically run only for companies with a validated
 first-party attribution record, never for ticker-only candidates.
+
+
+For automated attribution research, `companies.json` is a JSON array of
+company/token seed objects. Each object must supply
+`company_name`, `official_website`, `chain_id`, and the full
+`token_address`. The tool indexes the supplied company's official homepage,
+fetches at most three linked issuer/asset-registry pages, and searches their
+first-party text for the exact address, explicit company name and an explicit
+issuer/developer/operator relationship. It attaches evidence only if the
+chain/address identifies exactly one discovered token candidate. It does not
+infer token identity from ticker, project name, or a third-party listing.
+
+Example seed:
+
+```json
+[
+  {
+    "company_name": "Example Foundation",
+    "official_website": "https://example.org",
+    "chain_id": "ethereum",
+    "token_address": "0x1111111111111111111111111111111111111111"
+  }
+]
+```
+
+A seed is a research instruction, not evidence. Fetch failures and no-match
+results remain unverified. The automated crawler is bounded to official-domain
+pages only, does not recurse, does not use paid services, and does not confirm
+buyer intent. Contact discovery runs only after a first-party relationship is
+verified.
