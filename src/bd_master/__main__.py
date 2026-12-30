@@ -40,7 +40,7 @@ from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import scan_database as scan_new_company_domains
 from bd_master.new_company_research import research_candidate as research_new_company_domain
-from bd_master.sources.token_discovery import PublicTokenDiscovery
+from bd_master.sources.token_discovery import PublicTokenDiscovery, DEFAULT_CMC_QUERIES
 from bd_master.token_discovery_cli import write_json_output
 from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events, link_token_candidate_to_company, list_token_candidate_company_links
 from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
@@ -890,6 +890,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     token_discovery.add_argument("--query", action="append", default=[],
                                  help="DEX Screener pair-search query; repeat as needed")
+    token_discovery.add_argument("--cmc-query", action="append", default=[],
+                                 help="CoinMarketCap keyless DEX token-search query; repeat as needed")
     token_discovery.add_argument("--gecko-pages", type=int, default=1,
                                  help="GeckoTerminal pages to fetch (1–10)")
     token_discovery.add_argument("--output", default=None,
@@ -1430,6 +1432,7 @@ def main(argv: list[str] | None = None) -> None:
         batch = PublicTokenDiscovery().discover(
             search_queries=tuple(args.query),
             gecko_pages=args.gecko_pages,
+            cmc_queries=tuple(args.cmc_query) if args.cmc_query else DEFAULT_CMC_QUERIES,
         )
         persistence = None
         if args.persist:
