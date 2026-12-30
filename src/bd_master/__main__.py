@@ -22,6 +22,7 @@ from bd_master.research.people_discovery import discover_public_people
 from bd_master.research.people_discovery import discover_company_people
 from bd_master.research.github_ecosystem import discover_github_ecosystem
 from bd_master.research.contact_discovery import discover_company_contact_channels
+from bd_master.research.company_prospect_report import build_company_prospect_report
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import (
     ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
@@ -1771,6 +1772,7 @@ def main(argv: list[str] | None = None) -> None:
             "token_company_attribution": attribution_report,
             "token_company_attribution_research": attribution_research_report,
             "company_contact_research": company_contact_reports,
+        "company_prospects": build_company_prospect_report(batch.candidates, company_contact_reports),
             "candidates": batch.candidates,
             "persistence": persistence,
             "safety": {
