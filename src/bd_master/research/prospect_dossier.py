@@ -103,25 +103,50 @@ def build_prospect_dossier(researched: dict) -> dict:
         )
         for pipeline in ("market_making_hft", "crypto_payments")
     }
+    # Accept the canonical HFT key and the legacy short alias so dossiers
+    # consume the actual output of the research stage without losing compatibility.
+    hft_contacts = contact_routes.get(
+        "hft_market_making", contact_routes.get("hft", [])
+    )
+    payment_contacts = contact_routes.get("crypto_payment_infrastructure", [])
+    def has_high_role_match(items: Any) -> bool:
+        return isinstance(items, list) and any(
+            isinstance(item, dict) and item.get("service_role_alignment") == "HIGH"
+            for item in items
+        )
+
     checks = {
         "exact_token_identity": bool(chain and address),
         "official_project_identity": identity.get("status") == "IDENTITY_CANDIDATE_FOUND",
         "issuer_ownership": identity.get("token_issuer_ownership") == "VERIFIED",
         "dex_market_observations": bool(market.get("pairs")),
+        # First-party disclosures are never independent buying signals.
         "independent_buying_signal": False,
         "commercial_capacity": False,
         "public_decision_maker": bool(first_party.get("decision_maker_candidates")),
-        "service_aligned_hft_contact": any(
-            item.get("service_role_alignment") == "HIGH"
-            for item in contact_routes.get("hft", [])
-            if isinstance(item, dict)
-        ),
-        "service_aligned_payment_contact": any(
-            item.get("service_role_alignment") == "HIGH"
-            for item in contact_routes.get("crypto_payment_infrastructure", [])
-            if isinstance(item, dict)
-        ),
+        "service_aligned_hft_contact": has_high_role_match(hft_contacts),
+        "service_aligned_payment_contact": has_high_role_match(payment_contacts),
         "independent_corroboration": False,
+    }
+    service_opportunity_reviews = {
+        "market_making_hft": {
+            "first_party_claim_count": claim_counts["market_making_hft"],
+            "high_alignment_public_contact": checks["service_aligned_hft_contact"],
+            "issuer_ownership_verified": checks["issuer_ownership"],
+            "independent_buying_signal_verified": False,
+            "commercial_capacity_verified": False,
+            "independent_corroboration_verified": False,
+            "status": "RESEARCH_ONLY_REVIEW_REQUIRED",
+        },
+        "crypto_payments": {
+            "first_party_claim_count": claim_counts["crypto_payments"],
+            "high_alignment_public_contact": checks["service_aligned_payment_contact"],
+            "operational_payment_activity_verified": False,
+            "independent_buying_signal_verified": False,
+            "commercial_capacity_verified": False,
+            "independent_corroboration_verified": False,
+            "status": "RESEARCH_ONLY_REVIEW_REQUIRED",
+        },
     }
     return {
         "record_type": "BD_MASTER_PROSPECT_RESEARCH_DOSSIER",
@@ -148,6 +173,7 @@ def build_prospect_dossier(researched: dict) -> dict:
             "Review the service-aligned public contact and verify current role and authority.",
         ],
         "evidence_checks": checks,
+        "service_opportunity_reviews": service_opportunity_reviews,
         "missing_requirements": missing,
         "lead_status": "RESEARCH_ONLY_REVIEW_REQUIRED",
         "qualification_usable": False,
