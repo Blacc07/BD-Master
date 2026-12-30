@@ -198,3 +198,61 @@ def test_cross_source_chain_aliases_deduplicate_same_evm_token():
     assert set(batch.candidates[0]["signals"]) == {
         "dexscreener_pair_search", "coinmarketcap_dex_search"
     }
+
+
+def test_binance_public_orderbook_calculates_spread_and_one_percent_depth():
+    payload = {
+        "bids": [["99", "100"], ["98.5", "50"], ["97", "1000"]],
+        "asks": [["101", "80"], ["101.5", "40"], ["103", "900"]],
+    }
+    adapter = PublicTokenDiscovery(fetch_json=lambda url: payload)
+    result = adapter.cex_orderbook_snapshot("binance", "ACMEUSDT")
+    assert result["best_bid"] == 99
+    assert result["best_ask"] == 101
+    assert result["mid_price"] == 100
+    assert result["spread_bps"] == 200
+    assert result["bid_notional_within_1pct_usd"] == 9900
+    assert result["ask_notional_within_1pct_usd"] == 8080
+    assert result["total_notional_within_1pct_usd"] == 17980
+    assert result["depth_band"] == "THIN"
+    assert result["qualification_effect"] == "NONE"
+
+
+def test_coinbase_public_orderbook_endpoint_is_read_only_and_normalized():
+    calls = []
+    def fetch(url):
+        calls.append(url)
+        return {"bids": [["10", "20"]], "asks": [["10.1", "30"]]}
+    result = PublicTokenDiscovery(fetch_json=fetch).cex_orderbook_snapshot("coinbase", "ACME-USD")
+    assert "/products/ACME-USD/book?level=2" in calls[0]
+    assert result["spread_bps"] > 0
+    assert result["bid_notional_within_1pct_usd"] == 200
+    assert result["ask_notional_within_1pct_usd"] == 303
+
+
+def test_orderbook_rejects_invalid_symbols_exchanges_and_crossed_books():
+    import pytest
+    adapter = PublicTokenDiscovery(fetch_json=lambda _url: {"bids": [["10", "1"]], "asks": [["9", "1"]]})
+    with pytest.raises(ValueError):
+        adapter.cex_orderbook_snapshot("binance", "bad symbol")
+    with pytest.raises(ValueError):
+        adapter.cex_orderbook_snapshot("other", "ACMEUSDT")
+    with pytest.raises(Exception, match="crossed or locked"):
+        adapter.cex_orderbook_snapshot("binance", "ACMEUSDT")
+
+
+def test_cex_orderbook_research_is_bounded_and_reports_per_exchange_failures():
+    calls = []
+    def fetch(url):
+        calls.append(url)
+        if "BADUSDT" in url or "BAD-USD" in url:
+            raise TimeoutError("no data")
+        return {"bids": [["10", "10"]], "asks": [["10.1", "10"]]}
+    report = PublicTokenDiscovery(fetch_json=fetch).cex_orderbook_research(
+        ["ACME", "BAD", "ACME", "x" * 30], max_symbols=3,
+    )
+    assert len(calls) == 4
+    assert report["snapshot_count"] == 2
+    assert len(report["errors"]) == 2
+    assert report["safety"]["read_only"] is True
+    assert report["safety"]["orders_placed"] is False
