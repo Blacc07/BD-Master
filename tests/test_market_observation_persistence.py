@@ -195,3 +195,20 @@ def test_dex_observation_collection_persists_real_repository_evidence_rows(tmp_p
     assert {row["source_url"] for row in rows} == {
         "https://dexscreener.com/ethereum/pair"
     }
+
+
+def test_market_observation_database_round_trip_preserves_exact_decimal_text(tmp_path):
+    from decimal import Decimal
+    repository = _repo(tmp_path)
+    exact = Decimal(2**200) / (Decimal(10) ** 18)
+    item = MarketObservation(
+        network_id="eip155:1", asset_identifier="0x" + "a" * 40,
+        venue_id="ethereum:token-contract", metric_name="erc20_total_supply",
+        value=exact, unit="token", period_start=None, period_end=None,
+        provider_id="test-cex", source_url="https://api.example.test/token",
+        retrieved_at=datetime.now(timezone.utc).isoformat(),
+        verification_status="UNVERIFIED", methodology="exact uint256 fixture",
+    )
+    repository.save_market_observations([item])
+    rows = repository.list_market_observations(metric_name="erc20_total_supply")
+    assert rows[0]["metric_value"] == str(exact)
