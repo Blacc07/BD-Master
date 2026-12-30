@@ -17,6 +17,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from bd_master.research.market_gap_signals import detect_market_gap_signals
+
 
 DEXSCREENER_BASE = "https://api.dexscreener.com"
 GECKOTERMINAL_BASE = "https://api.geckoterminal.com/api/v2"
@@ -523,4 +525,8 @@ class PublicTokenDiscovery:
                             existing["market_observations"][name] = value
                     existing["links"] = (existing.get("links", []) + row.get("links", []))[:30]
         batch.candidates = list(merged.values())
+        for candidate in batch.candidates:
+            candidate["market_gap_assessment"] = detect_market_gap_signals(
+                candidate, observed_at=batch.observed_at
+            )
         return batch
