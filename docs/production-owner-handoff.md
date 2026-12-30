@@ -42,8 +42,12 @@ After the first controlled production run has created `bd-master-state`, perform
 set -euo pipefail
 umask 077
 work="$(mktemp -d)"
+offline_dir="/media/OWNER/OFFLINE"
+mountpoint -q "$offline_dir" || { echo "Offline drive is not mounted at $offline_dir" >&2; exit 1; }
+backup="$offline_dir/BD-Master-$(date -u +%Y%m%dT%H%M%SZ).sqlite3.gpg"
 trap 'rm -rf "$work"; unset BD_MASTER_PRODUCTION_STATE_KEY BD_MASTER_BACKUP_PASSPHRASE' EXIT
 
+python -m pip install -e .
 git fetch origin refs/heads/bd-master-state
 git show FETCH_HEAD:bd_master.sqlite3.gpg > "$work/production-state.gpg"
 
@@ -56,16 +60,13 @@ gpg --batch --yes --pinentry-mode loopback \
   --decrypt --output "$work/source.sqlite3" "$work/production-state.gpg"
 python scripts/verify_sqlite_state.py "$work/source.sqlite3"
 
-read -rsp "New independent offline-backup passphrase: " BD_MASTER_BACKUP_PASSPHRASE
+read -rsp "New independent offline-backup passphrase (use a separate strong key): " BD_MASTER_BACKUP_PASSPHRASE
 printf '\n'
 export BD_MASTER_BACKUP_PASSPHRASE
 python -m bd_master db-backup \
   --db "$work/source.sqlite3" \
-  --destination "/media/OWNER/OFFLINE/BD-Master-$(date -u +%Y%m%dT%H%M%SZ).sqlite3.gpg" \
+  --destination "$backup" \
   --encrypt
-
-backup="$(find /media/OWNER/OFFLINE -maxdepth 1 -type f -name 'BD-Master-*.sqlite3.gpg' -printf '%T@ %p\\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
-test -n "$backup"
 python -m bd_master db-restore \
   --backup "$backup" \
   --destination "$work/restored.sqlite3"
