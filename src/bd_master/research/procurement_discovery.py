@@ -196,6 +196,16 @@ def discover_procurement_candidates(
                 } else None,
             )
             candidate["opportunity_type"] = opportunity_type
+            candidate["procurement_type"] = {
+                "OPEN_RFP": "RFP", "OPEN_TENDER": "TENDER",
+                "ACTIVE_VENDOR_SELECTION": "VENDOR_SELECTION",
+                "EXPLICIT_EXTERNAL_PARTNER_SEARCH": "EXTERNAL_PARTNER_SEARCH",
+                "MANDATE_AUTHORIZED_CONTINGENT": "CONTINGENT_MANDATE",
+                "EXISTING_PROVIDER": "EXISTING_PROVIDER",
+                "PROCUREMENT_CLOSED": "CLOSED_PROCUREMENT",
+                "PROCUREMENT_CANCELLED": "CANCELLED_PROCUREMENT",
+                "HISTORICAL": "HISTORICAL_PROCUREMENT",
+            }.get(status, "UNCLASSIFIED")
             candidate["search_result_title"] = result.get("title")
             candidate["search_result_snippet"] = result.get("snippet", "")
             candidate["source_domain"] = host
