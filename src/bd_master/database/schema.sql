@@ -1061,3 +1061,52 @@ BEGIN SELECT RAISE(ABORT, 'provider relationship observations are immutable'); E
 CREATE TRIGGER IF NOT EXISTS trg_provider_relationships_no_delete
 BEFORE DELETE ON provider_relationships
 BEGIN SELECT RAISE(ABORT, 'provider relationship observations cannot be deleted'); END;
+
+
+-- A public professional profile is a conservative cross-company identity key.
+-- Names alone never merge people. Each source-backed role remains a separate,
+-- immutable position observation with unknown dates/status unless explicitly stated.
+CREATE TABLE IF NOT EXISTS person_identity_registry (
+    identity_key TEXT PRIMARY KEY,
+    canonical_profile_url TEXT UNIQUE,
+    display_name TEXT NOT NULL,
+    first_observed_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS person_position_history (
+    position_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    identity_key TEXT NOT NULL REFERENCES person_identity_registry(identity_key),
+    relationship_id INTEGER NOT NULL UNIQUE REFERENCES person_relationships(relationship_id),
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    role_title TEXT NOT NULL,
+    role_status TEXT NOT NULL DEFAULT 'UNKNOWN'
+        CHECK(role_status IN ('CURRENT','FORMER','UNKNOWN')),
+    role_start_date TEXT,
+    role_end_date TEXT,
+    role_verified_at TEXT,
+    source_url TEXT NOT NULL,
+    source_excerpt TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status='UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect='NONE'),
+    created_at TEXT NOT NULL,
+    CHECK(role_start_date IS NULL OR length(role_start_date)=10),
+    CHECK(role_end_date IS NULL OR length(role_end_date)=10)
+);
+CREATE INDEX IF NOT EXISTS idx_person_position_identity
+    ON person_position_history(identity_key, observed_at);
+CREATE INDEX IF NOT EXISTS idx_person_position_company
+    ON person_position_history(company_id, observed_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_person_position_history_no_update
+BEFORE UPDATE ON person_position_history
+BEGIN
+    SELECT RAISE(ABORT, 'person position observations are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_person_position_history_no_delete
+BEFORE DELETE ON person_position_history
+BEGIN
+    SELECT RAISE(ABORT, 'person position observations are immutable');
+END;

@@ -4263,6 +4263,43 @@ class SQLiteRepository:
                                      "source_url": source_url, "review_status": "UNREVIEWED",
                                      "qualification_effect": "NONE"}), now),
                     )
+                    # Link across companies only through an exact, officially
+                    # linked public profile URL. Names without that anchor stay
+                    # separate observations and are never automatically merged.
+                    canonical_profile = profile_urls[0] if profile_urls else None
+                    identity_key = (
+                        "profile:" + canonical_profile
+                        if canonical_profile else "candidate:" + person_key
+                    )
+                    start_date = candidate.get("role_start_date")
+                    end_date = candidate.get("role_end_date")
+                    for label, value in (("role_start_date", start_date), ("role_end_date", end_date)):
+                        if value is not None:
+                            from datetime import date
+                            if not isinstance(value, str):
+                                raise ValueError(f"{label} must be an ISO calendar date or null")
+                            try:
+                                date.fromisoformat(value)
+                            except ValueError as exc:
+                                raise ValueError(f"{label} must be an ISO calendar date or null") from exc
+                    if start_date and end_date and end_date < start_date:
+                        raise ValueError("role_end_date cannot precede role_start_date")
+                    connection.execute(
+                        """INSERT OR IGNORE INTO person_identity_registry(
+                           identity_key,canonical_profile_url,display_name,first_observed_at
+                           ) VALUES(?,?,?,?)""",
+                        (identity_key, canonical_profile, name.strip(), observed),
+                    )
+                    connection.execute(
+                        """INSERT OR IGNORE INTO person_position_history(
+                           identity_key,relationship_id,company_id,role_title,role_status,
+                           role_start_date,role_end_date,role_verified_at,source_url,
+                           source_excerpt,observed_at,created_at
+                           ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (identity_key, cursor.lastrowid, company_id, title.strip(), role_status,
+                         start_date, end_date, role_verified, source_url, excerpt.strip(),
+                         observed, now),
+                    )
         return inserted
 
     def list_person_relationship_candidates(
@@ -4287,6 +4324,24 @@ class SQLiteRepository:
             item["relationship"] = json.loads(item.pop("relationship_json"))
             result.append(item)
         return result
+
+    def list_person_position_history(self, identity_key: str) -> list[dict]:
+        """List immutable role observations for one conservative person identity key."""
+        if not isinstance(identity_key, str) or not identity_key.strip():
+            raise ValueError("A person identity key is required")
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT h.position_id,h.identity_key,h.relationship_id,h.company_id,
+                          c.name AS company_name,c.website AS company_website,
+                          h.role_title,h.role_status,h.role_start_date,h.role_end_date,
+                          h.role_verified_at,h.source_url,h.source_excerpt,h.observed_at,
+                          h.review_status,h.qualification_effect
+                   FROM person_position_history h
+                   JOIN companies c ON c.company_id=h.company_id
+                   WHERE h.identity_key=? ORDER BY h.observed_at,h.position_id""",
+                (identity_key.strip(),),
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     def save_contact_channel_candidates(
         self, company_id: str, channels: list[dict], actor: str = "research_automation",

@@ -290,3 +290,91 @@ def test_person_candidate_rejects_unapproved_external_profile_url(tmp_path):
         repo.save_person_relationship_candidates(
             company.company_id, "crypto-payment-infrastructure", [candidate]
         )
+
+
+
+def test_person_history_links_cross_company_roles_only_by_exact_official_profile(tmp_path):
+    repo, first = make_repo(tmp_path)
+    second = Company("Second Protocol", "https://second.example")
+    repo.save_company(second)
+    profile = "https://www.linkedin.com/in/alex-example"
+    first_candidate = {
+        "full_name": "Alex Example", "observed_title": "Founder and CEO",
+        "source_url": "https://example.org/team",
+        "source_excerpt": "Alex Example — Founder and CEO",
+        "profile_urls": [profile], "first_observed_at": NOW, "last_verified_at": NOW,
+    }
+    second_candidate = {
+        "full_name": "Alex Example", "observed_title": "Head of Payments",
+        "source_url": "https://second.example/team",
+        "source_excerpt": "Alex Example — Head of Payments",
+        "profile_urls": [profile], "first_observed_at": NOW, "last_verified_at": NOW,
+    }
+    assert repo.save_person_relationship_candidates(
+        first.company_id, "hft-market-making", [first_candidate]
+    ) == 1
+    assert repo.save_person_relationship_candidates(
+        second.company_id, "crypto-payment-infrastructure", [second_candidate]
+    ) == 1
+
+    identity_key = "profile:" + profile
+    history = repo.list_person_position_history(identity_key)
+    assert len(history) == 2
+    assert {item["company_name"] for item in history} == {"Example Protocol", "Second Protocol"}
+    assert {item["role_status"] for item in history} == {"UNKNOWN"}
+    assert all(item["role_start_date"] is None and item["role_end_date"] is None for item in history)
+    assert all(item["review_status"] == "UNREVIEWED" for item in history)
+    assert all(item["qualification_effect"] == "NONE" for item in history)
+
+
+def test_same_name_without_shared_profile_is_not_merged_in_person_history(tmp_path):
+    repo, first = make_repo(tmp_path)
+    second = Company("Second Protocol", "https://second.example")
+    repo.save_company(second)
+    candidate_a = {
+        "full_name": "Alex Example", "observed_title": "Founder and CEO",
+        "source_url": "https://example.org/team", "source_excerpt": "Alex Example — Founder and CEO",
+        "first_observed_at": NOW, "last_verified_at": NOW,
+    }
+    candidate_b = {
+        "full_name": "Alex Example", "observed_title": "Head of Payments",
+        "source_url": "https://second.example/team", "source_excerpt": "Alex Example — Head of Payments",
+        "first_observed_at": NOW, "last_verified_at": NOW,
+    }
+    repo.save_person_relationship_candidates(first.company_id, "hft-market-making", [candidate_a])
+    repo.save_person_relationship_candidates(second.company_id, "crypto-payment-infrastructure", [candidate_b])
+    a = repo.list_person_relationship_candidates(first.company_id)[0]
+    b = repo.list_person_relationship_candidates(second.company_id)[0]
+    assert a["person_key"] != b["person_key"]
+    assert repo.list_person_position_history("candidate:" + a["person_key"])
+    assert repo.list_person_position_history("candidate:" + b["person_key"])
+
+
+def test_person_position_history_observations_are_immutable(tmp_path):
+    repo, company = make_repo(tmp_path)
+    candidate = {
+        "full_name": "Alex Example", "observed_title": "Founder and CEO",
+        "source_url": "https://example.org/team", "source_excerpt": "Alex Example — Founder and CEO",
+        "profile_urls": ["https://www.linkedin.com/in/alex-example"],
+        "first_observed_at": NOW, "last_verified_at": NOW,
+    }
+    repo.save_person_relationship_candidates(company.company_id, "hft-market-making", [candidate])
+    with repo._connect() as connection:
+        with pytest.raises(Exception, match="immutable"):
+            connection.execute(
+                "UPDATE person_position_history SET role_status='CURRENT' WHERE position_id=1"
+            )
+        with pytest.raises(Exception, match="immutable"):
+            connection.execute("DELETE FROM person_position_history WHERE position_id=1")
+
+
+def test_person_position_history_rejects_invalid_role_dates(tmp_path):
+    repo, company = make_repo(tmp_path)
+    candidate = {
+        "full_name": "Alex Example", "observed_title": "Founder and CEO",
+        "source_url": "https://example.org/team", "source_excerpt": "Alex Example — Founder and CEO",
+        "role_start_date": "2027-02-01", "role_end_date": "2026-01-01",
+        "first_observed_at": NOW, "last_verified_at": NOW,
+    }
+    with pytest.raises(ValueError, match="cannot precede"):
+        repo.save_person_relationship_candidates(company.company_id, "hft-market-making", [candidate])

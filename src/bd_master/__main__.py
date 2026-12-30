@@ -1192,6 +1192,11 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="Use free search only to locate additional same-site official pages; snippets are never evidence")
     people_research.add_argument("--db", default="bd_master.sqlite3")
     people_research.add_argument("--fail-on-error", action="store_true")
+    person_history = commercial_commands.add_parser(
+        "person-history", help="List all source-backed positions linked to one exact public-profile identity",
+    )
+    person_history.add_argument("identity_key", help="Use the profile:<URL> key shown in the people research record")
+    person_history.add_argument("--db", default="bd_master.sqlite3")
     contact_discover = commercial_commands.add_parser(
         "contact-discover", help="Discover public business contact routes from official company pages",
     )
@@ -1544,6 +1549,13 @@ def _run_commercial_intelligence(args) -> None:
             print(json.dumps(report, indent=2, ensure_ascii=False))
             raise SystemExit(2)
         print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+
+    if command == "person-history":
+        records = repo.list_person_position_history(args.identity_key)
+        print(json.dumps({"identity_key": args.identity_key, "count": len(records),
+                          "positions": records, "qualification_effect": "NONE"}, indent=2,
+                         ensure_ascii=False))
         return
 
     list_methods = {
