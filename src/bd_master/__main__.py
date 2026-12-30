@@ -1194,7 +1194,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     procurement_research.add_argument("company_id")
     procurement_research.add_argument("--opportunity-type", choices=[
-        "hft", "market_making", "cex-dex-liquidity-management", "crypto-payment-infrastructure",
+        "hft", "market_making", "cex_dex_liquidity", "crypto_payments_integration",
     ], required=True)
     procurement_research.add_argument("--trusted-source-domain", action="append", default=[],
                                       help="Verified official governance/procurement hostname; repeat as needed")
