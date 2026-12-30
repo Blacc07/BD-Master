@@ -220,3 +220,23 @@ def test_provider_comparison_preserves_uint256_decimal_values_without_float_roun
     assert group["values"] == [large, large + Decimal(1)]
     assert all(isinstance(value, Decimal) for value in group["values"])
     assert result["conflict_count"] == 0
+
+
+def test_cross_venue_comparison_keeps_large_decimal_prices_exact():
+    from decimal import Decimal
+    base = Decimal(2**200)
+    a = replace(
+        observation("venue-a", base), metric_name="cex_last_price",
+        venue_id="cex:a", unit="USD",
+        retrieved_at="2026-12-30T12:00:00+00:00",
+    )
+    b = replace(
+        observation("venue-b", base * Decimal("1.02")), metric_name="cex_last_price",
+        venue_id="cex:b", unit="USD",
+        retrieved_at="2026-12-30T12:00:30+00:00",
+    )
+    group = compare_cross_venue_observations([a, b])["groups"][0]
+    assert all(isinstance(value, Decimal) for value in group["values"])
+    assert group["values"] == [base, base * Decimal("1.02")]
+    assert group["status"] == "DIVERGENT"
+    assert group["price_dispersion_fraction"] > Decimal("0.01")
