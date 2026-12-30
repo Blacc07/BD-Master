@@ -40,6 +40,7 @@ from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import scan_database as scan_new_company_domains
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 from bd_master.sources.token_discovery import PublicTokenDiscovery
+from bd_master.token_discovery_cli import write_json_output
 
 
 
@@ -1325,8 +1326,6 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "token-discovery":
         if not 1 <= args.gecko_pages <= 10:
             parser.error("--gecko-pages must be between 1 and 10")
-        if args.output and Path(args.output).exists() and not args.overwrite:
-            parser.error("--output already exists; pass --overwrite to replace it")
         batch = PublicTokenDiscovery().discover(
             search_queries=tuple(args.query),
             gecko_pages=args.gecko_pages,
@@ -1348,9 +1347,10 @@ def main(argv: list[str] | None = None) -> None:
         }
         rendered = json.dumps(report, indent=2, ensure_ascii=False)
         if args.output:
-            destination = Path(args.output)
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_text(rendered + "\\n", encoding="utf-8")
+            try:
+                destination = write_json_output(args.output, rendered, overwrite=args.overwrite)
+            except (OSError, ValueError) as exc:
+                parser.error(str(exc))
             print(json.dumps({"output": str(destination),
                               "candidate_count": len(batch.candidates)}))
         else:
