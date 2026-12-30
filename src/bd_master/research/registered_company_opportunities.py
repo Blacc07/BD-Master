@@ -217,9 +217,49 @@ def research_registered_companies_from_database(database_path: str, *, limit: in
     """Load already-registered company identities and research their official websites."""
     return research_registered_company_services(load_registered_companies(database_path, limit=limit), max_companies=limit)
 
-def build_registered_company_prospect_report(database_path: str, *, limit: int = 50) -> dict:
-    """Research official-site opportunities and published contact routes into one export."""
-    companies = load_registered_companies(database_path, limit=limit)
+def load_unreviewed_company_identity_candidates(database_path: str, *, limit: int = 50) -> list[dict]:
+    """Load first-party JSON-LD identity candidates without promoting them to companies."""
+    import sqlite3
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ValueError("limit must be between 1 and 100")
+    connection = sqlite3.connect(database_path)
+    connection.row_factory = sqlite3.Row
+    try:
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        required = {"new_company_candidates", "new_company_identity_candidates", "new_company_identity_reviews"}
+        if not required.issubset(tables):
+            return []
+        rows = connection.execute("""
+            SELECT i.identity_candidate_id,i.candidate_id,i.company_name,i.legal_name,
+                   i.organization_types_json,i.official_website,i.source_url,i.retrieved_at,
+                   i.source_type,i.review_status,i.qualification_usable,
+                   c.candidate_domain,c.pipeline
+            FROM new_company_identity_candidates i
+            JOIN new_company_candidates c ON c.candidate_id=i.candidate_id
+            LEFT JOIN new_company_identity_reviews r
+              ON r.identity_candidate_id=i.identity_candidate_id
+            WHERE r.review_id IS NULL
+              AND i.review_status='UNREVIEWED'
+              AND i.qualification_usable=0
+            ORDER BY i.created_at DESC,i.identity_candidate_id DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+        import json
+        return [
+            {**dict(row), "organization_types": json.loads(row["organization_types_json"])}
+            for row in rows
+        ]
+    finally:
+        connection.close()
+
+
+def _assemble_company_service_prospect_report(
+    companies: list[dict], *, limit: int, record_type: str,
+) -> dict:
     service_report = research_registered_company_services(companies, max_companies=limit)
     contact_reports = []
     for company in companies:
@@ -241,7 +281,7 @@ def build_registered_company_prospect_report(database_path: str, *, limit: int =
         [], contact_reports=contact_reports,
         service_opportunity_reports=[service_report],
     )
-    unified["record_type"] = "REGISTERED_COMPANY_UNIFIED_PROSPECT_REPORT"
+    unified["record_type"] = record_type
     unified["service_research"] = {
         "company_count": service_report["company_count"],
         "potential_buyer_count": service_report["potential_buyer_count"],
@@ -269,3 +309,60 @@ def build_registered_company_prospect_report(database_path: str, *, limit: int =
     unified["qualification_usable"] = False
     unified["outreach_sent"] = False
     return unified
+
+
+def build_registered_company_prospect_report(database_path: str, *, limit: int = 50) -> dict:
+    """Research registered company websites and published contact routes into one export."""
+    companies = load_registered_companies(database_path, limit=limit)
+    return _assemble_company_service_prospect_report(
+        companies, limit=limit,
+        record_type="REGISTERED_COMPANY_UNIFIED_PROSPECT_REPORT",
+    )
+
+
+def build_discovered_domain_prospect_report(database_path: str, *, limit: int = 50) -> dict:
+    """Research unreviewed, first-party identity candidates without creating company records."""
+    identities = load_unreviewed_company_identity_candidates(database_path, limit=limit)
+    companies = [{
+        "company_id": None,
+        "name": item["company_name"],
+        "website": item["official_website"],
+    } for item in identities]
+    report = _assemble_company_service_prospect_report(
+        companies, limit=limit,
+        record_type="UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
+    )
+    identity_by_key = {
+        (item["company_name"].casefold(), item["official_website"].casefold()): item
+        for item in identities
+    }
+    for company in report["companies"]:
+        identity = identity_by_key.get((
+            company["company_name"].casefold(), company["official_website"].casefold()
+        ))
+        if identity:
+            company["company_identity_status"] = "UNREVIEWED_FIRST_PARTY_JSONLD_IDENTITY_CANDIDATE"
+            company["identity_candidate_id"] = identity["identity_candidate_id"]
+            company["domain_candidate_id"] = identity["candidate_id"]
+            company["candidate_domain"] = identity["candidate_domain"]
+            company["identity_evidence"] = {
+                "source_url": identity["source_url"],
+                "retrieved_at": identity["retrieved_at"],
+                "source_type": identity["source_type"],
+                "legal_name": identity["legal_name"],
+                "organization_types": identity["organization_types"],
+                "review_status": identity["review_status"],
+                "qualification_usable": False,
+            }
+    report["record_type"] = "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH"
+    report["identity_research"] = {
+        "identity_candidates_loaded": len(identities),
+        "company_records_created": 0,
+        "identity_approval_required_for_company_registration": True,
+        "qualification_effect": "NONE",
+    }
+    report["qualification_effect"] = "NONE"
+    report["qualification_usable"] = False
+    report["purchase_intent_confirmed"] = False
+    report["outreach_sent"] = False
+    return report
