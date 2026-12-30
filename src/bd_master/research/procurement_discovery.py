@@ -67,7 +67,7 @@ def _matches_service(text: str, opportunity_type: str) -> bool:
 
 
 def _classify_status(text: str) -> str:
-    lowered = f" {re.sub(r'\\s+', ' ', text.casefold())} "
+    lowered = " " + re.sub(r"\s+", " ", text.casefold()) + " "
     if not any(term in lowered for term in EXTERNAL_TERMS):
         return "UNKNOWN"
     for status, phrases in PROCUREMENT_RULES:
