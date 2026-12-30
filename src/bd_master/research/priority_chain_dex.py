@@ -244,7 +244,6 @@ class PriorityChainDexResearch:
     @staticmethod
     def _merge_gecko_pool_candidates(candidates: list[dict], pool_report: dict) -> tuple[list[dict], int]:
         """Merge GeckoTerminal base-token discoveries by chain and exact asset ID."""
-        from bd_master.sources.geckoterminal_pool_discovery import NETWORKS
         slug_by_network = dict(PRIORITY_CHAIN_SLUGS)
         by_key = {}
         for item in candidates:
