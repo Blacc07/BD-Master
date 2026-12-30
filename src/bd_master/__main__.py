@@ -1166,6 +1166,23 @@ def build_parser() -> argparse.ArgumentParser:
     cycle.add_argument("--autonomous", action="store_true", help="Run discovery, signed evidence promotion, automated scoring and qualification without a human-review gate")
     cycle.add_argument("--fail-on-error", action="store_true", help="Exit non-zero after emitting the complete run report if any pipeline stage records an error")
 
+    lead_run = subparsers.add_parser(
+        "lead-run",
+        help="Run bounded discovery, research service-fit prospects, and export owner-ready lead files",
+    )
+    lead_run.add_argument("--db", default="bd_master.sqlite3")
+    lead_run.add_argument("--config", default="config/sources.toml")
+    lead_run.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    lead_run.add_argument("--actor", default="lead_run")
+    lead_run.add_argument("--max-research-companies", type=int, default=10)
+    lead_run.add_argument("--max-corroboration-articles", type=int, default=5)
+    lead_run.add_argument("--evaluate-reviewed", action="store_true")
+    lead_run.add_argument("--research-contacts", action="store_true")
+    lead_run.add_argument("--max-contact-companies", type=int, default=10)
+    lead_run.add_argument("--export-prospects-jsonl")
+    lead_run.add_argument("--export-qualified-jsonl")
+    lead_run.add_argument("--fail-on-error", action="store_true")
+
     new_domains = subparsers.add_parser(
         "new-company-domains",
         help="Find explicit unregistered domain mentions in stored discovery signals",
