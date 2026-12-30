@@ -149,3 +149,45 @@ def test_geckoterminal_pool_discovery_cli_returns_unqualified_candidates(monkeyp
     result = json.loads(capsys.readouterr().out)
     assert result["candidate_count"] == 1
     assert result["candidates"][0]["commercial_buying_intent"] is False
+
+
+def test_multichain_research_parser_bounds_candidate_market_lookups():
+    parser = cli.build_parser()
+    args = parser.parse_args([
+        "multichain", "research",
+        "--network-ids", "eip155:1", "solana",
+        "--max-candidates", "12",
+    ])
+    assert args.multichain_command == "research"
+    assert args.network_ids == ["eip155:1", "solana"]
+    assert args.max_candidates == 12
+
+
+def test_multichain_research_cli_returns_review_queue_not_qualified_leads(monkeypatch, capsys):
+    class Research:
+        def research_discovered_candidates(self, network_ids, *, include_boosts, max_candidates):
+            assert network_ids == ["eip155:1"]
+            assert include_boosts is True
+            assert max_candidates == 5
+            return {
+                "record_type": "MULTICHAIN_TOKEN_RESEARCH_REVIEW_QUEUE",
+                "researched_candidate_count": 1,
+                "candidates": [{
+                    "identity_research": {"status": "UNVERIFIED"},
+                    "commercial_qualification": {
+                        "status": "NOT_QUALIFIED",
+                        "qualification_usable": False,
+                    },
+                }],
+            }
+
+    monkeypatch.setattr(cli, "PriorityChainDexResearch", Research)
+    cli._run_multichain(Namespace(
+        multichain_command="research",
+        network_ids=["eip155:1"],
+        profiles_only=False,
+        max_candidates=5,
+    ))
+    result = json.loads(capsys.readouterr().out)
+    assert result["record_type"] == "MULTICHAIN_TOKEN_RESEARCH_REVIEW_QUEUE"
+    assert result["candidates"][0]["commercial_qualification"]["status"] == "NOT_QUALIFIED"
