@@ -1,0 +1,41 @@
+# Market-gap prospecting signals
+
+BD Master attaches a candidate-only market-gap assessment to every normalized
+public token discovery record. This is a prospecting hypothesis layer, not an
+exact buying-intent detector. It identifies measurable market conditions that
+may fit a service even when no public procurement request exists.
+
+## Initial indicators
+
+| Indicator | Initial threshold | Potential service |
+|---|---:|---|
+| Large circulating market cap, low 24-hour turnover | Market cap >= $10m and volume / market cap < 1% (medium below 3%) | Market making and liquidity |
+| Low DEX pool liquidity relative to circulating market cap | Market cap >= $10m and pool liquidity / market cap < 0.5% (medium below 1%) | DEX liquidity management |
+| High reported volume relative to pool liquidity | 24-hour pool volume / pool liquidity >= 5x | Liquidity depth and risk management |
+
+These are initial research heuristics, not universal market-quality standards.
+The first implementation uses provider-reported values and does not pretend
+that DEX pair metrics represent the entire token market.
+
+## Evidence and interpretation rules
+
+- Circulating market cap is used only when the source supplies `market_cap_usd`. FDV is never silently substituted for market cap.
+- A missing metric means the relevant ratio is not calculated.
+- Every assessment records its observation time and remains `UNREVIEWED`, `qualification_usable=false`, and `qualification_effect=NONE`.
+- The token contract and project/company are not assumed to be the same legal entity. Verify token-to-project/company attribution using an official source before making a company-specific claim.
+- A market gap is not proof of a buyer, budget, procurement, or willingness to appoint an external provider. Label it as a potential commercial gap.
+- DEX volume and liquidity can be venue-specific, stale, manipulated, or incomplete. Corroborate across venues and time windows before prioritizing.
+- A high market cap with low volume is a lead hypothesis, not a diagnosis: low turnover may be normal for the asset, and reported market cap may be unreliable.
+
+## Output
+
+Each token candidate receives `market_gap_assessment`, including status,
+individual signals, raw ratios and metrics used, observation time, review state,
+qualification effect, and limitations. The assessment is attached to the
+existing token discovery report; it does not promote or qualify a company.
+
+The same design should be extended with independent CEX order-book spread and
+depth, multi-venue fragmentation, stablecoin/payment adoption indicators,
+merchant payment rails, token unlock schedules, exchange listing changes, and
+sustained time-series observations. Each extension must preserve source
+provenance and distinguish market condition from actual buyer intent.
