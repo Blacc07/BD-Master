@@ -170,3 +170,31 @@ def test_coinmarketcap_free_basic_key_uses_authenticated_endpoint_without_loggin
     assert rows[0]["market_observations"]["liquidity_usd"] == 9000
     assert "/public-api/" not in calls[0][0]
     assert calls[0][1] == {"X-CMC_PRO_API_KEY": "free-basic-key"}
+
+
+def test_cross_source_chain_aliases_deduplicate_same_evm_token():
+    def fetch(url):
+        if "/latest/dex/search" in url:
+            return {"pairs": [{
+                "chainId": "ethereum", "dexId": "uniswap", "url": "https://dexscreener.com/ethereum/pair",
+                "pairAddress": "Pool1", "baseToken": {
+                    "address": "0xABC", "name": "Acme", "symbol": "ACM"
+                }, "liquidity": {"usd": 1000}, "volume": {"h24": 500}
+            }]}
+        return []
+
+    def fetch_with_headers(url, headers):
+        return {"data": {"tks": [{
+            "plt": "ether", "addr": "0xabc", "n": "Acme", "s": "ACM"
+        }]}}
+
+    batch = PublicTokenDiscovery(
+        fetch_json=fetch,
+        fetch_json_with_headers=fetch_with_headers,
+        environ={"CMC_API_KEY": "free-basic-key"},
+    ).discover(search_queries=("ACM",), cmc_queries=("ACM",), gecko_pages=1)
+    assert len(batch.candidates) == 1
+    assert batch.candidates[0]["chain_id"] == "ethereum"
+    assert set(batch.candidates[0]["signals"]) == {
+        "dexscreener_pair_search", "coinmarketcap_dex_search"
+    }
