@@ -24,6 +24,7 @@ python -m bd_master token-discovery --persist --db bd_master.sqlite3
 python -m bd_master token-candidates --db bd_master.sqlite3 --limit 100
 python -m bd_master token-candidates set-state 12 IN_REVIEW --actor analyst --notes "Verify official project identity"
 python -m bd_master token-candidates set-state 12 DISMISSED --actor analyst --notes "No attributable operating company found"
+python -m bd_master token-candidates link-company 12 COMPANY_UUID --actor your-github-login --notes "Official project domain independently checked"
 ```
 
 The persistent queue is deduplicated by chain and token address. Repeat runs
@@ -31,6 +32,8 @@ update last-observed time, merge signal types and source provenance, and retain
 market observations. The queue does not create company rows or discovery
 signals, does not create evidence, and does not qualify or submit prospects.
 Candidate status starts as `UNREVIEWED`; operators may move it to `IN_REVIEW` or `DISMISSED`. Every actual state change is appended to a review-event history with actor, timestamp and optional notes. Review status never changes `qualification_usable=0`.
+
+A token can be linked to an **already registered** company only while `IN_REVIEW`, after the project URL and company website pass an exact HTTPS hostname match. The link command requires an authenticated GitHub CLI session (`gh auth login`); a supplied actor label must match the authenticated account. Links are immutable and audited. The workflow never creates a company or opportunity and never adds qualification evidence. A domain match is attribution evidence for further human research, not proof that the company controls the token or operates the token project.
 
 ## Meaning and safeguards
 
