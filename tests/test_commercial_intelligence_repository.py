@@ -224,3 +224,32 @@ def test_hft_person_candidate_rejects_opportunity_service_mismatch(tmp_path):
         repo.save_person_relationship_candidates(
             company.company_id, "hft-market-making", [candidate]
         )
+
+
+def test_contact_channel_source_must_be_on_recorded_official_domain(tmp_path):
+    repo, company = make_repo(tmp_path)
+    channel = {
+        "channel_type": "OFFICIAL_CONTACT_FORM",
+        "channel_value": "https://example.org/contact",
+        "source_url": "https://attacker.example/contact",
+        "source_excerpt": "Contact our partnerships team using this form.",
+        "verification_status": "PUBLISHED_BY_COMPANY",
+        "first_observed_at": NOW,
+        "last_verified_at": NOW,
+    }
+    with pytest.raises(ValueError, match="official website"):
+        repo.save_contact_channel_candidates(company.company_id, [channel])
+
+
+def test_contact_channel_source_allows_official_subdomain(tmp_path):
+    repo, company = make_repo(tmp_path)
+    channel = {
+        "channel_type": "OFFICIAL_CONTACT_FORM",
+        "channel_value": "https://example.org/contact",
+        "source_url": "https://www.example.org/contact",
+        "source_excerpt": "Contact our partnerships team using this form.",
+        "verification_status": "PUBLISHED_BY_COMPANY",
+        "first_observed_at": NOW,
+        "last_verified_at": NOW,
+    }
+    assert repo.save_contact_channel_candidates(company.company_id, [channel]) == 1
