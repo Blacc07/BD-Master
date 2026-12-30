@@ -453,6 +453,11 @@ def test_discovered_token_first_party_research_extracts_review_only_identity_and
             "structured_data": [],
         }
     monkeypatch.setattr(first_party, "inspect_first_party_page", fake_inspect)
+    monkeypatch.setattr(first_party, "fetch_discovered_research_pages", lambda *args, **kwargs: {
+        "record_type": "FIRST_PARTY_RESEARCH_PAGE_BATCH",
+        "candidate_pages_attempted": 0, "candidate_pages_fetched": 0,
+        "pages": {}, "persisted": False, "qualification_effect": "NONE",
+    })
     monkeypatch.setattr(
         new_company_research, "extract_organization_identity_candidates",
         lambda page, domain: [{
@@ -510,3 +515,79 @@ def test_discovered_token_first_party_fetch_failure_remains_unverified(monkeypat
     assert result["identity_research"]["status"] == "UNVERIFIED"
     assert result["first_party_research"]["status"] == "FETCH_FAILED"
     assert result["first_party_research"]["failures"][0]["error_type"] == "ValueError"
+
+
+def test_discovered_token_research_fetches_bounded_same_site_commercial_and_team_pages(monkeypatch):
+    from bd_master.research import first_party, people_discovery
+    from bd_master import new_company_research
+
+    calls = []
+    def fake_inspect(official, page_url, purpose):
+        calls.append((official, page_url, purpose))
+        return {
+            "source_url": page_url,
+            "page_title": purpose.title(),
+            "text": f"Public {purpose} information.",
+            "retrieved_at": "2026-12-30T07:00:00+00:00",
+            "structured_data": [],
+        }
+    def fake_batch(website, **kwargs):
+        assert website == "https://example.org/"
+        assert kwargs["include_categories"] == [
+            "issuer_asset_registry", "decision_makers",
+            "market_activity", "payment_infrastructure",
+        ]
+        assert kwargs["category_limits"] == {"decision_makers": 2}
+        return {
+            "candidate_pages_attempted": 4,
+            "candidate_pages_fetched": 4,
+            "pages": {
+                "issuer_asset_registry": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": fake_inspect(website, "https://example.org/token", "issuer_asset_registry"),
+                }],
+                "decision_makers": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": fake_inspect(website, "https://example.org/team", "decision_makers"),
+                }],
+                "market_activity": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": fake_inspect(website, "https://example.org/markets", "market_activity"),
+                }],
+                "payment_infrastructure": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": fake_inspect(website, "https://example.org/payments", "payment_infrastructure"),
+                }],
+            },
+            "persisted": False, "qualification_effect": "NONE",
+        }
+    monkeypatch.setattr(first_party, "inspect_first_party_page", fake_inspect)
+    monkeypatch.setattr(first_party, "fetch_discovered_research_pages", fake_batch)
+    monkeypatch.setattr(
+        new_company_research, "extract_organization_identity_candidates",
+        lambda page, domain: [{
+            "company_name": "Example Ltd", "official_website": "https://example.org",
+        }],
+    )
+    monkeypatch.setattr(
+        people_discovery, "extract_public_people_candidates",
+        lambda **kwargs: {"candidates": [{
+            "full_name": "Jane Doe", "role": "Founder",
+            "source_url": kwargs["page"]["source_url"],
+            "review_status": "UNREVIEWED",
+        }]},
+    )
+    result = PriorityChainDexResearch._research_candidate_first_party({
+        "name": "Example",
+        "links": [{"type": "website", "url": "https://example.org"}],
+    })
+    research = result["first_party_research"]
+    assert research["same_site_page_research"]["candidate_pages_fetched"] == 4
+    assert research["research_page_count"] == 5  # homepage plus four linked pages
+    assert {item["page_category"] for item in research["observations"] if item.get("page_category")} == {
+        "issuer_asset_registry", "decision_makers", "market_activity", "payment_infrastructure",
+    }
+    assert research["decision_maker_candidate_count"] == 1
+    assert research["decision_maker_candidates"][0]["source_url"] == "https://example.org/team"
+    assert research["qualification_effect"] == "NONE"
+    assert research["persisted"] is False
