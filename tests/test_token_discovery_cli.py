@@ -7,6 +7,7 @@ def test_token_discovery_cli_defaults_to_one_gecko_page():
     assert args.query == []
     assert args.output is None
     assert args.attribution_evidence is None
+    assert args.company_contacts is False
 
 
 def test_json_export_refuses_existing_file_without_overwrite(tmp_path):
@@ -90,3 +91,59 @@ def test_cli_sorts_and_summarizes_automatically_qualified_prospects(monkeypatch,
     assert report["priority_band_counts"] == {"HIGH": 1, "MEDIUM": 1, "LOW": 0}
     assert report["safety"]["market_gap_prospect_qualification_automatic"] is True
     assert report["safety"]["qualification_usable"] is False
+
+
+
+def test_cli_runs_contact_research_only_for_verified_company_attributions(monkeypatch, tmp_path):
+    import json
+    from types import SimpleNamespace
+    from bd_master import token_discovery_cli as cli
+
+    address = "0x" + "a" * 40
+    candidate = {"chain_id": "ethereum", "token_address": address, "token_symbol": "EXM"}
+    class FakeDiscovery:
+        def discover(self, **kwargs):
+            return SimpleNamespace(
+                observed_at="2026-12-30T12:00:00+00:00",
+                candidates=[candidate],
+                source_status={"dexscreener_profiles": {"status": "OK"}},
+            )
+
+    calls = []
+    def fake_contacts(**kwargs):
+        calls.append(kwargs)
+        return {"company_name": kwargs["company_name"], "candidate_count": 2, "candidates": []}
+
+    monkeypatch.setattr(cli, "PublicTokenDiscovery", FakeDiscovery)
+    monkeypatch.setattr(cli, "discover_company_contact_channels", fake_contacts)
+    evidence_file = tmp_path / "attribution.json"
+    evidence_file.write_text(json.dumps([{
+        "company_name": "Example Foundation",
+        "official_website": "https://example.org",
+        "source_page_url": "https://docs.example.org/token",
+        "source_page_title": "Official token documentation",
+        "excerpt": f"Example Foundation developed the token identified by contract address {address} for its ecosystem.",
+        "observed_at": "2026-12-30T12:00:00+00:00",
+        "chain_id": "ethereum",
+        "token_address": address,
+    }]), encoding="utf-8")
+    target = tmp_path / "report.json"
+    assert cli.main([
+        "--attribution-evidence", str(evidence_file),
+        "--company-contacts", "--output", str(target),
+    ]) == 0
+    report = json.loads(target.read_text(encoding="utf-8"))
+    assert report["token_company_attribution"]["attributions_attached"] == 1
+    assert len(calls) == 1
+    assert calls[0]["official_website"] == "https://example.org"
+    assert report["company_contact_research"][0]["candidate_count"] == 2
+
+
+def test_cli_rejects_non_array_attribution_file(monkeypatch, tmp_path):
+    import pytest
+    from bd_master import token_discovery_cli as cli
+    target = tmp_path / "not-array.json"
+    target.write_text('{"company": "not an array"}', encoding="utf-8")
+    with pytest.raises(SystemExit) as error:
+        cli.main(["--attribution-evidence", str(target)])
+    assert error.value.code == 2
