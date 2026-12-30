@@ -677,4 +677,16 @@ def test_service_contact_routing_distinguishes_hft_and_market_making_roles():
     mm_high = {item["full_name"] for item in market_making if item["service_role_alignment"] == "HIGH"}
     assert hft_high == {"Quant Lead", "Founder"}
     assert mm_high == {"Liquidity Lead", "Founder"}
-    assert all(item["buying_authority_established"] is False for item in hft + market_making)
+    cex_dex = rank_service_contacts(
+        "hft-market-making", contacts,
+        opportunity_type="cex_dex_liquidity_management",
+    )
+    cex_dex_high = {
+        item["full_name"] for item in cex_dex
+        if item["service_role_alignment"] == "HIGH"
+    }
+    assert cex_dex_high == {"Liquidity Lead", "Founder"}
+    assert all(
+        item["buying_authority_established"] is False
+        for item in hft + market_making + cex_dex
+    )
