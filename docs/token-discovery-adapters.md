@@ -108,16 +108,10 @@ promoting any result.
 The multi-source token discovery command now also supports:
 - **Pump.fun** — recent Solana token feed. Its launchpad-reported market cap and lifecycle fields are retained as reported observations only. The adapted provider deliberately does not invent liquidity, volume, prices or other market metrics.
 
-- **CoinMarketCap Keyless Public API** — DEX token search at
-  `/public-api/v1/dex/search`. No account or API key is required for the keyless
-  endpoint. For production/commercial use, configure the free Basic key as
-  `CMC_API_KEY`; it uses the authenticated endpoint and the same response
-  parser. BD Master runs a small default query set (stablecoin, payment,
-  exchange and liquidity); override it with repeated `--cmc-query` flags.
-- **CoinGecko Demo API** — `/api/v3/onchain/tokens/info_recently_updated`.
-  This is a metadata-update feed, not a newly-listed-token feed. It is enabled
-  only when `COINGECKO_DEMO_API_KEY` is configured. The Demo plan is free and
-  currently advertises 10,000 monthly credits and 100 requests/minute.
+- **CoinMarketCap Basic API (free)** — DEX token search at
+  `/v1/dex/search`. Configure `CMC_API_KEY` from the free Basic plan. This
+  keeps the integration on the provider's authenticated commercial-use tier;
+  the keyless public route is not used by BD Master for commercial prospecting.
 - **DEXTools API Free tier** — `/v3/features/{chain}/hotpairs`. This provides
   hot-pair activity, not a new-listing feed. It is enabled only when
   `DEXTOOLS_API_KEY` is configured. The Free plan currently advertises
@@ -132,9 +126,8 @@ unofficial public endpoint and may change without notice.
 Example:
 
 ```bash
-export CMC_API_KEY="..."              # optional free Basic key
-export COINGECKO_DEMO_API_KEY="..." # optional free Demo key
-export DEXTOOLS_API_KEY="..."       # optional free DEXTools key
+export CMC_API_KEY="..."        # free Basic key; commercial-use tier
+export DEXTOOLS_API_KEY="..."   # free DEXTools API key
 python -m bd_master token-discovery --persist
 ```
 
