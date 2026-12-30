@@ -83,7 +83,7 @@ python -m bd_master commercial-intelligence procurement-discover COMPANY_ID \
 python -m bd_master commercial-intelligence procurement-list COMPANY_ID
 ```
 
-The operator must maintain the trusted-domain list for each company. A DAO/governance domain must not be assumed official merely because its name resembles the project. Without an explicit allowlist, non-company domains are skipped. Search snippets are never persisted as procurement evidence; a page must be fetched and an exact excerpt must contain both the service-specific term and external-provider language.
+The operator must maintain the trusted-domain list for each company. A DAO/governance domain must not be assumed official merely because its name resembles the project. Without an explicit allowlist, non-company domains are skipped. Search snippets are never persisted as procurement evidence; a page must be fetched and an exact excerpt must contain both the service-specific term and external-provider language. Even on an allowlisted forum, the fetched page must explicitly name the target company before the event is attributed to that buyer; a trusted host alone is not sufficient.
 
 The classifier distinguishes:
 
