@@ -119,6 +119,12 @@ def build_company_prospect_report(
                 "contact_channels": [],
             })
             group["service_opportunity_research"] = company
+            if company.get("company_identity_status"):
+                group["company_identity_status"] = company["company_identity_status"]
+                group["identity_candidate_id"] = company.get("identity_candidate_id")
+                group["domain_candidate_id"] = company.get("domain_candidate_id")
+                group["candidate_domain"] = company.get("candidate_domain")
+                group["identity_evidence"] = company.get("identity_evidence")
             for liquidity_report in company.get("liquidity_need_findings", []):
                 if not isinstance(liquidity_report, dict):
                     continue
@@ -190,6 +196,8 @@ def build_company_prospect_report(
             if group.get("explicit_service_buyer_candidate")
             else "SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH"
             if group.get("service_provider_or_competitor_candidate")
+            else "UNREVIEWED_COMPANY_IDENTITY_RESEARCH_ONLY"
+            if group.get("company_identity_status")
             else "COMPANY_SERVICE_RESEARCH_ONLY"
             if group.get("service_opportunity_research")
             else "ATTRIBUTED_COMPANY_RESEARCH_ONLY"
