@@ -15,10 +15,10 @@ from bd_master.research.commercial_intelligence import (
     [
         ("hft", "Head of Trading", "decision_maker"),
         ("hft", "Chief Technology Officer", "technical_evaluator"),
-        ("cex-dex-liquidity-management", "Treasury Manager", "budget_owner"),
-        ("cex-dex-liquidity-management", "Liquidity Committee Member", "decision_maker"),
-        ("crypto-payment-infrastructure", "Head of Payments", "decision_maker"),
-        ("crypto-payment-infrastructure", "Payments Infrastructure Lead", "technical_evaluator"),
+        ("cex_dex_liquidity", "Treasury Manager", "budget_owner"),
+        ("cex_dex_liquidity", "Liquidity Committee Member", "decision_maker"),
+        ("crypto_payments_integration", "Head of Payments", "decision_maker"),
+        ("crypto_payments_integration", "Payments Infrastructure Lead", "technical_evaluator"),
     ],
 )
 def test_service_role_mapping_is_explicit_and_authority_stays_unknown(service, title, category):
