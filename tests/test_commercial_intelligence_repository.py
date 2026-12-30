@@ -253,3 +253,40 @@ def test_contact_channel_source_allows_official_subdomain(tmp_path):
         "last_verified_at": NOW,
     }
     assert repo.save_contact_channel_candidates(company.company_id, [channel]) == 1
+
+
+def test_officially_linked_public_profiles_survive_persistence(tmp_path):
+    repo, company = make_repo(tmp_path)
+    candidate = {
+        "full_name": "Alex Example",
+        "observed_title": "Head of Payments",
+        "source_url": "https://example.org/team",
+        "source_excerpt": "Alex Example — Head of Payments",
+        "profile_urls": ["https://www.linkedin.com/in/alex-example"],
+        "first_observed_at": NOW,
+        "last_verified_at": NOW,
+    }
+    assert repo.save_person_relationship_candidates(
+        company.company_id, "crypto-payment-infrastructure", [candidate]
+    ) == 1
+    rows = repo.list_person_relationship_candidates(company.company_id)
+    assert rows[0]["relationship"]["profile_urls"] == ["https://www.linkedin.com/in/alex-example"]
+    assert rows[0]["relationship"]["profile_url"] == "https://www.linkedin.com/in/alex-example"
+    assert rows[0]["qualification_effect"] == "NONE"
+
+
+def test_person_candidate_rejects_unapproved_external_profile_url(tmp_path):
+    repo, company = make_repo(tmp_path)
+    candidate = {
+        "full_name": "Alex Example",
+        "observed_title": "Head of Payments",
+        "source_url": "https://example.org/team",
+        "source_excerpt": "Alex Example — Head of Payments",
+        "profile_urls": ["https://attacker.example/alex"],
+        "first_observed_at": NOW,
+        "last_verified_at": NOW,
+    }
+    with pytest.raises(ValueError, match="approved profile allowlist"):
+        repo.save_person_relationship_candidates(
+            company.company_id, "crypto-payment-infrastructure", [candidate]
+        )
