@@ -71,3 +71,31 @@ depth, multi-venue fragmentation, stablecoin/payment adoption indicators,
 merchant payment rails, token unlock schedules, exchange listing changes, and
 sustained time-series observations. Each extension must preserve source
 provenance and distinguish market condition from actual buyer intent.
+
+## Evidence-gated token-to-company attribution
+
+Token discovery remains token-level until a first-party source explicitly links
+a named company to the exact chain and full token contract/account address.
+Names and tickers are never sufficient. Evidence pages must be hosted on the
+company's official HTTPS domain, include the exact address and company name,
+and describe a company role such as issuer, developer or operator. Foundation,
+DAO, protocol and token labels are not collapsed into one legal entity.
+
+An optional JSON array of evidence records can be supplied to the CLI:
+
+```bash
+python -m bd_master.token_discovery_cli --attribution-evidence attribution.json --output report.json
+```
+
+Each record contains the fields accepted by
+`verify_token_company_attribution`: `company_name`, `official_website`,
+`source_page_url`, `source_page_title`, `excerpt`, `observed_at`,
+`chain_id`, and `token_address`. Records are attached only when the exact
+chain and full address match exactly one discovered candidate. Ambiguous,
+unmatched, ticker-only, malformed or non-first-party records are rejected and
+reported. Candidates without verified evidence remain `UNVERIFIED`.
+
+Attribution is not proof of beneficial ownership, buyer intent, or a mandate,
+and has no qualification effect. It only permits the system to label the
+company relationship with evidence and provenance; token market-gap signals
+remain distinct from company-level commercial claims.
