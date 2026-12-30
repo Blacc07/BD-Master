@@ -198,6 +198,7 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
             raise ValueError("Evidence pipeline is invalid")
         shared_claims = {
             "buying_signals", "operational_business", "commercial_capacity",
+            "external_buying_mandate",
             "retail_only_signal", "consumer_only_signal", "unsupported_entity",
         }
         pipeline_claims = (
