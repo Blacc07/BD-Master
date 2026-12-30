@@ -55,3 +55,23 @@ Persist the fetched page as an unreviewed, non-qualifying observation:
 Candidate IDs are returned by the scan/list command. Homepage fetching uses the
 existing bounded first-party fetcher. Neither a domain mention nor a reachable
 homepage proves company identity. These records cannot qualify or submit a lead.
+
+## Assess registered companies for service opportunities
+
+Once a company identity is registered, run bounded official-site research across
+its market-activity and payment-infrastructure pages:
+
+    python -m bd_master research-company-services --db bd_master.sqlite3 --limit 50
+
+The report separates:
+- market-making/liquidity service providers (potential competitors or partners);
+- explicit requests for a market maker or liquidity provider (potential buyers);
+- crypto-payment infrastructure providers;
+- explicit crypto-payment integration or vendor-selection intent (potential buyers);
+- general marketplace/cross-border payment context (fit context only).
+
+Only already-registered company records are loaded. The command fetches at most
+three candidate pages per supported category per company and prints source-linked
+observations. It does not create company records, qualify leads, infer missing
+capabilities, confirm purchase intent, or send outreach. A provider match is not
+a buyer match, and absence of a phrase is not evidence of a business weakness.
