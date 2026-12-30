@@ -120,12 +120,13 @@ def attach_token_company_attributions(
         raise ValueError("candidates and evidence_records must be lists")
     for candidate in candidates:
         if isinstance(candidate, dict):
-            candidate.setdefault("company_attribution", {
-                "attribution_status": "UNVERIFIED",
-                "qualification_effect": "NONE",
-                "qualification_usable": False,
-                "reason": "No validated first-party token-to-company evidence was supplied.",
-            })
+            if not isinstance(candidate.get("company_attribution"), dict):
+                candidate["company_attribution"] = {
+                    "attribution_status": "UNVERIFIED",
+                    "qualification_effect": "NONE",
+                    "qualification_usable": False,
+                    "reason": "No validated first-party token-to-company evidence was supplied.",
+                }
     attached, rejected = 0, []
     for index, raw in enumerate(evidence_records):
         try:
@@ -150,6 +151,16 @@ def attach_token_company_attributions(
                 "reason": "Evidence must match exactly one discovered candidate by chain and full token address.",
                 "matching_candidate_count": len(matches),
             })
+            continue
+        existing = matches[0].get("company_attribution", {})
+        if existing.get("attribution_status") == "VERIFIED_FIRST_PARTY_TOKEN_COMPANY_RELATIONSHIP":
+            if (existing.get("company_name") != evidence["company_name"]
+                    or existing.get("source_page_url") != evidence["source_page_url"]):
+                rejected.append({
+                    "index": index,
+                    "reason": "Conflicting verified company attribution already exists for this token.",
+                })
+                continue
             continue
         matches[0]["company_attribution"] = evidence
         attached += 1
