@@ -69,9 +69,10 @@ def test_main_cli_exposes_attribution_and_public_company_contact_research():
     args = build_parser().parse_args([
         "token-discovery",
         "--attribution-evidence", "attribution.json",
-        "--company-contacts",
+        "--company-contacts", "--company-seeds", "companies.json",
         "--cex-orderbooks",
     ])
     assert args.attribution_evidence == "attribution.json"
     assert args.company_contacts is True
+    assert args.company_seeds == "companies.json"
     assert args.cex_orderbooks is True
