@@ -131,6 +131,8 @@ def test_unified_report_includes_company_level_service_buyer_and_contact_without
     assert company["company_prospect_status"] == "EXPLICIT_SERVICE_BUYER_RESEARCH_CANDIDATE"
     assert company["matched_service_opportunities"] == ["CRYPTO_PAYMENT_INTEGRATION"]
     assert company["service_research_priority_score"] == 80
+    assert company["priority_score"] == 0
+    assert company["priority_score_basis"].startswith("TOKEN_MARKET_GAP_SCORE_ONLY")
     assert company["contact_channel_count"] == 1
     assert company["decision_maker_required"] is False
     assert company["purchase_intent_confirmed"] is False
