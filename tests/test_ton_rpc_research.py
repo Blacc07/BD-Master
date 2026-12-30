@@ -60,4 +60,21 @@ def test_ton_jetton_rejects_invalid_master_address_before_network_call():
     with pytest.raises(ValueError, match="raw TON"):
         TONAccountResearch(lambda url: calls.append(url)).fetch_jetton_master_observations("invalid")
     assert calls == []
-undefined
+
+
+
+def test_ton_raw_jetton_supply_and_account_balance_keep_large_integer_precision():
+    raw = 2**200
+    def get_json(url):
+        if "/runGetMethod?" in url:
+            return {"stack": [["num", str(raw)], ["num", "0"]]}
+        if url.endswith("/getMasterchainInfo"):
+            return {"last": {"seqno": 1}}
+        return {"balance": str(raw)}
+    adapter = TONAccountResearch(get_json)
+    supply = next(x for x in adapter.fetch_jetton_master_observations(ADDRESS)
+                  if x.metric_name == "jetton_total_supply_raw")
+    balance = next(x for x in adapter.fetch_account_observations(ADDRESS)
+                   if x.metric_name == "ton_account_balance_nanotons")
+    assert supply.value == raw
+    assert balance.value == raw
