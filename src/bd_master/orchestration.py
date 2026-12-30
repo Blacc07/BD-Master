@@ -14,6 +14,7 @@ from typing import Any
 
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
+from bd_master.discovery.web_search import discover_web_signals
 from bd_master.models import Pipeline
 from bd_master.sources.commercial_runner import collect_commercial_research
 from bd_master.research.identity_activity import assess_identity_activity_candidate
@@ -204,13 +205,50 @@ def run_cycle(
     discovery_errors: list[str] = []
     discovered_records: list[dict] = []
 
+    web_discovery_reports: list[dict] = []
+    web_discovery_errors: list[str] = []
     for selected_pipeline in selected:
         errors: list[str] = []
         try:
-            signals = adapter.discover(selected_pipeline)
+            signals = list(adapter.discover(selected_pipeline))
         except Exception as exc:  # isolate source failures between the two pipelines
             signals = []
             errors.append(f"discovery: {type(exc).__name__}: {exc}")
+        # Autonomous cycles include the free web-search adapter. Results enter
+        # the same identity-matching/research pipeline as RSS, never qualification
+        # directly; the signed analyst still consumes only admitted evidence.
+        if autonomous:
+            try:
+                web_report = discover_web_signals(
+                    pipeline=selected_pipeline,
+                    max_results_per_query=8,
+                    max_queries=6,
+                )
+                signals.extend(web_report.signals)
+                web_discovery_reports.append({
+                    "pipeline": selected_pipeline.value,
+                    "query_count": web_report.query_count,
+                    "signal_count": len(web_report.signals),
+                    "source_status": web_report.source_status,
+                })
+                for source, source_result in web_report.source_status.items():
+                    if source_result.get("status") == "UNAVAILABLE":
+                        web_discovery_errors.append(
+                            f"web_search {selected_pipeline.value} {source}: "
+                            f"{source_result.get('error', 'Unavailable')}"
+                        )
+            except Exception as exc:
+                web_discovery_errors.append(
+                    f"web_search {selected_pipeline.value}: {type(exc).__name__}: {exc}"
+                )
+                web_discovery_reports.append({
+                    "pipeline": selected_pipeline.value,
+                    "query_count": 0,
+                    "signal_count": 0,
+                    "source_status": {"web_search": {
+                        "status": "UNAVAILABLE", "error": type(exc).__name__,
+                    }},
+                })
         for signal in signals:
             if isinstance(signal, dict):
                 discovered_records.append(signal)
@@ -912,12 +950,15 @@ def run_cycle(
         "first_party_verifications": first_party_verifications,
         "external_corroboration_triage": external_corroboration_triage + hft_external_corroboration_triage,
         "external_corroboration_graph": external_corroboration_graph,
+        "web_search_discovery": web_discovery_reports,
         "reviewed_qualification_results": qualification_results,
         "reviewed_qualification_errors": qualification_errors,
         "commercial_input_readiness": commercial_input_readiness,
         "commercial_research": commercial_research,
         "totals": {
             "discovered": sum(item.discovered for item in results),
+            "web_search_signals": sum(item["signal_count"] for item in web_discovery_reports),
+            "web_search_queries": sum(item["query_count"] for item in web_discovery_reports),
             "newly_persisted": sum(item.newly_persisted for item in results),
             "identity_match_candidates": identity_candidate_count,
             "identity_and_activity_candidates": activity_candidate_count,
@@ -982,6 +1023,10 @@ def run_cycle(
         },
         "stages": {
             "rss_discovery": "COMPLETED_WITH_ERRORS" if discovery_errors else "COMPLETED",
+            "web_search_discovery": (
+                "COMPLETED_WITH_ERRORS" if web_discovery_errors else
+                "COMPLETED" if web_discovery_reports else "SKIPPED_NOT_AUTONOMOUS"
+            ),
             "registered_company_identity_matching": (
                 "COMPLETED_WITH_ERRORS" if matching_errors else "COMPLETED"
             ),
@@ -1043,5 +1088,5 @@ def run_cycle(
             "automated_outreach": False,
             "trading_or_payments": False,
         },
-        "errors": discovery_errors + matching_errors + research_errors + external_corroboration_errors + hft_external_corroboration_errors + new_company_errors + qualification_errors,
+        "errors": discovery_errors + web_discovery_errors + matching_errors + research_errors + external_corroboration_errors + hft_external_corroboration_errors + new_company_errors + qualification_errors,
     }
