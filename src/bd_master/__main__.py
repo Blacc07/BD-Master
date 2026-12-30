@@ -20,6 +20,7 @@ from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.research.people_discovery import discover_public_people
 from bd_master.research.people_discovery import discover_company_people
+from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import (
     ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
@@ -1189,6 +1190,13 @@ def build_parser() -> argparse.ArgumentParser:
     people_research.add_argument("--max-pages", type=int, default=5)
     people_research.add_argument("--db", default="bd_master.sqlite3")
     people_research.add_argument("--fail-on-error", action="store_true")
+    contact_discover = commercial_commands.add_parser(
+        "contact-discover", help="Discover public business contact routes from official company pages",
+    )
+    contact_discover.add_argument("company_id")
+    contact_discover.add_argument("--max-pages", type=int, default=3)
+    contact_discover.add_argument("--db", default="bd_master.sqlite3")
+    contact_discover.add_argument("--fail-on-error", action="store_true")
     procurement_research = commercial_commands.add_parser(
         "procurement-discover", help="Search free public sources and inspect allowlisted procurement pages",
     )
@@ -1479,6 +1487,28 @@ def _run_commercial_intelligence(args) -> None:
                 persisted += 1
         report["persisted"] = bool(args.persist)
         report["persisted_candidates"] = persisted
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+
+    if command == "contact-discover":
+        if not 1 <= args.max_pages <= 5:
+            raise ValueError("--max-pages must be between 1 and 5")
+        company = repo.get_company(args.company_id)
+        if not company.get("website"):
+            raise ValueError("Company has no recorded official website")
+        report = discover_company_contact_channels(
+            official_website=company["website"],
+            company_name=company["name"],
+            max_pages=args.max_pages,
+        )
+        saved = repo.save_contact_channel_candidates(
+            args.company_id, report["candidates"], actor="research_automation",
+        )
+        report["persisted_candidates"] = saved
+        report["persisted"] = True
+        if args.fail_on_error and report["errors"]:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+            raise SystemExit(2)
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return
 
