@@ -3,6 +3,19 @@
 This checklist distinguishes automated test coverage from verified operational
 readiness. A green unit-test run alone is not a production release.
 
+
+## Current integration update — 2026-12-30
+
+The current integration is split into two reviewable pull requests:
+
+- PR [#89](https://github.com/Blacc07/BD-Master/pull/89), branch `feat/multi-source-token-discovery`, exact tested head `e632092b0f488c940ba6af3c9ec999c22a52429d`. Pull-request CI run [#5932](https://github.com/Blacc07/BD-Master/actions/runs/52773404257) passed **1,387 tests** plus immutable action-pin enforcement, dependency vulnerability audit, Terraform formatting/validation and GPG AES-256 state encryption round-trip.
+- PR [#90](https://github.com/Blacc07/BD-Master/pull/90), draft branch `feat/founder-procurement-intelligence`, stacked on PR #89, exact tested head `19d0d65b2fda624b4a8809c852b0e2ebf34fa2bd`. Pull-request CI run [#5958](https://github.com/Blacc07/BD-Master/actions/runs/52777241781) passed **1,443 tests** plus the same security, dependency, Terraform and state-crypto checks. Exact-head isolated restore/wrong-key drill [#430](https://github.com/Blacc07/BD-Master/actions/runs/52777241708) also passed.
+
+PR #90 adds official-page founder/service-owner candidate research, role taxonomies for HFT versus market making and the other service lines, allowlisted public-profile URL retention/export, immutable commercial-intelligence candidate stores, procurement lifecycle and buying-intent classification, explicit company-attribution checks, and service/opportunity mapping validation. These are candidate-research and evidence-management capabilities; they do not automatically qualify a lead or bypass the external-buying-mandate hard gate.
+
+**Release status remains NO-GO / NOT PRODUCTION READY.** Both PRs remain open; PR #90 remains draft. The live-source smoke workflow has not been manually dispatched on the integrated default branch. Production-state environment and secret configuration remain owner-attested and cannot be independently inspected through the connected GitHub integration. Two consecutive production-state runs, owner-controlled encrypted offline backup and fresh-target restore, the four-opportunity real-prospect shadow trial, operational monitoring ownership and explicit release approval remain outstanding. Keep schedules, reviewer API deployment and all external actions disabled.
+
+
 ## Current integration snapshot — 2026-12-29
 
 The current release candidate is PR [#67](https://github.com/Blacc07/BD-Master/pull/67), exact verified head `b621556245769699f9a01bd3e280e88d8bf9e2a1`. Its pull-request CI run [#52449570403](https://github.com/Blacc07/BD-Master/actions/runs/52449570403) completed successfully: **1,335 passed, zero failed**. The exact-head job also passed immutable GitHub Actions SHA pin enforcement, `pip-audit --strict` (no known vulnerabilities), Terraform formatting and validation, and the GPG AES-256 encryption/decryption round-trip. This includes the zero-budget hostless release policy, updated owner handoff, commercial shadow-trial research and workflow-boundary regression tests. This is automated regression evidence only; it does not prove production-state bootstrap, live-source smoke acceptance, offline backup/restore or four-service commercial acceptance.
@@ -75,8 +88,7 @@ source availability, not that real prospects qualify.
 
 Do not call BD Master production-ready until all NOT YET PASS and PENDING
 gates above have passing evidence, a durable database and restore procedure
-are configured, the latest PR #50 changes and required dependency chain are
-integrated and validated on `main`, and both pipelines pass real-prospect
+are configured, the current required PR dependency chain is integrated and validated on `main`, and both pipelines pass real-prospect
 end-to-end acceptance. Do not lower thresholds to manufacture a passing result.
 
 
