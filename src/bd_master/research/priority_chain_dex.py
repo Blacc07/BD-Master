@@ -294,6 +294,7 @@ class PriorityChainDexResearch:
                 link for link in candidate.get("links", [])
                 if isinstance(link, dict) and link.get("url")
             ]
+            first_party = self._research_candidate_first_party(candidate)
             researched.append({
                 "candidate": candidate,
                 "market_research": market,
@@ -309,12 +310,12 @@ class PriorityChainDexResearch:
                     "aggregation_policy": "Per-pool maxima only; no cross-pool sums or inferred token-wide totals.",
                 },
                 "identity_research": {
-                    "project_name": None,
-                    "official_website": None,
+                    **first_party["identity_research"],
                     "candidate_public_links": candidate_identity_links,
-                    "status": "UNVERIFIED",
-                    "next_required_step": "Verify project identity and token issuer ownership using first-party sources.",
+                    "token_issuer_ownership": "UNVERIFIED",
+                    "next_required_step": "Independently verify issuer ownership of this exact chain and token contract; first-party website identity candidates are not sufficient.",
                 },
+                "first_party_research": first_party["first_party_research"],
                 "commercial_qualification": {
                     "status": "NOT_QUALIFIED",
                     "review_status": "REVIEW_REQUIRED",
@@ -339,4 +340,104 @@ class PriorityChainDexResearch:
             "candidates": researched,
             "qualification_policy": "No automatic qualification from token profiles, boosts, trending ranks, or pool metrics.",
             "truncated": len(candidates) > max_candidates,
+        }
+
+
+    @staticmethod
+    def _research_candidate_first_party(candidate: dict) -> dict:
+        """Inspect one candidate-provided HTTPS website; never promote claims to qualification.
+
+        Token listing metadata is untrusted. The bounded first-party fetcher
+        enforces public-host, HTTPS, same-site redirect and response-size checks.
+        Extracted Organization and Person JSON-LD remain review-only.
+        """
+        from urllib.parse import urlparse
+        from bd_master.research.first_party import inspect_first_party_page
+        from bd_master.new_company_research import extract_organization_identity_candidates
+        from bd_master.research.people_discovery import extract_public_people_candidates
+
+        links = candidate.get("links", [])
+        websites = []
+        for link in links if isinstance(links, list) else []:
+            if not isinstance(link, dict) or str(link.get("type", "")).casefold() not in {
+                "website", "web", "official", "homepage"
+            }:
+                continue
+            value = link.get("url")
+            if not isinstance(value, str):
+                continue
+            parsed = urlparse(value)
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+                    or parsed.password or parsed.port not in (None, 443)):
+                continue
+            normalized = f"https://{parsed.netloc}{parsed.path or '/'}"
+            if normalized not in websites:
+                websites.append(normalized)
+        if not websites:
+            return {
+                "identity_research": {
+                    "project_name": None, "official_website": None,
+                    "status": "UNVERIFIED",
+                    "reason": "NO_CANDIDATE_HTTPS_WEBSITE_LINK",
+                },
+                "first_party_research": {
+                    "status": "UNAVAILABLE", "pages_attempted": 0,
+                    "pages_fetched": 0, "organization_candidates": [],
+                    "decision_maker_candidates": [], "observations": [],
+                },
+            }
+
+        observations = []
+        organizations = []
+        people = []
+        failures = []
+        # One website and one page per token candidate: bounded, no recursive crawling.
+        for website in websites[:1]:
+            try:
+                page = inspect_first_party_page(website, website, "company")
+                observations.append({
+                    "source_url": page.get("source_url"),
+                    "page_title": page.get("page_title"),
+                    "retrieved_at": page.get("retrieved_at"),
+                    "text_excerpt": page.get("text", "")[:3000],
+                    "review_status": "UNREVIEWED",
+                    "qualification_effect": "NONE",
+                })
+                domain = urlparse(website).hostname or ""
+                organizations.extend(extract_organization_identity_candidates(page, domain))
+                people_result = extract_public_people_candidates(
+                    official_website=website,
+                    company_name=str(candidate.get("name") or candidate.get("symbol") or "Unverified project"),
+                    page=page,
+                )
+                people.extend(people_result.get("candidates", []))
+            except (ValueError, OSError, TimeoutError) as exc:
+                failures.append({"website": website, "error_type": type(exc).__name__})
+        chosen = organizations[0] if len(organizations) == 1 else None
+        return {
+            "identity_research": {
+                "project_name": chosen.get("company_name") if chosen else None,
+                "official_website": chosen.get("official_website") if chosen else websites[0],
+                "status": "IDENTITY_CANDIDATE_FOUND" if chosen else "UNVERIFIED",
+                "organization_candidates": organizations,
+                "token_issuer_ownership": "UNVERIFIED",
+                "qualification_usable": False,
+            },
+            "first_party_research": {
+                "status": "FETCHED_UNREVIEWED" if observations else "FETCH_FAILED",
+                "pages_attempted": min(len(websites), 1),
+                "pages_fetched": len(observations),
+                "organization_candidates": organizations,
+                "decision_maker_candidates": people,
+                "observations": observations,
+                "failures": failures,
+                "persisted": False,
+                "qualification_effect": "NONE",
+                "limitations": [
+                    "Candidate-supplied website links are unverified until independently attributed to the token issuer.",
+                    "Homepage text and JSON-LD are observations, not accepted qualification evidence.",
+                    "Person records are unreviewed; roles and decision authority are not inferred.",
+                    "No contact is persisted, no email is guessed, and no outreach is sent.",
+                ],
+            },
         }
