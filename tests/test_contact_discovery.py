@@ -126,3 +126,67 @@ def test_contact_discovery_rejects_invalid_page_limit():
             company_name="Example Co",
             max_pages=0,
         )
+
+
+def test_first_party_link_parser_exposes_links_and_form_actions():
+    from bd_master.research.first_party import _LinkExtractor
+
+    parser = _LinkExtractor()
+    parser.feed(
+        '<a href="mailto:partnerships@example.org">Partnerships</a>'
+        '<form action="/contact/submit"><input name="message"></form>'
+    )
+    assert parser.links == [("mailto:partnerships@example.org", "Partnerships")]
+    assert parser.form_actions == ["/contact/submit"]
+
+
+def test_contact_discovery_cli_parser_is_bounded():
+    from bd_master import __main__ as cli
+
+    args = cli.build_parser().parse_args([
+        "commercial-intelligence", "contact-discover", "company-1", "--max-pages", "2",
+    ])
+    assert args.commercial_command == "contact-discover"
+    assert args.company_id == "company-1"
+    assert args.max_pages == 2
+    assert args.fail_on_error is False
+
+
+def test_contact_discovery_cli_persists_unreviewed_candidates(monkeypatch, capsys):
+    import json
+    from bd_master import __main__ as cli
+
+    class FakeRepository:
+        def get_company(self, company_id):
+            assert company_id == "company-1"
+            return {"company_id": company_id, "name": "Example Co", "website": "https://example.org"}
+
+        def save_contact_channel_candidates(self, company_id, candidates, actor):
+            assert company_id == "company-1"
+            assert actor == "research_automation"
+            assert candidates[0]["review_status"] == "UNREVIEWED"
+            assert candidates[0]["qualification_effect"] == "NONE"
+            return len(candidates)
+
+    monkeypatch.setattr(cli, "_repository", lambda _args: FakeRepository())
+    monkeypatch.setattr(cli, "discover_company_contact_channels", lambda **_kwargs: {
+        "record_type": "PUBLIC_COMPANY_CONTACT_RESEARCH",
+        "candidates": [{
+            "channel_type": "OFFICIAL_CONTACT_FORM",
+            "channel_value": "https://example.org/contact",
+            "source_url": "https://example.org/contact",
+            "source_excerpt": "Contact",
+            "verification_status": "PUBLISHED_BY_COMPANY",
+            "review_status": "UNREVIEWED",
+            "qualification_effect": "NONE",
+        }],
+        "errors": [],
+        "candidate_count": 1,
+    })
+    args = cli.build_parser().parse_args([
+        "commercial-intelligence", "contact-discover", "company-1",
+    ])
+    cli._run_commercial_intelligence(args)
+    result = json.loads(capsys.readouterr().out)
+    assert result["persisted_candidates"] == 1
+    assert result["persisted"] is True
