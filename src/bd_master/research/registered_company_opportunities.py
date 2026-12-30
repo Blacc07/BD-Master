@@ -132,6 +132,7 @@ def research_registered_company_services(
             entry["status"] == "POTENTIAL_LIQUIDITY_NEED_REQUIRES_REVIEW"
             for entry in item["liquidity_need_findings"]
         )
+        item["liquidity_need_context_candidate"] = liquidity_context
         if item["potential_buyer_candidate"]:
             item["research_priority_score"] = 80
             item["research_priority_band"] = "HIGH"
