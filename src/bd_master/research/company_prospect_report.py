@@ -119,18 +119,43 @@ def build_company_prospect_report(
                 "contact_channels": [],
             })
             group["service_opportunity_research"] = company
+            for liquidity_report in company.get("liquidity_need_findings", []):
+                if not isinstance(liquidity_report, dict):
+                    continue
+                for finding in liquidity_report.get("findings", []):
+                    if not isinstance(finding, dict):
+                        continue
+                    if finding.get("signal_category") != "LIQUIDITY_QUALITY_PROBLEM":
+                        continue
+                    weakness = {
+                        "signal_code": "FIRST_PARTY_LIQUIDITY_QUALITY_PROBLEM",
+                        "severity": "MEDIUM",
+                        "observed_value": finding.get("signal_phrase"),
+                        "threshold": None,
+                        "interpretation": "Company-published liquidity-quality concern; unreviewed prospecting evidence only.",
+                        "service_opportunity": "CEX_DEX_LIQUIDITY",
+                        "source_url": finding.get("source_url"),
+                        "excerpt": finding.get("excerpt"),
+                        "observed_at": finding.get("retrieved_at"),
+                        "qualification_usable": False,
+                    }
+                    if weakness not in group["business_weaknesses"]:
+                        group["business_weaknesses"].append(weakness)
             group["service_research_priority_score"] = company.get("research_priority_score", 0)
             group["service_research_priority_band"] = company.get("research_priority_band", "UNRANKED")
             group["explicit_service_buyer_candidate"] = bool(company.get("potential_buyer_candidate"))
             group["service_provider_or_competitor_candidate"] = bool(company.get("service_provider_or_competitor_candidate"))
-            if company.get("potential_buyer_candidate"):
+            if company.get("potential_buyer_candidate") or company.get("liquidity_need_context_candidate"):
                 group["matched_service_opportunities"].update([
                     service for service, matched in (
-                        ("CEX_DEX_LIQUIDITY", company.get("explicit_liquidity_buyer_candidate")),
+                        ("CEX_DEX_LIQUIDITY", (
+                            company.get("explicit_liquidity_buyer_candidate")
+                            or company.get("liquidity_need_context_candidate")
+                        )),
                         ("CRYPTO_PAYMENT_INTEGRATION", company.get("explicit_crypto_payment_buyer_candidate")),
                     ) if matched
                 ])
-            elif company.get("service_provider_or_competitor_candidate"):
+            if company.get("service_provider_or_competitor_candidate"):
                 group["matched_service_opportunities"].update([
                     service for service, matched in (
                         ("MARKET_MAKING_PROVIDER", company.get("market_making_provider_candidate")),
