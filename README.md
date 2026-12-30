@@ -21,6 +21,10 @@ BD Master is designed to run at $0/month using open-source Python, SQLite, GnuPG
 - Keep an auditable decision history.
 - Use free/public sources and adapters only; no paid enrichment dependencies.
 
+## Lead-generation-only scope
+
+BD Master is a prospect discovery and qualification tool only. It does not send emails, messages, connection requests, proposals or follow-ups. The owner performs all outreach manually. See [lead-generation-only operating scope](docs/lead-generation-only.md) for the qualified-lead workflow, zero-cost research boundary and command sequence.
+
 ## Architecture
 
 - `discovery`: independent RSS/Atom discovery pipelines and explicit human review.
