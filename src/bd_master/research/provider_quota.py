@@ -70,3 +70,43 @@ def consume_provider_quota(
         (provider_id, endpoint_id, window_start, window_seconds, quota_limit, observed_at),
     )
     return cursor.rowcount == 1
+
+
+class SQLiteProviderQuotaGate:
+    """Callable quota gate for the bounded snapshot collector.
+
+    endpoint_ids maps provider IDs to seeded endpoint IDs. limits maps
+    provider IDs to a reviewed per-window request cap; omit a provider's limit
+    to record usage without inventing a quota.
+    """
+
+    def __init__(
+        self,
+        connection,
+        *,
+        endpoint_ids: dict[str, str],
+        limits: dict[str, int | None] | None = None,
+        window_seconds: int = 60,
+    ) -> None:
+        if not isinstance(endpoint_ids, dict) or not endpoint_ids:
+            raise ValueError("endpoint_ids must map configured provider IDs to endpoint IDs")
+        if isinstance(window_seconds, bool) or not isinstance(window_seconds, int) or not 1 <= window_seconds <= 31 * 24 * 60 * 60:
+            raise ValueError("window_seconds must be between 1 second and 31 days")
+        self.connection = connection
+        self.endpoint_ids = dict(endpoint_ids)
+        self.limits = dict(limits or {})
+        self.window_seconds = window_seconds
+
+    def __call__(self, request) -> bool:
+        provider_id = getattr(request, "provider_id", None)
+        endpoint_id = self.endpoint_ids.get(provider_id)
+        if endpoint_id is None:
+            raise ValueError(f"no quota endpoint configured for provider: {provider_id}")
+        return consume_provider_quota(
+            self.connection,
+            provider_id,
+            endpoint_id,
+            observed_at=datetime.now(timezone.utc).isoformat(),
+            window_seconds=self.window_seconds,
+            quota_limit=self.limits.get(provider_id),
+        )
