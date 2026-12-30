@@ -910,8 +910,12 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--attribution-evidence", default=None)
     token_discovery.add_argument("--company-seeds", default=None)
     token_discovery.add_argument("--company-contacts", action="store_true")
-    token_discovery.add_argument("--company-payment-research", action="store_true",
-                                 help="Inspect bounded official payment pages for provider and potential-buyer signals")
+    token_discovery.add_argument("--company-payment-research", dest="company_payment_research",
+                                 action="store_true", default=True,
+                                 help="Run bounded official payment-page research (default)")
+    token_discovery.add_argument("--skip-company-payment-research", dest="company_payment_research",
+                                 action="store_false",
+                                 help="Skip official payment-page research for this run")
     token_discovery.add_argument("--company-prospects-csv", default=None,
                                  help="Optional CSV export for attributed company prospects and public contact channels")
     token_discovery.add_argument("--output", default=None,
