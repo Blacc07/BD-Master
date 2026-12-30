@@ -177,3 +177,45 @@ def test_dossier_preserves_first_party_claim_excerpt_as_unreviewed_evidence_obse
     assert observation["review_status"] == "UNREVIEWED_FIRST_PARTY_DISCLOSURE"
     assert observation["independent_corroboration"] is False
     assert observation["qualification_effect"] == "NONE"
+
+
+def test_dossier_preserves_external_publication_candidates_without_qualifying_them():
+    data = sample()
+    data["external_corroboration"] = {
+        "status": "CANDIDATES_FOUND",
+        "candidate_count": 1,
+        "qualification_usable": False,
+        "candidates": [{
+            "record_type": "INDEPENDENT_ACTIVITY_CORROBORATION_CANDIDATE",
+            "pipeline": "market_making_hft",
+            "source_name": "Industry publication",
+            "publisher": "Example Research",
+            "source_url": "https://industry.example/articles/example-token",
+            "title": "Example Token expands liquidity programme",
+            "summary": "The project is expanding liquidity provision.",
+            "published_at": "2026-12-29T10:00:00+00:00",
+            "observed_at": "2026-12-30T07:00:00+00:00",
+            "matched_claims": [{
+                "claim_category": "DIRECT_MARKET_MAKING",
+                "matched_phrases": ["liquidity provision"],
+            }],
+            "status": "INDEPENDENT_SUPPORT_CANDIDATE",
+            "review_status": "UNREVIEWED",
+            "qualification_usable": False,
+        }],
+    }
+    dossier = build_prospect_dossier(data)
+    assert dossier["external_corroboration_candidate_count"] == 1
+    assert dossier["external_corroboration_candidates"][0]["publisher"] == "Example Research"
+    observation = next(
+        item for item in dossier["evidence_observations"]
+        if item["category"] == "EXTERNAL_PUBLICATION_SIGNAL"
+    )
+    assert observation["source_url"] == "https://industry.example/articles/example-token"
+    assert observation["publisher"] == "Example Research"
+    assert observation["review_status"] == "UNREVIEWED_EXTERNAL_CORROBORATION_CANDIDATE"
+    assert observation["qualification_usable"] is False
+    assert observation["qualification_effect"] == "NONE"
+    assert dossier["evidence_checks"]["independent_corroboration"] is False
+    assert dossier["qualification_usable"] is False
+    assert len(dossier["reviewer_next_steps"]) == 6
