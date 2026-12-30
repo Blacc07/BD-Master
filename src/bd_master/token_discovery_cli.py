@@ -91,7 +91,7 @@ def write_company_prospects_csv(
     """Export the attributed company view as a spreadsheet-friendly CSV."""
     fields = [
         "company_name", "official_website", "company_prospect_status",
-        "company_identity_status", "identity_candidate_id", "domain_candidate_id", "candidate_domain",
+        "company_identity_status", "identity_candidate_id", "domain_candidate_id", "candidate_domain", "source_pipeline",
         "identity_evidence", "priority_score", "priority_score_basis", "priority_band", "auto_qualified_token_count",
         "service_research_priority_score", "service_research_priority_band",
         "explicit_service_buyer_candidate", "service_provider_or_competitor_candidate",
