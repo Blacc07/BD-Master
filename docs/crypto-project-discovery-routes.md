@@ -43,6 +43,7 @@ The CoinGecko Demo API requires an API key, even though its Demo tier is free. T
 
 References:
 - https://docs.coingecko.com/demo/reference/coins-list
+- https://docs.coingecko.com/reference/endpoint-overview
 - https://www.coingecko.com/en/api
 
 ### CoinMarketCap
