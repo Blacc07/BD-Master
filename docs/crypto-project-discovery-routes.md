@@ -126,3 +126,16 @@ For each bounded DEX Screener token candidate, the research command now consider
 The homepage's same-domain Schema.org Organization records are extracted as identity candidates. Explicit Schema.org Person records with both a name and job title are returned as public decision-maker candidates. Page title and a short text excerpt are retained with the retrieval timestamp.
 
 All these records remain UNREVIEWED, are not persisted, and have no qualification effect. A candidate-provided website is not proof of token issuer ownership; a Schema.org Person record does not prove current employment or buying authority. No email is guessed, no contact is persisted, and no outreach is sent. Malformed, non-HTTPS, credential-bearing or nonstandard-port website URLs are skipped. A failed fetch is reported as unavailable, not as evidence that a project is illegitimate.
+
+
+### Bounded commercial-page research expansion
+
+The same-site first-party stage now indexes only the candidate's homepage and fetches a small, explicit set of links discovered there:
+- issuer asset registry / supported-token pages;
+- leadership / executive / team pages (up to two);
+- market-making / liquidity / trading-services pages;
+- crypto payment / merchant / settlement pages.
+
+This is capped at five fetched pages per candidate including the homepage, with no recursive crawling. Each observation retains the URL, title, retrieval timestamp, short text excerpt and page category. Public Person records from fetched leadership pages are added to the unreviewed decision-maker candidate list and deduplicated by name, role and source URL.
+
+These pages help distinguish a token project from an operating issuer and surface relevant business lines or public buying-signal language. They do not prove token issuer ownership, operational activity, current employment, buying authority, ability to pay or customer intent. All observations remain unreviewed, unpersisted and have no qualification effect. Human-reviewed evidence capture and the existing qualification engine remain mandatory.
