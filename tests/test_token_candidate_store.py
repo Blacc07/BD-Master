@@ -216,3 +216,25 @@ def test_token_candidate_company_link_rejects_unknown_company(tmp_path):
     _company_database(db)
     with pytest.raises(ValueError, match="does not exist"):
         link_token_candidate_to_company(db, 1, "missing", actor="reviewer")
+
+
+def test_market_gap_assessment_is_persisted_and_cannot_be_promoted(tmp_path):
+    import pytest
+    db = tmp_path / "bd.sqlite3"
+    observed = datetime.now(timezone.utc).isoformat()
+    row = _candidate()
+    row["market_gap_assessment"] = {
+        "status": "MARKET_GAP_CANDIDATE",
+        "signals": [{"code": "LARGE_CAP_LOW_TRADING_TURNOVER"}],
+        "review_status": "UNREVIEWED",
+        "qualification_usable": False,
+        "qualification_effect": "NONE",
+    }
+    persist_token_candidates(db, [row], observed_at=observed)
+    item = list_token_candidates(db)["candidates"][0]
+    assert item["market_gap_assessment"]["status"] == "MARKET_GAP_CANDIDATE"
+    assert item["market_gap_assessment"]["qualification_usable"] is False
+
+    row["market_gap_assessment"]["qualification_usable"] = True
+    with pytest.raises(ValueError, match="remain unreviewed"):
+        persist_token_candidates(db, [row], observed_at=observed)
