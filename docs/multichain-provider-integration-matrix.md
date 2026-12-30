@@ -189,3 +189,6 @@ Hyperliquid native perpetual numeric parsing also rejects JSON booleans explicit
 ### DEX observation persistence path
 
 The priority-chain research service now exposes `persist_dex_market_observations(repository, network_id, token_identifier)`. It fetches exact-token DEX pair metrics, normalizes source-attributed observations, and appends them through the repository's `save_market_observations` contract. Empty responses remain empty (no synthetic zero observations); stored rows remain `UNVERIFIED` and this method has no qualification, CRM, outreach or trading side effects. The database requires the provider/network registry entries to exist before persistence. This provides a tested collection-to-evidence-store path, not historical backfill or proof of issuer identity.
+
+
+DEX pair ingestion treats malformed nested `liquidity`, `volume` and `txns` containers as unavailable metrics rather than crashing or converting them to zero. Pair-creation timestamps are retained only as positive integer milliseconds (booleans rejected). This protects partial public responses and preserves the unknown-vs-zero distinction.
