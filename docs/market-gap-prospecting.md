@@ -193,8 +193,10 @@ the company CSV; token-only and unverified ticker matches remain excluded.
 
 ### Official crypto-payment provider and buyer research
 
-For each first-party-attributed company, the primary token-discovery command can
-optionally inspect up to three same-site payment/integration pages. It separates:
+For each first-party-attributed company, the primary token-discovery command
+automatically inspects up to three same-site payment/integration pages (up to 50
+companies per run). Use `--skip-company-payment-research` to disable this stage.
+It separates:
 
 - **Provider candidates:** explicit official-page wording that the company
   offers crypto payment processing, merchant acceptance, settlement, payouts,
