@@ -1790,7 +1790,7 @@ def main(argv: list[str] | None = None) -> None:
                 "identity_requires_first_party_exact_address_and_role_evidence": True,
             },
             "company_contact_research": company_contact_reports,
-        "company_prospects": company_prospect_report,
+            "company_prospects": company_prospect_report,
             "candidates": batch.candidates,
             "persistence": persistence,
             "safety": {
