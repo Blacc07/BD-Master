@@ -171,3 +171,14 @@ The public-contact stage now keeps four separate role-alignment lists:
 - Crypto payment infrastructure: roles matched by the existing payment-service buyer-role catalogue.
 
 These lists are generated from source-attributed public names and published roles only. A high role match is not a verified decision-maker relationship or buying authority. The three sellable service lines remain unchanged; CEX/DEX liquidity management is a distinct opportunity type under the existing market-making qualification pipeline.
+
+
+### Owner-ready research dossier export
+
+The `multichain research` command can now export its generated prospect dossiers as JSON Lines without changing their review-only status:
+
+```bash
+bd-master multichain research --network-ids eip155:1 solana eip155:56 eip155:8453 eip155:42161 eip155:137 tron eip155:43114 ton sui aptos eip155:10 hyperliquid --max-candidates 20 --export-dossiers-jsonl output/prospect-dossiers.jsonl
+```
+
+Each line is one source-attributed dossier containing exact chain/token identity, DEX observations, first-party page observations, commercial claim candidates, public contact routing and explicit reviewer next steps. Unknown metrics remain null. Export refuses dossiers marked as qualification-usable or otherwise promoted out of the research-only state. The export is a handoff/review artifact, not a qualified-lead submission and not an outreach action.
