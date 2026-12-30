@@ -31,7 +31,7 @@ EXTERNAL_TERMS = (
     "submit proposals", "request for proposal", "rfp", "tender",
 )
 PROCUREMENT_RULES = (
-    ("OPEN_RFP", ("request for proposal", " rfp ", "call for proposals")),
+    ("OPEN_RFP", ("request for proposal", " rfp ", "call for proposals", "submit proposals")),
     ("OPEN_TENDER", ("tender", "invitation to tender")),
     ("ACTIVE_VENDOR_SELECTION", ("vendor selection", "select a provider", "evaluate providers",
                                  "reviewing proposals", "proposals received")),
