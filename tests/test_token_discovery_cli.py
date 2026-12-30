@@ -252,6 +252,11 @@ def test_company_prospect_csv_export_preserves_nested_evidence_and_refuses_overw
         "company_name": "Example Protocol",
         "official_website": "https://example.org",
         "company_prospect_status": "AUTO_QUALIFIED_COMPANY_PROSPECT",
+        "company_identity_status": "UNREVIEWED_FIRST_PARTY_JSONLD_IDENTITY_CANDIDATE",
+        "identity_candidate_id": 12,
+        "domain_candidate_id": 7,
+        "candidate_domain": "example.org",
+        "identity_evidence": {"source_type": "SCHEMA_ORG_ORGANIZATION_JSON_LD"},
         "priority_score": 88,
         "priority_band": "HIGH",
         "auto_qualified_token_count": 1,
@@ -274,6 +279,8 @@ def test_company_prospect_csv_export_preserves_nested_evidence_and_refuses_overw
     with target.open(encoding="utf-8", newline="") as stream:
         row = next(csv.DictReader(stream))
     assert row["company_name"] == "Example Protocol"
+    assert row["identity_candidate_id"] == "12"
+    assert json.loads(row["identity_evidence"])["source_type"] == "SCHEMA_ORG_ORGANIZATION_JSON_LD"
     assert row["service_research_priority_score"] == "80"
     assert json.loads(row["service_opportunity_research"])["explicit_crypto_payment_buyer_candidate"] is True
     assert json.loads(row["business_weaknesses"])[0]["signal_code"] == "LOW_LIQUIDITY"
