@@ -11,6 +11,7 @@ import stat
 from pathlib import Path
 
 from bd_master.sources.token_discovery import PublicTokenDiscovery
+from bd_master.research.token_company_attribution import attach_token_company_attributions
 
 
 def write_json_output(path: str | Path, rendered: str, *, overwrite: bool = False) -> Path:
@@ -104,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
             for band in ("HIGH", "MEDIUM", "LOW")
         },
         "source_status": batch.source_status,
-        "cex_orderbook_research": cex_report,
+        "cex_orderbook_research": cex_report,\n        "token_company_attribution": attribution_report,
         "cex_candidates_enriched": cex_attached,
         "candidates": candidates,
         "safety": {
