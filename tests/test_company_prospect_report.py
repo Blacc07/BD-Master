@@ -137,3 +137,39 @@ def test_unified_report_includes_company_level_service_buyer_and_contact_without
     assert company["decision_maker_required"] is False
     assert company["purchase_intent_confirmed"] is False
     assert company["qualification_usable"] is False
+
+
+
+def test_unified_report_surfaces_first_party_liquidity_quality_weakness():
+    service_reports = [{
+        "companies": [{
+            "company_name": "Thin Book Exchange",
+            "official_website": "https://thinbook.example",
+            "potential_buyer_candidate": False,
+            "explicit_liquidity_buyer_candidate": False,
+            "explicit_crypto_payment_buyer_candidate": False,
+            "liquidity_need_context_candidate": True,
+            "liquidity_need_findings": [{
+                "status": "POTENTIAL_LIQUIDITY_NEED_REQUIRES_REVIEW",
+                "findings": [{
+                    "signal_category": "LIQUIDITY_QUALITY_PROBLEM",
+                    "signal_phrase": "thin liquidity",
+                    "excerpt": "Our new market has thin liquidity.",
+                    "source_url": "https://thinbook.example/markets",
+                    "retrieved_at": "2026-12-30T12:00:00+00:00",
+                }],
+            }],
+            "service_provider_or_competitor_candidate": False,
+            "research_priority_score": 60,
+            "research_priority_band": "MEDIUM",
+        }],
+    }]
+    report = build_company_prospect_report(
+        [], service_opportunity_reports=service_reports,
+    )
+    company = report["companies"][0]
+    assert company["company_prospect_status"] == "COMPANY_SERVICE_RESEARCH_ONLY"
+    assert "CEX_DEX_LIQUIDITY" in company["matched_service_opportunities"]
+    assert company["business_weaknesses"][0]["signal_code"] == "FIRST_PARTY_LIQUIDITY_QUALITY_PROBLEM"
+    assert company["business_weaknesses"][0]["qualification_usable"] is False
+    assert company["purchase_intent_confirmed"] is False
