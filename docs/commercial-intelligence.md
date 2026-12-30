@@ -98,6 +98,17 @@ Buying-intent classes are separately stored: `ACTIVE_PROCUREMENT`, `EXPLICIT_NEE
 
 Missing budgets, currencies, deadlines, publication dates, buyer identities and named contacts remain null. A procurement candidate never sets `hard_gate_satisfied=true`; it is a research record requiring authenticated human review before any existing qualification workflow can consider it.
 
+## Evidence-linked analyst brief export
+
+Export the research context and still-unreviewed candidate records into one non-overwriting CSV:
+
+```bash
+python -m bd_master commercial-intelligence export-brief COMPANY_ID \
+  --output exports/company-commercial-brief.csv
+```
+
+The brief includes service/opportunity, procurement lifecycle and buying-intent status, exact source evidence, people candidates, decision-maker profile URLs explicitly linked from official pages, public contact channels, existing providers and commercial signals. Profile URLs are separate columns so a human can inspect the source profile without the system scraping it. Every candidate remains unreviewed and non-qualifying; the export is an internal research handoff, not an outreach authorization.
+
 ## Existing providers and raw commercial signals
 
 Use the JSON ingestion commands for independently inspected, source-backed observations:
@@ -126,7 +137,6 @@ The current implementation is a bounded research and candidate-persistence found
 - Complete contact-channel refresh and authenticated reviewer decision workflows for the new tables.
 - Service-specific provider lifecycle refresh and RFP deadline/closure detection.
 - Source-aware daily refresh, cache/retry policy and source licensing registry.
-- Analyst-facing CSV brief with opportunity, procurement, contacts, provider status and evidence.
 - Full 40-project commercial acceptance exercise (10 per service opportunity type), including human-reviewed positives, negatives, historical examples and false-positive metrics.
 - End-to-end demonstration that reviewed procurement evidence can be considered by the existing qualification process without bypassing its hard gates.
 
