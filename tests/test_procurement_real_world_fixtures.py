@@ -111,5 +111,5 @@ def test_uniswap_tendering_procedure_is_not_a_service_specific_buying_mandate():
 def test_liquidity_subcategory_distinguishes_active_management_monitoring_and_advisory():
     assert _liquidity_subcategory("We seek an external liquidity manager to manage liquidity.") == "ACTIVE_LIQUIDITY_MANAGEMENT"
     assert _liquidity_subcategory("Call for proposals for market monitoring and liquidity monitoring.") == "LIQUIDITY_MONITORING"
-    assert _liquidity_subcategory("Risk assessment and liquidity advisory services.") == "LIQUIDITY_MONITORING"
+    assert _liquidity_subcategory("Risk assessment and liquidity advisory services.") == "LIQUIDITY_ADVISORY"
     assert _liquidity_subcategory("A liquidity strategy for treasury allocation.") == "LIQUIDITY_STRATEGY"
