@@ -690,3 +690,63 @@ def test_service_contact_routing_distinguishes_hft_and_market_making_roles():
         item["buying_authority_established"] is False
         for item in hft + market_making + cex_dex
     )
+
+
+def test_discovered_token_research_attaches_external_rss_matches_as_non_qualifying(monkeypatch):
+    from types import SimpleNamespace
+    from bd_master.models import Pipeline
+    from bd_master.discovery import config, rss
+
+    class Discovery:
+        def discover(self, slugs, *, include_boosts=True):
+            return {"candidate_count": 1, "candidates": [{
+                "name": "Example Protocol",
+                "chain_id": "ethereum",
+                "token_address": "0x" + "a" * 40,
+                "links": [{"type": "website", "url": "https://example.org"}],
+            }]}
+
+    class Market:
+        def fetch_pairs(self, slug, address):
+            return {"pairs": [], "pair_count": 0}
+
+    signal = SimpleNamespace(
+        pipeline=Pipeline.MARKET_MAKING_HFT,
+        signal_id="rss-signal-1",
+        source_name="Independent News",
+        publisher="Independent News",
+        article_url="https://news.example.net/example-protocol-liquidity",
+        title="Example Protocol expands liquidity programme",
+        summary="Example Protocol is working with a liquidity provider for its token market.",
+        published_at="2026-12-29T12:00:00+00:00",
+        observed_at=__import__("datetime").datetime.fromisoformat("2026-12-30T07:00:00+00:00"),
+    )
+    monkeypatch.setattr(config, "load_feeds", lambda path: (object(),))
+    class FakeRSS:
+        def __init__(self, feeds, **kwargs):
+            assert len(feeds) == 1
+        def discover(self):
+            return [signal]
+    monkeypatch.setattr(rss, "RSSDiscoveryAdapter", FakeRSS)
+    monkeypatch.setattr(
+        PriorityChainDexResearch, "_research_candidate_first_party",
+        staticmethod(lambda candidate: {
+            "identity_research": {
+                "official_website": "https://example.org",
+                "project_name": "Example Protocol",
+            },
+            "first_party_research": {"status": "FETCHED_UNREVIEWED"},
+        }),
+    )
+
+    result = PriorityChainDexResearch(
+        adapter=Market(), discovery_adapter=Discovery(),
+    ).research_discovered_candidates(["eip155:1"])
+    item = result["candidates"][0]
+    external = item["external_corroboration"]
+    assert external["candidate_count"] == 1
+    assert external["candidates"][0]["status"] == "INDEPENDENT_SUPPORT_CANDIDATE"
+    assert external["candidates"][0]["review_status"] == "UNREVIEWED"
+    assert external["candidates"][0]["qualification_usable"] is False
+    assert external["candidates"][0]["qualification_effect"] == "NONE"
+    assert item["commercial_qualification"]["status"] == "NOT_QUALIFIED"
