@@ -436,3 +436,77 @@ def test_discovered_token_research_caps_candidate_lookups():
         PriorityChainDexResearch().research_discovered_candidates(
             ["eip155:1"], max_candidates=51,
         )
+
+
+def test_discovered_token_first_party_research_extracts_review_only_identity_and_people(monkeypatch):
+    from bd_master.research import first_party, people_discovery
+    from bd_master import new_company_research
+
+    fetched = []
+    def fake_inspect(official, page_url, purpose):
+        fetched.append((official, page_url, purpose))
+        return {
+            "source_url": page_url,
+            "page_title": "Example Protocol",
+            "text": "Example Protocol builds a decentralised exchange.",
+            "retrieved_at": "2026-12-30T07:00:00+00:00",
+            "structured_data": [],
+        }
+    monkeypatch.setattr(first_party, "inspect_first_party_page", fake_inspect)
+    monkeypatch.setattr(
+        new_company_research, "extract_organization_identity_candidates",
+        lambda page, domain: [{
+            "company_name": "Example Protocol Ltd",
+            "official_website": "https://example.org",
+            "source_url": page["source_url"],
+            "review_status": "UNREVIEWED",
+            "qualification_usable": False,
+        }],
+    )
+    monkeypatch.setattr(
+        people_discovery, "extract_public_people_candidates",
+        lambda **kwargs: {"candidates": [{
+            "full_name": "Jane Doe", "role": "Founder",
+            "review_status": "UNREVIEWED", "qualification_effect": "NONE",
+        }]},
+    )
+    result = PriorityChainDexResearch._research_candidate_first_party({
+        "name": "Example", "links": [
+            {"type": "website", "url": "https://example.org"},
+            {"type": "twitter", "url": "https://social.example/example"},
+        ],
+    })
+    assert fetched == [("https://example.org/", "https://example.org/", "company")]
+    assert result["identity_research"]["project_name"] == "Example Protocol Ltd"
+    assert result["identity_research"]["status"] == "IDENTITY_CANDIDATE_FOUND"
+    assert result["identity_research"]["token_issuer_ownership"] == "UNVERIFIED"
+    assert result["identity_research"]["qualification_usable"] is False
+    assert result["first_party_research"]["decision_maker_candidates"][0]["role"] == "Founder"
+    assert result["first_party_research"]["qualification_effect"] == "NONE"
+
+
+def test_discovered_token_first_party_research_skips_unsafe_or_malformed_websites():
+    result = PriorityChainDexResearch._research_candidate_first_party({
+        "links": [
+            {"type": "website", "url": "http://example.org"},
+            {"type": "website", "url": "https://user:pass@example.org"},
+            {"type": "website", "url": "https://example.org:bad"},
+            {"type": "website", "url": "javascript:alert(1)"},
+        ],
+    })
+    assert result["identity_research"]["status"] == "UNVERIFIED"
+    assert result["first_party_research"]["status"] == "UNAVAILABLE"
+    assert result["first_party_research"]["pages_attempted"] == 0
+
+
+def test_discovered_token_first_party_fetch_failure_remains_unverified(monkeypatch):
+    from bd_master.research import first_party
+    def fail(*args, **kwargs):
+        raise ValueError("blocked or unavailable")
+    monkeypatch.setattr(first_party, "inspect_first_party_page", fail)
+    result = PriorityChainDexResearch._research_candidate_first_party({
+        "links": [{"type": "website", "url": "https://example.org"}],
+    })
+    assert result["identity_research"]["status"] == "UNVERIFIED"
+    assert result["first_party_research"]["status"] == "FETCH_FAILED"
+    assert result["first_party_research"]["failures"][0]["error_type"] == "ValueError"
