@@ -106,6 +106,9 @@ python -m bd_master commercial-intelligence procurement-list COMPANY_ID
 python -m bd_master commercial-intelligence contact-list COMPANY_ID
 python -m bd_master commercial-intelligence signal-list COMPANY_ID
 python -m bd_master commercial-intelligence provider-list COMPANY_ID
+
+# Search and inspect procurement evidence from the company domain and allowlisted official forums
+python -m bd_master commercial-intelligence procurement-discover COMPANY_ID --opportunity-type market_making --trusted-source-domain forum.example.org --persist
 ```
 
 People research starts from the recorded official homepage, follows relevant same-site links and inspects no more than five pages per run. It extracts explicit Person JSON-LD and narrowly formatted visible name/title pairs. Professional profile URLs are retained only when the official page explicitly links them; external profiles are not scraped. Role mapping is separate for HFT, market making, CEX/DEX liquidity management and crypto-payment infrastructure. A role match does not prove current employment, budget ownership or decision authority: those remain `UNKNOWN` until independently verified.
