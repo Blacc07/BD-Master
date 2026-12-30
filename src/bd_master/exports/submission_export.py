@@ -77,3 +77,37 @@ def export_submissions(submissions: list[dict], destination: str | Path) -> Path
                 json.dumps(item.get("unavailable_sources", []), ensure_ascii=False, sort_keys=True),
             ])
     return path
+
+
+def export_submissions_jsonl(submissions: list[dict], destination: str | Path) -> Path:
+    """Write one complete, machine-readable lead record per line.
+
+    JSON Lines is the stable hand-off boundary for CRMs, automation runners and
+    owner notification systems. Unlike CSV, nested evidence and contact records
+    retain their native JSON types. This export never authorizes outreach.
+    """
+    if not isinstance(submissions, list):
+        raise ValueError("submissions must be a list")
+    lines = []
+    for index, item in enumerate(submissions):
+        if not isinstance(item, dict):
+            raise ValueError(f"submission {index} must be an object")
+        try:
+            lines.append(json.dumps(
+                item, ensure_ascii=False, sort_keys=True, allow_nan=False,
+                separators=(",", ":"),
+            ))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"submission {index} is not valid finite JSON data") from exc
+
+    path = Path(destination)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = "".join(line + "\\n" for line in lines)
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        temporary.write_text(payload, encoding="utf-8")
+        temporary.replace(path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    return path
