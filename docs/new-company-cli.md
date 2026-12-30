@@ -149,3 +149,13 @@ identity candidates for service opportunities and contact routes. This bulk
 write is opt-in; `--research-domains` without `--persist` is rejected. The
 domain research summary reports attempted candidates, saved identity candidates
 and homepage fetch failures.
+
+The `--web-search` option runs the free DuckDuckGo domain discovery stage first.
+It accepts an optional `--pipeline market_making_hft` or
+`--pipeline crypto_payments` filter and a bounded `--max-queries` (1–12).
+It then performs the bounded homepage identity research and assembles the
+service/contact prospect report. Thus one command can run search → domain
+candidate persistence → first-party identity extraction → HFT/liquidity/payment
+research → public contact discovery → JSON/CSV export. Search-result domains
+remain unverified leads until the same-domain JSON-LD identity candidate exists;
+company registration and qualification remain separate.
