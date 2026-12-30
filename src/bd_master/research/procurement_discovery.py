@@ -31,6 +31,11 @@ EXTERNAL_TERMS = (
     "submit proposals", "request for proposal", "rfp", "tender",
 )
 PROCUREMENT_RULES = (
+    ("PROCUREMENT_CANCELLED", ("procurement cancelled", "procurement canceled", "rfp cancelled",
+                               "rfp canceled", "tender cancelled", "tender canceled")),
+    ("PROCUREMENT_CLOSED", ("rfp closed", "tender closed", "submissions are closed",
+                            "no longer accepting proposals", "submission deadline has passed",
+                            "procurement completed")),
     ("OPEN_RFP", ("request for proposal", " rfp ", "call for proposals", "submit proposals")),
     ("OPEN_TENDER", ("tender", "invitation to tender")),
     ("ACTIVE_VENDOR_SELECTION", ("vendor selection", "select a provider", "evaluate providers",
@@ -156,6 +161,17 @@ def discover_procurement_candidates(
             if not excerpt:
                 continue
             status = _classify_status(page_text)
+            publication_date = page.get("published_at")
+            if status in {"OPEN_RFP", "OPEN_TENDER", "ACTIVE_VENDOR_SELECTION",
+                          "EXPLICIT_EXTERNAL_PARTNER_SEARCH"} and publication_date:
+                try:
+                    published = datetime.fromisoformat(publication_date.replace("Z", "+00:00"))
+                    if published.tzinfo is None:
+                        published = published.replace(tzinfo=timezone.utc)
+                    if (datetime.now(timezone.utc) - published.astimezone(timezone.utc)).days > 90:
+                        status = "HISTORICAL"
+                except (TypeError, ValueError):
+                    publication_date = None
             service_attribution = _matches_service(excerpt, opportunity_type)
             same_company_domain = host in {
                 urlparse(official_website).hostname.lower().removeprefix("www."),
@@ -169,7 +185,7 @@ def discover_procurement_candidates(
                 source_url=page["source_url"],
                 excerpt=excerpt,
                 observed_at=page["retrieved_at"],
-                publication_date=page.get("published_at"),
+                publication_date=publication_date,
                 buyer_entity=company_name if verified_domain else None,
                 source_verified=verified_domain,
                 company_attribution_verified=verified_domain,
