@@ -1,4 +1,5 @@
-import pytestdfrom bd_master.sources.solana_rpc_research import SolanaSourceUnavailable, SolanaTokenResearch
+import pytest
+from bd_master.sources.solana_rpc_research import SolanaSourceUnavailable, SolanaTokenResearch
 
 MINT = "So11111111111111111111111111111111111111112"
 
