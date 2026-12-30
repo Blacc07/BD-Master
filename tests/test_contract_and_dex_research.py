@@ -467,6 +467,7 @@ def test_dexscreener_market_metrics_preserve_decimal_string_precision():
 \n
 
 def test_public_json_reader_retries_rate_limit_with_bounded_retry_after(monkeypatch):
+    from decimal import Decimal
     from email.message import Message
     from urllib.error import HTTPError
     import bd_master.sources.contract_and_dex_research as module
