@@ -118,6 +118,7 @@ def test_main_cli_attaches_official_payment_research_to_company_prospect_export(
             "official_website": "https://example.org",
             "payment_provider_candidate": False,
             "potential_crypto_payment_buyer": True,
+            "buyer_context_candidate": False,
             "purchase_intent_confirmed": False,
             "qualification_effect": "NONE",
             "qualification_usable": False,
