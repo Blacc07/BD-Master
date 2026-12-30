@@ -192,3 +192,8 @@ The priority-chain research service now exposes `persist_dex_market_observations
 
 
 DEX pair ingestion treats malformed nested `liquidity`, `volume` and `txns` containers as unavailable metrics rather than crashing or converting them to zero. Pair-creation timestamps are retained only as positive integer milliseconds (booleans rejected). This protects partial public responses and preserves the unknown-vs-zero distinction.
+
+
+### Exact EVM token-supply precision
+
+ERC-20 `totalSupply()` is a uint256. Normalizing that value through binary float can silently lose integer precision. The market-observation contract now accepts finite `Decimal` values and the EVM adapter scales raw base units using decimal arithmetic; SQLite persistence serializes the exact decimal string. This remains contract-reported total supply, not circulating supply, and does not establish issuer ownership or token legitimacy.
