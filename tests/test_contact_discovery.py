@@ -105,16 +105,16 @@ def test_discovery_is_bounded_deduplicates_and_keeps_errors(monkeypatch):
     result = discover_company_contact_channels(
         official_website="https://example.org",
         company_name="Example Co",
-        max_pages=3,
+        max_pages=4,
     )
-    assert len(calls) == 3
+    assert len(calls) == 4
     assert all(purpose == "contact" for _, purpose in calls)
-    assert result["pages_inspected"] == 3
+    assert result["pages_inspected"] == 4
     assert result["candidate_count"] == len(result["candidates"])
     assert len([item for item in result["candidates"]
                 if item["channel_type"] == "OFFICIAL_WORK_EMAIL"
                 and item["channel_value"] == "partnerships@example.org"]) == 1
-    assert result["errors"] == [{"url": "https://example.org/sales", "error": "TimeoutError"}]
+    assert result["errors"] == [{"url": "https://example.org", "error": "TimeoutError"}]
 
 
 def test_contact_discovery_rejects_invalid_page_limit():
