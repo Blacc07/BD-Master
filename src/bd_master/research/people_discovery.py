@@ -72,7 +72,7 @@ def extract_public_people_candidates(*, official_website: str, company_name: str
     if source_host is None or not _same_site(source_host, official_host):
         raise ValueError("People observation must come from the recorded official website")
     if urlparse(official_website).port not in (None, 443) or urlparse(source_url).port not in (None, 443):
-        raise ValueError("People research requires standard-port HTTPS")
+        raise ValueError("People research requires standard HTTPS port 443")
     retrieved_at = page.get("retrieved_at")
     try:
         parsed_time = datetime.fromisoformat(retrieved_at.replace("Z", "+00:00"))
