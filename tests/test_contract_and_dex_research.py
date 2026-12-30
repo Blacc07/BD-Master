@@ -497,6 +497,7 @@ def test_public_json_reader_retries_rate_limit_with_bounded_retry_after(monkeypa
 
 def test_public_json_reader_caps_retry_after_and_stops_after_bounded_attempts(monkeypatch):
     from email.message import Message
+    from io import BytesIO
     from urllib.error import HTTPError
     import bd_master.sources.contract_and_dex_research as module
 
