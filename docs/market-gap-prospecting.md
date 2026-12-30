@@ -28,6 +28,16 @@ that DEX pair metrics represent the entire token market.
 - DEX volume and liquidity can be venue-specific, stale, manipulated, or incomplete. Corroborate across venues and time windows before prioritizing.
 - A high market cap with low volume is a lead hypothesis, not a diagnosis: low turnover may be normal for the asset, and reported market cap may be unreliable.
 
+## Automatic priority ranking
+
+Every market-gap assessment includes an explainable 0–100 prospect-priority
+score. Initial weights are signal severity (30), service fit (25), commercial
+scale (15), evidence quality (15), freshness (10), and public contact
+availability (5). Priority bands are HIGH (80–100), MEDIUM (60–79), and LOW
+(below 60). Missing or invalid inputs receive zero points rather than being
+guessed. The score is a sorting aid, not a buyer-intent claim. The score and
+each component are included in `automated_prospect_decision`.
+
 ## Output
 
 Each token candidate receives `market_gap_assessment`, including status,
