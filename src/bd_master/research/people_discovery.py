@@ -3,7 +3,7 @@
 Candidates are unreviewed; this module does not infer roles, guess emails, or persist contacts.
 """
 from __future__ import annotations
-import argparse, json
+import argparse, json, re
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -173,6 +173,187 @@ def discover_public_people(*, official_website: str, page_url: str, company_name
             "structured_data": parser.blocks[:20],
         },
     )
+
+
+# The existing JSON-LD extractor remains the first source. This extension adds
+# bounded visible-text candidates and service-specific role mapping without
+# scraping external professional profiles or treating candidates as approved.
+def extract_company_people_candidates(*, official_website: str, company_name: str, page: dict) -> dict:
+    from bd_master.research.commercial_intelligence import (
+        SERVICE_IDS, candidate_id, classify_service_role,
+    )
+
+    source_url = page.get("source_url") if isinstance(page, dict) else None
+    source_host = _host(source_url) if isinstance(source_url, str) else None
+    official_host = _host(official_website)
+    if source_host is None or not _same_site(source_host, official_host):
+        raise ValueError("People observation must come from the recorded official website")
+    retrieved_at = page.get("retrieved_at")
+    try:
+        observed = datetime.fromisoformat(retrieved_at.replace("Z", "+00:00"))
+    except (AttributeError, ValueError) as exc:
+        raise ValueError("People observation requires a retrieval timestamp") from exc
+    if observed.tzinfo is None or observed.utcoffset() is None:
+        raise ValueError("People observation timestamp must include a timezone")
+
+    candidates = []
+    seen = set()
+
+    def add(name, title, excerpt, source_type, profile_urls=None):
+        name = _clean(name)
+        title = _clean(title)
+        excerpt = _clean(excerpt)
+        if not name or not title or not excerpt:
+            return
+        key = (name.casefold(), title.casefold())
+        if key in seen:
+            return
+        seen.add(key)
+        for service_id in SERVICE_IDS:
+            role = classify_service_role(title, service_id)
+            if role["role_category"] == "unknown":
+                continue
+            candidates.append({
+                "person_key": candidate_id(name, source_url, title),
+                "full_name": name,
+                "observed_title": title,
+                "role": title,
+                "role_source": source_type,
+                "source_url": source_url,
+                "source_excerpt": excerpt[:1000],
+                "profile_urls": profile_urls or [],
+                "service_id": service_id,
+                **role,
+                "role_status": "UNKNOWN",
+                "first_observed_at": observed.isoformat(),
+                "last_verified_at": observed.isoformat(),
+                "review_status": "UNREVIEWED",
+                "qualification_effect": "NONE",
+            })
+        return
+
+    # Structured Person data is preferred and retains exact role fields.
+    for block in page.get("structured_data", [])[:20]:
+        if not isinstance(block, str) or len(block) > 200_000:
+            continue
+        try:
+            payload = json.loads(block)
+        except (ValueError, TypeError):
+            continue
+        for record in _objects(payload):
+            if not _is_person(record):
+                continue
+            same_as = record.get("sameAs", [])
+            if isinstance(same_as, str):
+                same_as = [same_as]
+            profiles = [
+                value for value in same_as
+                if isinstance(value, str) and value.startswith("https://")
+                and len(value) <= 2048
+            ][:10]
+            add(record.get("name"), record.get("jobTitle"),
+                f"{_clean(record.get('name'))} — {_clean(record.get('jobTitle'))}",
+                "SCHEMA_ORG_PERSON_JSON_LD", profiles)
+
+    # Visible text is only a candidate source. Require an explicit title from
+    # the service role vocabulary adjacent to a clearly formatted person's name.
+    text_value = page.get("text", "")
+    if isinstance(text_value, str):
+        role_phrases = sorted({
+            phrase for rules in __import__(
+                "bd_master.research.commercial_intelligence", fromlist=["ROLE_RULES"]
+            ).ROLE_RULES.values()
+            for phrases in rules.values() for phrase in phrases
+        }, key=len, reverse=True)
+        role_pattern = "|".join(re.escape(value) for value in role_phrases)
+        patterns = (
+            re.compile(r"(?P<name>[A-Z][A-Za-z.'’-]+(?:\s+[A-Z][A-Za-z.'’-]+){1,4})\s*(?:—|–|\||:|,)\s*(?P<title>" + role_pattern + r")", re.I),
+            re.compile(r"(?P<title>" + role_pattern + r")\s*(?:—|–|\||:|,)\s*(?P<name>[A-Z][A-Za-z.'’-]+(?:\s+[A-Z][A-Za-z.'’-]+){1,4})", re.I),
+        )
+        for line in re.split(r"[\n\r]+|(?<=[.!?])\s{2,}", text_value)[:2000]:
+            excerpt = " ".join(line.split())[:1000]
+            if not excerpt:
+                continue
+            for pattern in patterns:
+                match = pattern.search(excerpt)
+                if match:
+                    add(match.group("name"), match.group("title"), excerpt,
+                        "EXPLICIT_VISIBLE_TEAM_TEXT")
+                    break
+            if len(candidates) >= 200:
+                break
+
+    return {
+        "record_type": "COMPANY_PEOPLE_RELATIONSHIP_CANDIDATES",
+        "company_name": company_name,
+        "official_website": official_website,
+        "source_url": source_url,
+        "retrieved_at": observed.isoformat(),
+        "candidate_count": len(candidates),
+        "candidates": candidates[:200],
+        "persisted": False,
+        "qualification_effect": "NONE",
+        "warnings": [
+            "Names and titles are candidates extracted only from the verified official page.",
+            "Current employment, decision authority and professional identity remain UNKNOWN until independently verified.",
+            "External professional profiles are recorded only when explicitly linked by the official page; they are not scraped.",
+            "No email address is generated; all candidates remain unreviewed and non-qualifying.",
+        ],
+    }
+
+
+def discover_company_people(*, official_website: str, company_name: str, max_pages: int = 5) -> dict:
+    """Discover at most five founder/leadership pages linked from the official homepage."""
+    from bd_master.research.first_party import (
+        discover_first_party_research_links, inspect_first_party_page,
+    )
+    if not isinstance(max_pages, int) or isinstance(max_pages, bool) or not 1 <= max_pages <= 5:
+        raise ValueError("max_pages must be an integer from 1 to 5")
+    link_index = discover_first_party_research_links(official_website, max_candidates=30)
+    page_candidates = link_index.get("candidate_urls", {}).get("decision_makers", [])
+    pages = []
+    errors = []
+    for item in page_candidates[:max_pages]:
+        url = item.get("url")
+        try:
+            page = inspect_first_party_page(official_website, url, "team")
+            result = extract_company_people_candidates(
+                official_website=official_website,
+                company_name=company_name,
+                page=page,
+            )
+            pages.append(result)
+        except Exception as exc:
+            errors.append({"url": url, "error": type(exc).__name__})
+    combined = []
+    seen = set()
+    for page in pages:
+        for candidate in page["candidates"]:
+            key = (candidate["person_key"], candidate["service_id"])
+            if key not in seen:
+                seen.add(key)
+                combined.append(candidate)
+    return {
+        "record_type": "COMPANY_PEOPLE_RESEARCH",
+        "company_name": company_name,
+        "official_website": official_website,
+        "pages_discovered": len(page_candidates),
+        "pages_inspected": len(pages) + len(errors),
+        "people_candidates": combined,
+        "candidate_count": len(combined),
+        "page_results": pages,
+        "errors": errors,
+        "persisted": False,
+        "qualification_effect": "NONE",
+        "safety": {
+            "maximum_pages": max_pages,
+            "same_official_domain_only": True,
+            "external_profiles_scraped": False,
+            "contacts_invented": False,
+            "candidates_approved": 0,
+            "outreach_sent": False,
+        },
+    }
 
 def main():
     parser=argparse.ArgumentParser(description="Discover public decision-maker candidates from one official page")
