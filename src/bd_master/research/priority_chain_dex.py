@@ -518,7 +518,7 @@ class PriorityChainDexResearch:
                 "hft-market-making", people, opportunity_type="market_making",
             ),
             "cex_dex_liquidity_management": rank_service_contacts(
-                "hft-market-making", people, opportunity_type="market_making",
+                "hft-market-making", people, opportunity_type="cex_dex_liquidity_management",
             ),
             "crypto_payment_infrastructure": rank_service_contacts(
                 "crypto-payment-infrastructure", people,
