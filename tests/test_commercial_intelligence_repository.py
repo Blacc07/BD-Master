@@ -188,3 +188,39 @@ def test_repository_accepts_discovery_normalized_procurement_candidate(tmp_path)
     assert row["procurement"]["opportunity_type"] == "market_making"
     assert row["procurement"]["source_domain_allowlisted"] is True
     assert row["qualification_effect"] == "NONE"
+
+
+def test_hft_service_level_person_candidate_defaults_to_hft_opportunity(tmp_path):
+    repo, company = make_repo(tmp_path)
+    candidate = {
+        "full_name": "Taylor Trader",
+        "observed_title": "Head of Trading",
+        "source_url": "https://example.org/team",
+        "source_excerpt": "Taylor Trader — Head of Trading",
+        "first_observed_at": NOW,
+        "last_verified_at": NOW,
+    }
+    assert repo.save_person_relationship_candidates(
+        company.company_id, "hft-market-making", [candidate]
+    ) == 1
+    rows = repo.list_person_relationship_candidates(company.company_id)
+    assert rows[0]["role_category"] == "decision_maker"
+    assert rows[0]["relationship"]["opportunity_type"] == "hft"
+    assert rows[0]["qualification_effect"] == "NONE"
+
+
+def test_hft_person_candidate_rejects_opportunity_service_mismatch(tmp_path):
+    repo, company = make_repo(tmp_path)
+    candidate = {
+        "full_name": "Taylor Trader",
+        "observed_title": "Head of Payments",
+        "opportunity_type": "crypto-payment-infrastructure",
+        "source_url": "https://example.org/team",
+        "source_excerpt": "Taylor Trader — Head of Payments",
+        "first_observed_at": NOW,
+        "last_verified_at": NOW,
+    }
+    with pytest.raises(ValueError, match="belong to the selected service"):
+        repo.save_person_relationship_candidates(
+            company.company_id, "hft-market-making", [candidate]
+        )
