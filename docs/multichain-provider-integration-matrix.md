@@ -197,3 +197,6 @@ DEX pair ingestion treats malformed nested `liquidity`, `volume` and `txns` cont
 ### Exact EVM token-supply precision
 
 ERC-20 `totalSupply()` is a uint256. Normalizing that value through binary float can silently lose integer precision. The market-observation contract now accepts finite `Decimal` values and the EVM adapter scales raw base units using decimal arithmetic; SQLite persistence serializes the exact decimal string. This remains contract-reported total supply, not circulating supply, and does not establish issuer ownership or token legitimacy.
+
+
+A follow-up precision review also removed a subtle Decimal-context rounding risk: ERC-20 supply normalization now constructs the decimal coefficient/exponent directly from the raw uint256 and decimals, rather than dividing under the process Decimal precision context. This preserves every significant digit for large token supplies.
