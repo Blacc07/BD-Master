@@ -38,6 +38,7 @@ def test_new_pool_discovery_returns_chain_attributed_candidates_and_provenance()
     result = GeckoTerminalPoolDiscovery.__new__(GeckoTerminalPoolDiscovery)
     result._cache = cache
     result._sleeper = lambda _: None
+    result._min_interval_seconds = 6.1
     report = result.discover(["eip155:1", "solana"], include_trending=False)
 
     assert report["candidate_count"] == 2
@@ -58,6 +59,7 @@ def test_new_and_trending_pool_discovery_deduplicates_same_pool():
     adapter = GeckoTerminalPoolDiscovery.__new__(GeckoTerminalPoolDiscovery)
     adapter._cache = cache
     adapter._sleeper = lambda _: None
+    adapter._min_interval_seconds = 6.1
     report = adapter.discover(["eip155:1"], include_trending=True)
     assert report["source_requests"] == 2
     assert report["candidate_count"] == 1
@@ -69,6 +71,7 @@ def test_geckoterminal_discovery_rejects_hyperliquid_and_unknown_network_before_
     adapter = GeckoTerminalPoolDiscovery.__new__(GeckoTerminalPoolDiscovery)
     adapter._cache = cache
     adapter._sleeper = lambda _: None
+    adapter._min_interval_seconds = 6.1
     for network in ("hyperliquid", "bitcoin"):
         try:
             adapter.discover([network])
@@ -84,6 +87,7 @@ def test_geckoterminal_discovery_bounds_network_count_before_requests():
     adapter = GeckoTerminalPoolDiscovery.__new__(GeckoTerminalPoolDiscovery)
     adapter._cache = cache
     adapter._sleeper = lambda _: None
+    adapter._min_interval_seconds = 6.1
     try:
         adapter.discover(["eip155:1", "solana"], max_networks=1)
     except ValueError as exc:
@@ -103,6 +107,7 @@ def test_geckoterminal_discovery_hard_caps_batches_to_three_networks():
     adapter = GeckoTerminalPoolDiscovery.__new__(GeckoTerminalPoolDiscovery)
     adapter._cache = cache
     adapter._sleeper = lambda _: None
+    adapter._min_interval_seconds = 6.1
     try:
         adapter.discover(["eip155:1"], max_networks=4)
     except ValueError as exc:
