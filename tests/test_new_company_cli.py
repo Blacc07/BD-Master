@@ -127,3 +127,41 @@ def test_discovered_domain_research_cli_initializes_db_and_keeps_identity_unappr
     assert result["service_source_status_counts"] == {"NO_MATCHING_PAGES": 1}
     assert result["qualification_effect"] == "NONE"
     assert result["outreach_sent"] is False
+
+
+
+def test_discovered_domain_cli_requires_explicit_persist_for_bulk_homepage_research(monkeypatch):
+    import pytest
+    monkeypatch.setattr(cli, "_repository", lambda args: object())
+    with pytest.raises(SystemExit):
+        cli.main(["research-discovered-company-domains", "--research-domains"])
+
+
+def test_discovered_domain_cli_runs_bulk_homepage_research_when_persist_is_explicit(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(cli, "_repository", lambda args: calls.append("init"))
+    monkeypatch.setattr(
+        cli, "research_unreviewed_domain_candidates",
+        lambda database, limit: calls.append(("research", database, limit)) or {
+            "candidate_count": 3, "researched_count": 2,
+            "identity_candidates_found": 2, "fetch_failed_count": 1,
+        },
+    )
+    expected = {
+        "record_type": "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
+        "company_count": 1,
+        "identity_research": {"identity_candidates_loaded": 1, "company_records_created": 0},
+        "service_buyer_research_candidate_count": 1,
+        "contact_research": {"channels_found": 1},
+        "service_research": {"source_status_counts": {"OK": 1}, "pages_attempted": 1, "pages_fetched": 1},
+    }
+    monkeypatch.setattr(cli, "build_discovered_domain_prospect_report", lambda database, limit: expected)
+    cli.main([
+        "research-discovered-company-domains", "--db", "leads.sqlite3",
+        "--limit", "5", "--research-domains", "--persist",
+    ])
+    result = json.loads(capsys.readouterr().out)
+    assert calls == ["init", ("research", "leads.sqlite3", 5)]
+    assert result["domain_candidates_researched"] == 2
+    assert result["domain_identity_candidates_found"] == 2
+    assert result["company_records_created"] == 0
