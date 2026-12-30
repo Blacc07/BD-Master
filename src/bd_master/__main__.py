@@ -24,7 +24,7 @@ from bd_master.research.github_ecosystem import discover_github_ecosystem
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.company_prospect_report import build_company_prospect_report
 from bd_master.research.company_payment_prospecting import research_company_payment_opportunities
-from bd_master.research.registered_company_opportunities import research_registered_companies_from_database
+from bd_master.research.registered_company_opportunities import build_registered_company_prospect_report
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import (
     ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
@@ -1954,7 +1954,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "research-company-services":
-        result = research_registered_companies_from_database(args.db, limit=args.limit)
+        result = build_registered_company_prospect_report(args.db, limit=args.limit)
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "db-backup":
         if args.encrypt:
