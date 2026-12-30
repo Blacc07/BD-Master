@@ -90,6 +90,12 @@ This is an autonomous lead-discovery and evidence-based qualification workflow, 
 - It never promotes discovery signals, identity matches, or unreviewed raw candidates into qualification evidence. The autonomous qualification stage reads only admitted pipeline-scoped evidence (including signed automated first-party promotions) and commercial metrics accepted by the scoring adapter. In `--autonomous` mode, evaluation and signed decision persistence are enabled automatically. High-risk external claims—especially HFT exchange-account control and verified company trading activity—still require explicit independent attribution review; this is a targeted evidence-integrity gate, not a blanket manual qualification step.
 - It never sends outreach, trades, or moves funds.
 
+### Autonomous token-project bridge
+
+When `--autonomous` is enabled, the cycle also processes up to 100 persisted token-discovery candidates that have an official project URL. It performs bounded first-party homepage research using the existing SSRF-resistant fetcher, extracts same-domain Schema.org organization identity candidates and literal service-interest phrases, and refreshes observations no more than once per seven days. The authenticated analyst may research an otherwise UNREVIEWED token candidate; this does not change its review state.
+
+A token candidate is linked automatically to a registered company only when the normalized HTTPS hostname exactly matches one and only one registered company website. The link is immutable and attributed to the automated analyst. Ambiguous and unmatched candidates remain research-only. This is not proof that a token, project, or legal entity is the same operating business. Token market observations, JSON-LD identity assertions, and service phrases remain `qualification_usable=0`; they do not create evidence, metrics, or decisions. The ordinary company pipeline must independently satisfy all evidence and qualification gates. This bridge does not create new companies and does not send outreach.
+
 The JSON report includes web-search query/signal counts and per-query source status, and records whether qualification used admitted evidence only, whether decisions were persisted, and any per-company evaluation errors. Web-search failures are isolated and reported without suppressing RSS discovery or the other pipeline.
 
 ## End-to-end acceptance coverage
