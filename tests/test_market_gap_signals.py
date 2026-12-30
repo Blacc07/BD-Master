@@ -108,6 +108,7 @@ def test_wide_cex_spread_or_thin_depth_creates_market_making_signal():
         {"market_observations": {
             "cex_spread_bps_max": 175,
             "cex_depth_1pct_usd_min": 18_000,
+            "cex_asset_mapping_verified": True,
         }},
         observed_at="2026-12-30T12:00:00+00:00",
     )
