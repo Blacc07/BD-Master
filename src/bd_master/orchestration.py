@@ -873,7 +873,7 @@ def run_cycle(
                 item["token_candidate_id"]: item
                 for item in list_token_candidate_project_observations(database_path, limit=1000)
             }
-            token_rows = list_token_candidates(database_path, limit=100)
+            token_rows = list_token_candidates(database_path, limit=10)
             for token in token_rows.get("candidates", []):
                 candidate_id = token["token_candidate_id"]
                 if not token.get("project_url"):
