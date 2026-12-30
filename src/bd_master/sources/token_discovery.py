@@ -566,15 +566,23 @@ class PublicTokenDiscovery:
             if base:
                 by_symbol.setdefault(base.upper(), []).append(snapshot)
         attached = 0
+        candidate_counts = {}
         for candidate in candidates:
             symbol = candidate.get("token_symbol")
-            if not isinstance(symbol, str) or symbol.upper() not in by_symbol:
+            if isinstance(symbol, str):
+                candidate_counts[symbol.upper()] = candidate_counts.get(symbol.upper(), 0) + 1
+        for candidate in candidates:
+            symbol = candidate.get("token_symbol")
+            if (not isinstance(symbol, str) or symbol.upper() not in by_symbol
+                    or candidate_counts.get(symbol.upper()) != 1):
                 continue
             rows = by_symbol[symbol.upper()]
             observations = candidate.setdefault("market_observations", {})
             observations["cex_orderbook_snapshots"] = rows
             observations["cex_spread_bps_max"] = max(row["spread_bps"] for row in rows)
             observations["cex_depth_1pct_usd_min"] = min(row["total_notional_within_1pct_usd"] for row in rows)
+            observations["cex_asset_mapping_verified"] = False
+            observations["cex_asset_mapping_status"] = "SYMBOL_ONLY_UNVERIFIED"
             candidate["market_gap_assessment"] = detect_market_gap_signals(
                 candidate, observed_at=observed_at
             )
