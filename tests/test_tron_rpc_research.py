@@ -1,4 +1,4 @@
-import pytestd
+import pytest
 from bd_master.sources.tron_rpc_research import TRONAccountResearch, TRONSourceUnavailable
 
 HEX = "41" + "a" * 40
