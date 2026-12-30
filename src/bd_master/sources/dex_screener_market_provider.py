@@ -38,6 +38,7 @@ _EVM_ADDRESS = re.compile(r"^0x[a-fA-F0-9]{40}$")
 _SOLANA_MINT = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
 _TRON_ADDRESS = re.compile(r"^T[1-9A-HJ-NP-Za-km-z]{33}$")
 _MOVE_TYPE = re.compile(r"^0x[0-9a-fA-F]{1,64}::[A-Za-z_][A-Za-z0-9_]*::[A-Za-z_][A-Za-z0-9_]*$")
+_MOVE_ADDRESS = re.compile(r"^0x[0-9a-fA-F]{1,64}$")
 
 
 def _validate_asset_identifier(network_id: str, asset_identifier: str) -> None:
@@ -50,8 +51,13 @@ def _validate_asset_identifier(network_id: str, asset_identifier: str) -> None:
         valid = bool(_SOLANA_MINT.fullmatch(asset_identifier))
     elif network_id == "tron":
         valid = bool(_TRON_ADDRESS.fullmatch(asset_identifier))
-    elif network_id in {"sui", "aptos"}:
+    elif network_id == "sui":
         valid = bool(_MOVE_TYPE.fullmatch(asset_identifier))
+    elif network_id == "aptos":
+        # Aptos supports both legacy Move Coin type tags and modern Fungible
+        # Asset Metadata object addresses as distinct exact identifiers.
+        valid = bool(_MOVE_TYPE.fullmatch(asset_identifier)
+                     or _MOVE_ADDRESS.fullmatch(asset_identifier))
     else:
         # TON and Hyperliquid use provider-specific asset identifiers; require
         # a bounded non-empty string and leave canonicalization to their adapters.
