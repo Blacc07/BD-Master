@@ -201,7 +201,7 @@ def discover_procurement_candidates(
             page_text = page.get("text", "")
             if not isinstance(page_text, str) or not page_text:
                 continue
-            evidence_text = " ".join([str(page.get("page_title") or ""), page_text]).strip()
+            evidence_text = f"{str(page.get('page_title') or '').strip()}. {page_text}".strip()
             excerpt = _supporting_excerpt(evidence_text, opportunity_type)
             if not excerpt:
                 continue
@@ -261,6 +261,7 @@ def discover_procurement_candidates(
                 } else None,
             )
             candidate["opportunity_type"] = opportunity_type
+            candidate["service_attribution_verified"] = service_attribution
             candidate["opportunity_subcategory"] = opportunity_subcategory
             candidate["service_attribution_reason"] = (
                 "EXPLICIT_ACTIVE_LIQUIDITY_MANAGEMENT_SCOPE"
