@@ -92,3 +92,46 @@ def test_attributed_company_without_market_gap_is_retained_as_research_only():
     report = build_company_prospect_report([candidate])
     assert report["company_count"] == 1
     assert report["companies"][0]["company_prospect_status"] == "ATTRIBUTED_COMPANY_RESEARCH_ONLY"
+
+
+
+def test_unified_report_includes_company_level_service_buyer_and_contact_without_token_attribution():
+    service_reports = [{
+        "companies": [{
+            "company_name": "Payment Platform",
+            "official_website": "https://payments.example",
+            "potential_buyer_candidate": True,
+            "explicit_liquidity_buyer_candidate": False,
+            "explicit_crypto_payment_buyer_candidate": True,
+            "service_provider_or_competitor_candidate": False,
+            "research_priority_score": 80,
+            "research_priority_band": "HIGH",
+            "research_priority_reason": "Explicit payment integration intent",
+            "qualification_usable": False,
+            "purchase_intent_confirmed": False,
+            "qualification_effect": "NONE",
+        }],
+    }]
+    contacts = [{
+        "company_name": "Payment Platform",
+        "official_website": "https://payments.example",
+        "candidates": [{
+            "channel_type": "OFFICIAL_TELEGRAM",
+            "channel_value": "https://t.me/paymentplatform",
+            "verification_status": "LINKED_FROM_OFFICIAL_DOMAIN",
+            "source_url": "https://payments.example/contact",
+        }],
+    }]
+    report = build_company_prospect_report(
+        [], contact_reports=contacts, service_opportunity_reports=service_reports,
+    )
+    assert report["company_count"] == 1
+    assert report["service_buyer_research_candidate_count"] == 1
+    company = report["companies"][0]
+    assert company["company_prospect_status"] == "EXPLICIT_SERVICE_BUYER_RESEARCH_CANDIDATE"
+    assert company["matched_service_opportunities"] == ["CRYPTO_PAYMENT_INTEGRATION"]
+    assert company["service_research_priority_score"] == 80
+    assert company["contact_channel_count"] == 1
+    assert company["decision_maker_required"] is False
+    assert company["purchase_intent_confirmed"] is False
+    assert company["qualification_usable"] is False
