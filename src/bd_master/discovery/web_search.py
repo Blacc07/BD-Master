@@ -1,0 +1,334 @@
+"""Free DuckDuckGo web discovery for BD Master.
+
+Adapted from the HTML/Lite fallback pattern in Duo-machina/ProspectFinder
+(Apache-2.0). This implementation is stdlib-only, has no paid fallback, and
+stores search results as unqualified discovery signals for human review.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlencode, urljoin, urlparse, urlunparse
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+from bd_master.discovery.signals import DiscoverySignal
+from bd_master.models import Pipeline
+
+
+HTML_ENDPOINT = "https://html.duckduckgo.com/html/"
+LITE_ENDPOINT = "https://lite.duckduckgo.com/lite/"
+MAX_RESPONSE_BYTES = 1_000_000
+MAX_QUERY_LENGTH = 500
+MAX_RESULTS = 20
+USER_AGENT = "BD-Master/0.1 (public prospect research; no automated outreach)"
+DEFAULT_QUERIES = {
+    Pipeline.MARKET_MAKING_HFT: (
+        '"crypto project" "market maker" seeking OR looking for',
+        '"market making partner" crypto exchange OR token',
+        '"liquidity provider" crypto project partnership',
+        '"CEX liquidity" OR "DEX liquidity" crypto project partner',
+        '"market maker" "token launch" crypto project',
+        '"institutional market making" crypto exchange partnership',
+    ),
+    Pipeline.CRYPTO_PAYMENTS: (
+        '"crypto payment gateway" merchant integration partnership',
+        '"stablecoin payments" fintech platform integration',
+        '"accept crypto payments" merchant platform',
+        '"crypto payment processor" web3 company partnership',
+        '"stablecoin payment infrastructure" fintech',
+        '"crypto checkout" merchant integration provider',
+    ),
+}
+
+
+class WebSearchUnavailable(RuntimeError):
+    """Both free DuckDuckGo search endpoints failed."""
+
+
+class _SameHostRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        original, target = urlparse(req.full_url), urlparse(newurl)
+        try:
+            safe_port = target.port in (None, 443)
+        except ValueError:
+            safe_port = False
+        if (
+            target.scheme != "https"
+            or not target.hostname
+            or target.hostname.lower() != (original.hostname or "").lower()
+            or target.username
+            or target.password
+            or not safe_port
+        ):
+            raise WebSearchUnavailable("DuckDuckGo attempted an unsafe redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class _DuckDuckGoResultParser(HTMLParser):
+    """Extract result title, destination URL and snippet from DDG HTML/Lite pages."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.results: list[dict] = []
+        self.current: dict | None = None
+        self.container_depth = 0
+        self.active_field: str | None = None
+        self.active_text: list[str] = []
+
+    def _finish(self):
+        if self.current and self.current.get("title") and self.current.get("url"):
+            self.results.append({
+                "title": " ".join(self.current.get("title", "").split())[:500],
+                "url": self.current["url"],
+                "snippet": " ".join(self.current.get("snippet", "").split())[:2_000],
+            })
+        self.current = None
+        self.active_field = None
+        self.active_text = []
+        self.container_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = set((attrs.get("class") or "").split())
+        if tag == "div" and "result" in classes:
+            if self.current is not None and self.container_depth == 0:
+                self._finish()
+            if self.current is None:
+                self.current = {}
+            self.container_depth += 1
+        elif tag == "div" and self.container_depth:
+            self.container_depth += 1
+
+        if tag == "a" and ("result__a" in classes or "result-link" in classes):
+            if self.current is None:
+                self.current = {}
+            self.current["url"] = attrs.get("href", "")
+            self.active_field = "title"
+            self.active_text = []
+        elif tag == "a" and "result__snippet" in classes:
+            if self.current is None:
+                self.current = {}
+            self.active_field = "snippet"
+            self.active_text = []
+
+    def handle_data(self, data):
+        if self.active_field:
+            self.active_text.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.active_field:
+            value = " ".join(" ".join(self.active_text).split())
+            if self.current is not None:
+                self.current[self.active_field] = value
+            was_title = self.active_field == "title"
+            self.active_field = None
+            self.active_text = []
+            if was_title and self.container_depth == 0:
+                self._finish()
+        elif tag == "div" and self.container_depth:
+            self.container_depth -= 1
+            if self.container_depth == 0:
+                self._finish()
+
+
+def _destination_url(href: str, endpoint: str) -> str | None:
+    if not isinstance(href, str) or not href.strip():
+        return None
+    absolute = urljoin(endpoint, href.strip())
+    parsed = urlparse(absolute)
+    if (parsed.hostname or "").lower().endswith("duckduckgo.com"):
+        query = parse_qs(parsed.query)
+        target = (query.get("uddg") or query.get("url") or [None])[0]
+        if not target:
+            return None
+        absolute = target
+        parsed = urlparse(absolute)
+    try:
+        safe_port = parsed.port in (None, 443)
+    except ValueError:
+        safe_port = False
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or not safe_port
+        or parsed.hostname.lower().endswith("duckduckgo.com")
+    ):
+        return None
+    return urlunparse(("https", parsed.netloc.lower(), parsed.path or "/", parsed.params, parsed.query, ""))
+
+
+def _parse_results(payload: bytes | str, endpoint: str, source: str) -> list[dict]:
+    if isinstance(payload, bytes):
+        html = payload.decode("utf-8", errors="replace")
+    elif isinstance(payload, str):
+        html = payload
+    else:
+        return []
+    parser = _DuckDuckGoResultParser()
+    parser.feed(html[:MAX_RESPONSE_BYTES])
+    results = []
+    seen = set()
+    for item in parser.results:
+        url = _destination_url(item.get("url", ""), endpoint)
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        results.append({
+            "title": item["title"],
+            "url": url,
+            "snippet": item.get("snippet", ""),
+            "source": source,
+        })
+    return results
+
+
+def _fetch_html(endpoint: str, query: str) -> bytes:
+    if endpoint not in {HTML_ENDPOINT, LITE_ENDPOINT}:
+        raise ValueError("Only the two fixed DuckDuckGo endpoints are allowed")
+    body = urlencode({"q": query}).encode("utf-8")
+    request = Request(endpoint, data=body, headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "text/html,application/xhtml+xml",
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept-Language": "en-US,en;q=0.8",
+    }, method="POST")
+    opener = build_opener(ProxyHandler({}), _SameHostRedirect())
+    with opener.open(request, timeout=8) as response:
+        content_type = response.headers.get("Content-Type", "").lower()
+        if "html" not in content_type:
+            raise WebSearchUnavailable("DuckDuckGo returned non-HTML content")
+        payload = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(payload) > MAX_RESPONSE_BYTES:
+        raise WebSearchUnavailable("DuckDuckGo response exceeded the size limit")
+    return payload
+
+
+class DuckDuckGoSearchProvider:
+    """Free HTML search with Lite fallback; deliberately no paid-provider fallback."""
+
+    def __init__(self, fetch_html=None):
+        self._fetch_html = fetch_html or _fetch_html
+
+    def search(self, query: str, limit: int = 10) -> list[dict]:
+        if not isinstance(query, str) or not query.strip() or len(query) > MAX_QUERY_LENGTH:
+            raise ValueError("query must contain 1–500 characters")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_RESULTS:
+            raise ValueError("limit must be an integer from 1 to 20")
+
+        failures = 0
+        for endpoint, source in (
+            (HTML_ENDPOINT, "DuckDuckGo HTML"),
+            (LITE_ENDPOINT, "DuckDuckGo Lite"),
+        ):
+            try:
+                payload = self._fetch_html(endpoint, query.strip())
+                results = _parse_results(payload, endpoint, source)
+                if results:
+                    return results[:limit]
+            except (HTTPError, URLError, TimeoutError, OSError, WebSearchUnavailable):
+                failures += 1
+        if failures == 2:
+            raise WebSearchUnavailable("Both free DuckDuckGo endpoints were unavailable")
+        return []
+
+
+@dataclass(frozen=True)
+class WebDiscoveryReport:
+    signals: list[DiscoverySignal]
+    source_status: dict[str, dict]
+    query_count: int
+
+
+def discover_web_signals(
+    *,
+    pipeline: Pipeline | None = None,
+    max_results_per_query: int = 10,
+    max_queries: int = 12,
+    provider: DuckDuckGoSearchProvider | None = None,
+    sleeper=time.sleep,
+) -> WebDiscoveryReport:
+    """Search for service-specific prospects and return unqualified, source-linked signals."""
+    if pipeline is not None and not isinstance(pipeline, Pipeline):
+        raise ValueError("pipeline must be a Pipeline value or None")
+    if isinstance(max_results_per_query, bool) or not isinstance(max_results_per_query, int) or not 1 <= max_results_per_query <= MAX_RESULTS:
+        raise ValueError("max_results_per_query must be between 1 and 20")
+    if isinstance(max_queries, bool) or not isinstance(max_queries, int) or not 1 <= max_queries <= 12:
+        raise ValueError("max_queries must be between 1 and 12")
+
+    searcher = provider or DuckDuckGoSearchProvider()
+    selected = [pipeline] if pipeline else list(DEFAULT_QUERIES)
+    jobs = [(item, query) for item in selected for query in DEFAULT_QUERIES[item]][:max_queries]
+    now = datetime.now(timezone.utc)
+    merged: dict[tuple[str, str], DiscoverySignal] = {}
+    status: dict[str, dict] = {}
+
+    for index, (target_pipeline, query) in enumerate(jobs):
+        label = f"{target_pipeline.value}:{index + 1}"
+        try:
+            results = searcher.search(query, limit=max_results_per_query)
+            status[label] = {"status": "OK", "records": len(results)}
+        except Exception as exc:
+            status[label] = {"status": "UNAVAILABLE", "error": type(exc).__name__}
+            results = []
+
+        query_url = HTML_ENDPOINT + "?" + urlencode({"q": query})
+        for result in results:
+            url = result.get("url")
+            parsed = urlparse(url or "")
+            if parsed.scheme != "https" or not parsed.hostname:
+                continue
+            title = str(result.get("title") or "").strip()[:500]
+            snippet = str(result.get("snippet") or "").strip()[:2_000]
+            if not title:
+                continue
+            terms = tuple(
+                term for term in (
+                    "market making", "market maker", "liquidity provider",
+                    "CEX liquidity", "DEX liquidity", "crypto payments",
+                    "stablecoin payments", "payment gateway", "merchant payments",
+                    "payment integration", "crypto checkout",
+                )
+                if term.casefold() in f"{title} {snippet}".casefold()
+            )
+            key = (target_pipeline.value, url)
+            if key not in merged:
+                merged[key] = DiscoverySignal(
+                    pipeline=target_pipeline,
+                    source_name=str(result.get("source") or "DuckDuckGo")[:100],
+                    feed_url=query_url,
+                    article_url=url,
+                    title=title,
+                    summary=snippet,
+                    publisher=parsed.hostname.lower(),
+                    published_at=None,
+                    matched_terms=terms or (query[:120],),
+                    observed_at=now,
+                )
+            else:
+                existing = merged[key]
+                combined_terms = tuple(sorted(set(existing.matched_terms) | set(terms) | {query[:120]}))
+                merged[key] = DiscoverySignal(
+                    pipeline=existing.pipeline,
+                    source_name=existing.source_name,
+                    feed_url=existing.feed_url,
+                    article_url=existing.article_url,
+                    title=existing.title,
+                    summary=existing.summary,
+                    publisher=existing.publisher,
+                    published_at=existing.published_at,
+                    matched_terms=combined_terms,
+                    observed_at=existing.observed_at,
+                )
+        if index + 1 < len(jobs):
+            sleeper(1.25)
+
+    return WebDiscoveryReport(
+        signals=list(merged.values()),
+        source_status=status,
+        query_count=len(jobs),
+    )
