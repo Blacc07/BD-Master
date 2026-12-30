@@ -4146,6 +4146,395 @@ class SQLiteRepository:
             result.append(item)
         return result
 
+    def save_person_relationship_candidates(
+        self, company_id: str, service_id: str, candidates: list[dict],
+        actor: str = "research_automation",
+    ) -> int:
+        """Persist source-backed person/service relationships as unreviewed candidates."""
+        from bd_master.research.commercial_intelligence import (
+            SERVICE_IDS, candidate_id, classify_service_role, validate_source_url,
+        )
+        if service_id not in SERVICE_IDS or not isinstance(candidates, list):
+            raise ValueError("A supported service and candidate list are required")
+        if not isinstance(actor, str) or not actor.strip():
+            raise ValueError("An actor label is required")
+        inserted = 0
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            for candidate in candidates:
+                if not isinstance(candidate, dict):
+                    raise ValueError("Each person relationship must be an object")
+                name = candidate.get("full_name")
+                title = candidate.get("observed_title") or candidate.get("role")
+                if not isinstance(name, str) or not name.strip() or not isinstance(title, str) or not title.strip():
+                    raise ValueError("Person name and observed title are required")
+                source_url = validate_source_url(candidate.get("source_url"))
+                excerpt = candidate.get("source_excerpt")
+                if not isinstance(excerpt, str) or not excerpt.strip() or len(excerpt) > 4000:
+                    raise ValueError("Exact source excerpt is required")
+                role = classify_service_role(title, service_id)
+                role_status = candidate.get("role_status", "UNKNOWN")
+                if role_status not in {"CURRENT", "FORMER", "UNKNOWN"}:
+                    raise ValueError("Unsupported role status")
+                observed = _normalize_aware_utc_timestamp(candidate.get("first_observed_at", now), "first_observed_at")
+                verified = _normalize_aware_utc_timestamp(candidate.get("last_verified_at", now), "last_verified_at")
+                role_verified = candidate.get("role_verified_at")
+                if role_verified is not None:
+                    role_verified = _normalize_aware_utc_timestamp(role_verified, "role_verified_at")
+                person_key = candidate_id(name, candidate.get("profile_url") or source_url)
+                payload = {
+                    **role, "full_name": name.strip(), "service_id": service_id,
+                    "role_status": role_status, "role_source": candidate.get("role_source", "OFFICIAL_PAGE"),
+                    "role_verified_at": role_verified, "source_url": source_url,
+                    "source_excerpt": excerpt.strip(), "profile_url": candidate.get("profile_url"),
+                    "review_status": "UNREVIEWED", "qualification_effect": "NONE",
+                }
+                cursor = connection.execute(
+                    """INSERT OR IGNORE INTO person_relationships(
+                       person_key,company_id,service_id,full_name,observed_title,normalized_role,
+                       role_category,seniority,role_status,role_source,role_verified_at,source_url,
+                       source_excerpt,first_observed_at,last_verified_at,decision_authority_status,
+                       review_status,qualification_effect,relationship_json
+                       ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'UNREVIEWED','NONE',?)""",
+                    (person_key, company_id, service_id, name.strip(), title.strip(),
+                     role["normalized_role"], role["role_category"], role["seniority"],
+                     role_status, payload["role_source"], role_verified, source_url,
+                     excerpt.strip(), observed, verified, "UNKNOWN",
+                     json.dumps(payload, sort_keys=True)),
+                )
+                if cursor.rowcount:
+                    inserted += 1
+                    connection.execute(
+                        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                           VALUES(?,?,?,?,?)""",
+                        (company_id, "person_relationship_candidate_saved", actor.strip(),
+                         json.dumps({"relationship_id": cursor.lastrowid, "person_key": person_key,
+                                     "service_id": service_id, "full_name": name.strip(),
+                                     "source_url": source_url, "review_status": "UNREVIEWED",
+                                     "qualification_effect": "NONE"}), now),
+                    )
+        return inserted
+
+    def list_person_relationship_candidates(
+        self, company_id: str, service_id: str | None = None,
+    ) -> list[dict]:
+        query = """SELECT relationship_id,person_key,company_id,service_id,full_name,
+                          observed_title,normalized_role,role_category,seniority,role_status,
+                          role_source,role_verified_at,source_url,source_excerpt,
+                          first_observed_at,last_verified_at,decision_authority_status,
+                          review_status,qualification_effect,relationship_json
+                   FROM person_relationships WHERE company_id=?"""
+        params: list[str] = [company_id]
+        if service_id is not None:
+            query += " AND service_id=?"
+            params.append(service_id)
+        query += " ORDER BY relationship_id"
+        with self._connect() as connection:
+            rows = connection.execute(query, params).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["relationship"] = json.loads(item.pop("relationship_json"))
+            result.append(item)
+        return result
+
+    def save_contact_channel_candidates(
+        self, company_id: str, channels: list[dict], actor: str = "research_automation",
+    ) -> int:
+        """Persist only explicitly published public business channels; never invent a route."""
+        from bd_master.research.commercial_intelligence import (
+            CONTACT_CHANNEL_TYPES, CONTACT_VERIFICATION_STATES, validate_source_url,
+        )
+        if not isinstance(channels, list) or not isinstance(actor, str) or not actor.strip():
+            raise ValueError("A channel list and actor label are required")
+        inserted = 0
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            if connection.execute("SELECT 1 FROM companies WHERE company_id=?", (company_id,)).fetchone() is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            for channel in channels:
+                if not isinstance(channel, dict):
+                    raise ValueError("Each contact channel must be an object")
+                kind, value = channel.get("channel_type"), channel.get("channel_value")
+                if kind not in CONTACT_CHANNEL_TYPES or not isinstance(value, str) or not value.strip():
+                    raise ValueError("A supported channel type and explicit channel value are required")
+                source_url = validate_source_url(channel.get("source_url"))
+                excerpt = channel.get("source_excerpt")
+                if not isinstance(excerpt, str) or not excerpt.strip() or len(excerpt) > 4000:
+                    raise ValueError("Exact source excerpt is required")
+                verification = channel.get("verification_status", "UNVERIFIED")
+                if verification not in CONTACT_VERIFICATION_STATES:
+                    raise ValueError("Unsupported contact-channel verification state")
+                observed = _normalize_aware_utc_timestamp(channel.get("first_observed_at", now), "first_observed_at")
+                verified = _normalize_aware_utc_timestamp(channel.get("last_verified_at", now), "last_verified_at")
+                relationship_id = channel.get("relationship_id")
+                if relationship_id is not None and connection.execute(
+                    "SELECT 1 FROM person_relationships WHERE relationship_id=? AND company_id=?",
+                    (relationship_id, company_id),
+                ).fetchone() is None:
+                    raise ValueError("Contact channel relationship must belong to the same company")
+                payload = {**channel, "review_status": "UNREVIEWED", "qualification_effect": "NONE"}
+                cursor = connection.execute(
+                    """INSERT OR IGNORE INTO contact_channels(
+                       company_id,relationship_id,channel_type,channel_value,source_url,source_excerpt,
+                       verification_status,first_observed_at,last_verified_at,review_status,
+                       qualification_effect,channel_json
+                       ) VALUES(?,?,?,?,?,?,?,?,?,'UNREVIEWED','NONE',?)""",
+                    (company_id, relationship_id, kind, value.strip(), source_url, excerpt.strip(),
+                     verification, observed, verified, json.dumps(payload, sort_keys=True)),
+                )
+                if cursor.rowcount:
+                    inserted += 1
+                    connection.execute(
+                        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                           VALUES(?,?,?,?,?)""",
+                        (company_id, "contact_channel_candidate_saved", actor.strip(),
+                         json.dumps({"channel_id": cursor.lastrowid, "channel_type": kind,
+                                     "source_url": source_url, "verification_status": verification,
+                                     "qualification_effect": "NONE"}), now),
+                    )
+        return inserted
+
+    def list_contact_channel_candidates(self, company_id: str) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT channel_id,company_id,relationship_id,channel_type,channel_value,
+                          source_url,source_excerpt,verification_status,first_observed_at,
+                          last_verified_at,review_status,qualification_effect,channel_json
+                   FROM contact_channels WHERE company_id=? ORDER BY channel_id""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["channel"] = json.loads(item.pop("channel_json"))
+            result.append(item)
+        return result
+
+    def save_procurement_candidate(self, candidate: dict, actor: str = "research_automation") -> int:
+        """Persist a procurement observation without satisfying qualification gates."""
+        from bd_master.research.commercial_intelligence import build_procurement_candidate
+        if not isinstance(candidate, dict) or not isinstance(actor, str) or not actor.strip():
+            raise ValueError("A procurement candidate and actor label are required")
+        normalized = build_procurement_candidate(**candidate)
+        now = datetime.now(timezone.utc).isoformat()
+        company_id = normalized["company_id"]
+        with self._connect() as connection:
+            if connection.execute("SELECT 1 FROM companies WHERE company_id=?", (company_id,)).fetchone() is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO procurement_events(
+                   company_id,service_id,procurement_title,procurement_type,procurement_status,
+                   buying_intent_class,buyer_entity,requested_deliverables,external_provider_required,
+                   budget_amount,budget_currency,budget_status,submission_deadline,source_url,
+                   supporting_excerpt,publication_date,last_verified_at,source_attribution_verified,
+                   review_status,qualification_effect,procurement_json
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'UNREVIEWED','NONE',?)""",
+                (company_id, normalized["service_id"], normalized["title"],
+                 candidate.get("procurement_type", "UNCLASSIFIED"), normalized["procurement_status"],
+                 normalized["buying_intent_class"], normalized["buyer_entity"],
+                 normalized["requested_deliverables"],
+                 None if normalized["external_provider_required"] is None else int(normalized["external_provider_required"]),
+                 normalized["budget_amount"], normalized["budget_currency"], normalized["budget_status"],
+                 normalized["submission_deadline"], normalized["source_url"],
+                 normalized["supporting_excerpt"], normalized["publication_date"],
+                 normalized["last_verified_at"], int(normalized["source_attribution_verified"]),
+                 json.dumps(normalized, sort_keys=True)),
+            )
+            if cursor.rowcount:
+                procurement_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "procurement_candidate_saved", actor.strip(),
+                     json.dumps({"procurement_id": procurement_id,
+                                 "service_id": normalized["service_id"],
+                                 "procurement_status": normalized["procurement_status"],
+                                 "buying_intent_class": normalized["buying_intent_class"],
+                                 "source_url": normalized["source_url"],
+                                 "qualification_effect": "NONE"}), now),
+                )
+                return procurement_id
+            row = connection.execute(
+                """SELECT procurement_id FROM procurement_events
+                   WHERE company_id=? AND service_id=? AND source_url=? AND procurement_title=?""",
+                (company_id, normalized["service_id"], normalized["source_url"], normalized["title"]),
+            ).fetchone()
+            return int(row["procurement_id"])
+
+    def list_procurement_candidates(self, company_id: str, service_id: str | None = None) -> list[dict]:
+        query = """SELECT procurement_id,company_id,service_id,procurement_title,procurement_type,
+                          procurement_status,buying_intent_class,buyer_entity,requested_deliverables,
+                          external_provider_required,budget_amount,budget_currency,budget_status,
+                          submission_deadline,source_url,supporting_excerpt,publication_date,
+                          last_verified_at,source_attribution_verified,review_status,
+                          qualification_effect,procurement_json
+                   FROM procurement_events WHERE company_id=?"""
+        params: list[str] = [company_id]
+        if service_id is not None:
+            query += " AND service_id=?"
+            params.append(service_id)
+        query += " ORDER BY procurement_id"
+        with self._connect() as connection:
+            rows = connection.execute(query, params).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["procurement"] = json.loads(item.pop("procurement_json"))
+            result.append(item)
+        return result
+
+    def save_commercial_signal_candidate(self, candidate: dict, actor: str = "research_automation") -> int:
+        """Persist a raw event and its interpretation separately from qualification evidence."""
+        from bd_master.research.commercial_intelligence import (
+            SERVICE_IDS, SIGNAL_TYPES, validate_source_url,
+        )
+        if not isinstance(candidate, dict) or not isinstance(actor, str) or not actor.strip():
+            raise ValueError("A commercial signal and actor label are required")
+        company_id = candidate.get("company_id")
+        service_id = candidate.get("service_id")
+        signal_type = candidate.get("signal_type")
+        if service_id not in SERVICE_IDS or signal_type not in SIGNAL_TYPES:
+            raise ValueError("Unsupported service or signal type")
+        source_url = validate_source_url(candidate.get("source_url"))
+        excerpt = candidate.get("source_excerpt")
+        interpretation = candidate.get("interpretation")
+        if not all(isinstance(value, str) and value.strip() for value in (excerpt, interpretation)):
+            raise ValueError("Exact source excerpt and interpretation are required")
+        observed = _normalize_aware_utc_timestamp(candidate.get("observed_at"), "observed_at")
+        event_time = candidate.get("event_time")
+        if event_time is not None:
+            event_time = _normalize_aware_utc_timestamp(event_time, "event_time")
+        attribution = candidate.get("entity_attribution", "UNVERIFIED")
+        if attribution not in {"UNVERIFIED", "COMPANY_VERIFIED", "PROJECT_VERIFIED"}:
+            raise ValueError("Unsupported entity attribution")
+        payload = {**candidate, "review_status": "UNREVIEWED", "qualification_effect": "NONE"}
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            if connection.execute("SELECT 1 FROM companies WHERE company_id=?", (company_id,)).fetchone() is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO commercial_signals(
+                   company_id,service_id,signal_type,event_time,observed_at,source_url,
+                   source_excerpt,entity_attribution,interpretation,review_status,
+                   qualification_effect,signal_json
+                   ) VALUES(?,?,?,?,?,?,?,?,?,'UNREVIEWED','NONE',?)""",
+                (company_id, service_id, signal_type, event_time, observed, source_url,
+                 excerpt.strip(), attribution, interpretation.strip(), json.dumps(payload, sort_keys=True)),
+            )
+            if cursor.rowcount:
+                signal_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "commercial_signal_candidate_saved", actor.strip(),
+                     json.dumps({"signal_record_id": signal_id, "service_id": service_id,
+                                 "signal_type": signal_type, "source_url": source_url,
+                                 "entity_attribution": attribution, "qualification_effect": "NONE"}), now),
+                )
+                return signal_id
+            row = connection.execute(
+                """SELECT signal_record_id FROM commercial_signals
+                   WHERE company_id=? AND service_id=? AND signal_type=? AND source_url=? AND source_excerpt=?""",
+                (company_id, service_id, signal_type, source_url, excerpt.strip()),
+            ).fetchone()
+            return int(row["signal_record_id"])
+
+    def list_commercial_signal_candidates(self, company_id: str) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT signal_record_id,company_id,service_id,signal_type,event_time,observed_at,
+                          source_url,source_excerpt,entity_attribution,interpretation,review_status,
+                          qualification_effect,signal_json
+                   FROM commercial_signals WHERE company_id=? ORDER BY signal_record_id""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["signal"] = json.loads(item.pop("signal_json"))
+            result.append(item)
+        return result
+
+    def save_provider_relationship_candidate(self, candidate: dict, actor: str = "research_automation") -> int:
+        """Persist provider evidence without treating the account as automatically lost."""
+        from bd_master.research.commercial_intelligence import (
+            PROVIDER_STATES, SERVICE_IDS, validate_source_url,
+        )
+        if not isinstance(candidate, dict) or not isinstance(actor, str) or not actor.strip():
+            raise ValueError("A provider candidate and actor label are required")
+        company_id = candidate.get("company_id")
+        service_id = candidate.get("service_id")
+        if service_id not in SERVICE_IDS or candidate.get("agreement_status") not in PROVIDER_STATES:
+            raise ValueError("Unsupported service or provider status")
+        provider_name = candidate.get("provider_name")
+        provider_service = candidate.get("provider_service")
+        excerpt = candidate.get("source_excerpt")
+        if not all(isinstance(value, str) and value.strip() for value in (provider_name, provider_service, excerpt)):
+            raise ValueError("Provider name, service and exact source excerpt are required")
+        source_url = validate_source_url(candidate.get("source_url"))
+        verified = _normalize_aware_utc_timestamp(candidate.get("last_verified_at"), "last_verified_at")
+        start = candidate.get("agreement_start")
+        end = candidate.get("agreement_end")
+        if start is not None:
+            start = _normalize_aware_utc_timestamp(start, "agreement_start")
+        if end is not None:
+            end = _normalize_aware_utc_timestamp(end, "agreement_end")
+        payload = {**candidate, "review_status": "UNREVIEWED", "qualification_effect": "NONE"}
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            if connection.execute("SELECT 1 FROM companies WHERE company_id=?", (company_id,)).fetchone() is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO provider_relationships(
+                   company_id,service_id,provider_name,provider_service,agreement_status,
+                   agreement_start,agreement_end,source_url,source_excerpt,last_verified_at,
+                   review_status,qualification_effect,provider_json
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,'UNREVIEWED','NONE',?)""",
+                (company_id, service_id, provider_name.strip(), provider_service.strip(),
+                 candidate["agreement_status"], start, end, source_url, excerpt.strip(),
+                 verified, json.dumps(payload, sort_keys=True)),
+            )
+            if cursor.rowcount:
+                provider_id = int(cursor.lastrowid)
+                connection.execute(
+                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                       VALUES(?,?,?,?,?)""",
+                    (company_id, "provider_relationship_candidate_saved", actor.strip(),
+                     json.dumps({"provider_id": provider_id, "service_id": service_id,
+                                 "provider_name": provider_name.strip(),
+                                 "agreement_status": candidate["agreement_status"],
+                                 "source_url": source_url, "qualification_effect": "NONE"}), now),
+                )
+                return provider_id
+            row = connection.execute(
+                """SELECT provider_id FROM provider_relationships
+                   WHERE company_id=? AND service_id=? AND provider_name=? AND source_url=?""",
+                (company_id, service_id, provider_name.strip(), source_url),
+            ).fetchone()
+            return int(row["provider_id"])
+
+    def list_provider_relationship_candidates(self, company_id: str) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT provider_id,company_id,service_id,provider_name,provider_service,
+                          agreement_status,agreement_start,agreement_end,source_url,source_excerpt,
+                          last_verified_at,review_status,qualification_effect,provider_json
+                   FROM provider_relationships WHERE company_id=? ORDER BY provider_id""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["provider"] = json.loads(item.pop("provider_json"))
+            result.append(item)
+        return result
+
     def list_audit_events(self, entity_id: str | None = None) -> list[dict]:
         query = "SELECT entity_id,action,actor,details_json,occurred_at FROM audit_events"
         params: tuple = ()
