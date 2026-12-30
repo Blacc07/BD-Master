@@ -1,0 +1,169 @@
+"""Assess HFT, liquidity and crypto-payment signals on registered official company sites.
+
+All outputs are source-linked research candidates. They do not create qualification
+evidence, infer missing capabilities, or confirm purchase intent.
+"""
+from __future__ import annotations
+
+from bd_master.research.first_party import fetch_discovered_research_pages
+from bd_master.research.hft_activity import assess_hft_first_party_observation
+from bd_master.research.liquidity_need import detect_liquidity_need_candidate
+from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
+
+_CATEGORIES = ["company", "product", "institutional", "market_activity", "payment_infrastructure"]
+
+def _assessment_observation(raw: dict) -> dict:
+    return {
+        "purpose": raw.get("purpose"),
+        "source_url": raw.get("source_url"),
+        "page_title": raw.get("page_title"),
+        "extracted_text": raw.get("text", ""),
+        "retrieved_at": raw.get("retrieved_at"),
+        "status": "UNREVIEWED",
+        "qualification_effect": "NONE",
+    }
+
+def research_registered_company_services(
+    companies: list[dict], *, max_companies: int = 50, max_pages_per_category: int = 2,
+) -> dict:
+    """Assess bounded official-site pages for service activity and explicit buyer signals."""
+    if not isinstance(companies, list):
+        raise ValueError("companies must be a list")
+    if isinstance(max_companies, bool) or not isinstance(max_companies, int) or not 1 <= max_companies <= 100:
+        raise ValueError("max_companies must be between 1 and 100")
+    if isinstance(max_pages_per_category, bool) or not isinstance(max_pages_per_category, int) or not 1 <= max_pages_per_category <= 3:
+        raise ValueError("max_pages_per_category must be between 1 and 3")
+    results, seen = [], set()
+    for company in companies:
+        if not isinstance(company, dict):
+            continue
+        name, website = company.get("name"), company.get("website")
+        company_id = company.get("company_id")
+        if not isinstance(name, str) or not name.strip() or not isinstance(website, str):
+            continue
+        key = (name.casefold(), website.casefold())
+        if key in seen:
+            continue
+        seen.add(key)
+        if len(results) >= max_companies:
+            break
+        item = {
+            "company_id": company_id, "company_name": name, "official_website": website,
+            "source_status": "UNAVAILABLE", "pages_attempted": 0, "pages_assessed": 0,
+            "hft_activity_findings": [], "liquidity_need_findings": [],
+            "payment_provider_findings": [], "payment_buyer_findings": [],
+            "buyer_context_findings": [], "errors": [],
+        }
+        try:
+            batch = fetch_discovered_research_pages(
+                website, max_per_category=max_pages_per_category,
+                include_categories=_CATEGORIES,
+            )
+            item["source_status"] = "OK"
+            item["pages_attempted"] = batch["candidate_pages_attempted"]
+            for category, records in batch.get("pages", {}).items():
+                for record in records:
+                    raw = record.get("observation")
+                    if not isinstance(raw, dict):
+                        continue
+                    obs = _assessment_observation(raw)
+                    item["pages_assessed"] += 1
+                    try:
+                        if category in {"company", "product", "institutional", "market_activity"}:
+                            hft = assess_hft_first_party_observation(obs, official_website=website)
+                            if hft["findings"]:
+                                item["hft_activity_findings"].append({
+                                    "source_url": hft["source_url"], "page_title": hft["page_title"],
+                                    "retrieved_at": hft["retrieved_at"], "assessment": hft["assessment"],
+                                    "findings": hft["findings"], "qualification_usable": False,
+                                })
+                            liquidity = detect_liquidity_need_candidate(obs, official_website=website)
+                            if liquidity["findings"]:
+                                item["liquidity_need_findings"].append({
+                                    "source_url": liquidity["source_url"],
+                                    "retrieved_at": liquidity["retrieved_at"],
+                                    "status": liquidity["status"], "findings": liquidity["findings"],
+                                    "qualification_usable": False,
+                                })
+                        if category == "payment_infrastructure":
+                            payment_obs = {**obs, "qualification_effect": "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE"}
+                            payment = assess_crypto_payment_first_party_observation(
+                                payment_obs, official_website=website,
+                            )
+                            finding = {
+                                "source_url": payment["source_url"], "page_title": payment["page_title"],
+                                "retrieved_at": payment["retrieved_at"], "assessment": payment["assessment"],
+                                "findings": payment["findings"],
+                                "buyer_fit_signals": payment["buyer_fit_signals"],
+                                "qualification_usable": False,
+                            }
+                            if payment["business_payment_language_found"]:
+                                item["payment_provider_findings"].append(finding)
+                            if payment["explicit_payment_integration_intent"]:
+                                item["payment_buyer_findings"].append(finding)
+                            elif payment["buyer_fit_signal_count"]:
+                                item["buyer_context_findings"].append(finding)
+                    except (ValueError, TypeError, KeyError) as exc:
+                        item["errors"].append({"source_url": raw.get("source_url"), "error_type": type(exc).__name__})
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            item["source_status"] = "UNAVAILABLE"
+            item["errors"].append({"error_type": type(exc).__name__})
+        explicit_liquidity_request = any(
+            entry["status"] == "EXPLICIT_BUYING_SIGNAL_CANDIDATE"
+            for entry in item["liquidity_need_findings"]
+        )
+        item["market_making_provider_candidate"] = any(
+            any(f.get("direct_market_making_language") for f in entry["findings"])
+            for entry in item["hft_activity_findings"]
+        )
+        item["explicit_liquidity_buyer_candidate"] = explicit_liquidity_request
+        item["crypto_payment_provider_candidate"] = bool(item["payment_provider_findings"])
+        item["explicit_crypto_payment_buyer_candidate"] = bool(item["payment_buyer_findings"])
+        item["buyer_context_candidate"] = bool(item["buyer_context_findings"])
+        item["potential_buyer_candidate"] = (
+            item["explicit_liquidity_buyer_candidate"] or item["explicit_crypto_payment_buyer_candidate"]
+        )
+        item["service_provider_or_competitor_candidate"] = (
+            item["market_making_provider_candidate"] or item["crypto_payment_provider_candidate"]
+        )
+        item["business_weaknesses"] = []
+        item["missing_capability_inferred"] = False
+        item["purchase_intent_confirmed"] = False
+        item["qualification_effect"] = "NONE"
+        item["qualification_usable"] = False
+        results.append(item)
+    return {
+        "record_type": "REGISTERED_COMPANY_SERVICE_OPPORTUNITY_RESEARCH",
+        "company_count": len(results), "companies": results,
+        "potential_buyer_count": sum(x["potential_buyer_candidate"] for x in results),
+        "service_provider_candidate_count": sum(x["service_provider_or_competitor_candidate"] for x in results),
+        "purchase_intent_confirmed": False, "qualification_effect": "NONE",
+        "qualification_usable": False, "outreach_sent": False,
+        "warnings": [
+            "Official-site phrase matches are unreviewed research signals, not proof of live activity or a paid mandate.",
+            "Market-making and payment providers may be competitors or partners, not buyers.",
+            "Only explicit liquidity-provider requests or explicit crypto-payment integration/procurement language create potential-buyer candidates.",
+            "Token launch, trading venue expansion and general business context are not confirmed buying intent.",
+            "No absent feature or capability is inferred from silence or unavailable pages.",
+        ],
+    }
+
+def load_registered_companies(database_path: str, *, limit: int = 50) -> list[dict]:
+    """Read registered company identities only; do not auto-promote domain candidates."""
+    import sqlite3
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ValueError("limit must be between 1 and 100")
+    connection = sqlite3.connect(database_path)
+    connection.row_factory = sqlite3.Row
+    try:
+        rows = connection.execute(
+            "SELECT company_id,name,website FROM companies WHERE website IS NOT NULL ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+def research_registered_companies_from_database(database_path: str, *, limit: int = 50) -> dict:
+    """Load already-registered company identities and research their official websites."""
+    return research_registered_company_services(load_registered_companies(database_path, limit=limit), max_companies=limit)
