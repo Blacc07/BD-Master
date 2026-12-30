@@ -77,3 +77,27 @@ def test_dossier_rejects_missing_exact_token_identity():
         assert "exact chain identifier" in str(exc)
     else:
         raise AssertionError("missing token identity must fail closed")
+
+
+def test_dossier_exposes_pipeline_specific_claim_counts_and_reviewer_actions():
+    data = sample()
+    data["first_party_research"]["commercial_claim_reviews"] = [
+        {"pipeline": "market_making_hft", "review_status": "UNREVIEWED_FIRST_PARTY_DISCLOSURE"},
+        {"pipeline": "crypto_payments", "review_status": "UNREVIEWED_FIRST_PARTY_DISCLOSURE"},
+        {"pipeline": "market_making_hft", "review_status": "UNREVIEWED_FIRST_PARTY_DISCLOSURE"},
+    ]
+    data["first_party_research"]["service_aligned_public_contacts"] = {
+        "hft": [{"service_role_alignment": "HIGH", "buying_authority_established": False}],
+        "crypto_payment_infrastructure": [
+            {"service_role_alignment": "UNRANKED", "buying_authority_established": False}
+        ],
+    }
+    dossier = build_prospect_dossier(data)
+    assert dossier["commercial_claim_review_counts_by_pipeline"] == {
+        "market_making_hft": 2, "crypto_payments": 1,
+    }
+    assert dossier["evidence_checks"]["service_aligned_hft_contact"] is True
+    assert dossier["evidence_checks"]["service_aligned_payment_contact"] is False
+    assert dossier["evidence_checks"]["independent_corroboration"] is False
+    assert len(dossier["reviewer_next_steps"]) == 5
+    assert dossier["qualification_usable"] is False
