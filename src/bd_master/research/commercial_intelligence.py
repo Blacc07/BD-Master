@@ -130,6 +130,17 @@ def _aware_timestamp(value: object, field: str, *, optional: bool = False) -> st
     return parsed.astimezone(timezone.utc).isoformat()
 
 
+def _date_or_timestamp(value: object, field: str, *, optional: bool = False) -> str | None:
+    if value is None and optional:
+        return None
+    if isinstance(value, str) and re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value.strip()):
+        try:
+            return datetime.fromisoformat(value.strip()).date().isoformat()
+        except ValueError as exc:
+            raise ValueError(f"{field} must be an ISO-8601 date or timezone-aware timestamp") from exc
+    return _aware_timestamp(value, field, optional=optional)
+
+
 def validate_source_url(value: object) -> str:
     url = _clean_text(value, "source_url", 2048)
     parsed = urlparse(url)
@@ -265,10 +276,10 @@ def build_procurement_candidate(*, company_id: str, service_id: str, title: str,
         "budget_amount": _clean_text(budget_amount, "budget_amount", 100) if budget_amount else None,
         "budget_currency": _clean_text(budget_currency, "budget_currency", 20) if budget_currency else None,
         "budget_status": _clean_text(budget_status, "budget_status", 100) if budget_status else None,
-        "submission_deadline": _aware_timestamp(submission_deadline, "submission_deadline", optional=True),
+        "submission_deadline": _date_or_timestamp(submission_deadline, "submission_deadline", optional=True),
         "source_url": validate_source_url(source_url),
         "supporting_excerpt": _clean_text(excerpt, "excerpt", 4000),
-        "publication_date": _aware_timestamp(publication_date, "publication_date", optional=True),
+        "publication_date": _date_or_timestamp(publication_date, "publication_date", optional=True),
         "last_verified_at": _aware_timestamp(observed_at, "observed_at"),
         "review_status": "UNREVIEWED",
         "qualification_effect": "NONE",
