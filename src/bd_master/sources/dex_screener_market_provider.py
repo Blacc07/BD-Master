@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import re
+from decimal import Decimal
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -136,8 +137,9 @@ class DexScreenerMarketDataProvider:
             for field, metric, unit in metrics:
                 value = pair.get(field)
                 if value is not None:
-                    if (isinstance(value, bool) or not isinstance(value, (int, float))
-                            or not math.isfinite(float(value)) or value < 0):
+                    if (isinstance(value, bool) or not isinstance(value, (int, float, Decimal))
+                            or not (value.is_finite() if isinstance(value, Decimal) else math.isfinite(value))
+                            or value < 0):
                         raise ValueError(f"DEX Screener returned an invalid non-negative metric: {field}")
                     if field in {"buys_24h", "sells_24h"} and not isinstance(value, int):
                         raise ValueError(f"DEX Screener transaction count must be an integer: {field}")
