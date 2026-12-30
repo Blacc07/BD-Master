@@ -33,6 +33,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
     liquidity = _metric(metrics.get("liquidity_usd"))
     cex_spread_bps = _metric(metrics.get("cex_spread_bps_max"))
     cex_depth = _metric(metrics.get("cex_depth_1pct_usd_min"))
+    cex_mapping_verified = metrics.get("cex_asset_mapping_verified") is True
     # FDV is deliberately not substituted for circulating market cap.
     cap_source = "market_cap_usd" if market_cap is not None else None
     turnover = volume / market_cap if volume is not None and market_cap and market_cap > 0 else None
@@ -80,7 +81,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
             })
 
 
-    if cex_spread_bps is not None and cex_depth is not None and (
+    if cex_mapping_verified and cex_spread_bps is not None and cex_depth is not None and (
         cex_spread_bps >= 100 or cex_depth < 25_000
     ):
         signals.append({
@@ -129,6 +130,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
             "liquidity_to_market_cap_ratio": liquidity_ratio,
             "cex_spread_bps_max": cex_spread_bps,
             "cex_depth_1pct_usd_min": cex_depth,
+            "cex_asset_mapping_verified": cex_mapping_verified,
             "market_cap_source_field": cap_source,
         },
         "observed_at": timestamp,
