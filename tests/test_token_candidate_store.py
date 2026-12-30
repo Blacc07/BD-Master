@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from bd_master.token_candidate_store import (\n    list_token_candidates, persist_token_candidates,\n    list_token_candidate_review_events, set_token_candidate_review_status,\n)
+from bd_master.token_candidate_store import list_token_candidates, persist_token_candidates, list_token_candidate_review_events, set_token_candidate_review_status
 
 
 def _candidate():
