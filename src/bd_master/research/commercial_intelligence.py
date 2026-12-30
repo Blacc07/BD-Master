@@ -20,7 +20,7 @@ SERVICE_IDS = (
 ROLE_RULES = {
     "hft": {
         "decision_maker": (
-            "founder", "co-founder", "chief executive", "ceo", "chief operating officer",
+            "founder and ceo", "co-founder and ceo", "founder", "co-founder", "chief executive", "ceo", "chief operating officer",
             "coo", "head of trading", "head of execution", "head of electronic trading",
             "head of quantitative research", "head of markets",
         ),
