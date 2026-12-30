@@ -227,3 +227,17 @@ def test_cli_automatically_researches_project_website_attribution_hypotheses(mon
     assert report["company_attribution_seed_discovery"]["mode"] == "AUTOMATIC_TOKEN_METADATA_HYPOTHESES"
     assert report["company_attribution_seed_discovery"]["seed_basis_is_company_identity"] is False
     assert report["safety"]["automatic_company_seed_discovery"] is True
+
+
+def test_seed_derivation_ignores_malformed_link_types():
+    from bd_master.token_discovery_cli import derive_company_attribution_seeds
+
+    candidates = [{
+        "token_name": "Example Protocol",
+        "chain_id": "ethereum",
+        "token_address": "0x" + "e" * 40,
+        "links": [{"type": None, "url": "https://ignored.example"}, {"type": "website", "url": "https://example.org"}],
+    }]
+    seeds = derive_company_attribution_seeds(candidates)
+    assert len(seeds) == 1
+    assert seeds[0]["official_website"] == "https://example.org"
