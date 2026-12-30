@@ -137,15 +137,6 @@ def build_company_prospect_report(
                         ("CRYPTO_PAYMENT_PROVIDER", company.get("crypto_payment_provider_candidate")),
                     ) if matched
                 ])
-            if not group["auto_qualified_token_count"]:
-                group["priority_score"] = max(
-                    group["priority_score"],
-                    float(company.get("research_priority_score", 0) or 0),
-                )
-                band = company.get("research_priority_band")
-                if band in {"HIGH", "MEDIUM", "LOW"}:
-                    group["priority_band"] = band
-
     for report in contact_reports:
         if not isinstance(report, dict):
             continue
@@ -165,6 +156,7 @@ def build_company_prospect_report(
         group["matched_service_opportunities"] = sorted(
             group["matched_service_opportunities"]
         )
+        group["priority_score_basis"] = "TOKEN_MARKET_GAP_SCORE_ONLY; service research priority is reported separately"
         group["company_prospect_status"] = (
             "AUTO_QUALIFIED_COMPANY_PROSPECT"
             if group["auto_qualified_token_count"]
@@ -193,6 +185,7 @@ def build_company_prospect_report(
         key=lambda item: (
             item["company_prospect_status"] == "AUTO_QUALIFIED_COMPANY_PROSPECT",
             item["priority_score"],
+            item.get("service_research_priority_score", 0),
             item["company_name"].casefold(),
         ),
         reverse=True,
