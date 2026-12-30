@@ -750,3 +750,100 @@ def test_discovered_token_research_attaches_external_rss_matches_as_non_qualifyi
     assert external["candidates"][0]["qualification_usable"] is False
     assert external["candidates"][0]["qualification_effect"] == "NONE"
     assert item["commercial_qualification"]["status"] == "NOT_QUALIFIED"
+
+
+def test_gecko_pool_candidates_merge_with_dex_profiles_by_exact_chain_asset_and_keep_pool_provenance(monkeypatch):
+    from bd_master.discovery import config
+
+    dex_address = "0x" + "a" * 40
+    gecko_only_address = "0x" + "b" * 40
+
+    class Discovery:
+        def discover(self, slugs, *, include_boosts=True):
+            assert slugs == ["ethereum"]
+            return {"candidate_count": 1, "candidates": [{
+                "chain_id": "ethereum",
+                "token_address": dex_address,
+                "links": [],
+                "qualification_status": "REVIEW_REQUIRED",
+            }]}
+
+    class Market:
+        def __init__(self):
+            self.calls = []
+        def fetch_pairs(self, slug, address):
+            self.calls.append((slug, address))
+            return {"pair_count": 0, "pairs": [], "source_url": "https://api.dexscreener.com/test"}
+
+    market = Market()
+    research = PriorityChainDexResearch(adapter=market, discovery_adapter=Discovery())
+    monkeypatch.setattr(config, "load_feeds", lambda path: ())
+    monkeypatch.setattr(
+        PriorityChainDexResearch, "_research_candidate_first_party",
+        staticmethod(lambda candidate: {
+            "identity_research": {"official_website": None, "project_name": None, "status": "UNVERIFIED"},
+            "first_party_research": {"status": "UNAVAILABLE"},
+        }),
+    )
+    def fake_gecko(network_ids, **kwargs):
+        assert network_ids == ["eip155:1"]
+        return {
+            "candidate_count": 2, "source_requests": 2,
+            "sources": [{"network_id": "eip155:1", "kind": "new_pools", "url": "https://api.geckoterminal.com/api/v2/networks/eth/new_pools?page=1", "retrieved_at": "2026-12-30T10:00:00+00:00"}],
+            "warning": "test warning",
+            "candidates": [
+                {"network_id": "eip155:1", "base_token_address": dex_address,
+                 "pool_address": "0xpool1", "pool_name": "TOKEN/USDC",
+                 "pool_created_at": "2026-12-30T09:00:00Z", "reserve_in_usd": "25000",
+                 "volume_usd_24h": "10000", "discovery_signals": ["new_pools"],
+                 "signal_sources": [{"url": "https://api.geckoterminal.com/api/v2/networks/eth/new_pools?page=1"}]},
+                {"network_id": "eip155:1", "base_token_address": gecko_only_address,
+                 "pool_address": "0xpool2", "pool_name": "NEW/USDC",
+                 "pool_created_at": "2026-12-30T09:30:00Z", "reserve_in_usd": "12000",
+                 "volume_usd_24h": "3000", "discovery_signals": ["new_pools"],
+                 "signal_sources": [{"url": "https://api.geckoterminal.com/api/v2/networks/eth/new_pools?page=1"}]},
+            ],
+        }
+    research.discover_geckoterminal_pools = fake_gecko
+
+    result = research.research_discovered_candidates(
+        ["eip155:1"], include_geckoterminal=True, max_candidates=10,
+    )
+
+    assert result["discovery_candidate_count"] == 2
+    assert result["geckoterminal_research"]["new_token_candidates_added"] == 1
+    assert result["geckoterminal_research"]["qualification_effect"] == "NONE"
+    assert market.calls == [("ethereum", dex_address), ("ethereum", gecko_only_address)]
+    by_address = {item["candidate"]["token_address"]: item for item in result["candidates"]}
+    assert by_address[dex_address]["discovery_provenance"]["providers"] == ["dexscreener", "geckoterminal"]
+    assert by_address[dex_address]["discovery_provenance"]["geckoterminal_pool_observations"][0]["pool_address"] == "0xpool1"
+    assert by_address[gecko_only_address]["discovery_provenance"]["providers"] == ["geckoterminal"]
+    assert all(item["commercial_qualification"]["status"] == "NOT_QUALIFIED" for item in result["candidates"])
+
+
+def test_gecko_pool_merge_does_not_treat_quote_token_as_a_discovered_project():
+    candidates, added = PriorityChainDexResearch._merge_gecko_pool_candidates([], {
+        "candidates": [{
+            "network_id": "eip155:1", "base_token_address": None,
+            "quote_token_address": "0x" + "c" * 40,
+            "pool_address": "0xpool",
+        }],
+    })
+    assert candidates == []
+    assert added == 0
+
+
+def test_gecko_discovery_network_limit_is_validated_before_fetch(monkeypatch):
+    research = PriorityChainDexResearch(
+        adapter=FakeDex(),
+        discovery_adapter=type("Discovery", (), {
+            "discover": lambda self, slugs, include_boosts=True: {"candidates": []}
+        })(),
+    )
+    called = []
+    research.discover_geckoterminal_pools = lambda *args, **kwargs: called.append(args) or {}
+    with pytest.raises(ValueError, match="between 1 and 3"):
+        research.research_discovered_candidates(
+            ["eip155:1"], include_geckoterminal=True, gecko_max_networks=4,
+        )
+    assert called == []
