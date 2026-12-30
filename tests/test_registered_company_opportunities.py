@@ -127,3 +127,34 @@ def test_database_workflow_returns_unified_opportunities_and_public_contacts(tmp
     assert report["contact_research"]["channels_found"] == 1
     assert report["purchase_intent_confirmed"] is False
     assert report["outreach_sent"] is False
+
+
+
+def test_unified_report_distinguishes_company_research_only_and_surfaces_contact_errors(tmp_path, monkeypatch):
+    import sqlite3
+    db = tmp_path / "companies.sqlite3"
+    connection = sqlite3.connect(db)
+    connection.execute("CREATE TABLE companies(company_id TEXT,name TEXT,website TEXT,created_at TEXT)")
+    connection.execute("INSERT INTO companies VALUES(?,?,?,?)", (
+        "c2", "Quiet Exchange", "https://quiet.example", "2026-12-30",
+    ))
+    connection.commit()
+    connection.close()
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda website, **kwargs: {
+        "candidate_pages_attempted": 0, "pages": {},
+    })
+    monkeypatch.setattr(research, "discover_company_contact_channels", lambda **kwargs: {
+        "company_name": kwargs["company_name"],
+        "official_website": kwargs["official_website"],
+        "candidate_count": 0, "candidates": [],
+        "pages_inspected": 1,
+        "errors": [{"url": kwargs["official_website"], "error": "TimeoutError"}],
+        "outreach_sent": False,
+    })
+    report = research.build_registered_company_prospect_report(str(db))
+    company = report["companies"][0]
+    assert company["company_prospect_status"] == "COMPANY_SERVICE_RESEARCH_ONLY"
+    assert company["purchase_intent_confirmed"] is False
+    assert report["contact_research"]["companies_with_contact_errors"] == 1
+    assert report["contact_research"]["error_count"] == 1
+    assert report["contact_research"]["pages_inspected"] == 1
