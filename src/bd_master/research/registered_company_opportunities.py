@@ -231,7 +231,11 @@ def build_registered_company_prospect_report(database_path: str, *, limit: int =
     unified["contact_research"] = {
         "company_count": len(contact_reports),
         "channels_found": sum(item.get("candidate_count", 0) for item in contact_reports),
+        "pages_inspected": sum(item.get("pages_inspected", 0) for item in contact_reports),
+        "companies_with_contact_errors": sum(bool(item.get("errors")) for item in contact_reports),
+        "error_count": sum(len(item.get("errors", [])) for item in contact_reports),
         "external_profiles_scraped": False,
+        "outreach_sent": False,
     }
     unified["purchase_intent_confirmed"] = False
     unified["qualification_effect"] = "NONE"
