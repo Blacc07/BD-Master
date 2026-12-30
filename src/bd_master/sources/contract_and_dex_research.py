@@ -10,6 +10,7 @@ import math
 import re
 import time
 import threading
+from decimal import Decimal, InvalidOperation
 from copy import deepcopy
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
@@ -89,7 +90,7 @@ def _read_json(url: str, *, not_found_is_none: bool = False):
     if len(raw) > MAX_RESPONSE_BYTES:
         raise ResearchSourceUnavailable("Public source response exceeded 2 MB")
     try:
-        return json.loads(raw.decode("utf-8"))
+        return json.loads(raw.decode("utf-8"), parse_float=Decimal)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ResearchSourceUnavailable("Public source returned invalid JSON") from exc
 
@@ -100,10 +101,10 @@ def _finite_nonnegative(value, field: str, *, integer: bool = False):
     if isinstance(value, bool) or value is None:
         raise ResearchSourceUnavailable(f"Invalid numeric field: {field}")
     try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
         raise ResearchSourceUnavailable(f"Invalid numeric field: {field}") from exc
-    if not math.isfinite(result) or result < 0 or (integer and not result.is_integer()):
+    if not result.is_finite() or result < 0 or (integer and result != result.to_integral_value()):
         raise ResearchSourceUnavailable(f"Invalid numeric field: {field}")
     return int(result) if integer else result
 
