@@ -25,6 +25,7 @@ _GENERIC_MAILBOXES = frozenset({
 _EMAIL_RE = re.compile(r"(?P<local>[A-Za-z0-9._%+-]{1,64})@(?P<domain>[A-Za-z0-9.-]{1,253})")
 _PHONE_RE = re.compile(r"^[+0-9(). xX-]{7,40}$")
 _HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{3,32}$")
+_COMPANY_SLUG_RE = re.compile(r"^[A-Za-z0-9_-]{2,80}$")
 
 
 def _aware_timestamp(value: str) -> str:
@@ -131,7 +132,7 @@ def extract_public_contact_channel_candidates(
             add("OFFICIAL_TELEGRAM", absolute, excerpt, "LINKED_FROM_OFFICIAL_DOMAIN")
         elif host in {"x.com", "twitter.com"} and len(parts) == 1 and _HANDLE_RE.fullmatch(parts[0]):
             add("OFFICIAL_X_PROFILE", absolute, excerpt, "LINKED_FROM_OFFICIAL_DOMAIN")
-        elif host == "linkedin.com" and len(parts) == 2 and parts[0].casefold() == "company" and _HANDLE_RE.fullmatch(parts[1]):
+        elif host == "linkedin.com" and len(parts) == 2 and parts[0].casefold() == "company" and _COMPANY_SLUG_RE.fullmatch(parts[1]):
             add("PUBLIC_LINKEDIN_PROFILE", absolute, excerpt, "LINKED_FROM_OFFICIAL_DOMAIN")
 
     # A contact page is not assumed to be a form. Only an actual HTML form
@@ -143,7 +144,7 @@ def extract_public_contact_channel_candidates(
         target = urldefrag(target).url
         safe_target = _official_https_url(target, official_host)
         if safe_target:
-            add("OFFICIAL_CONTACT_FORM", safe_target, f"HTML form action on {source_url}", "PUBLISHED_BY_COMPANY")
+            add("OFFICIAL_CONTACT_FORM", safe_target, f'form action="{action.strip()}"' if action.strip() else "form action on official contact page", "PUBLISHED_BY_COMPANY")
 
     return {
         "record_type": "PUBLIC_COMPANY_CONTACT_CHANNEL_CANDIDATES",
