@@ -180,7 +180,7 @@ def discover_public_people(*, official_website: str, page_url: str, company_name
 # scraping external professional profiles or treating candidates as approved.
 def extract_company_people_candidates(*, official_website: str, company_name: str, page: dict) -> dict:
     from bd_master.research.commercial_intelligence import (
-        SERVICE_IDS, candidate_id, classify_service_role,
+        OPPORTUNITY_TO_SERVICE, candidate_id, classify_service_role,
     )
 
     source_url = page.get("source_url") if isinstance(page, dict) else None
@@ -209,8 +209,8 @@ def extract_company_people_candidates(*, official_website: str, company_name: st
         if key in seen:
             return
         seen.add(key)
-        for service_id in SERVICE_IDS:
-            role = classify_service_role(title, service_id)
+        for opportunity_type, service_id in OPPORTUNITY_TO_SERVICE.items():
+            role = classify_service_role(title, opportunity_type)
             if role["role_category"] == "unknown":
                 continue
             candidates.append({
@@ -223,6 +223,7 @@ def extract_company_people_candidates(*, official_website: str, company_name: st
                 "source_excerpt": excerpt[:1000],
                 "profile_urls": profile_urls or [],
                 "service_id": service_id,
+                "opportunity_type": opportunity_type,
                 **role,
                 "role_status": "UNKNOWN",
                 "first_observed_at": observed.isoformat(),
