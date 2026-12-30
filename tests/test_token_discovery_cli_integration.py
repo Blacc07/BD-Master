@@ -141,6 +141,7 @@ def test_main_cli_attaches_official_payment_research_to_company_prospect_export(
     report = json.loads(target.read_text(encoding="utf-8"))
     assert calls and calls[0][0] == company_report["companies"]
     assert report["company_payment_research"]["company_count"] == 1
+    assert report["safety"]["company_payment_research_enabled"] is True
     exported_company = report["company_prospects"]["companies"][0]
     assert exported_company["potential_crypto_payment_buyer"] is True
     assert exported_company["crypto_payment_research"]["purchase_intent_confirmed"] is False
