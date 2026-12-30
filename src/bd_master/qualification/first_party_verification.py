@@ -81,7 +81,7 @@ _PATTERNS = {
         "external_buying_mandate": (
             r"\b(?:request for proposal|RFP|request for tender|tender)\b.{0,120}\b(?:market[ -]making|market[ -]maker|liquidity|HFT|high[ -]frequency|execution)\b",
             r"\b(?:market[ -]making|liquidity management|HFT|execution) (?:RFP|tender|request for proposal)\b",
-            r"\b(?:seeking|looking for|selecting|appointing|procuring|inviting proposals from)\b.{0,100}\b(?:(?:external|third[ -]party|independent)\s+)?(?:market[ -]makers?|liquidity (?:providers?|managers?|partners?)|HFT providers?|high[ -]frequency trading providers?|execution providers?)\b",
+            r"\b(?:seeking|looking for|selecting|appointing|procuring|invites? proposals from|inviting proposals from)\b.{0,100}\b(?:(?:external|third[ -]party|independent)\s+)?(?:market[ -]makers?|market[ -]making (?:providers?|firms?)|liquidity (?:providers?|managers?|partners?)|HFT providers?|high[ -]frequency trading providers?|execution providers?)\b",
         ),
         "commercial_capacity": (
             r"\braised\s+(?:USD\s*)?\$?\s*[0-9]",
