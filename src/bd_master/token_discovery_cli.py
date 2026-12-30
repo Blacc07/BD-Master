@@ -61,7 +61,7 @@ def derive_company_attribution_seeds(candidates: list[dict], *, max_seeds: int =
         # Only use an explicit website link carried in the source metadata.
         website = None
         for link in candidate.get("links", []):
-            if isinstance(link, dict) and link.get("type", "").casefold() in {"website", "web"}:
+            if isinstance(link, dict) and isinstance(link.get("type"), str) and link["type"].casefold() in {"website", "web"}:
                 website = link.get("url")
                 break
         if not all(isinstance(value, str) and value.strip() for value in (name, chain, address, website)):
