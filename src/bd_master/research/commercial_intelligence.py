@@ -277,7 +277,12 @@ def build_procurement_candidate(*, company_id: str, service_id: str, title: str,
         "service_id": service_id,
         "title": _clean_text(title, "title", 500),
         **status,
-        "buyer_entity": _clean_text(buyer_entity, "buyer_entity", 300) if buyer_entity else None,
+        # Do not expose a buyer identity unless the company attribution
+        # check itself passed. A trusted host or service match is not enough.
+        "buyer_entity": (
+            _clean_text(buyer_entity, "buyer_entity", 300)
+            if buyer_entity and company_attribution_verified is True else None
+        ),
         "requested_deliverables": _clean_text(requested_deliverables, "requested_deliverables", 2000) if requested_deliverables else None,
         "budget_amount": _clean_text(budget_amount, "budget_amount", 100) if budget_amount else None,
         "budget_currency": _clean_text(budget_currency, "budget_currency", 20) if budget_currency else None,
