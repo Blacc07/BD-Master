@@ -32,7 +32,7 @@ EXTERNAL_TERMS = (
 )
 PROCUREMENT_RULES = (
     ("PROCUREMENT_CANCELLED", ("procurement cancelled", "procurement canceled", "rfp cancelled",
-                               "rfp canceled", "tender cancelled", "tender canceled")),
+                               "rfp canceled", "tender cancelled", "tender canceled", "tender was cancelled", "tender was canceled")),
     ("PROCUREMENT_CLOSED", ("rfp closed", "tender closed", "submissions are closed",
                             "no longer accepting proposals", "submission deadline has passed",
                             "procurement completed")),
@@ -141,11 +141,16 @@ def discover_procurement_candidates(
             except ValueError:
                 continue
             host = (parsed.hostname or "").lower().removeprefix("www.")
-            if (parsed.scheme != "https" or host not in trusted or parsed.username
-                    or parsed.password or port not in (None, 443) or url in seen_urls):
-                skipped_untrusted += 1
+            # Deduplicate every URL before allowlist accounting. The same
+            # untrusted search result may appear in several query responses;
+            # it must count once and must never consume the page-fetch budget.
+            if url in seen_urls:
                 continue
             seen_urls.add(url)
+            if (parsed.scheme != "https" or host not in trusted or parsed.username
+                    or parsed.password or port not in (None, 443)):
+                skipped_untrusted += 1
+                continue
             if inspected >= max_pages:
                 break
             inspected += 1
