@@ -41,7 +41,7 @@ ROLE_RULES = {
         "procurement_contact": ("procurement", "vendor selection", "exchange partnerships"),
         "operational_stakeholder": ("dao delegate", "governance contributor", "market operations"),
     },
-    "cex-dex-liquidity-management": {
+    "cex_dex_liquidity": {
         "decision_maker": (
             "foundation executive director", "head of liquidity", "head of markets",
             "head of ecosystem", "liquidity committee", "growth committee",
@@ -52,7 +52,7 @@ ROLE_RULES = {
         "procurement_contact": ("procurement", "vendor selection", "listing partnerships"),
         "operational_stakeholder": ("dao delegate", "governance contributor", "liquidity operations"),
     },
-    "crypto-payment-infrastructure": {
+    "crypto_payments_integration": {
         "decision_maker": (
             "founder", "co-founder", "chief executive", "ceo", "chief operating officer",
             "coo", "chief product officer", "cpo", "head of payments", "head of cards",
@@ -67,8 +67,8 @@ ROLE_RULES = {
 OPPORTUNITY_TO_SERVICE = {
     "hft": "hft-market-making",
     "market_making": "hft-market-making",
-    "cex-dex-liquidity-management": "cex-dex-liquidity-management",
-    "crypto-payment-infrastructure": "crypto-payment-infrastructure",
+    "cex_dex_liquidity": "cex-dex-liquidity-management",
+    "crypto_payments_integration": "crypto-payment-infrastructure",
 }
 
 PROCUREMENT_STATUSES = frozenset({
