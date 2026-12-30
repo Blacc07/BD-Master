@@ -41,6 +41,7 @@ from bd_master.new_company_discovery import scan_database as scan_new_company_do
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 from bd_master.sources.token_discovery import PublicTokenDiscovery
 from bd_master.token_discovery_cli import write_json_output
+from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates
 
 
 
@@ -827,7 +828,17 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="Optional JSON output path")
     token_discovery.add_argument("--overwrite", action="store_true",
                                  help="Explicitly replace an existing output file")
+    token_discovery.add_argument("--db", default="bd_master.sqlite3",
+                                 help="SQLite database used with --persist")
+    token_discovery.add_argument("--persist", action="store_true",
+                                 help="Save deduplicated token observations to the review-only queue")
     token_discovery.add_argument("--fail-on-source-error", action="store_true")
+
+    token_candidates = subparsers.add_parser(
+        "token-candidates", help="List token discoveries awaiting company identity review"
+    )
+    token_candidates.add_argument("--db", default="bd_master.sqlite3")
+    token_candidates.add_argument("--limit", type=int, default=100)
 
     review = subparsers.add_parser("review", help="Inspect and review stored discovery signals")
     review.add_argument("--db", default="bd_master.sqlite3")
@@ -1330,18 +1341,24 @@ def main(argv: list[str] | None = None) -> None:
             search_queries=tuple(args.query),
             gecko_pages=args.gecko_pages,
         )
+        persistence = None
+        if args.persist:
+            persistence = persist_token_candidates(
+                args.db, batch.candidates, observed_at=batch.observed_at,
+            )
         report = {
             "observed_at": batch.observed_at,
             "candidate_count": len(batch.candidates),
             "source_status": batch.source_status,
             "candidates": batch.candidates,
+            "persistence": persistence,
             "safety": {
-                "read_only": True,
+                "read_only_sources": True,
                 "paid_services_required": False,
                 "qualification_usable": False,
                 "company_identity_verified": False,
                 "commercial_need_verified": False,
-                "database_mutations": False,
+                "companies_created": 0,
                 "outreach_sent": False,
             },
         }
@@ -1359,6 +1376,9 @@ def main(argv: list[str] | None = None) -> None:
             item.get("status") != "OK" for item in batch.source_status.values()
         ):
             raise SystemExit(2)
+    elif args.command == "token-candidates":
+        print(json.dumps(list_token_candidates(args.db, limit=args.limit),
+                         indent=2, ensure_ascii=False))
     elif args.command == "run-cycle":
         if args.autonomous:
             try:
