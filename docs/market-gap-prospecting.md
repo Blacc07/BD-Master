@@ -170,3 +170,23 @@ decision-maker. Decision-maker discovery is not a hard gate. The report
 explicitly states that purchase intent is unconfirmed, qualification effect is
 NONE, and no outreach is sent. Company priority is inherited from the strongest
 attributed token candidate; it is a prospecting rank, not a buyer probability.
+
+### Export company prospects
+
+The token-discovery command can export the attributed company-level view as CSV
+for spreadsheet/CRM review (it does not send outreach or create CRM records):
+
+```bash
+python -m bd_master token-discovery \
+  --company-contacts \
+  --company-prospects-csv exports/company-prospects.csv \
+  --output exports/token-research.json
+```
+
+The CSV contains company name and official website, prospect status and rank,
+market-gap weaknesses, matched service opportunities, first-party attribution
+evidence, and discovered public contact channels. Nested evidence and channel
+records are JSON-encoded within their CSV cells so source URLs and provenance
+are retained. Existing files are not replaced unless `--overwrite` is supplied.
+Only companies with verified first-party token/company attribution appear in
+the company CSV; token-only and unverified ticker matches remain excluded.
