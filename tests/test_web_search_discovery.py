@@ -126,3 +126,17 @@ def test_discovery_isolates_provider_failure_without_paid_fallback():
         "status": "UNAVAILABLE",
         "error": "WebSearchUnavailable",
     }
+
+
+
+def test_default_queries_cover_exchange_and_fintech_company_segments():
+    from bd_master.discovery.web_search import DEFAULT_QUERIES
+
+    market_making = " ".join(DEFAULT_QUERIES[Pipeline.MARKET_MAKING_HFT]).casefold()
+    payments = " ".join(DEFAULT_QUERIES[Pipeline.CRYPTO_PAYMENTS]).casefold()
+
+    assert "digital asset exchange" in market_making
+    assert "perpetual futures" in market_making
+    assert "cross-border payouts" in payments
+    assert "merchant acquiring" in payments
+    assert "stablecoin settlement" in payments
