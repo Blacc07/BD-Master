@@ -32,8 +32,12 @@ def _host(url: str, label: str) -> str:
     if not isinstance(url, str):
         raise TokenCompanyAttributionError(f"{label} must be a URL")
     parsed = urlparse(url)
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise TokenCompanyAttributionError(f"{label} must be a safe HTTPS URL") from exc
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username
-            or parsed.password or parsed.port not in (None, 443)):
+            or parsed.password or port not in (None, 443)):
         raise TokenCompanyAttributionError(f"{label} must be a safe HTTPS URL")
     return parsed.hostname.lower().removeprefix("www.").rstrip(".")
 
