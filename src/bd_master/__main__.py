@@ -1795,6 +1795,7 @@ def main(argv: list[str] | None = None) -> None:
                     if (company["company_name"].casefold(), company["official_website"].casefold()) == company_key:
                         company["payment_provider_candidate"] = payment_company["payment_provider_candidate"]
                         company["potential_crypto_payment_buyer"] = payment_company["potential_crypto_payment_buyer"]
+                        company["buyer_context_candidate"] = payment_company["buyer_context_candidate"]
                         company["crypto_payment_research"] = payment_company
                         break
         report = {
