@@ -93,7 +93,8 @@ def write_company_prospects_csv(
         "company_name", "official_website", "company_prospect_status",
         "priority_score", "priority_band", "auto_qualified_token_count",
         "business_weaknesses", "matched_service_opportunities",
-        "contact_channels", "attribution_evidence", "payment_provider_candidate",\n        "potential_crypto_payment_buyer", "purchase_intent_confirmed",
+        "contact_channels", "attribution_evidence", "payment_provider_candidate",
+        "potential_crypto_payment_buyer", "crypto_payment_research", "purchase_intent_confirmed",
         "decision_maker_found", "qualification_effect", "qualification_usable",
     ]
     output = io.StringIO(newline="")
