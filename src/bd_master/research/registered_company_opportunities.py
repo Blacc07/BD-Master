@@ -409,7 +409,7 @@ def research_unreviewed_domain_candidates(
     return {
         "candidate_count": len(candidate_ids),
         "researched_count": sum(item.get("status") in {"FETCHED_UNREVIEWED", "SKIPPED_RECENTLY_RESEARCHED"} for item in results),
-        "identity_candidates_found": sum(item.get("identity_candidates_saved", item.get("identity_candidates_available", 0)) for item in results),
+        "identity_candidates_found": sum(item.get("identity_candidates_persisted", item.get("identity_candidates_available", 0)) for item in results),
         "fetch_failed_count": sum(item.get("status") == "FETCH_FAILED" for item in results),
         "results": results,
         "persisted": True,
