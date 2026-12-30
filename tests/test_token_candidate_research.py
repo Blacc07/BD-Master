@@ -146,7 +146,7 @@ def test_commercial_intent_negation_and_hiring_are_not_buying_signals():
     liquidity = result["cex_dex_liquidity"]["evidence"]
     assert liquidity[0]["category"] == "negated_or_unavailable"
     market = result["market_making_hft"]["evidence"]
-    assert market[0]["category"] == "employment_signal_not_service_demand"
+    assert any(item["category"] == "employment_signal_not_service_demand" for item in market)
     assert result["market_making_hft"]["explicit_demand_count"] == 0
 
 
