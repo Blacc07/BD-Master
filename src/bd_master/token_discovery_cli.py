@@ -92,6 +92,9 @@ def write_company_prospects_csv(
     fields = [
         "company_name", "official_website", "company_prospect_status",
         "priority_score", "priority_band", "auto_qualified_token_count",
+        "service_research_priority_score", "service_research_priority_band",
+        "explicit_service_buyer_candidate", "service_provider_or_competitor_candidate",
+        "service_opportunity_research",
         "business_weaknesses", "matched_service_opportunities",
         "contact_channels", "attribution_evidence", "payment_provider_candidate",
         "potential_crypto_payment_buyer", "buyer_context_candidate",
@@ -106,7 +109,8 @@ def write_company_prospects_csv(
             continue
         row = dict(company)
         for key in ("business_weaknesses", "matched_service_opportunities",
-                    "contact_channels", "attribution_evidence", "crypto_payment_research"):
+                    "contact_channels", "attribution_evidence", "crypto_payment_research",
+                    "service_opportunity_research"):
             row[key] = json.dumps(row.get(key, []), ensure_ascii=False)
         writer.writerow(row)
     destination = Path(path)
