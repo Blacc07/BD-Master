@@ -4162,10 +4162,15 @@ class SQLiteRepository:
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as connection:
             company = connection.execute(
-                "SELECT company_id FROM companies WHERE company_id=?", (company_id,)
+                "SELECT company_id,website FROM companies WHERE company_id=?", (company_id,)
             ).fetchone()
             if company is None:
                 raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            if (official.scheme != "https" or not official.hostname
+                    or official.username or official.password or official.port not in (None, 443)):
+                raise ValueError("Recorded company website must be standard-port HTTPS")
+            official_host = official.hostname.lower().removeprefix("www.").rstrip(".")
             for candidate in candidates:
                 if not isinstance(candidate, dict):
                     raise ValueError("Each person relationship must be an object")
@@ -4174,6 +4179,10 @@ class SQLiteRepository:
                 if not isinstance(name, str) or not name.strip() or not isinstance(title, str) or not title.strip():
                     raise ValueError("Person name and observed title are required")
                 source_url = validate_source_url(candidate.get("source_url"))
+                source = urlparse(source_url)
+                source_host = (source.hostname or "").lower().removeprefix("www.").rstrip(".")
+                if source_host != official_host and not source_host.endswith("." + official_host):
+                    raise ValueError("Person relationship source must remain on the recorded official website")
                 excerpt = candidate.get("source_excerpt")
                 if not isinstance(excerpt, str) or not excerpt.strip() or len(excerpt) > 4000:
                     raise ValueError("Exact source excerpt is required")
