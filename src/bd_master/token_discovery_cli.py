@@ -47,6 +47,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="GeckoTerminal new-pool pages to fetch (1–10; public API is rate limited)",
     )
     parser.add_argument(
+        "--cex-orderbooks", action="store_true",
+        help="Collect public Binance and Coinbase spot order-book snapshots for discovered token symbols",
+    )
+    parser.add_argument(
         "--output", help="Optional JSON output path; existing files are never replaced by default",
     )
     parser.add_argument(
@@ -69,6 +73,15 @@ def main(argv: list[str] | None = None) -> int:
         search_queries=tuple(args.query),
         gecko_pages=args.gecko_pages,
     )
+    cex_report = None
+    cex_attached = 0
+    if args.cex_orderbooks:
+        symbols = [item.get("token_symbol") for item in batch.candidates if isinstance(item.get("token_symbol"), str)]
+        discovery = PublicTokenDiscovery()
+        cex_report = discovery.cex_orderbook_research(symbols, max_symbols=20)
+        cex_attached = discovery.attach_cex_orderbook_research(
+            batch.candidates, cex_report, observed_at=batch.observed_at
+        )
     candidates = sorted(
         batch.candidates,
         key=lambda item: (
@@ -91,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
             for band in ("HIGH", "MEDIUM", "LOW")
         },
         "source_status": batch.source_status,
+        "cex_orderbook_research": cex_report,
+        "cex_candidates_enriched": cex_attached,
         "candidates": candidates,
         "safety": {
             "read_only": True,
