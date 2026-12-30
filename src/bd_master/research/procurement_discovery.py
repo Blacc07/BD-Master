@@ -21,8 +21,8 @@ from bd_master.research.first_party import inspect_first_party_page
 SERVICE_TERMS = {
     "hft": ("high-frequency trading", "hft", "algorithmic execution", "execution provider", "quantitative execution"),
     "market_making": ("market maker", "market-making", "market making", "liquidity provider"),
-    "cex-dex-liquidity-management": ("liquidity management", "liquidity monitoring", "market monitoring", "liquidity provider"),
-    "crypto-payment-infrastructure": ("payment processor", "card issuing", "payment infrastructure",
+    "cex_dex_liquidity": ("liquidity management", "liquidity monitoring", "market monitoring", "liquidity provider"),
+    "crypto_payments_integration": ("payment processor", "card issuing", "payment infrastructure",
                                       "stablecoin settlement", "merchant acquiring", "payout infrastructure"),
 }
 EXTERNAL_TERMS = (
