@@ -15,6 +15,7 @@ from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.exports.signal_export import export_signals
 from bd_master.exports.submission_export import export_submissions, export_submissions_jsonl
+from bd_master.exports.prospect_dossier_export import export_prospect_dossiers
 from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.research.people_discovery import discover_public_people
@@ -103,6 +104,11 @@ def _run_multichain(args) -> None:
             include_boosts=not args.profiles_only,
             max_candidates=args.max_candidates,
         )
+        dossier_export = None
+        if args.export_dossiers_jsonl:
+            dossier_export = str(export_prospect_dossiers(result, args.export_dossiers_jsonl))
+        if dossier_export:
+            result["dossier_export"] = dossier_export
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return
     if args.multichain_command == "pool-discover":
@@ -995,6 +1001,10 @@ def build_parser() -> argparse.ArgumentParser:
     multichain_research.add_argument("--profiles-only", action="store_true")
     multichain_research.add_argument("--max-candidates", type=int, default=20,
                                      help="Maximum exact-token market lookups (1-50)")
+    multichain_research.add_argument(
+        "--export-dossiers-jsonl",
+        help="Export source-attributed, unqualified prospect research dossiers as JSON Lines",
+    )
 
     pool_discover = multichain_commands.add_parser(
         "pool-discover", help="Find new/trending DEX pools via GeckoTerminal public API",
