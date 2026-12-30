@@ -63,7 +63,7 @@ def _fetch_json(url: str, *, headers: dict | None = None, max_attempts: int = 3)
         safe_port = False
     if parsed.scheme != "https" or parsed.hostname not in {
         "api.dexscreener.com", "api.geckoterminal.com",
-        "pro-api.coinmarketcap.com", "public-api.dextools.io", "frontend-api.pump.fun",
+        "pro-api.coinmarketcap.com", "public-api.dextools.io", "frontend-api.pump.fun", "api.binance.com", "api.exchange.coinbase.com",
     } or parsed.username or parsed.password or not safe_port:
         raise ValueError("Only approved public discovery API hosts are allowed")
     request_headers = {
@@ -455,6 +455,100 @@ class PublicTokenDiscovery:
             },
             "qualification_usable": False,
             "qualification_warning": "A newly indexed pool is a discovery lead only; token-to-company attribution and commercial need require independent review.",
+        }
+
+
+    @staticmethod
+    def _orderbook_metrics(bids: list, asks: list) -> dict:
+        def levels(rows):
+            parsed = []
+            for row in rows[:500]:
+                if not isinstance(row, (list, tuple)) or len(row) < 2:
+                    continue
+                price, quantity = _nonnegative(row[0]), _nonnegative(row[1])
+                if price is not None and price > 0 and quantity is not None:
+                    parsed.append((price, quantity))
+            return parsed
+
+        bid_levels, ask_levels = levels(bids), levels(asks)
+        if not bid_levels or not ask_levels:
+            raise TokenDiscoveryUnavailable("Order book has no usable two-sided depth")
+        best_bid = max(price for price, _ in bid_levels)
+        best_ask = min(price for price, _ in ask_levels)
+        if best_ask <= best_bid:
+            raise TokenDiscoveryUnavailable("Order book is crossed or locked")
+        mid = (best_bid + best_ask) / 2
+        spread_bps = ((best_ask - best_bid) / mid) * 10_000
+
+        def notional_within(levels_, lower, upper):
+            return sum(price * quantity for price, quantity in levels_ if lower <= price <= upper)
+
+        bid_depth = notional_within(bid_levels, mid * 0.99, mid)
+        ask_depth = notional_within(ask_levels, mid, mid * 1.01)
+        return {
+            "best_bid": best_bid,
+            "best_ask": best_ask,
+            "mid_price": mid,
+            "spread_bps": spread_bps,
+            "bid_notional_within_1pct_usd": bid_depth,
+            "ask_notional_within_1pct_usd": ask_depth,
+            "total_notional_within_1pct_usd": bid_depth + ask_depth,
+            "depth_band": "THIN" if bid_depth + ask_depth < 25_000 else "MODERATE" if bid_depth + ask_depth < 250_000 else "DEEP",
+        }
+
+    def cex_orderbook_snapshot(self, exchange: str, symbol: str) -> dict:
+        """Read public spot order books; no keys, trading, or account access."""
+        if not isinstance(symbol, str) or not symbol or len(symbol) > 24:
+            raise ValueError("symbol must contain 1–24 characters")
+        if exchange == "binance":
+            if not re.fullmatch(r"[A-Z0-9]{3,24}", symbol):
+                raise ValueError("Binance symbol must be uppercase alphanumeric")
+            url = f"https://api.binance.com/api/v3/depth?{urlencode({'symbol': symbol, 'limit': 100})}"
+            payload = self._get(url)
+            bids, asks = payload.get("bids", []), payload.get("asks", []) if isinstance(payload, dict) else ([], [])
+        elif exchange == "coinbase":
+            if not re.fullmatch(r"[A-Z0-9]{2,12}-[A-Z0-9]{2,12}", symbol):
+                raise ValueError("Coinbase product must use BASE-QUOTE format")
+            url = f"https://api.exchange.coinbase.com/products/{symbol}/book?level=2"
+            payload = self._get(url)
+            bids, asks = (payload.get("bids", []), payload.get("asks", [])) if isinstance(payload, dict) else ([], [])
+        else:
+            raise ValueError("exchange must be binance or coinbase")
+        metrics = self._orderbook_metrics(bids, asks)
+        return {
+            "exchange": exchange,
+            "symbol": symbol,
+            "source_url": url,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            **metrics,
+            "qualification_effect": "NONE",
+            "interpretation": "A single public spot-book snapshot; depth and spread can change rapidly and do not prove issuer control or demand.",
+        }
+
+    def cex_orderbook_research(self, symbols: list[str], *, max_symbols: int = 20) -> dict:
+        """Collect bounded public books for common USD/USDT spot pairs."""
+        if not isinstance(symbols, list) or isinstance(max_symbols, bool) or not isinstance(max_symbols, int) or not 1 <= max_symbols <= 20:
+            raise ValueError("symbols must be a list and max_symbols must be 1–20")
+        rows, errors = [], []
+        seen = set()
+        for raw in symbols[:max_symbols]:
+            if not isinstance(raw, str):
+                continue
+            base = raw.strip().upper()
+            if not re.fullmatch(r"[A-Z0-9]{2,12}", base) or base in seen:
+                continue
+            seen.add(base)
+            for exchange, pair in (("binance", f"{base}USDT"), ("coinbase", f"{base}-USD")):
+                try:
+                    rows.append(self.cex_orderbook_snapshot(exchange, pair))
+                except Exception as exc:
+                    errors.append({"exchange": exchange, "symbol": pair, "error": type(exc).__name__})
+        return {
+            "record_type": "PUBLIC_CEX_ORDERBOOK_RESEARCH",
+            "snapshot_count": len(rows),
+            "snapshots": rows,
+            "errors": errors,
+            "safety": {"read_only": True, "api_key_required": False, "orders_placed": False, "qualification_effect": "NONE"},
         }
 
     def discover(
