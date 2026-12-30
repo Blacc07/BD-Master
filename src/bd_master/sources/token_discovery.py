@@ -20,7 +20,6 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 DEXSCREENER_BASE = "https://api.dexscreener.com"
 GECKOTERMINAL_BASE = "https://api.geckoterminal.com/api/v2"
-COINGECKO_BASE = "https://api.coingecko.com/api/v3"
 CMC_BASE = "https://pro-api.coinmarketcap.com/public-api"
 DEXTOOLS_BASE = "https://public-api.dextools.io/v3"
 PUMPFUN_BASE = "https://frontend-api.pump.fun"
@@ -275,73 +274,15 @@ class PublicTokenDiscovery:
                 related[item["id"]] = item
         return [self._normalize_pool(row, related, url) for row in rows]
 
-    def coingecko_recently_updated_tokens(self) -> list[dict]:
-        """Fetch CoinGecko's Demo-tier recently updated token metadata."""
-        key = self._environ.get("COINGECKO_DEMO_API_KEY")
-        if not key:
-            return []
-        url = f"{COINGECKO_BASE}/onchain/tokens/info_recently_updated?include=network"
-        payload = self._get_with_headers(url, {"x-cg-demo-api-key": key})
-        rows = _items(payload)
-        included = payload.get("included", []) if isinstance(payload, dict) else []
-        networks = {
-            item.get("id"): item for item in included
-            if isinstance(item, dict) and isinstance(item.get("id"), str)
-        }
-        return [self._normalize_coingecko_token(row, networks, url) for row in rows]
-
-    @staticmethod
-    def _normalize_coingecko_token(row: dict, networks: dict, source_url: str) -> dict:
-        attrs = row.get("attributes") if isinstance(row.get("attributes"), dict) else {}
-        relationships = row.get("relationships") if isinstance(row.get("relationships"), dict) else {}
-        network_rel = relationships.get("network") if isinstance(relationships.get("network"), dict) else {}
-        network_data = network_rel.get("data") if isinstance(network_rel.get("data"), dict) else {}
-        network_id = _text(network_data.get("id"), 80)
-        links = []
-        websites = attrs.get("websites") if isinstance(attrs.get("websites"), list) else []
-        for website in websites[:10]:
-            if isinstance(website, str) and website.startswith("https://"):
-                links.append({"type": "website", "label": None, "url": website[:2_000]})
-        for field, kind, prefix in (
-            ("twitter_handle", "twitter", "https://x.com/"),
-            ("telegram_handle", "telegram", "https://t.me/"),
-        ):
-            handle = _text(attrs.get(field), 150)
-            if handle:
-                links.append({"type": kind, "label": None, "url": prefix + handle.lstrip("@")})
-        return {
-            "chain_id": network_id,
-            "token_address": _text(attrs.get("address"), 200),
-            "token_name": _text(attrs.get("name"), 160),
-            "token_symbol": _text(attrs.get("symbol"), 40),
-            "project_url": next((item["url"] for item in links if item["type"] == "website"), None),
-            "description": _text(attrs.get("description"), 2_000),
-            "links": links[:30],
-            "signals": ["coingecko_recently_updated_token"],
-            "source_urls": [source_url],
-            "market_observations": {
-                "coingecko_coin_id": _text(attrs.get("coingecko_coin_id"), 160),
-                "metadata_updated_at": _text(attrs.get("metadata_updated_at"), 80),
-                "geckoterminal_score": _nonnegative(attrs.get("gt_score")),
-                "network_name": _text(
-                    ((networks.get(network_id) or {}).get("attributes") or {}).get("name"), 100
-                ),
-            },
-            "qualification_usable": False,
-            "qualification_warning": "CoinGecko recently-updated metadata is not proof of a new listing, company identity, or buying intent.",
-        }
-
     def coinmarketcap_dex_search(self, query: str) -> list[dict]:
         """Use CoinMarketCap's no-key public DEX token search endpoint."""
         if not isinstance(query, str) or not query.strip() or len(query) > 100:
             raise ValueError("CoinMarketCap query must contain 1–100 characters")
         key = self._environ.get("CMC_API_KEY")
-        base = CMC_BASE if key else f"{CMC_BASE}/public-api"
-        url = f"{base}/v1/dex/search?{urlencode({'q': query.strip(), 'limit': 100})}"
-        payload = (
-            self._get_with_headers(url, {"X-CMC_PRO_API_KEY": key})
-            if key else self._get(url)
-        )
+        if not key:
+            raise ValueError("CMC_API_KEY is required for commercial CoinMarketCap API use")
+        url = f"{CMC_BASE}/v1/dex/search?{urlencode({'q': query.strip(), 'limit': 100})}"
+        payload = self._get_with_headers(url, {"X-CMC_PRO_API_KEY": key})
         data = payload.get("data", {}) if isinstance(payload, dict) else {}
         rows = data.get("tks", []) if isinstance(data, dict) else []
         if not isinstance(rows, list):
@@ -511,17 +452,20 @@ class PublicTokenDiscovery:
         ]
         for query in search_queries:
             jobs.append((f"dexscreener_search:{query[:40]}", lambda q=query: self.dexscreener_search(q)))
-        for query in cmc_queries:
-            jobs.append((f"coinmarketcap_dex_search:{query[:40]}", lambda q=query: self.coinmarketcap_dex_search(q)))
+        if self._environ.get("CMC_API_KEY"):
+            for query in cmc_queries:
+                jobs.append((f"coinmarketcap_dex_search:{query[:40]}", lambda q=query: self.coinmarketcap_dex_search(q)))
+        else:
+            batch.source_status["coinmarketcap_dex_search"] = {
+                "status": "SKIPPED_NO_KEY", "required_env": "CMC_API_KEY",
+            }
+        batch.source_status["coingecko_demo_api"] = {
+            "status": "SKIPPED_LICENSE_POLICY",
+            "reason": "CoinGecko Demo is non-commercial; paid commercial tiers violate the $0 policy.",
+        }
         for page in range(1, gecko_pages + 1):
             jobs.append((f"geckoterminal_new_pools:{page}", lambda p=page: self.geckoterminal_new_pools(p)))
 
-        if self._environ.get("COINGECKO_DEMO_API_KEY"):
-            jobs.append(("coingecko_recently_updated_tokens", self.coingecko_recently_updated_tokens))
-        else:
-            batch.source_status["coingecko_recently_updated_tokens"] = {
-                "status": "SKIPPED_NO_KEY", "required_env": "COINGECKO_DEMO_API_KEY",
-            }
         if self._environ.get("DEXTOOLS_API_KEY"):
             for chain in DEXTOOLS_CHAINS:
                 jobs.append((f"dextools_hotpairs:{chain}", lambda c=chain: self.dextools_hotpairs(c)))
