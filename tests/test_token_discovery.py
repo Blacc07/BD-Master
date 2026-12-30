@@ -167,3 +167,30 @@ def test_optional_free_key_sources_are_reported_as_skipped_not_failed():
     assert batch.source_status["coingecko_recently_updated_tokens"]["status"] == "SKIPPED_NO_KEY"
     assert batch.source_status["dextools_hotpairs"]["status"] == "SKIPPED_NO_KEY"
     assert batch.source_status["coinmarketcap_dex_search:stablecoin"]["status"] == "OK"
+
+
+def test_pumpfun_recent_tokens_preserve_only_reported_values_without_fabricating_liquidity():
+    payload = [{
+        "mint": "PumpMintABC",
+        "name": "Acme Launch",
+        "symbol": "ACME",
+        "description": "A Solana launchpad project",
+        "website": "https://acme.example",
+        "twitter": "https://x.com/acme",
+        "telegram": "https://t.me/acme",
+        "created_timestamp": 1767000000000,
+        "usd_market_cap": 125000,
+        "reply_count": 42,
+        "is_currently_live": True,
+        "complete": False,
+        "raydium_pool": None,
+    }]
+    adapter = PublicTokenDiscovery(fetch_json=lambda url: payload)
+    row = adapter.pumpfun_latest_tokens()[0]
+    assert row["chain_id"] == "solana"
+    assert row["token_address"] == "PumpMintABC"
+    assert row["project_url"] == "https://acme.example"
+    assert row["market_observations"]["pumpfun_reported_market_cap_usd"] == 125000
+    assert "liquidity_usd" not in row["market_observations"]
+    assert "volume_24h_usd" not in row["market_observations"]
+    assert row["qualification_usable"] is False
