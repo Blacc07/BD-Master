@@ -59,3 +59,15 @@ Discovery persists signals to SQLite by default. Use `--dry-run` to preview with
 - Google News RSS format is documented by third-party feed guides, not by Google: https://feedmarkdown.com/blog/google-news-rss-feed-guide/
 
 These references describe feed availability, not guaranteed accuracy, completeness, or commercial reuse rights.
+
+
+## Publisher-linked project-domain discovery
+
+RSS/Atom parsing also preserves up to five explicit credential-free HTTPS links found in entry link metadata, source URL attributes, or HTML links embedded in feed descriptions. These are included in the stored summary as publisher-referenced URLs so the review-only new-company domain scanner can discover a project website even when the feed's visible title/description omits the domain.
+
+This is a discovery improvement, not identity verification:
+- Only absolute HTTPS URLs on the standard port are retained; embedded credentials and non-HTTPS links are ignored.
+- The article URL and publisher domain are excluded by the downstream domain scanner, along with already registered company domains.
+- Each discovered domain remains an unreviewed candidate with qualification_usable=false.
+- BD Master does not fetch the linked site, create a company, promote a signal, qualify a prospect, or send outreach because a publisher linked it.
+- Links can be unrelated references, sponsors, or third parties; every candidate still requires first-party identity and activity research.
