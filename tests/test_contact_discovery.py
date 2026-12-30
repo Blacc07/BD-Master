@@ -190,3 +190,48 @@ def test_contact_discovery_cli_persists_unreviewed_candidates(monkeypatch, capsy
     result = json.loads(capsys.readouterr().out)
     assert result["persisted_candidates"] == 1
     assert result["persisted"] is True
+
+
+def test_first_party_page_inspection_returns_bounded_links_and_forms(monkeypatch):
+    from email.message import Message
+    import bd_master.research.first_party as first_party
+
+    html = (
+        '<html><title>Contact Example</title><body>'
+        '<a href="mailto:partnerships@example.org">Partnerships</a>'
+        '<form action="/contact/submit"><input name="message"></form>'
+        '</body></html>'
+    ).encode()
+
+    class Response:
+        headers = Message()
+
+        def __init__(self):
+            self.headers["Content-Type"] = "text/html; charset=utf-8"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def geturl(self):
+            return "https://example.org/contact"
+
+        def read(self, _limit):
+            return html
+
+    class Opener:
+        def open(self, *_args, **_kwargs):
+            return Response()
+
+    monkeypatch.setattr(first_party, "_assert_public_host", lambda _host: None)
+    monkeypatch.setattr(first_party, "build_opener", lambda *_args: Opener())
+    page = first_party.inspect_first_party_page(
+        "https://example.org", "https://example.org/contact", "contact",
+    )
+    assert page["links"] == [{
+        "href": "mailto:partnerships@example.org", "label": "Partnerships",
+    }]
+    assert page["form_actions"] == ["/contact/submit"]
+    assert page["qualification_effect"] == "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE"
