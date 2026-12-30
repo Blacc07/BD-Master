@@ -6,9 +6,9 @@ All three feature PRs are merged into `main`:
 
 - [PR #88](https://github.com/Blacc07/BD-Master/pull/88) merged as `778622af5281cbe76d7099febfa08e152d4d7705` (external buyer-mandate evidence remains separate from automatic qualification).
 - [PR #89](https://github.com/Blacc07/BD-Master/pull/89) merged as `ed22b10f813eb9608c43665ccb91633f7f375fb7` (free multi-source token and pool discovery).
-- [PR #90](https://github.com/Blacc07/BD-Master/pull/90) merged as `d188b0d3cc054d6ff5361a521a635d731334c584` (founder/service-owner research, public company contact channels, procurement intelligence, company-domain discovery and encrypted report integration).
+- [PR #90](https://github.com/Blacc07/BD-Master/pull/90) merged as `496aae72eabb8d854bfeafedfea11fd61a88f468` (founder/service-owner research, public company contact channels, procurement intelligence, company-domain discovery and encrypted report integration).
 
-Integrated main head: `d188b0d3cc054d6ff5361a521a635d731334c584`. Exact-main CI [#52843219470](https://github.com/Blacc07/BD-Master/actions/runs/52843219470) passed **1,565 tests** and dependency, action-pin, Terraform and GPG checks. Exact-main isolated restore/wrong-key drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
+Integrated main head: `496aae72eabb8d854bfeafedfea11fd61a88f468`. Latest exact-main CI [#52844020343](https://github.com/Blacc07/BD-Master/actions/runs/52844020343) on `496aae72eabb8d854bfeafedfea11fd61a88f468` passed **1,565 tests** and dependency, action-pin, Terraform and GPG checks. The fixture restore/wrong-key drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed on the preceding integrated code head; production-state restore remains unverified. Exact-main isolated restore/wrong-key drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
 
 **Release status: NO-GO / NOT PRODUCTION READY.** The manual live-source smoke has not been dispatched. The `production-state` branch was checked and is absent. The GitHub connector cannot inspect environment secret metadata; owner confirmation is still required. Production state bootstrap, two consecutive controlled runs, independent offline backup/fresh-target restore and the four-opportunity real-prospect shadow trial remain outstanding.
 
@@ -36,7 +36,7 @@ Do not introduce SQL solely as a backup. SQLite remains the operational database
 
 ### First-release acceptance sequence
 
-1. PRs #88, #89 and #90 have been integrated into `main` as the current release-candidate head `d188b0d3cc054d6ff5361a521a635d731334c584`; exact-main CI [#52843219470](https://github.com/Blacc07/BD-Master/actions/runs/52843219470) and isolated restore drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
+1. PRs #88, #89 and #90 have been integrated into `main` as the current release-candidate head `496aae72eabb8d854bfeafedfea11fd61a88f468`; exact-main CI [#52843219470](https://github.com/Blacc07/BD-Master/actions/runs/52843219470) and isolated restore drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
 2. From main, run the new manual `production-state-preflight` workflow. It validates the three distinct protected environment secrets and, if the encrypted state branch exists, decrypts a temporary copy and verifies SQLite integrity without mutating production state. If the branch is absent, it reports first-run readiness but does not create the branch.
 3. Run the manual public-source `live-smoke` workflow and inspect aggregate success/failure output; keep prospect details out of public logs.
 4. Only after the preflight passes and the owner confirms the production environment is main-restricted, run manual `daily-discovery` once to initialize (if needed) and persist the encrypted database. Verify the resulting `bd-master-state` branch contains exactly one regular encrypted database file.
