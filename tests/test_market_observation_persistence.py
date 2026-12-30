@@ -147,13 +147,20 @@ def test_dex_observation_collection_persists_real_repository_evidence_rows(tmp_p
     from bd_master.research.priority_chain_dex import PriorityChainDexResearch
 
     repository = _repo(tmp_path)
+    # The repository's schema migration may already seed the provider.
+    # Reuse that registry row rather than inserting a duplicate display name.
     with repository._connect() as connection:
-        connection.execute(
-            """INSERT INTO data_providers(
-               provider_id,provider_name,provider_category,access_model,
-               commercial_use_status,notes)
-               VALUES('dexscreener','DEX Screener','DEX','PUBLIC_NO_KEY','REVIEW_REQUIRED','fixture')"""
-        )
+        provider = connection.execute(
+            "SELECT provider_id FROM data_providers WHERE provider_id='dexscreener'"
+        ).fetchone()
+        if provider is None:
+            connection.execute(
+                """INSERT INTO data_providers(
+                   provider_id,provider_name,provider_category,access_model,
+                   commercial_use_status,notes)
+                   VALUES('dexscreener','DEX Screener test fixture','DEX',
+                          'PUBLIC_NO_KEY','REVIEW_REQUIRED','fixture')"""
+            )
 
     class FakeDexScreener:
         def fetch_pairs(self, chain, token):
