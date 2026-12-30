@@ -129,3 +129,48 @@ def test_web_search_domains_enter_first_party_research_queue_without_qualificati
         "acmeexchange.example", "https://acmeexchange.example/markets", "UNREVIEWED", 0,
     )
     assert signal_count == 2
+
+
+
+def test_web_search_domain_candidate_uses_existing_first_party_research_stage(tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master import new_company_research
+    from bd_master.new_company_discovery import scan_web_search
+
+    db = tmp_path / "web-company-first-party.sqlite3"
+    SQLiteRepository(db)
+
+    class Provider:
+        def search(self, query, limit):
+            return [{
+                "title": "Acme Exchange",
+                "url": "https://acmeexchange.example/about",
+                "snippet": "Digital asset exchange order book and liquidity.",
+                "source": "DuckDuckGo HTML",
+            }]
+
+    scan_web_search(db, pipeline="market_making_hft", persist=True,
+                    max_queries=1, provider=Provider())
+
+    def first_party(website, page_url, purpose):
+        assert website == "https://acmeexchange.example"
+        assert page_url == website
+        assert purpose == "company"
+        return {
+            "source_url": website,
+            "page_title": "Acme Exchange",
+            "text": "Official exchange homepage.",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "structured_data": [json.dumps({
+                "@type": "Organization", "name": "Acme Exchange",
+                "url": "https://acmeexchange.example/",
+            })],
+        }
+
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", first_party)
+    result = new_company_research.research_candidate(str(db), 1, persist=True)
+    assert result["status"] == "FETCHED_UNREVIEWED"
+    assert result["identity_candidates"][0]["company_name"] == "Acme Exchange"
+    assert result["qualification_usable"] is False
+    assert result["qualification_effect"] == "NONE"
