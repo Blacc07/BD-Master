@@ -148,6 +148,7 @@ def build_company_prospect_report(
             if company.get("potential_buyer_candidate") or company.get("liquidity_need_context_candidate"):
                 group["matched_service_opportunities"].update([
                     service for service, matched in (
+                        ("HFT_MARKET_MAKING", company.get("explicit_hft_buyer_candidate")),
                         ("CEX_DEX_LIQUIDITY", (
                             company.get("explicit_liquidity_buyer_candidate")
                             or company.get("liquidity_need_context_candidate")
