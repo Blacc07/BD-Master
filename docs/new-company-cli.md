@@ -141,3 +141,11 @@ record. It does not create company records, approve identity candidates, qualify
 leads, infer purchase intent, or send outreach. Explicit service requests are
 labelled research candidates, while identity-only records remain
 `UNREVIEWED_COMPANY_IDENTITY_RESEARCH_ONLY`.
+
+With `--research-domains --persist`, the command first fetches each eligible
+unreviewed domain candidate's homepage, saves the bounded observation and any
+same-domain JSON-LD identity candidates, then immediately assesses the resulting
+identity candidates for service opportunities and contact routes. This bulk
+write is opt-in; `--research-domains` without `--persist` is rejected. The
+domain research summary reports attempted candidates, saved identity candidates
+and homepage fetch failures.
