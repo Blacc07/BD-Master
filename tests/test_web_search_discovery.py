@@ -1,0 +1,128 @@
+from bd_master.discovery.web_search import (
+    DuckDuckGoSearchProvider,
+    LITE_ENDPOINT,
+    HTML_ENDPOINT,
+    WebSearchUnavailable,
+    _parse_results,
+    discover_web_signals,
+)
+from bd_master.models import Pipeline
+import pytest
+
+
+def test_html_search_parser_extracts_title_snippet_and_unwraps_destination():
+    payload = """
+    <div class="result">
+      <div class="result__body">
+        <h2><a class="result__a" href="https://duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fabout">
+          Acme <b>Markets</b>
+        </a></h2>
+        <a class="result__snippet">Institutional market making services.</a>
+      </div>
+    </div>
+    """
+    rows = _parse_results(payload, HTML_ENDPOINT, "DuckDuckGo HTML")
+    assert rows == [{
+        "title": "Acme Markets",
+        "url": "https://example.com/about",
+        "snippet": "Institutional market making services.",
+        "source": "DuckDuckGo HTML",
+    }]
+
+
+def test_lite_search_parser_supports_result_link_without_container():
+    payload = '<a class="result-link" href="https://payments.example/">Payments Platform</a>'
+    rows = _parse_results(payload, LITE_ENDPOINT, "DuckDuckGo Lite")
+    assert rows[0]["url"] == "https://payments.example/"
+    assert rows[0]["title"] == "Payments Platform"
+
+
+def test_search_rejects_http_credentials_and_nonstandard_ports():
+    payload = """
+    <div class="result"><a class="result__a" href="http://plain.example">HTTP</a></div>
+    <div class="result"><a class="result__a" href="https://user:pass@private.example/">Creds</a></div>
+    <div class="result"><a class="result__a" href="https://example.com:8443/">Port</a></div>
+    """
+    assert _parse_results(payload, HTML_ENDPOINT, "DuckDuckGo HTML") == []
+
+
+def test_provider_uses_lite_fallback_when_html_returns_no_results():
+    calls = []
+
+    def fetch(endpoint, query):
+        calls.append((endpoint, query))
+        if endpoint == HTML_ENDPOINT:
+            return "<html><body>No results</body></html>"
+        return '<a class="result-link" href="https://acme.example/">Acme</a>'
+
+    provider = DuckDuckGoSearchProvider(fetch_html=fetch)
+    rows = provider.search("crypto market maker", limit=5)
+    assert [item[0] for item in calls] == [HTML_ENDPOINT, LITE_ENDPOINT]
+    assert rows[0]["source"] == "DuckDuckGo Lite"
+
+
+def test_provider_validates_query_and_limit():
+    provider = DuckDuckGoSearchProvider(fetch_html=lambda *_: "<html/>")
+    with pytest.raises(ValueError):
+        provider.search(" ")
+    with pytest.raises(ValueError):
+        provider.search("query", limit=0)
+
+
+def test_provider_reports_both_free_endpoints_unavailable():
+    def fail(*_):
+        raise OSError("network unavailable")
+
+    with pytest.raises(WebSearchUnavailable):
+        DuckDuckGoSearchProvider(fetch_html=fail).search("stablecoin payments")
+
+
+def test_discovery_deduplicates_results_and_assigns_service_pipeline():
+    class Provider:
+        def __init__(self):
+            self.calls = []
+
+        def search(self, query, limit):
+            self.calls.append((query, limit))
+            return [{
+                "title": "Acme seeks market making partner",
+                "url": "https://acme.example/",
+                "snippet": "Crypto market making and liquidity provider partnership.",
+                "source": "DuckDuckGo HTML",
+            }]
+
+    provider = Provider()
+    report = discover_web_signals(
+        pipeline=Pipeline.MARKET_MAKING_HFT,
+        max_results_per_query=5,
+        max_queries=2,
+        provider=provider,
+        sleeper=lambda _: None,
+    )
+    assert report.query_count == 2
+    assert len(provider.calls) == 2
+    assert len(report.signals) == 1
+    signal = report.signals[0]
+    assert signal.pipeline is Pipeline.MARKET_MAKING_HFT
+    assert signal.publisher == "acme.example"
+    assert signal.signal_id
+    assert "market making" in signal.matched_terms
+    assert report.source_status["market_making_hft:1"]["status"] == "OK"
+
+
+def test_discovery_isolates_provider_failure_without_paid_fallback():
+    class Provider:
+        def search(self, query, limit):
+            raise WebSearchUnavailable("blocked")
+
+    report = discover_web_signals(
+        pipeline=Pipeline.CRYPTO_PAYMENTS,
+        max_queries=1,
+        provider=Provider(),
+        sleeper=lambda _: None,
+    )
+    assert report.signals == []
+    assert report.source_status["crypto_payments:1"] == {
+        "status": "UNAVAILABLE",
+        "error": "WebSearchUnavailable",
+    }

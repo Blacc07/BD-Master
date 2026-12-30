@@ -13,6 +13,7 @@ from bd_master.database.offsite import download_verified_backup_from_s3, upload_
 from bd_master.database.backup import backup_database, backup_database_encrypted, restore_database_encrypted, verify_database, plan_backup_retention
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
+from bd_master.discovery.web_search import discover_web_signals
 from bd_master.exports.signal_export import export_signals
 from bd_master.exports.submission_export import export_submissions
 from bd_master.models import Contact, Evidence, Pipeline
@@ -39,6 +40,10 @@ from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import scan_database as scan_new_company_domains
 from bd_master.new_company_research import research_candidate as research_new_company_domain
+from bd_master.sources.token_discovery import PublicTokenDiscovery, DEFAULT_CMC_QUERIES
+from bd_master.token_discovery_cli import write_json_output
+from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events, link_token_candidate_to_company, list_token_candidate_company_links
+from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
 
 
 
@@ -121,6 +126,59 @@ def _run_discovery(args) -> None:
         ],
     }, indent=2, ensure_ascii=False))
     if args.fail_on_error and report["unavailable_feed_count"]:
+        raise SystemExit(2)
+
+
+
+def _run_web_search_discovery(args) -> None:
+    """Search public web results for target prospects; persist as unqualified signals."""
+    pipeline = Pipeline(args.pipeline) if args.pipeline else None
+    report = discover_web_signals(
+        pipeline=pipeline,
+        max_results_per_query=args.limit,
+        max_queries=args.max_queries,
+    )
+    signals = report.signals
+    inserted = 0
+    if not args.dry_run and signals:
+        inserted = _repository(args).save_signals(
+            signals, actor="duckduckgo_web_search",
+        )
+    print(json.dumps({
+        "run_status": "COMPLETED" if any(
+            item.get("status") == "OK" for item in report.source_status.values()
+        ) else "UNAVAILABLE",
+        "query_count": report.query_count,
+        "result_count": len(signals),
+        "newly_persisted": inserted,
+        "dry_run": args.dry_run,
+        "source_status": report.source_status,
+        "signals": [
+            {
+                "signal_id": signal.signal_id,
+                "pipeline": signal.pipeline.value,
+                "source_name": signal.source_name,
+                "publisher": signal.publisher,
+                "title": signal.title,
+                "summary": signal.summary,
+                "article_url": signal.article_url,
+                "matched_terms": list(signal.matched_terms),
+                "observed_at": signal.observed_at.isoformat(),
+                "review_state": "NEW",
+                "qualification": "NOT_QUALIFIED_REQUIRES_COMPANY_RESEARCH",
+            } for signal in signals
+        ],
+        "safety": {
+            "search_provider": "DuckDuckGo HTML with DuckDuckGo Lite fallback",
+            "paid_search_fallback": False,
+            "qualification_usable": False,
+            "companies_created": 0,
+            "outreach_sent": False,
+        },
+    }, indent=2, ensure_ascii=False))
+    if args.fail_on_source_error and any(
+        item.get("status") != "OK" for item in report.source_status.values()
+    ):
         raise SystemExit(2)
 
 
@@ -813,6 +871,63 @@ def build_parser() -> argparse.ArgumentParser:
     discover.add_argument("--dry-run", action="store_true")
     discover.add_argument("--fail-on-error", action="store_true", help="Exit non-zero if any feed is unavailable")
 
+    web_search = subparsers.add_parser(
+        "web-search-discovery",
+        help="Find HFT/market-making and crypto-payment prospects using free DuckDuckGo search",
+    )
+    web_search.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    web_search.add_argument("--db", default="bd_master.sqlite3")
+    web_search.add_argument("--limit", type=int, default=10,
+                            help="Maximum results per search query (1–20)")
+    web_search.add_argument("--max-queries", type=int, default=12,
+                            help="Maximum number of targeted searches (1–12)")
+    web_search.add_argument("--dry-run", action="store_true")
+    web_search.add_argument("--fail-on-source-error", action="store_true")
+
+    token_discovery = subparsers.add_parser(
+        "token-discovery",
+        help="Discover public token profiles, boosts, DEX pairs and newly indexed pools",
+    )
+    token_discovery.add_argument("--query", action="append", default=[],
+                                 help="DEX Screener pair-search query; repeat as needed")
+    token_discovery.add_argument("--cmc-query", action="append", default=[],
+                                 help="CoinMarketCap keyless DEX token-search query; repeat as needed")
+    token_discovery.add_argument("--gecko-pages", type=int, default=1,
+                                 help="GeckoTerminal pages to fetch (1–10)")
+    token_discovery.add_argument("--output", default=None,
+                                 help="Optional JSON output path")
+    token_discovery.add_argument("--overwrite", action="store_true",
+                                 help="Explicitly replace an existing output file")
+    token_discovery.add_argument("--db", default="bd_master.sqlite3",
+                                 help="SQLite database used with --persist")
+    token_discovery.add_argument("--persist", action="store_true",
+                                 help="Save deduplicated token observations to the review-only queue")
+    token_discovery.add_argument("--fail-on-source-error", action="store_true")
+
+    token_candidates = subparsers.add_parser(
+        "token-candidates", help="List token discoveries awaiting company identity review"
+    )
+    token_candidates.add_argument("--db", default="bd_master.sqlite3")
+    token_candidates.add_argument("--limit", type=int, default=100)
+    token_candidate_commands = token_candidates.add_subparsers(dest="token_candidate_command")
+    token_candidate_list = token_candidate_commands.add_parser("list", help="List review-only token candidates")
+    token_candidate_list.add_argument("--limit", type=int, default=argparse.SUPPRESS)
+    token_candidate_state = token_candidate_commands.add_parser("set-state", help="Record a human review decision")
+    token_candidate_state.add_argument("candidate_id", type=int)
+    token_candidate_state.add_argument("target_state", choices=["UNREVIEWED", "IN_REVIEW", "DISMISSED"])
+    token_candidate_state.add_argument("--actor")
+    token_candidate_state.add_argument("--notes")
+    token_candidate_link = token_candidate_commands.add_parser("link-company", help="Link an IN_REVIEW token to an existing company by exact official domain")
+    token_candidate_link.add_argument("candidate_id", type=int)
+    token_candidate_link.add_argument("company_id")
+    token_candidate_link.add_argument("--actor")
+    token_candidate_link.add_argument("--notes", default="")
+    token_candidate_research = token_candidate_commands.add_parser("research", help="Inspect an IN_REVIEW project's official website; persist review-only observations")
+    token_candidate_research.add_argument("candidate_id", type=int)
+    token_candidate_research.add_argument("--persist", action="store_true")
+    token_candidate_observations = token_candidate_commands.add_parser("observations", help="List saved first-party project observations")
+    token_candidate_observations.add_argument("--limit", type=int, default=100)
+
     review = subparsers.add_parser("review", help="Inspect and review stored discovery signals")
     review.add_argument("--db", default="bd_master.sqlite3")
     review_commands = review.add_subparsers(dest="review_command", required=True)
@@ -1277,6 +1392,10 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(normalize_argv(sys.argv[1:] if argv is None else argv))
     if args.command == "discover":
         _run_discovery(args)
+    elif args.command == "web-search-discovery":
+        if not 1 <= args.limit <= 20 or not 1 <= args.max_queries <= 12:
+            parser.error("--limit must be 1–20 and --max-queries must be 1–12")
+        _run_web_search_discovery(args)
     elif args.command == "review":
         _run_review(args)
     elif args.command == "evidence":
@@ -1307,6 +1426,80 @@ def main(argv: list[str] | None = None) -> None:
         _run_identity_activity(args)
     elif args.command == "identity-activity-candidates":
         print(json.dumps(_repository(args).list_identity_activity_candidates(), indent=2, ensure_ascii=False))
+    elif args.command == "token-discovery":
+        if not 1 <= args.gecko_pages <= 10:
+            parser.error("--gecko-pages must be between 1 and 10")
+        batch = PublicTokenDiscovery().discover(
+            search_queries=tuple(args.query),
+            gecko_pages=args.gecko_pages,
+            cmc_queries=tuple(args.cmc_query) if args.cmc_query else DEFAULT_CMC_QUERIES,
+        )
+        persistence = None
+        if args.persist:
+            persistence = persist_token_candidates(
+                args.db, batch.candidates, observed_at=batch.observed_at,
+            )
+        report = {
+            "observed_at": batch.observed_at,
+            "candidate_count": len(batch.candidates),
+            "source_status": batch.source_status,
+            "candidates": batch.candidates,
+            "persistence": persistence,
+            "safety": {
+                "read_only_sources": True,
+                "paid_services_required": False,
+                "qualification_usable": False,
+                "company_identity_verified": False,
+                "commercial_need_verified": False,
+                "companies_created": 0,
+                "outreach_sent": False,
+            },
+        }
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if args.output:
+            try:
+                destination = write_json_output(args.output, rendered, overwrite=args.overwrite)
+            except (OSError, ValueError) as exc:
+                parser.error(str(exc))
+            print(json.dumps({"output": str(destination),
+                              "candidate_count": len(batch.candidates)}))
+        else:
+            print(rendered)
+        if args.fail_on_source_error and any(
+            item.get("status") == "UNAVAILABLE" for item in batch.source_status.values()
+        ):
+            raise SystemExit(2)
+    elif args.command == "token-candidates":
+        if args.token_candidate_command == "set-state":
+            try:
+                actor = _authenticated_reviewer(args.actor)
+                result = set_token_candidate_review_status(
+                    args.db, args.candidate_id, args.target_state, actor=actor, notes=args.notes,
+                )
+                result["review_history"] = list_token_candidate_review_events(args.db, args.candidate_id)
+            except (ValueError, KeyError) as exc:
+                parser.error(str(exc))
+        elif args.token_candidate_command == "link-company":
+            try:
+                actor = _authenticated_reviewer(args.actor)
+                result = link_token_candidate_to_company(
+                    args.db, args.candidate_id, args.company_id,
+                    actor=actor, notes=args.notes,
+                )
+            except (ValueError, KeyError) as exc:
+                parser.error(str(exc))
+        elif args.token_candidate_command == "research":
+            try:
+                result = research_token_candidate(
+                    args.db, args.candidate_id, persist=args.persist,
+                )
+            except (ValueError, KeyError) as exc:
+                parser.error(str(exc))
+        elif args.token_candidate_command == "observations":
+            result = list_token_candidate_project_observations(args.db, limit=args.limit)
+        else:
+            result = list_token_candidates(args.db, limit=args.limit)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "run-cycle":
         if args.autonomous:
             try:

@@ -7,6 +7,7 @@ research candidates are never used as qualification evidence.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
 from urllib.parse import urlparse
@@ -14,6 +15,10 @@ from typing import Any
 
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
+from bd_master.discovery.web_search import discover_web_signals
+from bd_master.sources.token_discovery import PublicTokenDiscovery
+from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, link_token_candidate_to_company
+from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
 from bd_master.models import Pipeline
 from bd_master.sources.commercial_runner import collect_commercial_research
 from bd_master.research.identity_activity import assess_identity_activity_candidate
@@ -204,13 +209,50 @@ def run_cycle(
     discovery_errors: list[str] = []
     discovered_records: list[dict] = []
 
+    web_discovery_reports: list[dict] = []
+    web_discovery_errors: list[str] = []
     for selected_pipeline in selected:
         errors: list[str] = []
         try:
-            signals = adapter.discover(selected_pipeline)
+            signals = list(adapter.discover(selected_pipeline))
         except Exception as exc:  # isolate source failures between the two pipelines
             signals = []
             errors.append(f"discovery: {type(exc).__name__}: {exc}")
+        # Autonomous cycles include the free web-search adapter. Results enter
+        # the same identity-matching/research pipeline as RSS, never qualification
+        # directly; the signed analyst still consumes only admitted evidence.
+        if autonomous:
+            try:
+                web_report = discover_web_signals(
+                    pipeline=selected_pipeline,
+                    max_results_per_query=8,
+                    max_queries=6,
+                )
+                signals.extend(web_report.signals)
+                web_discovery_reports.append({
+                    "pipeline": selected_pipeline.value,
+                    "query_count": web_report.query_count,
+                    "signal_count": len(web_report.signals),
+                    "source_status": web_report.source_status,
+                })
+                for source, source_result in web_report.source_status.items():
+                    if source_result.get("status") == "UNAVAILABLE":
+                        web_discovery_errors.append(
+                            f"web_search {selected_pipeline.value} {source}: "
+                            f"{source_result.get('error', 'Unavailable')}"
+                        )
+            except Exception as exc:
+                web_discovery_errors.append(
+                    f"web_search {selected_pipeline.value}: {type(exc).__name__}: {exc}"
+                )
+                web_discovery_reports.append({
+                    "pipeline": selected_pipeline.value,
+                    "query_count": 0,
+                    "signal_count": 0,
+                    "source_status": {"web_search": {
+                        "status": "UNAVAILABLE", "error": type(exc).__name__,
+                    }},
+                })
         for signal in signals:
             if isinstance(signal, dict):
                 discovered_records.append(signal)
@@ -804,8 +846,84 @@ def run_cycle(
                 f"new_company_domain_discovery: {type(exc).__name__}: {exc}"
             )
 
-    # Optional qualification consumes only the explicit reviewed evidence and
-    # reviewed metric tables. New RSS/page candidates are never promoted here.
+    # Authenticated autonomous token-project bridge. Token observations remain
+    # research-only; exact official-domain matches may link to registered companies.
+    token_project_reports: list[dict] = []
+    token_project_errors: list[str] = []
+    token_discovery_report: dict = {"status": "SKIPPED_NOT_AUTONOMOUS", "source_status": {}}
+    if autonomous and hasattr(repository, "database_path"):
+        try:
+            database_path = repository.database_path
+            token_batch = PublicTokenDiscovery().discover(
+                search_queries=("market making", "stablecoin", "exchange", "payment", "liquidity"),
+                gecko_pages=1,
+            )
+            token_persist = persist_token_candidates(
+                database_path, token_batch.candidates,
+                observed_at=datetime.now(timezone.utc).isoformat(),
+            )
+            token_discovery_report = {
+                "status": "COMPLETED" if token_batch.candidates else "COMPLETED_NO_CANDIDATES",
+                "candidate_count": len(token_batch.candidates),
+                "persisted": token_persist,
+                "source_status": token_batch.source_status,
+            }
+            companies_for_token_match = repository.list_companies()
+            existing_observations = {
+                item["token_candidate_id"]: item
+                for item in list_token_candidate_project_observations(database_path, limit=1000)
+            }
+            token_rows = list_token_candidates(database_path, limit=10)
+            for token in token_rows.get("candidates", []):
+                candidate_id = token["token_candidate_id"]
+                if not token.get("project_url"):
+                    continue
+                prior = existing_observations.get(candidate_id)
+                if prior:
+                    try:
+                        observed = datetime.fromisoformat(prior["retrieved_at"].replace("Z", "+00:00"))
+                        if (datetime.now(timezone.utc) - observed).total_seconds() < 7 * 86400:
+                            continue
+                    except (TypeError, ValueError):
+                        pass
+                try:
+                    observation = research_token_candidate(
+                        database_path, candidate_id, persist=True,
+                        actor="bd-master-automated-analyst", autonomous=True,
+                    )
+                    project_host = (urlparse(observation["official_website"]).hostname or "").lower().removeprefix("www.").rstrip(".")
+                    matches = [
+                        company for company in companies_for_token_match
+                        if (urlparse(company.get("website") or "").hostname or "").lower().removeprefix("www.").rstrip(".") == project_host
+                    ]
+                    link = None
+                    if len(matches) == 1:
+                        link = link_token_candidate_to_company(
+                            database_path, candidate_id, matches[0]["company_id"],
+                            actor="bd-master-automated-analyst",
+                            notes="Authenticated automated attribution: exact HTTPS official-domain match; no qualification effect.",
+                            automated=True,
+                        )
+                    token_project_reports.append({
+                        "token_candidate_id": candidate_id,
+                        "status": "RESEARCHED",
+                        "identity_candidate_count": len(observation.get("identity_candidates", [])),
+                        "service_interest_pipelines": sorted(observation.get("service_interest_signals", {}).keys()),
+                        "company_match_count": len(matches),
+                        "company_link": link,
+                        "qualification_effect": "NONE",
+                    })
+                except Exception as exc:
+                    token_project_errors.append(
+                        f"token_candidate {candidate_id}: {type(exc).__name__}: {exc}"
+                    )
+        except Exception as exc:
+            token_project_errors.append(
+                f"token_project_bridge: {type(exc).__name__}: {exc}"
+            )
+
+    # Qualification consumes only admitted evidence and accepted commercial metrics.
+    # Token observations and attribution links are not evidence.
     qualification_results: list[dict] = []
     qualification_errors: list[dict] = []
     commercial_input_readiness: list[dict] = []
@@ -912,12 +1030,20 @@ def run_cycle(
         "first_party_verifications": first_party_verifications,
         "external_corroboration_triage": external_corroboration_triage + hft_external_corroboration_triage,
         "external_corroboration_graph": external_corroboration_graph,
+        "web_search_discovery": web_discovery_reports,
+        "token_discovery": token_discovery_report,
+        "token_project_research": token_project_reports,
         "reviewed_qualification_results": qualification_results,
         "reviewed_qualification_errors": qualification_errors,
         "commercial_input_readiness": commercial_input_readiness,
         "commercial_research": commercial_research,
         "totals": {
             "discovered": sum(item.discovered for item in results),
+            "web_search_signals": sum(item["signal_count"] for item in web_discovery_reports),
+            "web_search_queries": sum(item["query_count"] for item in web_discovery_reports),
+            "token_candidates_discovered": token_discovery_report.get("candidate_count", 0),
+            "token_projects_researched": len(token_project_reports),
+            "token_company_links_created": sum(item.get("company_link", {}).get("status") == "LINKED" for item in token_project_reports if isinstance(item.get("company_link"), dict)),
             "newly_persisted": sum(item.newly_persisted for item in results),
             "identity_match_candidates": identity_candidate_count,
             "identity_and_activity_candidates": activity_candidate_count,
@@ -982,6 +1108,10 @@ def run_cycle(
         },
         "stages": {
             "rss_discovery": "COMPLETED_WITH_ERRORS" if discovery_errors else "COMPLETED",
+            "web_search_discovery": (
+                "COMPLETED_WITH_ERRORS" if web_discovery_errors else
+                "COMPLETED" if web_discovery_reports else "SKIPPED_NOT_AUTONOMOUS"
+            ),
             "registered_company_identity_matching": (
                 "COMPLETED_WITH_ERRORS" if matching_errors else "COMPLETED"
             ),
@@ -1043,5 +1173,5 @@ def run_cycle(
             "automated_outreach": False,
             "trading_or_payments": False,
         },
-        "errors": discovery_errors + matching_errors + research_errors + external_corroboration_errors + hft_external_corroboration_errors + new_company_errors + qualification_errors,
+        "errors": discovery_errors + web_discovery_errors + token_project_errors + matching_errors + research_errors + external_corroboration_errors + hft_external_corroboration_errors + new_company_errors + qualification_errors,
     }

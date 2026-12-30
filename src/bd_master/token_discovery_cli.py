@@ -1,0 +1,98 @@
+"""Command-line entry point for free public token discovery.
+
+Run with: python -m bd_master.token_discovery_cli
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import stat
+from pathlib import Path
+
+from bd_master.sources.token_discovery import PublicTokenDiscovery
+
+
+def write_json_output(path: str | Path, rendered: str, *, overwrite: bool = False) -> Path:
+    """Write a report without following symlinks or replacing files implicitly."""
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.is_symlink():
+        raise ValueError("Refusing to write token-discovery output through a symbolic link")
+    flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    flags |= os.O_TRUNC if overwrite else os.O_EXCL
+    descriptor = os.open(destination, flags, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Token-discovery output must be a regular file")
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            descriptor = -1
+            stream.write(rendered.rstrip("\n") + "\n")
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    return destination
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Discover public token profiles, boosts, DEX pairs and new pools"
+    )
+    parser.add_argument(
+        "--query", action="append", default=[],
+        help="DEX Screener pair-search query; repeat to run multiple searches",
+    )
+    parser.add_argument(
+        "--gecko-pages", type=int, default=1,
+        help="GeckoTerminal new-pool pages to fetch (1–10; public API is rate limited)",
+    )
+    parser.add_argument(
+        "--output", help="Optional JSON output path; existing files are never replaced by default",
+    )
+    parser.add_argument(
+        "--overwrite", action="store_true",
+        help="Allow replacing the exact --output file",
+    )
+    parser.add_argument(
+        "--fail-on-source-error", action="store_true",
+        help="Exit non-zero when any configured discovery source is unavailable",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not 1 <= args.gecko_pages <= 10:
+        parser.error("--gecko-pages must be between 1 and 10")
+    batch = PublicTokenDiscovery().discover(
+        search_queries=tuple(args.query),
+        gecko_pages=args.gecko_pages,
+    )
+    report = {
+        "observed_at": batch.observed_at,
+        "candidate_count": len(batch.candidates),
+        "source_status": batch.source_status,
+        "candidates": batch.candidates,
+        "safety": {
+            "read_only": True,
+            "paid_services_required": False,
+            "qualification_usable": False,
+            "company_identity_verified": False,
+            "commercial_need_verified": False,
+            "database_mutations": False,
+            "outreach_sent": False,
+        },
+    }
+    rendered = json.dumps(report, indent=2, ensure_ascii=False)
+    if args.output:
+        destination = write_json_output(args.output, rendered, overwrite=args.overwrite)
+        print(json.dumps({"output": str(destination), "candidate_count": len(batch.candidates)}))
+    else:
+        print(rendered)
+    failed = any(row.get("status") != "OK" for row in batch.source_status.values())
+    return 2 if args.fail_on_source_error and failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
