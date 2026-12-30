@@ -172,6 +172,8 @@ def build_company_prospect_report(
             if group.get("explicit_service_buyer_candidate")
             else "SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH"
             if group.get("service_provider_or_competitor_candidate")
+            else "COMPANY_SERVICE_RESEARCH_ONLY"
+            if group.get("service_opportunity_research")
             else "ATTRIBUTED_COMPANY_RESEARCH_ONLY"
         )
         group["purchase_intent_confirmed"] = False
