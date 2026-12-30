@@ -306,12 +306,12 @@ def discover_web_signals(
                     summary=snippet,
                     publisher=parsed.hostname.lower(),
                     published_at=None,
-                    matched_terms=terms or (query[:120],),
+                    matched_terms=terms,,
                     observed_at=now,
                 )
             else:
                 existing = merged[key]
-                combined_terms = tuple(sorted(set(existing.matched_terms) | set(terms) | {query[:120]}))
+                combined_terms = tuple(sorted(set(existing.matched_terms) | set(terms)))
                 merged[key] = DiscoverySignal(
                     pipeline=existing.pipeline,
                     source_name=existing.source_name,
