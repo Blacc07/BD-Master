@@ -85,6 +85,8 @@ def test_lead_run_combines_discovery_prospects_and_owner_exports(monkeypatch, tm
     assert result["run_status"] == "COMPLETED"
     assert result["qualified_submission_count"] == 1
     assert result["service_prospect_candidate_count"] == 1
+    assert result["opportunity_type_counts"] == {"UNSPECIFIED": 1}
+    assert result["opportunity_type_filter"] is None
     assert result["outreach_sent"] is False
     assert result["outreach_authorized"] is False
     assert json.loads((tmp_path / "prospects.jsonl").read_text())["status"] == "REVIEW_REQUIRED"
@@ -187,6 +189,8 @@ def test_lead_run_filters_distinct_opportunity_type_before_persist_and_export(mo
     assert [item["opportunity_type"] for item in exported] == ["hft"]
     assert [item["opportunity_id"] for item in repo.saved] == ["hft-1"]
     assert result["service_prospect_candidate_count"] == 1
+    assert result["opportunity_type_filter"] == "hft"
+    assert result["opportunity_type_counts"] == {"hft": 1}
 
 
 def test_lead_run_parser_accepts_each_distinct_opportunity_type():
