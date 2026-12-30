@@ -552,6 +552,35 @@ class PublicTokenDiscovery:
             "safety": {"read_only": True, "api_key_required": False, "orders_placed": False, "qualification_effect": "NONE"},
         }
 
+
+    @staticmethod
+    def attach_cex_orderbook_research(candidates: list[dict], report: dict, *, observed_at: str | None = None) -> int:
+        """Attach matching public-book snapshots and recompute market-gap assessments."""
+        snapshots = report.get("snapshots", []) if isinstance(report, dict) else []
+        by_symbol = {}
+        for snapshot in snapshots:
+            if not isinstance(snapshot, dict):
+                continue
+            symbol = snapshot.get("symbol", "")
+            base = symbol.split("-", 1)[0] if "-" in symbol else symbol.removesuffix("USDT")
+            if base:
+                by_symbol.setdefault(base.upper(), []).append(snapshot)
+        attached = 0
+        for candidate in candidates:
+            symbol = candidate.get("token_symbol")
+            if not isinstance(symbol, str) or symbol.upper() not in by_symbol:
+                continue
+            rows = by_symbol[symbol.upper()]
+            observations = candidate.setdefault("market_observations", {})
+            observations["cex_orderbook_snapshots"] = rows
+            observations["cex_spread_bps_max"] = max(row["spread_bps"] for row in rows)
+            observations["cex_depth_1pct_usd_min"] = min(row["total_notional_within_1pct_usd"] for row in rows)
+            candidate["market_gap_assessment"] = detect_market_gap_signals(
+                candidate, observed_at=observed_at
+            )
+            attached += 1
+        return attached
+
     def discover(
         self, *, search_queries: tuple[str, ...] = (), gecko_pages: int = 1,
         cmc_queries: tuple[str, ...] = DEFAULT_CMC_QUERIES,
