@@ -4277,8 +4277,16 @@ class SQLiteRepository:
         inserted = 0
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as connection:
-            if connection.execute("SELECT 1 FROM companies WHERE company_id=?", (company_id,)).fetchone() is None:
+            company = connection.execute(
+                "SELECT company_id,website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
                 raise KeyError(f"Unknown company: {company_id}")
+            official = urlparse(company["website"])
+            if (official.scheme != "https" or not official.hostname
+                    or official.username or official.password or official.port not in (None, 443)):
+                raise ValueError("Recorded company website must be standard-port HTTPS")
+            official_host = official.hostname.lower().removeprefix("www.").rstrip(".")
             for channel in channels:
                 if not isinstance(channel, dict):
                     raise ValueError("Each contact channel must be an object")
@@ -4286,6 +4294,9 @@ class SQLiteRepository:
                 if kind not in CONTACT_CHANNEL_TYPES or not isinstance(value, str) or not value.strip():
                     raise ValueError("A supported channel type and explicit channel value are required")
                 source_url = validate_source_url(channel.get("source_url"))
+                source_host = (urlparse(source_url).hostname or "").lower().removeprefix("www.").rstrip(".")
+                if source_host != official_host and not source_host.endswith("." + official_host):
+                    raise ValueError("Contact channel source must remain on the recorded official website")
                 excerpt = channel.get("source_excerpt")
                 if not isinstance(excerpt, str) or not excerpt.strip() or len(excerpt) > 4000:
                     raise ValueError("Exact source excerpt is required")
