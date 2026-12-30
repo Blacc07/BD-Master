@@ -42,6 +42,7 @@ def research_company_payment_opportunities(
             "pages_assessed": 0,
             "payment_provider_findings": [],
             "potential_buyer_findings": [],
+            "buyer_context_findings": [],
             "source_status": "UNAVAILABLE",
         }
         try:
@@ -85,13 +86,16 @@ def research_company_payment_opportunities(
                 }
                 if assessment["business_payment_language_found"]:
                     company_result["payment_provider_findings"].append(finding)
-                if assessment["buyer_fit_signal_count"]:
+                if assessment["explicit_payment_integration_intent"]:
                     company_result["potential_buyer_findings"].append(finding)
+                elif assessment["buyer_fit_signal_count"]:
+                    company_result["buyer_context_findings"].append(finding)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             company_result["source_status"] = "UNAVAILABLE"
             company_result["error_type"] = type(exc).__name__
         company_result["payment_provider_candidate"] = bool(company_result["payment_provider_findings"])
         company_result["potential_crypto_payment_buyer"] = bool(company_result["potential_buyer_findings"])
+        company_result["buyer_context_candidate"] = bool(company_result["buyer_context_findings"])
         company_result["purchase_intent_confirmed"] = False
         company_result["qualification_effect"] = "NONE"
         company_result["qualification_usable"] = False
@@ -102,6 +106,7 @@ def research_company_payment_opportunities(
         "company_count": len(results),
         "payment_provider_candidate_count": sum(item["payment_provider_candidate"] for item in results),
         "potential_buyer_count": sum(item["potential_crypto_payment_buyer"] for item in results),
+        "buyer_context_company_count": sum(item["buyer_context_candidate"] for item in results),
         "companies": results,
         "purchase_intent_confirmed": False,
         "qualification_effect": "NONE",
