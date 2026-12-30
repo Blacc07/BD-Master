@@ -187,7 +187,64 @@ class RSSDiscoveryAdapter:
             self.sleeper(min(self.backoff_seconds * (2 ** attempt), 5.0))
         raise RuntimeError("RSS retry loop exited unexpectedly")
 
+    def discover_with_report(self, pipeline: Pipeline | None = None) -> dict:
+        """Collect healthy feeds independently and report every feed's outcome.
+
+        A successful feed with no matching entries is COMPLETED with zero signals.
+        A fetch or parse failure is UNAVAILABLE and never represented as zero demand.
+        Successful feeds remain usable when another configured feed is unavailable.
+        """
+        signals: dict[str, DiscoverySignal] = {}
+        feed_reports: list[dict] = []
+        selected_feeds = [
+            feed for feed in self.feeds
+            if pipeline is None or feed.pipeline == pipeline
+        ]
+        for index, feed in enumerate(selected_feeds):
+            if index:
+                self.sleeper(self.delay)
+            try:
+                parsed = parse_feed(self._fetch_with_retry(feed.url), feed)
+            except Exception as exc:
+                feed_reports.append({
+                    "feed_name": feed.name,
+                    "pipeline": feed.pipeline.value,
+                    "status": "UNAVAILABLE",
+                    "signal_count": None,
+                    "error_type": type(exc).__name__,
+                    "error": "Feed fetch or parsing failed; no demand conclusion can be drawn.",
+                })
+                continue
+            new_count = 0
+            for signal in parsed:
+                if signal.signal_id not in signals:
+                    signals[signal.signal_id] = signal
+                    new_count += 1
+            feed_reports.append({
+                "feed_name": feed.name,
+                "pipeline": feed.pipeline.value,
+                "status": "COMPLETED",
+                "signal_count": new_count,
+                "error_type": None,
+                "error": None,
+            })
+        unavailable = sum(item["status"] == "UNAVAILABLE" for item in feed_reports)
+        return {
+            "status": (
+                "NOT_CONFIGURED" if not selected_feeds else
+                "PARTIAL" if unavailable and unavailable < len(feed_reports) else
+                "UNAVAILABLE" if unavailable else "COMPLETED"
+            ),
+            "selected_feed_count": len(selected_feeds),
+            "completed_feed_count": len(feed_reports) - unavailable,
+            "unavailable_feed_count": unavailable,
+            "discovered_signal_count": len(signals),
+            "feeds": feed_reports,
+            "signals": list(signals.values()),
+        }
+
     def discover(self, pipeline: Pipeline | None = None) -> list[DiscoverySignal]:
+        """Backward-compatible fail-fast discovery interface."""
         signals: dict[str, DiscoverySignal] = {}
         selected_feeds = [
             feed for feed in self.feeds
