@@ -72,10 +72,14 @@ def compare_observations(observations: list[MarketObservation]) -> dict[str, Any
         groups.setdefault(key, []).append(item)
     results = []
     for key, rows in groups.items():
-        values = [float(row.value) for row in rows if row.value is not None]
-        conflict = len(values) > 1 and any(
-            abs(left - right) > max(abs(left), abs(right), 1.0) * 0.01
-            for index, left in enumerate(values) for right in values[index + 1:]
+        # Keep original numeric values in the audit result and compare via
+        # Decimal strings so uint256-derived metrics are never rounded through
+        # binary float during provider-conflict detection.
+        values = [row.value for row in rows if row.value is not None]
+        comparable = [Decimal(str(value)) for value in values]
+        conflict = len(comparable) > 1 and any(
+            abs(left - right) > max(abs(left), abs(right), Decimal(1)) * Decimal("0.01")
+            for index, left in enumerate(comparable) for right in comparable[index + 1:]
         )
         results.append({
             "identity": key,
