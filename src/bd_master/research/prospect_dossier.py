@@ -90,6 +90,19 @@ def build_prospect_dossier(researched: dict) -> dict:
         })
 
     missing = list(researched.get("commercial_qualification", {}).get("missing_requirements", []))
+    contact_routes = first_party.get("service_aligned_public_contacts", {})
+    if not isinstance(contact_routes, dict):
+        contact_routes = {}
+    commercial_claims = first_party.get("commercial_claim_reviews", [])
+    if not isinstance(commercial_claims, list):
+        commercial_claims = []
+    claim_counts = {
+        pipeline: sum(
+            1 for item in commercial_claims
+            if isinstance(item, dict) and item.get("pipeline") == pipeline
+        )
+        for pipeline in ("market_making_hft", "crypto_payments")
+    }
     checks = {
         "exact_token_identity": bool(chain and address),
         "official_project_identity": identity.get("status") == "IDENTITY_CANDIDATE_FOUND",
@@ -98,6 +111,16 @@ def build_prospect_dossier(researched: dict) -> dict:
         "independent_buying_signal": False,
         "commercial_capacity": False,
         "public_decision_maker": bool(first_party.get("decision_maker_candidates")),
+        "service_aligned_hft_contact": any(
+            item.get("service_role_alignment") == "HIGH"
+            for item in contact_routes.get("hft", [])
+            if isinstance(item, dict)
+        ),
+        "service_aligned_payment_contact": any(
+            item.get("service_role_alignment") == "HIGH"
+            for item in contact_routes.get("crypto_payment_infrastructure", [])
+            if isinstance(item, dict)
+        ),
         "independent_corroboration": False,
     }
     return {
@@ -113,9 +136,17 @@ def build_prospect_dossier(researched: dict) -> dict:
         "market_summary": summary,
         "identity_status": identity.get("status", "UNVERIFIED"),
         "issuer_ownership_status": identity.get("token_issuer_ownership", "UNVERIFIED"),
-        "commercial_claim_reviews": first_party.get("commercial_claim_reviews", []),
-        "service_aligned_public_contacts": first_party.get("service_aligned_public_contacts", {}),
+        "commercial_claim_reviews": commercial_claims,
+        "commercial_claim_review_counts_by_pipeline": claim_counts,
+        "service_aligned_public_contacts": contact_routes,
         "evidence_observations": observations,
+        "reviewer_next_steps": [
+            "Independently verify the issuer owns or controls this exact token contract.",
+            "Review first-party commercial claims; do not treat them as independent buying signals.",
+            "Corroborate market activity and commercial need using independent, attributable sources.",
+            "Verify commercial capacity using fresh evidence.",
+            "Review the service-aligned public contact and verify current role and authority.",
+        ],
         "evidence_checks": checks,
         "missing_requirements": missing,
         "lead_status": "RESEARCH_ONLY_REVIEW_REQUIRED",
