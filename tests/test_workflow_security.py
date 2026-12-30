@@ -229,3 +229,27 @@ def test_daily_discovery_runs_free_domain_prospecting_and_encrypts_its_reports()
     assert "discovered-domain-prospects.json" in workflow.split("tar -czf", 1)[1]
     assert "discovered-domain-prospects.csv" in workflow.split("tar -czf", 1)[1]
     assert "discovered-domain-prospects.json" in workflow.split("Remove encrypted report bundle", 1)[0]
+
+
+
+def test_live_smoke_exercises_bounded_free_company_domain_discovery_without_qualification():
+    workflow = Path(".github/workflows/live-smoke.yml").read_text()
+    assert "Smoke-test free company-domain discovery and first-party research" in workflow
+    stage = workflow.split(
+        "Smoke-test free company-domain discovery and first-party research", 1
+    )[1]
+    for required in (
+        "research-discovered-company-domains",
+        "--max-queries 1",
+        "--search-results-per-query 3",
+        "--limit 3",
+        "--pipeline market_making_hft",
+        "--web-search",
+        "--persist",
+        "purchase_intent_confirmed",
+        "outreach_sent",
+        'report.get("qualification_effect") == "NONE"',
+        'report.get("purchase_intent_confirmed") is False',
+        'report.get("outreach_sent") is False',
+    ):
+        assert required in stage
