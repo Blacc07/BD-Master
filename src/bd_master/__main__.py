@@ -1189,6 +1189,22 @@ def build_parser() -> argparse.ArgumentParser:
     people_research.add_argument("--max-pages", type=int, default=5)
     people_research.add_argument("--db", default="bd_master.sqlite3")
     people_research.add_argument("--fail-on-error", action="store_true")
+    procurement_research = commercial_commands.add_parser(
+        "procurement-discover", help="Search free public sources and inspect allowlisted procurement pages",
+    )
+    procurement_research.add_argument("company_id")
+    procurement_research.add_argument("--opportunity-type", choices=[
+        "hft", "market_making", "cex-dex-liquidity-management", "crypto-payment-infrastructure",
+    ], required=True)
+    procurement_research.add_argument("--trusted-source-domain", action="append", default=[],
+                                      help="Verified official governance/procurement hostname; repeat as needed")
+    procurement_research.add_argument("--max-queries", type=int, default=5)
+    procurement_research.add_argument("--max-results-per-query", type=int, default=5)
+    procurement_research.add_argument("--max-pages", type=int, default=10)
+    procurement_research.add_argument("--persist", action="store_true",
+                                      help="Persist inspected procurement candidates as unreviewed, non-qualifying records")
+    procurement_research.add_argument("--db", default="bd_master.sqlite3")
+
     for action, help_text in (
         ("people-list", "List unreviewed service-specific people candidates"),
         ("contact-list", "List public business contact-channel candidates"),
@@ -1429,6 +1445,31 @@ def normalize_argv(argv: list[str]) -> list[str]:
 def _run_commercial_intelligence(args) -> None:
     repo = _repository(args)
     command = args.commercial_command
+    if command == "procurement-discover":
+        from bd_master.research.procurement_discovery import discover_procurement_candidates
+        company = repo.get_company(args.company_id)
+        if not company.get("website"):
+            raise ValueError("Company has no recorded official website")
+        report = discover_procurement_candidates(
+            company_id=args.company_id,
+            company_name=company["name"],
+            official_website=company["website"],
+            opportunity_type=args.opportunity_type,
+            trusted_source_domains=tuple(args.trusted_source_domain),
+            max_queries=args.max_queries,
+            max_results_per_query=args.max_results_per_query,
+            max_pages=args.max_pages,
+        )
+        persisted = 0
+        if args.persist:
+            for candidate in report["candidates"]:
+                repo.save_procurement_candidate(candidate, actor="research_automation")
+                persisted += 1
+        report["persisted"] = bool(args.persist)
+        report["persisted_candidates"] = persisted
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+
     if command == "research-people":
         if not 1 <= args.max_pages <= 5:
             raise ValueError("--max-pages must be between 1 and 5")
