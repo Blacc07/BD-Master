@@ -442,3 +442,25 @@ def test_dexscreener_pair_parser_rejects_boolean_pair_creation_timestamp():
     }]
     result = DexScreenerTokenPairs(lambda url: payload).fetch_pairs("ethereum", ADDRESS)
     assert result["pairs"][0]["pair_created_at_ms"] is None
+
+
+def test_dexscreener_market_metrics_preserve_decimal_string_precision():
+    from decimal import Decimal
+    raw_price = "12345678901234567890.12345678901234567890"
+    payload = [{
+        "chainId": "ethereum",
+        "baseToken": {"address": ADDRESS},
+        "quoteToken": {"address": "0x" + "c" * 40},
+        "pairAddress": "0x" + "d" * 40,
+        "dexId": "precision-test",
+        "priceUsd": raw_price,
+        "liquidity": {"usd": raw_price},
+        "volume": {"h24": raw_price},
+        "txns": {"h24": {"buys": 2, "sells": 1}},
+    }]
+    pair = DexScreenerTokenPairs(lambda url: payload).fetch_pairs(
+        "ethereum", ADDRESS
+    )["pairs"][0]
+    assert pair["price_usd"] == Decimal(raw_price)
+    assert pair["liquidity_usd"] == Decimal(raw_price)
+    assert pair["volume_24h_usd"] == Decimal(raw_price)
