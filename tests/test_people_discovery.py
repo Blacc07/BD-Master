@@ -19,12 +19,34 @@ class Response:
     def read(self,size=-1): return self.body[:size]
 
 def run(body=HTML,**kw):
+    from datetime import datetime, timezone
+    from bd_master.research.people_discovery import _JsonLdExtractor
+
     args=dict(official_website="https://example.com",page_url="https://example.com/team",company_name="Example Co")
     args.update(kw)
-    with patch("bd_master.research.people_discovery._assert_public_host"):
-        with patch("bd_master.research.people_discovery.build_opener") as opener:
-            opener.return_value.open.return_value=Response(body)
-            return discover_public_people(**args)
+    parser = _JsonLdExtractor()
+    parser.feed(body.decode("utf-8", errors="replace"))
+
+    def inspect(official_website, page_url, purpose):
+        from urllib.parse import urlparse
+        official = urlparse(official_website)
+        page = urlparse(page_url)
+        if page.scheme != "https" or page.hostname != official.hostname:
+            raise ValueError("People research page must be on the recorded official website domain")
+        if page.port not in (None, 443):
+            raise ValueError("People research requires standard-port HTTPS")
+        if body.startswith(b"%PDF"):
+            raise ValueError("People research accepts HTML pages only")
+        assert purpose == "team"
+        return {
+            "source_url": page_url,
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "structured_data": parser.blocks,
+        }
+
+    with patch("bd_master.research.people_discovery.inspect_first_party_page", side_effect=inspect):
+        return discover_public_people(**args)
+
 
 def test_only_person_records_with_name_and_role_are_returned():
     result=run()
