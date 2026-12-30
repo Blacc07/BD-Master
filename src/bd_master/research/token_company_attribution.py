@@ -83,7 +83,7 @@ def verify_token_company_attribution(
             rf"\b{company_pattern}\b.{{0,120}}\b{terms}\b", excerpt, re.I
         )
         role_to_company = re.search(
-            rf"\b{terms}\b.{{0,120}}\bby\\s+{company_pattern}\b", excerpt, re.I
+            rf"\b{terms}\b.{{0,120}}\bby\s+{company_pattern}\b", excerpt, re.I
         )
         if company_to_role or role_to_company:
             roles.append(role)
