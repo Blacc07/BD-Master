@@ -1,0 +1,164 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from bd_master.database.repository import SQLiteRepository
+from bd_master.models import Company
+
+
+NOW = "2026-12-30T12:00:00+00:00"
+
+
+def make_repo(tmp_path):
+    repo = SQLiteRepository(tmp_path / "commercial-intelligence.sqlite3")
+    company = Company("Example Protocol", "https://example.org")
+    repo.save_company(company)
+    return repo, company
+
+
+def test_person_relationship_candidates_are_deduplicated_and_non_qualifying(tmp_path):
+    repo, company = make_repo(tmp_path)
+    candidate = {
+        "full_name": "Alex Example",
+        "observed_title": "Head of Payments",
+        "source_url": "https://example.org/team",
+        "source_excerpt": "Alex Example — Head of Payments",
+        "first_observed_at": NOW,
+        "last_verified_at": NOW,
+        "role_status": "UNKNOWN",
+    }
+    assert repo.save_person_relationship_candidates(
+        company.company_id, "crypto-payment-infrastructure", [candidate]
+    ) == 1
+    assert repo.save_person_relationship_candidates(
+        company.company_id, "crypto-payment-infrastructure", [candidate]
+    ) == 0
+    rows = repo.list_person_relationship_candidates(company.company_id)
+    assert len(rows) == 1
+    assert rows[0]["role_category"] == "decision_maker"
+    assert rows[0]["decision_authority_status"] == "UNKNOWN"
+    assert rows[0]["review_status"] == "UNREVIEWED"
+    assert rows[0]["qualification_effect"] == "NONE"
+    assert repo.list_contacts(company.company_id) == []
+
+
+def test_person_relationship_rejects_external_or_non_https_source(tmp_path):
+    repo, company = make_repo(tmp_path)
+    candidate = {
+        "full_name": "Alex Example", "observed_title": "Head of Trading",
+        "source_url": "https://attacker.example/team",
+        "source_excerpt": "Alex Example — Head of Trading",
+    }
+    with pytest.raises(ValueError, match="HTTPS"):
+        repo.save_person_relationship_candidates(
+            company.company_id, "hft-market-making", [candidate]
+        )
+
+
+def test_contact_channel_candidate_requires_public_source_and_remains_unreviewed(tmp_path):
+    repo, company = make_repo(tmp_path)
+    channel = {
+        "channel_type": "OFFICIAL_CONTACT_FORM",
+        "channel_value": "https://example.org/contact",
+        "source_url": "https://example.org/contact",
+        "source_excerpt": "Contact our partnerships team using this form.",
+        "verification_status": "PUBLISHED_BY_COMPANY",
+        "first_observed_at": NOW,
+        "last_verified_at": NOW,
+    }
+    assert repo.save_contact_channel_candidates(company.company_id, [channel]) == 1
+    rows = repo.list_contact_channel_candidates(company.company_id)
+    assert rows[0]["verification_status"] == "PUBLISHED_BY_COMPANY"
+    assert rows[0]["review_status"] == "UNREVIEWED"
+    assert rows[0]["qualification_effect"] == "NONE"
+
+
+def test_contact_channel_does_not_allow_guessed_email_without_source_excerpt(tmp_path):
+    repo, company = make_repo(tmp_path)
+    channel = {
+        "channel_type": "OFFICIAL_WORK_EMAIL", "channel_value": "first.last@example.org",
+        "source_url": "https://example.org/team", "source_excerpt": "",
+    }
+    with pytest.raises(ValueError, match="excerpt"):
+        repo.save_contact_channel_candidates(company.company_id, [channel])
+
+
+def test_procurement_candidate_persists_independent_intent_but_never_passes_hard_gate(tmp_path):
+    repo, company = make_repo(tmp_path)
+    candidate = {
+        "company_id": company.company_id,
+        "service_id": "cex-dex-liquidity-management",
+        "title": "Liquidity monitoring call for proposals",
+        "procurement_status": "OPEN_RFP",
+        "source_url": "https://forum.example.org/t/123",
+        "excerpt": "We invite external service providers to submit proposals.",
+        "observed_at": NOW,
+        "source_verified": True,
+        "company_attribution_verified": True,
+        "service_attribution_verified": True,
+        "external_provider_required": True,
+    }
+    procurement_id = repo.save_procurement_candidate(candidate)
+    rows = repo.list_procurement_candidates(company.company_id)
+    assert rows[0]["procurement_id"] == procurement_id
+    assert rows[0]["buying_intent_class"] == "ACTIVE_PROCUREMENT"
+    assert rows[0]["source_attribution_verified"] == 1
+    assert rows[0]["review_status"] == "UNREVIEWED"
+    assert rows[0]["qualification_effect"] == "NONE"
+    assert rows[0]["procurement"]["hard_gate_satisfied"] is False
+    assert repo.save_procurement_candidate(candidate) == procurement_id
+
+
+def test_procurement_candidate_requires_evidence_and_valid_company(tmp_path):
+    repo, company = make_repo(tmp_path)
+    candidate = {
+        "company_id": "missing", "service_id": "hft-market-making",
+        "title": "Market maker RFP", "procurement_status": "OPEN_RFP",
+        "source_url": "https://example.org/rfp", "excerpt": "RFP",
+        "observed_at": NOW,
+    }
+    with pytest.raises(KeyError, match="Unknown company"):
+        repo.save_procurement_candidate(candidate)
+
+
+def test_signal_and_provider_candidates_are_independent_and_immutable(tmp_path):
+    repo, company = make_repo(tmp_path)
+    signal = {
+        "company_id": company.company_id, "service_id": "hft-market-making",
+        "signal_type": "INTERNAL_CAPABILITY_BUILD", "observed_at": NOW,
+        "source_url": "https://example.org/careers",
+        "source_excerpt": "We are hiring quantitative developers.",
+        "interpretation": "Hiring suggests internal capability build, not outsourced HFT procurement.",
+        "entity_attribution": "COMPANY_VERIFIED",
+    }
+    assert repo.save_commercial_signal_candidate(signal) == 1
+    assert repo.list_commercial_signal_candidates(company.company_id)[0]["qualification_effect"] == "NONE"
+    provider = {
+        "company_id": company.company_id, "service_id": "hft-market-making",
+        "provider_name": "Example Liquidity Co", "provider_service": "Market making",
+        "agreement_status": "PROVIDER_CONFIRMED_ACTIVE",
+        "source_url": "https://example.org/partners",
+        "source_excerpt": "Example Liquidity Co is our market-making provider.",
+        "last_verified_at": NOW,
+    }
+    assert repo.save_provider_relationship_candidate(provider) == 1
+    assert repo.list_provider_relationship_candidates(company.company_id)[0]["agreement_status"] == "PROVIDER_CONFIRMED_ACTIVE"
+
+
+def test_new_observation_tables_reject_mutation(tmp_path):
+    repo, company = make_repo(tmp_path)
+    with repo._connect() as connection:
+        with pytest.raises(Exception, match="immutable"):
+            connection.execute(
+                """INSERT INTO commercial_signals(
+                   company_id,service_id,signal_type,observed_at,source_url,source_excerpt,
+                   entity_attribution,interpretation,review_status,qualification_effect,signal_json
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (company.company_id, "hft-market-making", "FUNDING", NOW,
+                 "https://example.org/news", "Funding round announced.",
+                 "UNVERIFIED", "Funding is not a procurement mandate.",
+                 "UNREVIEWED", "NONE", "{}"),
+            )
+            connection.execute(
+                "UPDATE commercial_signals SET interpretation='changed' WHERE signal_record_id=1"
+            )
