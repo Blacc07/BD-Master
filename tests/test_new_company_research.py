@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from datetime import datetime, timezone
 
 import pytest
 
@@ -266,7 +267,11 @@ def test_recent_persisted_homepage_is_not_refetched_within_cooldown(tmp_path, mo
 
     def counted_page(website, page_url, purpose):
         calls.append(page_url)
-        return _page(website, page_url, purpose)
+        result = _page(website, page_url, purpose)
+        # Keep this cooldown test relative to the test run date; a fixed
+        # historical fixture eventually expires and makes CI time-dependent.
+        result["retrieved_at"] = datetime.now(timezone.utc).isoformat()
+        return result
 
     monkeypatch.setattr(new_company_research, "inspect_first_party_page", counted_page)
     first = new_company_research.research_candidate(str(db), 1, persist=True, actor="test")
