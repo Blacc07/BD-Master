@@ -16,7 +16,8 @@ from typing import Any
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.discovery.web_search import discover_web_signals
-from bd_master.token_candidate_store import list_token_candidates, link_token_candidate_to_company
+from bd_master.sources.token_discovery import PublicTokenDiscovery
+from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, link_token_candidate_to_company
 from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
 from bd_master.models import Pipeline
 from bd_master.sources.commercial_runner import collect_commercial_research
@@ -849,9 +850,24 @@ def run_cycle(
     # research-only; exact official-domain matches may link to registered companies.
     token_project_reports: list[dict] = []
     token_project_errors: list[str] = []
+    token_discovery_report: dict = {"status": "SKIPPED_NOT_AUTONOMOUS", "source_status": {}}
     if autonomous and hasattr(repository, "database_path"):
         try:
             database_path = repository.database_path
+            token_batch = PublicTokenDiscovery().discover(
+                search_queries=("market making", "stablecoin", "exchange", "payment", "liquidity"),
+                gecko_pages=1,
+            )
+            token_persist = persist_token_candidates(
+                database_path, token_batch.candidates,
+                observed_at=datetime.now(timezone.utc).isoformat(),
+            )
+            token_discovery_report = {
+                "status": "COMPLETED" if token_batch.candidates else "COMPLETED_NO_CANDIDATES",
+                "candidate_count": len(token_batch.candidates),
+                "persisted": token_persist,
+                "source_status": token_batch.source_status,
+            }
             companies_for_token_match = repository.list_companies()
             existing_observations = {
                 item["token_candidate_id"]: item
@@ -1015,6 +1031,7 @@ def run_cycle(
         "external_corroboration_triage": external_corroboration_triage + hft_external_corroboration_triage,
         "external_corroboration_graph": external_corroboration_graph,
         "web_search_discovery": web_discovery_reports,
+        "token_discovery": token_discovery_report,
         "token_project_research": token_project_reports,
         "reviewed_qualification_results": qualification_results,
         "reviewed_qualification_errors": qualification_errors,
@@ -1024,6 +1041,7 @@ def run_cycle(
             "discovered": sum(item.discovered for item in results),
             "web_search_signals": sum(item["signal_count"] for item in web_discovery_reports),
             "web_search_queries": sum(item["query_count"] for item in web_discovery_reports),
+            "token_candidates_discovered": token_discovery_report.get("candidate_count", 0),
             "token_projects_researched": len(token_project_reports),
             "token_company_links_created": sum(item.get("company_link", {}).get("status") == "LINKED" for item in token_project_reports if isinstance(item.get("company_link"), dict)),
             "newly_persisted": sum(item.newly_persisted for item in results),
