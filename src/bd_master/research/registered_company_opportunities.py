@@ -51,7 +51,7 @@ def research_registered_company_services(
             break
         item = {
             "company_id": company_id, "company_name": name, "official_website": website,
-            "source_status": "UNAVAILABLE", "pages_attempted": 0, "pages_assessed": 0,
+            "source_status": "UNAVAILABLE", "pages_attempted": 0, "pages_fetched": 0, "pages_assessed": 0,
             "hft_activity_findings": [], "liquidity_need_findings": [],
             "payment_provider_findings": [], "payment_buyer_findings": [],
             "buyer_context_findings": [], "errors": [],
@@ -63,8 +63,12 @@ def research_registered_company_services(
             )
             item["source_status"] = "OK"
             item["pages_attempted"] = batch["candidate_pages_attempted"]
+            item["pages_fetched"] = batch.get("candidate_pages_fetched", 0)
             for category, records in batch.get("pages", {}).items():
                 for record in records:
+                    if record.get("status") != "FETCHED_UNREVIEWED":
+                        item["errors"].append({"source_url": record.get("url"), "error_type": "FIRST_PARTY_PAGE_FETCH_FAILED"})
+                        continue
                     raw = record.get("observation")
                     if not isinstance(raw, dict):
                         continue
@@ -110,6 +114,13 @@ def research_registered_company_services(
         except (OSError, ValueError, KeyError, TypeError) as exc:
             item["source_status"] = "UNAVAILABLE"
             item["errors"].append({"error_type": type(exc).__name__})
+        if item["source_status"] != "UNAVAILABLE":
+            if item["errors"]:
+                item["source_status"] = "PARTIAL" if item["pages_assessed"] else "UNAVAILABLE"
+            elif item["pages_assessed"] == 0:
+                item["source_status"] = "NO_MATCHING_PAGES"
+            else:
+                item["source_status"] = "OK"
         explicit_hft_request = any(
             finding.get("signal_category") == "EXPLICIT_HFT_SERVICE_REQUEST"
             for entry in item["liquidity_need_findings"]
