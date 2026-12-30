@@ -1169,6 +1169,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     company_service_research.add_argument("--db", default="bd_master.sqlite3")
     company_service_research.add_argument("--limit", type=int, default=50)
+    company_service_research.add_argument("--output", help="Optional JSON report path")
+    company_service_research.add_argument("--csv", help="Optional spreadsheet-friendly CSV path")
 
     verification_list = subparsers.add_parser(
         "first-party-verifications",
@@ -1955,7 +1957,23 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "research-company-services":
         result = build_registered_company_prospect_report(args.db, limit=args.limit)
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        rendered = json.dumps(result, indent=2, ensure_ascii=False)
+        if args.output:
+            write_json_output(args.output, rendered)
+        if args.csv:
+            write_company_prospects_csv(args.csv, result)
+        print(json.dumps({
+            "record_type": result["record_type"],
+            "company_count": result["company_count"],
+            "service_buyer_research_candidate_count": result["service_buyer_research_candidate_count"],
+            "service_provider_or_competitor_count": result["service_provider_or_competitor_count"],
+            "contact_channels_found": result["contact_research"]["channels_found"],
+            "json_output": args.output,
+            "csv_output": args.csv,
+            "qualification_effect": "NONE",
+            "purchase_intent_confirmed": False,
+            "outreach_sent": False,
+        }, indent=2))
     elif args.command == "db-backup":
         if args.encrypt:
             passphrase = os.environ.get("BD_MASTER_BACKUP_PASSPHRASE")
