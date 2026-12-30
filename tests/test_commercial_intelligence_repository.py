@@ -214,7 +214,7 @@ def test_hft_person_candidate_rejects_opportunity_service_mismatch(tmp_path):
     candidate = {
         "full_name": "Taylor Trader",
         "observed_title": "Head of Payments",
-        "opportunity_type": "crypto-payment-infrastructure",
+        "opportunity_type": "crypto_payments_integration",
         "source_url": "https://example.org/team",
         "source_excerpt": "Taylor Trader — Head of Payments",
         "first_observed_at": NOW,
