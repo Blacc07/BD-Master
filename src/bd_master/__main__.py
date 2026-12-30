@@ -1989,8 +1989,12 @@ def main(argv: list[str] | None = None) -> None:
             )
         domain_research = None
         if args.research_domains or args.web_search:
-            domain_research = research_unreviewed_domain_candidates(args.db, limit=args.limit)
-        result = build_discovered_domain_prospect_report(args.db, limit=args.limit)
+            domain_research = research_unreviewed_domain_candidates(
+                args.db, limit=args.limit, pipeline=args.pipeline,
+            )
+        result = build_discovered_domain_prospect_report(
+            args.db, limit=args.limit, pipeline=args.pipeline,
+        )
         if web_search_report is not None:
             result["web_search"] = web_search_report
         if domain_research is not None:
