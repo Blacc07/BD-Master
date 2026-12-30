@@ -217,3 +217,9 @@ def test_automated_research_rejects_malformed_seed_without_network(monkeypatch):
     assert report["company_seeds_rejected"]
     assert report["evidence_records_discovered"] == 0
     assert candidate["company_attribution"]["attribution_status"] == "UNVERIFIED"
+
+
+
+def test_malformed_url_port_is_rejected_as_bad_attribution_evidence():
+    with pytest.raises(TokenCompanyAttributionError, match="safe HTTPS URL"):
+        evidence(source_page_url="https://example.org:invalid/token")
