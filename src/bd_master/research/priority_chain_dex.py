@@ -511,8 +511,14 @@ class PriorityChainDexResearch:
         # This is routing assistance only, never proof of authority or qualification.
         from bd_master.qualification.service_matching import rank_service_contacts
         ranked_contacts = {
-            "hft_market_making": rank_service_contacts(
-                "hft-market-making", people,
+            "hft": rank_service_contacts(
+                "hft-market-making", people, opportunity_type="hft",
+            ),
+            "market_making": rank_service_contacts(
+                "hft-market-making", people, opportunity_type="market_making",
+            ),
+            "cex_dex_liquidity_management": rank_service_contacts(
+                "hft-market-making", people, opportunity_type="market_making",
             ),
             "crypto_payment_infrastructure": rank_service_contacts(
                 "crypto-payment-infrastructure", people,
