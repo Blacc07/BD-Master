@@ -304,3 +304,66 @@ def test_priority_research_routes_aptos_fungible_asset_observations():
     address = "0xabc"
     assert research.fetch_aptos_fungible_asset_observations(address) == ["aptos-fa-observation"]
     assert native.addresses == [address]
+
+
+def test_priority_research_persists_dex_observations_without_qualification_side_effects():
+    class ObservationDex:
+        def fetch_pairs(self, slug, token):
+            return {
+                "observed_at": "2026-12-30T03:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/" + token,
+                "pairs": [{
+                    "dex_id": "uniswap",
+                    "pair_address": "0x" + "b" * 40,
+                    "pair_url": "https://dexscreener.com/ethereum/pair",
+                    "liquidity_usd": 120000.0,
+                    "volume_24h_usd": 45000.0,
+                    "buys_24h": 100,
+                    "sells_24h": 80,
+                    "price_usd": 1.25,
+                }],
+            }
+
+    class EvidenceStore:
+        def __init__(self):
+            self.saved = None
+        def save_market_observations(self, observations):
+            self.saved = observations
+            return list(range(101, 101 + len(observations)))
+
+    store = EvidenceStore()
+    research = PriorityChainDexResearch(ObservationDex())
+    ids = research.persist_dex_market_observations(
+        store, "eip155:1", "0x" + "a" * 40
+    )
+    assert len(ids) == 5
+    assert ids == [101, 102, 103, 104, 105]
+    assert len(store.saved) == 5
+    assert all(row.verification_status == "UNVERIFIED" for row in store.saved)
+
+
+def test_priority_research_does_not_persist_empty_dex_response_as_zero():
+    class EmptyDex:
+        def fetch_pairs(self, slug, token):
+            return {
+                "observed_at": "2026-12-30T03:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/" + token,
+                "pairs": [],
+            }
+
+    class EvidenceStore:
+        def save_market_observations(self, observations):
+            raise AssertionError("empty results must not be persisted")
+
+    research = PriorityChainDexResearch(EmptyDex())
+    assert research.persist_dex_market_observations(
+        EvidenceStore(), "eip155:1", "0x" + "a" * 40
+    ) == []
+
+
+def test_priority_research_requires_repository_persistence_contract():
+    research = PriorityChainDexResearch(FakeDex())
+    with pytest.raises(ValueError, match="repository"):
+        research.persist_dex_market_observations(
+            object(), "eip155:1", "0x" + "a" * 40
+        )
