@@ -352,7 +352,9 @@ class PriorityChainDexResearch:
         Extracted Organization and Person JSON-LD remain review-only.
         """
         from urllib.parse import urlparse
-        from bd_master.research.first_party import inspect_first_party_page
+        from bd_master.research.first_party import (
+            inspect_first_party_page, fetch_discovered_research_pages,
+        )
         from bd_master.new_company_research import extract_organization_identity_candidates
         from bd_master.research.people_discovery import extract_public_people_candidates
 
@@ -417,6 +419,57 @@ class PriorityChainDexResearch:
                 people.extend(people_result.get("candidates", []))
             except (ValueError, OSError, TimeoutError) as exc:
                 failures.append({"website": website, "error_type": type(exc).__name__})
+        page_batch = None
+        if observations:
+            try:
+                # Follow only links discovered on the candidate's own homepage.
+                # Small fixed budget: up to two leadership pages and one each
+                # for issuer registry, market activity and payment infrastructure.
+                page_batch = fetch_discovered_research_pages(
+                    websites[0],
+                    max_per_category=1,
+                    include_categories=[
+                        "issuer_asset_registry", "decision_makers",
+                        "market_activity", "payment_infrastructure",
+                    ],
+                    category_limits={"decision_makers": 2},
+                )
+                for category, records in page_batch.get("pages", {}).items():
+                    for record in records:
+                        observation = record.get("observation")
+                        if not isinstance(observation, dict):
+                            continue
+                        observations.append({
+                            "source_url": observation.get("source_url"),
+                            "page_title": observation.get("page_title"),
+                            "retrieved_at": observation.get("retrieved_at"),
+                            "text_excerpt": observation.get("text", "")[:3000],
+                            "page_category": category,
+                            "review_status": "UNREVIEWED",
+                            "qualification_effect": "NONE",
+                        })
+                        if category == "decision_makers":
+                            people_result = extract_public_people_candidates(
+                                official_website=websites[0],
+                                company_name=str(candidate.get("name") or candidate.get("symbol") or "Unverified project"),
+                                page=observation,
+                            )
+                            people.extend(people_result.get("candidates", []))
+            except (ValueError, OSError, TimeoutError) as exc:
+                failures.append({"website": websites[0], "research_stage": "same_site_page_discovery", "error_type": type(exc).__name__})
+        # De-duplicate explicit public people by normalized name, role and source.
+        unique_people = {}
+        for person in people:
+            if not isinstance(person, dict):
+                continue
+            key = (
+                str(person.get("full_name", "")).strip().casefold(),
+                str(person.get("role", "")).strip().casefold(),
+                str(person.get("source_url", "")).strip(),
+            )
+            if key[0] and key[1]:
+                unique_people[key] = person
+        people = list(unique_people.values())
         chosen = organizations[0] if len(organizations) == 1 else None
         return {
             "identity_research": {
@@ -434,6 +487,9 @@ class PriorityChainDexResearch:
                 "organization_candidates": organizations,
                 "decision_maker_candidates": people,
                 "observations": observations,
+                "same_site_page_research": page_batch,
+                "research_page_count": len(observations),
+                "decision_maker_candidate_count": len(people),
                 "failures": failures,
                 "persisted": False,
                 "qualification_effect": "NONE",
