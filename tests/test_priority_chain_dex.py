@@ -609,7 +609,7 @@ def test_discovered_token_research_extracts_first_party_buying_signal_for_review
         first_party, "inspect_first_party_page",
         lambda *args: page(
             "https://example.org/", "Example Protocol",
-            "Example Protocol is seeking market-making partners for its token markets.",
+            "Example Protocol is seeking liquidity providers for its token markets.",
         ),
     )
     monkeypatch.setattr(
