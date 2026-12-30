@@ -34,6 +34,47 @@ The owner's approval covers real-prospect public-source research, evidence verif
 
 Do not introduce SQL solely as a backup. SQLite remains the operational database. A separate SQL service would require a separately administered instance, credentials, backup/restore ownership and often hosting; it is not the zero-budget default. Use encrypted offline copies for the independent recovery boundary. GitHub's encrypted state branch is operational persistence, not the sole disaster-recovery copy.
 
+### Independent offline backup and fresh-target restore
+
+After the first controlled production run has created `bd-master-state`, perform this on an owner-controlled computer with the repository checked out at the release `main` commit. Use an encrypted removable drive mounted at the destination path below. Keep the production-state key and the new offline-backup passphrase separate; never paste either into chat, commit them, or save them beside the backup.
+
+```bash
+set -euo pipefail
+umask 077
+work="$(mktemp -d)"
+trap 'rm -rf "$work"; unset BD_MASTER_PRODUCTION_STATE_KEY BD_MASTER_BACKUP_PASSPHRASE' EXIT
+
+git fetch origin refs/heads/bd-master-state
+git show FETCH_HEAD:bd_master.sqlite3.gpg > "$work/production-state.gpg"
+
+read -rsp "Production state key: " BD_MASTER_PRODUCTION_STATE_KEY
+printf '\n'
+printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$work/state.key"
+chmod 600 "$work/state.key"
+gpg --batch --yes --pinentry-mode loopback \
+  --passphrase-file "$work/state.key" \
+  --decrypt --output "$work/source.sqlite3" "$work/production-state.gpg"
+python scripts/verify_sqlite_state.py "$work/source.sqlite3"
+
+read -rsp "New independent offline-backup passphrase: " BD_MASTER_BACKUP_PASSPHRASE
+printf '\n'
+export BD_MASTER_BACKUP_PASSPHRASE
+python -m bd_master db-backup \
+  --db "$work/source.sqlite3" \
+  --destination "/media/OWNER/OFFLINE/BD-Master-$(date -u +%Y%m%dT%H%M%SZ).sqlite3.gpg" \
+  --encrypt
+
+backup="$(find /media/OWNER/OFFLINE -maxdepth 1 -type f -name 'BD-Master-*.sqlite3.gpg' -printf '%T@ %p\\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
+test -n "$backup"
+python -m bd_master db-restore \
+  --backup "$backup" \
+  --destination "$work/restored.sqlite3"
+python scripts/verify_sqlite_state.py "$work/restored.sqlite3"
+sha256sum "$backup" > "$backup.sha256"
+```
+
+Replace `/media/OWNER/OFFLINE` with the actual mounted removable-drive directory. The script creates a fresh temporary plaintext workspace, verifies the downloaded state, creates a separately encrypted backup using a new passphrase, restores it to a fresh temporary target, verifies SQLite integrity, and records the encrypted backup hash. The temporary plaintext database and key file are removed on exit. Keep the offline passphrase in a separate offline password manager or sealed recovery record. A successful command run is evidence only when the backup file and checksum are present on the disconnected medium and the operator records the restore result.
+
 ### First-release acceptance sequence
 
 1. PRs #88, #89 and #90 have been integrated into `main` as the current release-candidate head `496aae72eabb8d854bfeafedfea11fd61a88f468`; exact-main CI [#52843219470](https://github.com/Blacc07/BD-Master/actions/runs/52843219470) and isolated restore drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
