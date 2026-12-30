@@ -33,7 +33,10 @@ def test_payment_research_separates_provider_and_potential_buyer(monkeypatch):
     assert company["purchase_intent_confirmed"] is False
     assert company["qualification_effect"] == "NONE"
     assert company["qualification_usable"] is False
-    assert any("stablecoin payment providers" in item["signal_phrase"]\n               for item in company["potential_buyer_findings"][0]["buyer_fit_signals"])
+    assert any(
+        "stablecoin payment providers" in item["signal_phrase"]
+        for item in company["potential_buyer_findings"][0]["buyer_fit_signals"]
+    )
 
 
 def test_payment_research_keeps_companies_with_no_payment_language(monkeypatch):
