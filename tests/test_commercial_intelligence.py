@@ -131,3 +131,28 @@ def test_research_queries_are_service_specific_and_domain_scoped():
 
 def test_candidate_id_is_stable_and_case_insensitive():
     assert candidate_id("Ada", "Example") == candidate_id("ada", "example")
+
+
+def test_hft_and_market_making_have_distinct_role_dictionaries():
+    hft = classify_service_role("Head of Trading", "hft")
+    market_making = classify_service_role("Head of Token Operations", "market_making")
+    assert hft["role_category"] == "decision_maker"
+    assert market_making["role_category"] == "decision_maker"
+    assert classify_service_role("Head of Token Operations", "hft")["role_category"] == "unknown"
+    assert classify_service_role("Head of Trading", "market_making")["role_category"] == "unknown"
+
+
+def test_procurement_candidate_accepts_date_only_publication_and_deadline():
+    result = build_procurement_candidate(
+        company_id="company-1",
+        service_id="hft-market-making",
+        title="External execution RFP",
+        procurement_status="OPEN_RFP",
+        source_url="https://example.org/rfp",
+        excerpt="External execution providers may submit proposals.",
+        observed_at="2026-12-30T12:00:00+00:00",
+        publication_date="2026-12-20",
+        submission_deadline="2027-01-15",
+    )
+    assert result["publication_date"] == "2026-12-20"
+    assert result["submission_deadline"] == "2027-01-15"
