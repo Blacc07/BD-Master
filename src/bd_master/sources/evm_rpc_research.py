@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+from decimal import Decimal
 import re
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
@@ -134,13 +135,13 @@ class EVMTokenContractResearch:
                 decimals = _hex_int(decimals_hex, "decimals")
                 if decimals > 255:
                     raise EVMSourceUnavailable("ERC-20 decimals outside uint8 range")
-                supply = supply_raw / (10 ** decimals)
-                if not math.isfinite(supply):
+                supply = Decimal(supply_raw) / (Decimal(10) ** decimals)
+                if not supply.is_finite():
                     raise EVMSourceUnavailable("Non-finite ERC-20 total supply")
                 rows.append(MarketObservation(
                     **common, metric_name="erc20_total_supply",
                     value=supply, unit="tokens",
                     period_start=None, period_end=retrieved,
-                    methodology=f"ERC-20 totalSupply() raw base units {supply_raw} and decimals {decimals} at latest block {block_number}; raw integer retained here because normalized float may lose uint256 precision; contract-reported supply, not circulating supply.",
+                    methodology=f"ERC-20 totalSupply() raw base units {supply_raw} and decimals {decimals} at latest block {block_number}; exact Decimal value persisted; contract-reported supply, not circulating supply.",
                 ))
         return rows
