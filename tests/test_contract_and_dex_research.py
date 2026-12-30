@@ -410,3 +410,35 @@ def test_dexscreener_pair_provenance_rejects_untrusted_provider_urls(pair_url):
     result = DexScreenerTokenPairs(lambda url: payload).fetch_pairs("ethereum", ADDRESS)
     assert result["pair_count"] == 1
     assert result["pairs"][0]["pair_url"] == result["source_url"]
+
+
+@pytest.mark.parametrize("malformed", [None, "invalid", 17, []])
+def test_dexscreener_pair_parser_treats_malformed_nested_metric_objects_as_unavailable(malformed):
+    payload = [{
+        "chainId": "ethereum",
+        "pairAddress": "0x" + "b" * 40,
+        "baseToken": {"address": ADDRESS},
+        "quoteToken": {"address": "0x" + "c" * 40},
+        "liquidity": malformed,
+        "volume": malformed,
+        "txns": malformed,
+    }]
+    result = DexScreenerTokenPairs(lambda url: payload).fetch_pairs("ethereum", ADDRESS)
+    assert result["pair_count"] == 1
+    pair = result["pairs"][0]
+    assert pair["liquidity_usd"] is None
+    assert pair["volume_24h_usd"] is None
+    assert pair["buys_24h"] is None
+    assert pair["sells_24h"] is None
+
+
+def test_dexscreener_pair_parser_rejects_boolean_pair_creation_timestamp():
+    payload = [{
+        "chainId": "ethereum",
+        "pairAddress": "0x" + "b" * 40,
+        "baseToken": {"address": ADDRESS},
+        "quoteToken": {"address": "0x" + "c" * 40},
+        "pairCreatedAt": True,
+    }]
+    result = DexScreenerTokenPairs(lambda url: payload).fetch_pairs("ethereum", ADDRESS)
+    assert result["pairs"][0]["pair_created_at_ms"] is None
