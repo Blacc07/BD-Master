@@ -45,6 +45,8 @@ from bd_master.new_company_discovery import scan_database as scan_new_company_do
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 from bd_master.sources.token_discovery import PublicTokenDiscovery, DEFAULT_CMC_QUERIES
 from bd_master.token_discovery_cli import write_json_output
+from bd_master.research.token_company_attribution import attach_token_company_attributions
+from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events, link_token_candidate_to_company, list_token_candidate_company_links
 from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
 
@@ -897,6 +899,9 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="CoinMarketCap keyless DEX token-search query; repeat as needed")
     token_discovery.add_argument("--gecko-pages", type=int, default=1,
                                  help="GeckoTerminal pages to fetch (1–10)")
+    token_discovery.add_argument("--cex-orderbooks", action="store_true")
+    token_discovery.add_argument("--attribution-evidence", default=None)
+    token_discovery.add_argument("--company-contacts", action="store_true")
     token_discovery.add_argument("--output", default=None,
                                  help="Optional JSON output path")
     token_discovery.add_argument("--overwrite", action="store_true",
@@ -1682,6 +1687,58 @@ def main(argv: list[str] | None = None) -> None:
             gecko_pages=args.gecko_pages,
             cmc_queries=tuple(args.cmc_query) if args.cmc_query else DEFAULT_CMC_QUERIES,
         )
+        cex_report = None
+        cex_attached = 0
+        if args.cex_orderbooks:
+            symbols = [
+                item.get("token_symbol") for item in batch.candidates
+                if isinstance(item.get("token_symbol"), str)
+            ]
+            discovery = PublicTokenDiscovery()
+            cex_report = discovery.cex_orderbook_research(symbols, max_symbols=20)
+            cex_attached = discovery.attach_cex_orderbook_research(
+                batch.candidates, cex_report, observed_at=batch.observed_at,
+            )
+        attach_token_company_attributions(batch.candidates, [])
+        attribution_report = {
+            "evidence_records_received": 0,
+            "attributions_attached": 0,
+            "evidence_records_rejected": [],
+            "company_attribution_verified_count": 0,
+            "qualification_effect": "NONE",
+        }
+        if args.attribution_evidence:
+            try:
+                evidence_records = json.loads(
+                    Path(args.attribution_evidence).read_text(encoding="utf-8")
+                )
+            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                parser.error(f"Cannot read --attribution-evidence JSON: {type(exc).__name__}")
+            if not isinstance(evidence_records, list):
+                parser.error("--attribution-evidence must contain a JSON array")
+            attribution_report = attach_token_company_attributions(
+                batch.candidates, evidence_records
+            )
+        company_contact_reports = []
+        if args.company_contacts:
+            seen_companies = set()
+            for candidate in batch.candidates:
+                attribution = candidate.get("company_attribution", {})
+                if attribution.get("attribution_status") != "VERIFIED_FIRST_PARTY_TOKEN_COMPANY_RELATIONSHIP":
+                    continue
+                company_name = attribution["company_name"]
+                official_website = attribution["official_website"]
+                key = (company_name.casefold(), official_website.casefold())
+                if key in seen_companies:
+                    continue
+                seen_companies.add(key)
+                company_contact_reports.append(
+                    discover_company_contact_channels(
+                        official_website=official_website,
+                        company_name=company_name,
+                        max_pages=3,
+                    )
+                )
         persistence = None
         if args.persist:
             persistence = persist_token_candidates(
@@ -1691,6 +1748,10 @@ def main(argv: list[str] | None = None) -> None:
             "observed_at": batch.observed_at,
             "candidate_count": len(batch.candidates),
             "source_status": batch.source_status,
+            "cex_orderbook_research": cex_report,
+            "cex_candidates_enriched": cex_attached,
+            "token_company_attribution": attribution_report,
+            "company_contact_research": company_contact_reports,
             "candidates": batch.candidates,
             "persistence": persistence,
             "safety": {
