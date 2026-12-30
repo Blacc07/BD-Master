@@ -117,3 +117,12 @@ python -m bd_master multichain research --network-ids \
 Hyperliquid is accepted in the same discovery command but its perpetual-market data remains on its separate native adapter; it is not treated as a GeckoTerminal pool network.
 
 **Important:** this is an enriched review queue, not a qualified lead export. Token profile/boost metadata and DEX pair metrics cannot prove issuer ownership, that a website belongs to the issuer, company buying intent, commercial capacity or decision-maker identity. The output deliberately sets identity to UNVERIFIED and commercial status to NOT_QUALIFIED. The existing hard qualification engine and its reviewed evidence gates are unchanged. Human/first-party research must close those gaps before any lead can be submitted.
+
+
+## First-party identity and public leadership research (new)
+
+For each bounded DEX Screener token candidate, the research command now considers at most one candidate-provided HTTPS website link (only link types explicitly labelled website/web/official/homepage). It performs one bounded homepage fetch using the existing first-party fetcher's protections: public-host validation, pinned HTTPS connection, same-site redirects, a 1 MB response limit and safe text extraction.
+
+The homepage's same-domain Schema.org Organization records are extracted as identity candidates. Explicit Schema.org Person records with both a name and job title are returned as public decision-maker candidates. Page title and a short text excerpt are retained with the retrieval timestamp.
+
+All these records remain UNREVIEWED, are not persisted, and have no qualification effect. A candidate-provided website is not proof of token issuer ownership; a Schema.org Person record does not prove current employment or buying authority. No email is guessed, no contact is persisted, and no outreach is sent. Malformed, non-HTTPS, credential-bearing or nonstandard-port website URLs are skipped. A failed fetch is reported as unavailable, not as evidence that a project is illegitimate.
