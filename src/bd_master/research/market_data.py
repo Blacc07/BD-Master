@@ -38,11 +38,11 @@ class MarketObservation:
                            "retrieved_at"):
             if not isinstance(getattr(self, field_name), str) or not getattr(self, field_name).strip():
                 raise ValueError(f"{field_name} is required")
-        if self.value is not None and (isinstance(self.value, bool) or not isinstance(self.value, (int, float))):
+        if self.value is not None and (isinstance(self.value, bool) or not isinstance(self.value, (int, float, Decimal))):
             raise ValueError("value must be a finite numeric value or None")
         if self.value is not None:
             import math
-            if not math.isfinite(float(self.value)):
+            if not (self.value.is_finite() if isinstance(self.value, Decimal) else math.isfinite(float(self.value))):
                 raise ValueError("value must be finite")
         if self.verification_status not in VERIFICATION_STATES:
             raise ValueError("unknown verification_status")
