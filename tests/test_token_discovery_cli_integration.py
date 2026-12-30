@@ -8,6 +8,9 @@ def test_main_cli_exposes_token_discovery_with_safe_defaults():
     assert args.query == []
     assert args.output is None
     assert args.overwrite is False
+    assert args.cex_orderbooks is False
+    assert args.attribution_evidence is None
+    assert args.company_contacts is False
 
 
 def test_main_cli_accepts_multiple_token_search_queries():
@@ -59,3 +62,16 @@ def test_main_cli_exposes_first_party_token_research_and_observations():
     ])
     assert observations.token_candidate_command == "observations"
     assert observations.limit == 30
+
+
+
+def test_main_cli_exposes_attribution_and_public_company_contact_research():
+    args = build_parser().parse_args([
+        "token-discovery",
+        "--attribution-evidence", "attribution.json",
+        "--company-contacts",
+        "--cex-orderbooks",
+    ])
+    assert args.attribution_evidence == "attribution.json"
+    assert args.company_contacts is True
+    assert args.cex_orderbooks is True
