@@ -26,3 +26,8 @@ def test_main_cli_exposes_persisted_token_review_queue():
     listing = build_parser().parse_args(["token-candidates", "--limit", "25"])
     assert listing.command == "token-candidates"
     assert listing.limit == 25
+
+    review = build_parser().parse_args(["token-candidates", "set-state", "7", "IN_REVIEW", "--actor", "analyst"])
+    assert review.token_candidate_command == "set-state"
+    assert review.candidate_id == 7
+    assert review.target_state == "IN_REVIEW"
