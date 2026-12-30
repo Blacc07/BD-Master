@@ -163,7 +163,7 @@ def research_registered_company_services(
         "potential_buyer_count": sum(x["potential_buyer_candidate"] for x in results),
         "service_provider_candidate_count": sum(x["service_provider_or_competitor_candidate"] for x in results),
         "qualification_usable": False, "outreach_sent": False,
-        "qualification_usable": False, "outreach_sent": False,\n        "priority_score_meaning": "Research ordering only; not buyer probability, qualification score or purchase intent.",
+        "priority_score_meaning": "Research ordering only; not buyer probability, qualification score or purchase intent.",
         "warnings": [
             "Official-site phrase matches are unreviewed research signals, not proof of live activity or a paid mandate.",
             "Market-making and payment providers may be competitors or partners, not buyers.",
