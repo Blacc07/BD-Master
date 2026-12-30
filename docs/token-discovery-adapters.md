@@ -60,3 +60,44 @@ so page counts should remain conservative.
 
 The system does not send outreach. All discovery and persistence are research
 operations only.
+
+
+## Free web prospect discovery
+
+BD Master now includes the free DuckDuckGo HTML search pattern adapted from
+Duo-machina/ProspectFinder (Apache-2.0; licence retained in
+`licenses/ProspectFinder-APACHE-2.0.txt`). The adapter uses the HTML endpoint
+first and DuckDuckGo Lite as a fallback. It does not fall back to Tavily,
+Serper, Google, or any paid provider.
+
+Run a dry run first:
+
+```bash
+python -m bd_master web-search-discovery --dry-run
+```
+
+Persist the search results as ordinary, unqualified discovery signals:
+
+```bash
+python -m bd_master web-search-discovery --db bd_master.sqlite3
+```
+
+Limit the search to one service pipeline:
+
+```bash
+python -m bd_master web-search-discovery --pipeline market_making_hft
+python -m bd_master web-search-discovery --pipeline crypto_payments
+```
+
+The default run performs up to twelve targeted searches (six per pipeline),
+returns at most ten results per query, waits between queries, deduplicates
+results by pipeline and destination URL, and records source URLs and matched
+search terms. DuckDuckGo can throttle or change its HTML; individual failures
+are isolated and reported. This is a free public-web discovery route, not an
+availability guarantee.
+
+Search results are leads for analyst review, not verified companies or proof
+of purchasing intent. The search command creates no company records, adds no
+qualification evidence, sends no outreach, and uses no paid search API.
+Use the existing signal review and first-party company research workflow before
+promoting any result.
