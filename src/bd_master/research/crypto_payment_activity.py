@@ -167,6 +167,10 @@ def assess_crypto_payment_first_party_observation(
             break
 
     consumer_only = bool(findings) and not business
+    explicit_integration_intent = any(
+        item["signal_category"] == "PAYMENT_INTEGRATION_INTENT"
+        for item in buyer_fit_findings
+    )
     return {
         "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE",
         "source_url": source_url,
@@ -176,7 +180,11 @@ def assess_crypto_payment_first_party_observation(
         "findings": findings,
         "buyer_fit_signal_count": len(buyer_fit_findings),
         "buyer_fit_signals": buyer_fit_findings,
-        "buyer_fit_status": "POTENTIAL_BUYER_REQUIRES_REVIEW" if buyer_fit_findings else "NO_BUYER_SIGNAL_FOUND",
+        "buyer_fit_status": (
+            "POTENTIAL_BUYER_REQUIRES_REVIEW" if explicit_integration_intent else
+            "BUYER_CONTEXT_ONLY" if buyer_fit_findings else "NO_BUYER_SIGNAL_FOUND"
+        ),
+        "explicit_payment_integration_intent": explicit_integration_intent,
         "business_payment_language_found": business,
         "consumer_or_exchange_language_only": consumer_only,
         "assessment": (
