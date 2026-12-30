@@ -89,6 +89,42 @@ def build_prospect_dossier(researched: dict) -> dict:
             "qualification_effect": "NONE",
         })
 
+    external = researched.get("external_corroboration", {})
+    external_candidates = external.get("candidates", []) if isinstance(external, dict) else []
+    if not isinstance(external_candidates, list):
+        external_candidates = []
+    external_observations = []
+    for signal in external_candidates:
+        if not isinstance(signal, dict):
+            continue
+        source_url = _safe_url(signal.get("source_url"))
+        if source_url is None:
+            continue
+        external_observations.append({
+            "source_provider": signal.get("source_name") or "configured_publication_feed",
+            "category": "EXTERNAL_PUBLICATION_SIGNAL",
+            "metric": "candidate_corroboration",
+            "value": {
+                "title": signal.get("title"),
+                "summary": signal.get("summary"),
+                "matched_claims": signal.get("matched_claims", []),
+                "status": signal.get("status", "UNREVIEWED"),
+            },
+            "unit": None,
+            "measurement_period": None,
+            "network": chain,
+            "token_identifier": address,
+            "venue": None,
+            "publisher": signal.get("publisher"),
+            "published_at": signal.get("published_at"),
+            "retrieved_at": signal.get("observed_at"),
+            "source_url": source_url,
+            "review_status": "UNREVIEWED_EXTERNAL_CORROBORATION_CANDIDATE",
+            "qualification_usable": False,
+            "qualification_effect": "NONE",
+        })
+    observations.extend(external_observations)
+
     commercial_claims = first_party.get("commercial_claim_reviews", [])
     if not isinstance(commercial_claims, list):
         commercial_claims = []
@@ -189,12 +225,15 @@ def build_prospect_dossier(researched: dict) -> dict:
         "identity_status": identity.get("status", "UNVERIFIED"),
         "issuer_ownership_status": identity.get("token_issuer_ownership", "UNVERIFIED"),
         "commercial_claim_reviews": commercial_claims,
+        "external_corroboration_candidates": external_candidates,
+        "external_corroboration_candidate_count": len(external_observations),
         "commercial_claim_review_counts_by_pipeline": claim_counts,
         "service_aligned_public_contacts": contact_routes,
         "evidence_observations": observations,
         "reviewer_next_steps": [
             "Independently verify the issuer owns or controls this exact token contract.",
             "Review first-party commercial claims; do not treat them as independent buying signals.",
+            "Review external publication candidates for exact company attribution, publisher ownership, syndication and source independence.",
             "Corroborate market activity and commercial need using independent, attributable sources.",
             "Verify commercial capacity using fresh evidence.",
             "Review the service-aligned public contact and verify current role and authority.",
