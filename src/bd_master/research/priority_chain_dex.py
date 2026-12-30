@@ -190,6 +190,22 @@ class PriorityChainDexResearch:
                 ))
         return observations
 
+    def persist_dex_market_observations(self, repository, network_id: str,
+                                        token_identifier: str) -> list[int]:
+        """Append exact-token DEX observations to the evidence store.
+
+        Empty provider results remain empty and never become zero-valued
+        observations. Persistence does not promote or qualify the token.
+        """
+        if repository is None or not callable(
+            getattr(repository, "save_market_observations", None)
+        ):
+            raise ValueError("repository must support save_market_observations")
+        observations = self.fetch_market_observations(network_id, token_identifier)
+        if not observations:
+            return []
+        return repository.save_market_observations(observations)
+
     def fetch_token_pairs(self, network_id: str, token_identifier: str) -> dict:
         slug = self.provider_slug(network_id)
         result = self.adapter.fetch_pairs(slug, token_identifier)
