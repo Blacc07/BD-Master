@@ -182,6 +182,18 @@ def discover_procurement_candidates(
                 urlparse(official_website).hostname.lower().removeprefix("www."),
             }
             verified_domain = host in trusted
+            # An allowlisted forum proves that the source host is trusted for
+            # this company; it does not prove that every thread on that host is
+            # about this company. Require the target's exact name in the fetched
+            # page before attributing the procurement event to that buyer.
+            company_mentioned = bool(
+                isinstance(company_name, str) and company_name.strip()
+                and re.search(
+                    r"(?<![a-z0-9])" + re.escape(company_name.strip()) + r"(?![a-z0-9])",
+                    page_text, re.IGNORECASE,
+                )
+            )
+            company_attribution_verified = verified_domain and company_mentioned
             candidate = build_procurement_candidate(
                 company_id=company_id,
                 service_id=service_id,
@@ -191,9 +203,9 @@ def discover_procurement_candidates(
                 excerpt=excerpt,
                 observed_at=page["retrieved_at"],
                 publication_date=publication_date,
-                buyer_entity=company_name if verified_domain else None,
+                buyer_entity=company_name if company_attribution_verified else None,
                 source_verified=verified_domain,
-                company_attribution_verified=verified_domain,
+                company_attribution_verified=company_attribution_verified,
                 service_attribution_verified=service_attribution,
                 external_provider_required=True if status in {
                     "OPEN_RFP", "OPEN_TENDER", "ACTIVE_VENDOR_SELECTION",
