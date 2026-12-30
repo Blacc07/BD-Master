@@ -1187,6 +1187,7 @@ def build_parser() -> argparse.ArgumentParser:
     discovered_domain_research.add_argument("--web-search", action="store_true", help="Run free DuckDuckGo domain discovery before first-party research")
     discovered_domain_research.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     discovered_domain_research.add_argument("--max-queries", type=int, default=6, help="Bounded DuckDuckGo query count (1–12)")
+    discovered_domain_research.add_argument("--search-results-per-query", type=int, default=10, help="DuckDuckGo result bound per query (1–20)")
     discovered_domain_research.add_argument("--persist", action="store_true", help="Persist homepage observations and identity candidates; required with --research-domains")
 
     verification_list = subparsers.add_parser(
@@ -1948,7 +1949,7 @@ def main(argv: list[str] | None = None) -> None:
         elif args.action == "web-search":
             result = discover_new_company_domains_from_web(
                 args.db, pipeline=args.pipeline, persist=args.persist,
-                max_queries=args.max_queries, max_results_per_query=args.limit,
+                max_queries=args.max_queries, max_results_per_query=args.search_results_per_query,
                 actor="research_automation",
             )
         else:
@@ -1978,6 +1979,8 @@ def main(argv: list[str] | None = None) -> None:
             parser.error("--research-domains/--web-search requires explicit --persist")
         if not 1 <= args.max_queries <= 12:
             parser.error("--max-queries must be between 1 and 12")
+        if not 1 <= args.search_results_per_query <= 20:
+            parser.error("--search-results-per-query must be between 1 and 20")
         web_search_report = None
         if args.web_search:
             web_search_report = discover_new_company_domains_from_web(
