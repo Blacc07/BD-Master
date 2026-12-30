@@ -69,3 +69,30 @@ def test_new_company_homepage_research_persist_is_explicit(monkeypatch, capsys):
     cli.main(["research-new-company-domain", "7", "--persist"])
     assert calls == [{"persist": True, "actor": "research_automation"}]
     assert json.loads(capsys.readouterr().out)["persisted"] is True
+
+
+
+def test_registered_company_services_initializes_database_before_unified_research(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(cli, "_repository", lambda args: calls.append(("init", args.db)))
+    expected = {
+        "record_type": "REGISTERED_COMPANY_UNIFIED_PROSPECT_REPORT",
+        "company_count": 2,
+        "service_buyer_research_candidate_count": 1,
+        "service_provider_or_competitor_count": 1,
+        "contact_research": {"channels_found": 3},
+    }
+    monkeypatch.setattr(
+        cli, "build_registered_company_prospect_report",
+        lambda database, limit: calls.append(("research", database, limit)) or expected,
+    )
+    cli.main(["research-company-services", "--db", "fresh.sqlite3", "--limit", "12"])
+    output = json.loads(capsys.readouterr().out)
+    assert calls == [
+        ("init", "fresh.sqlite3"),
+        ("research", "fresh.sqlite3", 12),
+    ]
+    assert output["company_count"] == 2
+    assert output["contact_channels_found"] == 3
+    assert output["qualification_effect"] == "NONE"
+    assert output["outreach_sent"] is False
