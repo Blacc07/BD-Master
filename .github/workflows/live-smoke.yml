@@ -39,3 +39,46 @@ jobs:
             --max-research-companies 1 \
             --max-corroboration-articles 1 \
             > "$report" 2>&1
+      - name: Smoke-test free company-domain discovery and first-party research
+        shell: bash
+        run: |
+          set -euo pipefail
+          db="$RUNNER_TEMP/bd-master-domain-smoke.sqlite3"
+          report="$RUNNER_TEMP/bd-master-domain-smoke.json"
+          summary="$RUNNER_TEMP/bd-master-domain-smoke-summary.json"
+          csv="$RUNNER_TEMP/bd-master-domain-smoke.csv"
+          cleanup() { rm -f "$db" "$db-wal" "$db-shm" "$report" "$summary" "$csv"; }
+          trap cleanup EXIT
+          python -m bd_master research-discovered-company-domains \
+            --db "$db" \
+            --limit 3 \
+            --max-queries 1 \
+            --search-results-per-query 3 \
+            --pipeline market_making_hft \
+            --web-search \
+            --persist \
+            --output "$report" \
+            --csv "$csv" \
+            > "$summary"
+          python - "$report" "$summary" "$csv" <<'PY'
+          import json, pathlib, sys
+          report_path, summary_path, csv_path = map(pathlib.Path, sys.argv[1:])
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          summary = json.loads(summary_path.read_text(encoding="utf-8"))
+          assert report.get("qualification_effect") == "NONE", report
+          assert report.get("purchase_intent_confirmed") is False, report
+          assert report.get("outreach_sent") is False, report
+          assert summary.get("qualification_effect") == "NONE", summary
+          assert summary.get("purchase_intent_confirmed") is False, summary
+          assert summary.get("outreach_sent") is False, summary
+          assert csv_path.is_file() and csv_path.stat().st_size > 0
+          print(json.dumps({
+              "web_search_candidates_discovered": summary.get("web_search_candidates_discovered", 0),
+              "domain_candidates_researched": summary.get("domain_candidates_researched", 0),
+              "domain_identity_candidates_found": summary.get("domain_identity_candidates_found", 0),
+              "qualification_effect": "NONE",
+              "purchase_intent_confirmed": False,
+              "outreach_sent": False,
+              "result": "PASS",
+          }, indent=2))
+          PY
