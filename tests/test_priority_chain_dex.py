@@ -721,7 +721,7 @@ def test_discovered_token_research_attaches_external_rss_matches_as_non_qualifyi
         published_at="2026-12-29T12:00:00+00:00",
         observed_at=__import__("datetime").datetime.fromisoformat("2026-12-30T07:00:00+00:00"),
     )
-    monkeypatch.setattr(config, "load_feeds", lambda path: (object(),))
+    monkeypatch.setattr(config, "load_feeds", lambda path: (type("EnabledFeed", (), {"enabled": True})(),))
     class FakeRSS:
         def __init__(self, feeds, **kwargs):
             assert len(feeds) == 1
