@@ -92,3 +92,16 @@ def test_geckoterminal_discovery_bounds_network_count_before_requests():
 def test_geckoterminal_network_map_covers_12_dex_networks_but_not_hyperliquid():
     assert len(NETWORKS) == 12
     assert "hyperliquid" not in NETWORKS
+
+
+def test_geckoterminal_discovery_hard_caps_batches_to_three_networks():
+    cache = FakeCache()
+    adapter = GeckoTerminalPoolDiscovery.__new__(GeckoTerminalPoolDiscovery)
+    adapter._cache = cache
+    try:
+        adapter.discover(["eip155:1"], max_networks=4)
+    except ValueError as exc:
+        assert "between 1 and 3" in str(exc)
+    else:
+        raise AssertionError("unsafe public API batch size was accepted")
+    assert cache.calls == []
