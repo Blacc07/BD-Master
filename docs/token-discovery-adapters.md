@@ -22,13 +22,15 @@ Persist discoveries in the separate review-only SQLite queue:
 ```bash
 python -m bd_master token-discovery --persist --db bd_master.sqlite3
 python -m bd_master token-candidates --db bd_master.sqlite3 --limit 100
+python -m bd_master token-candidates set-state 12 IN_REVIEW --actor analyst --notes "Verify official project identity"
+python -m bd_master token-candidates set-state 12 DISMISSED --actor analyst --notes "No attributable operating company found"
 ```
 
 The persistent queue is deduplicated by chain and token address. Repeat runs
 update last-observed time, merge signal types and source provenance, and retain
 market observations. The queue does not create company rows or discovery
 signals, does not create evidence, and does not qualify or submit prospects.
-Candidate status remains `UNREVIEWED` and `qualification_usable=0`.
+Candidate status starts as `UNREVIEWED`; operators may move it to `IN_REVIEW` or `DISMISSED`. Every actual state change is appended to a review-event history with actor, timestamp and optional notes. Review status never changes `qualification_usable=0`.
 
 ## Meaning and safeguards
 
