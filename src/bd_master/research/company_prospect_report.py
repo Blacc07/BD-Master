@@ -198,12 +198,14 @@ def build_company_prospect_report(
     return {
         "record_type": "ATTRIBUTED_COMPANY_PROSPECT_REPORT",
         "company_count": len(prospects),
-        "service_buyer_research_candidate_count": sum(\n            item.get("company_prospect_status") == "EXPLICIT_SERVICE_BUYER_RESEARCH_CANDIDATE"\n            for item in prospects\n        ),\n        "service_provider_or_competitor_count": sum(\n            item.get("company_prospect_status") == "SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH"\n            for item in prospects\n        ),\n        "auto_qualified_company_prospect_count": sum(
-            item["company_prospect_status"] == "AUTO_QUALIFIED_COMPANY_PROSPECT"
+        "service_buyer_research_candidate_count": sum(
+            item.get("company_prospect_status") == "EXPLICIT_SERVICE_BUYER_RESEARCH_CANDIDATE"
             for item in prospects
         ),
-        "companies_without_decision_makers_retained": True,
-        "companies": prospects,
+        "service_provider_or_competitor_count": sum(
+            item.get("company_prospect_status") == "SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH"
+            for item in prospects
+        ),
         "qualification_effect": "NONE",
         "purchase_intent_confirmed": False,
         "outreach_sent": False,
