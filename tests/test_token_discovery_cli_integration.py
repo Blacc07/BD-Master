@@ -43,3 +43,19 @@ def test_main_cli_exposes_exact_domain_token_company_link():
     assert args.candidate_id == 7
     assert args.company_id == "company-123"
     assert args.actor == "reviewer"
+
+
+def test_main_cli_exposes_first_party_token_research_and_observations():
+    research = build_parser().parse_args([
+        "token-candidates", "--db", "research.sqlite3", "research", "12", "--persist",
+    ])
+    assert research.token_candidate_command == "research"
+    assert research.candidate_id == 12
+    assert research.persist is True
+    assert research.db == "research.sqlite3"
+
+    observations = build_parser().parse_args([
+        "token-candidates", "--db", "research.sqlite3", "observations", "--limit", "30",
+    ])
+    assert observations.token_candidate_command == "observations"
+    assert observations.limit == 30
