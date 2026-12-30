@@ -43,7 +43,7 @@ def test_exact_address_without_explicit_company_name_is_rejected():
 
 
 def test_exact_address_without_explicit_relationship_is_rejected():
-    with pytest.raises(TokenCompanyAttributionError, match="relationship"):
+    with pytest.raises(TokenCompanyAttributionError, match="role"):
         evidence(excerpt=f"Example Foundation documentation lists contract address {ADDRESS} for reference.")
 
 
