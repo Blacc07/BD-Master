@@ -105,8 +105,9 @@ def _run_multichain(args) -> None:
             max_candidates=args.max_candidates,
         )
         dossier_export = None
-        if args.export_dossiers_jsonl:
-            dossier_export = str(export_prospect_dossiers(result, args.export_dossiers_jsonl))
+        export_path = getattr(args, "export_dossiers_jsonl", None)
+        if export_path:
+            dossier_export = str(export_prospect_dossiers(result, export_path))
         if dossier_export:
             result["dossier_export"] = dossier_export
         print(json.dumps(result, indent=2, ensure_ascii=False))
