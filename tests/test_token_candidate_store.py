@@ -168,8 +168,6 @@ def test_token_candidate_can_link_to_existing_company_after_domain_review(tmp_pa
 
 def test_token_candidate_company_link_fails_closed_on_domain_or_review_mismatch(tmp_path):
     import pytest
-    import sqlite3
-
     db = tmp_path / "bd.sqlite3"
     observed = datetime.now(timezone.utc).isoformat()
     row = _candidate()
@@ -181,9 +179,7 @@ def test_token_candidate_company_link_fails_closed_on_domain_or_review_mismatch(
     set_token_candidate_review_status(db, 1, "IN_REVIEW", actor="reviewer")
     with pytest.raises(ValueError, match="domains do not match"):
         link_token_candidate_to_company(db, 1, "company-1", actor="reviewer")
-    connection = sqlite3.connect(db)
-    assert connection.execute("SELECT COUNT(*) FROM token_candidate_company_links").fetchone()[0] == 0
-    connection.close()
+    assert list_token_candidate_company_links(db) == []
 
 
 def test_token_candidate_company_link_rejects_unknown_company(tmp_path):
