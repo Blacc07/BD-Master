@@ -6,6 +6,7 @@ asset discovery, Hyperliquid perpetual data, or issuer attribution.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
 
 from bd_master.research.chain_registry import get_chain
 from bd_master.research.market_data import MarketObservation, compare_cross_venue_observations
@@ -309,6 +310,55 @@ class PriorityChainDexResearch:
         return candidates, added
 
 
+    @staticmethod
+    def _fetch_candidate_market_batch(adapter, candidates: list[dict], *, max_workers: int = 3) -> dict[int, tuple[dict, dict | None]]:
+        """Fetch independent exact-token market lookups concurrently, with a hard worker cap.
+
+        Results are returned in candidate-index order regardless of completion order.
+        A provider failure is retained per candidate as unavailable evidence; it
+        never becomes a zero metric or silently removes the candidate.
+        """
+        if isinstance(max_workers, bool) or not isinstance(max_workers, int) or not 1 <= max_workers <= 4:
+            raise ValueError("max_workers must be between 1 and 4")
+        requests = []
+        for index, candidate in enumerate(candidates):
+            if not isinstance(candidate, dict):
+                continue
+            chain_slug = candidate.get("chain_id")
+            token_address = candidate.get("token_address")
+            if isinstance(chain_slug, str) and isinstance(token_address, str):
+                requests.append((index, chain_slug, token_address))
+        if not requests:
+            return {}
+
+        def fetch_one(item):
+            index, chain_slug, token_address = item
+            try:
+                return index, adapter.fetch_pairs(chain_slug, token_address), None
+            except Exception as exc:
+                return index, {
+                    "source_name": "DEX Screener token-pairs market data",
+                    "chain_id": chain_slug,
+                    "token_address": token_address,
+                    "pair_count": None,
+                    "pairs": [],
+                    "source_failure": type(exc).__name__,
+                }, {
+                    "chain_id": chain_slug,
+                    "token_address": token_address,
+                    "error_type": type(exc).__name__,
+                }
+
+        results = {}
+        with ThreadPoolExecutor(
+            max_workers=min(max_workers, len(requests)),
+            thread_name_prefix="bdm-market",
+        ) as executor:
+            # executor.map preserves input order, making output reproducible.
+            for index, market, failure in executor.map(fetch_one, requests):
+                results[index] = (market, failure)
+        return results
+
     def research_discovered_candidates(
         self, network_ids: list[str], *, include_boosts: bool = True,
         max_candidates: int = 20, include_geckoterminal: bool = False,
@@ -367,6 +417,11 @@ class PriorityChainDexResearch:
                 }
         researched = []
         source_failures = []
+        # DEX lookups are independent and network-bound. Fetch them in a small,
+        # fixed worker pool to reduce wall-clock time without unbounded fan-out.
+        market_batch = self._fetch_candidate_market_batch(
+            self.adapter, candidates[:max_candidates], max_workers=3,
+        )
         # Fetch a bounded sample of configured independent-publication feeds once
         # per research run, then match only explicit candidate identity mentions.
         external_signals = []
@@ -402,31 +457,21 @@ class PriorityChainDexResearch:
                 "error_type": type(exc).__name__,
                 "qualification_effect": "NONE",
             }
-        for candidate in candidates[:max_candidates]:
+        for candidate_index, candidate in enumerate(candidates[:max_candidates]):
             if not isinstance(candidate, dict):
                 continue
             chain_slug = candidate.get("chain_id")
             token_address = candidate.get("token_address")
             if not isinstance(chain_slug, str) or not isinstance(token_address, str):
                 continue
-            try:
-                market = self.adapter.fetch_pairs(chain_slug, token_address)
-            except Exception as exc:
+            market_result = market_batch.get(candidate_index)
+            if market_result is None:
+                continue
+            market, failure = market_result
+            if failure is not None:
                 # A failed provider is an unknown market observation, not zero
                 # activity and not a reason to discard the candidate silently.
-                market = {
-                    "source_name": "DEX Screener token-pairs market data",
-                    "chain_id": chain_slug,
-                    "token_address": token_address,
-                    "pair_count": None,
-                    "pairs": [],
-                    "source_failure": type(exc).__name__,
-                }
-                source_failures.append({
-                    "chain_id": chain_slug,
-                    "token_address": token_address,
-                    "error_type": type(exc).__name__,
-                })
+                source_failures.append(failure)
             pairs = market.get("pairs", [])
             volumes = [p["volume_24h_usd"] for p in pairs if p.get("volume_24h_usd") is not None]
             liquidities = [p["liquidity_usd"] for p in pairs if p.get("liquidity_usd") is not None]
