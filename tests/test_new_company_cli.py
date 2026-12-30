@@ -100,3 +100,28 @@ def test_registered_company_services_initializes_database_before_unified_researc
     assert output["service_pages_fetched"] == 1
     assert output["qualification_effect"] == "NONE"
     assert output["outreach_sent"] is False
+
+
+
+def test_discovered_domain_research_cli_initializes_db_and_keeps_identity_unapproved(monkeypatch, capsys):
+    calls = []
+    expected = {
+        "record_type": "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
+        "company_count": 1,
+        "identity_research": {"identity_candidates_loaded": 1, "company_records_created": 0},
+        "service_buyer_research_candidate_count": 0,
+        "contact_research": {"channels_found": 2},
+    }
+    monkeypatch.setattr(cli, "_repository", lambda args: calls.append(("init", args.db)))
+    monkeypatch.setattr(
+        cli, "build_discovered_domain_prospect_report",
+        lambda database, limit: calls.append(("research", database, limit)) or expected,
+    )
+    cli.main(["research-discovered-company-domains", "--db", "leads.sqlite3", "--limit", "9"])
+    result = json.loads(capsys.readouterr().out)
+    assert calls == [("init", "leads.sqlite3"), ("research", "leads.sqlite3", 9)]
+    assert result["identity_candidates_loaded"] == 1
+    assert result["company_records_created"] == 0
+    assert result["contact_channels_found"] == 2
+    assert result["qualification_effect"] == "NONE"
+    assert result["outreach_sent"] is False
