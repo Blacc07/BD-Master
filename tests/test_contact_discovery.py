@@ -19,6 +19,8 @@ def _page(source_url="https://example.org/contact"):
             {"href": "https://www.linkedin.com/company/example-co", "label": "LinkedIn"},
             {"href": "https://x.com/exampleco", "label": "X"},
             {"href": "https://t.me/exampleco", "label": "Telegram"},
+            {"href": "https://discord.gg/exampleco", "label": "Discord"},
+            {"href": "mailto:partnerships@gmail.com", "label": "Public partnerships Gmail"},
             {"href": "https://www.linkedin.com/in/ada-example", "label": "Personal profile"},
             {"href": "https://attacker.example/company/example", "label": "External company"},
             {"href": "https://example.org/contact?campaign=1", "label": "Tracked contact link"},
@@ -41,6 +43,10 @@ def test_extracts_only_explicit_public_business_channels():
     assert ("PUBLIC_LINKEDIN_PROFILE", "https://www.linkedin.com/company/example-co") in values
     assert ("OFFICIAL_X_PROFILE", "https://x.com/exampleco") in values
     assert ("OFFICIAL_TELEGRAM", "https://t.me/exampleco") in values
+    assert ("OFFICIAL_DISCORD", "https://discord.gg/exampleco") in values
+    assert ("OFFICIAL_WORK_EMAIL", "partnerships@gmail.com") in values
+    gmail = next(item for item in candidates if item["channel_value"] == "partnerships@gmail.com")
+    assert gmail["verification_status"] == "COMPANY_PUBLISHED_PUBLIC_MAILBOX"
     assert not any("ada@example.org" in item["channel_value"] for item in candidates)
     assert not any("attacker.example" in item["channel_value"] for item in candidates)
     assert all(item["review_status"] == "UNREVIEWED" for item in candidates)
