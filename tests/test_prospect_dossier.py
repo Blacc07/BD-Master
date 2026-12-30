@@ -101,3 +101,51 @@ def test_dossier_exposes_pipeline_specific_claim_counts_and_reviewer_actions():
     assert dossier["evidence_checks"]["independent_corroboration"] is False
     assert len(dossier["reviewer_next_steps"]) == 5
     assert dossier["qualification_usable"] is False
+
+
+def test_dossier_reads_canonical_hft_contact_route_from_research_output():
+    data = sample()
+    data["first_party_research"]["service_aligned_public_contacts"] = {
+        "hft_market_making": [{
+            "full_name": "Alex Example", "role": "Head of Trading",
+            "source_url": "https://example.org/team",
+            "service_role_alignment": "HIGH",
+            "buying_authority_established": False,
+        }],
+        "market_making": [],
+        "cex_dex_liquidity_management": [],
+        "crypto_payment_infrastructure": [],
+    }
+    dossier = build_prospect_dossier(data)
+    assert dossier["evidence_checks"]["service_aligned_hft_contact"] is True
+    assert dossier["service_opportunity_reviews"]["market_making_hft"]["high_alignment_public_contact"] is True
+    assert dossier["service_opportunity_reviews"]["market_making_hft"]["status"] == "RESEARCH_ONLY_REVIEW_REQUIRED"
+    assert dossier["qualification_usable"] is False
+
+
+def test_dossier_keeps_market_making_and_payment_opportunities_separate():
+    data = sample()
+    data["first_party_research"]["commercial_claim_reviews"] = [
+        {"pipeline": "market_making_hft", "review_status": "UNREVIEWED_FIRST_PARTY_DISCLOSURE"},
+        {"pipeline": "crypto_payments", "review_status": "UNREVIEWED_FIRST_PARTY_DISCLOSURE"},
+    ]
+    data["first_party_research"]["service_aligned_public_contacts"] = {
+        "hft_market_making": [{
+            "full_name": "Alex Example", "role": "Head of Trading",
+            "source_url": "https://example.org/team", "service_role_alignment": "HIGH",
+        }],
+        "crypto_payment_infrastructure": [{
+            "full_name": "Jamie Example", "role": "Payments Director",
+            "source_url": "https://example.org/team", "service_role_alignment": "HIGH",
+        }],
+    }
+    dossier = build_prospect_dossier(data)
+    market = dossier["service_opportunity_reviews"]["market_making_hft"]
+    payments = dossier["service_opportunity_reviews"]["crypto_payments"]
+    assert market["first_party_claim_count"] == 1
+    assert market["high_alignment_public_contact"] is True
+    assert payments["first_party_claim_count"] == 1
+    assert payments["high_alignment_public_contact"] is True
+    assert market["independent_buying_signal_verified"] is False
+    assert payments["operational_payment_activity_verified"] is False
+    assert dossier["qualification_usable"] is False
