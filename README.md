@@ -374,3 +374,17 @@ gh auth status
 ```
 
 If GitHub CLI is missing, unauthenticated, or the supplied label differs from the verified login, the review command fails closed. This is a CLI-level identity binding, not a complete multi-user authorization service: repository methods can still be called directly by trusted Python code, and anyone with unrestricted database-file access can bypass application-level controls. Production deployment must run reviews through a controlled service identity boundary, restrict direct database access, enforce reviewer roles, and retain independently protected audit backups.
+
+
+## External buying-mandate qualification gate
+
+A company is not a qualified buyer merely because it launches a token, lists on an exchange, hires trading engineers, describes a liquidity problem, announces a partnership, or sells market-making/payment services itself. Those are discovery or review clues only.
+
+Both service pipelines now require a separately reviewed `external_buying_mandate` evidence claim before an autonomous decision can become submission-eligible. The claim must be supported by a fresh, source-attributed excerpt that explicitly shows the prospect is seeking or procuring an outside provider, such as:
+- A published RFP, tender, or request for proposal for market making, external liquidity management, HFT/execution, crypto-payment processing, or payment integration.
+- An explicit statement that the company is seeking, selecting, or appointing an external market maker, liquidity manager, execution provider, or crypto-payment infrastructure vendor.
+- A published vendor-selection or procurement notice naming the relevant external service need.
+
+Generic hiring, token launch/listing, market expansion, product roadmaps, provider-side marketing, a vendor announcing its own partnership, or a company merely describing its existing product cannot satisfy the gate. Such signals can remain in discovery/review queues. The evidence excerpt must establish the buying organisation and its external-provider intent; a matching keyword alone is insufficient.
+
+The gate applies to `market_making_hft` (including HFT, market making and CEX/DEX liquidity management) and `crypto_payments`. Existing identity, activity, independent-source, freshness, confidence, and commercial checks remain in force. Missing buying-mandate evidence blocks submission; a high score cannot override it. This is a qualification control, not an outreach action.
