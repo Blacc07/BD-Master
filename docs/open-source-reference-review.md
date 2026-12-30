@@ -50,3 +50,22 @@ The reference repositories advertise Apache 2.0. This implementation adapts gene
 ## Search accuracy correction
 
 The earlier suggestions named ProspectFinder and Lead Search Agent as though they were verified repository matches. A reproducible exact-name GitHub repository inspection did not establish those as the specific projects previously described. They are therefore withdrawn as implementation references. OpenOutreach / OpenOutFind / OpenOutSend are the verified primary reference set for this review.
+
+
+## One-command BD Master workflow
+
+The same review also identified that BD Master previously exposed discovery and service-prospect construction as separate CLI operations. The new bounded `lead-run` command composes the existing stages without introducing a second research engine:
+
+```bash
+python -m bd_master lead-run --pipeline market_making_hft \
+  --research-contacts \
+  --export-prospects-jsonl out/hft-prospects.jsonl \
+  --export-qualified-jsonl out/hft-qualified.jsonl
+
+python -m bd_master lead-run --pipeline crypto_payments \
+  --research-contacts \
+  --export-prospects-jsonl out/payment-prospects.jsonl \
+  --export-qualified-jsonl out/payment-qualified.jsonl
+```
+
+The command runs the existing bounded discovery/research cycle with persistence enabled, builds service-specific prospect candidates, optionally researches public decision-maker candidates, and writes separate JSONL files for review-required prospects and already-qualified submissions. It reports stage errors and can return a non-zero exit with `--fail-on-error`. It does not run in autonomous analyst-signing mode and never sends outreach.
