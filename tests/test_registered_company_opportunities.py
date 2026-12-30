@@ -207,6 +207,7 @@ def test_discovered_domain_identity_research_runs_without_company_promotion(tmp_
         );
         INSERT INTO new_company_candidates VALUES (7,'exchange.example','market_making_hft');
         INSERT INTO new_company_candidates VALUES (8,'rejected.example','market_making_hft');
+        INSERT INTO new_company_candidates VALUES (9,'payments.example','crypto_payments');
         INSERT INTO new_company_identity_candidates VALUES (
             11,7,'Exchange Example','Exchange Example Ltd','["organization"]',
             'https://exchange.example','https://exchange.example/','2026-12-30T10:00:00+00:00',
@@ -215,6 +216,11 @@ def test_discovered_domain_identity_research_runs_without_company_promotion(tmp_
         INSERT INTO new_company_identity_candidates VALUES (
             12,8,'Rejected Identity','Rejected Ltd','[\"organization\"]',
             'https://rejected.example','https://rejected.example/','2026-12-30T10:00:00+00:00',
+            'SCHEMA_ORG_ORGANIZATION_JSON_LD','UNREVIEWED',0,'2026-12-30T10:00:00+00:00'
+        );
+        INSERT INTO new_company_identity_candidates VALUES (
+            13,9,'Payments Example','Payments Example Ltd','["organization"]',
+            'https://payments.example','https://payments.example/','2026-12-30T10:00:00+00:00',
             'SCHEMA_ORG_ORGANIZATION_JSON_LD','UNREVIEWED',0,'2026-12-30T10:00:00+00:00'
         );
         INSERT INTO new_company_identity_reviews VALUES (1,12,'REJECT');
@@ -229,7 +235,7 @@ def test_discovered_domain_identity_research_runs_without_company_promotion(tmp_
         "candidate_count": 0, "candidates": [], "pages_inspected": 0, "errors": [],
         "outreach_sent": False,
     })
-    report = research.build_discovered_domain_prospect_report(str(db))
+    report = research.build_discovered_domain_prospect_report(str(db), pipeline="market_making_hft")
     assert report["record_type"] == "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH"
     assert report["identity_research"]["identity_candidates_loaded"] == 1
     assert report["identity_research"]["company_records_created"] == 0
@@ -241,6 +247,10 @@ def test_discovered_domain_identity_research_runs_without_company_promotion(tmp_
     assert company["purchase_intent_confirmed"] is False
     assert company["qualification_usable"] is False
     assert report["outreach_sent"] is False
+    payment_identities = research.load_unreviewed_company_identity_candidates(
+        str(db), pipeline="crypto_payments",
+    )
+    assert [item["company_name"] for item in payment_identities] == ["Payments Example"]
 
 
 
@@ -251,14 +261,15 @@ def test_bulk_domain_research_only_fetches_unreviewed_nonqualifying_candidates(t
     connection.execute("""
         CREATE TABLE new_company_candidates(
             candidate_id INTEGER PRIMARY KEY, status TEXT, review_status TEXT,
-            qualification_usable INTEGER
+            qualification_usable INTEGER, pipeline TEXT
         )
     """)
-    connection.executemany("INSERT INTO new_company_candidates VALUES(?,?,?,?)", [
-        (1, "DOMAIN_MENTION_CANDIDATE", "UNREVIEWED", 0),
-        (2, "DOMAIN_MENTION_CANDIDATE", "DISMISSED", 0),
-        (3, "DOMAIN_MENTION_CANDIDATE", "UNREVIEWED", 1),
-        (4, "FETCHED_UNREVIEWED", "UNREVIEWED", 0),
+    connection.executemany("INSERT INTO new_company_candidates VALUES(?,?,?,?,?)", [
+        (1, "DOMAIN_MENTION_CANDIDATE", "UNREVIEWED", 0, "market_making_hft"),
+        (2, "DOMAIN_MENTION_CANDIDATE", "DISMISSED", 0, "market_making_hft"),
+        (3, "DOMAIN_MENTION_CANDIDATE", "UNREVIEWED", 1, "market_making_hft"),
+        (4, "FETCHED_UNREVIEWED", "UNREVIEWED", 0, "market_making_hft"),
+        (5, "DOMAIN_MENTION_CANDIDATE", "UNREVIEWED", 0, "crypto_payments"),
     ])
     connection.commit()
     connection.close()
@@ -270,7 +281,9 @@ def test_bulk_domain_research_only_fetches_unreviewed_nonqualifying_candidates(t
             "identity_candidates_persisted": 1, "persisted": True,
         },
     )
-    result = research.research_unreviewed_domain_candidates(str(db), limit=10)
+    result = research.research_unreviewed_domain_candidates(
+        str(db), limit=10, pipeline="market_making_hft",
+    )
     assert [item[0] for item in calls] == [1]
     assert calls[0][1]["persist"] is True
     assert result["candidate_count"] == 1
@@ -278,3 +291,8 @@ def test_bulk_domain_research_only_fetches_unreviewed_nonqualifying_candidates(t
     assert result["identity_candidates_found"] == 1
     assert result["persisted"] is True
     assert result["qualification_effect"] == "NONE"
+    payment_result = research.research_unreviewed_domain_candidates(
+        str(db), limit=10, pipeline="crypto_payments",
+    )
+    assert [item[0] for item in calls] == [1, 5]
+    assert payment_result["candidate_count"] == 1
