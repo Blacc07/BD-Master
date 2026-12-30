@@ -99,3 +99,10 @@ research findings, verification statuses and safety metadata. The CSV output is
 spreadsheet-friendly and includes prospect status, service-research priority,
 provider/buyer distinctions and published contact channels. Output files are
 created without silently overwriting an existing file.
+
+Score interpretation: the unified report keeps `priority_score` (token market-gap
+score, only when exact token/company attribution exists) separate from
+`service_research_priority_score` (company website research ordering). The latter
+is not a buyer-probability or market-gap score. Company service-only records are
+labelled `COMPANY_SERVICE_RESEARCH_ONLY` when no buyer/provider signal is found;
+they are not falsely labelled token-attributed companies.
