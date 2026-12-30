@@ -34,7 +34,7 @@ def test_github_research_uses_only_officially_linked_org_and_keeps_contributors_
         },
         fetch_json=fetch,
     )
-    assert report["organisation_count"] == 2
+    assert report["organisation_count"] == 1
     verified = next(x for x in report["observations"] if x["github_org_url"] == "https://github.com/acme")
     contributor = verified["repositories"][0]["contributors"][0]
     assert contributor["relationship_type"] == "PUBLIC_REPOSITORY_CONTRIBUTOR"

@@ -109,6 +109,17 @@ python -m bd_master commercial-intelligence export-brief COMPANY_ID \
 
 The brief includes service/opportunity, procurement lifecycle and buying-intent status, exact source evidence, people candidates, decision-maker profile URLs explicitly linked from official pages, cross-company role-history observations, public contact channels, existing providers and commercial signals. Profile URLs are separate columns so a human can inspect the source profile without the system scraping it. Every candidate remains unreviewed and non-qualifying; the export is an internal research handoff, not an outreach authorization.
 
+## GitHub ecosystem research
+
+Inspect public GitHub organisation and repository information only when the organisation URL is explicitly linked from the verified official homepage:
+
+```bash
+python -m bd_master commercial-intelligence github-research COMPANY_ID --max-repos 5
+python -m bd_master commercial-intelligence github-list COMPANY_ID
+```
+
+The adapter verifies the organisation through GitHub's public organisation endpoint, checks an organisation website link against the recorded company domain when available, and records public repositories, contributor counts and release authors. Contributor/release activity is a project relationship observation only: it does not establish employment, founder status, executive authority or buying authority. It never harvests email addresses or scrapes personal profile pages. Records remain immutable, unreviewed and non-qualifying.
+
 ## Existing providers and raw commercial signals
 
 Use the JSON ingestion commands for independently inspected, source-backed observations:

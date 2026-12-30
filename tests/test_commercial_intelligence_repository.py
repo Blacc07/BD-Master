@@ -378,3 +378,41 @@ def test_person_position_history_rejects_invalid_role_dates(tmp_path):
     }
     with pytest.raises(ValueError, match="cannot precede"):
         repo.save_person_relationship_candidates(company.company_id, "hft-market-making", [candidate])
+
+
+
+def test_github_ecosystem_observation_is_persisted_unreviewed_and_immutable(tmp_path):
+    repo, company = make_repo(tmp_path)
+    observation = {
+        "record_type": "GITHUB_ECOSYSTEM_RESEARCH",
+        "official_website": company.website,
+        "official_link_source_url": "https://example.org/",
+        "observed_at": NOW,
+        "observations": [{
+            "github_org_url": "https://github.com/example-org",
+            "identity_status": "VERIFIED_BY_OFFICIAL_SITE_LINK",
+            "repositories": [{
+                "name": "example-org/protocol",
+                "contributors": [{
+                    "name": "dev-one",
+                    "relationship_type": "PUBLIC_REPOSITORY_CONTRIBUTOR",
+                    "role_category": "COMMUNITY_CONTRIBUTOR",
+                    "role_status": "UNKNOWN",
+                    "decision_authority_status": "UNKNOWN",
+                }],
+            }],
+        }],
+        "qualification_effect": "NONE",
+    }
+    assert repo.save_github_ecosystem_observation(company.company_id, observation) == 1
+    rows = repo.list_github_ecosystem_observations(company.company_id)
+    assert len(rows) == 1
+    assert rows[0]["review_status"] == "UNREVIEWED"
+    assert rows[0]["qualification_effect"] == "NONE"
+    contributor = rows[0]["observation"]["observation"]["repositories"][0]["contributors"][0]
+    assert contributor["role_category"] == "COMMUNITY_CONTRIBUTOR"
+    with repo._connect() as connection:
+        with pytest.raises(Exception, match="immutable"):
+            connection.execute(
+                "UPDATE github_ecosystem_observations SET review_status='APPROVED' WHERE observation_id=1"
+            )
