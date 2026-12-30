@@ -81,3 +81,39 @@ def test_procurement_candidate_rejects_opportunity_service_mismatch(tmp_path):
             "service_attribution_verified": True,
             "opportunity_type": "hft",
         })
+
+
+
+def test_export_brief_includes_source_backed_cross_company_role_history(tmp_path):
+    repo = SQLiteRepository(tmp_path / "brief-history.sqlite3")
+    company = Company("Example Protocol", "https://example.org")
+    other = Company("Second Protocol", "https://second.example")
+    repo.save_company(company)
+    repo.save_company(other)
+    profile = "https://www.linkedin.com/in/ada-example"
+    repo.save_person_relationship_candidates(company.company_id, "crypto-payment-infrastructure", [{
+        "full_name": "Ada Example", "observed_title": "Head of Payments",
+        "opportunity_type": "crypto_payments_integration",
+        "source_url": "https://example.org/team",
+        "source_excerpt": "Ada Example — Head of Payments",
+        "profile_urls": [profile],
+        "first_observed_at": "2026-12-30T12:00:00+00:00",
+        "last_verified_at": "2026-12-30T12:00:00+00:00",
+    }])
+    repo.save_person_relationship_candidates(other.company_id, "hft-market-making", [{
+        "full_name": "Ada Example", "observed_title": "Founder and CEO",
+        "opportunity_type": "hft",
+        "source_url": "https://second.example/team",
+        "source_excerpt": "Ada Example — Founder and CEO",
+        "profile_urls": [profile],
+        "first_observed_at": "2026-12-30T12:00:00+00:00",
+        "last_verified_at": "2026-12-30T12:00:00+00:00",
+    }])
+    destination = tmp_path / "brief-history.csv"
+    export_commercial_intelligence_brief(repo, company.company_id, destination)
+    with destination.open(encoding="utf-8", newline="") as handle:
+        row = next(csv.DictReader(handle))
+    assert "Second Protocol" in row["decision_maker_role_history"]
+    assert "Founder and CEO" in row["decision_maker_role_history"]
+    assert "UNKNOWN" in row["decision_maker_role_history"]
+    assert "start unknown" in row["decision_maker_role_history"]

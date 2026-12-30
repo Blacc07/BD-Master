@@ -37,7 +37,7 @@ python -m bd_master commercial-intelligence people-list COMPANY_ID
 
 The workflow discovers relevant same-site links from the official homepage, fetches a bounded set of team/leadership/about pages, extracts explicit Person JSON-LD and narrowly formatted visible name/title pairs, and records exact source excerpts. Add `--search-fallback` to use free DuckDuckGo results only to locate additional same-site official pages when the homepage link index is insufficient; every result is revalidated and fetched through the shared SSRF-resistant first-party reader, and snippets or external profile pages are never treated as evidence. It does not infer employment from GitHub commits or generic page mentions. New candidates are stored as person/company/service relationships and are not automatically promoted to the existing contacts table.
 
-The current first release does not yet include a public search-engine fallback for founder names, a GitHub contributor adapter, a complete person entity/position history across unrelated companies, or a protected reviewer action for the new relationship records. Those remain implementation items; the CLI does not claim them as complete.
+The first-party founder workflow now has an optional bounded public-search fallback (`--search-fallback`): search results locate same-site official pages only, and snippets/external profiles are never evidence. Cross-company role history is stored separately and linked only by an exact professional profile URL explicitly linked from an official page; same-name people are not merged. Inspect a linked identity with `python -m bd_master commercial-intelligence person-history "profile:https://www.linkedin.com/in/example"`. Role dates and current/former status remain unknown unless explicitly supplied with source evidence. Independent current-employment verification, a GitHub ecosystem adapter, and protected reviewer actions for the new relationship/history records remain outstanding.
 
 ## Public contact-channel waterfall
 
@@ -107,7 +107,7 @@ python -m bd_master commercial-intelligence export-brief COMPANY_ID \
   --output exports/company-commercial-brief.csv
 ```
 
-The brief includes service/opportunity, procurement lifecycle and buying-intent status, exact source evidence, people candidates, decision-maker profile URLs explicitly linked from official pages, public contact channels, existing providers and commercial signals. Profile URLs are separate columns so a human can inspect the source profile without the system scraping it. Every candidate remains unreviewed and non-qualifying; the export is an internal research handoff, not an outreach authorization.
+The brief includes service/opportunity, procurement lifecycle and buying-intent status, exact source evidence, people candidates, decision-maker profile URLs explicitly linked from official pages, cross-company role-history observations, public contact channels, existing providers and commercial signals. Profile URLs are separate columns so a human can inspect the source profile without the system scraping it. Every candidate remains unreviewed and non-qualifying; the export is an internal research handoff, not an outreach authorization.
 
 ## Existing providers and raw commercial signals
 
