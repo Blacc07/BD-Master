@@ -162,7 +162,7 @@ def research_registered_company_services(
         "company_count": len(results), "companies": results,
         "potential_buyer_count": sum(x["potential_buyer_candidate"] for x in results),
         "service_provider_candidate_count": sum(x["service_provider_or_competitor_candidate"] for x in results),
-        "purchase_intent_confirmed": False, "qualification_effect": "NONE",
+        "qualification_usable": False, "outreach_sent": False,
         "qualification_usable": False, "outreach_sent": False,\n        "priority_score_meaning": "Research ordering only; not buyer probability, qualification score or purchase intent.",
         "warnings": [
             "Official-site phrase matches are unreviewed research signals, not proof of live activity or a paid mandate.",
