@@ -101,3 +101,22 @@ def test_unknown_evidence_and_contacts_receive_no_score_credit():
     assert decision["score_breakdown"]["evidence_quality"] == 0
     assert decision["score_breakdown"]["freshness"] == 0
     assert decision["score_breakdown"]["public_contact_availability"] == 0
+
+
+def test_wide_cex_spread_or_thin_depth_creates_market_making_signal():
+    result = detect_market_gap_signals(
+        {"market_observations": {
+            "cex_spread_bps_max": 175,
+            "cex_depth_1pct_usd_min": 18_000,
+        }},
+        observed_at="2026-12-30T12:00:00+00:00",
+    )
+    signal = next(item for item in result["signals"] if item["code"] == "CEX_WIDE_SPREAD_OR_THIN_DEPTH")
+    assert signal["severity"] == "MEDIUM"
+    assert signal["service_opportunity"] == "CEX_MARKET_MAKING_AND_LIQUIDITY"
+    assert result["automated_prospect_decision"]["status"] == "AUTO_QUALIFIED_PROSPECT"
+
+
+def test_missing_cex_book_metrics_do_not_create_a_cex_signal():
+    result = detect_market_gap_signals({"market_observations": {}}, observed_at="2026-12-30T12:00:00+00:00")
+    assert not any(item["code"] == "CEX_WIDE_SPREAD_OR_THIN_DEPTH" for item in result["signals"])
