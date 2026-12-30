@@ -20,16 +20,16 @@ from bd_master.research.first_party import inspect_first_party_page
 # not evidence of buying intent or a qualification decision.
 _SERVICE_PHRASES = {
     "market_making_hft": (
-        "market making", "market makers", "market maker", "order book", "trading infrastructure",
+        "market making", "market maker", "order book", "trading infrastructure",
         "algorithmic trading", "high frequency trading", "hft",
     ),
     "cex_dex_liquidity": (
-        "liquidity providers", "liquidity provider", "liquidity provision", "liquidity mining",
+        "liquidity provider", "liquidity provision", "liquidity mining",
         "exchange listing", "centralized exchange", "decentralized exchange",
         "dex liquidity", "cex liquidity", "liquidity pool", "token launch",
     ),
     "crypto_payments": (
-        "accept crypto", "accept cryptocurrency", "crypto payments", "crypto payment provider", "crypto payment providers", "stablecoin payment provider",
+        "accept crypto", "accept cryptocurrency", "crypto payments",
         "stablecoin payments", "merchant payments", "crypto checkout",
         "payment gateway", "payment integration", "pay with crypto",
     ),
@@ -79,114 +79,6 @@ def extract_service_interest_signals(text: str, *, max_per_pipeline: int = 8) ->
     return found
 
 
-# Intent language is deliberately separate from capability language. A project
-# saying it provides liquidity is not a prospect needing liquidity services.
-_DEMAND_PATTERNS = {
-    "market_making_hft": (
-        r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:market[- ]making partner|market makers?|liquidity providers?|trading partner)\b",
-        r"\b(?:market makers?|market[- ]making partner|liquidity providers?)\b.{0,80}\b(?:wanted|needed|sought)\b",
-    ),
-    "cex_dex_liquidity": (
-        r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:liquidity providers?|liquidity partner|exchange liquidity|market makers?)\b",
-        r"\b(?:liquidity providers?|liquidity partner)\b.{0,80}\b(?:wanted|needed|sought)\b",
-    ),
-    "crypto_payments": (
-        r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:crypto payment provider|stablecoin payment provider|payment gateway|payment processor|crypto checkout integration)\b",
-        r"\b(?:integrate|integration with|partner with|connect to)\b.{0,80}\b(?:crypto payment|stablecoin payment|payment gateway|payment processor)\b",
-    ),
-}
-_PARTNERSHIP_PATTERNS = {
-    "market_making_hft": (r"\b(?:market[- ]making|market makers?|liquidity providers?)\b.{0,70}\b(?:partnership|partner|RFP|request for proposal)\b",),
-    "cex_dex_liquidity": (r"\b(?:liquidity|exchange)\b.{0,70}\b(?:partner|partnership|provider|RFP|request for proposal)\b",),
-    "crypto_payments": (r"\b(?:crypto|stablecoin) payments?\b.{0,70}\b(?:partner|partnership|provider|integration)\b", r"\b(?:partnership|partner with|partnering with)\b.{0,70}\b(?:crypto|stablecoin) payments?\b"),
-}
-_NEGATION_PATTERN = re.compile(
-    r"\b(?:not|never|no longer|without|do not|don't|does not|doesn't|cannot|can't)\b.{0,70}$",
-    re.IGNORECASE,
-)
-
-
-def analyze_commercial_intent(text: str, *, max_evidence_per_pipeline: int = 8) -> dict:
-    """Classify first-party language without treating capability as buying intent.
-
-    The returned tier is a research prioritization hint only. It is never
-    qualification evidence, a company score, or proof of an active procurement.
-    """
-    if not isinstance(text, str):
-        raise ValueError("Page text must be a string")
-    if isinstance(max_evidence_per_pipeline, bool) or not isinstance(max_evidence_per_pipeline, int) or not 1 <= max_evidence_per_pipeline <= 20:
-        raise ValueError("max_evidence_per_pipeline must be between 1 and 20")
-    sentences = [re.sub(r"\s+", " ", part).strip() for part in re.split(r"(?<=[.!?])\s+|[\r\n]+", text)]
-    result = {}
-    for pipeline in _SERVICE_PHRASES:
-        entries = []
-        for sentence in sentences:
-            if not sentence or len(sentence) > 3000:
-                continue
-            lowered = sentence.casefold()
-            category = None
-            matched = None
-            for pattern in _DEMAND_PATTERNS[pipeline]:
-                match = re.search(pattern, lowered, re.IGNORECASE)
-                if match:
-                    category, matched = "explicit_demand_language", match.group(0)
-                    break
-            if category is None:
-                for pattern in _PARTNERSHIP_PATTERNS[pipeline]:
-                    match = re.search(pattern, lowered, re.IGNORECASE)
-                    if match:
-                        category, matched = "partnership_or_integration_language", match.group(0)
-                        break
-            if category is None:
-                for phrase in _SERVICE_PHRASES[pipeline]:
-                    match = re.search(r"(?<![a-z0-9])" + re.escape(phrase) + r"(?![a-z0-9])", lowered)
-                    if match:
-                        category, matched = "capability_or_topic_mention", phrase
-                        break
-            if category is None:
-                continue
-            prefix = lowered[:lowered.find(matched.casefold())].strip()
-            if _NEGATION_PATTERN.search(prefix):
-                category = "negated_or_unavailable"
-            # Hiring is not demand for an outsourced BD service.
-            if re.search(r"\b(?:hiring|careers|job opening|join our team|we are recruiting)\b", lowered):
-                category = "employment_signal_not_service_demand"
-            weight = {
-                "explicit_demand_language": 3,
-                "partnership_or_integration_language": 2,
-                "capability_or_topic_mention": 0,
-                "negated_or_unavailable": 0,
-                "employment_signal_not_service_demand": 0,
-            }[category]
-            entries.append({
-                "category": category,
-                "matched_text": matched[:160],
-                "excerpt": sentence[:360],
-                "research_weight": weight,
-                "qualification_usable": False,
-            })
-            if len(entries) >= max_evidence_per_pipeline:
-                break
-        if entries:
-            demand_count = sum(1 for item in entries if item["category"] == "explicit_demand_language")
-            partner_count = sum(1 for item in entries if item["category"] == "partnership_or_integration_language")
-            if demand_count:
-                tier = "EXPLICIT_DEMAND_LANGUAGE"
-            elif partner_count:
-                tier = "PARTNERSHIP_OR_INTEGRATION_LANGUAGE"
-            else:
-                tier = "CAPABILITY_OR_TOPIC_ONLY"
-            result[pipeline] = {
-                "tier": tier,
-                "explicit_demand_count": demand_count,
-                "partnership_or_integration_count": partner_count,
-                "evidence": entries,
-                "research_only": True,
-                "qualification_usable": False,
-            }
-    return result
-
-
 def research_token_candidate(
     database_path: str | Path,
     candidate_id: int,
@@ -220,7 +112,6 @@ def research_token_candidate(
         page = inspect_first_party_page(website, website, purpose="company")
         identity_candidates = extract_organization_identity_candidates(page, domain)
         service_signals = extract_service_interest_signals(page.get("text", ""))
-        commercial_intent = analyze_commercial_intent(page.get("text", ""))
         observation = {
             "token_candidate_id": candidate_id,
             "chain_id": candidate["chain_id"],
@@ -233,7 +124,6 @@ def research_token_candidate(
             "retrieved_at": page["retrieved_at"],
             "identity_candidates": identity_candidates,
             "service_interest_signals": service_signals,
-            "commercial_intent": commercial_intent,
             "review_status": "UNREVIEWED",
             "qualification_usable": False,
             "qualification_effect": "NONE",
