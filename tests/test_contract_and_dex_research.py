@@ -464,7 +464,7 @@ def test_dexscreener_market_metrics_preserve_decimal_string_precision():
     assert pair["price_usd"] == Decimal(raw_price)
     assert pair["liquidity_usd"] == Decimal(raw_price)
     assert pair["volume_24h_usd"] == Decimal(raw_price)
-\n
+
 
 def test_public_json_reader_retries_rate_limit_with_bounded_retry_after(monkeypatch):
     from decimal import Decimal
