@@ -87,15 +87,21 @@ def _signed_automated_decision(decision: dict) -> dict:
 def _run_discovery(args) -> None:
     pipeline = Pipeline(args.pipeline) if args.pipeline else None
     adapter = RSSDiscoveryAdapter(load_feeds(args.config))
-    signals = adapter.discover(pipeline)
+    report = adapter.discover_with_report(pipeline)
+    signals = report["signals"]
     inserted = 0
-    if not args.dry_run:
+    if not args.dry_run and signals:
         inserted = _repository(args).save_signals(signals)
     print(json.dumps({
+        "run_status": report["status"],
+        "selected_feed_count": report["selected_feed_count"],
+        "completed_feed_count": report["completed_feed_count"],
+        "unavailable_feed_count": report["unavailable_feed_count"],
         "discovered": len(signals),
         "newly_persisted": inserted,
         "database": None if args.dry_run else args.db,
         "dry_run": args.dry_run,
+        "feeds": report["feeds"],
         "signals": [
             {
                 "signal_id": signal.signal_id,
@@ -114,6 +120,8 @@ def _run_discovery(args) -> None:
             } for signal in signals
         ],
     }, indent=2, ensure_ascii=False))
+    if args.fail_on_error and report["unavailable_feed_count"]:
+        raise SystemExit(2)
 
 
 def _run_review(args) -> None:
@@ -803,6 +811,7 @@ def build_parser() -> argparse.ArgumentParser:
     discover.add_argument("--config", default="config/sources.toml")
     discover.add_argument("--db", default="bd_master.sqlite3")
     discover.add_argument("--dry-run", action="store_true")
+    discover.add_argument("--fail-on-error", action="store_true", help="Exit non-zero if any feed is unavailable")
 
     review = subparsers.add_parser("review", help="Inspect and review stored discovery signals")
     review.add_argument("--db", default="bd_master.sqlite3")
