@@ -593,3 +593,60 @@ def test_discovered_token_research_fetches_bounded_same_site_commercial_and_team
     }
     assert research["qualification_effect"] == "NONE"
     assert research["persisted"] is False
+
+
+def test_discovered_token_research_extracts_first_party_buying_signal_for_review_only(monkeypatch):
+    from bd_master.research import first_party, people_discovery
+    from bd_master import new_company_research
+
+    def page(url, title, body):
+        return {
+            "source_url": url, "page_title": title, "text": body,
+            "retrieved_at": "2026-12-30T07:00:00+00:00",
+            "structured_data": [],
+        }
+    monkeypatch.setattr(
+        first_party, "inspect_first_party_page",
+        lambda *args: page(
+            "https://example.org/", "Example Protocol",
+            "Example Protocol is seeking market-making partners for its token markets.",
+        ),
+    )
+    monkeypatch.setattr(
+        first_party, "fetch_discovered_research_pages",
+        lambda *args, **kwargs: {
+            "candidate_pages_attempted": 1, "candidate_pages_fetched": 1,
+            "pages": {"market_activity": [{
+                "observation": page(
+                    "https://example.org/markets", "Markets",
+                    "We are expanding trading pairs and seeking liquidity providers.",
+                )
+            }]},
+            "qualification_effect": "NONE",
+        },
+    )
+    monkeypatch.setattr(
+        new_company_research, "extract_organization_identity_candidates",
+        lambda page, domain: [{
+            "company_name": "Example Protocol",
+            "official_website": "https://example.org",
+        }],
+    )
+    monkeypatch.setattr(
+        people_discovery, "extract_public_people_candidates",
+        lambda **kwargs: {"candidates": []},
+    )
+    result = PriorityChainDexResearch._research_candidate_first_party({
+        "name": "Example Protocol",
+        "links": [{"type": "website", "url": "https://example.org"}],
+    })
+    reviews = result["first_party_research"]["commercial_claim_reviews"]
+    assert reviews
+    assert all(item["review_status"] == "UNREVIEWED_FIRST_PARTY_DISCLOSURE" for item in reviews)
+    assert all(item["independent_corroboration"] is False for item in reviews)
+    assert all(item["qualification_effect"] == "NONE" for item in reviews)
+    assert any(
+        claim["claim"] == "buying_signals"
+        for item in reviews if item["pipeline"] == "market_making_hft"
+        for claim in item["claims"]
+    )
