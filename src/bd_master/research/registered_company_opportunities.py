@@ -10,7 +10,7 @@ from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 
-_CATEGORIES = ["company", "product", "institutional", "market_activity", "payment_infrastructure"]
+_CATEGORIES = ["market_activity", "payment_infrastructure"]
 
 def _assessment_observation(raw: dict) -> dict:
     return {
@@ -69,7 +69,7 @@ def research_registered_company_services(
                     obs = _assessment_observation(raw)
                     item["pages_assessed"] += 1
                     try:
-                        if category in {"company", "product", "institutional", "market_activity"}:
+                        if category == "market_activity":
                             hft = assess_hft_first_party_observation(obs, official_website=website)
                             if hft["findings"]:
                                 item["hft_activity_findings"].append({
