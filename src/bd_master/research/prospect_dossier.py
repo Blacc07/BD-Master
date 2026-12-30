@@ -89,13 +89,40 @@ def build_prospect_dossier(researched: dict) -> dict:
             "qualification_effect": "NONE",
         })
 
+    commercial_claims = first_party.get("commercial_claim_reviews", [])
+    if not isinstance(commercial_claims, list):
+        commercial_claims = []
+    for review in commercial_claims:
+        if not isinstance(review, dict):
+            continue
+        claims = review.get("claims")
+        if not isinstance(claims, list):
+            continue
+        for claim in claims:
+            if not isinstance(claim, dict):
+                continue
+            observations.append({
+                "source_provider": "candidate_first_party_website",
+                "category": "FIRST_PARTY_COMMERCIAL_DISCLOSURE",
+                "metric": claim.get("claim"),
+                "value": claim.get("evidence_excerpt") or claim.get("matched_text"),
+                "unit": None,
+                "measurement_period": None,
+                "network": chain,
+                "token_identifier": address,
+                "venue": None,
+                "service_pipeline": review.get("pipeline"),
+                "retrieved_at": review.get("retrieved_at"),
+                "source_url": _safe_url(review.get("source_url")),
+                "review_status": "UNREVIEWED_FIRST_PARTY_DISCLOSURE",
+                "independent_corroboration": False,
+                "qualification_effect": "NONE",
+            })
+
     missing = list(researched.get("commercial_qualification", {}).get("missing_requirements", []))
     contact_routes = first_party.get("service_aligned_public_contacts", {})
     if not isinstance(contact_routes, dict):
         contact_routes = {}
-    commercial_claims = first_party.get("commercial_claim_reviews", [])
-    if not isinstance(commercial_claims, list):
-        commercial_claims = []
     claim_counts = {
         pipeline: sum(
             1 for item in commercial_claims
