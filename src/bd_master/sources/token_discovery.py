@@ -306,7 +306,7 @@ class PublicTokenDiscovery:
                 chain, address = row.get("chain_id"), row.get("token_address")
                 if not chain or not address:
                     continue
-                key = f"{chain.lower()}:{address.lower()}"
+                key = f"{chain.lower()}:{address.lower() if address.lower().startswith('0x') else address}"
                 if key not in merged:
                     if len(merged) >= MAX_CANDIDATES:
                         continue
