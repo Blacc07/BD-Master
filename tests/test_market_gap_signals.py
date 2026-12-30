@@ -1,0 +1,57 @@
+import pytest
+
+from bd_master.research.market_gap_signals import detect_market_gap_signals
+
+
+def _candidate(**metrics):
+    return {"market_observations": metrics}
+
+
+def test_large_cap_low_volume_flags_market_making_opportunity():
+    result = detect_market_gap_signals(_candidate(
+        market_cap_usd=100_000_000, volume_24h_usd=500_000,
+        liquidity_usd=2_000_000,
+    ))
+    codes = {row["code"] for row in result["signals"]}
+    assert "LARGE_CAP_LOW_TRADING_TURNOVER" in codes
+    assert result["review_status"] == "UNREVIEWED"
+    assert result["qualification_usable"] is False
+    assert result["qualification_effect"] == "NONE"
+
+
+def test_low_pool_liquidity_relative_to_cap_is_flagged():
+    result = detect_market_gap_signals(_candidate(
+        market_cap_usd=50_000_000, volume_24h_usd=4_000_000,
+        liquidity_usd=100_000,
+    ))
+    assert "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP" in {
+        row["code"] for row in result["signals"]
+    }
+
+
+def test_high_turnover_to_liquidity_is_flagged():
+    result = detect_market_gap_signals(_candidate(
+        volume_24h_usd=2_000_000, liquidity_usd=100_000,
+    ))
+    assert "HIGH_VOLUME_TO_POOL_LIQUIDITY" in {
+        row["code"] for row in result["signals"]
+    }
+
+
+def test_fdv_is_never_used_as_market_cap_substitute():
+    result = detect_market_gap_signals(_candidate(
+        fdv_usd=100_000_000, volume_24h_usd=10_000,
+        liquidity_usd=100_000,
+    ))
+    assert result["signals"] == []
+    assert result["metrics_used"]["volume_to_market_cap_ratio"] is None
+    assert any("Only FDV" in item for item in result["limitations"])
+
+
+@pytest.mark.parametrize("bad", [True, -1, float("nan"), "not-a-number"])
+def test_invalid_market_metrics_are_ignored(bad):
+    result = detect_market_gap_signals(_candidate(
+        market_cap_usd=bad, volume_24h_usd=100,
+    ))
+    assert result["signals"] == []
+    assert result["metrics_used"]["market_cap_usd"] is None
