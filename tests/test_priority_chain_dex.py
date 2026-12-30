@@ -847,3 +847,71 @@ def test_gecko_discovery_network_limit_is_validated_before_fetch(monkeypatch):
             ["eip155:1"], include_geckoterminal=True, gecko_max_networks=4,
         )
     assert called == []
+
+
+def test_market_batch_uses_bounded_parallel_workers_and_preserves_candidate_order():
+    import threading
+    import time
+
+    class ConcurrentFakeDex:
+        def __init__(self):
+            self.lock = threading.Lock()
+            self.active = 0
+            self.peak = 0
+            self.calls = []
+
+        def fetch_pairs(self, slug, token):
+            with self.lock:
+                self.active += 1
+                self.peak = max(self.peak, self.active)
+                self.calls.append(token)
+            time.sleep(0.02)
+            with self.lock:
+                self.active -= 1
+            return {"pairs": [{"token": token}], "pair_count": 1}
+
+    fake = ConcurrentFakeDex()
+    candidates = [
+        {"chain_id": "ethereum", "token_address": f"token-{i}"}
+        for i in range(8)
+    ]
+    results = PriorityChainDexResearch._fetch_candidate_market_batch(fake, candidates)
+    assert list(results) == list(range(8))
+    assert 2 <= fake.peak <= 3
+    assert [results[i][0]["pairs"][0]["token"] for i in range(8)] == [
+        f"token-{i}" for i in range(8)
+    ]
+    assert all(results[i][1] is None for i in range(8))
+
+
+def test_market_batch_keeps_provider_failures_as_unavailable_per_candidate():
+    class PartiallyFailingDex:
+        def fetch_pairs(self, slug, token):
+            if token == "bad-token":
+                raise TimeoutError("provider timeout")
+            return {"pairs": [], "pair_count": 0}
+
+    candidates = [
+        {"chain_id": "ethereum", "token_address": "good-token"},
+        {"chain_id": "ethereum", "token_address": "bad-token"},
+        {"chain_id": "ethereum", "token_address": "good-token-2"},
+    ]
+    results = PriorityChainDexResearch._fetch_candidate_market_batch(
+        PartiallyFailingDex(), candidates,
+    )
+    assert results[0][1] is None
+    assert results[1][0]["source_failure"] == "TimeoutError"
+    assert results[1][0]["pair_count"] is None
+    assert results[1][1] == {
+        "chain_id": "ethereum", "token_address": "bad-token",
+        "error_type": "TimeoutError",
+    }
+    assert results[2][1] is None
+
+
+@pytest.mark.parametrize("workers", [0, 5, True, "3"])
+def test_market_batch_rejects_unsafe_worker_limits(workers):
+    with pytest.raises(ValueError, match="max_workers"):
+        PriorityChainDexResearch._fetch_candidate_market_batch(
+            FakeDex(), [], max_workers=workers,
+        )
