@@ -374,3 +374,17 @@ gh auth status
 ```
 
 If GitHub CLI is missing, unauthenticated, or the supplied label differs from the verified login, the review command fails closed. This is a CLI-level identity binding, not a complete multi-user authorization service: repository methods can still be called directly by trusted Python code, and anyone with unrestricted database-file access can bypass application-level controls. Production deployment must run reviews through a controlled service identity boundary, restrict direct database access, enforce reviewer roles, and retain independently protected audit backups.
+
+
+## Owner-ready lead handoff (CSV and JSON Lines)
+
+BD Master can export qualified submissions and service-fit prospect candidates as CSV or JSON Lines. JSON Lines preserves nested evidence, contact candidates, score breakdowns and service recommendations as native JSON fields, one opportunity per line, for downstream CRM or owner-notification automation.
+
+```bash
+python -m bd_master submissions --export-jsonl out/qualified-leads.jsonl
+python -m bd_master service-prospects --pipeline market_making_hft --export-jsonl out/hft-prospects.jsonl
+python -m bd_master service-prospects --pipeline crypto_payments --export-jsonl out/payment-prospects.jsonl
+python -m bd_master submissions --export-csv out/qualified-leads.csv
+```
+
+Exports do not send outreach or grant outreach authorization. Qualified submissions and review-required service prospects remain distinct. See the [OpenOutreach reference review](docs/open-source-reference-review.md) for the repository inspection, licensing notes and architectural decisions.
