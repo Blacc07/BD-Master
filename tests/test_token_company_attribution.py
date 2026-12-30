@@ -198,3 +198,22 @@ def test_automated_first_party_research_does_not_attribute_name_or_ticker_only(m
     }])
     assert report["evidence_records_discovered"] == 0
     assert candidate["company_attribution"]["attribution_status"] == "UNVERIFIED"
+
+
+
+def test_automated_research_rejects_malformed_seed_without_network(monkeypatch):
+    import bd_master.research.token_company_attribution as attribution
+
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("invalid seed must be rejected before network access")
+    monkeypatch.setattr(attribution, "fetch_discovered_research_pages", fail_if_called)
+    candidate = {"chain_id": "ethereum", "token_address": ADDRESS}
+    report = research_first_party_token_company_attributions([candidate], [{
+        "company_name": "Example Foundation",
+        "official_website": "https://example.org",
+        "chain_id": None,
+        "token_address": "EXM",
+    }])
+    assert report["company_seeds_rejected"]
+    assert report["evidence_records_discovered"] == 0
+    assert candidate["company_attribution"]["attribution_status"] == "UNVERIFIED"
