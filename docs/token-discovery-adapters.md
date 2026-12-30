@@ -119,9 +119,12 @@ The multi-source token discovery command now also supports:
 
 No paid fallback is configured. Missing optional keys are reported as
 `SKIPPED_NO_KEY`, not as source failures. Keep API keys in environment
-variables; never commit them to the repository. The CoinGecko and DEXTools
-free-tier quotas are provider limits and may change. Pump.fun's frontend API is an
-unofficial public endpoint and may change without notice.
+variables; never commit them to the repository. The DEXTools free-tier quota is a provider limit and may change. CoinGecko's
+Demo API is deliberately not integrated: its free Demo licence does not include
+commercial rights, while its commercial Basic tier is paid and conflicts with
+the $0 policy. CoinGecko can still be used as a manually reviewed public
+listing reference, but BD Master does not ingest Demo API data. Pump.fun's
+frontend API is an unofficial public endpoint and may change without notice.
 
 Example:
 
@@ -138,8 +141,8 @@ python -m bd_master token-discovery --cmc-query "stablecoin" --cmc-query "paymen
 ```
 
 Sources and plan limits checked against provider documentation on 30 December
-2026: CoinMarketCap Keyless API
-(https://coinmarketcap.com/api/keyless/), CoinGecko Demo endpoint overview
-(https://docs.coingecko.com/demo/reference/endpoint-overview) and Demo pricing
-(https://www.coingecko.com/en/api/pricing), and DEXTools API Free tier
-(https://api-portal-dev.dextools.io/pricing).
+2026: CoinMarketCap Basic plan and commercial terms
+(https://coinmarketcap.com/api/faq/ and https://coinmarketcap.com/api/pricing/),
+CoinGecko licensing
+(https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses)
+and DEXTools API Free tier (https://api-portal-dev.dextools.io/pricing).
