@@ -1521,6 +1521,8 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps(result, indent=2, ensure_ascii=False))
         if args.fail_on_error and result.get("errors"):
             raise SystemExit(2)
+    elif args.command == "lead-run":
+        _run_lead_run(args)
     elif args.command == "new-company-domains":
         _repository(args)  # Ensure the core database schema exists before scanning.
         if args.action == "scan":
