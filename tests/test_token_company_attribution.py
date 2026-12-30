@@ -3,6 +3,7 @@ import pytest
 from bd_master.research.token_company_attribution import (
     TokenCompanyAttributionError,
     verify_token_company_attribution,
+    attach_token_company_attributions,
 )
 
 ADDRESS = "0x" + "a" * 40
@@ -70,3 +71,39 @@ def test_naive_timestamp_is_rejected():
 def test_invalid_contract_address_is_rejected():
     with pytest.raises(TokenCompanyAttributionError, match="exact supported"):
         evidence(token_address="EXM")
+
+
+
+def test_attachment_requires_exact_chain_and_contract_address():
+    candidate = {"chain_id": "ethereum", "token_address": ADDRESS, "token_symbol": "EXM"}
+    report = attach_token_company_attributions([candidate], [{
+        "company_name": "Example Foundation",
+        "official_website": "https://example.org",
+        "source_page_url": "https://docs.example.org/token",
+        "source_page_title": "Official token documentation",
+        "excerpt": f"Example Foundation developed the token identified by contract address {ADDRESS} for its ecosystem.",
+        "observed_at": "2026-12-30T12:00:00+00:00",
+        "chain_id": "ethereum",
+        "token_address": ADDRESS,
+    }])
+    assert report["attributions_attached"] == 1
+    assert candidate["company_attribution"]["attribution_status"] == "VERIFIED_FIRST_PARTY_TOKEN_COMPANY_RELATIONSHIP"
+    assert candidate["company_attribution"]["qualification_effect"] == "NONE"
+
+
+def test_attachment_does_not_match_ticker_or_ambiguous_candidates():
+    first = {"chain_id": "ethereum", "token_address": ADDRESS, "token_symbol": "EXM"}
+    second = {"chain_id": "ethereum", "token_address": ADDRESS, "token_symbol": "EXM"}
+    report = attach_token_company_attributions([first, second], [{
+        "company_name": "Example Foundation",
+        "official_website": "https://example.org",
+        "source_page_url": "https://docs.example.org/token",
+        "source_page_title": "Official token documentation",
+        "excerpt": f"Example Foundation developed the token identified by contract address {ADDRESS} for its ecosystem.",
+        "observed_at": "2026-12-30T12:00:00+00:00",
+        "chain_id": "ethereum",
+        "token_address": ADDRESS,
+    }])
+    assert report["attributions_attached"] == 0
+    assert report["evidence_records_rejected"][0]["matching_candidate_count"] == 2
+    assert first["company_attribution"]["attribution_status"] == "UNVERIFIED"
