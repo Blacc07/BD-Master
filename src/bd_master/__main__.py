@@ -99,12 +99,17 @@ def _run_multichain(args) -> None:
         return
     if args.multichain_command == "research":
         research = PriorityChainDexResearch()
+        research_options = {
+            "include_boosts": not args.profiles_only,
+            "max_candidates": args.max_candidates,
+        }
+        if getattr(args, "include_geckoterminal", False):
+            research_options.update({
+                "include_geckoterminal": True,
+                "gecko_max_networks": getattr(args, "gecko_max_networks", 3),
+            })
         result = research.research_discovered_candidates(
-            args.network_ids,
-            include_boosts=not args.profiles_only,
-            max_candidates=args.max_candidates,
-            include_geckoterminal=getattr(args, "include_geckoterminal", False),
-            gecko_max_networks=getattr(args, "gecko_max_networks", 3),
+            args.network_ids, **research_options,
         )
         dossier_export = None
         export_path = getattr(args, "export_dossiers_jsonl", None)
