@@ -84,7 +84,7 @@ DAO, protocol and token labels are not collapsed into one legal entity.
 An optional JSON array of evidence records can be supplied to the CLI:
 
 ```bash
-python -m bd_master.token_discovery_cli --attribution-evidence attribution.json --output report.json
+python -m bd_master token-discovery --attribution-evidence attribution.json --company-contacts --cex-orderbooks --output report.json
 ```
 
 Each record contains the fields accepted by
@@ -99,3 +99,21 @@ Attribution is not proof of beneficial ownership, buyer intent, or a mandate,
 and has no qualification effect. It only permits the system to label the
 company relationship with evidence and provenance; token market-gap signals
 remain distinct from company-level commercial claims.
+
+
+When `--company-contacts` is enabled, the primary token-discovery command
+researches up to three official-domain pages for each uniquely attributed
+company. It returns generic role email addresses, business phone links, actual
+contact-form actions, and company social links (X, LinkedIn, Telegram and
+Discord) that are explicitly published or linked by the official site.
+Decision-maker discovery is not a prerequisite. Personal email addresses and
+unlinked third-party social profiles are excluded. The contact report retains
+source URL, excerpt, timestamp and verification status; channels remain
+unreviewed and do not create buyer intent or qualification.
+
+The flags are also available through the dedicated
+`python -m bd_master.token_discovery_cli` command. Attribution evidence is
+currently an explicit input file; automatic extraction of contract-address
+relationships from crawled official pages remains a separate implementation
+task. Contact research is automatically run only for companies with a validated
+first-party attribution record, never for ticker-only candidates.
