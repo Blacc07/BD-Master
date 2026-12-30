@@ -1774,7 +1774,9 @@ def main(argv: list[str] | None = None) -> None:
             persistence = persist_token_candidates(
                 args.db, batch.candidates, observed_at=batch.observed_at,
             )
-        company_prospect_report = build_company_prospect_report(batch.candidates, company_contact_reports)\n        report = {\n            "observed_at": batch.observed_at,
+        company_prospect_report = build_company_prospect_report(batch.candidates, company_contact_reports)
+        report = {
+            "observed_at": batch.observed_at,
             "candidate_count": len(batch.candidates),
             "source_status": batch.source_status,
             "cex_orderbook_research": cex_report,
