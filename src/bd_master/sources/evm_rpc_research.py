@@ -135,7 +135,7 @@ class EVMTokenContractResearch:
                 decimals = _hex_int(decimals_hex, "decimals")
                 if decimals > 255:
                     raise EVMSourceUnavailable("ERC-20 decimals outside uint8 range")
-                supply = Decimal(supply_raw) / (Decimal(10) ** decimals)
+                supply = Decimal(f"{supply_raw}e-{decimals}")  # exact coefficient/exponent; no context rounding
                 if not supply.is_finite():
                     raise EVMSourceUnavailable("Non-finite ERC-20 total supply")
                 rows.append(MarketObservation(
