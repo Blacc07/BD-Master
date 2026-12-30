@@ -118,6 +118,17 @@ def _nonnegative(value: object) -> float | None:
     return result if math.isfinite(result) and result >= 0 else None
 
 
+def _number(value: object) -> float | None:
+    """Parse a finite signed number, for percentage changes that may be negative."""
+    try:
+        if isinstance(value, bool) or value is None:
+            return None
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if math.isfinite(result) else None
+
+
 def _items(payload: object) -> list[dict]:
     if isinstance(payload, list):
         return [row for row in payload if isinstance(row, dict)]
@@ -305,7 +316,7 @@ class PublicTokenDiscovery:
                 "cmc_platform_id": _nonnegative(row.get("pltId")),
                 "cmc_token_id": _nonnegative(row.get("cid")),
                 "price_usd": _nonnegative(row.get("pu")),
-                "price_change_24h_pct": _nonnegative(row.get("pc24h")),
+                "price_change_24h_pct": _number(row.get("pc24h")),
                 "volume_24h_usd": _nonnegative(row.get("v24h")),
                 "fdv_usd": _nonnegative(row.get("fdv")),
                 "market_cap_usd": _nonnegative(row.get("mc")),
