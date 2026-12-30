@@ -60,3 +60,44 @@ def test_invalid_market_metrics_are_ignored(bad):
     ))
     assert result["signals"] == []
     assert result["metrics_used"]["market_cap_usd"] is None
+
+
+def test_automatic_prospect_priority_score_is_explainable_and_bounded():
+    result = detect_market_gap_signals(
+        {
+            "market_observations": {
+                "market_cap_usd": 250_000_000,
+                "volume_24h_usd": 500_000,
+                "liquidity_usd": 1_000_000,
+            },
+            "source_reliability": 0.9,
+            "public_contact_count": 2,
+        },
+        observed_at="2026-12-30T10:00:00+00:00",
+    )
+    decision = result["automated_prospect_decision"]
+    assert decision["status"] == "AUTO_QUALIFIED_PROSPECT"
+    assert decision["priority_score"] == 93.5
+    assert decision["priority_band"] == "HIGH"
+    assert decision["score_breakdown"] == {
+        "signal_severity": 30,
+        "service_fit": 25,
+        "commercial_scale": 15,
+        "evidence_quality": 13.5,
+        "freshness": 10,
+        "public_contact_availability": 5,
+    }
+    assert decision["purchase_intent_confirmed"] is False
+
+
+def test_unknown_evidence_and_contacts_receive_no_score_credit():
+    result = detect_market_gap_signals(
+        {"market_observations": {"market_cap_usd": 20_000_000, "volume_24h_usd": 10_000}},
+        observed_at="not-a-timestamp",
+    )
+    decision = result["automated_prospect_decision"]
+    assert decision["priority_score"] == 65
+    assert decision["priority_band"] == "MEDIUM"
+    assert decision["score_breakdown"]["evidence_quality"] == 0
+    assert decision["score_breakdown"]["freshness"] == 0
+    assert decision["score_breakdown"]["public_contact_availability"] == 0
