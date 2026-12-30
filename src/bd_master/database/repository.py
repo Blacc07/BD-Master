@@ -4193,9 +4193,11 @@ class SQLiteRepository:
                 # HFT rather than passing the non-taxonomy service ID.
                 opportunity_type = candidate.get("opportunity_type")
                 if opportunity_type is None:
-                    opportunity_type = (
-                        "hft" if service_id == "hft-market-making" else service_id
-                    )
+                    opportunity_type = {
+                        "hft-market-making": "hft",
+                        "cex-dex-liquidity-management": "cex_dex_liquidity",
+                        "crypto-payment-infrastructure": "crypto_payments_integration",
+                    }[service_id]
                 if OPPORTUNITY_TO_SERVICE.get(opportunity_type) != service_id:
                     raise ValueError("Person opportunity type must belong to the selected service")
                 role = classify_service_role(title, opportunity_type)
