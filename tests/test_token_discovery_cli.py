@@ -255,6 +255,11 @@ def test_company_prospect_csv_export_preserves_nested_evidence_and_refuses_overw
         "priority_score": 88,
         "priority_band": "HIGH",
         "auto_qualified_token_count": 1,
+        "service_research_priority_score": 80,
+        "service_research_priority_band": "HIGH",
+        "explicit_service_buyer_candidate": True,
+        "service_provider_or_competitor_candidate": False,
+        "service_opportunity_research": {"explicit_crypto_payment_buyer_candidate": True},
         "business_weaknesses": [{"signal_code": "LOW_LIQUIDITY"}],
         "matched_service_opportunities": ["DEX_LIQUIDITY_MANAGEMENT"],
         "contact_channels": [{"channel": "X", "url": "https://x.com/example"}],
@@ -269,6 +274,8 @@ def test_company_prospect_csv_export_preserves_nested_evidence_and_refuses_overw
     with target.open(encoding="utf-8", newline="") as stream:
         row = next(csv.DictReader(stream))
     assert row["company_name"] == "Example Protocol"
+    assert row["service_research_priority_score"] == "80"
+    assert json.loads(row["service_opportunity_research"])["explicit_crypto_payment_buyer_candidate"] is True
     assert json.loads(row["business_weaknesses"])[0]["signal_code"] == "LOW_LIQUIDITY"
     assert json.loads(row["contact_channels"])[0]["channel"] == "X"
     with pytest.raises(FileExistsError):
