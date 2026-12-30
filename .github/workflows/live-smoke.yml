@@ -68,6 +68,14 @@ jobs:
           assert report.get("qualification_effect") == "NONE", report
           assert report.get("purchase_intent_confirmed") is False, report
           assert report.get("outreach_sent") is False, report
+          assert all(
+              item.get("source_pipeline") == "market_making_hft"
+              for item in report.get("companies", [])
+          )
+          assert all(
+              item.get("pipeline") == "market_making_hft"
+              for item in report.get("web_search", {}).get("candidates", [])
+          )
           assert summary.get("qualification_effect") == "NONE", summary
           assert summary.get("purchase_intent_confirmed") is False, summary
           assert summary.get("outreach_sent") is False, summary
