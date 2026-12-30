@@ -264,7 +264,7 @@ def test_search_fallback_only_fetches_same_site_pages_and_ignores_snippets():
         "bd_master.research.first_party.discover_first_party_research_links",
         return_value={"candidate_urls": {"decision_makers": []}},
     ), patch(
-        "bd_master.research.people_discovery.inspect_first_party_page",
+        "bd_master.research.first_party.inspect_first_party_page",
         return_value={
             "source_url": "https://example.com/about",
             "retrieved_at": "2026-12-30T10:00:00+00:00",
