@@ -28,6 +28,22 @@ that DEX pair metrics represent the entire token market.
 - DEX volume and liquidity can be venue-specific, stale, manipulated, or incomplete. Corroborate across venues and time windows before prioritizing.
 - A high market cap with low volume is a lead hypothesis, not a diagnosis: low turnover may be normal for the asset, and reported market cap may be unreliable.
 
+
+## CEX order-book enrichment
+
+The token-discovery CLI accepts `--cex-orderbooks` to collect bounded, public,
+read-only spot-book snapshots from Binance and Coinbase for up to 20 distinct
+discovered token symbols. It records best bid/ask, mid-price, spread in basis
+points, and combined bid/ask notional within 1% of mid. Matching snapshots are
+attached to token candidates and the market-gap assessment is recomputed.
+
+A wide spread (at least 100 bps) or combined displayed depth below $25,000
+creates a CEX market-making/liquidity research signal. A single snapshot is
+not treated as persistent need: verify venue mapping, symbol availability,
+persistence and executable depth. Unavailable books remain explicit errors;
+they are not converted into zero depth. The adapter uses public endpoints only,
+requires no API key, and never places orders.
+
 ## Automatic priority ranking
 
 Every market-gap assessment includes an explainable 0–100 prospect-priority
