@@ -6,7 +6,7 @@ All three feature PRs are merged into `main`:
 
 - [PR #88](https://github.com/Blacc07/BD-Master/pull/88) merged as `778622af5281cbe76d7099febfa08e152d4d7705` (external buyer-mandate evidence remains separate from automatic qualification).
 - [PR #89](https://github.com/Blacc07/BD-Master/pull/89) merged as `ed22b10f813eb9608c43665ccb91633f7f375fb7` (free multi-source token and pool discovery).
-- [PR #90](https://github.com/Blacc07/BD-Master/pull/90) merged as `496aae72eabb8d854bfeafedfea11fd61a88f468` (founder/service-owner research, public company contact channels, procurement intelligence, company-domain discovery and encrypted report integration).
+- [PR #90](https://github.com/Blacc07/BD-Master/pull/90) merged as `d188b0d3cc054d6ff5361a521a635d731334c584` (founder/service-owner research, public company contact channels, procurement intelligence, company-domain discovery and encrypted report integration).
 
 Integrated main head: `496aae72eabb8d854bfeafedfea11fd61a88f468`. Latest exact-main CI [#52844020343](https://github.com/Blacc07/BD-Master/actions/runs/52844020343) on `496aae72eabb8d854bfeafedfea11fd61a88f468` passed **1,565 tests** and dependency, action-pin, Terraform and GPG checks. The fixture restore/wrong-key drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed on the preceding integrated code head; production-state restore remains unverified. Exact-main isolated restore/wrong-key drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
 
