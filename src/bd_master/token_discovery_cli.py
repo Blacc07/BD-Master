@@ -11,7 +11,10 @@ import stat
 from pathlib import Path
 
 from bd_master.sources.token_discovery import PublicTokenDiscovery
-from bd_master.research.token_company_attribution import attach_token_company_attributions
+from bd_master.research.token_company_attribution import (
+    attach_token_company_attributions,
+    research_first_party_token_company_attributions,
+)
 from bd_master.research.contact_discovery import discover_company_contact_channels
 
 
@@ -57,6 +60,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional JSON array of first-party token/company attribution evidence records",
     )
     parser.add_argument(
+        "--company-seeds",
+        help="Optional JSON array of company_name, official_website, chain_id and token_address seeds for official-domain attribution research",
+    )
+    parser.add_argument(
         "--company-contacts", action="store_true",
         help="Research public company contact channels for verified token/company attributions",
     )
@@ -100,6 +107,20 @@ def main(argv: list[str] | None = None) -> int:
         "qualification_effect": "NONE",
     }
     attach_token_company_attributions(batch.candidates, [])
+    attribution_research_report = None
+    if args.company_seeds:
+        try:
+            company_seeds = json.loads(
+                Path(args.company_seeds).read_text(encoding="utf-8")
+            )
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            parser.error(f"Cannot read --company-seeds JSON: {type(exc).__name__}")
+        if not isinstance(company_seeds, list):
+            parser.error("--company-seeds must contain a JSON array")
+        attribution_research_report = research_first_party_token_company_attributions(
+            batch.candidates, company_seeds, max_pages_per_company=3,
+        )
+        attribution_report = attribution_research_report["attachment"]
     if args.attribution_evidence:
         evidence_path = Path(args.attribution_evidence)
         try:
@@ -157,6 +178,7 @@ def main(argv: list[str] | None = None) -> int:
         "source_status": batch.source_status,
         "cex_orderbook_research": cex_report,
         "token_company_attribution": attribution_report,
+        "token_company_attribution_research": attribution_research_report,
         "company_contact_research": company_contact_reports,
         "cex_candidates_enriched": cex_attached,
         "candidates": candidates,
