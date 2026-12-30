@@ -241,3 +241,40 @@ def test_discovered_domain_identity_research_runs_without_company_promotion(tmp_
     assert company["purchase_intent_confirmed"] is False
     assert company["qualification_usable"] is False
     assert report["outreach_sent"] is False
+
+
+
+def test_bulk_domain_research_only_fetches_unreviewed_nonqualifying_candidates(tmp_path, monkeypatch):
+    import sqlite3
+    db = tmp_path / "domain_candidates.sqlite3"
+    connection = sqlite3.connect(db)
+    connection.execute("""
+        CREATE TABLE new_company_candidates(
+            candidate_id INTEGER PRIMARY KEY, status TEXT, review_status TEXT,
+            qualification_usable INTEGER
+        )
+    """)
+    connection.executemany("INSERT INTO new_company_candidates VALUES(?,?,?,?)", [
+        (1, "DOMAIN_MENTION_CANDIDATE", "UNREVIEWED", 0),
+        (2, "DOMAIN_MENTION_CANDIDATE", "DISMISSED", 0),
+        (3, "DOMAIN_MENTION_CANDIDATE", "UNREVIEWED", 1),
+        (4, "FETCHED_UNREVIEWED", "UNREVIEWED", 0),
+    ])
+    connection.commit()
+    connection.close()
+    calls = []
+    monkeypatch.setattr(
+        research, "research_new_company_domain_candidate",
+        lambda database, candidate_id, **kwargs: calls.append((candidate_id, kwargs)) or {
+            "candidate_id": candidate_id, "status": "FETCHED_UNREVIEWED",
+            "identity_candidates_persisted": 1, "persisted": True,
+        },
+    )
+    result = research.research_unreviewed_domain_candidates(str(db), limit=10)
+    assert [item[0] for item in calls] == [1]
+    assert calls[0][1]["persist"] is True
+    assert result["candidate_count"] == 1
+    assert result["researched_count"] == 1
+    assert result["identity_candidates_found"] == 1
+    assert result["persisted"] is True
+    assert result["qualification_effect"] == "NONE"
