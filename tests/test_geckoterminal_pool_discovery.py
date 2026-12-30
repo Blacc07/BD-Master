@@ -105,3 +105,23 @@ def test_geckoterminal_discovery_hard_caps_batches_to_three_networks():
     else:
         raise AssertionError("unsafe public API batch size was accepted")
     assert cache.calls == []
+
+
+def test_geckoterminal_provider_is_registered_without_commercial_approval(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+
+    repository = SQLiteRepository(tmp_path / "provider.sqlite")
+    with repository._connect() as connection:
+        provider = connection.execute(
+            "SELECT access_model,commercial_use_status,terms_url FROM data_providers "
+            "WHERE provider_id='geckoterminal'"
+        ).fetchone()
+        endpoint = connection.execute(
+            "SELECT endpoint_status,documented_rate_limit FROM provider_endpoints "
+            "WHERE endpoint_id='geckoterminal.new-pools.v2'"
+        ).fetchone()
+    assert provider["access_model"] == "PUBLIC_NO_KEY"
+    assert provider["commercial_use_status"] == "REVIEW_REQUIRED"
+    assert provider["terms_url"].startswith("https://")
+    assert endpoint["endpoint_status"] == "REVIEW_REQUIRED"
+    assert "10 calls/minute" in endpoint["documented_rate_limit"]
