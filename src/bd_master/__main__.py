@@ -1466,7 +1466,7 @@ def main(argv: list[str] | None = None) -> None:
         else:
             print(rendered)
         if args.fail_on_source_error and any(
-            item.get("status") != "OK" for item in batch.source_status.values()
+            item.get("status") == "UNAVAILABLE" for item in batch.source_status.values()
         ):
             raise SystemExit(2)
     elif args.command == "token-candidates":
