@@ -1,4 +1,4 @@
-import pytestd
+import pytest
 from bd_master.sources.ton_rpc_research import TONAccountResearch, TONSourceUnavailable
 
 ADDRESS = "0:" + "a" * 64
