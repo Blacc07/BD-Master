@@ -388,3 +388,20 @@ python -m bd_master submissions --export-csv out/qualified-leads.csv
 ```
 
 Exports do not send outreach or grant outreach authorization. Qualified submissions and review-required service prospects remain distinct. See the [OpenOutreach reference review](docs/open-source-reference-review.md) for the repository inspection, licensing notes and architectural decisions.
+
+
+### One-command lead run
+
+Use the bounded lead-run command to discover, research, assemble service-fit prospects, optionally research public decision-maker candidates, and export both review-required prospects and already-qualified submissions:
+
+```bash
+python -m bd_master lead-run --pipeline market_making_hft --research-contacts \
+  --export-prospects-jsonl out/hft-prospects.jsonl \
+  --export-qualified-jsonl out/hft-qualified.jsonl
+
+python -m bd_master lead-run --pipeline crypto_payments --research-contacts \
+  --export-prospects-jsonl out/payment-prospects.jsonl \
+  --export-qualified-jsonl out/payment-qualified.jsonl
+```
+
+The command persists research and candidate records, but keeps qualified submissions separate from review-required service-fit candidates. It never sends outreach. Use `--fail-on-error` to return a non-zero exit when a discovery, research, or contact stage reports errors.
