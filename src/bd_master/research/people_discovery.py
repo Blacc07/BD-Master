@@ -44,8 +44,13 @@ def _objects(value):
         yield value
         if isinstance(value.get("@graph"),(dict,list)):
             yield from _objects(value["@graph"])
-        # Do not recursively interpret arbitrary nested organization properties as people.
-        for key in ("mainEntity","mainEntityOfPage","about"):
+        # Follow only known graph and person-bearing Schema.org properties.
+        # Arbitrary nested properties are deliberately ignored to avoid treating
+        # unrelated embedded records as company decision-makers.
+        for key in (
+            "mainEntity", "mainEntityOfPage", "about",
+            "founder", "employee", "member",
+        ):
             if isinstance(value.get(key),(dict,list)):
                 yield from _objects(value[key])
 
