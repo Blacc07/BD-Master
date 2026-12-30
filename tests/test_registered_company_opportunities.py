@@ -1,0 +1,82 @@
+from bd_master.research import registered_company_opportunities as research
+
+
+def test_registered_company_research_separates_provider_from_explicit_buyer(monkeypatch):
+    def fake_fetch(website, **kwargs):
+        assert kwargs["include_categories"] == ["market_activity", "payment_infrastructure"]
+        return {
+            "candidate_pages_attempted": 2,
+            "pages": {
+                "market_activity": [{ "observation": {
+                    "purpose": "market_activity", "source_url": website + "/liquidity",
+                    "page_title": "Liquidity",
+                    "text": "We provide market-making services and are seeking a liquidity partner for our token.",
+                    "retrieved_at": "2026-12-30T10:00:00+00:00",
+                }}],
+                "payment_infrastructure": [{ "observation": {
+                    "purpose": "payment_infrastructure", "source_url": website + "/payments",
+                    "page_title": "Payments",
+                    "text": "We operate a global marketplace with cross-border payments.",
+                    "retrieved_at": "2026-12-30T10:00:00+00:00",
+                }}],
+            },
+        }
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", fake_fetch)
+    report = research.research_registered_company_services([{
+        "company_id": "co1", "name": "Example Co", "website": "https://example.org",
+    }])
+    company = report["companies"][0]
+    assert company["market_making_provider_candidate"] is True
+    assert company["explicit_liquidity_buyer_candidate"] is True
+    assert company["buyer_context_candidate"] is True
+    assert company["potential_buyer_candidate"] is True
+    assert company["service_provider_or_competitor_candidate"] is True
+    assert company["business_weaknesses"] == []
+    assert company["missing_capability_inferred"] is False
+    assert company["purchase_intent_confirmed"] is False
+    assert company["qualification_usable"] is False
+    assert report["qualification_effect"] == "NONE"
+
+
+def test_market_activity_without_explicit_request_is_not_a_buyer(monkeypatch):
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda *a, **k: {
+        "candidate_pages_attempted": 1,
+        "pages": {"market_activity": [{ "observation": {
+            "purpose": "market_activity", "source_url": "https://example.org/markets",
+            "page_title": "Markets", "text": "We provide market-making services.",
+            "retrieved_at": "2026-12-30T10:00:00+00:00",
+        }}]},
+    })
+    company = research.research_registered_company_services([{
+        "name": "Example", "website": "https://example.org",
+    }])["companies"][0]
+    assert company["market_making_provider_candidate"] is True
+    assert company["potential_buyer_candidate"] is False
+
+
+def test_company_without_activity_language_is_not_assigned_a_weakness(monkeypatch):
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda *a, **k: {
+        "candidate_pages_attempted": 1, "pages": {"market_activity": [{ "observation": {
+            "purpose": "market_activity", "source_url": "https://example.org/about",
+            "page_title": "About", "text": "We build enterprise software.",
+            "retrieved_at": "2026-12-30T10:00:00+00:00",
+        }}]},
+    })
+    company = research.research_registered_company_services([{
+        "name": "Example", "website": "https://example.org",
+    }])["companies"][0]
+    assert company["hft_activity_findings"] == []
+    assert company["business_weaknesses"] == []
+    assert company["missing_capability_inferred"] is False
+
+
+def test_registered_company_loader_reads_only_existing_companies(tmp_path):
+    import sqlite3
+    db = tmp_path / "companies.sqlite3"
+    connection = sqlite3.connect(db)
+    connection.execute("CREATE TABLE companies(company_id TEXT,name TEXT,website TEXT,created_at TEXT)")
+    connection.execute("INSERT INTO companies VALUES(?,?,?,?)", ("c1","Example","https://example.org","2026-12-30"))
+    connection.commit()
+    connection.close()
+    rows = research.load_registered_companies(str(db))
+    assert rows == [{"company_id":"c1","name":"Example","website":"https://example.org"}]
