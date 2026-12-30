@@ -11,16 +11,16 @@ market-data sources:
 ## Run
 
 ```bash
-python -m bd_master.token_discovery_cli
-python -m bd_master.token_discovery_cli --query "market maker" --query "new token listing"
-python -m bd_master.token_discovery_cli --gecko-pages 2 --output exports/token-discovery.json
+python -m bd_master token-discovery
+python -m bd_master token-discovery --query "market maker" --query "new token listing"
+python -m bd_master token-discovery --gecko-pages 2 --output exports/token-discovery.json
 ```
 
 The command prints JSON by default. An output file is optional and is not
 overwritten unless `--overwrite` is explicitly supplied. It does not persist
 records into the company database.
 
-## Usage
+The discovery command is now available from BD Master's main CLI. It exports a separate research batch and does not write to the company database or qualify leads.\n\n## Usage
 
 ```python
 from bd_master.sources.token_discovery import PublicTokenDiscovery
