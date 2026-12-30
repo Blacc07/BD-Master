@@ -200,3 +200,10 @@ ERC-20 `totalSupply()` is a uint256. Normalizing that value through binary float
 
 
 A follow-up precision review also removed a subtle Decimal-context rounding risk: ERC-20 supply normalization now constructs the decimal coefficient/exponent directly from the raw uint256 and decimals, rather than dividing under the process Decimal precision context. This preserves every significant digit for large token supplies.
+
+
+### Exact non-EVM quantity handling
+
+Token quantities and native account balances are integer-backed on several priority networks. Solana SPL mint supply and Sui coin supply are now normalized from raw integer base units with `Decimal` coefficient/exponent construction, not binary floating-point UI values. TON Jetton raw supply and nanotons, and TRON TRC-20 raw supply and native sun balances, remain Python integers end-to-end. This preserves large on-chain integers (including values beyond IEEE-754 exact-integer range) through observation creation and SQLite's decimal-string serialization. Raw-unit metrics remain explicitly raw and are not mislabeled as human-adjusted token supply.
+
+The general provider comparison routine also retains original numeric values and uses decimal arithmetic for its 1% discrepancy test; it no longer rounds uint256-derived observations through `float` before deciding whether sources disagree.
