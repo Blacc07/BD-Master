@@ -133,7 +133,7 @@ def _aware_timestamp(value: object, field: str, *, optional: bool = False) -> st
 def _date_or_timestamp(value: object, field: str, *, optional: bool = False) -> str | None:
     if value is None and optional:
         return None
-    if isinstance(value, str) and re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value.strip()):
+    if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value.strip()):
         try:
             return datetime.fromisoformat(value.strip()).date().isoformat()
         except ValueError as exc:
