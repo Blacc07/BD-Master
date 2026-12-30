@@ -139,7 +139,7 @@ class TRONAccountResearch:
             MarketObservation(**common, metric_name="trc20_decimals", value=float(decimals),
                 unit="decimal_places", period_start=None, period_end=retrieved,
                 methodology="TRON triggerconstantcontract decimals() ABI uint256."),
-            MarketObservation(**common, metric_name="trc20_total_supply_raw", value=float(total_supply),
+            MarketObservation(**common, metric_name="trc20_total_supply_raw", value=total_supply,
                 unit="raw_token_units", period_start=None, period_end=retrieved,
                 methodology="TRON triggerconstantcontract totalSupply() ABI uint256; raw units, not adjusted supply."),
         ]
@@ -166,6 +166,6 @@ class TRONAccountResearch:
                 value=float(height), unit="block", period_start=None, period_end=retrieved,
                 methodology="TRON full-node getnowblock block_header.raw_data.number."),
             MarketObservation(**common, metric_name="tron_account_balance_sun",
-                value=float(balance), unit="sun", period_start=None, period_end=retrieved,
+                value=balance, unit="sun", period_start=None, period_end=retrieved,
                 methodology="TRON full-node getaccount balance in sun; native TRX only, not TRC-20 balances."),
         ]
