@@ -151,3 +151,12 @@ This is a research aid only: first-party marketing language is not independent c
 ### Service-aligned public contact routing
 
 Public people extracted from the candidate's first-party homepage and bounded leadership pages are now ranked independently for HFT/market-making and crypto-payment infrastructure using the existing published-role matching rules. Results preserve the person's source attribution and published role, and are labelled with role-alignment rationale. This only helps a reviewer find the most relevant public contact; it does not establish current employment, decision authority, willingness to buy or qualification eligibility. No email discovery or outreach is performed.
+
+
+### Review-ready prospect dossier output
+
+Each researched token candidate now receives a `BD_MASTER_PROSPECT_RESEARCH_DOSSIER` packet. It consolidates exact chain/token identity, per-pool DEX observations, first-party page observations, service-aligned public contacts, commercial claim review candidates, explicit evidence checks and outstanding requirements.
+
+Market observations preserve provider, venue, measurement period, units and source URL when supplied. Missing values remain null. Pool-level liquidity and volume are not summed into token-wide totals. The dossier explicitly marks issuer ownership, independent buying signals, commercial capacity and independent corroboration as unproven unless separately verified. All observations remain unreviewed and have no qualification effect.
+
+The dossier is a handoff/review artifact only: `qualification_usable=false`, `submission_created=false`, and `outreach_performed=false`. It does not bypass the reviewed-evidence repository, hard qualification checks or human approval.
