@@ -173,3 +173,27 @@ def test_unified_report_surfaces_first_party_liquidity_quality_weakness():
     assert company["business_weaknesses"][0]["signal_code"] == "FIRST_PARTY_LIQUIDITY_QUALITY_PROBLEM"
     assert company["business_weaknesses"][0]["qualification_usable"] is False
     assert company["purchase_intent_confirmed"] is False
+
+
+
+def test_explicit_hft_service_request_maps_to_hft_market_making():
+    report = build_company_prospect_report(
+        [],
+        service_opportunity_reports=[{
+            "companies": [{
+                "company_name": "Exchange Operator",
+                "official_website": "https://exchange.example",
+                "potential_buyer_candidate": True,
+                "explicit_hft_buyer_candidate": True,
+                "explicit_liquidity_buyer_candidate": False,
+                "explicit_crypto_payment_buyer_candidate": False,
+                "service_provider_or_competitor_candidate": False,
+                "research_priority_score": 80,
+                "research_priority_band": "HIGH",
+            }],
+        }],
+    )
+    company = report["companies"][0]
+    assert company["company_prospect_status"] == "EXPLICIT_SERVICE_BUYER_RESEARCH_CANDIDATE"
+    assert company["matched_service_opportunities"] == ["HFT_MARKET_MAKING"]
+    assert company["purchase_intent_confirmed"] is False
