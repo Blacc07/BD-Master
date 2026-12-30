@@ -81,6 +81,7 @@ def test_registered_company_services_initializes_database_before_unified_researc
         "service_buyer_research_candidate_count": 1,
         "service_provider_or_competitor_count": 1,
         "contact_research": {"channels_found": 3},
+        "service_research": {"source_status_counts": {"OK": 1}, "pages_attempted": 2, "pages_fetched": 1},
     }
     monkeypatch.setattr(
         cli, "build_registered_company_prospect_report",
@@ -94,5 +95,8 @@ def test_registered_company_services_initializes_database_before_unified_researc
     ]
     assert output["company_count"] == 2
     assert output["contact_channels_found"] == 3
+    assert output["service_source_status_counts"] == {"OK": 1}
+    assert output["service_pages_attempted"] == 2
+    assert output["service_pages_fetched"] == 1
     assert output["qualification_effect"] == "NONE"
     assert output["outreach_sent"] is False
