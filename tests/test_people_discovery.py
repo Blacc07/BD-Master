@@ -164,3 +164,61 @@ def test_organization_person_discovery_deduplicates_people_across_graph_paths():
 
     assert result["candidate_count"] == 1
     assert result["candidates"][0]["full_name"] == "Ari Founder"
+
+
+def test_visible_team_text_extracts_founder_and_service_owner_candidates():
+    from bd_master.research.people_discovery import extract_company_people_candidates
+
+    result = extract_company_people_candidates(
+        official_website="https://example.com",
+        company_name="Example Co",
+        page={
+            "source_url": "https://example.com/about",
+            "retrieved_at": "2026-12-30T10:00:00+00:00",
+            "structured_data": [],
+            "text": "Our leadership: Ada Lovelace — Founder and CEO. Morgan Freeman — Head of Payments.",
+        },
+    )
+    people = {(item["full_name"], item["observed_title"], item["service_id"]) for item in result["candidates"]}
+    assert ("Ada Lovelace", "Founder and CEO", "crypto-payment-infrastructure") in people
+    assert ("Morgan Freeman", "Head of Payments", "crypto-payment-infrastructure") in people
+    assert all(item["review_status"] == "UNREVIEWED" for item in result["candidates"])
+    assert all(item["qualification_effect"] == "NONE" for item in result["candidates"])
+
+
+def test_visible_text_does_not_extract_names_without_explicit_role():
+    from bd_master.research.people_discovery import extract_company_people_candidates
+
+    result = extract_company_people_candidates(
+        official_website="https://example.com",
+        company_name="Example Co",
+        page={
+            "source_url": "https://example.com/team",
+            "retrieved_at": "2026-12-30T10:00:00+00:00",
+            "structured_data": [],
+            "text": "Our team includes Ada Lovelace and Morgan Freeman. Contact the team.",
+        },
+    )
+    assert result["candidate_count"] == 0
+
+
+def test_people_extraction_preserves_officially_linked_professional_profiles():
+    from bd_master.research.people_discovery import extract_company_people_candidates
+
+    result = extract_company_people_candidates(
+        official_website="https://example.com",
+        company_name="Example Co",
+        page={
+            "source_url": "https://example.com/team",
+            "retrieved_at": "2026-12-30T10:00:00+00:00",
+            "structured_data": [json.dumps({
+                "@type": "Person", "name": "Ada Example", "jobTitle": "Head of Trading",
+                "sameAs": ["https://www.linkedin.com/in/ada-example"],
+            })],
+            "text": "",
+        },
+    )
+    assert result["candidate_count"] >= 1
+    assert all("https://www.linkedin.com/in/ada-example" in item["profile_urls"]
+               for item in result["candidates"])
+    assert all(item["role_status"] == "UNKNOWN" for item in result["candidates"])
