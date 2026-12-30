@@ -591,7 +591,9 @@ def test_discovered_token_research_fetches_bounded_same_site_commercial_and_team
     assert {person["source_url"] for person in research["decision_maker_candidates"]} == {
         "https://example.org/", "https://example.org/team",
     }
-    assert research["service_aligned_public_contacts"]["hft_market_making"]
+    assert research["service_aligned_public_contacts"]["hft"]
+    assert research["service_aligned_public_contacts"]["market_making"]
+    assert research["service_aligned_public_contacts"]["cex_dex_liquidity_management"]
     assert research["service_aligned_public_contacts"]["crypto_payment_infrastructure"]
     assert all(
         item["buying_authority_established"] is False
@@ -657,3 +659,22 @@ def test_discovered_token_research_extracts_first_party_buying_signal_for_review
         for item in reviews if item["pipeline"] == "market_making_hft"
         for claim in item["claims"]
     )
+
+
+def test_service_contact_routing_distinguishes_hft_and_market_making_roles():
+    from bd_master.qualification.service_matching import rank_service_contacts
+
+    contacts = [
+        {"full_name": "Quant Lead", "role": "Head of Quantitative Research", "source_url": "https://issuer.example/team"},
+        {"full_name": "Liquidity Lead", "role": "Head of Liquidity", "source_url": "https://issuer.example/team"},
+        {"full_name": "Founder", "role": "Co-Founder", "source_url": "https://issuer.example/team"},
+    ]
+    hft = rank_service_contacts("hft-market-making", contacts, opportunity_type="hft")
+    market_making = rank_service_contacts(
+        "hft-market-making", contacts, opportunity_type="market_making",
+    )
+    hft_high = {item["full_name"] for item in hft if item["service_role_alignment"] == "HIGH"}
+    mm_high = {item["full_name"] for item in market_making if item["service_role_alignment"] == "HIGH"}
+    assert hft_high == {"Quant Lead", "Founder"}
+    assert mm_high == {"Liquidity Lead", "Founder"}
+    assert all(item["buying_authority_established"] is False for item in hft + market_making)
