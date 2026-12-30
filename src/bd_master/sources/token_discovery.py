@@ -102,6 +102,23 @@ def _fetch_json(url: str, *, headers: dict | None = None, max_attempts: int = 3)
         raise TokenDiscoveryUnavailable("Discovery source returned invalid JSON") from exc
 
 
+_CHAIN_ALIASES = {
+    "eth": "ethereum", "ether": "ethereum", "ethereum": "ethereum",
+    "sol": "solana", "solana": "solana",
+    "bnb": "bsc", "binance-smart-chain": "bsc", "bsc": "bsc",
+    "polygon-pos": "polygon", "polygon_pos": "polygon", "matic": "polygon",
+    "polygon": "polygon", "arb": "arbitrum", "arbitrum": "arbitrum",
+    "avax": "avalanche", "avalanche": "avalanche",
+}
+
+
+def _chain(value: object) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    normalized = value.strip().casefold()
+    return _CHAIN_ALIASES.get(normalized, normalized)
+
+
 def _text(value: object, limit: int = 500) -> str | None:
     if not isinstance(value, str):
         return None
@@ -295,7 +312,7 @@ class PublicTokenDiscovery:
     @staticmethod
     def _normalize_cmc_dex_token(row: dict, source_url: str) -> dict:
         return {
-            "chain_id": _text(row.get("plt"), 80),
+            "chain_id": _chain(row.get("plt")),
             "token_address": _text(row.get("addr"), 200),
             "token_name": _text(row.get("n"), 160),
             "token_symbol": _text(row.get("s"), 40),
@@ -358,7 +375,7 @@ class PublicTokenDiscovery:
     @staticmethod
     def _normalize_dex(row: dict, signal_type: str, source_url: str) -> dict:
         return {
-            "chain_id": _text(row.get("chainId"), 80),
+            "chain_id": _chain(row.get("chainId")),
             "token_address": _text(row.get("tokenAddress"), 200),
             "token_name": _text(row.get("name"), 160),
             "token_symbol": _text(row.get("symbol"), 40),
@@ -413,7 +430,7 @@ class PublicTokenDiscovery:
         token = included.get(base_data.get("id"), {})
         token_attrs = token.get("attributes") if isinstance(token.get("attributes"), dict) else {}
         return {
-            "chain_id": _text((row.get("id") or "").split("_", 1)[0], 80),
+            "chain_id": _chain((row.get("id") or "").split("_", 1)[0]),
             "token_address": _text(token_attrs.get("address"), 200),
             "token_name": _text(token_attrs.get("name"), 160),
             "token_symbol": _text(token_attrs.get("symbol"), 40),
