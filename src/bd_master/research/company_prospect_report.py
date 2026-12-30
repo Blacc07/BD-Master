@@ -3,7 +3,8 @@ from __future__ import annotations
 
 
 def build_company_prospect_report(
-    candidates: list[dict], contact_reports: list[dict] | None = None
+    candidates: list[dict], contact_reports: list[dict] | None = None,
+    service_opportunity_reports: list[dict] | None = None,
 ) -> dict:
     """Aggregate market-gap signals to a company only after verified attribution."""
     if not isinstance(candidates, list):
@@ -12,6 +13,10 @@ def build_company_prospect_report(
         contact_reports = []
     if not isinstance(contact_reports, list):
         raise ValueError("contact_reports must be a list")
+    if service_opportunity_reports is None:
+        service_opportunity_reports = []
+    if not isinstance(service_opportunity_reports, list):
+        raise ValueError("service_opportunity_reports must be a list")
 
     grouped: dict[tuple[str, str], dict] = {}
     for candidate in candidates:
@@ -90,6 +95,57 @@ def build_company_prospect_report(
             "priority_score": score,
         })
 
+    for report in service_opportunity_reports:
+        if not isinstance(report, dict):
+            continue
+        for company in report.get("companies", []):
+            if not isinstance(company, dict):
+                continue
+            name = company.get("company_name")
+            website = company.get("official_website")
+            if not isinstance(name, str) or not name.strip() or not isinstance(website, str):
+                continue
+            key = (name.casefold(), website.casefold())
+            group = grouped.setdefault(key, {
+                "company_name": name,
+                "official_website": website,
+                "attribution_evidence": [],
+                "token_candidates": [],
+                "business_weaknesses": [],
+                "matched_service_opportunities": set(),
+                "priority_score": 0.0,
+                "priority_band": "LOW",
+                "auto_qualified_token_count": 0,
+                "contact_channels": [],
+            })
+            group["service_opportunity_research"] = company
+            group["service_research_priority_score"] = company.get("research_priority_score", 0)
+            group["service_research_priority_band"] = company.get("research_priority_band", "UNRANKED")
+            group["explicit_service_buyer_candidate"] = bool(company.get("potential_buyer_candidate"))
+            group["service_provider_or_competitor_candidate"] = bool(company.get("service_provider_or_competitor_candidate"))
+            if company.get("potential_buyer_candidate"):
+                group["matched_service_opportunities"].update([
+                    service for service, matched in (
+                        ("CEX_DEX_LIQUIDITY", company.get("explicit_liquidity_buyer_candidate")),
+                        ("CRYPTO_PAYMENT_INTEGRATION", company.get("explicit_crypto_payment_buyer_candidate")),
+                    ) if matched
+                ])
+            elif company.get("service_provider_or_competitor_candidate"):
+                group["matched_service_opportunities"].update([
+                    service for service, matched in (
+                        ("MARKET_MAKING_PROVIDER", company.get("market_making_provider_candidate")),
+                        ("CRYPTO_PAYMENT_PROVIDER", company.get("crypto_payment_provider_candidate")),
+                    ) if matched
+                ])
+            if not group["auto_qualified_token_count"]:
+                group["priority_score"] = max(
+                    group["priority_score"],
+                    float(company.get("research_priority_score", 0) or 0),
+                )
+                band = company.get("research_priority_band")
+                if band in {"HIGH", "MEDIUM", "LOW"}:
+                    group["priority_band"] = band
+
     for report in contact_reports:
         if not isinstance(report, dict):
             continue
@@ -111,7 +167,12 @@ def build_company_prospect_report(
         )
         group["company_prospect_status"] = (
             "AUTO_QUALIFIED_COMPANY_PROSPECT"
-            if group["auto_qualified_token_count"] else "ATTRIBUTED_COMPANY_RESEARCH_ONLY"
+            if group["auto_qualified_token_count"]
+            else "EXPLICIT_SERVICE_BUYER_RESEARCH_CANDIDATE"
+            if group.get("explicit_service_buyer_candidate")
+            else "SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH"
+            if group.get("service_provider_or_competitor_candidate")
+            else "ATTRIBUTED_COMPANY_RESEARCH_ONLY"
         )
         group["purchase_intent_confirmed"] = False
         group["decision_maker_required"] = False
@@ -120,9 +181,10 @@ def build_company_prospect_report(
         group["qualification_effect"] = "NONE"
         group["qualification_usable"] = False
         group["interpretation"] = (
-            "Company attribution is supported by first-party evidence. Market-gap "
-            "signals are inherited from the exactly attributed token candidates; "
-            "they are prospecting indicators, not confirmed buyer intent."
+            "Token market-gap signals require exact first-party token/company attribution. "
+            "Company service signals are separately sourced from the registered official "
+            "website. Explicit requests are research candidates, not confirmed mandates; "
+            "provider activity may indicate a competitor or partner."
         )
         prospects.append(group)
     prospects.sort(
@@ -136,7 +198,7 @@ def build_company_prospect_report(
     return {
         "record_type": "ATTRIBUTED_COMPANY_PROSPECT_REPORT",
         "company_count": len(prospects),
-        "auto_qualified_company_prospect_count": sum(
+        "service_buyer_research_candidate_count": sum(\n            item.get("company_prospect_status") == "EXPLICIT_SERVICE_BUYER_RESEARCH_CANDIDATE"\n            for item in prospects\n        ),\n        "service_provider_or_competitor_count": sum(\n            item.get("company_prospect_status") == "SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH"\n            for item in prospects\n        ),\n        "auto_qualified_company_prospect_count": sum(
             item["company_prospect_status"] == "AUTO_QUALIFIED_COMPANY_PROSPECT"
             for item in prospects
         ),
