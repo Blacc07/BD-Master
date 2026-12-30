@@ -247,11 +247,23 @@ def extract_company_people_candidates(*, official_website: str, company_name: st
             same_as = record.get("sameAs", [])
             if isinstance(same_as, str):
                 same_as = [same_as]
-            profiles = [
-                value for value in same_as
-                if isinstance(value, str) and value.startswith("https://")
-                and len(value) <= 2048
-            ][:10]
+            profiles = []
+            for value in same_as:
+                if not isinstance(value, str) or len(value) > 2048:
+                    continue
+                parsed_profile = urlparse(value)
+                host = (parsed_profile.hostname or "").lower().removeprefix("www.")
+                allowed_profile_hosts = {
+                    "linkedin.com", "x.com", "twitter.com", "github.com", "gitlab.com",
+                    "medium.com", "mirror.xyz", "warpcast.com", "farcaster.xyz",
+                    "speakerdeck.com", "ethglobal.com", "devpost.com", "lu.ma",
+                }
+                if (parsed_profile.scheme == "https" and host in allowed_profile_hosts
+                        and parsed_profile.username is None and parsed_profile.password is None
+                        and parsed_profile.port in (None, 443) and not parsed_profile.query):
+                    profiles.append(value.split("#", 1)[0])
+                if len(profiles) >= 10:
+                    break
             add(record.get("name"), record.get("jobTitle"),
                 f"{_clean(record.get('name'))} — {_clean(record.get('jobTitle'))}",
                 "SCHEMA_ORG_PERSON_JSON_LD", profiles)
