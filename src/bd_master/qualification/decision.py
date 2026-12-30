@@ -87,14 +87,12 @@ PIPELINE_CHECKS = {
         "active_market_activity",
         "professional_market_presence",
         "commercial_capacity",
-        "external_buying_mandate",
     ),
     "crypto_payments": (
         "operational_business",
         "genuine_payment_use_case",
         "business_customer_or_merchant_focus",
         "commercial_capacity",
-        "external_buying_mandate",
     ),
 }
 
@@ -154,6 +152,7 @@ class AutomatedDecision:
     pipeline: str
     status: str
     submission_eligible: bool
+    buyer_mandate_evidence_present: bool
     opportunity_score: float
     evidence_confidence: float
     confidence_band: str
@@ -463,6 +462,7 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
         pipeline=pipeline,
         status=status,
         submission_eligible=eligible,
+        buyer_mandate_evidence_present=("external_buying_mandate" in claims_present),
         opportunity_score=opportunity_score,
         evidence_confidence=confidence,
         confidence_band=confidence_band,
