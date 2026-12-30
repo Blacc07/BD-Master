@@ -41,7 +41,7 @@ from bd_master.new_company_discovery import scan_database as scan_new_company_do
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 from bd_master.sources.token_discovery import PublicTokenDiscovery
 from bd_master.token_discovery_cli import write_json_output
-from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events
+from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events, link_token_candidate_to_company, list_token_candidate_company_links
 
 
 
@@ -847,6 +847,11 @@ def build_parser() -> argparse.ArgumentParser:
     token_candidate_state.add_argument("target_state", choices=["UNREVIEWED", "IN_REVIEW", "DISMISSED"])
     token_candidate_state.add_argument("--actor")
     token_candidate_state.add_argument("--notes")
+    token_candidate_link = token_candidate_commands.add_parser("link-company", help="Link an IN_REVIEW token to an existing company by exact official domain")
+    token_candidate_link.add_argument("candidate_id", type=int)
+    token_candidate_link.add_argument("company_id")
+    token_candidate_link.add_argument("--actor")
+    token_candidate_link.add_argument("--notes", default="")
 
     review = subparsers.add_parser("review", help="Inspect and review stored discovery signals")
     review.add_argument("--db", default="bd_master.sqlite3")
@@ -1390,6 +1395,15 @@ def main(argv: list[str] | None = None) -> None:
                 args.db, args.candidate_id, args.target_state, actor=args.actor, notes=args.notes,
             )
             result["review_history"] = list_token_candidate_review_events(args.db, args.candidate_id)
+        elif args.token_candidate_command == "link-company":
+            try:
+                actor = _authenticated_reviewer(args.actor)
+                result = link_token_candidate_to_company(
+                    args.db, args.candidate_id, args.company_id,
+                    actor=actor, notes=args.notes,
+                )
+            except (ValueError, KeyError) as exc:
+                parser.error(str(exc))
         else:
             result = list_token_candidates(args.db, limit=args.limit)
         print(json.dumps(result, indent=2, ensure_ascii=False))
