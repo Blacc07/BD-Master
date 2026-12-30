@@ -162,10 +162,27 @@ def validate_source_url(value: object) -> str:
 def classify_service_role(title: str, service_id: str) -> dict:
     """Map an observed title to a transparent role category; never infer authority."""
     title = _clean_text(title, "title", 300)
-    if service_id not in ROLE_RULES:
-        raise ValueError("Unsupported service opportunity or opportunity type")
+    if service_id == "hft-market-making":
+        # One sellable service has two distinct buying motions. Keep both role
+        # vocabularies available here; the opportunity type is retained by the
+        # caller and must not be inferred from a person's title alone.
+        categories = set(ROLE_RULES["hft"]) | set(ROLE_RULES["market_making"])
+        rules = {
+            category: tuple(dict.fromkeys(
+                ROLE_RULES["hft"].get(category, ()) +
+                ROLE_RULES["market_making"].get(category, ())
+            ))
+            for category in categories
+        }
+    elif service_id == "cex-dex-liquidity-management":
+        rules = ROLE_RULES["cex_dex_liquidity"]
+    elif service_id == "crypto-payment-infrastructure":
+        rules = ROLE_RULES["crypto_payments_integration"]
+    elif service_id in ROLE_RULES:
+        rules = ROLE_RULES[service_id]
+    else:
+        raise ValueError("Unsupported service ID or opportunity type")
     normalized = re.sub(r"[^a-z0-9]+", " ", title.casefold()).strip()
-    rules = ROLE_RULES[service_id]
     matched = []
     for category, phrases in rules.items():
         if any(phrase in normalized for phrase in phrases):
