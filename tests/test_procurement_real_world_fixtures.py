@@ -14,7 +14,7 @@ class SearchProvider:
         return self.results
 
 
-def _run(company_name, opportunity_type, title, body, monkeypatch, url):
+def _run(company_name, opportunity_type, title, body, monkeypatch, url, published_at="2026-12-30T10:00:00+00:00"):
     monkeypatch.setattr(
         "bd_master.research.procurement_discovery.inspect_first_party_page",
         lambda _official, page_url, _purpose: {
@@ -22,7 +22,7 @@ def _run(company_name, opportunity_type, title, body, monkeypatch, url):
             "page_title": title,
             "text": body,
             "retrieved_at": "2026-12-30T12:00:00+00:00",
-            "published_at": "2026-12-30T10:00:00+00:00",
+            "published_at": published_at,
         },
     )
     return discover_procurement_candidates(
@@ -66,9 +66,11 @@ def test_curve_risk_assessment_and_market_monitoring_is_not_active_liquidity_man
         "Call for Proposals: Curve Risk Assessment and Market Monitoring",
         body, monkeypatch,
         "https://gov.curve.finance/t/call-for-proposals-curve-risk-assessment-and-market-monitoring/11106",
+        published_at="2026-07-07T20:40:00+00:00",
     )
     candidate = report["candidates"][0]
-    assert candidate["procurement_status"] == "OPEN_RFP"
+    assert candidate["procurement_status"] == "HISTORICAL"
+    assert candidate["buying_intent_class"] == "HISTORICAL_NEED"
     assert candidate["opportunity_subcategory"] == "LIQUIDITY_MONITORING"
     assert candidate["service_attribution_verified"] is False
     assert candidate["service_attribution_reason"] == "MONITORING_OR_ADVISORY_ONLY_NOT_ACTIVE_MANAGEMENT"
