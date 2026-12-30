@@ -256,6 +256,7 @@ def test_company_prospect_csv_export_preserves_nested_evidence_and_refuses_overw
         "identity_candidate_id": 12,
         "domain_candidate_id": 7,
         "candidate_domain": "example.org",
+        "source_pipeline": "crypto_payments",
         "identity_evidence": {"source_type": "SCHEMA_ORG_ORGANIZATION_JSON_LD"},
         "priority_score": 88,
         "priority_band": "HIGH",
@@ -280,6 +281,7 @@ def test_company_prospect_csv_export_preserves_nested_evidence_and_refuses_overw
         row = next(csv.DictReader(stream))
     assert row["company_name"] == "Example Protocol"
     assert row["identity_candidate_id"] == "12"
+    assert row["source_pipeline"] == "crypto_payments"
     assert json.loads(row["identity_evidence"])["source_type"] == "SCHEMA_ORG_ORGANIZATION_JSON_LD"
     assert row["service_research_priority_score"] == "80"
     assert json.loads(row["service_opportunity_research"])["explicit_crypto_payment_buyer_candidate"] is True
