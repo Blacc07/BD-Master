@@ -57,8 +57,8 @@ class GeckoTerminalPoolDiscovery:
                  max_networks: int = 3) -> dict:
         if not isinstance(network_ids, list) or not network_ids:
             raise ValueError("network_ids must be a non-empty list")
-        if isinstance(max_networks, bool) or not isinstance(max_networks, int) or not 1 <= max_networks <= 12:
-            raise ValueError("max_networks must be between 1 and 12")
+        if isinstance(max_networks, bool) or not isinstance(max_networks, int) or not 1 <= max_networks <= 3:
+            raise ValueError("max_networks must be between 1 and 3")
         # Validate all inputs before making any network call.
         if any(network_id not in NETWORKS for network_id in network_ids):
             raise ValueError("GeckoTerminal supports only the 12 configured priority networks; Hyperliquid uses its native adapter")
@@ -129,7 +129,7 @@ class GeckoTerminalPoolDiscovery:
             "coverage_status": "PARTIALLY_SUPPORTED",
             "warning": (
                 "GeckoTerminal public API is beta and approximately 10 calls/minute. "
-                "This adapter requests at most 24 network/endpoint combinations per invocation "
+                "This adapter requests at most 6 network/endpoint combinations per invocation "
                 "and is further bounded by max_networks. New/trending pools are not an "
                 "exhaustive token directory and do not establish issuer identity, market-making "
                 "need, project legitimacy, or ability to pay. Verify token contracts and "
