@@ -149,3 +149,81 @@ def test_cli_rejects_non_array_attribution_file(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as error:
         cli.main(["--attribution-evidence", str(target)])
     assert error.value.code == 2
+
+
+
+def test_company_seed_hypotheses_are_derived_from_token_metadata_without_claiming_identity():
+    from bd_master.token_discovery_cli import derive_company_attribution_seeds
+
+    address = "0x" + "b" * 40
+    candidates = [
+        {
+            "token_name": "Example Protocol",
+            "chain_id": "ethereum",
+            "token_address": address,
+            "project_url": "https://example.org",
+        },
+        {
+            "token_name": "Example Protocol",
+            "chain_id": "ethereum",
+            "token_address": address,
+            "project_url": "https://example.org",
+        },
+        {
+            "token_name": "No website",
+            "chain_id": "ethereum",
+            "token_address": "0x" + "c" * 40,
+        },
+    ]
+    seeds = derive_company_attribution_seeds(candidates)
+    assert len(seeds) == 1
+    assert seeds[0]["company_name"] == "Example Protocol"
+    assert seeds[0]["seed_basis"] == "TOKEN_PROJECT_METADATA_HYPOTHESIS_NOT_COMPANY_IDENTITY"
+
+
+def test_cli_automatically_researches_project_website_attribution_hypotheses(monkeypatch, tmp_path):
+    import json
+    from types import SimpleNamespace
+    from bd_master import token_discovery_cli as cli
+
+    address = "0x" + "d" * 40
+    candidate = {
+        "token_name": "Example Protocol",
+        "token_symbol": "EXM",
+        "chain_id": "ethereum",
+        "token_address": address,
+        "project_url": "https://example.org",
+    }
+
+    class FakeDiscovery:
+        def discover(self, **kwargs):
+            return SimpleNamespace(
+                observed_at="2026-12-30T12:00:00+00:00",
+                candidates=[candidate],
+                source_status={"dexscreener_profiles": {"status": "OK"}},
+            )
+
+    calls = []
+    def fake_research(candidates, seeds, **kwargs):
+        calls.extend(seeds)
+        return {
+            "attachment": {
+                "evidence_records_received": 0,
+                "attributions_attached": 0,
+                "evidence_records_rejected": [],
+                "company_attribution_verified_count": 0,
+                "qualification_effect": "NONE",
+            },
+            "company_seeds_received": len(seeds),
+        }
+
+    monkeypatch.setattr(cli, "PublicTokenDiscovery", FakeDiscovery)
+    monkeypatch.setattr(cli, "research_first_party_token_company_attributions", fake_research)
+    target = tmp_path / "auto-seeds.json"
+    assert cli.main(["--output", str(target)]) == 0
+    report = json.loads(target.read_text(encoding="utf-8"))
+    assert len(calls) == 1
+    assert calls[0]["token_address"] == address
+    assert report["company_attribution_seed_discovery"]["mode"] == "AUTOMATIC_TOKEN_METADATA_HYPOTHESES"
+    assert report["company_attribution_seed_discovery"]["seed_basis_is_company_identity"] is False
+    assert report["safety"]["automatic_company_seed_discovery"] is True
