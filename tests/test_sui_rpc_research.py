@@ -1,5 +1,4 @@
-import pytest
-from bd_master.sources.sui_rpc_research import SuiCoinResearch, SuiSourceUnavailable
+import pytestdfrom bd_master.sources.sui_rpc_research import SuiCoinResearch, SuiSourceUnavailable
 
 COIN = "0x2::sui::SUI"
 
@@ -38,3 +37,4 @@ def test_sui_rpc_rejects_malformed_supply():
                 "suix_getTotalSupply": {"value": "NaN"}}[request["method"]]
     with pytest.raises(SuiSourceUnavailable, match="total supply"):
         SuiCoinResearch(rpc).fetch_coin_observations(COIN)
+undefined
