@@ -4,6 +4,7 @@ from bd_master.research.token_company_attribution import (
     TokenCompanyAttributionError,
     verify_token_company_attribution,
     attach_token_company_attributions,
+    research_first_party_token_company_attributions,
 )
 
 ADDRESS = "0x" + "a" * 40
@@ -133,3 +134,67 @@ def test_conflicting_company_attribution_is_not_silently_overwritten():
     assert report["attributions_attached"] == 0
     assert "Conflicting" in report["evidence_records_rejected"][0]["reason"]
     assert candidate["company_attribution"]["company_name"] == "Different Entity"
+
+
+
+def test_automated_first_party_research_attaches_exact_company_token_evidence(monkeypatch):
+    import bd_master.research.token_company_attribution as attribution
+
+    candidate = {"chain_id": "ethereum", "token_address": ADDRESS, "token_symbol": "EXM"}
+    def fake_fetch(website, **kwargs):
+        return {
+            "candidate_pages_attempted": 1,
+            "candidate_pages_fetched": 1,
+            "pages": {
+                "issuer_asset_registry": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": {
+                        "source_url": "https://example.org/token",
+                        "page_title": "Official token registry",
+                        "text": f"Example Foundation developed the token identified by contract address {ADDRESS} for its ecosystem.",
+                        "retrieved_at": "2026-12-30T12:00:00+00:00",
+                    },
+                }]
+            },
+        }
+    monkeypatch.setattr(attribution, "fetch_discovered_research_pages", fake_fetch)
+    report = research_first_party_token_company_attributions([candidate], [{
+        "company_name": "Example Foundation",
+        "official_website": "https://example.org",
+        "chain_id": "ethereum",
+        "token_address": ADDRESS,
+    }])
+    assert report["evidence_records_discovered"] == 1
+    assert report["attachment"]["attributions_attached"] == 1
+    assert candidate["company_attribution"]["company_name"] == "Example Foundation"
+
+
+def test_automated_first_party_research_does_not_attribute_name_or_ticker_only(monkeypatch):
+    import bd_master.research.token_company_attribution as attribution
+
+    candidate = {"chain_id": "ethereum", "token_address": ADDRESS, "token_symbol": "EXM"}
+    def fake_fetch(website, **kwargs):
+        return {
+            "candidate_pages_attempted": 1,
+            "candidate_pages_fetched": 1,
+            "pages": {
+                "issuer_asset_registry": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": {
+                        "source_url": "https://example.org/token",
+                        "page_title": "EXM token",
+                        "text": "Example Foundation operates an ecosystem token but publishes no contract address.",
+                        "retrieved_at": "2026-12-30T12:00:00+00:00",
+                    },
+                }]
+            },
+        }
+    monkeypatch.setattr(attribution, "fetch_discovered_research_pages", fake_fetch)
+    report = research_first_party_token_company_attributions([candidate], [{
+        "company_name": "Example Foundation",
+        "official_website": "https://example.org",
+        "chain_id": "ethereum",
+        "token_address": ADDRESS,
+    }])
+    assert report["evidence_records_discovered"] == 0
+    assert candidate["company_attribution"]["attribution_status"] == "UNVERIFIED"
