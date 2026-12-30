@@ -114,3 +114,11 @@ def test_negated_payment_vendor_search_is_not_flagged_as_buyer_intent():
     )
     assert result["buyer_fit_status"] == "NO_BUYER_SIGNAL_FOUND"
     assert result["buyer_fit_signal_count"] == 0
+
+def test_marketplace_context_alone_is_not_a_potential_payment_buyer():
+    result = make_assessment(
+        "We operate a large marketplace and support cross-border payments."
+    )
+    assert result["buyer_fit_signal_count"] >= 1
+    assert result["explicit_payment_integration_intent"] is False
+    assert result["buyer_fit_status"] == "BUYER_CONTEXT_ONLY"
