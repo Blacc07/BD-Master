@@ -20,11 +20,11 @@ from bd_master.research.first_party import inspect_first_party_page
 # not evidence of buying intent or a qualification decision.
 _SERVICE_PHRASES = {
     "market_making_hft": (
-        "market making", "market maker", "order book", "trading infrastructure",
+        "market making", "market makers", "market maker", "order book", "trading infrastructure",
         "algorithmic trading", "high frequency trading", "hft",
     ),
     "cex_dex_liquidity": (
-        "liquidity provider", "liquidity provision", "liquidity mining",
+        "liquidity providers", "liquidity provider", "liquidity provision", "liquidity mining",
         "exchange listing", "centralized exchange", "decentralized exchange",
         "dex liquidity", "cex liquidity", "liquidity pool", "token launch",
     ),
@@ -83,11 +83,11 @@ def extract_service_interest_signals(text: str, *, max_per_pipeline: int = 8) ->
 # saying it provides liquidity is not a prospect needing liquidity services.
 _DEMAND_PATTERNS = {
     "market_making_hft": (
-        r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:market[- ]making partner|market maker|liquidity provider|trading partner)\b",
-        r"\b(?:market maker|market[- ]making partner|liquidity provider)\b.{0,80}\b(?:wanted|needed|sought)\b",
+        r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:market[- ]making partner|market makers?|liquidity providers?|trading partner)\b",
+        r"\b(?:market makers?|market[- ]making partner|liquidity providers?)\b.{0,80}\b(?:wanted|needed|sought)\b",
     ),
     "cex_dex_liquidity": (
-        r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:liquidity provider|liquidity partner|exchange liquidity|market maker)\b",
+        r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:liquidity providers?|liquidity partner|exchange liquidity|market makers?)\b",
         r"\b(?:liquidity provider|liquidity partner)\b.{0,80}\b(?:wanted|needed|sought)\b",
     ),
     "crypto_payments": (
