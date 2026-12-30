@@ -47,8 +47,8 @@ def test_procurement_search_inspects_only_allowlisted_https_source(monkeypatch):
     assert report["skipped_untrusted_results"] == 1
     assert fetched == [("https://forum.example.org", "https://forum.example.org/t/42", "company")]
     candidate = report["candidates"][0]
-    assert candidate["procurement_status"] == "EXPLICIT_EXTERNAL_PARTNER_SEARCH"
-    assert candidate["buying_intent_class"] == "EXPLICIT_NEED"
+    assert candidate["procurement_status"] == "OPEN_RFP"
+    assert candidate["buying_intent_class"] == "ACTIVE_PROCUREMENT"
     assert candidate["source_attribution_verified"] is True
     assert candidate["buyer_entity"] == "Example DAO"
     assert candidate["review_status"] == "UNREVIEWED"
