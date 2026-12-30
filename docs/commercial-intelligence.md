@@ -96,6 +96,8 @@ The classifier distinguishes:
 
 Buying-intent classes are separately stored: `ACTIVE_PROCUREMENT`, `EXPLICIT_NEED`, `MANDATE_AUTHORIZED_CONTINGENT`, `STRONG_TRIGGER`, `INFERRED_NEED`, `EXISTING_PROVIDER`, `HISTORICAL_NEED`, `NO_DEMONSTRATED_NEED`, `UNKNOWN`.
 
+Budget extraction preserves explicit raw amount/currency pairs, distinguishes `NO_FIXED_BUDGET` from an amount that is merely unspecified, and records `BUDGET_MENTIONED_AMOUNT_UNCLEAR` when the source mentions budget/expenses without a parseable amount. Submission deadlines are extracted only from an explicit deadline clause containing a calendar date; relative phrases such as “within two weeks” remain null rather than being guessed. These are source-derived candidate fields, not normalized spend commitments.
+
 Missing budgets, currencies, deadlines, publication dates, buyer identities and named contacts remain null. A procurement candidate never sets `hard_gate_satisfied=true`; it is a research record requiring authenticated human review before any existing qualification workflow can consider it.
 
 ## Evidence-linked analyst brief export
