@@ -42,6 +42,36 @@ def seed_public_provider_registry(connection, *, updated_at: str | None = None) 
             "published rate limit and commercial-use terms require separate review.",
         ),
     )
+    connection.execute(
+        """INSERT OR IGNORE INTO data_providers(
+           provider_id,provider_name,provider_category,access_model,
+           commercial_use_status,terms_url,attribution_required,reviewed_at,notes
+           ) VALUES(?,?,?,?,?,?,?,?,?)""",
+        (
+            "geckoterminal", "GeckoTerminal Public API", "DEX", "PUBLIC_NO_KEY",
+            "REVIEW_REQUIRED", "https://api.geckoterminal.com/docs/index.html",
+            None, None,
+            "Public beta new/trending pool discovery and market data. Approximate public "
+            "rate limit is 10 calls/minute. Commercial-use, attribution, retention and "
+            "production reliance require a separate terms review.",
+        ),
+    )
+    connection.execute(
+        """INSERT OR IGNORE INTO provider_endpoints(
+           endpoint_id,provider_id,network_id,endpoint_name,endpoint_url,
+           data_category,access_requirement,documented_rate_limit,
+           endpoint_status,last_checked_at,notes
+           ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+        (
+            "geckoterminal.new-pools.v2", "geckoterminal", None,
+            "New and trending pools",
+            "https://api.geckoterminal.com/api/v2/networks/{network}/new_pools",
+            "DEX", "Public HTTPS API; no API key used by adapter",
+            "Approximately 10 calls/minute", "REVIEW_REQUIRED", None,
+            "Beta endpoint. New-pool and trending-pool discovery is non-exhaustive; "
+            "commercial-use approval remains outstanding.",
+        ),
+    )
     cex_sources = [
         ("coinbase-exchange-public", "Coinbase Exchange Public API", "https://docs.cdp.coinbase.com/exchange/docs/welcome", "Coinbase product ticker and level-1 book", "https://api.exchange.coinbase.com/products/{product_id}/stats"),
         ("kraken-public-spot", "Kraken Public Spot API", "https://docs.kraken.com/api/docs/rest-api/get-ticker-information", "Kraken ticker and order book", "https://api.kraken.com/0/public/Ticker?pair={pair}"),
@@ -72,4 +102,4 @@ def seed_public_provider_registry(connection, *, updated_at: str | None = None) 
              "Endpoint implementation exists; live availability and commercial terms "
              "must be reviewed before production dependency."),
         )
-    return 4
+    return 5
