@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import json
 import os
 import math
+import re
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
@@ -505,7 +506,7 @@ class PublicTokenDiscovery:
                 raise ValueError("Binance symbol must be uppercase alphanumeric")
             url = f"https://api.binance.com/api/v3/depth?{urlencode({'symbol': symbol, 'limit': 100})}"
             payload = self._get(url)
-            bids, asks = payload.get("bids", []), payload.get("asks", []) if isinstance(payload, dict) else ([], [])
+            bids, asks = (payload.get("bids", []), payload.get("asks", [])) if isinstance(payload, dict) else ([], [])
         elif exchange == "coinbase":
             if not re.fullmatch(r"[A-Z0-9]{2,12}-[A-Z0-9]{2,12}", symbol):
                 raise ValueError("Coinbase product must use BASE-QUOTE format")
