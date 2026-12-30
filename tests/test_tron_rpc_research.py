@@ -87,4 +87,26 @@ def test_tron_trc20_rejects_invalid_contract_before_network_call():
     with pytest.raises(ValueError):
         TRONAccountResearch(lambda url, payload: calls.append(url)).fetch_trc20_metadata_observations("bad", HEX)
     assert calls == []
-undefined
+
+
+
+def test_tron_raw_supply_and_balance_keep_large_integer_precision():
+    raw = 2**200
+    selectors = {"06fdde03": _abi_string("Example Token").hex(),
+                 "95d89b41": _abi_string("EXT").hex(),
+                 "313ce567": (18).to_bytes(32, "big").hex(),
+                 "18160ddd": raw.to_bytes(32, "big").hex()}
+    def post(url, payload):
+        if url.endswith("triggerconstantcontract"):
+            return {"result": {"result": True},
+                    "constant_result": [selectors[payload["function_selector"]]]}
+        if url.endswith("getnowblock"):
+            return {"block_header": {"raw_data": {"number": 10}}}
+        return {"balance": raw}
+    adapter = TRONAccountResearch(post)
+    supply = next(x for x in adapter.fetch_trc20_metadata_observations(HEX, HEX)
+                  if x.metric_name == "trc20_total_supply_raw")
+    balance = next(x for x in adapter.fetch_account_observations(HEX)
+                   if x.metric_name == "tron_account_balance_sun")
+    assert supply.value == raw
+    assert balance.value == raw
