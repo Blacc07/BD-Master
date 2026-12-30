@@ -335,8 +335,13 @@ class PublicTokenDiscovery:
         """Use CoinMarketCap's no-key public DEX token search endpoint."""
         if not isinstance(query, str) or not query.strip() or len(query) > 100:
             raise ValueError("CoinMarketCap query must contain 1–100 characters")
-        url = f"{CMC_BASE}/v1/dex/search?{urlencode({'q': query.strip(), 'limit': 100})}"
-        payload = self._get(url)
+        key = self._environ.get("CMC_API_KEY")
+        base = CMC_BASE if key else f"{CMC_BASE}/public-api"
+        url = f"{base}/v1/dex/search?{urlencode({'q': query.strip(), 'limit': 100})}"
+        payload = (
+            self._get_with_headers(url, {"X-CMC_PRO_API_KEY": key})
+            if key else self._get(url)
+        )
         data = payload.get("data", {}) if isinstance(payload, dict) else {}
         rows = data.get("tks", []) if isinstance(data, dict) else []
         if not isinstance(rows, list):
