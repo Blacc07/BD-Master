@@ -51,14 +51,30 @@ def persist_token_candidates(database_path: str | Path, candidates: list[dict], 
             if not isinstance(chain, str) or not chain.strip() or not isinstance(address, str) or not address.strip():
                 skipped += 1
                 continue
-            chain, address = chain.strip().lower(), address.strip().lower()
+            chain = chain.strip().lower()
+            address = address.strip()
+            # EVM addresses are case-insensitive; preserve case-sensitive encodings
+            # (for example Solana base58) to avoid merging distinct token accounts.
+            if chain in {"ethereum", "base", "arbitrum", "optimism", "polygon", "avalanche", "bsc", "fantom", "linea", "zksync", "blast", "mantle"} or address.startswith("0x"):
+                address = address.lower()
             existing = connection.execute(
                 "SELECT * FROM token_discovery_candidates WHERE chain_id=? AND token_address=?",
                 (chain, address),
             ).fetchone()
-            signals = row.get("signals") if isinstance(row.get("signals"), list) else []
-            urls = row.get("source_urls") if isinstance(row.get("source_urls"), list) else []
-            metrics = row.get("market_observations") if isinstance(row.get("market_observations"), dict) else {}
+            signals = sorted({value.strip() for value in row.get("signals", []) if isinstance(value, str) and value.strip()}) if isinstance(row.get("signals"), list) else []
+            urls = sorted({value.strip() for value in row.get("source_urls", []) if isinstance(value, str) and value.strip()}) if isinstance(row.get("source_urls"), list) else []
+            raw_metrics = row.get("market_observations") if isinstance(row.get("market_observations"), dict) else {}
+            # Keep only JSON-serializable scalar/list/object values; reject NaN/Infinity.
+            try:
+                metrics = json.loads(json.dumps(raw_metrics, allow_nan=False))
+            except (TypeError, ValueError):
+                metrics = {}
+            def _optional_text(field: str, maximum: int) -> str | None:
+                value = row.get(field)
+                return value.strip()[:maximum] if isinstance(value, str) and value.strip() else None
+            token_name = _optional_text("token_name", 160)
+            token_symbol = _optional_text("token_symbol", 40)
+            project_url = _optional_text("project_url", 2048)
             if existing is None:
                 connection.execute("""
                     INSERT INTO token_discovery_candidates(
@@ -66,7 +82,7 @@ def persist_token_candidates(database_path: str | Path, candidates: list[dict], 
                         signals_json,source_urls_json,market_observations_json,
                         first_observed_at,last_observed_at
                     ) VALUES(?,?,?,?,?,?,?,?,?,?)
-                """, (chain,address,row.get("token_name"),row.get("token_symbol"),row.get("project_url"),
+                """, (chain,address,token_name,token_symbol,project_url,
                       json.dumps(sorted(set(signals))),json.dumps(sorted(set(urls))),
                       json.dumps(metrics,sort_keys=True),observed_at,observed_at))
                 inserted += 1
@@ -74,7 +90,7 @@ def persist_token_candidates(database_path: str | Path, candidates: list[dict], 
                 merged_signals = sorted(set(json.loads(existing["signals_json"])) | set(signals))
                 merged_urls = sorted(set(json.loads(existing["source_urls_json"])) | set(urls))
                 merged_metrics = json.loads(existing["market_observations_json"])
-                merged_metrics.update(metrics)
+                merged_metrics.update({key: value for key, value in metrics.items() if value is not None})
                 connection.execute("""
                     UPDATE token_discovery_candidates
                     SET token_name=COALESCE(?,token_name),
@@ -83,7 +99,7 @@ def persist_token_candidates(database_path: str | Path, candidates: list[dict], 
                         signals_json=?,source_urls_json=?,market_observations_json=?,
                         last_observed_at=?
                     WHERE token_candidate_id=?
-                """, (row.get("token_name"),row.get("token_symbol"),row.get("project_url"),
+                """, (token_name,token_symbol,project_url,
                       json.dumps(merged_signals),json.dumps(merged_urls),
                       json.dumps(merged_metrics,sort_keys=True),observed_at,existing["token_candidate_id"]))
                 updated += 1
