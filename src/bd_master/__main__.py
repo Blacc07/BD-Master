@@ -1822,6 +1822,7 @@ def main(argv: list[str] | None = None) -> None:
                 "qualification_usable": False,
                 "company_identity_verified": attribution_report.get("company_attribution_verified_count", 0) > 0,
                 "automatic_company_seed_discovery": True,
+                "company_payment_research_enabled": args.company_payment_research,
                 "commercial_need_verified": False,
                 "companies_created": 0,
                 "outreach_sent": False,
