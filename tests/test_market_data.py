@@ -194,3 +194,17 @@ def test_cross_venue_comparison_reports_stale_when_all_observations_are_stale():
     assert group["status"] == "STALE"
     assert group["excluded_statuses"] == ["STALE"]
     assert group["values"] == []
+
+
+def test_market_observation_preserves_exact_decimal_values():
+    from decimal import Decimal
+    exact = Decimal(2**200) / (Decimal(10) ** 18)
+    item = observation("evm-rpc", exact)
+    assert item.value == exact
+    assert str(item.value) == str(exact)
+
+
+def test_market_observation_rejects_non_finite_decimal_values():
+    from decimal import Decimal
+    with pytest.raises(ValueError, match="finite"):
+        observation("evm-rpc", Decimal("NaN"))
