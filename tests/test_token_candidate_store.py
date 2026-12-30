@@ -59,3 +59,39 @@ def test_token_candidate_persistence_skips_unkeyed_rows(tmp_path):
                                       observed_at=datetime.now(timezone.utc).isoformat())
     assert result["skipped"] == 1
     assert list_token_candidates(db)["count"] == 0
+
+
+
+def test_case_sensitive_chain_addresses_are_preserved_and_not_collapsed(tmp_path):
+    db = tmp_path / "bd.sqlite3"
+    observed = datetime.now(timezone.utc).isoformat()
+    first = _candidate()
+    first["chain_id"] = "solana"
+    first["token_address"] = "AbCdEf123"
+    second = dict(first, token_address="abcdef123")
+    result = persist_token_candidates(db, [first, second], observed_at=observed)
+
+    assert result["inserted"] == 2
+    addresses = {item["token_address"] for item in list_token_candidates(db)["candidates"]}
+    assert addresses == {"AbCdEf123", "abcdef123"}
+
+
+def test_invalid_metadata_is_filtered_and_missing_metrics_do_not_erase_values(tmp_path):
+    db = tmp_path / "bd.sqlite3"
+    observed = datetime.now(timezone.utc).isoformat()
+    row = _candidate()
+    row["signals"] = ["good", None, 7, "  ", "good"]
+    row["source_urls"] = ["https://example.org", {}, "https://example.org"]
+    row["token_name"] = 123
+    persist_token_candidates(db, [row], observed_at=observed)
+
+    updated = _candidate()
+    updated["market_observations"] = {"liquidity_usd": None, "volume_24h_usd": 50}
+    persist_token_candidates(db, [updated], observed_at=observed)
+    item = list_token_candidates(db)["candidates"][0]
+
+    assert item["token_name"] is None
+    assert item["signals"] == ["good"]
+    assert item["source_urls"] == ["https://example.org"]
+    assert item["market_observations"]["liquidity_usd"] == 1000
+    assert item["market_observations"]["volume_24h_usd"] == 50
