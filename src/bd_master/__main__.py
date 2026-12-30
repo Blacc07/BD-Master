@@ -839,6 +839,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     token_candidates.add_argument("--db", default="bd_master.sqlite3")
     token_candidates.add_argument("--limit", type=int, default=100)
+    token_candidate_commands = token_candidates.add_subparsers(dest="token_candidate_command")
+    token_candidate_list = token_candidate_commands.add_parser("list", help="List review-only token candidates")
+    token_candidate_list.add_argument("--limit", type=int, default=argparse.SUPPRESS)
+    token_candidate_state = token_candidate_commands.add_parser("set-state", help="Record a human review decision")
+    token_candidate_state.add_argument("candidate_id", type=int)
+    token_candidate_state.add_argument("target_state", choices=["UNREVIEWED", "IN_REVIEW", "DISMISSED"])
+    token_candidate_state.add_argument("--actor")
+    token_candidate_state.add_argument("--notes")
 
     review = subparsers.add_parser("review", help="Inspect and review stored discovery signals")
     review.add_argument("--db", default="bd_master.sqlite3")
@@ -1377,8 +1385,14 @@ def main(argv: list[str] | None = None) -> None:
         ):
             raise SystemExit(2)
     elif args.command == "token-candidates":
-        print(json.dumps(list_token_candidates(args.db, limit=args.limit),
-                         indent=2, ensure_ascii=False))
+        if args.token_candidate_command == "set-state":
+            result = set_token_candidate_review_status(
+                args.db, args.candidate_id, args.target_state, actor=args.actor, notes=args.notes,
+            )
+            result["review_history"] = list_token_candidate_review_events(args.db, args.candidate_id)
+        else:
+            result = list_token_candidates(args.db, limit=args.limit)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
     elif args.command == "run-cycle":
         if args.autonomous:
             try:
