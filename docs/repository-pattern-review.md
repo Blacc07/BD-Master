@@ -52,3 +52,14 @@ GeckoTerminal is deliberately capped at three networks per invocation (and its p
 - No qualification based solely on token momentum, pool age, volume, liquidity, boosts or exchange announcements.
 
 The intent is to transfer proven engineering patterns while preserving BD Master's chain-aware evidence model, commercial-use checks, $0 enrichment budget and reviewer controls.
+
+
+### Bounded concurrent market research
+
+The token research batch now performs independent exact-token DEX Screener market lookups with a fixed three-worker thread pool. Results are reassembled in original candidate order, so output is deterministic even when network calls complete out of order. Individual provider failures remain explicit unavailable observations and do not become zero-valued metrics or silently remove a candidate. The worker count is hard-capped at four by the internal helper; the production batch currently uses three.
+
+This adapts the general parallel-extraction pattern found in lead-generation pipelines without importing provider-specific or model-specific code. It avoids unbounded fan-out and does not increase the number of market requests. The first-party website stage and GeckoTerminal's separately rate-limited requests remain bounded and are not parallelized across candidates in this change.
+
+### Source-code reuse decision
+
+OpenOutFind's source is Apache-2.0, and GeckoTerminal DEX Scanner's source is MIT. Those licenses permit reuse subject to their respective notice and attribution conditions. OpenOutFind's core workflow is coupled to a licensed paid lead-data provider and an LLM API; that runtime dependency conflicts with BD Master's $0 enrichment policy. The current changes therefore implement the relevant bounded-job, explainable-record and parallel-extraction patterns natively. No third-party source files or substantial code blocks were copied into this change. If a future feature genuinely needs a direct source port, its license, file-level notices and dependency terms will be reviewed and preserved before integration.
