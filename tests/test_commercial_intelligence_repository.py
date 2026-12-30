@@ -162,3 +162,29 @@ def test_new_observation_tables_reject_mutation(tmp_path):
             connection.execute(
                 "UPDATE commercial_signals SET interpretation='changed' WHERE signal_record_id=1"
             )
+
+
+def test_repository_accepts_discovery_normalized_procurement_candidate(tmp_path):
+    repo, company = make_repo(tmp_path)
+    candidate = {
+        "company_id": company.company_id,
+        "service_id": "hft-market-making",
+        "title": "External market-making call",
+        "procurement_status": "OPEN_RFP",
+        "buying_intent_class": "ACTIVE_PROCUREMENT",
+        "source_url": "https://forum.example.org/t/rfp",
+        "supporting_excerpt": "External market makers are invited to submit proposals.",
+        "last_verified_at": NOW,
+        "publication_date": "2026-12-20",
+        "source_attribution_verified": True,
+        "external_provider_required": True,
+        "opportunity_type": "market_making",
+        "source_domain": "forum.example.org",
+        "source_domain_allowlisted": True,
+    }
+    procurement_id = repo.save_procurement_candidate(candidate)
+    row = repo.list_procurement_candidates(company.company_id)[0]
+    assert row["procurement_id"] == procurement_id
+    assert row["procurement"]["opportunity_type"] == "market_making"
+    assert row["procurement"]["source_domain_allowlisted"] is True
+    assert row["qualification_effect"] == "NONE"
