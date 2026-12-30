@@ -266,6 +266,61 @@ def test_commercial_provider_failure_is_reported_without_aborting_cycle(monkeypa
     assert result["run_mode"] == "DRY_RUN"
 
 
+def test_autonomous_cycle_adds_free_web_search_signals_to_the_qualification_discovery_queue(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from bd_master.discovery.signals import DiscoverySignal
+
+    monkeypatch.setenv(
+        "BD_MASTER_ANALYST_KEY",
+        "test-only-secret-material-that-is-at-least-32-bytes-long",
+    )
+    monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
+    monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
+    monkeypatch.setattr(orchestration, "RSSDiscoveryAdapter", FakeAdapter)
+    web_signal = DiscoverySignal(
+        pipeline=Pipeline.MARKET_MAKING_HFT,
+        source_name="DuckDuckGo HTML",
+        feed_url="https://html.duckduckgo.com/html/?q=market+maker",
+        article_url="https://new-market-maker.example/about",
+        title="New Market Maker",
+        summary="Digital asset market making and CEX liquidity services.",
+        publisher="new-market-maker.example",
+        published_at=None,
+        matched_terms=("market making", "CEX liquidity"),
+        observed_at=datetime.now(timezone.utc),
+    )
+    monkeypatch.setattr(
+        orchestration,
+        "discover_web_signals",
+        lambda **kwargs: SimpleNamespace(
+            signals=[web_signal],
+            query_count=6,
+            source_status={"market_making_hft:1": {"status": "OK", "records": 1}},
+        ),
+    )
+
+    class AutonomousRepository(FakeRepository):
+        def list_companies(self):
+            return []
+
+    repository = AutonomousRepository()
+    result = orchestration.run_cycle(
+        repository,
+        config_path=tmp_path / "feeds.toml",
+        pipeline=Pipeline.MARKET_MAKING_HFT.value,
+        persist=True,
+        evaluate_reviewed=True,
+        autonomous=True,
+    )
+
+    assert web_signal in repository.saved_signals
+    assert result["web_search_discovery"][0]["query_count"] == 6
+    assert result["web_search_discovery"][0]["signal_count"] == 1
+    assert result["totals"]["web_search_signals"] == 1
+    assert result["stages"]["web_search_discovery"] == "COMPLETED"
+    assert result["safety"]["automated_outreach"] is False
+
+
 def test_cycle_defaults_to_dry_run_and_does_not_persist(monkeypatch, tmp_path):
     monkeypatch.setattr(orchestration, "inspect_first_party_page", _fake_homepage)
     monkeypatch.setattr(orchestration, "load_feeds", lambda path: ())
