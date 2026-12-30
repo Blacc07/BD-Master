@@ -82,3 +82,9 @@ def test_main_cli_exposes_company_prospect_csv_export():
         "token-discovery", "--company-prospects-csv", "exports/company-prospects.csv",
     ])
     assert args.company_prospects_csv == "exports/company-prospects.csv"
+
+def test_main_cli_exposes_company_payment_research():
+    args = build_parser().parse_args([
+        "token-discovery", "--company-payment-research",
+    ])
+    assert args.company_payment_research is True
