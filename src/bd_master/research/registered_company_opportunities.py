@@ -11,6 +11,7 @@ from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.company_prospect_report import build_company_prospect_report
+from bd_master.new_company_research import research_candidate as research_new_company_domain_candidate
 
 _CATEGORIES = ["market_activity", "payment_infrastructure"]
 
@@ -368,3 +369,51 @@ def build_discovered_domain_prospect_report(database_path: str, *, limit: int = 
     report["purchase_intent_confirmed"] = False
     report["outreach_sent"] = False
     return report
+
+def research_unreviewed_domain_candidates(
+    database_path: str, *, limit: int = 50, actor: str = "domain_prospect_research",
+) -> dict:
+    """Fetch persisted domain candidates and save only unreviewed, non-qualifying identity observations."""
+    import sqlite3
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ValueError("limit must be between 1 and 100")
+    if not isinstance(actor, str) or not actor.strip():
+        raise ValueError("actor must be a non-empty string")
+    connection = sqlite3.connect(database_path)
+    try:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='new_company_candidates'"
+        ).fetchone()
+        if not exists:
+            return {
+                "candidate_count": 0, "researched_count": 0,
+                "identity_candidates_found": 0, "results": [],
+                "persisted": True, "qualification_effect": "NONE",
+            }
+        rows = connection.execute("""
+            SELECT candidate_id FROM new_company_candidates
+            WHERE status='DOMAIN_MENTION_CANDIDATE'
+              AND review_status='UNREVIEWED'
+              AND qualification_usable=0
+            ORDER BY candidate_id DESC LIMIT ?
+        """, (limit,)).fetchall()
+        candidate_ids = [row[0] for row in rows]
+    finally:
+        connection.close()
+    results = [
+        research_new_company_domain_candidate(
+            database_path, candidate_id, persist=True, actor=actor,
+        )
+        for candidate_id in candidate_ids
+    ]
+    return {
+        "candidate_count": len(candidate_ids),
+        "researched_count": sum(item.get("status") in {"FETCHED_UNREVIEWED", "SKIPPED_RECENTLY_RESEARCHED"} for item in results),
+        "identity_candidates_found": sum(item.get("identity_candidates_saved", item.get("identity_candidates_available", 0)) for item in results),
+        "fetch_failed_count": sum(item.get("status") == "FETCH_FAILED" for item in results),
+        "results": results,
+        "persisted": True,
+        "qualification_effect": "NONE",
+        "purchase_intent_confirmed": False,
+        "outreach_sent": False,
+    }
