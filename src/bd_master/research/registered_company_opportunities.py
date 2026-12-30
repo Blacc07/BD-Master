@@ -9,6 +9,8 @@ from bd_master.research.first_party import fetch_discovered_research_pages
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
+from bd_master.research.contact_discovery import discover_company_contact_channels
+from bd_master.research.company_prospect_report import build_company_prospect_report
 
 _CATEGORIES = ["market_activity", "payment_infrastructure"]
 
@@ -192,3 +194,46 @@ def load_registered_companies(database_path: str, *, limit: int = 50) -> list[di
 def research_registered_companies_from_database(database_path: str, *, limit: int = 50) -> dict:
     """Load already-registered company identities and research their official websites."""
     return research_registered_company_services(load_registered_companies(database_path, limit=limit), max_companies=limit)
+
+def build_registered_company_prospect_report(database_path: str, *, limit: int = 50) -> dict:
+    """Research official-site opportunities and published contact routes into one export."""
+    companies = load_registered_companies(database_path, limit=limit)
+    service_report = research_registered_company_services(companies, max_companies=limit)
+    contact_reports = []
+    for company in companies:
+        name, website = company.get("name"), company.get("website")
+        if not isinstance(name, str) or not isinstance(website, str):
+            continue
+        try:
+            contact_reports.append(discover_company_contact_channels(
+                official_website=website, company_name=name, max_pages=3,
+            ))
+        except Exception as exc:
+            contact_reports.append({
+                "company_name": name, "official_website": website,
+                "candidate_count": 0, "candidates": [],
+                "errors": [{"error_type": type(exc).__name__}],
+                "qualification_effect": "NONE", "outreach_sent": False,
+            })
+    unified = build_company_prospect_report(
+        [], contact_reports=contact_reports,
+        service_opportunity_reports=[service_report],
+    )
+    unified["record_type"] = "REGISTERED_COMPANY_UNIFIED_PROSPECT_REPORT"
+    unified["service_research"] = {
+        "company_count": service_report["company_count"],
+        "potential_buyer_count": service_report["potential_buyer_count"],
+        "service_provider_candidate_count": service_report["service_provider_candidate_count"],
+        "priority_score_meaning": service_report["priority_score_meaning"],
+        "qualification_effect": "NONE",
+    }
+    unified["contact_research"] = {
+        "company_count": len(contact_reports),
+        "channels_found": sum(item.get("candidate_count", 0) for item in contact_reports),
+        "external_profiles_scraped": False,
+    }
+    unified["purchase_intent_confirmed"] = False
+    unified["qualification_effect"] = "NONE"
+    unified["qualification_usable"] = False
+    unified["outreach_sent"] = False
+    return unified
