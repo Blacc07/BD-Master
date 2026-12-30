@@ -83,25 +83,25 @@ def extract_service_interest_signals(text: str, *, max_per_pipeline: int = 8) ->
 # saying it provides liquidity is not a prospect needing liquidity services.
 _DEMAND_PATTERNS = {
     "market_making_hft": (
-        r"\\b(?:seeking|looking for|need|needs|require|requires|searching for)\\b.{0,100}\\b(?:market[- ]making partner|market maker|liquidity provider|trading partner)\\b",
-        r"\\b(?:market maker|market[- ]making partner|liquidity provider)\\b.{0,80}\\b(?:wanted|needed|sought)\\b",
+        r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:market[- ]making partner|market maker|liquidity provider|trading partner)\b",
+        r"\b(?:market maker|market[- ]making partner|liquidity provider)\b.{0,80}\b(?:wanted|needed|sought)\b",
     ),
     "cex_dex_liquidity": (
-        r"\\b(?:seeking|looking for|need|needs|require|requires|searching for)\\b.{0,100}\\b(?:liquidity provider|liquidity partner|exchange liquidity|market maker)\\b",
-        r"\\b(?:liquidity provider|liquidity partner)\\b.{0,80}\\b(?:wanted|needed|sought)\\b",
+        r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:liquidity provider|liquidity partner|exchange liquidity|market maker)\b",
+        r"\b(?:liquidity provider|liquidity partner)\b.{0,80}\b(?:wanted|needed|sought)\b",
     ),
     "crypto_payments": (
-        r"\\b(?:seeking|looking for|need|needs|require|requires|searching for)\\b.{0,100}\\b(?:crypto payment provider|stablecoin payment provider|payment gateway|payment processor|crypto checkout integration)\\b",
-        r"\\b(?:integrate|integration with|partner with|connect to)\\b.{0,80}\\b(?:crypto payment|stablecoin payment|payment gateway|payment processor)\\b",
+        r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:crypto payment provider|stablecoin payment provider|payment gateway|payment processor|crypto checkout integration)\b",
+        r"\b(?:integrate|integration with|partner with|connect to)\b.{0,80}\b(?:crypto payment|stablecoin payment|payment gateway|payment processor)\b",
     ),
 }
 _PARTNERSHIP_PATTERNS = {
-    "market_making_hft": (r"\\b(?:market[- ]making|market maker|liquidity provider)\\b.{0,70}\\b(?:partnership|partner|RFP|request for proposal)\\b",),
-    "cex_dex_liquidity": (r"\\b(?:liquidity|exchange)\\b.{0,70}\\b(?:partner|partnership|provider|RFP|request for proposal)\\b",),
-    "crypto_payments": (r"\\b(?:crypto|stablecoin) payments?\\b.{0,70}\\b(?:partner|partnership|provider|integration)\\b",),
+    "market_making_hft": (r"\b(?:market[- ]making|market maker|liquidity provider)\b.{0,70}\b(?:partnership|partner|RFP|request for proposal)\b",),
+    "cex_dex_liquidity": (r"\b(?:liquidity|exchange)\b.{0,70}\b(?:partner|partnership|provider|RFP|request for proposal)\b",),
+    "crypto_payments": (r"\b(?:crypto|stablecoin) payments?\b.{0,70}\b(?:partner|partnership|provider|integration)\b",),
 }
 _NEGATION_PATTERN = re.compile(
-    r"\\b(?:not|never|no longer|without|do not|don't|does not|doesn't|cannot|can't)\\b.{0,70}$",
+    r"\b(?:not|never|no longer|without|do not|don't|does not|doesn't|cannot|can't)\b.{0,70}$",
     re.IGNORECASE,
 )
 
@@ -116,7 +116,7 @@ def analyze_commercial_intent(text: str, *, max_evidence_per_pipeline: int = 8) 
         raise ValueError("Page text must be a string")
     if isinstance(max_evidence_per_pipeline, bool) or not isinstance(max_evidence_per_pipeline, int) or not 1 <= max_evidence_per_pipeline <= 20:
         raise ValueError("max_evidence_per_pipeline must be between 1 and 20")
-    sentences = [re.sub(r"\\s+", " ", part).strip() for part in re.split(r"(?<=[.!?])\\s+|[\\r\\n]+", text)]
+    sentences = [re.sub(r"\s+", " ", part).strip() for part in re.split(r"(?<=[.!?])\s+|[\r\n]+", text)]
     result = {}
     for pipeline in _SERVICE_PHRASES:
         entries = []
@@ -149,7 +149,7 @@ def analyze_commercial_intent(text: str, *, max_evidence_per_pipeline: int = 8) 
             if _NEGATION_PATTERN.search(prefix):
                 category = "negated_or_unavailable"
             # Hiring is not demand for an outsourced BD service.
-            if re.search(r"\\b(?:hiring|careers|job opening|join our team|we are recruiting)\\b", lowered):
+            if re.search(r"\b(?:hiring|careers|job opening|join our team|we are recruiting)\b", lowered):
                 category = "employment_signal_not_service_demand"
             weight = {
                 "explicit_demand_language": 3,
