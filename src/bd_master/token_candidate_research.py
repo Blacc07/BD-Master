@@ -98,7 +98,7 @@ _DEMAND_PATTERNS = {
 _PARTNERSHIP_PATTERNS = {
     "market_making_hft": (r"\b(?:market[- ]making|market makers?|liquidity providers?)\b.{0,70}\b(?:partnership|partner|RFP|request for proposal)\b",),
     "cex_dex_liquidity": (r"\b(?:liquidity|exchange)\b.{0,70}\b(?:partner|partnership|provider|RFP|request for proposal)\b",),
-    "crypto_payments": (r"\b(?:crypto|stablecoin) payments?\b.{0,70}\b(?:partner|partnership|provider|integration)\b",),
+    "crypto_payments": (r"\b(?:crypto|stablecoin) payments?\b.{0,70}\b(?:partner|partnership|provider|integration)\b", r"\b(?:partnership|partner with|partnering with)\b.{0,70}\b(?:crypto|stablecoin) payments?\b"),
 }
 _NEGATION_PATTERN = re.compile(
     r"\b(?:not|never|no longer|without|do not|don't|does not|doesn't|cannot|can't)\b.{0,70}$",
