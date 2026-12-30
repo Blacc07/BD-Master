@@ -10,7 +10,7 @@ All three approved feature PRs are now merged into `main`:
 
 - PR [#88](https://github.com/Blacc07/BD-Master/pull/88) — external buyer-mandate evidence is separated from automatic prospect qualification. Squash merge commit: `778622af5281cbe76d7099febfa08e152d4d7705`.
 - PR [#89](https://github.com/Blacc07/BD-Master/pull/89) — free multi-source token and pool discovery. Merge commit: `ed22b10f813eb9608c43665ccb91633f7f375fb7`.
-- PR [#90](https://github.com/Blacc07/BD-Master/pull/90) — founder/service-owner research, public company contact channels, procurement intelligence, first-party company-domain discovery and encrypted daily report integration. Merge commit: `496aae72eabb8d854bfeafedfea11fd61a88f468`.
+- PR [#90](https://github.com/Blacc07/BD-Master/pull/90) — founder/service-owner research, public company contact channels, procurement intelligence, first-party company-domain discovery and encrypted daily report integration. Merge commit: `d188b0d3cc054d6ff5361a521a635d731334c584`.
 
 The current default-branch head is `496aae72eabb8d854bfeafedfea11fd61a88f468`. Latest exact-main CI run [#52844020343](https://github.com/Blacc07/BD-Master/actions/runs/52844020343) on `496aae72eabb8d854bfeafedfea11fd61a88f468` passed **1,565 tests** and completed dependency audit, Terraform formatting/validation and GPG state-crypto checks. The isolated restore/wrong-key fixture drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed on the immediately preceding integrated code head; it is not a production-state branch restore. Exact-main isolated restore/wrong-key drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
 
