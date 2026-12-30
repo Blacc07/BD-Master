@@ -591,6 +591,13 @@ def test_discovered_token_research_fetches_bounded_same_site_commercial_and_team
     assert {person["source_url"] for person in research["decision_maker_candidates"]} == {
         "https://example.org/", "https://example.org/team",
     }
+    assert research["service_aligned_public_contacts"]["hft_market_making"]
+    assert research["service_aligned_public_contacts"]["crypto_payment_infrastructure"]
+    assert all(
+        item["buying_authority_established"] is False
+        for group in research["service_aligned_public_contacts"].values()
+        for item in group
+    )
     assert research["qualification_effect"] == "NONE"
     assert research["persisted"] is False
 
