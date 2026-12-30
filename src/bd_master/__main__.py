@@ -869,6 +869,74 @@ def _run_service_prospects(args) -> None:
         raise SystemExit(2)
 
 
+
+def _run_lead_run(args) -> None:
+    """Run bounded discovery, build service-fit leads, and hand them to the owner."""
+    repo = _repository(args)
+    discovery = run_cycle(
+        repo,
+        config_path=args.config,
+        pipeline=args.pipeline,
+        persist=True,
+        actor=args.actor,
+        max_research_companies=args.max_research_companies,
+        max_corroboration_articles=args.max_corroboration_articles,
+        evaluate_reviewed=args.evaluate_reviewed,
+        autonomous=False,
+    )
+
+    qualified = repo.list_submissions(args.pipeline)
+    diagnostics = {}
+    prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=diagnostics)
+    contact_research = None
+    if args.research_contacts:
+        contact_research = _research_public_contacts_for_service_prospects(
+            repo, prospects, args.max_contact_companies,
+        )
+        prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=diagnostics)
+    persisted_opportunities = repo.save_service_prospect_opportunities(prospects)
+
+    exports = {}
+    if args.export_prospects_jsonl:
+        destination = export_submissions_jsonl(prospects, args.export_prospects_jsonl)
+        exports["prospects_jsonl"] = str(destination)
+    if args.export_qualified_jsonl:
+        destination = export_submissions_jsonl(qualified, args.export_qualified_jsonl)
+        exports["qualified_jsonl"] = str(destination)
+
+    errors = list(discovery.get("errors", []))
+    errors.extend(diagnostics.get("processing_errors", []))
+    if contact_research and contact_research.get("failures"):
+        errors.append(f"contact research failures: {contact_research['failures']}")
+    result = {
+        "run_status": "PARTIAL" if errors else "COMPLETED",
+        "discovery": {
+            "totals": discovery.get("totals", {}),
+            "stages": discovery.get("stages", {}),
+            "errors": discovery.get("errors", []),
+        },
+        "qualified_submission_count": len(qualified),
+        "service_prospect_candidate_count": len(prospects),
+        "service_prospect_company_count": len({
+            item.get("company_id") for item in prospects if item.get("company_id")
+        }),
+        "persisted_service_prospect_opportunities": persisted_opportunities,
+        "discovery_diagnostics": diagnostics,
+        "contact_research": contact_research,
+        "exports": exports,
+        "outreach_sent": False,
+        "outreach_authorized": False,
+        "qualification_note": (
+            "Qualified submissions passed the reviewed-evidence qualification gates. "
+            "Service-prospect candidates are a separate review queue and must not be "
+            "presented as qualified submissions."
+        ),
+    }
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    if args.fail_on_error and errors:
+        raise SystemExit(2)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="BD Master evidence-first prospect discovery")
     subparsers = parser.add_subparsers(dest="command")
