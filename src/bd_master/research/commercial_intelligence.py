@@ -166,7 +166,9 @@ def classify_service_role(title: str, service_id: str) -> dict:
         # One sellable service has two distinct buying motions. Keep both role
         # vocabularies available here; the opportunity type is retained by the
         # caller and must not be inferred from a person's title alone.
-        categories = set(ROLE_RULES["hft"]) | set(ROLE_RULES["market_making"])
+        categories = tuple(dict.fromkeys((
+            *ROLE_RULES["hft"].keys(), *ROLE_RULES["market_making"].keys(),
+        )))
         rules = {
             category: tuple(dict.fromkeys(
                 ROLE_RULES["hft"].get(category, ()) +
