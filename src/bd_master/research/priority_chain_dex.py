@@ -504,6 +504,17 @@ class PriorityChainDexResearch:
             if key[0] and key[1]:
                 unique_people[key] = person
         people = list(unique_people.values())
+        # Rank public contacts by published role alignment for each service.
+        # This is routing assistance only, never proof of authority or qualification.
+        from bd_master.qualification.service_matching import rank_service_contacts
+        ranked_contacts = {
+            "hft_market_making": rank_service_contacts(
+                "hft-market-making", people,
+            ),
+            "crypto_payment_infrastructure": rank_service_contacts(
+                "crypto-payment-infrastructure", people,
+            ),
+        }
         chosen = organizations[0] if len(organizations) == 1 else None
         return {
             "identity_research": {
@@ -520,6 +531,7 @@ class PriorityChainDexResearch:
                 "pages_fetched": len(observations),
                 "organization_candidates": organizations,
                 "decision_maker_candidates": people,
+                "service_aligned_public_contacts": ranked_contacts,
                 "observations": observations,
                 "same_site_page_research": page_batch,
                 "research_page_count": len(observations),
