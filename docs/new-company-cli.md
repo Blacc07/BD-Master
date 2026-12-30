@@ -63,7 +63,7 @@ its market-activity and payment-infrastructure pages:
 
     python -m bd_master research-company-services --db bd_master.sqlite3 --limit 50
 
-The report separates:
+The command now emits one unified company prospect report, combining first-party service findings with publicly published contact routes. The report separates:
 - market-making/liquidity service providers (potential competitors or partners);
 - explicit requests for a market maker or liquidity provider (potential buyers);
 - crypto-payment infrastructure providers;
@@ -73,7 +73,10 @@ The report separates:
 Only already-registered company records are loaded. The command fetches at most
 three candidate pages per supported category per company and prints source-linked
 observations. It does not create company records, qualify leads, infer missing
-capabilities, confirm purchase intent, or send outreach. A provider match is not
+capabilities, confirm purchase intent, or send outreach. Contact routes are collected
+only from official-domain pages, generic published business mailboxes and company-linked
+public social profiles; external profiles are not scraped. Contacts are attached to the
+same company prospect record and exported alongside service findings. A provider match is not
 a buyer match, and absence of a phrase is not evidence of a business weakness.
 
 Research ordering is deliberately not a buyer-probability score: HIGH is reserved
@@ -81,3 +84,11 @@ for explicit first-party liquidity-provider requests or payment integration/vend
 selection language; MEDIUM is liquidity-need context without an explicit provider
 request; LOW is business-model context or provider/competitor activity. No score
 changes pipeline qualification or confirms purchase intent.
+
+The unified report keeps token-derived market-gap qualification separate from
+company-level service research. Service buyer candidates are labelled
+`EXPLICIT_SERVICE_BUYER_RESEARCH_CANDIDATE`, not auto-qualified token prospects.
+Existing market-making/payment providers are labelled
+`SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH`. Public contacts are evidence-backed
+contact routes only; they do not imply a decision-maker, buying authority, or
+permission to send outreach.
