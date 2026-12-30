@@ -189,3 +189,10 @@ Each line is one source-attributed dossier containing exact chain/token identity
 Prospect dossiers now consume the canonical HFT public-contact route emitted by the research stage (while retaining the legacy short-key alias for compatibility). Market-making/HFT and crypto-payment infrastructure are represented as separate service-opportunity review sections. Each section reports first-party disclosure counts and role-aligned public-contact presence while explicitly leaving issuer ownership, independent buying signals, commercial capacity and independent corroboration unverified.
 
 First-party commercial claim excerpts are also copied into the dossier's evidence-observation list with pipeline, source URL and retrieval timestamp. They remain marked unreviewed, non-independent and qualification-neutral. This closes a traceability gap between a detected commercial phrase and the review packet without turning a website claim into an approved lead.
+
+
+### External publication corroboration candidates for discovered tokens
+
+Each token research run now reads a bounded sample (up to 12 enabled feeds) from the existing public RSS configuration once, rather than refetching feeds for every token. For a candidate with a discovered official HTTPS website, RSS items are considered only when their title or summary explicitly mentions the candidate/project name or official domain. Matching items are assessed using the existing source-provenance and activity-language matcher and attached to that token's dossier as external corroboration candidates.
+
+The results retain publisher, article URL, title, summary, publication/retrieval context, matched claims and source-relationship warnings. A different publisher domain is not treated as proof of editorial independence. Feed matches remain `UNREVIEWED`, `qualification_usable=false`, and `qualification_effect=NONE`; they do not create evidence, metrics, companies, scores or submissions. A full article fetch and human review are still required before any external claim can be approved.
