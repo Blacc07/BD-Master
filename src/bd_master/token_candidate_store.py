@@ -140,3 +140,93 @@ def list_token_candidates(database_path: str | Path, *, limit: int = 100) -> dic
                 "qualification_usable": False}
     finally:
         connection.close()
+
+
+
+def set_token_candidate_review_status(
+    database_path: str | Path,
+    candidate_id: int,
+    target_status: str,
+    *,
+    actor: str | None = None,
+    notes: str | None = None,
+    changed_at: str | None = None,
+) -> dict:
+    """Change a token candidate's human-review state and append an audit event."""
+    allowed = {"UNREVIEWED", "IN_REVIEW", "DISMISSED"}
+    if isinstance(candidate_id, bool) or not isinstance(candidate_id, int) or candidate_id < 1:
+        raise ValueError("candidate_id must be a positive integer")
+    if target_status not in allowed:
+        raise ValueError(f"target_status must be one of {sorted(allowed)}")
+    actor_value = actor.strip()[:120] if isinstance(actor, str) and actor.strip() else "operator"
+    notes_value = notes.strip()[:2000] if isinstance(notes, str) and notes.strip() else None
+    timestamp = changed_at or datetime.now(timezone.utc).isoformat()
+    try:
+        parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("changed_at must be timezone-aware ISO-8601") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("changed_at must include a timezone")
+    timestamp = parsed.astimezone(timezone.utc).isoformat()
+
+    connection = sqlite3.connect(str(database_path))
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS token_candidate_review_events (
+                event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                token_candidate_id INTEGER NOT NULL,
+                previous_status TEXT NOT NULL,
+                target_status TEXT NOT NULL,
+                actor TEXT NOT NULL,
+                notes TEXT,
+                changed_at TEXT NOT NULL
+            )
+        """)
+        candidate = connection.execute(
+            "SELECT review_status, qualification_usable FROM token_discovery_candidates WHERE token_candidate_id=?",
+            (candidate_id,),
+        ).fetchone()
+        if candidate is None:
+            raise ValueError(f"token candidate {candidate_id} does not exist")
+        if candidate["qualification_usable"] != 0:
+            raise ValueError("token candidates must remain non-qualifying")
+        previous = candidate["review_status"]
+        if previous != target_status:
+            connection.execute(
+                "UPDATE token_discovery_candidates SET review_status=? WHERE token_candidate_id=?",
+                (target_status, candidate_id),
+            )
+            connection.execute("""
+                INSERT INTO token_candidate_review_events(
+                    token_candidate_id,previous_status,target_status,actor,notes,changed_at
+                ) VALUES(?,?,?,?,?,?)
+            """, (candidate_id, previous, target_status, actor_value, notes_value, timestamp))
+        connection.commit()
+        return {"token_candidate_id": candidate_id, "previous_status": previous,
+                "review_status": target_status, "changed": previous != target_status,
+                "qualification_usable": False, "companies_created": 0, "outreach_sent": False}
+    except BaseException:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def list_token_candidate_review_events(database_path: str | Path, candidate_id: int) -> list[dict]:
+    """Return append-only review history for one token candidate."""
+    connection = sqlite3.connect(str(database_path))
+    connection.row_factory = sqlite3.Row
+    try:
+        try:
+            rows = connection.execute("""
+                SELECT event_id,token_candidate_id,previous_status,target_status,actor,notes,changed_at
+                FROM token_candidate_review_events
+                WHERE token_candidate_id=? ORDER BY event_id
+            """, (candidate_id,)).fetchall()
+        except sqlite3.OperationalError:
+            return []
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
