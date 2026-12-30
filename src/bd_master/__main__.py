@@ -20,6 +20,7 @@ from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.research.people_discovery import discover_public_people
 from bd_master.research.people_discovery import discover_company_people
+from bd_master.research.github_ecosystem import discover_github_ecosystem
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import (
@@ -1197,6 +1198,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     person_history.add_argument("identity_key", help="Use the profile:<URL> key shown in the people research record")
     person_history.add_argument("--db", default="bd_master.sqlite3")
+    github_research = commercial_commands.add_parser(
+        "github-research", help="Inspect public GitHub repositories linked from the verified official homepage",
+    )
+    github_research.add_argument("company_id")
+    github_research.add_argument("--max-repos", type=int, default=5)
+    github_research.add_argument("--max-contributors", type=int, default=10)
+    github_research.add_argument("--max-releases", type=int, default=5)
+    github_research.add_argument("--db", default="bd_master.sqlite3")
     contact_discover = commercial_commands.add_parser(
         "contact-discover", help="Discover public business contact routes from official company pages",
     )
@@ -1222,6 +1231,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     for action, help_text in (
         ("people-list", "List unreviewed service-specific people candidates"),
+        ("github-list", "List raw public GitHub ecosystem observations"),
         ("contact-list", "List public business contact-channel candidates"),
         ("procurement-list", "List procurement and buying-intent candidates"),
         ("signal-list", "List interpreted commercial signal candidates"),
@@ -1519,6 +1529,31 @@ def _run_commercial_intelligence(args) -> None:
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return
 
+    if command == "github-research":
+        company = repo.get_company(args.company_id)
+        if not company.get("website"):
+            raise ValueError("Company has no recorded official website")
+        if not (1 <= args.max_repos <= 10 and 1 <= args.max_contributors <= 20
+                and 1 <= args.max_releases <= 10):
+            raise ValueError("GitHub research limits exceed the bounded policy")
+        homepage = inspect_first_party_page(
+            official_website=company["website"],
+            page_url=company["website"],
+            purpose="company",
+        )
+        report = discover_github_ecosystem(
+            official_website=company["website"],
+            homepage_page=homepage,
+            max_repos=args.max_repos,
+            max_contributors=args.max_contributors,
+            max_releases=args.max_releases,
+        )
+        persisted = repo.save_github_ecosystem_observation(args.company_id, report)
+        report["persisted_observations"] = persisted
+        report["persisted"] = True
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+
     if command == "research-people":
         if not 1 <= args.max_pages <= 5:
             raise ValueError("--max-pages must be between 1 and 5")
@@ -1560,6 +1595,7 @@ def _run_commercial_intelligence(args) -> None:
 
     list_methods = {
         "people-list": "list_person_relationship_candidates",
+        "github-list": "list_github_ecosystem_observations",
         "contact-list": "list_contact_channel_candidates",
         "procurement-list": "list_procurement_candidates",
         "signal-list": "list_commercial_signal_candidates",

@@ -4343,6 +4343,71 @@ class SQLiteRepository:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def save_github_ecosystem_observation(self, company_id: str, observation: dict) -> int:
+        """Persist raw GitHub ecosystem facts without converting contributors into employees."""
+        from bd_master.research.commercial_intelligence import validate_source_url
+        if not isinstance(observation, dict) or observation.get("record_type") != "GITHUB_ECOSYSTEM_RESEARCH":
+            raise ValueError("A GitHub ecosystem research observation is required")
+        source_url = validate_source_url(observation.get("official_link_source_url"))
+        observed = _normalize_aware_utc_timestamp(observation.get("observed_at"), "observed_at")
+        official = observation.get("official_website")
+        if not isinstance(official, str) or not isinstance(company_id, str) or not company_id:
+            raise ValueError("Company identity and official website are required")
+        official_host = (urlparse(official).hostname or "").lower().removeprefix("www.")
+        source_host = (urlparse(source_url).hostname or "").lower().removeprefix("www.")
+        if urlparse(official).scheme != "https" or source_host != official_host:
+            raise ValueError("GitHub organisation link must be evidenced by the recorded official homepage")
+        inserted = 0
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as connection:
+            company = connection.execute(
+                "SELECT website FROM companies WHERE company_id=?", (company_id,)
+            ).fetchone()
+            if company is None:
+                raise KeyError(f"Unknown company: {company_id}")
+            if company["website"] != official:
+                raise ValueError("GitHub research official website does not match the stored company")
+            for item in observation.get("observations", []):
+                org_url = item.get("github_org_url") if isinstance(item, dict) else None
+                parsed = urlparse(org_url or "")
+                if (parsed.scheme != "https" or parsed.hostname != "github.com"
+                        or parsed.username or parsed.password or parsed.query or parsed.fragment):
+                    raise ValueError("GitHub organisation URL must be a public github.com URL")
+                cursor = connection.execute(
+                    """INSERT OR IGNORE INTO github_ecosystem_observations(
+                       company_id,github_org_url,official_link_source_url,observed_at,
+                       observation_json,review_status,qualification_effect
+                       ) VALUES(?,?,?,?,?,'UNREVIEWED','NONE')""",
+                    (company_id, org_url, source_url, observed, json.dumps({
+                        **observation, "observation": item,
+                    }, sort_keys=True)),
+                )
+                if cursor.rowcount:
+                    inserted += 1
+                    connection.execute(
+                        """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                           VALUES(?,?,?,?,?)""",
+                        (company_id, "github_ecosystem_candidate_saved", "research_automation",
+                         json.dumps({"observation_id": cursor.lastrowid, "github_org_url": org_url,
+                                     "review_status": "UNREVIEWED", "qualification_effect": "NONE"}), now),
+                    )
+        return inserted
+
+    def list_github_ecosystem_observations(self, company_id: str) -> list[dict]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """SELECT observation_id,company_id,github_org_url,official_link_source_url,
+                          observed_at,observation_json,review_status,qualification_effect
+                   FROM github_ecosystem_observations WHERE company_id=? ORDER BY observation_id""",
+                (company_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["observation"] = json.loads(item.pop("observation_json"))
+            result.append(item)
+        return result
+
     def save_contact_channel_candidates(
         self, company_id: str, channels: list[dict], actor: str = "research_automation",
     ) -> int:

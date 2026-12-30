@@ -1110,3 +1110,31 @@ BEFORE DELETE ON person_position_history
 BEGIN
     SELECT RAISE(ABORT, 'person position observations are immutable');
 END;
+
+
+-- Public GitHub ecosystem research is a raw, immutable, non-qualifying observation.
+CREATE TABLE IF NOT EXISTS github_ecosystem_observations (
+    observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id TEXT NOT NULL REFERENCES companies(company_id),
+    github_org_url TEXT NOT NULL,
+    official_link_source_url TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    observation_json TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK(review_status='UNREVIEWED'),
+    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+        CHECK(qualification_effect='NONE'),
+    UNIQUE(company_id,github_org_url,observed_at)
+);
+CREATE INDEX IF NOT EXISTS idx_github_ecosystem_company
+    ON github_ecosystem_observations(company_id,observed_at);
+CREATE TRIGGER IF NOT EXISTS trg_github_ecosystem_no_update
+BEFORE UPDATE ON github_ecosystem_observations
+BEGIN
+    SELECT RAISE(ABORT, 'GitHub ecosystem observations are immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_github_ecosystem_no_delete
+BEFORE DELETE ON github_ecosystem_observations
+BEGIN
+    SELECT RAISE(ABORT, 'GitHub ecosystem observations are immutable');
+END;
