@@ -9,6 +9,10 @@ from urllib.parse import urlparse
 
 
 _PATTERNS = {
+    "EXPLICIT_HFT_SERVICE_REQUEST": (
+        r"\b(?:seeking|looking for|evaluating|exploring|requesting|need) (?:an? )?(?:high[ -]frequency trading|HFT|algorithmic trading) (?:provider|partner|infrastructure|solution|platform)\b",
+        r"\b(?:seeking|looking for|evaluating|exploring|requesting|need) (?:an? )?(?:HFT|high[ -]frequency trading) partner\b",
+    ),
     "EXPLICIT_LIQUIDITY_PARTNER_REQUEST": (
         r"\bseeking (?:a |an )?(?:market maker|liquidity provider|liquidity partner)\b",
         r"\blooking for (?:a |an )?(?:market maker|liquidity provider|liquidity partner)\b",
@@ -87,7 +91,7 @@ def detect_liquidity_need_candidate(observation: dict, *, official_website: str,
                 break
         if len(findings) >= max_findings:
             break
-    direct = any(item["signal_category"] == "EXPLICIT_LIQUIDITY_PARTNER_REQUEST" for item in findings)
+    direct = any(item["signal_category"] in {"EXPLICIT_LIQUIDITY_PARTNER_REQUEST", "EXPLICIT_HFT_SERVICE_REQUEST"} for item in findings)
     return {
         "record_type": "CEX_DEX_LIQUIDITY_NEED_CANDIDATE",
         "source_url": observation["source_url"],
