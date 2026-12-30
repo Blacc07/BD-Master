@@ -257,6 +257,7 @@ def test_live_smoke_exercises_bounded_free_company_domain_discovery_without_qual
         "bd-master-payment-domain-smoke.json",
         'item.get("pipeline") == "crypto_payments"',
         'item.get("source_pipeline") == "crypto_payments"',
+        'item.get("source_pipeline") == "market_making_hft"',
         "--web-search",
         "--persist",
         "purchase_intent_confirmed",
