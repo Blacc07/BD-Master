@@ -24,7 +24,9 @@ from bd_master.research.github_ecosystem import discover_github_ecosystem
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.company_prospect_report import build_company_prospect_report
 from bd_master.research.company_payment_prospecting import research_company_payment_opportunities
-from bd_master.research.registered_company_opportunities import build_registered_company_prospect_report
+from bd_master.research.registered_company_opportunities import (
+    build_registered_company_prospect_report, build_discovered_domain_prospect_report,
+)
 from bd_master.qualification.decision import evaluate_candidate
 from bd_master.qualification.automated_analyst import (
     ANALYST_PRINCIPAL, authenticate_automated_analyst, sign_automated_decision,
@@ -1172,6 +1174,15 @@ def build_parser() -> argparse.ArgumentParser:
     company_service_research.add_argument("--output", help="Optional JSON report path")
     company_service_research.add_argument("--csv", help="Optional spreadsheet-friendly CSV path")
 
+    discovered_domain_research = subparsers.add_parser(
+        "research-discovered-company-domains",
+        help="Research unreviewed first-party JSON-LD company identities without registering them",
+    )
+    discovered_domain_research.add_argument("--db", default="bd_master.sqlite3")
+    discovered_domain_research.add_argument("--limit", type=int, default=50)
+    discovered_domain_research.add_argument("--output", help="Optional JSON report path")
+    discovered_domain_research.add_argument("--csv", help="Optional spreadsheet-friendly CSV path")
+
     verification_list = subparsers.add_parser(
         "first-party-verifications",
         help="List persisted first-party source/identity assessments (always non-qualifying)",
@@ -1955,6 +1966,27 @@ def main(argv: list[str] | None = None) -> None:
             args.db, args.candidate_id, persist=args.persist, actor="research_automation",
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.command == "research-discovered-company-domains":
+        _repository(args)
+        result = build_discovered_domain_prospect_report(args.db, limit=args.limit)
+        rendered = json.dumps(result, indent=2, ensure_ascii=False)
+        if args.output:
+            write_json_output(args.output, rendered)
+        if args.csv:
+            write_company_prospects_csv(args.csv, result)
+        print(json.dumps({
+            "record_type": result["record_type"],
+            "company_count": result["company_count"],
+            "identity_candidates_loaded": result["identity_research"]["identity_candidates_loaded"],
+            "company_records_created": result["identity_research"]["company_records_created"],
+            "service_buyer_research_candidate_count": result["service_buyer_research_candidate_count"],
+            "contact_channels_found": result["contact_research"]["channels_found"],
+            "json_output": args.output,
+            "csv_output": args.csv,
+            "qualification_effect": "NONE",
+            "purchase_intent_confirmed": False,
+            "outreach_sent": False,
+        }, indent=2))
     elif args.command == "research-company-services":
         _repository(args)
         result = build_registered_company_prospect_report(args.db, limit=args.limit)
