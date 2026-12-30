@@ -13,7 +13,7 @@ from urllib.error import HTTPError, URLError
 from bd_master.database.repository import SQLiteRepository
 from bd_master.research.first_party import (
     MAX_PAGE_BYTES, TIMEOUT_SECONDS, USER_AGENT, _SameSiteRedirect,
-    _assert_public_host, _host, _same_site,
+    _assert_public_host, _host, _same_site, inspect_first_party_page,
 )
 
 class _JsonLdExtractor(HTMLParser):
@@ -139,39 +139,16 @@ def extract_public_people_candidates(*, official_website: str, company_name: str
     }
 
 def discover_public_people(*, official_website: str, page_url: str, company_name: str) -> dict:
-    """Fetch one explicit same-site page and extract schema.org Person JSON-LD records."""
-    official_host=_host(official_website)
-    page_host=_host(page_url)
-    if urlparse(official_website).port not in (None,443) or urlparse(page_url).port not in (None,443):
-        raise ValueError("People research requires standard-port HTTPS")
-    if not _same_site(page_host,official_host):
-        raise ValueError("People research page must be on the recorded official website domain")
-    _assert_public_host(page_host)
-    request=Request(page_url,headers={"User-Agent":USER_AGENT,"Accept":"text/html,application/xhtml+xml;q=0.9"})
-    try:
-        with build_opener(_SameSiteRedirect(official_host)).open(request,timeout=TIMEOUT_SECONDS) as response:
-            final_url=response.geturl()
-            if urlparse(final_url).port not in (None,443) or not _same_site(_host(final_url),official_host):
-                raise ValueError("Final people page is outside the official website domain")
-            content_type=response.headers.get("Content-Type","").lower()
-            if "text/html" not in content_type and "application/xhtml+xml" not in content_type:
-                raise ValueError("People research accepts HTML pages only")
-            raw=response.read(MAX_PAGE_BYTES+1)
-            if len(raw)>MAX_PAGE_BYTES: raise ValueError("People page exceeds the 1 MB research limit")
-            charset=response.headers.get_content_charset() or "utf-8"
-    except (HTTPError,URLError,TimeoutError) as exc:
-        raise ValueError(f"Could not retrieve official people page: {exc}") from exc
-
-    parser=_JsonLdExtractor()
-    parser.feed(raw.decode(charset,errors="replace"))
+    """Fetch one official page through the shared DNS-pinned SSRF-resistant reader."""
+    page = inspect_first_party_page(
+        official_website=official_website,
+        page_url=page_url,
+        purpose="team",
+    )
     return extract_public_people_candidates(
         official_website=official_website,
         company_name=company_name,
-        page={
-            "source_url": final_url,
-            "retrieved_at": datetime.now(timezone.utc).isoformat(),
-            "structured_data": parser.blocks[:20],
-        },
+        page=page,
     )
 
 
