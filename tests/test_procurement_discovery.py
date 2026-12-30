@@ -102,9 +102,9 @@ def test_closed_and_cancelled_procurement_are_not_reported_as_open(monkeypatch):
     ])
     def inspect(_official, url, _purpose):
         text = (
-            "The market maker RFP closed and submissions are closed."
+            "Example DAO market maker RFP closed and submissions are closed."
             if "closed" in url else
-            "The market maker tender was cancelled."
+            "Example DAO market maker tender was cancelled."
         )
         return {
             "source_url": url, "page_title": "Procurement update", "text": text,
@@ -134,7 +134,7 @@ def test_old_open_rfp_is_marked_historical(monkeypatch):
         lambda *_: {
             "source_url": "https://forum.example.org/t/old",
             "page_title": "Market maker RFP",
-            "text": "The market maker RFP invites external providers to submit proposals.",
+            "text": "Example DAO market maker RFP invites external providers to submit proposals.",
             "retrieved_at": "2026-12-30T12:00:00+00:00",
             "published_at": "2026-01-01T12:00:00+00:00",
         },
@@ -170,7 +170,7 @@ def test_allowlisted_forum_does_not_attribute_other_projects_procurement_to_comp
     )
     assert report["candidate_count"] == 1
     candidate = report["candidates"][0]
-    assert candidate["source_attribution_verified"] is True
+    assert candidate["source_attribution_verified"] is False
     assert candidate["buyer_entity"] is None
     assert candidate["buying_intent_class"] == "UNKNOWN"
     assert candidate["hard_gate_satisfied"] is False
