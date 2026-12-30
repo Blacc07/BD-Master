@@ -1,0 +1,93 @@
+# Crypto project and token discovery routes
+
+**Purpose:** discover newly visible projects, newly created pools, token listings and promotion signals for market-making research. This is an input layer for research, not a buyer list.
+
+## Live code routes
+
+| Route | Implemented capability | Coverage / access | Interpretation |
+|---|---|---|---|
+| DEX Screener | Latest token profiles, latest boosts, top boosts; existing exact-address pair snapshots | Public endpoints; 13 configured priority network slugs | Profile/boost visibility is promotional discovery only. Not proof of market quality or buying intent. |
+| GeckoTerminal | New pools and optional trending pools, pool address, base/quote token IDs, pool creation time, reserve and reported 24h volume | Public beta API; 12 configured priority networks. Hyperliquid is excluded and uses its native perp data route. Approximately 10 calls/minute; default max 3 networks per invocation | Pool discovery is not a complete token directory. Pool creation/visibility does not establish issuer ownership or commercial need. |
+| Google News RSS site/domain queries | CoinGecko, CoinMarketCap, DEXTools, DEX Screener and GeckoTerminal new-listing/pool announcements, plus multi-chain TGE announcements | Public RSS search feeds; query results depend on indexing and publisher coverage | Article signals only; company/domain extraction and first-party verification remain required. |
+
+### Commands
+
+DEX Screener's latest token profile and promotion feeds (all 13 supported network identifiers):
+
+```bash
+python -m bd_master multichain discover --network-ids \
+  eip155:1 solana eip155:56 eip155:8453 eip155:42161 \
+  eip155:137 tron eip155:43114 ton sui aptos eip155:10 hyperliquid
+```
+
+GeckoTerminal new pools (default: max three networks per request; use repeated small batches to respect its public rate limit):
+
+```bash
+python -m bd_master multichain pool-discover --network-ids eip155:1 solana eip155:8453
+python -m bd_master multichain pool-discover --network-ids eip155:42161 eip155:56 eip155:137 --include-trending
+```
+
+News/listing announcements:
+
+```bash
+python -m bd_master discover --pipeline market_making_hft
+```
+
+All three routes are discovery only. They do not create a qualified company or grant outreach permission.
+
+## Platform API access decisions
+
+### CoinGecko
+
+The CoinGecko Demo API requires an API key, even though its Demo tier is free. The documented `/coins/list` route returns the active coin directory, not a purpose-built recent-listings feed. No credential has been supplied, so BD Master uses public indexed listing/news routes and GeckoTerminal's no-key public API instead. A future authenticated Demo adapter must remain opt-in and record the current plan quota and data licence before activation.
+
+References:
+- https://docs.coingecko.com/demo/reference/coins-list
+- https://www.coingecko.com/en/api
+
+### CoinMarketCap
+
+CoinMarketCap documents a keyless public API subset, including a latest-listings endpoint. Its dedicated `/v1/cryptocurrency/listings/new` route is documented for Startup and higher plans, not the free Basic plan. The keyless latest-listings route is not the same as a guaranteed new-listing feed. No paid or authenticated CMC dependency is introduced. Current implementation uses the platform's public indexed listing announcements as a discovery signal.
+
+References:
+- https://coinmarketcap.com/api/documentation/pro-api-reference/cryptocurrency
+- https://coinmarketcap.com/api/faq/
+
+### DEXTools
+
+DEXTools is included as a public discovery/research destination via indexed pages and announcements. No API integration is claimed: API access, quotas, attribution and commercial-use terms have not been verified as an unrestricted zero-cost production dependency. Do not scrape around login, subscription or access controls.
+
+### DEX Screener
+
+The public profile/boost endpoints are already integrated. The token-pairs endpoint is used only after a specific chain and token address are known. The adapter keeps these separate: candidate discovery does not silently become a market observation or a company qualification.
+
+Reference:
+- https://docs.dexscreener.com/api/reference
+
+### GeckoTerminal
+
+The public API provides `/networks/{network}/new_pools` and `/networks/{network}/trending_pools`. It is beta, cached for roughly one minute and limited to approximately 10 calls per minute. The adapter is deliberately bounded and defaults to three networks per invocation; use caching and scheduled batches rather than fanning out across all networks every minute.
+
+References:
+- https://api.geckoterminal.com/docs/index.html
+- https://docs.coingecko.com/docs/endpoint-showcase
+
+## Qualification boundary (mandatory)
+
+1. New listing, profile, boost, TGE article or pool creation = **discovery signal only**.
+2. Resolve the exact chain and contract/asset identifier. Ticker/symbol alone is never identity.
+3. Obtain independent market observations (DEX/CEX) and first-party project/issuer evidence.
+4. Verify the official website and project-to-token ownership relationship.
+5. Assess the live-market, activity, plausible service need and ability-to-pay requirements.
+6. Find a relevant public decision-maker/contact route.
+7. Only the existing reviewed qualification workflow can promote a prospect to a qualified submission.
+
+Promotion activity, paid boosts, trending ranks, newly created pools, TVL and raw transaction counts must not independently increase a prospect's commercial qualification score. Missing metrics remain unknown, not zero. Conflicting sources remain visible.
+
+## Remaining gaps
+
+- CoinGecko authenticated Demo API adapter: not implemented; requires an owner-provided key and commercial-use review.
+- CoinMarketCap dedicated new-listings endpoint: not available on the documented free Basic plan; not integrated.
+- DEXTools API: no integration until a permitted $0 access path and commercial-use terms are verified.
+- Platform website crawling: not implemented; BD Master does not bypass authentication, paywalls, CAPTCHAs or access controls.
+- GeckoTerminal does not list Hyperliquid; Hyperliquid perp discovery remains a separate native market-data route.
