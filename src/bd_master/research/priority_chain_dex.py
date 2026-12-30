@@ -240,3 +240,103 @@ class PriorityChainDexResearch:
             network_ids, include_trending=include_trending,
             max_networks=max_networks,
         )
+
+
+    def research_discovered_candidates(
+        self, network_ids: list[str], *, include_boosts: bool = True,
+        max_candidates: int = 20,
+    ) -> dict:
+        """Join public token discovery to exact-address DEX market research.
+
+        Output is a review queue, not qualified prospects. Company/issuer
+        ownership and commercial eligibility require separate first-party evidence.
+        """
+        if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 50:
+            raise ValueError("max_candidates must be between 1 and 50")
+        discovered = self.discover_candidates(network_ids, include_boosts=include_boosts)
+        candidates = discovered.get("candidates")
+        if not isinstance(candidates, list):
+            raise ValueError("Discovery adapter returned an invalid candidate list")
+        researched = []
+        source_failures = []
+        for candidate in candidates[:max_candidates]:
+            if not isinstance(candidate, dict):
+                continue
+            chain_slug = candidate.get("chain_id")
+            token_address = candidate.get("token_address")
+            if not isinstance(chain_slug, str) or not isinstance(token_address, str):
+                continue
+            try:
+                market = self.adapter.fetch_pairs(chain_slug, token_address)
+            except Exception as exc:
+                # A failed provider is an unknown market observation, not zero
+                # activity and not a reason to discard the candidate silently.
+                market = {
+                    "source_name": "DEX Screener token-pairs market data",
+                    "chain_id": chain_slug,
+                    "token_address": token_address,
+                    "pair_count": None,
+                    "pairs": [],
+                    "source_failure": type(exc).__name__,
+                }
+                source_failures.append({
+                    "chain_id": chain_slug,
+                    "token_address": token_address,
+                    "error_type": type(exc).__name__,
+                })
+            pairs = market.get("pairs", [])
+            volumes = [p["volume_24h_usd"] for p in pairs if p.get("volume_24h_usd") is not None]
+            liquidities = [p["liquidity_usd"] for p in pairs if p.get("liquidity_usd") is not None]
+            venues = sorted({p["dex_id"] for p in pairs if isinstance(p.get("dex_id"), str)})
+            # Do not sum pool metrics: quote assets, duplicate routing and
+            # fragmented pools require normalization before portfolio totals.
+            candidate_identity_links = [
+                link for link in candidate.get("links", [])
+                if isinstance(link, dict) and link.get("url")
+            ]
+            researched.append({
+                "candidate": candidate,
+                "market_research": market,
+                "market_summary": {
+                    "observed_pair_count": len(pairs),
+                    "venue_count": len(venues),
+                    "venues": venues,
+                    "highest_reported_pool_liquidity_usd": max(liquidities) if liquidities else None,
+                    "highest_reported_pool_volume_24h_usd": max(volumes) if volumes else None,
+                    "market_metrics_status": "OBSERVED" if pairs else (
+                        "UNAVAILABLE" if market.get("source_failure") else "NO_MATCHING_PAIRS_RETURNED"
+                    ),
+                    "aggregation_policy": "Per-pool maxima only; no cross-pool sums or inferred token-wide totals.",
+                },
+                "identity_research": {
+                    "project_name": None,
+                    "official_website": None,
+                    "candidate_public_links": candidate_identity_links,
+                    "status": "UNVERIFIED",
+                    "next_required_step": "Verify project identity and token issuer ownership using first-party sources.",
+                },
+                "commercial_qualification": {
+                    "status": "NOT_QUALIFIED",
+                    "review_status": "REVIEW_REQUIRED",
+                    "qualification_usable": False,
+                    "reason": "Token discovery and DEX market data alone do not establish a legitimate issuer, commercial need, ability to pay, or decision-maker.",
+                    "missing_requirements": [
+                        "verified project and issuer identity",
+                        "first-party evidence linking issuer to exact token contract",
+                        "independent commercial buying signal or plausible market-making need",
+                        "commercial capacity evidence",
+                        "relevant public decision-maker",
+                    ],
+                },
+            })
+        return {
+            "record_type": "MULTICHAIN_TOKEN_RESEARCH_REVIEW_QUEUE",
+            "network_ids": sorted(set(network_ids)),
+            "discovery_candidate_count": len(candidates),
+            "researched_candidate_count": len(researched),
+            "max_candidates": max_candidates,
+            "source_failures": source_failures,
+            "candidates": researched,
+            "qualification_policy": "No automatic qualification from token profiles, boosts, trending ranks, or pool metrics.",
+            "truncated": len(candidates) > max_candidates,
+        }
