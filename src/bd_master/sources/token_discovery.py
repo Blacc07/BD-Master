@@ -48,9 +48,13 @@ class _SameHostHTTPSRedirectHandler(HTTPRedirectHandler):
 def _fetch_json(url: str, *, max_attempts: int = 3) -> object:
     """Fetch a fixed public API URL with bounded response and transient retries."""
     parsed = urlparse(url)
+    try:
+        safe_port = parsed.port in (None, 443)
+    except ValueError:
+        safe_port = False
     if parsed.scheme != "https" or parsed.hostname not in {
         "api.dexscreener.com", "api.geckoterminal.com"
-    } or parsed.username or parsed.password or parsed.port not in (None, 443):
+    } or parsed.username or parsed.password or not safe_port:
         raise ValueError("Only approved public discovery API hosts are allowed")
     if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or not 1 <= max_attempts <= 4:
         raise ValueError("max_attempts must be an integer from 1 to 4")
@@ -204,7 +208,10 @@ class PublicTokenDiscovery:
             "links": _links(row),
             "signals": [signal_type],
             "source_urls": [source_url],
-            "market_observations": {},
+            "market_observations": {
+                "boost_amount": _nonnegative(row.get("amount")),
+                "boost_total_amount": _nonnegative(row.get("totalAmount")),
+            },
             "qualification_usable": False,
             "qualification_warning": "Token discovery and paid boosts are research signals, not proof of company identity, buying intent, or service need.",
         }
