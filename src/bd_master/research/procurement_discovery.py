@@ -14,7 +14,6 @@ from bd_master.discovery.web_search import DuckDuckGoSearchProvider
 from bd_master.research.commercial_intelligence import (
     OPPORTUNITY_TO_SERVICE,
     build_procurement_candidate,
-    build_research_queries,
 )
 from bd_master.research.first_party import inspect_first_party_page
 
@@ -80,7 +79,7 @@ def _classify_status(text: str) -> str:
 
 
 def _supporting_excerpt(text: str, opportunity_type: str) -> str | None:
-    sentences = re.split(r"(?<=[.!?])\\s+|\\n+", text)
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", text)
     required = SERVICE_TERMS[opportunity_type]
     external = EXTERNAL_TERMS
     candidates = []
@@ -112,7 +111,6 @@ def discover_procurement_candidates(
         raise ValueError("Research limits exceed the bounded procurement research policy")
     trusted = _trusted_hosts(official_website, trusted_source_domains)
     service_id = OPPORTUNITY_TO_SERVICE[opportunity_type]
-    queries = build_research_queries(company_name, service_id, urlparse(official_website).hostname)
     # The four opportunity types have distinct procurement vocabulary.
     terms = SERVICE_TERMS[opportunity_type]
     queries = [f'"{company_name}" "{term}" RFP OR tender OR "external provider"' for term in terms[:max_queries]]
@@ -172,8 +170,9 @@ def discover_procurement_candidates(
                 excerpt=excerpt,
                 observed_at=page["retrieved_at"],
                 publication_date=page.get("published_at"),
+                buyer_entity=company_name if verified_domain else None,
                 source_verified=verified_domain,
-                company_attribution_verified=same_company_domain,
+                company_attribution_verified=verified_domain,
                 service_attribution_verified=service_attribution,
                 external_provider_required=True if status in {
                     "OPEN_RFP", "OPEN_TENDER", "ACTIVE_VENDOR_SELECTION",
