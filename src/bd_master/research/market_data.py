@@ -6,6 +6,7 @@ Conflicting providers are preserved as separate records and explicitly flagged.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 from datetime import datetime, timezone
 from typing import Any, Protocol, runtime_checkable
 
