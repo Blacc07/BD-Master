@@ -296,7 +296,8 @@ def extract_company_people_candidates(*, official_website: str, company_name: st
     }
 
 
-def discover_company_people(*, official_website: str, company_name: str, max_pages: int = 5) -> dict:
+def discover_company_people(*, official_website: str, company_name: str, max_pages: int = 5,
+                            search_fallback: bool = False, search_provider=None) -> dict:
     """Discover at most five founder/leadership pages linked from the official homepage."""
     from bd_master.research.first_party import (
         discover_first_party_research_links, inspect_first_party_page,
@@ -319,6 +320,62 @@ def discover_company_people(*, official_website: str, company_name: str, max_pag
             pages.append(result)
         except Exception as exc:
             errors.append({"url": url, "error": type(exc).__name__})
+    # Search is a discovery fallback only: snippets and external profile URLs
+    # are never parsed as evidence. Only same-site result pages are fetched,
+    # through the existing DNS-pinned, SSRF-resistant first-party reader.
+    search_results_seen = 0
+    if search_fallback and len(pages) + len(errors) < max_pages:
+        from bd_master.discovery.web_search import DuckDuckGoSearchProvider
+        parsed_official = urlparse(official_website)
+        official_host = (parsed_official.hostname or "").lower().removeprefix("www.")
+        searcher = search_provider or DuckDuckGoSearchProvider()
+        queries = [
+            f'site:{official_host} founder',
+            f'site:{official_host} team leadership',
+            f'"{company_name}" founders official',
+            f'"{company_name}" CEO official',
+        ]
+        inspected_urls = {item.get("source_url") for item in pages if isinstance(item, dict)}
+        for query in queries:
+            if len(pages) + len(errors) >= max_pages:
+                break
+            try:
+                results = searcher.search(query, limit=5)
+            except Exception as exc:
+                errors.append({"stage": "search", "query": query, "error": type(exc).__name__})
+                continue
+            for result in results:
+                search_results_seen += 1
+                candidate_url = result.get("url") if isinstance(result, dict) else None
+                if not isinstance(candidate_url, str) or candidate_url in inspected_urls:
+                    continue
+                parsed = urlparse(candidate_url)
+                try:
+                    port = parsed.port
+                except ValueError:
+                    continue
+                candidate_host = (parsed.hostname or "").lower().removeprefix("www.")
+                if (parsed.scheme != "https" or not candidate_host
+                        or not _same_site(candidate_host, official_host)
+                        or parsed.username or parsed.password or port not in (None, 443)):
+                    continue
+                inspected_urls.add(candidate_url)
+                if len(pages) + len(errors) >= max_pages:
+                    break
+                try:
+                    page = inspect_first_party_page(
+                        official_website=official_website,
+                        page_url=candidate_url,
+                        purpose="team",
+                    )
+                    pages.append(extract_company_people_candidates(
+                        official_website=official_website,
+                        company_name=company_name,
+                        page=page,
+                    ))
+                except Exception as exc:
+                    errors.append({"url": candidate_url, "error": type(exc).__name__})
+
     combined = []
     seen = set()
     for page in pages:
@@ -331,7 +388,7 @@ def discover_company_people(*, official_website: str, company_name: str, max_pag
         "record_type": "COMPANY_PEOPLE_RESEARCH",
         "company_name": company_name,
         "official_website": official_website,
-        "pages_discovered": len(page_candidates),
+        "pages_discovered": len(page_candidates) + search_results_seen,
         "pages_inspected": len(pages) + len(errors),
         "people_candidates": combined,
         "candidate_count": len(combined),
@@ -341,6 +398,9 @@ def discover_company_people(*, official_website: str, company_name: str, max_pag
         "qualification_effect": "NONE",
         "safety": {
             "maximum_pages": max_pages,
+            "search_fallback_enabled": search_fallback,
+            "search_snippets_used_as_evidence": False,
+            "search_results_only_locate_same_site_pages": True,
             "same_official_domain_only": True,
             "external_profiles_scraped": False,
             "contacts_invented": False,

@@ -35,7 +35,7 @@ python -m bd_master commercial-intelligence research-people COMPANY_ID --service
 python -m bd_master commercial-intelligence people-list COMPANY_ID
 ```
 
-The workflow discovers relevant same-site links from the official homepage, fetches a bounded set of team/leadership/about pages, extracts explicit Person JSON-LD and narrowly formatted visible name/title pairs, and records exact source excerpts. It does not infer employment from GitHub commits or generic page mentions. New candidates are stored as person/company/service relationships and are not automatically promoted to the existing contacts table.
+The workflow discovers relevant same-site links from the official homepage, fetches a bounded set of team/leadership/about pages, extracts explicit Person JSON-LD and narrowly formatted visible name/title pairs, and records exact source excerpts. Add `--search-fallback` to use free DuckDuckGo results only to locate additional same-site official pages when the homepage link index is insufficient; every result is revalidated and fetched through the shared SSRF-resistant first-party reader, and snippets or external profile pages are never treated as evidence. It does not infer employment from GitHub commits or generic page mentions. New candidates are stored as person/company/service relationships and are not automatically promoted to the existing contacts table.
 
 The current first release does not yet include a public search-engine fallback for founder names, a GitHub contributor adapter, a complete person entity/position history across unrelated companies, or a protected reviewer action for the new relationship records. Those remain implementation items; the CLI does not claim them as complete.
 
@@ -131,7 +131,7 @@ Provider observations do not automatically exclude a company. Active providers r
 
 The current implementation is a bounded research and candidate-persistence foundation, not a fully autonomous buyer-intelligence system. Remaining work includes:
 
-- Public search fallback for founders and decision-maker discovery.
+- Broader independent-source verification of current employment and founder identity after same-site search fallback.
 - GitHub organisation/repository research with strict role separation.
 - Cross-company person identity and role history with current/former verification.
 - Stale contact-channel refresh and authenticated reviewer decision workflows for the new tables.

@@ -1188,6 +1188,8 @@ def build_parser() -> argparse.ArgumentParser:
         "hft-market-making", "cex-dex-liquidity-management", "crypto-payment-infrastructure",
     ])
     people_research.add_argument("--max-pages", type=int, default=5)
+    people_research.add_argument("--search-fallback", action="store_true",
+                                 help="Use free search only to locate additional same-site official pages; snippets are never evidence")
     people_research.add_argument("--db", default="bd_master.sqlite3")
     people_research.add_argument("--fail-on-error", action="store_true")
     contact_discover = commercial_commands.add_parser(
@@ -1522,6 +1524,7 @@ def _run_commercial_intelligence(args) -> None:
             official_website=company["website"],
             company_name=company["name"],
             max_pages=args.max_pages,
+            search_fallback=args.search_fallback,
         )
         groups = {}
         for candidate in report["people_candidates"]:

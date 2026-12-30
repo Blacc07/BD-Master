@@ -248,3 +248,56 @@ def test_people_extraction_preserves_officially_linked_professional_profiles():
     assert all("https://www.linkedin.com/in/ada-example" in item["profile_urls"]
                for item in result["candidates"])
     assert all(item["role_status"] == "UNKNOWN" for item in result["candidates"])
+
+
+def test_search_fallback_only_fetches_same_site_pages_and_ignores_snippets():
+    from bd_master.research.people_discovery import discover_company_people
+
+    class Search:
+        def search(self, query, limit):
+            return [
+                {"title": "Founder profile", "url": "https://example.com/about", "snippet": "Snippet is not evidence"},
+                {"title": "External profile", "url": "https://linkedin.com/in/ada", "snippet": "Not fetched"},
+            ]
+
+    with patch(
+        "bd_master.research.first_party.discover_first_party_research_links",
+        return_value={"candidate_urls": {"decision_makers": []}},
+    ), patch(
+        "bd_master.research.people_discovery.inspect_first_party_page",
+        return_value={
+            "source_url": "https://example.com/about",
+            "retrieved_at": "2026-12-30T10:00:00+00:00",
+            "structured_data": [],
+            "text": "Ada Example — Founder and CEO",
+        },
+    ) as inspect:
+        result = discover_company_people(
+            official_website="https://example.com",
+            company_name="Example Co",
+            max_pages=2,
+            search_fallback=True,
+            search_provider=Search(),
+        )
+
+    assert result["candidate_count"] >= 1
+    assert any(item["full_name"] == "Ada Example" for item in result["people_candidates"])
+    assert inspect.call_count == 1
+    assert result["safety"]["search_snippets_used_as_evidence"] is False
+    assert result["safety"]["external_profiles_scraped"] is False
+
+
+def test_search_fallback_is_disabled_by_default():
+    from bd_master.research.people_discovery import discover_company_people
+
+    with patch(
+        "bd_master.research.first_party.discover_first_party_research_links",
+        return_value={"candidate_urls": {"decision_makers": []}},
+    ):
+        result = discover_company_people(
+            official_website="https://example.com",
+            company_name="Example Co",
+            max_pages=2,
+        )
+    assert result["candidate_count"] == 0
+    assert result["safety"]["search_fallback_enabled"] is False
