@@ -4481,8 +4481,8 @@ class SQLiteRepository:
             raise ValueError("A provider candidate and actor label are required")
         company_id = candidate.get("company_id")
         service_id = candidate.get("service_id")
-        if service_id not in SERVICE_IDS or candidate.get("agreement_status") not in PROVIDER_STATES:
-            raise ValueError("Unsupported service or provider status")
+        if service_id not in SERVICE_IDS or candidate.get("agreement_status") not in PROVIDER_STATES - {"NO_PROVIDER_FOUND"}:
+            raise ValueError("A provider relationship requires an identified provider and supported service/status")
         provider_name = candidate.get("provider_name")
         provider_service = candidate.get("provider_service")
         excerpt = candidate.get("source_excerpt")
