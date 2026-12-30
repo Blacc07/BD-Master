@@ -178,3 +178,16 @@ def test_unverified_company_attribution_suppresses_buyer_entity():
     assert candidate["source_attribution_verified"] is False
     assert candidate["buying_intent_class"] == "UNKNOWN"
     assert candidate["hard_gate_satisfied"] is False
+
+
+@pytest.mark.parametrize(("title", "service_id", "expected"), [
+    ("Head of Trading", "hft-market-making", "decision_maker"),
+    ("Foundation Executive Director", "hft-market-making", "decision_maker"),
+    ("Head of Liquidity", "cex-dex-liquidity-management", "decision_maker"),
+    ("Head of Payments", "crypto-payment-infrastructure", "decision_maker"),
+    ("Chief Financial Officer", "crypto-payment-infrastructure", "budget_owner"),
+])
+def test_role_classifier_accepts_authoritative_service_ids(title, service_id, expected):
+    result = classify_service_role(title, service_id)
+    assert result["role_category"] == expected
+    assert result["decision_authority_status"] == "UNKNOWN"
