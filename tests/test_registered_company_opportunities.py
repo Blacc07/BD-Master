@@ -83,3 +83,47 @@ def test_registered_company_loader_reads_only_existing_companies(tmp_path):
     connection.close()
     rows = research.load_registered_companies(str(db))
     assert rows == [{"company_id":"c1","name":"Example","website":"https://example.org"}]
+
+
+
+def test_database_workflow_returns_unified_opportunities_and_public_contacts(tmp_path, monkeypatch):
+    import sqlite3
+    db = tmp_path / "companies.sqlite3"
+    connection = sqlite3.connect(db)
+    connection.execute("CREATE TABLE companies(company_id TEXT,name TEXT,website TEXT,created_at TEXT)")
+    connection.execute("INSERT INTO companies VALUES(?,?,?,?)", (
+        "c1", "Payment Platform", "https://payments.example", "2026-12-30",
+    ))
+    connection.commit()
+    connection.close()
+
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda website, **kwargs: {
+        "candidate_pages_attempted": 1,
+        "pages": {"payment_infrastructure": [{"observation": {
+            "purpose": "payment_infrastructure",
+            "source_url": website + "/payments",
+            "page_title": "Payments",
+            "text": "We are seeking a crypto payment integration provider for our marketplace.",
+            "retrieved_at": "2026-12-30T10:00:00+00:00",
+        }}]},
+    })
+    monkeypatch.setattr(research, "discover_company_contact_channels", lambda **kwargs: {
+        "company_name": kwargs["company_name"],
+        "official_website": kwargs["official_website"],
+        "candidate_count": 1,
+        "candidates": [{
+            "channel_type": "OFFICIAL_WORK_EMAIL",
+            "channel_value": "partnerships@payments.example",
+            "verification_status": "PUBLISHED_BY_COMPANY",
+        }],
+        "outreach_sent": False,
+    })
+    report = research.build_registered_company_prospect_report(str(db))
+    assert report["record_type"] == "REGISTERED_COMPANY_UNIFIED_PROSPECT_REPORT"
+    assert report["company_count"] == 1
+    company = report["companies"][0]
+    assert company["company_prospect_status"] == "EXPLICIT_SERVICE_BUYER_RESEARCH_CANDIDATE"
+    assert company["contact_channel_count"] == 1
+    assert report["contact_research"]["channels_found"] == 1
+    assert report["purchase_intent_confirmed"] is False
+    assert report["outreach_sent"] is False
