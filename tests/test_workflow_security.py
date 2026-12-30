@@ -201,3 +201,31 @@ def test_first_release_workflows_remain_manual_and_schedules_disabled():
         workflow = Path(".github/workflows", name).read_text()
         assert "workflow_dispatch:" in workflow
         assert "schedule:" not in workflow
+
+
+
+def test_daily_discovery_runs_free_domain_prospecting_and_encrypts_its_reports():
+    workflow = Path(".github/workflows/daily-discovery.yml").read_text()
+    discovery = workflow.index("Discover new company domains and build HFT/liquidity/payment prospects")
+    services = workflow.index("Build and persist service-specific prospect opportunities")
+    assert discovery < services
+    stage = workflow[discovery:services]
+    assert "research-discovered-company-domains" in stage
+    assert "--web-search" in stage
+    assert "--persist" in stage
+    assert "--max-queries 6" in stage
+    assert "--search-results-per-query 10" in stage
+    assert "--limit 50" in stage
+    assert "discovered-domain-prospects.json" in stage
+    assert "discovered-domain-prospects.csv" in stage
+
+    encryption = workflow.split("Encrypt lead and readiness reports for public-repository storage", 1)[1]
+    for report in (
+        "discovered-domain-prospects.json",
+        "discovered-domain-prospects.csv",
+        "discovered-domain-run-report.json",
+    ):
+        assert report in encryption
+    assert "discovered-domain-prospects.json" in workflow.split("tar -czf", 1)[1]
+    assert "discovered-domain-prospects.csv" in workflow.split("tar -czf", 1)[1]
+    assert "discovered-domain-prospects.json" in workflow.split("Remove encrypted report bundle", 1)[0]
