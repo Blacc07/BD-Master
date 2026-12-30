@@ -88,7 +88,7 @@ _DEMAND_PATTERNS = {
     ),
     "cex_dex_liquidity": (
         r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:liquidity providers?|liquidity partner|exchange liquidity|market makers?)\b",
-        r"\b(?:liquidity provider|liquidity partner)\b.{0,80}\b(?:wanted|needed|sought)\b",
+        r"\b(?:liquidity providers?|liquidity partner)\b.{0,80}\b(?:wanted|needed|sought)\b",
     ),
     "crypto_payments": (
         r"\b(?:seeking|looking for|need|needs|require|requires|searching for)\b.{0,100}\b(?:crypto payment provider|stablecoin payment provider|payment gateway|payment processor|crypto checkout integration)\b",
@@ -96,7 +96,7 @@ _DEMAND_PATTERNS = {
     ),
 }
 _PARTNERSHIP_PATTERNS = {
-    "market_making_hft": (r"\b(?:market[- ]making|market maker|liquidity provider)\b.{0,70}\b(?:partnership|partner|RFP|request for proposal)\b",),
+    "market_making_hft": (r"\b(?:market[- ]making|market makers?|liquidity providers?)\b.{0,70}\b(?:partnership|partner|RFP|request for proposal)\b",),
     "cex_dex_liquidity": (r"\b(?:liquidity|exchange)\b.{0,70}\b(?:partner|partnership|provider|RFP|request for proposal)\b",),
     "crypto_payments": (r"\b(?:crypto|stablecoin) payments?\b.{0,70}\b(?:partner|partnership|provider|integration)\b",),
 }
