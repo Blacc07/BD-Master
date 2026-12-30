@@ -109,8 +109,10 @@ The multi-source token discovery command now also supports:
 - **Pump.fun** — recent Solana token feed. Its launchpad-reported market cap and lifecycle fields are retained as reported observations only. The adapted provider deliberately does not invent liquidity, volume, prices or other market metrics.
 
 - **CoinMarketCap Keyless Public API** — DEX token search at
-  `/public-api/v1/dex/search`. No account or API key is required for this
-  endpoint. BD Master runs a small default query set (stablecoin, payment,
+  `/public-api/v1/dex/search`. No account or API key is required for the keyless
+  endpoint. For production/commercial use, configure the free Basic key as
+  `CMC_API_KEY`; it uses the authenticated endpoint and the same response
+  parser. BD Master runs a small default query set (stablecoin, payment,
   exchange and liquidity); override it with repeated `--cmc-query` flags.
 - **CoinGecko Demo API** — `/api/v3/onchain/tokens/info_recently_updated`.
   This is a metadata-update feed, not a newly-listed-token feed. It is enabled
@@ -130,8 +132,9 @@ unofficial public endpoint and may change without notice.
 Example:
 
 ```bash
-export COINGECKO_DEMO_API_KEY="..."
-export DEXTOOLS_API_KEY="..."
+export CMC_API_KEY="..."              # optional free Basic key
+export COINGECKO_DEMO_API_KEY="..." # optional free Demo key
+export DEXTOOLS_API_KEY="..."       # optional free DEXTools key
 python -m bd_master token-discovery --persist
 ```
 
