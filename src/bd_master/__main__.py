@@ -13,6 +13,7 @@ from bd_master.database.offsite import download_verified_backup_from_s3, upload_
 from bd_master.database.backup import backup_database, backup_database_encrypted, restore_database_encrypted, verify_database, plan_backup_retention
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
+from bd_master.discovery.web_search import discover_web_signals
 from bd_master.exports.signal_export import export_signals
 from bd_master.exports.submission_export import export_submissions
 from bd_master.models import Contact, Evidence, Pipeline
@@ -125,6 +126,59 @@ def _run_discovery(args) -> None:
         ],
     }, indent=2, ensure_ascii=False))
     if args.fail_on_error and report["unavailable_feed_count"]:
+        raise SystemExit(2)
+
+
+
+def _run_web_search_discovery(args) -> None:
+    """Search public web results for target prospects; persist as unqualified signals."""
+    pipeline = Pipeline(args.pipeline) if args.pipeline else None
+    report = discover_web_signals(
+        pipeline=pipeline,
+        max_results_per_query=args.limit,
+        max_queries=args.max_queries,
+    )
+    signals = report.signals
+    inserted = 0
+    if not args.dry_run and signals:
+        inserted = _repository(args).save_signals(
+            signals, actor="duckduckgo_web_search",
+        )
+    print(json.dumps({
+        "run_status": "COMPLETED" if any(
+            item.get("status") == "OK" for item in report.source_status.values()
+        ) else "UNAVAILABLE",
+        "query_count": report.query_count,
+        "result_count": len(signals),
+        "newly_persisted": inserted,
+        "dry_run": args.dry_run,
+        "source_status": report.source_status,
+        "signals": [
+            {
+                "signal_id": signal.signal_id,
+                "pipeline": signal.pipeline.value,
+                "source_name": signal.source_name,
+                "publisher": signal.publisher,
+                "title": signal.title,
+                "summary": signal.summary,
+                "article_url": signal.article_url,
+                "matched_terms": list(signal.matched_terms),
+                "observed_at": signal.observed_at.isoformat(),
+                "review_state": "NEW",
+                "qualification": "NOT_QUALIFIED_REQUIRES_COMPANY_RESEARCH",
+            } for signal in signals
+        ],
+        "safety": {
+            "search_provider": "DuckDuckGo HTML with DuckDuckGo Lite fallback",
+            "paid_search_fallback": False,
+            "qualification_usable": False,
+            "companies_created": 0,
+            "outreach_sent": False,
+        },
+    }, indent=2, ensure_ascii=False))
+    if args.fail_on_source_error and any(
+        item.get("status") != "OK" for item in report.source_status.values()
+    ):
         raise SystemExit(2)
 
 
@@ -817,6 +871,19 @@ def build_parser() -> argparse.ArgumentParser:
     discover.add_argument("--dry-run", action="store_true")
     discover.add_argument("--fail-on-error", action="store_true", help="Exit non-zero if any feed is unavailable")
 
+    web_search = subparsers.add_parser(
+        "web-search-discovery",
+        help="Find HFT/market-making and crypto-payment prospects using free DuckDuckGo search",
+    )
+    web_search.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    web_search.add_argument("--db", default="bd_master.sqlite3")
+    web_search.add_argument("--limit", type=int, default=10,
+                            help="Maximum results per search query (1–20)")
+    web_search.add_argument("--max-queries", type=int, default=12,
+                            help="Maximum number of targeted searches (1–12)")
+    web_search.add_argument("--dry-run", action="store_true")
+    web_search.add_argument("--fail-on-source-error", action="store_true")
+
     token_discovery = subparsers.add_parser(
         "token-discovery",
         help="Discover public token profiles, boosts, DEX pairs and newly indexed pools",
@@ -1323,6 +1390,10 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(normalize_argv(sys.argv[1:] if argv is None else argv))
     if args.command == "discover":
         _run_discovery(args)
+    elif args.command == "web-search-discovery":
+        if not 1 <= args.limit <= 20 or not 1 <= args.max_queries <= 12:
+            parser.error("--limit must be 1–20 and --max-queries must be 1–12")
+        _run_web_search_discovery(args)
     elif args.command == "review":
         _run_review(args)
     elif args.command == "evidence":
