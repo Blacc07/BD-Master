@@ -4397,7 +4397,13 @@ class SQLiteRepository:
             company_attribution_verified=candidate.get("company_attribution_verified", candidate.get("source_attribution_verified", False)),
             service_attribution_verified=candidate.get("service_attribution_verified", candidate.get("source_attribution_verified", False)),
         )
-        for optional_key in ("opportunity_type", "source_domain", "source_domain_is_company_domain",
+        opportunity_type = candidate.get("opportunity_type")
+        if opportunity_type is not None:
+            from bd_master.research.commercial_intelligence import OPPORTUNITY_TO_SERVICE
+            if OPPORTUNITY_TO_SERVICE.get(opportunity_type) != normalized["service_id"]:
+                raise ValueError("Procurement opportunity type must belong to the selected service")
+            normalized["opportunity_type"] = opportunity_type
+        for optional_key in ("source_domain", "source_domain_is_company_domain",
                              "source_domain_allowlisted", "search_result_title", "search_result_snippet"):
             if optional_key in candidate:
                 normalized[optional_key] = candidate[optional_key]
