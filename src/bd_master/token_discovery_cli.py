@@ -12,6 +12,7 @@ from pathlib import Path
 
 from bd_master.sources.token_discovery import PublicTokenDiscovery
 from bd_master.research.token_company_attribution import attach_token_company_attributions
+from bd_master.research.contact_discovery import discover_company_contact_channels
 
 
 def write_json_output(path: str | Path, rendered: str, *, overwrite: bool = False) -> Path:
@@ -52,6 +53,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Collect public Binance and Coinbase spot order-book snapshots for discovered token symbols",
     )
     parser.add_argument(
+        "--attribution-evidence",
+        help="Optional JSON array of first-party token/company attribution evidence records",
+    )
+    parser.add_argument(
+        "--company-contacts", action="store_true",
+        help="Research public company contact channels for verified token/company attributions",
+    )
+    parser.add_argument(
         "--output", help="Optional JSON output path; existing files are never replaced by default",
     )
     parser.add_argument(
@@ -83,6 +92,47 @@ def main(argv: list[str] | None = None) -> int:
         cex_attached = discovery.attach_cex_orderbook_research(
             batch.candidates, cex_report, observed_at=batch.observed_at
         )
+    attribution_report = {
+        "evidence_records_received": 0,
+        "attributions_attached": 0,
+        "evidence_records_rejected": [],
+        "company_attribution_verified_count": 0,
+        "qualification_effect": "NONE",
+    }
+    attach_token_company_attributions(batch.candidates, [])
+    if args.attribution_evidence:
+        evidence_path = Path(args.attribution_evidence)
+        try:
+            evidence_records = json.loads(evidence_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            parser.error(f"Cannot read --attribution-evidence JSON: {type(exc).__name__}")
+        if not isinstance(evidence_records, list):
+            parser.error("--attribution-evidence must contain a JSON array")
+        attribution_report = attach_token_company_attributions(
+            batch.candidates, evidence_records
+        )
+
+    company_contact_reports = []
+    if args.company_contacts:
+        seen_companies = set()
+        for candidate in batch.candidates:
+            attribution = candidate.get("company_attribution", {})
+            if attribution.get("attribution_status") != "VERIFIED_FIRST_PARTY_TOKEN_COMPANY_RELATIONSHIP":
+                continue
+            company_name = attribution["company_name"]
+            official_website = attribution["official_website"]
+            key = (company_name.casefold(), official_website.casefold())
+            if key in seen_companies:
+                continue
+            seen_companies.add(key)
+            company_contact_reports.append(
+                discover_company_contact_channels(
+                    official_website=official_website,
+                    company_name=company_name,
+                    max_pages=3,
+                )
+            )
+
     candidates = sorted(
         batch.candidates,
         key=lambda item: (
@@ -107,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
         "source_status": batch.source_status,
         "cex_orderbook_research": cex_report,
         "token_company_attribution": attribution_report,
+        "company_contact_research": company_contact_reports,
         "cex_candidates_enriched": cex_attached,
         "candidates": candidates,
         "safety": {
