@@ -212,3 +212,6 @@ The general provider comparison routine also retains original numeric values and
 ### Exact DEX decimal ingestion and comparison
 
 The DEX Screener JSON reader now parses JSON decimal numbers as `Decimal` and validates non-negative market metrics without converting them through binary floating point. Exact decimal strings are retained for USD price, pool liquidity and 24-hour volume. The provider-neutral DEX bridge accepts these finite Decimal values, and both provider-disagreement and cross-venue price-dispersion checks use sufficient local Decimal precision for large values. This prevents a large numeric magnitude from hiding a meaningful difference during comparison. Integer transaction counts remain integers; malformed, non-finite, negative and boolean metrics remain rejected. These changes improve numeric fidelity, not source verification or commercial-use approval.
+
+
+Aptos DEX token-pair lookup accepts both legacy Move Coin type tags and modern Fungible Asset Metadata object addresses. These are distinct asset identity forms; callers must supply the exact metadata object address or exact Move type rather than a ticker or display symbol. This is lookup compatibility only and does not establish issuer ownership.
