@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlparse
 from itertools import islice
-from typing import Iterable
+from typing import Callable, Iterable
 
 from bd_master.research.market_data import MarketDataProvider, MarketObservation
 
@@ -31,7 +31,8 @@ class SnapshotCollectionResult:
 def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider],
                              requests: Iterable[SnapshotRequest], *,
                              freshness_window_seconds: int = 900,
-                             max_requests: int = 50) -> SnapshotCollectionResult:
+                             max_requests: int = 50,
+                             quota_gate: Callable[[SnapshotRequest], bool] | None = None) -> SnapshotCollectionResult:
     """Fetch a bounded set of exact assets; preserve partial failures and evidence.
 
     The caller owns invocation cadence. This function intentionally has no
@@ -43,6 +44,8 @@ def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider]
             or not isinstance(freshness_window_seconds, int)
             or not 1 <= freshness_window_seconds <= 31 * 24 * 60 * 60):
         raise ValueError("freshness_window_seconds must be between 1 second and 31 days")
+    if quota_gate is not None and not callable(quota_gate):
+        raise ValueError("quota_gate must be callable when supplied")
     provider_map = {}
     for provider in providers:
         provider_id = getattr(provider, "provider_id", None)
@@ -83,6 +86,14 @@ def collect_market_snapshots(repository, providers: Iterable[MarketDataProvider]
                              "error": "provider is not configured"})
             continue
         try:
+            # Reserve the provider request slot before any outbound call. A
+            # rejected quota must not contact the provider.
+            if quota_gate is not None and not quota_gate(request):
+                failures.append({"provider_id": request.provider_id,
+                                 "network_id": request.network_id,
+                                 "asset_identifier": request.asset_identifier,
+                                 "error": "provider quota exhausted"})
+                continue
             rows = provider.fetch_observations(request.network_id, request.asset_identifier)
             if not isinstance(rows, list):
                 raise ValueError("provider must return a list of observations")
