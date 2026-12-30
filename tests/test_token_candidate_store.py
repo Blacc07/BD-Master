@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from bd_master.token_candidate_store import list_token_candidates, persist_token_candidates, list_token_candidate_review_events, set_token_candidate_review_status
+from bd_master.token_candidate_store import list_token_candidates, persist_token_candidates, list_token_candidate_review_events, set_token_candidate_review_status, link_token_candidate_to_company, list_token_candidate_company_links
 
 
 def _candidate():
@@ -128,3 +128,72 @@ def test_token_candidate_review_rejects_unknown_candidate_and_invalid_state(tmp_
         set_token_candidate_review_status(db, 99, "IN_REVIEW")
     with pytest.raises(ValueError, match="target_status"):
         set_token_candidate_review_status(db, 1, "PROMOTED")
+
+
+def _company_database(db):
+    import sqlite3
+    connection = sqlite3.connect(db)
+    connection.executescript("""
+        CREATE TABLE companies(company_id TEXT PRIMARY KEY,name TEXT NOT NULL,website TEXT NOT NULL);
+        CREATE TABLE audit_events(entity_id TEXT,action TEXT,actor TEXT,details_json TEXT,occurred_at TEXT);
+        INSERT INTO companies(company_id,name,website)
+        VALUES('company-1','Example Protocol','https://example.org');
+    """)
+    connection.commit()
+    connection.close()
+
+
+def test_token_candidate_can_link_to_existing_company_after_domain_review(tmp_path):
+    db = tmp_path / "bd.sqlite3"
+    observed = datetime.now(timezone.utc).isoformat()
+    row = _candidate()
+    row["project_url"] = "https://www.example.org/about"
+    persist_token_candidates(db, [row], observed_at=observed)
+    set_token_candidate_review_status(db, 1, "IN_REVIEW", actor="reviewer")
+    _company_database(db)
+
+    result = link_token_candidate_to_company(
+        db, 1, "company-1", actor="reviewer", notes="Official project domain corroborated",
+        linked_at=observed,
+    )
+    assert result["status"] == "LINKED"
+    assert result["verified_domain"] == "example.org"
+    assert result["qualification_effect"] == "NONE"
+    assert result["companies_created"] == 0
+    assert result["outreach_sent"] is False
+    links = list_token_candidate_company_links(db)
+    assert len(links) == 1
+    assert links[0]["company_id"] == "company-1"
+
+
+def test_token_candidate_company_link_fails_closed_on_domain_or_review_mismatch(tmp_path):
+    import pytest
+    import sqlite3
+
+    db = tmp_path / "bd.sqlite3"
+    observed = datetime.now(timezone.utc).isoformat()
+    row = _candidate()
+    row["project_url"] = "https://unrelated.example"
+    persist_token_candidates(db, [row], observed_at=observed)
+    _company_database(db)
+    with pytest.raises(ValueError, match="IN_REVIEW"):
+        link_token_candidate_to_company(db, 1, "company-1", actor="reviewer")
+    set_token_candidate_review_status(db, 1, "IN_REVIEW", actor="reviewer")
+    with pytest.raises(ValueError, match="domains do not match"):
+        link_token_candidate_to_company(db, 1, "company-1", actor="reviewer")
+    connection = sqlite3.connect(db)
+    assert connection.execute("SELECT COUNT(*) FROM token_candidate_company_links").fetchone()[0] == 0
+    connection.close()
+
+
+def test_token_candidate_company_link_rejects_unknown_company(tmp_path):
+    import pytest
+    db = tmp_path / "bd.sqlite3"
+    observed = datetime.now(timezone.utc).isoformat()
+    row = _candidate()
+    row["project_url"] = "https://example.org"
+    persist_token_candidates(db, [row], observed_at=observed)
+    set_token_candidate_review_status(db, 1, "IN_REVIEW", actor="reviewer")
+    _company_database(db)
+    with pytest.raises(ValueError, match="does not exist"):
+        link_token_candidate_to_company(db, 1, "missing", actor="reviewer")
