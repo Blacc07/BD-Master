@@ -355,6 +355,7 @@ def build_discovered_domain_prospect_report(
             company["identity_candidate_id"] = identity["identity_candidate_id"]
             company["domain_candidate_id"] = identity["candidate_id"]
             company["candidate_domain"] = identity["candidate_domain"]
+            company["source_pipeline"] = identity["pipeline"]
             company["identity_evidence"] = {
                 "source_url": identity["source_url"],
                 "retrieved_at": identity["retrieved_at"],
