@@ -9,8 +9,9 @@ FIELDS = (
     "company_id", "company_name", "official_website", "service_id", "opportunity_type",
     "buying_intent_class", "procurement_status", "procurement_title", "buyer_entity",
     "requested_deliverables", "budget_amount", "budget_currency", "budget_status",
-    "submission_deadline", "decision_makers", "other_people_candidates",
-    "public_contact_channels", "existing_providers", "commercial_signals",
+    "submission_deadline", "decision_makers", "decision_maker_profiles",
+    "other_people_candidates", "other_people_profiles", "public_contact_channels",
+    "existing_providers", "commercial_signals",
     "source_url", "supporting_excerpt", "publication_date", "last_verified_at",
     "review_status", "qualification_effect", "outreach_sent",
 )
@@ -35,18 +36,29 @@ def export_commercial_intelligence_brief(repository, company_id: str, destinatio
         ]
         decision = [item for item in selected if item["role_category"] == "decision_maker"]
         others = [item for item in selected if item["role_category"] != "decision_maker"]
+        def profiles(items):
+            values = []
+            for item in items:
+                relationship = item.get("relationship", {})
+                for url in relationship.get("profile_urls", []):
+                    if url not in values:
+                        values.append(url)
+            return "; ".join(values)
+
         return (
             "; ".join(f'{item["full_name"]} — {item["observed_title"]} ({item["role_status"]})'
                       for item in decision),
+            profiles(decision),
             "; ".join(f'{item["full_name"]} — {item["observed_title"]}'
                       for item in others),
+            profiles(others),
         )
 
     rows = []
     for procurement in procurements:
         service_id = procurement["service_id"]
         opportunity_type = procurement["procurement"].get("opportunity_type")
-        decision, others = people_for(service_id, opportunity_type)
+        decision, decision_profiles, others, other_profiles = people_for(service_id, opportunity_type)
         service_channels = [
             item for item in channels
             if item.get("relationship_id") is None
@@ -71,7 +83,9 @@ def export_commercial_intelligence_brief(repository, company_id: str, destinatio
             "budget_status": procurement.get("budget_status") or "",
             "submission_deadline": procurement.get("submission_deadline") or "",
             "decision_makers": decision,
+            "decision_maker_profiles": decision_profiles,
             "other_people_candidates": others,
+            "other_people_profiles": other_profiles,
             "public_contact_channels": "; ".join(
                 f'{item["channel_type"]}: {item["channel_value"]} [{item["verification_status"]}]'
                 for item in service_channels
@@ -99,11 +113,12 @@ def export_commercial_intelligence_brief(repository, company_id: str, destinatio
             service_ids = ["hft-market-making", "cex-dex-liquidity-management",
                            "crypto-payment-infrastructure"]
         for service_id in service_ids:
-            decision, others = people_for(service_id)
+            decision, decision_profiles, others, other_profiles = people_for(service_id)
             rows.append({
                 "company_id": company_id, "company_name": company["name"],
                 "official_website": company["website"], "service_id": service_id,
-                "decision_makers": decision, "other_people_candidates": others,
+                "decision_makers": decision, "decision_maker_profiles": decision_profiles,
+                "other_people_candidates": others, "other_people_profiles": other_profiles,
                 "public_contact_channels": "; ".join(
                     f'{item["channel_type"]}: {item["channel_value"]} [{item["verification_status"]}]'
                     for item in channels
