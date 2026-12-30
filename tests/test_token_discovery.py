@@ -287,3 +287,17 @@ def test_token_discovery_cli_accepts_optional_cex_orderbooks():
     from bd_master.token_discovery_cli import build_parser
     args = build_parser().parse_args(["--cex-orderbooks"])
     assert args.cex_orderbooks is True
+
+
+def test_cex_ticker_collision_prevents_ambiguous_candidate_attachment():
+    candidates = [
+        {"token_symbol": "SAME", "market_observations": {}},
+        {"token_symbol": "SAME", "market_observations": {}},
+    ]
+    report = {"snapshots": [{
+        "symbol": "SAMEUSDT", "spread_bps": 400,
+        "total_notional_within_1pct_usd": 1000,
+    }]}
+    attached = PublicTokenDiscovery.attach_cex_orderbook_research(candidates, report)
+    assert attached == 0
+    assert all("cex_orderbook_snapshots" not in row["market_observations"] for row in candidates)
