@@ -28,6 +28,7 @@ def _db_with_candidate(tmp_path):
     persist_token_candidates(db, [_candidate()], observed_at=datetime.now(timezone.utc).isoformat())
     set_token_candidate_review_status(db, 1, "IN_REVIEW", actor="reviewer")
     connection = sqlite3.connect(db)
+    connection.execute("CREATE TABLE companies(company_id TEXT PRIMARY KEY,name TEXT,website TEXT,country TEXT,created_at TEXT)")
     connection.execute("""
         CREATE TABLE audit_events(
             event_id INTEGER PRIMARY KEY,entity_id TEXT,action TEXT,actor TEXT,
