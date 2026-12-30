@@ -139,3 +139,10 @@ The same-site first-party stage now indexes only the candidate's homepage and fe
 This is capped at five fetched pages per candidate including the homepage, with no recursive crawling. Each observation retains the URL, title, retrieval timestamp, short text excerpt and page category. Public Person records from fetched leadership pages are added to the unreviewed decision-maker candidate list and deduplicated by name, role and source URL.
 
 These pages help distinguish a token project from an operating issuer and surface relevant business lines or public buying-signal language. They do not prove token issuer ownership, operational activity, current employment, buying authority, ability to pay or customer intent. All observations remain unreviewed, unpersisted and have no qualification effect. Human-reviewed evidence capture and the existing qualification engine remain mandatory.
+
+
+### First-party commercial claim review candidates
+
+The bounded page research stage now passes fetched first-party page observations through the existing conservative wording verifier for both service lines. It extracts explicit, non-negated phrases matching existing market-making/HFT and crypto-payments claim patterns, including buying signals and service-fit disclosures. Each result retains the page URL, category, timestamp and excerpt and is labelled `UNREVIEWED_FIRST_PARTY_DISCLOSURE`.
+
+This is a research aid only: first-party marketing language is not independent corroboration, proof of actual demand, operational usage, financial capacity or authority. The records are not persisted as approved evidence and have `qualification_effect=NONE`. Existing evidence review, independent corroboration and hard qualification gates remain unchanged.
