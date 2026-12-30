@@ -405,3 +405,23 @@ python -m bd_master lead-run --pipeline crypto_payments --research-contacts \
 ```
 
 The command persists research and candidate records, but keeps qualified submissions separate from review-required service-fit candidates. It never sends outreach. Use `--fail-on-error` to return a non-zero exit when a discovery, research, or contact stage reports errors.
+
+
+### Filter the owner handoff by opportunity type
+
+The two research pipelines can each produce distinct opportunity types. Use
+`--opportunity-type` to export one type at a time without merging multiple
+mandates belonging to the same company:
+
+```bash
+python -m bd_master service-prospects --pipeline market_making_hft --opportunity-type hft --research-contacts --export-jsonl out/hft.jsonl
+python -m bd_master service-prospects --pipeline market_making_hft --opportunity-type market_making --research-contacts --export-jsonl out/market-making.jsonl
+python -m bd_master service-prospects --pipeline market_making_hft --opportunity-type cex_dex_liquidity --research-contacts --export-jsonl out/cex-dex-liquidity.jsonl
+python -m bd_master service-prospects --pipeline crypto_payments --opportunity-type crypto_payments_integration --research-contacts --export-jsonl out/crypto-payments.jsonl
+```
+
+The same filter is available on `lead-run`. It limits the prospect queue and
+prospect export only; qualified submissions remain pipeline-scoped and are
+never relabelled as a different opportunity type. Each record retains its own
+evidence, score, buyer-role routing and review status. This is a reporting and
+handoff filter, not a qualification shortcut.
