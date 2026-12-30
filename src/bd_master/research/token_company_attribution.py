@@ -109,3 +109,59 @@ def verify_token_company_attribution(
             "beneficial ownership, operational control, buyer intent, or a mandate."
         ),
     }
+
+
+
+def attach_token_company_attributions(
+    candidates: list[dict], evidence_records: list[dict]
+) -> dict:
+    """Attach validated evidence only to one exact chain/address candidate."""
+    if not isinstance(candidates, list) or not isinstance(evidence_records, list):
+        raise ValueError("candidates and evidence_records must be lists")
+    for candidate in candidates:
+        if isinstance(candidate, dict):
+            candidate.setdefault("company_attribution", {
+                "attribution_status": "UNVERIFIED",
+                "qualification_effect": "NONE",
+                "qualification_usable": False,
+                "reason": "No validated first-party token-to-company evidence was supplied.",
+            })
+    attached, rejected = 0, []
+    for index, raw in enumerate(evidence_records):
+        try:
+            evidence = verify_token_company_attribution(**raw)
+        except (TypeError, TokenCompanyAttributionError) as exc:
+            rejected.append({"index": index, "reason": str(exc)})
+            continue
+        matches = []
+        for candidate in candidates:
+            if not isinstance(candidate, dict):
+                continue
+            chain = candidate.get("chain_id")
+            address = candidate.get("token_address")
+            if (isinstance(chain, str) and chain.lower() == evidence["chain_id"]
+                    and isinstance(address, str)
+                    and (address.lower() if address.startswith("0x") else address)
+                    == evidence["token_address"]):
+                matches.append(candidate)
+        if len(matches) != 1:
+            rejected.append({
+                "index": index,
+                "reason": "Evidence must match exactly one discovered candidate by chain and full token address.",
+                "matching_candidate_count": len(matches),
+            })
+            continue
+        matches[0]["company_attribution"] = evidence
+        attached += 1
+    return {
+        "evidence_records_received": len(evidence_records),
+        "attributions_attached": attached,
+        "evidence_records_rejected": rejected,
+        "company_attribution_verified_count": sum(
+            1 for candidate in candidates
+            if isinstance(candidate, dict)
+            and candidate.get("company_attribution", {}).get("attribution_status")
+            == "VERIFIED_FIRST_PARTY_TOKEN_COMPANY_RELATIONSHIP"
+        ),
+        "qualification_effect": "NONE",
+    }
