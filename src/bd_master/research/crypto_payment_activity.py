@@ -135,6 +135,7 @@ def assess_crypto_payment_first_party_observation(
             r"\b(?:announced|announcing) plans to (?:integrate|add|support|accept) (?:crypto|cryptocurrency|stablecoin) payments?\b",
             r"\b(?:crypto|stablecoin) payment integration (?:is )?(?:planned|on our roadmap|coming soon)\b",
             r"\b(?:seeking|looking for|evaluating|exploring|selecting|requesting) (?:a |an )?(?:crypto|cryptocurrency|stablecoin) payment (?:providers?|processors?|gateways?|partners?|integrations?|solutions?|infrastructure|rails?)\b",
+            r"\b(?:seeking|looking for|evaluating|exploring|selecting|requesting) (?:a |an )?(?:crypto|cryptocurrency|stablecoin) payment integration (?:providers?|partners?|solutions?|platforms?)\b",
             r"\b(?:RFP|request for proposal|vendor selection)\b.{0,100}\b(?:crypto|cryptocurrency|stablecoin) payment (?:provider|processor|gateway|integration|infrastructure|rails?)\b",
             r"\b(?:plans?|planning|intends?|intending|aims?|aiming|preparing|wants?) to (?:integrate|add|adopt|enable|launch) (?:a |an )?(?:crypto|cryptocurrency|stablecoin) payment (?:provider|processor|gateway|integration|solution|infrastructure|rails?)\b",
         ),
