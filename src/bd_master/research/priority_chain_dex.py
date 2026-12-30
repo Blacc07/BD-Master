@@ -340,6 +340,11 @@ class PriorityChainDexResearch:
                         max_networks=gecko_max_networks,
                     )
                     candidates, added = self._merge_gecko_pool_candidates(candidates, pool_report)
+                    # Prioritize candidates independently surfaced by both providers
+                    # so a capped research batch does not starve the second source.
+                    candidates.sort(key=lambda item: not bool(
+                        isinstance(item, dict) and item.get("multi_source_discovery")
+                    ))
                     gecko_research = {
                         "status": "FETCHED_REVIEW_ONLY",
                         "network_ids": selected_gecko_networks,
