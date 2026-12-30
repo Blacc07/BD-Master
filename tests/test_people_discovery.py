@@ -96,3 +96,71 @@ def test_extract_public_people_rejects_page_outside_official_domain():
                 "structured_data": [],
             },
         )
+
+
+def test_extracts_explicit_people_nested_under_organization_employee_and_founder():
+    from bd_master.research.people_discovery import extract_public_people_candidates
+
+    result = extract_public_people_candidates(
+        official_website="https://example.com",
+        company_name="Example Co",
+        page={
+            "source_url": "https://example.com/about",
+            "retrieved_at": "2026-12-30T08:00:00+00:00",
+            "structured_data": [json.dumps({
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                "name": "Example Co",
+                "founder": {
+                    "@type": "Person",
+                    "name": "Ari Founder",
+                    "jobTitle": "Founder and CEO",
+                },
+                "employee": [{
+                    "@type": "Person",
+                    "name": "Taylor Payments",
+                    "jobTitle": "Head of Payments",
+                }],
+                "department": {
+                    "@type": "Person",
+                    "name": "Unrelated Embedded Person",
+                    "jobTitle": "Consultant",
+                },
+            })],
+        },
+    )
+
+    assert result["candidate_count"] == 2
+    assert {item["full_name"] for item in result["candidates"]} == {
+        "Ari Founder", "Taylor Payments",
+    }
+    assert all(item["review_status"] == "UNREVIEWED" for item in result["candidates"])
+    assert all(item["qualification_effect"] == "NONE" for item in result["candidates"])
+    assert all(item["email"] is None for item in result["candidates"])
+
+
+def test_organization_person_discovery_deduplicates_people_across_graph_paths():
+    from bd_master.research.people_discovery import extract_public_people_candidates
+
+    person = {
+        "@type": "Person",
+        "name": "Ari Founder",
+        "jobTitle": "Founder and CEO",
+    }
+    result = extract_public_people_candidates(
+        official_website="https://example.com",
+        company_name="Example Co",
+        page={
+            "source_url": "https://example.com/team",
+            "retrieved_at": "2026-12-30T08:00:00+00:00",
+            "structured_data": [json.dumps({
+                "@graph": [
+                    {"@type": "Organization", "founder": person},
+                    person,
+                ],
+            })],
+        },
+    )
+
+    assert result["candidate_count"] == 1
+    assert result["candidates"][0]["full_name"] == "Ari Founder"
