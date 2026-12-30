@@ -38,9 +38,12 @@ points, and combined bid/ask notional within 1% of mid. Matching snapshots are
 attached to token candidates and the market-gap assessment is recomputed.
 
 A wide spread (at least 100 bps) or combined displayed depth below $25,000
-creates a CEX market-making/liquidity research signal. A single snapshot is
-not treated as persistent need: verify venue mapping, symbol availability,
-persistence and executable depth. Unavailable books remain explicit errors;
+can create a CEX market-making/liquidity research signal only after the CEX
+asset is mapped to the token by official contract/listing evidence. Current
+automatic ticker matching is explicitly marked SYMBOL_ONLY_UNVERIFIED and is
+retained as context only; it cannot qualify a prospect. Duplicate token symbols
+are not attached. A single snapshot is not treated as persistent need: verify
+venue mapping, persistence and executable depth. Unavailable books remain explicit errors;
 they are not converted into zero depth. The adapter uses public endpoints only,
 requires no API key, and never places orders.
 
