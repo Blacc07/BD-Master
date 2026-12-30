@@ -7,13 +7,13 @@ def test_registered_company_research_separates_provider_from_explicit_buyer(monk
         return {
             "candidate_pages_attempted": 2,
             "pages": {
-                "market_activity": [{ "observation": {
+                "market_activity": [{ "status": "FETCHED_UNREVIEWED", "observation": {
                     "purpose": "market_activity", "source_url": website + "/liquidity",
                     "page_title": "Liquidity",
                     "text": "We provide market-making services and are seeking a liquidity partner for our token.",
                     "retrieved_at": "2026-12-30T10:00:00+00:00",
                 }}],
-                "payment_infrastructure": [{ "observation": {
+                "payment_infrastructure": [{ "status": "FETCHED_UNREVIEWED", "observation": {
                     "purpose": "payment_infrastructure", "source_url": website + "/payments",
                     "page_title": "Payments",
                     "text": "We operate a global marketplace with cross-border payments.",
@@ -43,7 +43,7 @@ def test_registered_company_research_separates_provider_from_explicit_buyer(monk
 def test_market_activity_without_explicit_request_is_not_a_buyer(monkeypatch):
     monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda *a, **k: {
         "candidate_pages_attempted": 1,
-        "pages": {"market_activity": [{ "observation": {
+        "pages": {"market_activity": [{ "status": "FETCHED_UNREVIEWED", "observation": {
             "purpose": "market_activity", "source_url": "https://example.org/markets",
             "page_title": "Markets", "text": "We provide market-making services.",
             "retrieved_at": "2026-12-30T10:00:00+00:00",
@@ -59,7 +59,7 @@ def test_market_activity_without_explicit_request_is_not_a_buyer(monkeypatch):
 
 def test_company_without_activity_language_is_not_assigned_a_weakness(monkeypatch):
     monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda *a, **k: {
-        "candidate_pages_attempted": 1, "pages": {"market_activity": [{ "observation": {
+        "candidate_pages_attempted": 1, "pages": {"market_activity": [{ "status": "FETCHED_UNREVIEWED", "observation": {
             "purpose": "market_activity", "source_url": "https://example.org/about",
             "page_title": "About", "text": "We build enterprise software.",
             "retrieved_at": "2026-12-30T10:00:00+00:00",
@@ -99,7 +99,7 @@ def test_database_workflow_returns_unified_opportunities_and_public_contacts(tmp
 
     monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda website, **kwargs: {
         "candidate_pages_attempted": 1,
-        "pages": {"payment_infrastructure": [{"observation": {
+        "pages": {"payment_infrastructure": [{"status": "FETCHED_UNREVIEWED", "observation": {
             "purpose": "payment_infrastructure",
             "source_url": website + "/payments",
             "page_title": "Payments",
