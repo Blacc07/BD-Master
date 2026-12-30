@@ -1,7 +1,8 @@
 """Free, read-only multi-source token/project discovery.
 
-Normalizes public DEX Screener and GeckoTerminal discovery into research
-candidates. This module deliberately does not resolve legal entities, infer
+The Pump.fun recent-token adapter is adapted from IsobaraSAM/DexHunter (MIT);
+its fabricated liquidity and volume estimates are intentionally not carried over.
+Normalizes public discovery feeds into research candidates. This module deliberately does not resolve legal entities, infer
 beneficial ownership, score commercial need, or qualify a prospect.
 """
 from __future__ import annotations
