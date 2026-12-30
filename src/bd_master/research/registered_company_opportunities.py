@@ -126,19 +126,44 @@ def research_registered_company_services(
         item["service_provider_or_competitor_candidate"] = (
             item["market_making_provider_candidate"] or item["crypto_payment_provider_candidate"]
         )
+        liquidity_context = any(
+            entry["status"] == "POTENTIAL_LIQUIDITY_NEED_REQUIRES_REVIEW"
+            for entry in item["liquidity_need_findings"]
+        )
+        if item["potential_buyer_candidate"]:
+            item["research_priority_score"] = 80
+            item["research_priority_band"] = "HIGH"
+            item["research_priority_reason"] = "Explicit first-party provider request or payment integration/procurement language"
+        elif liquidity_context:
+            item["research_priority_score"] = 60
+            item["research_priority_band"] = "MEDIUM"
+            item["research_priority_reason"] = "First-party liquidity need context without explicit provider procurement"
+        elif item["buyer_context_candidate"]:
+            item["research_priority_score"] = 40
+            item["research_priority_band"] = "LOW"
+            item["research_priority_reason"] = "Business model/payment context only"
+        elif item["service_provider_or_competitor_candidate"]:
+            item["research_priority_score"] = 20
+            item["research_priority_band"] = "LOW"
+            item["research_priority_reason"] = "Existing service-provider activity; partner/competitor research, not buyer evidence"
+        else:
+            item["research_priority_score"] = 0
+            item["research_priority_band"] = "UNRANKED"
+            item["research_priority_reason"] = "No explicit service or buyer signal found"
         item["business_weaknesses"] = []
         item["missing_capability_inferred"] = False
         item["purchase_intent_confirmed"] = False
         item["qualification_effect"] = "NONE"
         item["qualification_usable"] = False
         results.append(item)
+    results.sort(key=lambda x: (-x["research_priority_score"], x["company_name"].casefold()))
     return {
         "record_type": "REGISTERED_COMPANY_SERVICE_OPPORTUNITY_RESEARCH",
         "company_count": len(results), "companies": results,
         "potential_buyer_count": sum(x["potential_buyer_candidate"] for x in results),
         "service_provider_candidate_count": sum(x["service_provider_or_competitor_candidate"] for x in results),
         "purchase_intent_confirmed": False, "qualification_effect": "NONE",
-        "qualification_usable": False, "outreach_sent": False,
+        "qualification_usable": False, "outreach_sent": False,\n        "priority_score_meaning": "Research ordering only; not buyer probability, qualification score or purchase intent.",
         "warnings": [
             "Official-site phrase matches are unreviewed research signals, not proof of live activity or a paid mandate.",
             "Market-making and payment providers may be competitors or partners, not buyers.",
