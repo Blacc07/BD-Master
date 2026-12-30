@@ -88,7 +88,6 @@ def test_invalid_actor_rejected(tmp_path):
 
 def test_web_search_domains_enter_first_party_research_queue_without_qualification(tmp_path):
     from bd_master.database.repository import SQLiteRepository
-    from bd_master.models import Company
     from bd_master.new_company_discovery import scan_web_search
 
     db = tmp_path / "web-company-discovery.sqlite3"
