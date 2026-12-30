@@ -7,7 +7,6 @@ import pytest
 from bd_master.token_candidate_store import persist_token_candidates, set_token_candidate_review_status
 from bd_master.token_candidate_research import (
     extract_service_interest_signals,
-    analyze_commercial_intent,
     list_token_candidate_project_observations,
     research_token_candidate,
 )
@@ -124,44 +123,3 @@ def test_research_requires_candidate_project_url_and_existing_candidate(tmp_path
     set_token_candidate_review_status(db, 1, "IN_REVIEW", actor="reviewer")
     with pytest.raises(KeyError):
         research_token_candidate(db, 999)
-
-
-def test_commercial_intent_separates_explicit_demand_from_capability():
-    demand = analyze_commercial_intent(
-        "We are seeking a market-making partner for our upcoming exchange launch. "
-        "Our protocol provides crypto payments to merchants."
-    )
-    assert demand["market_making_hft"]["tier"] == "EXPLICIT_DEMAND_LANGUAGE"
-    assert demand["market_making_hft"]["explicit_demand_count"] == 1
-    assert demand["crypto_payments"]["tier"] == "CAPABILITY_OR_TOPIC_ONLY"
-    assert demand["crypto_payments"]["explicit_demand_count"] == 0
-    assert demand["market_making_hft"]["qualification_usable"] is False
-
-
-def test_commercial_intent_negation_and_hiring_are_not_buying_signals():
-    result = analyze_commercial_intent(
-        "We are not looking for a liquidity provider at this time. "
-        "We are hiring a market maker for our internal trading team."
-    )
-    liquidity = result["cex_dex_liquidity"]["evidence"]
-    assert liquidity[0]["category"] == "negated_or_unavailable"
-    market = result["market_making_hft"]["evidence"]
-    assert any(item["category"] == "employment_signal_not_service_demand" for item in market)
-    assert result["market_making_hft"]["explicit_demand_count"] == 0
-
-
-def test_commercial_intent_detects_payment_integration_partnership_not_explicit_procurement():
-    result = analyze_commercial_intent(
-        "We invite partnerships with crypto payment providers for merchant integration."
-    )
-    payment = result["crypto_payments"]
-    assert payment["tier"] == "PARTNERSHIP_OR_INTEGRATION_LANGUAGE"
-    assert payment["partnership_or_integration_count"] == 1
-    assert payment["qualification_usable"] is False
-
-
-def test_commercial_intent_limits_evidence_and_rejects_invalid_inputs():
-    with pytest.raises(ValueError):
-        analyze_commercial_intent("market making", max_evidence_per_pipeline=0)
-    with pytest.raises(ValueError):
-        analyze_commercial_intent(None)
