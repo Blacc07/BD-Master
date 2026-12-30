@@ -8,6 +8,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import math
 
+from bd_master.research.prospect_ranking import score_market_gap_prospect
+
 
 def _metric(value):
     if isinstance(value, bool) or value is None:
@@ -93,6 +95,13 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
         cap_limitation = None
 
     timestamp = observed_at or datetime.now(timezone.utc).isoformat()
+    ranking = score_market_gap_prospect(
+        signals,
+        {"market_cap_usd": market_cap, "fdv_usd": fdv, "volume_24h_usd": volume, "liquidity_usd": liquidity},
+        observed_at=timestamp,
+        source_reliability=candidate.get("source_reliability"),
+        public_contact_count=candidate.get("public_contact_count", 0),
+    )
     return {
         "status": "MARKET_GAP_CANDIDATE" if signals else "NO_THRESHOLD_GAP_DETECTED",
         "signals": signals,
@@ -112,6 +121,10 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
             "matched_service_opportunities": sorted({item["service_opportunity"] for item in signals}),
             "qualification_basis": "One or more configured market-gap thresholds were met." if signals else "No configured market-gap threshold was met.",
             "purchase_intent_confirmed": False,
+            "priority_score": ranking["score"],
+            "priority_band": ranking["priority_band"],
+            "score_breakdown": ranking["score_breakdown"],
+            "scoring_version": ranking["scoring_version"],
         },
         "review_status": "UNREVIEWED",
         "qualification_usable": False,
