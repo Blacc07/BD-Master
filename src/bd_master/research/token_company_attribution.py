@@ -241,10 +241,16 @@ def research_first_party_token_company_attributions(
                 lower_body = body.casefold()
                 if token_address.lower() not in lower_body or company_name.casefold() not in lower_body:
                     continue
-                combined = f"{observation.get('page_title', '')}. {body}"
                 address_pos = lower_body.find(token_address.lower())
-                start = max(0, address_pos - 700)
-                excerpt = combined[start:start + 1800]
+                company_pos = lower_body.find(company_name.casefold())
+                start = min(address_pos, company_pos)
+                end = max(
+                    address_pos + len(token_address),
+                    company_pos + len(company_name),
+                )
+                if end - start > 1800:
+                    continue
+                excerpt = body[max(0, start - 250):min(len(body), end + 250)]
                 record = {
                     "company_name": company_name,
                     "official_website": official_website,
