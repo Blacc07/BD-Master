@@ -15,6 +15,8 @@ from typing import Any
 from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.discovery.web_search import discover_web_signals
+from bd_master.token_candidate_store import list_token_candidates, link_token_candidate_to_company
+from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
 from bd_master.models import Pipeline
 from bd_master.sources.commercial_runner import collect_commercial_research
 from bd_master.research.identity_activity import assess_identity_activity_candidate
@@ -842,8 +844,69 @@ def run_cycle(
                 f"new_company_domain_discovery: {type(exc).__name__}: {exc}"
             )
 
-    # Optional qualification consumes only the explicit reviewed evidence and
-    # reviewed metric tables. New RSS/page candidates are never promoted here.
+    # Authenticated autonomous token-project bridge. Token observations remain
+    # research-only; exact official-domain matches may link to registered companies.
+    token_project_reports: list[dict] = []
+    token_project_errors: list[str] = []
+    if autonomous and hasattr(repository, "database_path"):
+        try:
+            database_path = repository.database_path
+            companies_for_token_match = repository.list_companies()
+            existing_observations = {
+                item["token_candidate_id"]: item
+                for item in list_token_candidate_project_observations(database_path, limit=1000)
+            }
+            token_rows = list_token_candidates(database_path, limit=100)
+            for token in token_rows.get("candidates", []):
+                candidate_id = token["token_candidate_id"]
+                if not token.get("project_url"):
+                    continue
+                prior = existing_observations.get(candidate_id)
+                if prior:
+                    try:
+                        observed = datetime.fromisoformat(prior["retrieved_at"].replace("Z", "+00:00"))
+                        if (datetime.now(timezone.utc) - observed).total_seconds() < 7 * 86400:
+                            continue
+                    except (TypeError, ValueError):
+                        pass
+                try:
+                    observation = research_token_candidate(
+                        database_path, candidate_id, persist=True,
+                        actor="bd-master-automated-analyst", autonomous=True,
+                    )
+                    project_host = (urlparse(observation["official_website"]).hostname or "").lower().removeprefix("www.").rstrip(".")
+                    matches = [
+                        company for company in companies_for_token_match
+                        if (urlparse(company.get("website") or "").hostname or "").lower().removeprefix("www.").rstrip(".") == project_host
+                    ]
+                    link = None
+                    if len(matches) == 1:
+                        link = link_token_candidate_to_company(
+                            database_path, candidate_id, matches[0]["company_id"],
+                            actor="bd-master-automated-analyst",
+                            notes="Authenticated automated attribution: exact HTTPS official-domain match; no qualification effect.",
+                            automated=True,
+                        )
+                    token_project_reports.append({
+                        "token_candidate_id": candidate_id,
+                        "status": "RESEARCHED",
+                        "identity_candidate_count": len(observation.get("identity_candidates", [])),
+                        "service_interest_pipelines": sorted(observation.get("service_interest_signals", {}).keys()),
+                        "company_match_count": len(matches),
+                        "company_link": link,
+                        "qualification_effect": "NONE",
+                    })
+                except Exception as exc:
+                    token_project_errors.append(
+                        f"token_candidate {candidate_id}: {type(exc).__name__}: {exc}"
+                    )
+        except Exception as exc:
+            token_project_errors.append(
+                f"token_project_bridge: {type(exc).__name__}: {exc}"
+            )
+
+    # Qualification consumes only admitted evidence and accepted commercial metrics.
+    # Token observations and attribution links are not evidence.
     qualification_results: list[dict] = []
     qualification_errors: list[dict] = []
     commercial_input_readiness: list[dict] = []
@@ -951,6 +1014,7 @@ def run_cycle(
         "external_corroboration_triage": external_corroboration_triage + hft_external_corroboration_triage,
         "external_corroboration_graph": external_corroboration_graph,
         "web_search_discovery": web_discovery_reports,
+        "token_project_research": token_project_reports,
         "reviewed_qualification_results": qualification_results,
         "reviewed_qualification_errors": qualification_errors,
         "commercial_input_readiness": commercial_input_readiness,
@@ -959,6 +1023,8 @@ def run_cycle(
             "discovered": sum(item.discovered for item in results),
             "web_search_signals": sum(item["signal_count"] for item in web_discovery_reports),
             "web_search_queries": sum(item["query_count"] for item in web_discovery_reports),
+            "token_projects_researched": len(token_project_reports),
+            "token_company_links_created": sum(item.get("company_link", {}).get("status") == "LINKED" for item in token_project_reports if isinstance(item.get("company_link"), dict)),
             "newly_persisted": sum(item.newly_persisted for item in results),
             "identity_match_candidates": identity_candidate_count,
             "identity_and_activity_candidates": activity_candidate_count,
@@ -1088,5 +1154,5 @@ def run_cycle(
             "automated_outreach": False,
             "trading_or_payments": False,
         },
-        "errors": discovery_errors + web_discovery_errors + matching_errors + research_errors + external_corroboration_errors + hft_external_corroboration_errors + new_company_errors + qualification_errors,
+        "errors": discovery_errors + web_discovery_errors + token_project_errors + matching_errors + research_errors + external_corroboration_errors + hft_external_corroboration_errors + new_company_errors + qualification_errors,
     }
