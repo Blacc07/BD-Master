@@ -1781,6 +1781,18 @@ def main(argv: list[str] | None = None) -> None:
         company_payment_report = research_company_payment_opportunities(
             company_prospect_report["companies"], max_companies=50, max_pages_per_company=3,
         ) if args.company_payment_research else None
+        if company_payment_report:
+            for payment_company in company_payment_report["companies"]:
+                company_key = (
+                    payment_company["company_name"].casefold(),
+                    payment_company["official_website"].casefold(),
+                )
+                for company in company_prospect_report["companies"]:
+                    if (company["company_name"].casefold(), company["official_website"].casefold()) == company_key:
+                        company["payment_provider_candidate"] = payment_company["payment_provider_candidate"]
+                        company["potential_crypto_payment_buyer"] = payment_company["potential_crypto_payment_buyer"]
+                        company["crypto_payment_research"] = payment_company
+                        break
         report = {
             "observed_at": batch.observed_at,
             "candidate_count": len(batch.candidates),
