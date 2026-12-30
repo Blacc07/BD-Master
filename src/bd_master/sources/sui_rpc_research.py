@@ -1,6 +1,7 @@
 """Read-only Sui public JSON-RPC coin metadata and supply research."""
 from __future__ import annotations
 import json, math, re
+from decimal import Decimal
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -70,10 +71,10 @@ class SuiCoinResearch:
         if not isinstance(total, dict) or not isinstance(total.get("value"), str) or not total["value"].isdigit():
             raise SuiSourceUnavailable("Invalid Sui total supply response")
         try:
-            amount = int(total["value"]) / (10 ** decimals)
+            amount = Decimal(f"{total['value']}e-{decimals}")
         except (ValueError, OverflowError) as exc:
             raise SuiSourceUnavailable("Invalid Sui total supply value") from exc
-        if not math.isfinite(amount):
+        if not amount.is_finite():
             raise SuiSourceUnavailable("Non-finite Sui total supply")
         retrieved = datetime.now(timezone.utc).isoformat()
         common = dict(network_id="sui", asset_identifier=coin_type,
