@@ -1,5 +1,4 @@
-import pytest
-
+import pytestd
 from bd_master.sources.tron_rpc_research import TRONAccountResearch, TRONSourceUnavailable
 
 HEX = "41" + "a" * 40
@@ -88,3 +87,4 @@ def test_tron_trc20_rejects_invalid_contract_before_network_call():
     with pytest.raises(ValueError):
         TRONAccountResearch(lambda url, payload: calls.append(url)).fetch_trc20_metadata_observations("bad", HEX)
     assert calls == []
+undefined
