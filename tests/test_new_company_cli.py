@@ -111,6 +111,7 @@ def test_discovered_domain_research_cli_initializes_db_and_keeps_identity_unappr
         "identity_research": {"identity_candidates_loaded": 1, "company_records_created": 0},
         "service_buyer_research_candidate_count": 0,
         "contact_research": {"channels_found": 2},
+        "service_research": {"source_status_counts": {"NO_MATCHING_PAGES": 1}, "pages_attempted": 0, "pages_fetched": 0},
     }
     monkeypatch.setattr(cli, "_repository", lambda args: calls.append(("init", args.db)))
     monkeypatch.setattr(
@@ -123,5 +124,6 @@ def test_discovered_domain_research_cli_initializes_db_and_keeps_identity_unappr
     assert result["identity_candidates_loaded"] == 1
     assert result["company_records_created"] == 0
     assert result["contact_channels_found"] == 2
+    assert result["service_source_status_counts"] == {"NO_MATCHING_PAGES": 1}
     assert result["qualification_effect"] == "NONE"
     assert result["outreach_sent"] is False
