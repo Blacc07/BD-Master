@@ -367,8 +367,12 @@ class PriorityChainDexResearch:
             if not isinstance(value, str):
                 continue
             parsed = urlparse(value)
+            try:
+                standard_port = parsed.port in (None, 443)
+            except ValueError:
+                standard_port = False
             if (parsed.scheme != "https" or not parsed.hostname or parsed.username
-                    or parsed.password or parsed.port not in (None, 443)):
+                    or parsed.password or not standard_port):
                 continue
             normalized = f"https://{parsed.netloc}{parsed.path or '/'}"
             if normalized not in websites:
