@@ -6,9 +6,32 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import stat
 from pathlib import Path
 
 from bd_master.sources.token_discovery import PublicTokenDiscovery
+
+
+def write_json_output(path: str | Path, rendered: str, *, overwrite: bool = False) -> Path:
+    """Write a report without following symlinks or replacing files implicitly."""
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.is_symlink():
+        raise ValueError("Refusing to write token-discovery output through a symbolic link")
+    flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    flags |= os.O_TRUNC if overwrite else os.O_EXCL
+    descriptor = os.open(destination, flags, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise ValueError("Token-discovery output must be a regular file")
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            descriptor = -1
+            stream.write(rendered.rstrip("\n") + "\n")
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+    return destination
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -42,8 +65,6 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not 1 <= args.gecko_pages <= 10:
         parser.error("--gecko-pages must be between 1 and 10")
-    if args.output and Path(args.output).exists() and not args.overwrite:
-        parser.error("--output already exists; choose another path or pass --overwrite")
     batch = PublicTokenDiscovery().discover(
         search_queries=tuple(args.query),
         gecko_pages=args.gecko_pages,
@@ -65,9 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     rendered = json.dumps(report, indent=2, ensure_ascii=False)
     if args.output:
-        destination = Path(args.output)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(rendered + "\n", encoding="utf-8")
+        destination = write_json_output(args.output, rendered, overwrite=args.overwrite)
         print(json.dumps({"output": str(destination), "candidate_count": len(batch.candidates)}))
     else:
         print(rendered)
