@@ -106,3 +106,9 @@ score, only when exact token/company attribution exists) separate from
 is not a buyer-probability or market-gap score. Company service-only records are
 labelled `COMPANY_SERVICE_RESEARCH_ONLY` when no buyer/provider signal is found;
 they are not falsely labelled token-attributed companies.
+
+HFT-specific prospecting also detects explicit first-party requests for HFT or
+algorithmic-trading providers, infrastructure, platforms or partners. These are
+mapped to `HFT_MARKET_MAKING`, separately from CEX/DEX liquidity-provider requests.
+Generic mentions of algorithmic trading or HFT activity are not treated as
+procurement intent.
