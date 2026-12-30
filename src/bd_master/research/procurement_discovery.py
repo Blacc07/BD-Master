@@ -50,7 +50,7 @@ PROCUREMENT_RULES = (
     )),
     ("MANDATE_AUTHORIZED_CONTINGENT", ("authorize negotiations", "authorise negotiations",
                                        "authorized to negotiate", "authorised to negotiate",
-                                       "contingent mandate")),
+                                       "authority to negotiate", "contingent mandate")),
     ("EXISTING_PROVIDER", ("existing provider", "current provider", "market-making agreement",
                            "market maker agreement", "appointed provider", "selected provider")),
 )
