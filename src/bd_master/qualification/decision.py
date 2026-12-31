@@ -65,7 +65,7 @@ CHECK_EVIDENCE_CLAIMS = {
 METRIC_EVIDENCE_CLAIMS = {
     "market_making_hft": {
         "liquidity_and_trading_activity": {"market_making_or_hft_activity", "cex_dex_liquidity_management"},
-        "market_quality_need": {"market_quality_need", "market_making_or_hft_activity", "cex_dex_liquidity_management"},
+        "market_quality_need": {"market_quality_need", "market_making_or_hft_activity"},
         "professional_maturity": {"institutional_or_professional_presence"},
         "buying_signals": {"buying_signals"},
         "ability_to_pay": {"commercial_capacity"},
