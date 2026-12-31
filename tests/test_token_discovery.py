@@ -23,8 +23,10 @@ def test_pair_search_extracts_market_context_without_claiming_company_activity()
     adapter = PublicTokenDiscovery(fetch_json=lambda url: payload)
     row = adapter.dexscreener_search("ALP")[0]
     assert row["token_address"] == "Token1"
-    assert row["market_observations"]["liquidity_usd"] == 125000
-    assert row["market_observations"]["volume_24h_usd"] == 42000
+    assert row["market_observations"]["dex_pool_liquidity_usd"] == 125000
+    assert row["market_observations"]["dex_pool_volume_24h_usd"] == 42000
+    assert "liquidity_usd" not in row["market_observations"]
+    assert "volume_24h_usd" not in row["market_observations"]
     assert row["qualification_usable"] is False
 
 
@@ -46,6 +48,8 @@ def test_geckoterminal_pool_resolves_included_base_token():
     row = adapter.geckoterminal_new_pools()[0]
     assert row["token_address"] == "0xtoken"
     assert row["market_observations"]["reserve_usd"] == 90000
+    assert row["market_observations"]["dex_pool_liquidity_usd"] == 90000
+    assert row["market_observations"]["dex_pool_volume_24h_usd"] == 25000
     assert "geckoterminal_new_pool" in row["signals"]
 
 
@@ -115,10 +119,11 @@ def test_optional_free_key_sources_are_reported_as_skipped_not_failed():
     batch = PublicTokenDiscovery(
         fetch_json=lambda url: {"data": {"tks": []}},
         environ={},
-    ).discover(cmc_queries=("stablecoin",), gecko_pages=1)
+    ).discover(cmc_queries=("stablecoin",), gecko_pages=0)
     assert batch.source_status["coingecko_demo_api"]["status"] == "SKIPPED_LICENSE_POLICY"
-    assert batch.source_status["dextools_hotpairs"]["status"] == "SKIPPED_NO_KEY"
-    assert batch.source_status["coinmarketcap_dex_search"]["status"] == "SKIPPED_NO_KEY"
+    assert batch.source_status["dextools_hotpairs"]["status"] == "SKIPPED_NOT_OPTED_IN"
+    assert batch.source_status["coinmarketcap_dex_search"]["status"] == "SKIPPED_NOT_OPTED_IN"
+    assert batch.source_status["geckoterminal_new_pools"]["status"] == "SKIPPED_NOT_OPTED_IN"
 
 
 def test_pumpfun_recent_tokens_preserve_only_reported_values_without_fabricating_liquidity():
@@ -167,7 +172,10 @@ def test_coinmarketcap_free_basic_key_uses_authenticated_endpoint_without_loggin
     rows = adapter.coinmarketcap_dex_search("ACM")
     assert rows[0]["token_address"] == "0xabc"
     assert rows[0]["market_observations"]["price_change_24h_pct"] == -4.2
-    assert rows[0]["market_observations"]["liquidity_usd"] == 9000
+    assert rows[0]["market_observations"]["dex_market_liquidity_usd"] == 9000
+    assert rows[0]["market_observations"]["dex_market_volume_24h_usd"] == 12000
+    assert "liquidity_usd" not in rows[0]["market_observations"]
+    assert "volume_24h_usd" not in rows[0]["market_observations"]
     assert "/public-api/" not in calls[0][0]
     assert calls[0][1] == {"X-CMC_PRO_API_KEY": "free-basic-key"}
 
@@ -192,7 +200,10 @@ def test_cross_source_chain_aliases_deduplicate_same_evm_token():
         fetch_json=fetch,
         fetch_json_with_headers=fetch_with_headers,
         environ={"CMC_API_KEY": "free-basic-key"},
-    ).discover(search_queries=("ACM",), cmc_queries=("ACM",), gecko_pages=1)
+    ).discover(
+        search_queries=("ACM",), cmc_queries=("ACM",), gecko_pages=1,
+        enable_cmc_api=True,
+    )
     assert len(batch.candidates) == 1
     assert batch.candidates[0]["chain_id"] == "ethereum"
     assert set(batch.candidates[0]["signals"]) == {
@@ -301,3 +312,50 @@ def test_cex_ticker_collision_prevents_ambiguous_candidate_attachment():
     attached = PublicTokenDiscovery.attach_cex_orderbook_research(candidates, report)
     assert attached == 0
     assert all("cex_orderbook_snapshots" not in row["market_observations"] for row in candidates)
+
+
+def test_optional_key_providers_are_not_called_without_explicit_opt_in_even_when_keys_exist():
+    calls = []
+    def fetch(url):
+        calls.append(url)
+        if "token-profiles" in url or "token-boosts" in url:
+            return []
+        return {"data": {"tks": []}}
+
+    adapter = PublicTokenDiscovery(
+        fetch_json=fetch,
+        fetch_json_with_headers=lambda url, headers: calls.append(url) or {"data": {"tks": []}},
+        environ={"CMC_API_KEY": "free-key", "DEXTOOLS_API_KEY": "free-key"},
+    )
+    batch = adapter.discover(gecko_pages=0)
+    assert batch.source_status["coinmarketcap_dex_search"]["status"] == "SKIPPED_NOT_OPTED_IN"
+    assert batch.source_status["dextools_hotpairs"]["status"] == "SKIPPED_NOT_OPTED_IN"
+    assert not any("public-api.coinmarketcap.com" in url or "public-api.dextools.io" in url for url in calls)
+
+
+def test_optional_key_providers_run_only_after_explicit_opt_in_and_key_presence():
+    calls = []
+    def fetch(url):
+        calls.append(url)
+        if "token-profiles" in url or "token-boosts" in url:
+            return []
+        return {"data": {"tks": []}}
+
+    def fetch_with_headers(url, headers):
+        calls.append(url)
+        assert headers
+        if "coinmarketcap" in url:
+            return {"data": {"tks": []}}
+        return []
+
+    adapter = PublicTokenDiscovery(
+        fetch_json=fetch,
+        fetch_json_with_headers=fetch_with_headers,
+        environ={"CMC_API_KEY": "free-key", "DEXTOOLS_API_KEY": "free-key"},
+    )
+    batch = adapter.discover(
+        gecko_pages=0, cmc_queries=("ACM",),
+        enable_cmc_api=True, enable_dextools_api=True,
+    )
+    assert batch.source_status["coinmarketcap_dex_search:ACM"]["status"] == "OK"
+    assert batch.source_status["dextools_hotpairs:ether"]["status"] == "OK"

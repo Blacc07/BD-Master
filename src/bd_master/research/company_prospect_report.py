@@ -38,6 +38,7 @@ def build_company_prospect_report(
             "attribution_evidence": [],
             "token_candidates": [],
             "business_weaknesses": [],
+            "market_gap_evidence": [],
             "matched_service_opportunities": set(),
             "priority_score": 0.0,
             "priority_band": "LOW",
@@ -87,6 +88,38 @@ def build_company_prospect_report(
                 group["matched_service_opportunities"].add(
                     signal["service_opportunity"]
                 )
+        dex_evidence = candidate.get("dex_market_research")
+        market_observations = candidate.get("market_observations")
+        market_observations = market_observations if isinstance(market_observations, dict) else {}
+        observation_keys = (
+            "market_cap_usd", "fdv_usd", "volume_24h_usd", "liquidity_usd",
+            "dex_pool_volume_24h_usd", "dex_pool_liquidity_usd",
+            "dex_market_volume_24h_usd", "dex_market_liquidity_usd",
+            "cmc_dex_metric_scope", "dex_pool_source_url", "dex_pool_pair_address",
+            "dex_pool_dex_id", "cex_spread_bps_max", "cex_depth_1pct_usd_min",
+            "cex_asset_mapping_status", "cex_asset_mapping_verified",
+        )
+        observed_metrics = {
+            key: market_observations[key]
+            for key in observation_keys if key in market_observations
+        }
+        if isinstance(dex_evidence, dict) or observed_metrics:
+            dex_evidence = dex_evidence if isinstance(dex_evidence, dict) else {}
+            evidence_row = {
+                "chain_id": candidate.get("chain_id"),
+                "token_address": candidate.get("token_address"),
+                "status": dex_evidence.get("status", "MARKET_OBSERVATIONS_ONLY"),
+                "observed_at": dex_evidence.get("observed_at"),
+                "source_url": dex_evidence.get("source_url"),
+                "source_urls": candidate.get("source_urls", []),
+                "pair_count": dex_evidence.get("pair_count"),
+                "primary_pair": dex_evidence.get("primary_pair"),
+                "aggregation_policy": dex_evidence.get("aggregation_policy"),
+                "market_observations": observed_metrics,
+                "market_gap_metrics": assessment.get("metrics_used", {}),
+            }
+            if evidence_row not in group["market_gap_evidence"]:
+                group["market_gap_evidence"].append(evidence_row)
         group["token_candidates"].append({
             "token_symbol": candidate.get("token_symbol"),
             "chain_id": candidate.get("chain_id"),

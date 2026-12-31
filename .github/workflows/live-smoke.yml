@@ -2,6 +2,12 @@ name: live-smoke
 
 on:
   workflow_dispatch:
+    inputs:
+      include_geckoterminal:
+        description: "Run GeckoTerminal only after its API-specific commercial-use terms have been reviewed"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -179,6 +185,7 @@ jobs:
           PY
 
       - name: Smoke-test bounded GeckoTerminal new/trending pool discovery
+        if: inputs.include_geckoterminal == true
         shell: bash
         run: |
           set -euo pipefail

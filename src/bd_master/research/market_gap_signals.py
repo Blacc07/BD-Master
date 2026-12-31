@@ -31,13 +31,38 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
     fdv = _metric(metrics.get("fdv_usd"))
     volume = _metric(metrics.get("volume_24h_usd"))
     liquidity = _metric(metrics.get("liquidity_usd"))
+    dex_pool_volume = _metric(metrics.get("dex_pool_volume_24h_usd"))
+    dex_pool_liquidity = _metric(metrics.get("dex_pool_liquidity_usd"))
+    dex_market_volume = _metric(metrics.get("dex_market_volume_24h_usd"))
+    dex_market_liquidity = _metric(metrics.get("dex_market_liquidity_usd"))
+    if dex_pool_volume is not None and dex_pool_liquidity is not None:
+        liquidity_scope = "INDIVIDUAL_DEX_POOL"
+        pool_volume = dex_pool_volume
+        pool_liquidity = dex_pool_liquidity
+    elif dex_market_volume is not None and dex_market_liquidity is not None:
+        liquidity_scope = "TOKEN_DEX_SEARCH_AGGREGATE"
+        pool_volume = dex_market_volume
+        pool_liquidity = dex_market_liquidity
+    else:
+        liquidity_scope = "LEGACY_PROVIDER_SCOPE_UNKNOWN"
+        pool_volume = volume
+        pool_liquidity = liquidity
+    if dex_pool_liquidity is not None:
+        liquidity_for_cap = dex_pool_liquidity
+        liquidity_cap_scope = "INDIVIDUAL_DEX_POOL"
+    elif dex_market_liquidity is not None:
+        liquidity_for_cap = dex_market_liquidity
+        liquidity_cap_scope = "TOKEN_DEX_SEARCH_AGGREGATE"
+    else:
+        liquidity_for_cap = liquidity
+        liquidity_cap_scope = "LEGACY_PROVIDER_SCOPE_UNKNOWN"
     cex_spread_bps = _metric(metrics.get("cex_spread_bps_max"))
     cex_depth = _metric(metrics.get("cex_depth_1pct_usd_min"))
     cex_mapping_verified = metrics.get("cex_asset_mapping_verified") is True
     # FDV is deliberately not substituted for circulating market cap.
     cap_source = "market_cap_usd" if market_cap is not None else None
     turnover = volume / market_cap if volume is not None and market_cap and market_cap > 0 else None
-    liquidity_ratio = liquidity / market_cap if liquidity is not None and market_cap and market_cap > 0 else None
+    liquidity_ratio = liquidity_for_cap / market_cap if liquidity_for_cap is not None and market_cap and market_cap > 0 else None
     signals = []
 
     if market_cap is not None and market_cap >= 10_000_000 and volume is not None:
@@ -60,22 +85,24 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
                 "interpretation": "Reported turnover is modest relative to circulating market capitalisation.",
             })
 
-    if market_cap is not None and market_cap >= 10_000_000 and liquidity is not None:
+    if market_cap is not None and market_cap >= 10_000_000 and liquidity_for_cap is not None:
         if liquidity_ratio < 0.005:
             signals.append({
                 "code": "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP",
                 "severity": "HIGH",
                 "observed_value": liquidity_ratio,
-                "threshold": "reported DEX liquidity / circulating market cap < 0.5%",
+                "threshold": "reported liquidity / circulating market cap < 0.5%",
+                "evidence_scope": liquidity_cap_scope,
                 "service_opportunity": "DEX_LIQUIDITY_MANAGEMENT",
-                "interpretation": "Reported pool liquidity is small relative to circulating market capitalisation; check pool coverage and executable depth.",
+                "interpretation": "Reported liquidity is small relative to circulating market capitalisation; verify source scope, pool coverage and executable depth.",
             })
         elif liquidity_ratio < 0.01:
             signals.append({
                 "code": "LIMITED_LIQUIDITY_RELATIVE_TO_MARKET_CAP",
                 "severity": "MEDIUM",
                 "observed_value": liquidity_ratio,
-                "threshold": "reported DEX liquidity / circulating market cap < 1%",
+                "threshold": "reported liquidity / circulating market cap < 1%",
+                "evidence_scope": liquidity_cap_scope,
                 "service_opportunity": "DEX_LIQUIDITY_MANAGEMENT",
                 "interpretation": "Reported pool liquidity is limited relative to circulating market capitalisation.",
             })
@@ -93,14 +120,27 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
             "interpretation": "One or more observed CEX spot books show a wide spread or thin displayed depth; verify persistence, venue importance and executable size before commercial conclusions.",
         })
 
-    if volume is not None and liquidity is not None and liquidity > 0 and volume >= 5 * liquidity:
+    if pool_volume is not None and pool_liquidity is not None and pool_liquidity > 0 and pool_volume >= 5 * pool_liquidity:
+        if liquidity_scope == "TOKEN_DEX_SEARCH_AGGREGATE":
+            volume_liquidity_code = "HIGH_DEX_VOLUME_TO_LIQUIDITY"
+            volume_liquidity_threshold = "reported token-level DEX volume / DEX liquidity >= 5x"
+            volume_liquidity_interpretation = "Reported token-level DEX volume is high relative to reported DEX liquidity; investigate venue coverage, slippage and inventory management."
+        elif liquidity_scope == "INDIVIDUAL_DEX_POOL":
+            volume_liquidity_code = "HIGH_VOLUME_TO_POOL_LIQUIDITY"
+            volume_liquidity_threshold = "reported 24h volume / reported individual-pool liquidity >= 5x"
+            volume_liquidity_interpretation = "Reported daily turnover is high relative to the observed individual pool; assess slippage, concentration and whether the volume is organic."
+        else:
+            volume_liquidity_code = "HIGH_VOLUME_TO_POOL_LIQUIDITY"
+            volume_liquidity_threshold = "reported provider volume / reported provider liquidity >= 5x; underlying scope unknown"
+            volume_liquidity_interpretation = "Reported volume is high relative to reported liquidity, but the provider aggregation scope is unknown; verify the underlying venue data before prioritizing."
         signals.append({
-            "code": "HIGH_VOLUME_TO_POOL_LIQUIDITY",
+            "code": volume_liquidity_code,
             "severity": "MEDIUM",
-            "observed_value": volume / liquidity,
-            "threshold": "reported 24h volume / reported pool liquidity >= 5x",
+            "observed_value": pool_volume / pool_liquidity,
+            "threshold": volume_liquidity_threshold,
+            "evidence_scope": liquidity_scope,
             "service_opportunity": "LIQUIDITY_DEPTH_AND_RISK_MANAGEMENT",
-            "interpretation": "Reported daily turnover is high relative to displayed pool liquidity; assess slippage, concentration and whether the volume is organic.",
+            "interpretation": volume_liquidity_interpretation,
         })
 
     if market_cap is None and fdv is not None:
@@ -113,7 +153,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
     timestamp = observed_at or datetime.now(timezone.utc).isoformat()
     ranking = score_market_gap_prospect(
         signals,
-        {"market_cap_usd": market_cap, "fdv_usd": fdv, "volume_24h_usd": volume, "liquidity_usd": liquidity},
+        {"market_cap_usd": market_cap, "fdv_usd": fdv, "volume_24h_usd": volume, "liquidity_usd": liquidity_for_cap},
         observed_at=timestamp,
         source_reliability=candidate.get("source_reliability"),
         public_contact_count=candidate.get("public_contact_count", 0),
@@ -126,6 +166,22 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
             "fdv_usd": fdv,
             "volume_24h_usd": volume,
             "liquidity_usd": liquidity,
+            "dex_pool_volume_24h_usd": dex_pool_volume,
+            "dex_pool_liquidity_usd": dex_pool_liquidity,
+            "dex_market_volume_24h_usd": dex_market_volume,
+            "dex_market_liquidity_usd": dex_market_liquidity,
+            "pool_volume_to_liquidity_ratio": (
+                dex_pool_volume / dex_pool_liquidity
+                if dex_pool_volume is not None and dex_pool_liquidity is not None and dex_pool_liquidity > 0
+                else None
+            ),
+            "dex_market_volume_to_liquidity_ratio": (
+                dex_market_volume / dex_market_liquidity
+                if dex_market_volume is not None and dex_market_liquidity is not None and dex_market_liquidity > 0
+                else None
+            ),
+            "liquidity_observation_scope": liquidity_scope,
+            "liquidity_to_market_cap_scope": liquidity_cap_scope,
             "volume_to_market_cap_ratio": turnover,
             "liquidity_to_market_cap_ratio": liquidity_ratio,
             "cex_spread_bps_max": cex_spread_bps,
@@ -150,6 +206,8 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
         "qualification_effect": "NONE",
         "limitations": [
             "DEX pair volume and liquidity are venue/pool observations, not necessarily project-wide market metrics.",
+            "CoinMarketCap DEX token-search volume/liquidity is retained as DEX aggregate scope, not project-wide spot turnover.",
+            "When several pools are available, the highest-liquidity individual pool is used; pool values are never summed across venues.",
             "Market cap, volume and liquidity definitions differ by provider and may be stale, manipulated or incomplete.",
             "Low turnover or pool liquidity is a prospecting hypothesis, not proof the issuer wants or needs an external provider.",
             "No market-cap ratio is calculated using FDV as a substitute for circulating market capitalisation.",

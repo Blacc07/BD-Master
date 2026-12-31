@@ -1,10 +1,13 @@
 """Command-line tools for discovery and human review."""
 import argparse
+import contextlib
+import io
 import json
 import os
 import sqlite3
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
@@ -1002,8 +1005,222 @@ def _run_service_prospects(args) -> None:
 
 
 
+def _attach_dex_market_research_to_token_candidates(
+    candidates: list[dict], market_report: dict,
+) -> int:
+    """Attach exact-address pool metrics without mixing them with project-wide volume."""
+    from bd_master.research.market_gap_signals import detect_market_gap_signals
+
+    by_identity = {
+        (row.get("chain_id"), row.get("token_address")): row
+        for row in market_report.get("candidates", [])
+        if isinstance(row, dict)
+    }
+    attached = 0
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            continue
+        row = by_identity.get((candidate.get("chain_id"), candidate.get("token_address")))
+        if row is None:
+            continue
+        candidate["dex_market_research"] = {
+            key: row.get(key) for key in (
+                "status", "observed_at", "source_url", "pair_count",
+                "primary_pair", "source_failure", "qualification_effect",
+                "aggregation_policy",
+            )
+        }
+        pair = row.get("primary_pair")
+        if row.get("status") != "OBSERVED" or not isinstance(pair, dict):
+            continue
+        observations = candidate.setdefault("market_observations", {})
+        if not isinstance(observations, dict):
+            observations = {}
+            candidate["market_observations"] = observations
+        observations["dex_pool_liquidity_usd"] = pair.get("liquidity_usd")
+        observations["dex_pool_volume_24h_usd"] = pair.get("volume_24h_usd")
+        observations["dex_pool_source_url"] = pair.get("pair_url") or row.get("source_url")
+        observations["dex_pool_pair_address"] = pair.get("pair_address")
+        observations["dex_pool_dex_id"] = pair.get("dex_id")
+        candidate["market_gap_assessment"] = detect_market_gap_signals(
+            candidate, observed_at=row.get("observed_at"),
+        )
+        attached += 1
+    return attached
+
+
+def _run_token_discovery_for_lead_run(args) -> dict:
+    """Run the bounded token/company discovery CLI as an isolated lead-run stage."""
+    gecko_pages = getattr(args, "token_discovery_gecko_pages", 0)
+    max_seeds = getattr(args, "token_discovery_max_attribution_seeds", 20)
+    max_dex_candidates = getattr(args, "token_discovery_max_dex_market_candidates", 20)
+    if isinstance(gecko_pages, bool) or not isinstance(gecko_pages, int) or not 0 <= gecko_pages <= 10:
+        raise ValueError("token_discovery_gecko_pages must be between 0 and 10")
+    if isinstance(max_seeds, bool) or not isinstance(max_seeds, int) or not 1 <= max_seeds <= 100:
+        raise ValueError("token_discovery_max_attribution_seeds must be between 1 and 100")
+    if isinstance(max_dex_candidates, bool) or not isinstance(max_dex_candidates, int) or not 1 <= max_dex_candidates <= 50:
+        raise ValueError("token_discovery_max_dex_market_candidates must be between 1 and 50")
+
+    requested_json = getattr(args, "export_token_research_json", None)
+    requested_csv = getattr(args, "export_token_company_prospects_csv", None)
+    with tempfile.TemporaryDirectory(prefix="bd-master-token-discovery-") as temporary:
+        report_path = Path(requested_json) if requested_json else Path(temporary) / "token-research.json"
+        command = [
+            "token-discovery",
+            "--db", args.db,
+            "--gecko-pages", str(gecko_pages),
+            "--max-attribution-seeds", str(max_seeds),
+            "--max-dex-market-candidates", str(max_dex_candidates),
+            "--persist",
+            "--company-contacts",
+            "--output", str(report_path),
+        ]
+        if requested_csv:
+            command.extend(["--company-prospects-csv", str(requested_csv)])
+        if not getattr(args, "skip_token_discovery_cex_orderbooks", False):
+            command.append("--cex-orderbooks")
+        if getattr(args, "token_discovery_enable_cmc_api", False):
+            command.append("--enable-cmc-api")
+        if getattr(args, "token_discovery_enable_dextools_api", False):
+            command.append("--enable-dextools-api")
+
+        # Reuse the canonical CLI implementation so lead-run and token-discovery
+        # cannot drift in attribution, contact, payment-research or safety logic.
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                main(command)
+            except SystemExit as exc:
+                if exc.code not in (None, 0):
+                    raise RuntimeError(f"token-discovery exited with status {exc.code}") from exc
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        report.setdefault("safety", {})
+        if report["safety"].get("outreach_sent") is not False:
+            raise ValueError("token-discovery safety contract did not confirm outreach_sent=false")
+        if report["safety"].get("paid_services_required") is not False:
+            raise ValueError("token-discovery safety contract did not confirm paid_services_required=false")
+        if report["safety"].get("qualification_usable") is not False:
+            raise ValueError("token-discovery safety contract did not confirm qualification_usable=false")
+        if requested_json:
+            report["report_export"] = str(report_path)
+            for detail_key in (
+                "candidates", "company_prospects",
+                "token_company_attribution_research", "company_contact_research",
+            ):
+                report.pop(detail_key, None)
+        if requested_csv:
+            report["company_prospects_csv"] = str(requested_csv)
+        return report
+
+
+def _run_company_domain_discovery_for_lead_run(args) -> dict:
+    """Run free web-domain discovery and bounded first-party company service research."""
+    max_domains = getattr(args, "company_domain_max_candidates", 50)
+    max_queries = getattr(args, "company_domain_max_queries", 6)
+    results_per_query = getattr(args, "company_domain_search_results_per_query", 10)
+    if isinstance(max_domains, bool) or not isinstance(max_domains, int) or not 1 <= max_domains <= 50:
+        raise ValueError("company_domain_max_candidates must be between 1 and 50")
+    if isinstance(max_queries, bool) or not isinstance(max_queries, int) or not 1 <= max_queries <= 12:
+        raise ValueError("company_domain_max_queries must be between 1 and 12")
+    if isinstance(results_per_query, bool) or not isinstance(results_per_query, int) or not 1 <= results_per_query <= 20:
+        raise ValueError("company_domain_search_results_per_query must be between 1 and 20")
+
+    requested_json = getattr(args, "export_company_domain_prospects_json", None)
+    requested_csv = getattr(args, "export_company_domain_prospects_csv", None)
+    with tempfile.TemporaryDirectory(prefix="bd-master-company-domains-") as temporary:
+        report_path = Path(requested_json) if requested_json else Path(temporary) / "company-domain-prospects.json"
+        command = [
+            "research-discovered-company-domains",
+            "--db", str(args.db),
+            "--limit", str(max_domains),
+            "--max-queries", str(max_queries),
+            "--search-results-per-query", str(results_per_query),
+            "--web-search",
+            "--persist",
+            "--output", str(report_path),
+        ]
+        company_domain_pipeline = getattr(args, "company_domain_pipeline", None)
+        if company_domain_pipeline:
+            command.extend(["--pipeline", str(company_domain_pipeline)])
+        if requested_csv:
+            command.extend(["--csv", str(requested_csv)])
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(command)
+        if not report_path.is_file():
+            raise RuntimeError("company-domain discovery completed without its JSON report")
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    identity = report.get("identity_research", {})
+    company_records_created = int(identity.get("company_records_created", 0) or 0)
+    if company_records_created != 0:
+        raise RuntimeError("company-domain discovery must not register company records")
+    safety_value = report.get("safety")
+    safety = safety_value if isinstance(safety_value, dict) else {}
+    if (
+        report.get("purchase_intent_confirmed") is True
+        or report.get("outreach_sent") is True
+        or safety.get("purchase_intent_confirmed") is True
+        or safety.get("outreach_sent") is True
+        or report.get("qualification_effect") not in (None, "NONE", "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE")
+        or safety.get("qualification_effect") not in (None, "NONE", "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE")
+    ):
+        raise RuntimeError("company-domain discovery must not qualify buyers or send outreach")
+    if not requested_json:
+        report["status"] = "COMPLETED"
+        report["qualification_effect"] = "NONE"
+        report["purchase_intent_confirmed"] = False
+        report["outreach_sent"] = False
+        if requested_csv:
+            report["company_prospects_csv"] = str(requested_csv)
+        return report
+    contacts = report.get("contact_research", {})
+    services = report.get("service_research", {})
+    web_search = report.get("web_search", {})
+    domain_research = report.get("domain_research", {})
+    summary = {
+        "status": "COMPLETED",
+        "record_type": report.get("record_type"),
+        "company_count": report.get("company_count", 0),
+        "service_buyer_research_candidate_count": report.get(
+            "service_buyer_research_candidate_count", 0,
+        ),
+        "service_provider_or_competitor_count": report.get(
+            "service_provider_or_competitor_count", 0,
+        ),
+        "identity_research": {
+            "identity_candidates_loaded": identity.get("identity_candidates_loaded", 0),
+            "company_records_created": identity.get("company_records_created", 0),
+        },
+        "contact_research": {
+            "channels_found": contacts.get("channels_found", 0),
+            "failures": contacts.get("failures", []),
+        },
+        "service_research": {
+            "source_status_counts": services.get("source_status_counts", {}),
+            "pages_attempted": services.get("pages_attempted", 0),
+            "pages_fetched": services.get("pages_fetched", 0),
+        },
+        "web_search": {
+            "candidate_count": web_search.get("candidate_count", 0),
+            "new_candidates_persisted": web_search.get("new_candidates_persisted", 0),
+        },
+        "domain_research": {
+            "researched_count": domain_research.get("researched_count", 0),
+            "identity_candidates_found": domain_research.get("identity_candidates_found", 0),
+            "fetch_failed_count": domain_research.get("fetch_failed_count", 0),
+        },
+        "qualification_effect": "NONE",
+        "purchase_intent_confirmed": False,
+        "outreach_sent": False,
+    }
+    if requested_json:
+        summary["report_export"] = str(report_path)
+    if requested_csv:
+        summary["company_prospects_csv"] = str(requested_csv)
+    return summary
+
+
 def _run_lead_run(args) -> None:
-    """Run bounded discovery, build service-fit leads, and hand them to the owner."""
+    """Run bounded discovery, multichain token research, service-fit leads and exports."""
     repo = _repository(args)
     discovery = run_cycle(
         repo,
@@ -1016,6 +1233,75 @@ def _run_lead_run(args) -> None:
         evaluate_reviewed=args.evaluate_reviewed,
         autonomous=False,
     )
+
+    token_discovery = None
+    if getattr(args, "include_token_discovery", True):
+        try:
+            token_discovery = _run_token_discovery_for_lead_run(args)
+        except Exception as exc:
+            token_discovery = {
+                "status": "UNAVAILABLE",
+                "error_type": type(exc).__name__,
+                "safety": {
+                    "paid_services_required": False,
+                    "qualification_usable": False,
+                    "outreach_sent": False,
+                },
+            }
+
+    company_domain_discovery = None
+    if getattr(args, "include_company_domain_discovery", True):
+        try:
+            company_domain_discovery = _run_company_domain_discovery_for_lead_run(args)
+        except Exception as exc:
+            company_domain_discovery = {
+                "status": "UNAVAILABLE",
+                "error_type": type(exc).__name__,
+                "qualification_effect": "NONE",
+                "purchase_intent_confirmed": False,
+                "outreach_sent": False,
+            }
+
+    multichain_research = None
+    if getattr(args, "include_multichain", True):
+        network_ids = getattr(args, "multichain_network_ids", None) or [
+            "eip155:1", "solana", "eip155:56", "eip155:8453",
+            "eip155:42161", "eip155:137", "tron", "eip155:43114",
+            "ton", "sui", "aptos", "eip155:10", "hyperliquid",
+        ]
+        max_candidates = getattr(args, "multichain_max_candidates", 10)
+        if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 50:
+            raise ValueError("multichain_max_candidates must be between 1 and 50")
+        research_options = {"max_candidates": max_candidates}
+        if getattr(args, "multichain_include_geckoterminal", False):
+            research_options.update({
+                "include_geckoterminal": True,
+                "gecko_max_networks": 3,
+            })
+        try:
+            multichain_research = PriorityChainDexResearch().research_discovered_candidates(
+                network_ids, **research_options,
+            )
+            dossier_path = getattr(args, "export_multichain_dossiers_jsonl", None)
+            if dossier_path:
+                multichain_research["dossier_export"] = str(
+                    export_prospect_dossiers(multichain_research, dossier_path)
+                )
+                # Keep the main run report compact when the complete dossiers have
+                # been written to the dedicated JSONL artifact.
+                multichain_research = {
+                    key: value for key, value in multichain_research.items()
+                    if key != "candidates"
+                }
+        except Exception as exc:
+            multichain_research = {
+                "status": "UNAVAILABLE",
+                "error_type": type(exc).__name__,
+                "source_failures": [
+                    f"multichain token research failed: {type(exc).__name__}"
+                ],
+                "qualification_effect": "NONE",
+            }
 
     qualified = repo.list_submissions(args.pipeline)
     diagnostics = {}
@@ -1048,15 +1334,61 @@ def _run_lead_run(args) -> None:
 
     errors = list(discovery.get("errors", []))
     errors.extend(diagnostics.get("processing_errors", []))
+    if token_discovery:
+        if token_discovery.get("status") == "UNAVAILABLE":
+            errors.append(
+                f"token discovery failed: {token_discovery.get('error_type', 'UnknownError')}"
+            )
+        for source, status in token_discovery.get("source_status", {}).items():
+            if isinstance(status, dict) and status.get("status") == "UNAVAILABLE":
+                errors.append(f"token discovery source unavailable: {source}")
+        for failure in token_discovery.get("dex_market_research", {}).get("source_failures", []):
+            if isinstance(failure, dict):
+                errors.append(
+                    "DEX market research unavailable for "
+                    f"{failure.get('chain_id')}:{failure.get('token_address')} "
+                    f"({failure.get('error_type', 'UnknownError')})"
+                )
+    if company_domain_discovery:
+        if company_domain_discovery.get("status") == "UNAVAILABLE":
+            errors.append(
+                "company-domain discovery failed: "
+                f"{company_domain_discovery.get('error_type', 'UnknownError')}"
+            )
+        domain_failures = company_domain_discovery.get("domain_research", {}).get("fetch_failed_count", 0)
+        if domain_failures:
+            errors.append(f"company-domain first-party fetch failures: {domain_failures}")
+        service_status_counts = company_domain_discovery.get("service_research", {}).get("source_status_counts", {})
+        if service_status_counts.get("UNAVAILABLE", 0):
+            errors.append(
+                "company-domain service research unavailable for "
+                f"{service_status_counts['UNAVAILABLE']} source checks"
+            )
+        contact_failures = company_domain_discovery.get("contact_research", {}).get("failures", [])
+        if isinstance(contact_failures, int):
+            contact_failure_count = contact_failures
+        else:
+            contact_failure_count = len(contact_failures) if contact_failures else 0
+        if contact_failure_count:
+            errors.append(f"company-domain contact research failures: {contact_failure_count}")
+    if multichain_research:
+        errors.extend(multichain_research.get("source_failures", []))
+        gecko_status = multichain_research.get("geckoterminal_research", {}).get("status")
+        if gecko_status == "UNAVAILABLE":
+            errors.append("GeckoTerminal multichain research was unavailable")
     if contact_research and contact_research.get("failures"):
         errors.append(f"contact research failures: {contact_research['failures']}")
     result = {
         "run_status": "PARTIAL" if errors else "COMPLETED",
+        "errors": errors,
         "discovery": {
             "totals": discovery.get("totals", {}),
             "stages": discovery.get("stages", {}),
             "errors": discovery.get("errors", []),
         },
+        "token_discovery": token_discovery,
+        "company_domain_discovery": company_domain_discovery,
+        "multichain_research": multichain_research,
         "qualified_submission_count": len(qualified),
         "service_prospect_candidate_count": len(prospects),
         "service_prospect_company_count": len({
@@ -1072,8 +1404,14 @@ def _run_lead_run(args) -> None:
         "outreach_authorized": False,
         "qualification_note": (
             "Qualified submissions passed the reviewed-evidence qualification gates. "
-            "Service-prospect candidates are a separate review queue and must not be "
-            "presented as qualified submissions."
+            "Service-prospect candidates are a separate research queue and must not be "
+            "presented as qualified submissions. Token market-gap prospects can auto-qualify "
+            "without human approval when configured objective thresholds are met; a company-level "
+            "prospect still requires first-party exact chain/address and company-role attribution. "
+            "Market fit does not establish buyer intent. Web-discovered company-domain records "
+            "are first-party research candidates, not confirmed buyers or qualified submissions. "
+            "Full multichain token dossiers are a separate research-only queue and do not establish "
+            "issuer ownership by themselves."
         ),
     }
     if not args.export_prospects_jsonl:
@@ -1187,9 +1525,19 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="DEX Screener pair-search query; repeat as needed")
     token_discovery.add_argument("--cmc-query", action="append", default=[],
                                  help="CoinMarketCap Basic-tier DEX token-search query (requires CMC_API_KEY); repeat as needed")
-    token_discovery.add_argument("--gecko-pages", type=int, default=1,
-                                 help="GeckoTerminal pages to fetch (1–10)")
+    token_discovery.add_argument("--gecko-pages", type=int, default=0,
+                                 help="GeckoTerminal pages to fetch (0 disables; 1–10 opt-in)")
+    token_discovery.add_argument("--max-attribution-seeds", type=int, default=20,
+                                 help="Maximum token-derived company attribution hypotheses (1–100)")
+    token_discovery.add_argument("--max-dex-market-candidates", type=int, default=20,
+                                 help="Maximum exact-address DEX pair lookups (1–50)")
+    token_discovery.add_argument("--skip-dex-market-research", action="store_true",
+                                 help="Skip exact-address DEX pool metric research")
     token_discovery.add_argument("--cex-orderbooks", action="store_true")
+    token_discovery.add_argument("--enable-cmc-api", action="store_true",
+                                 help="Explicitly opt in to the CMC Basic API; requires CMC_API_KEY and terms review")
+    token_discovery.add_argument("--enable-dextools-api", action="store_true",
+                                 help="Explicitly opt in to the DEXTools API; requires DEXTOOLS_API_KEY and terms review")
     token_discovery.add_argument("--attribution-evidence", default=None)
     token_discovery.add_argument("--company-seeds", default=None)
     token_discovery.add_argument("--company-contacts", action="store_true")
@@ -1440,6 +1788,61 @@ def build_parser() -> argparse.ArgumentParser:
     lead_run.add_argument("--evaluate-reviewed", action="store_true")
     lead_run.add_argument("--research-contacts", action="store_true")
     lead_run.add_argument("--max-contact-companies", type=int, default=10)
+    lead_run.add_argument("--skip-company-domain-discovery", dest="include_company_domain_discovery",
+                          action="store_false", default=True,
+                          help="Skip free DuckDuckGo company-domain discovery and first-party service research")
+    lead_run.add_argument("--company-domain-pipeline", choices=[p.value for p in Pipeline],
+                          help="Optionally restrict company-domain research; default searches both service pipelines")
+    lead_run.add_argument("--company-domain-max-candidates", type=int, default=50,
+                          help="Maximum unreviewed company domains to research (1–50)")
+    lead_run.add_argument("--company-domain-max-queries", type=int, default=6,
+                          help="Bounded free web-search query count (1–12)")
+    lead_run.add_argument("--company-domain-search-results-per-query", type=int, default=10,
+                          help="Maximum DuckDuckGo results per query (1–20)")
+    lead_run.add_argument("--export-company-domain-prospects-json",
+                          help="Optional JSON export for web-discovered company-domain prospects")
+    lead_run.add_argument("--export-company-domain-prospects-csv",
+                          help="Optional CSV export for web-discovered company-domain prospects")
+    lead_run.add_argument("--skip-token-discovery", dest="include_token_discovery", action="store_false", default=True,
+                          help="Skip the bounded token-to-company discovery and attribution stage")
+    lead_run.add_argument("--token-discovery-gecko-pages", type=int, default=0,
+                          help="GeckoTerminal pages (0 disables the beta API pending API-terms review; 1–10 opt-in)")
+    lead_run.add_argument("--token-discovery-max-attribution-seeds", type=int, default=20,
+                          help="Maximum token-derived company attribution hypotheses (1–100)")
+    lead_run.add_argument("--token-discovery-max-dex-market-candidates", type=int, default=20,
+                          help="Maximum exact-address DEX pair lookups (1–50)")
+    lead_run.add_argument("--skip-token-discovery-cex-orderbooks", action="store_true",
+                          help="Skip bounded public CEX order-book context (included by default; ticker-only mappings cannot qualify)")
+    lead_run.add_argument("--token-discovery-enable-cmc-api", action="store_true",
+                          help="Explicitly enable CMC Basic API when a free-tier key is configured and terms are accepted")
+    lead_run.add_argument("--token-discovery-enable-dextools-api", action="store_true",
+                          help="Explicitly enable DEXTools API when a permitted free-tier key is configured")
+    lead_run.add_argument("--export-token-research-json",
+                          help="Optional JSON export for multi-source token and attributed-company research")
+    lead_run.add_argument("--export-token-company-prospects-csv",
+                          help="Optional CSV export for first-party attributed company prospects")
+    lead_run.add_argument("--skip-multichain", dest="include_multichain", action="store_false", default=True,
+                          help="Skip the optional full multichain dossier stage; exact-address market observations remain in token-discovery")
+    lead_run.add_argument(
+        "--multichain-network-ids", nargs="+",
+        choices=[
+            "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+            "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
+            "eip155:10", "hyperliquid",
+        ],
+        default=[
+            "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+            "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
+            "eip155:10", "hyperliquid",
+        ],
+        help="Bounded priority networks for DEX Screener token discovery",
+    )
+    lead_run.add_argument("--multichain-max-candidates", type=int, default=10,
+                          help="Maximum exact-address DEX market research dossiers (1–50)")
+    lead_run.add_argument("--multichain-include-geckoterminal", action="store_true",
+                          help="Opt in to GeckoTerminal beta pool discovery (free public API; terms review remains required)")
+    lead_run.add_argument("--export-multichain-dossiers-jsonl",
+                          help="Optional JSONL export for unqualified token research dossiers")
     lead_run.add_argument("--export-prospects-jsonl")
     lead_run.add_argument("--export-qualified-jsonl")
     lead_run.add_argument("--fail-on-error", action="store_true")
@@ -2032,13 +2435,29 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "identity-activity-candidates":
         print(json.dumps(_repository(args).list_identity_activity_candidates(), indent=2, ensure_ascii=False))
     elif args.command == "token-discovery":
-        if not 1 <= args.gecko_pages <= 10:
-            parser.error("--gecko-pages must be between 1 and 10")
+        if not 0 <= args.gecko_pages <= 10:
+            parser.error("--gecko-pages must be between 0 and 10")
+        if not 1 <= args.max_attribution_seeds <= 100:
+            parser.error("--max-attribution-seeds must be between 1 and 100")
+        if not 1 <= args.max_dex_market_candidates <= 50:
+            parser.error("--max-dex-market-candidates must be between 1 and 50")
         batch = PublicTokenDiscovery().discover(
             search_queries=tuple(args.query),
             gecko_pages=args.gecko_pages,
             cmc_queries=tuple(args.cmc_query) if args.cmc_query else DEFAULT_CMC_QUERIES,
+            enable_cmc_api=args.enable_cmc_api,
+            enable_dextools_api=args.enable_dextools_api,
         )
+        dex_market_research = None
+        dex_market_candidates_enriched = 0
+        if not args.skip_dex_market_research:
+            dex_market_research = PriorityChainDexResearch().research_candidate_market_data(
+                batch.candidates, max_candidates=args.max_dex_market_candidates,
+            )
+            dex_market_candidates_enriched = _attach_dex_market_research_to_token_candidates(
+                batch.candidates, dex_market_research,
+            )
+
         cex_report = None
         cex_attached = 0
         if args.cex_orderbooks:
@@ -2073,7 +2492,9 @@ def main(argv: list[str] | None = None) -> None:
                 parser.error("--company-seeds must contain a JSON array")
             attribution_seed_mode = "USER_SUPPLIED"
         else:
-            company_seeds = derive_company_attribution_seeds(batch.candidates)
+            company_seeds = derive_company_attribution_seeds(
+                batch.candidates, max_seeds=args.max_attribution_seeds,
+            )
             attribution_seed_mode = "AUTOMATIC_TOKEN_METADATA_HYPOTHESES"
         if company_seeds:
             attribution_research_report = research_first_party_token_company_attributions(
@@ -2139,6 +2560,8 @@ def main(argv: list[str] | None = None) -> None:
             "candidate_count": len(batch.candidates),
             "source_status": batch.source_status,
             "cex_orderbook_research": cex_report,
+            "dex_market_research": dex_market_research,
+            "dex_market_candidates_enriched": dex_market_candidates_enriched,
             "cex_candidates_enriched": cex_attached,
             "token_company_attribution": attribution_report,
             "token_company_attribution_research": attribution_research_report,
@@ -2160,6 +2583,11 @@ def main(argv: list[str] | None = None) -> None:
                 "company_identity_verified": attribution_report.get("company_attribution_verified_count", 0) > 0,
                 "automatic_company_seed_discovery": True,
                 "company_payment_research_enabled": args.company_payment_research,
+                "geckoterminal_enabled": args.gecko_pages > 0,
+                "coinmarketcap_api_enabled": bool(args.enable_cmc_api),
+                "dextools_api_enabled": bool(args.enable_dextools_api),
+                "dex_market_research_enabled": dex_market_research is not None,
+                "dex_market_research_max_candidates": args.max_dex_market_candidates,
                 "commercial_need_verified": False,
                 "companies_created": 0,
                 "outreach_sent": False,
@@ -2184,8 +2612,9 @@ def main(argv: list[str] | None = None) -> None:
                               "candidate_count": len(batch.candidates)}))
         else:
             print(rendered)
-        if args.fail_on_source_error and any(
-            item.get("status") == "UNAVAILABLE" for item in batch.source_status.values()
+        if args.fail_on_source_error and (
+            any(item.get("status") == "UNAVAILABLE" for item in batch.source_status.values())
+            or bool(dex_market_research and dex_market_research.get("source_failures"))
         ):
             raise SystemExit(2)
     elif args.command == "token-candidates":

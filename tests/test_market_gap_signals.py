@@ -121,3 +121,67 @@ def test_wide_cex_spread_or_thin_depth_creates_market_making_signal():
 def test_missing_cex_book_metrics_do_not_create_a_cex_signal():
     result = detect_market_gap_signals({"market_observations": {}}, observed_at="2026-12-30T12:00:00+00:00")
     assert not any(item["code"] == "CEX_WIDE_SPREAD_OR_THIN_DEPTH" for item in result["signals"])
+
+
+def test_exact_dex_pool_metrics_can_qualify_turnover_without_becoming_project_wide_volume():
+    result = detect_market_gap_signals(_candidate(
+        dex_pool_volume_24h_usd=750_000,
+        dex_pool_liquidity_usd=100_000,
+    ))
+    signal = next(
+        row for row in result["signals"]
+        if row["code"] == "HIGH_VOLUME_TO_POOL_LIQUIDITY"
+    )
+    assert signal["observed_value"] == 7.5
+    assert result["metrics_used"]["volume_24h_usd"] is None
+    assert result["metrics_used"]["volume_to_market_cap_ratio"] is None
+    assert result["metrics_used"]["pool_volume_to_liquidity_ratio"] == 7.5
+    assert result["automated_prospect_decision"]["status"] == "AUTO_QUALIFIED_PROSPECT"
+    assert result["automated_prospect_decision"]["human_review_required"] is False
+    assert result["automated_prospect_decision"]["purchase_intent_confirmed"] is False
+
+
+def test_exact_dex_pool_liquidity_uses_circulating_market_cap_but_fdv_is_not_substitute():
+    result = detect_market_gap_signals(_candidate(
+        market_cap_usd=40_000_000,
+        fdv_usd=500_000_000,
+        dex_pool_liquidity_usd=100_000,
+        dex_pool_volume_24h_usd=20_000,
+    ))
+    liquidity_signal = next(
+        row for row in result["signals"]
+        if row["code"] == "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP"
+    )
+    assert liquidity_signal["evidence_scope"] == "INDIVIDUAL_DEX_POOL"
+    assert result["metrics_used"]["liquidity_to_market_cap_ratio"] == 0.0025
+    assert result["metrics_used"]["volume_to_market_cap_ratio"] is None
+
+
+def test_cmc_dex_search_aggregate_is_not_mislabeled_as_project_wide_volume_or_single_pool():
+    result = detect_market_gap_signals(_candidate(
+        dex_market_volume_24h_usd=600_000,
+        dex_market_liquidity_usd=100_000,
+    ))
+    signal = next(
+        row for row in result["signals"]
+        if row["code"] == "HIGH_DEX_VOLUME_TO_LIQUIDITY"
+    )
+    assert signal["evidence_scope"] == "TOKEN_DEX_SEARCH_AGGREGATE"
+    assert signal["observed_value"] == 6
+    assert result["metrics_used"]["volume_24h_usd"] is None
+    assert result["metrics_used"]["pool_volume_to_liquidity_ratio"] is None
+    assert result["metrics_used"]["dex_market_volume_to_liquidity_ratio"] == 6
+
+
+def test_cmc_dex_aggregate_liquidity_scope_is_reported_separately():
+    result = detect_market_gap_signals(_candidate(
+        market_cap_usd=40_000_000,
+        dex_market_liquidity_usd=100_000,
+        dex_market_volume_24h_usd=20_000,
+    ))
+    signal = next(
+        row for row in result["signals"]
+        if row["code"] == "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP"
+    )
+    assert signal["evidence_scope"] == "TOKEN_DEX_SEARCH_AGGREGATE"
+    assert result["metrics_used"]["liquidity_to_market_cap_scope"] == "TOKEN_DEX_SEARCH_AGGREGATE"

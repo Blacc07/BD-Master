@@ -329,10 +329,11 @@ class PublicTokenDiscovery:
                 "cmc_token_id": _nonnegative(row.get("cid")),
                 "price_usd": _nonnegative(row.get("pu")),
                 "price_change_24h_pct": _number(row.get("pc24h")),
-                "volume_24h_usd": _nonnegative(row.get("v24h")),
+                "dex_market_volume_24h_usd": _nonnegative(row.get("v24h")),
                 "fdv_usd": _nonnegative(row.get("fdv")),
                 "market_cap_usd": _nonnegative(row.get("mc")),
-                "liquidity_usd": _nonnegative(row.get("liq")),
+                "dex_market_liquidity_usd": _nonnegative(row.get("liq")),
+                "cmc_dex_metric_scope": "TOKEN_DEX_SEARCH_AGGREGATE",
                 "unique_traders_24h": _nonnegative(row.get("ut24h")),
             },
             "qualification_usable": False,
@@ -413,8 +414,8 @@ class PublicTokenDiscovery:
             "market_observations": {
                 "dex": _text(row.get("dexId"), 80),
                 "pair_address": _text(row.get("pairAddress"), 200),
-                "liquidity_usd": _nonnegative(liquidity.get("usd")),
-                "volume_24h_usd": _nonnegative(volume.get("h24")),
+                "dex_pool_liquidity_usd": _nonnegative(liquidity.get("usd")),
+                "dex_pool_volume_24h_usd": _nonnegative(volume.get("h24")),
                 "fdv_usd": _nonnegative(row.get("fdv")),
                 "market_cap_usd": _nonnegative(row.get("marketCap")),
                 "pair_created_at_ms": _nonnegative(row.get("pairCreatedAt")),
@@ -448,7 +449,8 @@ class PublicTokenDiscovery:
                 "pool_address": _text(attrs.get("address"), 200),
                 "pool_created_at": _text(attrs.get("pool_created_at"), 80),
                 "reserve_usd": _nonnegative(attrs.get("reserve_in_usd")),
-                "volume_24h_usd": _nonnegative(
+                "dex_pool_liquidity_usd": _nonnegative(attrs.get("reserve_in_usd")),
+                "dex_pool_volume_24h_usd": _nonnegative(
                     (attrs.get("volume_usd") or {}).get("h24")
                     if isinstance(attrs.get("volume_usd"), dict) else None
                 ),
@@ -590,8 +592,9 @@ class PublicTokenDiscovery:
         return attached
 
     def discover(
-        self, *, search_queries: tuple[str, ...] = (), gecko_pages: int = 1,
+        self, *, search_queries: tuple[str, ...] = (), gecko_pages: int = 0,
         cmc_queries: tuple[str, ...] = DEFAULT_CMC_QUERIES,
+        enable_cmc_api: bool = False, enable_dextools_api: bool = False,
     ) -> DiscoveryBatch:
         """Run free and optional free-tier sources; preserve partial success and deduplicate."""
         batch = DiscoveryBatch()
@@ -603,26 +606,33 @@ class PublicTokenDiscovery:
         ]
         for query in search_queries:
             jobs.append((f"dexscreener_search:{query[:40]}", lambda q=query: self.dexscreener_search(q)))
-        if self._environ.get("CMC_API_KEY"):
+        if enable_cmc_api and self._environ.get("CMC_API_KEY"):
             for query in cmc_queries:
                 jobs.append((f"coinmarketcap_dex_search:{query[:40]}", lambda q=query: self.coinmarketcap_dex_search(q)))
         else:
             batch.source_status["coinmarketcap_dex_search"] = {
-                "status": "SKIPPED_NO_KEY", "required_env": "CMC_API_KEY",
+                "status": "SKIPPED_NO_KEY" if enable_cmc_api else "SKIPPED_NOT_OPTED_IN",
+                "required_env": "CMC_API_KEY",
             }
         batch.source_status["coingecko_demo_api"] = {
             "status": "SKIPPED_LICENSE_POLICY",
             "reason": "CoinGecko Demo is non-commercial; paid commercial tiers violate the $0 policy.",
         }
+        if gecko_pages == 0:
+            batch.source_status["geckoterminal_new_pools"] = {
+                "status": "SKIPPED_NOT_OPTED_IN",
+                "reason": "GeckoTerminal API-specific commercial-use terms remain unverified.",
+            }
         for page in range(1, gecko_pages + 1):
             jobs.append((f"geckoterminal_new_pools:{page}", lambda p=page: self.geckoterminal_new_pools(p)))
 
-        if self._environ.get("DEXTOOLS_API_KEY"):
+        if enable_dextools_api and self._environ.get("DEXTOOLS_API_KEY"):
             for chain in DEXTOOLS_CHAINS:
                 jobs.append((f"dextools_hotpairs:{chain}", lambda c=chain: self.dextools_hotpairs(c)))
         else:
             batch.source_status["dextools_hotpairs"] = {
-                "status": "SKIPPED_NO_KEY", "required_env": "DEXTOOLS_API_KEY",
+                "status": "SKIPPED_NO_KEY" if enable_dextools_api else "SKIPPED_NOT_OPTED_IN",
+                "required_env": "DEXTOOLS_API_KEY",
             }
         merged: dict[str, dict] = {}
         for label, operation in jobs:

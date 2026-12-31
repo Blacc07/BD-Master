@@ -56,7 +56,7 @@ References:
 
 ### DEXTools
 
-DEXTools is included as a public discovery/research destination via indexed pages and announcements. No API integration is claimed: API access, quotas, attribution and commercial-use terms have not been verified as an unrestricted zero-cost production dependency. Do not scrape around login, subscription or access controls.
+DEXTools is included as a public discovery/research destination via indexed pages and announcements. An optional Free-tier hot-pairs adapter is implemented, but it is disabled by default and requires `DEXTOOLS_API_KEY` plus the explicit `--enable-dextools-api` flag. Do not scrape around login, subscription or access controls. Keep the adapter disabled until its current Free-tier quota, attribution, data retention and commercial-use terms are confirmed for BD Master's intended internal prospecting and exports.
 
 ### DEX Screener
 
@@ -67,7 +67,7 @@ Reference:
 
 ### GeckoTerminal
 
-The public API provides `/networks/{network}/new_pools` and `/networks/{network}/trending_pools`. It is beta, cached for roughly one minute and limited to approximately 10 calls per minute. The adapter is deliberately bounded and defaults to three networks per invocation; use caching and scheduled batches rather than fanning out across all networks every minute.
+The public API provides `/networks/{network}/new_pools` and `/networks/{network}/trending_pools`. It is beta, cached for roughly one minute and rate-limited (the public documentation currently says approximately 10 calls/minute; newer support material says 30, so BD Master uses the lower limit). The adapter is deliberately bounded and defaults to three networks per invocation. It is disabled by default in `token-discovery` and the production batch until API-specific commercial-use terms are confirmed; explicit opt-in is required.
 
 References:
 - https://api.geckoterminal.com/docs/index.html
@@ -87,9 +87,9 @@ Promotion activity, paid boosts, trending ranks, newly created pools, TVL and ra
 
 ## Remaining gaps
 
-- CoinGecko authenticated Demo API adapter: not implemented; requires an owner-provided key and commercial-use review.
-- CoinMarketCap dedicated new-listings endpoint: not available on the documented free Basic plan; not integrated.
-- DEXTools API: no integration until a permitted $0 access path and commercial-use terms are verified.
+- CoinGecko authenticated Demo API adapter: deliberately not implemented because the free Demo plan does not include commercial rights; paid commercial tiers violate the $0 policy.
+- CoinMarketCap dedicated new-listings endpoint: not available on the documented free Basic plan; the optional Basic DEX search adapter is opt-in and is not a new-listings feed.
+- DEXTools Free-tier hot-pairs adapter: implemented but disabled by default pending explicit operator acceptance of current terms and quota.
 - Platform website crawling: not implemented; BD Master does not bypass authentication, paywalls, CAPTCHAs or access controls.
 - GeckoTerminal does not list Hyperliquid; Hyperliquid perp discovery remains a separate native market-data route.
 
@@ -116,7 +116,7 @@ python -m bd_master multichain research --network-ids \
 
 Hyperliquid is accepted in the same discovery command but its perpetual-market data remains on its separate native adapter; it is not treated as a GeckoTerminal pool network.
 
-**Important:** this is an enriched review queue, not a qualified lead export. Token profile/boost metadata and DEX pair metrics cannot prove issuer ownership, that a website belongs to the issuer, company buying intent, commercial capacity or decision-maker identity. The output deliberately sets identity to UNVERIFIED and commercial status to NOT_QUALIFIED. The existing hard qualification engine and its reviewed evidence gates are unchanged. Human/first-party research must close those gaps before any lead can be submitted.
+**Important:** this is an enriched review queue, not a qualified lead export. Token profile/boost metadata and DEX pair metrics cannot prove issuer ownership, that a website belongs to the issuer, company buying intent, commercial capacity or decision-maker identity. The output deliberately sets identity to UNVERIFIED and commercial status to NOT_QUALIFIED. The existing hard qualification engine and its reviewed evidence gates are unchanged. First-party exact-address company attribution must close identity gaps before a company prospect is emitted. This is an evidence requirement, not a human approval gate: objective market-gap thresholds can automatically qualify token-level prospects. Buyer intent remains a separate claim.
 
 
 ## First-party identity and public leadership research (new)
@@ -196,3 +196,16 @@ First-party commercial claim excerpts are also copied into the dossier's evidenc
 Each token research run now reads a bounded sample (up to 12 enabled feeds) from the existing public RSS configuration once, rather than refetching feeds for every token. For a candidate with a discovered official HTTPS website, RSS items are considered only when their title or summary explicitly mentions the candidate/project name or official domain. Matching items are assessed using the existing source-provenance and activity-language matcher and attached to that token's dossier as external corroboration candidates.
 
 The results retain publisher, article URL, title, summary, publication/retrieval context, matched claims and source-relationship warnings. A different publisher domain is not treated as proof of editorial independence. Feed matches remain `UNREVIEWED`, `qualification_usable=false`, and `qualification_effect=NONE`; they do not create evidence, metrics, companies, scores or submissions. A full article fetch and human review are still required before any external claim can be approved.
+
+
+## Provider access and commercial-use guardrails — 31 Dec 2026
+
+This is a bounded documentation check, not legal advice or the operator's acceptance of provider terms. Provider terms and quotas can change.
+
+- **DEX Screener:** its [API Terms](https://docs.dexscreener.com/api/api-terms-and-conditions) permit commercial and non-commercial use subject to restrictions, including no directly competing product and no unauthorized third-party access or resale. The [API reference](https://docs.dexscreener.com/api/reference) currently documents 60 requests/minute for token-profile endpoints and 300 requests/minute for pair/token endpoints. BD Master keeps requests bounded and does not redistribute raw API access.
+- **GeckoTerminal:** the [public API docs](https://api.geckoterminal.com/docs/index.html) describe a beta API and approximately 10 calls/minute; newer support material states 30, so BD Master uses the lower limit. The website terms separately refer to API Terms of Service; the API-specific commercial-use terms have not been independently reviewed. GeckoTerminal is therefore disabled by default in unified lead-run and the production batch; only explicit opt-in after API-specific terms review is permitted.
+- **CoinGecko:** its [licensing FAQ](https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses) says the free Demo API plan does not include commercial rights. BD Master does not use that API; paid commercial tiers are excluded by the $0 policy.
+- **CoinMarketCap:** the optional Basic DEX token-search adapter is implemented but disabled by default. It requires `CMC_API_KEY` and `--enable-cmc-api`; it is not the dedicated new-listings endpoint. Current [commercial API terms](https://coinmarketcap.com/legal/pro-api-terms-commercial/) impose product-scope and redistribution restrictions. Use only after the operator confirms the free Basic licence covers the intended internal prospecting and derived exports.
+- **DEXTools:** the optional Free-tier hot-pairs adapter is implemented but disabled by default. It requires `DEXTOOLS_API_KEY` and `--enable-dextools-api`. Keep it disabled until its current free-tier quota, attribution, retention and commercial-use terms are accepted.
+
+**Production rule:** public accessibility, free quotas and passing smoke tests do not establish commercial-use permission. Optional providers remain off unless the operator has accepted the current terms. No paid plan, paid API or credit-card trial is permitted under the $0 policy.

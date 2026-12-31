@@ -18,7 +18,30 @@ def test_company_report_aggregates_only_verified_token_attribution_and_keeps_no_
             "token_address": "0x" + "a" * 40,
             "company_relationship_roles": ["DEVELOPER"],
         },
+        "market_observations": {
+            "dex_pool_liquidity_usd": 100_000,
+            "dex_pool_volume_24h_usd": 900_000,
+            "dex_market_liquidity_usd": 120_000,
+            "dex_market_volume_24h_usd": 950_000,
+            "cmc_dex_metric_scope": "TOKEN_DEX_SEARCH_AGGREGATE",
+        },
+        "source_urls": ["https://api.dexscreener.com/test"],
+        "dex_market_research": {
+            "status": "OBSERVED",
+            "observed_at": "2026-12-31T01:00:00+00:00",
+            "source_url": "https://api.dexscreener.com/test",
+            "pair_count": 2,
+            "primary_pair": {
+                "dex_id": "uniswap",
+                "pair_address": "0x" + "b" * 40,
+                "pair_url": "https://dexscreener.com/ethereum/pool",
+                "liquidity_usd": 100_000,
+                "volume_24h_usd": 900_000,
+            },
+            "aggregation_policy": "Highest-liquidity individual pool only; no cross-pool sums.",
+        },
         "market_gap_assessment": {
+            "metrics_used": {"dex_pool_liquidity_usd": 100_000, "dex_pool_volume_24h_usd": 900_000},
             "signals": [{
                 "code": "LOW_POOL_LIQUIDITY",
                 "severity": "HIGH",
@@ -54,6 +77,19 @@ def test_company_report_aggregates_only_verified_token_attribution_and_keeps_no_
     assert company["decision_maker_required"] is False
     assert company["decision_maker_found"] is False
     assert company["purchase_intent_confirmed"] is False
+    assert company["market_gap_evidence"][0]["primary_pair"]["pair_url"] == (
+        "https://dexscreener.com/ethereum/pool"
+    )
+    assert company["market_gap_evidence"][0]["aggregation_policy"].startswith(
+        "Highest-liquidity individual pool"
+    )
+    assert company["market_gap_evidence"][0]["market_observations"]["dex_pool_volume_24h_usd"] == 900_000
+    assert company["market_gap_evidence"][0]["market_observations"]["cmc_dex_metric_scope"] == (
+        "TOKEN_DEX_SEARCH_AGGREGATE"
+    )
+    assert company["market_gap_evidence"][0]["source_urls"] == [
+        "https://api.dexscreener.com/test"
+    ]
 
 
 def test_unverified_ticker_match_does_not_create_company_prospect():

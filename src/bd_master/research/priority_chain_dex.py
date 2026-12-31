@@ -359,6 +359,138 @@ class PriorityChainDexResearch:
                 results[index] = (market, failure)
         return results
 
+    def research_candidate_market_data(
+        self, candidates: list[dict], *, max_candidates: int = 20,
+    ) -> dict:
+        """Fetch exact-address DEX pair metrics for already-discovered token candidates.
+
+        This joins discovery feeds to venue-level market observations without
+        re-running token discovery or inferring project/company ownership.
+        Only the highest-liquidity individual pool is used for the compact
+        market-gap input; pool metrics are never summed.
+        """
+        if not isinstance(candidates, list):
+            raise ValueError("candidates must be a list")
+        if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 50:
+            raise ValueError("max_candidates must be between 1 and 50")
+        supported_slugs = set(PRIORITY_CHAIN_SLUGS.values())
+        eligible = []
+        for candidate in candidates:
+            if not isinstance(candidate, dict):
+                continue
+            chain_id = candidate.get("chain_id")
+            provider_slug = PRIORITY_CHAIN_SLUGS.get(chain_id)
+            if provider_slug is None and chain_id in supported_slugs:
+                provider_slug = chain_id
+            if (
+                provider_slug is not None
+                and isinstance(candidate.get("token_address"), str)
+                and candidate.get("token_address").strip()
+            ):
+                eligible.append((candidate, provider_slug))
+        # Round-robin across priority networks so a burst on one chain
+        # cannot consume the entire bounded market-research budget.
+        by_slug = {}
+        for candidate, provider_slug in eligible:
+            by_slug.setdefault(provider_slug, []).append((candidate, provider_slug))
+        network_order = list(dict.fromkeys(PRIORITY_CHAIN_SLUGS.values()))
+        selected = []
+        while len(selected) < max_candidates:
+            added = False
+            for provider_slug in network_order:
+                network_candidates = by_slug.get(provider_slug, [])
+                if network_candidates:
+                    selected.append(network_candidates.pop(0))
+                    added = True
+                    if len(selected) >= max_candidates:
+                        break
+            if not added:
+                break
+        market_inputs = []
+        for candidate, provider_slug in selected:
+            market_input = dict(candidate)
+            market_input["chain_id"] = provider_slug
+            market_inputs.append(market_input)
+        market_batch = self._fetch_candidate_market_batch(
+            self.adapter, market_inputs, max_workers=3,
+        )
+        researched = []
+        source_failures = []
+        for index, (candidate, provider_slug) in enumerate(selected):
+            market_result = market_batch.get(index)
+            if market_result is None:
+                market, failure = {}, {
+                    "chain_id": candidate.get("chain_id"),
+                    "token_address": candidate.get("token_address"),
+                    "error_type": "MissingMarketBatchResult",
+                }
+            else:
+                market, failure = market_result
+            if failure is not None:
+                failure = (
+                    dict(failure) if isinstance(failure, dict)
+                    else {"error_type": type(failure).__name__}
+                )
+                failure["chain_id"] = candidate.get("chain_id")
+                failure["token_address"] = candidate.get("token_address")
+                source_failures.append(failure)
+            pairs_value = market.get("pairs", []) if isinstance(market, dict) else []
+            pairs = [
+                pair for pair in pairs_value
+                if isinstance(pair, dict)
+            ] if isinstance(pairs_value, list) else []
+            primary = max(
+                pairs,
+                key=lambda pair: (
+                    pair.get("liquidity_usd")
+                    if isinstance(pair, dict) and pair.get("liquidity_usd") is not None
+                    else -1
+                ),
+                default=None,
+            )
+            primary_summary = None
+            if isinstance(primary, dict):
+                primary_summary = {
+                    "dex_id": primary.get("dex_id"),
+                    "pair_address": primary.get("pair_address"),
+                    "pair_url": primary.get("pair_url"),
+                    "liquidity_usd": primary.get("liquidity_usd"),
+                    "volume_24h_usd": primary.get("volume_24h_usd"),
+                    "price_usd": primary.get("price_usd"),
+                    "buys_24h": primary.get("buys_24h"),
+                    "sells_24h": primary.get("sells_24h"),
+                }
+            researched.append({
+                "chain_id": candidate.get("chain_id"),
+                "provider_chain_slug": provider_slug,
+                "token_address": candidate.get("token_address"),
+                "status": (
+                    "OBSERVED" if primary_summary is not None
+                    else "UNAVAILABLE" if failure is not None
+                    else "NO_MATCHING_PAIRS_RETURNED"
+                ),
+                "observed_at": market.get("observed_at") if isinstance(market, dict) else None,
+                "source_url": market.get("source_url") if isinstance(market, dict) else None,
+                "pair_count": len(pairs),
+                "primary_pair": primary_summary,
+                "source_failure": failure,
+                "qualification_effect": "NONE",
+                "aggregation_policy": "Highest-liquidity individual pool only; no cross-pool sums.",
+            })
+        return {
+            "record_type": "DEX_EXACT_ADDRESS_MARKET_RESEARCH",
+            "candidate_count": len(candidates),
+            "supported_candidate_count": len(eligible),
+            "researched_candidate_count": len(researched),
+            "skipped_outside_priority_scope": len(candidates) - len(eligible),
+            "max_candidates": max_candidates,
+            "truncated": len(eligible) > max_candidates,
+            "selection_policy": "Round-robin across supported priority networks; preserve discovery order within each network.",
+            "source_failures": source_failures,
+            "candidates": researched,
+            "qualification_effect": "NONE",
+        }
+
     def research_discovered_candidates(
         self, network_ids: list[str], *, include_boosts: bool = True,
         max_candidates: int = 20, include_geckoterminal: bool = False,

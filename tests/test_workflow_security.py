@@ -40,6 +40,10 @@ def test_live_smoke_remains_manual_and_read_only():
     assert "workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
     assert "--autonomous" not in workflow
+    assert "include_geckoterminal:" in workflow
+    assert "default: false" in workflow
+    gecko_smoke = workflow.split("Smoke-test bounded GeckoTerminal", 1)[1]
+    assert "if: inputs.include_geckoterminal == true" in gecko_smoke
     # Persistence is permitted only in the explicitly isolated, disposable
     # temporary SQLite smoke database; production state is never mounted.
     domain_smoke = workflow.split(
@@ -297,3 +301,63 @@ def test_live_smoke_checks_bounded_geckoterminal_pool_discovery_without_buyer_in
     assert 'result.get("commercial_buying_intent") is not True' in workflow
     assert 'item.get("qualification_status") == "REVIEW_REQUIRED"' in workflow
 
+
+
+def test_daily_discovery_integrates_bounded_token_and_multichain_research_without_paid_sources():
+    workflow = Path(".github/workflows/daily-discovery.yml").read_text()
+    token_stage = workflow.split(
+        "Discover multi-source tokens and verify token-to-company relationships", 1
+    )[1].split(
+        "Research exact-address multichain markets and export review-only dossiers", 1
+    )[0]
+    assert "python -m bd_master token-discovery" in token_stage
+    assert "--gecko-pages 0" in token_stage
+    assert "--max-attribution-seeds 20" in token_stage
+    assert "--max-dex-market-candidates 20" in token_stage
+    assert "--skip-dex-market-research" not in token_stage
+    assert "--cex-orderbooks" in token_stage
+    assert "--company-contacts" in token_stage
+    assert "--persist" in token_stage
+    assert "--fail-on-source-error" not in token_stage
+    assert "> data/token-discovery-run-report.json" in token_stage
+    assert "data/token-company-research.json" in token_stage
+    assert "data/token-company-prospects.csv" in token_stage
+
+    multichain_stage = workflow.split(
+        "Research exact-address multichain markets and export review-only dossiers", 1
+    )[1].split("Discover new company domains", 1)[0]
+    assert "python -m bd_master multichain research" in multichain_stage
+    assert "--max-candidates 10" in multichain_stage
+    assert "--export-dossiers-jsonl data/multichain-prospect-dossiers.jsonl" in multichain_stage
+    assert "if ! python -m bd_master multichain research" in multichain_stage
+    assert "MULTICHAIN_RESEARCH_UNAVAILABLE" in multichain_stage
+    assert "MULTICHAIN_RESEARCH_EMPTY" in multichain_stage
+    for network in (
+        "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+        "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
+        "eip155:10", "hyperliquid",
+    ):
+        assert network in multichain_stage
+
+    assert "--enable-cmc-api" not in workflow
+    assert "--enable-dextools-api" not in workflow
+    assert "CMC_API_KEY" not in workflow
+    assert "DEXTOOLS_API_KEY" not in workflow
+
+    encryption = workflow.split(
+        "Encrypt lead and readiness reports for public-repository storage", 1
+    )[1]
+    for report in (
+        "token-company-research.json",
+        "token-company-prospects.csv",
+        "token-discovery-run-report.json",
+        "multichain-prospect-dossiers.jsonl",
+        "multichain-run-report.json",
+    ):
+        assert report in encryption
+
+
+def test_pull_request_test_runs_cancel_superseded_runs_for_same_pr():
+    workflow = Path(".github/workflows/tests.yml").read_text()
+    assert "group: bd-master-tests-${{ github.event.pull_request.number || github.ref }}" in workflow
+    assert "cancel-in-progress: true" in workflow
