@@ -252,7 +252,7 @@ def test_token_discovery_attaches_exact_dex_pool_metrics_before_company_qualific
             }
 
     captured = {}
-    def fake_company_report(candidates, **kwargs):
+    def fake_company_report(candidates, company_contact_reports=None, **kwargs):
         captured["candidate"] = candidates[0]
         return {"companies": [], "company_count": 0}
 
