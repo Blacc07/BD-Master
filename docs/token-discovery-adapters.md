@@ -125,8 +125,7 @@ variables; never commit them to the repository. The DEXTools free-tier quota is 
 Demo API is deliberately not integrated: its free Demo licence does not include
 commercial rights, while its commercial Basic tier is paid and conflicts with
 the $0 policy. CoinGecko can still be used as a manually reviewed public
-listing reference, but BD Master does not ingest Demo API data. Pump.fun's
-frontend API is an unofficial public endpoint and may change without notice.
+listing reference, but BD Master does not ingest Demo API data.
 
 Example:
 
