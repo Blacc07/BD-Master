@@ -5,7 +5,7 @@ BD Master is an evidence-first prospect discovery and qualification system for t
 1. **Market Making & HFT**
 2. **Crypto Payment Infrastructure**
 
-The system is designed for a $0/month enrichment budget. Its target workflow is autonomous discovery, source verification, metric analysis, qualification, scoring, and internal submission. Current limitation: discovery and research candidates remain unreviewed; qualification currently requires explicitly reviewed, fresh evidence and commercial metrics. For Crypto Payments, product/infrastructure disclosure is not treated as proof of payment activity: the `payment_activity` metric requires a separately reviewed claim from an external source domain; live transaction measurement remains an outstanding adapter requirement. Fully autonomous evidence verification is not yet production-ready. Human review must never be replaced by invented company facts, people, roles, emails, metrics, or source evidence.
+The system is designed for a $0/month enrichment budget. Its workflow is autonomous discovery, source verification, metric analysis, business-weakness detection, prospect ranking and owner handoff. Configured, source-backed market-gap weaknesses can qualify automatically without a human-review gate. This does not turn a token ticker, search snippet, pool promotion or company-context clue into verified company identity, buyer intent or purchase intent: exact asset identity and first-party company attribution remain separate evidence requirements. For Crypto Payments, product/infrastructure disclosure is not proof of live payment activity; missing payment metrics remain unknown rather than inferred. Human review is not a gate for configured business-weakness prospecting, and no company facts, people, roles, emails, metrics or source evidence may be invented.
 
 ## Zero-budget operating policy
 
@@ -27,7 +27,7 @@ BD Master is a prospect discovery and qualification tool only. It does not send 
 
 ## Architecture
 
-- `discovery`: independent RSS/Atom discovery pipelines and explicit human review.
+- `discovery`: independent RSS/Atom, web-search and token/pool discovery routes with source provenance and safe candidate states.
 - `qualification`: hard eligibility gates and explicit statuses.
 - `scoring`: transparent, explainable score components.
 - `sources`: provenance records and adapter contracts.
@@ -75,7 +75,7 @@ Signals are stored with source/feed URL, article URL, publisher, publication dat
 
 ## Service-specific prospect queue
 
-After company identity and evidence have been reviewed, list prospects matched to the three sellable services independently of the legacy company-activity qualification:
+List prospects matched to the three sellable services independently of legacy company-activity qualification. Configured business weaknesses are assessed automatically; first-party identity attribution is still required before assigning a token-level opportunity to a company:
 
 ```bash
 python -m bd_master service-prospects --db bd_master.sqlite3
