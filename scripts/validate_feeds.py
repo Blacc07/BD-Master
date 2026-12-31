@@ -1,6 +1,7 @@
 """Live, read-only smoke test for the configured public RSS/Atom feeds."""
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import time
@@ -24,13 +25,11 @@ def _safe_error_code(exc: Exception) -> str:
         return "http_error"
     if isinstance(exc, urllib.error.URLError):
         return "network_error"
-    if isinstance(exc, (TimeoutError,)):
+    if isinstance(exc, TimeoutError):
         return "timeout"
     if isinstance(exc, ET.ParseError):
         return "invalid_xml"
     if isinstance(exc, ValueError):
-        # The redirect handler raises this exact safe condition. Never print
-        # the exception message because URL libraries may include credentials.
         if str(exc).startswith(
             "RSS feed attempted an unsafe cross-host, non-HTTPS, or non-standard-port redirect"
         ):
@@ -120,7 +119,24 @@ def validate_feeds(
     return results
 
 
-def main() -> int:
+def result_exit_code(results: Iterable[dict[str, Any]], *, allow_errors: bool = False) -> int:
+    """Return failure for unhealthy feeds unless the caller explicitly makes them advisory."""
+    has_errors = any(item["result"] != "ok" for item in results)
+    return 0 if allow_errors or not has_errors else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--allow-feed-errors",
+        action="store_true",
+        help=(
+            "Report feed failures but exit successfully so independent discovery "
+            "smoke checks can continue. The default remains strict."
+        ),
+    )
+    args = parser.parse_args(argv)
+
     feeds = [
         feed
         for feed in load_feeds("config/sources.toml")
@@ -134,7 +150,12 @@ def main() -> int:
         f"Validated {len(results)} enabled feeds; failures: {failed}; "
         f"valid feeds with zero entries: {empty}"
     )
-    return 1 if failed else 0
+    if failed and args.allow_feed_errors:
+        print(
+            "WARNING: feed health is degraded; continuing because feed validation "
+            "is advisory in this smoke run."
+        )
+    return result_exit_code(results, allow_errors=args.allow_feed_errors)
 
 
 if __name__ == "__main__":
