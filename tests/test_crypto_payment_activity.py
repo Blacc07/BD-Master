@@ -88,3 +88,9 @@ def test_payment_assessment_is_not_added_to_qualification_evidence(tmp_path):
     repo.save_crypto_payment_assessment(company.company_id, make_assessment())
     with sqlite3.connect(tmp_path / "payments.sqlite3") as connection:
         assert connection.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == 0
+
+def test_seeking_external_payment_provider_is_not_existing_platform_activity():
+    result = make_assessment("We are seeking an external crypto payment gateway and stablecoin processor.")
+    assert result["payment_platform_activity_found"] is False
+    assert result["crypto_payment_support_found"] is False
+    assert result["potential_crypto_payment_integration_fit"] is False
