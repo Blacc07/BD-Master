@@ -1,5 +1,6 @@
 import argparse
 import json
+from pathlib import Path
 
 import pytest
 
@@ -319,7 +320,7 @@ def test_lead_run_token_discovery_reuses_canonical_cli_with_bounded_safe_default
 
     def fake_main(argv):
         calls.append(argv)
-        report_path = tmp_path / argv[argv.index("--output") + 1].split("/")[-1]
+        report_path = Path(argv[argv.index("--output") + 1])
         report_path.write_text(json.dumps({
             "candidate_count": 3,
             "source_status": {"dexscreener_profiles": {"status": "OK"}},
@@ -333,10 +334,10 @@ def test_lead_run_token_discovery_reuses_canonical_cli_with_bounded_safe_default
     monkeypatch.setattr(cli, "main", fake_main)
     report = cli._run_token_discovery_for_lead_run(_args(tmp_path))
     assert report["candidate_count"] == 3
-    assert calls[0][:6] == [
+    assert calls[0][:5] == [
         "token-discovery", "--db", str(tmp_path / "leads.sqlite3"),
         "--gecko-pages", "0",
-    ][:6]
+    ]
     assert "--max-attribution-seeds" in calls[0]
     assert calls[0][calls[0].index("--max-attribution-seeds") + 1] == "20"
     assert "--persist" in calls[0]
