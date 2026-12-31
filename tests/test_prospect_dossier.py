@@ -99,7 +99,7 @@ def test_dossier_exposes_pipeline_specific_claim_counts_and_reviewer_actions():
     assert dossier["evidence_checks"]["service_aligned_hft_contact"] is True
     assert dossier["evidence_checks"]["service_aligned_payment_contact"] is False
     assert dossier["evidence_checks"]["independent_corroboration"] is False
-    assert len(dossier["reviewer_next_steps"]) == 5
+    assert len(dossier["reviewer_next_steps"]) == 6
     assert dossier["qualification_usable"] is False
 
 
