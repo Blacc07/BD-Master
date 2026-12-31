@@ -14,7 +14,7 @@ _RULES = {
         "liquidity_and_trading_activity": (("market_making_or_hft_activity", "cex_dex_liquidity_management"), 70, "explicit market-making/HFT or CEX/DEX liquidity-management activity"),
         "market_quality_need": ("market_quality_need", 70, "explicit market-quality or liquidity-need disclosure"),
         "professional_maturity": ("institutional_or_professional_presence", 65, "explicit professional/institutional presence"),
-        "buying_signals": ("buying_signals", 80, "explicit partnership, hiring, or expansion signal"),
+        "market_expansion_activity": ("market_expansion_activity", 80, "explicit new markets, trading pairs, listings, launches, or relevant team expansion"),
         "ability_to_pay": ("commercial_capacity", 65, "explicit commercial-capacity disclosure"),
     },
     "crypto_payments": {
