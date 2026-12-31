@@ -90,6 +90,7 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
         "institutional_or_professional_presence",
         "commercial_capacity",
         "buying_signals",
+        "external_buying_mandate",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
     _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control",
@@ -103,6 +104,8 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
     )
     assert result["readiness_status"] == "READY_FOR_SUBMISSION_REVIEW"
     assert result["decision_preview"]["submission_eligible"] is True
+    assert result["buyer_mandate_present"] is True
+    assert result["missing_buyer_mandate"] is False
     assert result["decision_persisted"] is False
     assert result["submission_created"] is False
     assert repo.list_submissions() == []
