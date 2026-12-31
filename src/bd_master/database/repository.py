@@ -2630,9 +2630,23 @@ class SQLiteRepository:
                         item for item in source_evidence
                         if item not in review_evidence
                     ]
-                    matches = match_services_to_prospect_evidence(
-                        pipeline_value, review_evidence,
-                        score_breakdown, catalogue,
+                    # A verified existing crypto-payment product is provider/competitor
+                    # activity, not an integration gap. Do not discard that evidence
+                    # and then accidentally reinterpret the remaining checkout evidence
+                    # as proof of a missing capability.
+                    existing_crypto_payment_provider = any(
+                        isinstance(item, dict)
+                        and item.get("claim") == "crypto_payment_product_or_infrastructure"
+                        and classify_crypto_payment_opportunity_signal(item.get("excerpt", "")) == "provider_activity"
+                        for item in source_evidence
+                    )
+                    matches = (
+                        []
+                        if pipeline_value == "crypto_payments" and existing_crypto_payment_provider
+                        else match_services_to_prospect_evidence(
+                            pipeline_value, review_evidence,
+                            score_breakdown, catalogue,
+                        )
                     )
                     if not matches:
                         if diagnostics is not None:
