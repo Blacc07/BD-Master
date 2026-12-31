@@ -229,6 +229,7 @@ def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsy
         "market_quality_need",
         "institutional_or_professional_presence",
         "commercial_capacity",
+        "market_expansion_activity",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
     _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control", "https://exchange-registry.example/account")
