@@ -165,7 +165,7 @@ def test_activity_based_service_fit_and_contact_are_aggregated_without_procureme
     company = report["companies"][0]
     assert company["company_prospect_status"] == "ACTIVITY_BASED_SERVICE_FIT_RESEARCH_CANDIDATE"
     assert company["matched_service_opportunities"] == [
-        "PAYMENT_PLATFORM_ACTIVITY", "CRYPTO_PAYMENT_SUPPORT_NOT_OBSERVED_REQUIRES_REVIEW",
+        "CRYPTO_PAYMENT_SUPPORT_NOT_OBSERVED_REQUIRES_REVIEW", "PAYMENT_PLATFORM_ACTIVITY",
     ]
     assert company["service_research_priority_score"] == 40
     assert company["priority_score"] == 0
