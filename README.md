@@ -28,7 +28,7 @@ BD Master is designed to run at $0/month using open-source Python, SQLite, GnuPG
 ## Principles
 
 - Preserve source URLs, retrieval timestamps, evidence excerpts and provenance.
-- Separate discovery, company/token identity, measured market conditions, service-fit hypotheses, qualification and scoring.
+- Separate token/project discovery, measured market conditions, service-fit hypotheses, evidence review and reporting.
 - Reject or flag records when required evidence is absent, stale, contradictory or misattributed.
 - Deduplicate companies while retaining multiple service opportunities.
 - Keep unknown and unavailable information explicit; never invent missing metrics.
