@@ -8,6 +8,7 @@ from bd_master.discovery.web_search import (
 )
 from bd_master.models import Pipeline
 import pytest
+from urllib.error import HTTPError
 
 
 def test_html_search_parser_extracts_title_snippet_and_unwraps_destination():
@@ -140,6 +141,7 @@ def test_discovery_isolates_provider_failure_without_paid_fallback():
     assert report.source_status["crypto_payments:1"] == {
         "status": "UNAVAILABLE",
         "error": "WebSearchUnavailable",
+        "error_code": "provider_unavailable",
     }
 
 
@@ -178,3 +180,66 @@ def test_default_queries_cover_exchange_and_fintech_company_segments():
     assert "cross border payments" in payments
     assert "merchant acquiring" in payments
     assert "payment orchestration" in payments
+
+
+def test_provider_exposes_safe_per_endpoint_failure_categories():
+    def fail(endpoint, query):
+        if endpoint == HTML_ENDPOINT:
+            raise HTTPError(endpoint, 403, "Forbidden", {}, None)
+        return "<html><body>Automated requests detected. Complete captcha.</body></html>"
+
+    with pytest.raises(WebSearchUnavailable) as caught:
+        DuckDuckGoSearchProvider(fetch_html=fail).search("crypto market maker")
+
+    assert caught.value.code == "both_endpoints_failed"
+    assert caught.value.endpoint_errors == {
+        "html": {
+            "status": "UNAVAILABLE",
+            "error_code": "http_error",
+            "http_status": 403,
+        },
+        "lite": {
+            "status": "UNAVAILABLE",
+            "error_code": "anti_automation_challenge",
+        },
+    }
+    assert "duckduckgo.com" not in repr(caught.value.endpoint_errors)
+
+
+def test_provider_preserves_shared_challenge_classification():
+    def challenge(*_):
+        return "<html><body>Automated requests detected. Complete captcha.</body></html>"
+
+    with pytest.raises(WebSearchUnavailable) as caught:
+        DuckDuckGoSearchProvider(fetch_html=challenge).search("crypto market maker")
+
+    assert caught.value.code == "anti_automation_challenge"
+    assert caught.value.endpoint_errors == {
+        "html": {"status": "UNAVAILABLE", "error_code": "anti_automation_challenge"},
+        "lite": {"status": "UNAVAILABLE", "error_code": "anti_automation_challenge"},
+    }
+
+
+def test_discovery_reports_safe_provider_error_code_and_endpoint_diagnostics():
+    class Provider:
+        def search(self, query, limit):
+            raise WebSearchUnavailable(
+                "sensitive URL and query must not be serialized",
+                code="both_endpoints_failed",
+                endpoint_errors={
+                    "html": {"status": "UNAVAILABLE", "error_code": "http_error", "http_status": 403},
+                    "lite": {"status": "UNAVAILABLE", "error_code": "network_error"},
+                },
+            )
+
+    report = discover_web_signals(
+        pipeline=Pipeline.CRYPTO_PAYMENTS,
+        max_queries=1,
+        provider=Provider(),
+        sleeper=lambda _: None,
+    )
+    item = report.source_status["crypto_payments:1"]
+    assert item["error_code"] == "both_endpoints_failed"
+    assert item["endpoint_errors"]["html"]["http_status"] == 403
+    assert item["endpoint_errors"]["lite"]["error_code"] == "network_error"
+    assert "sensitive" not in repr(item)
