@@ -28,11 +28,6 @@ def qualification_readiness(
     missing_checks = [
         name for name, status in payload["hard_checks"].items() if status != "PASS"
     ]
-    buyer_mandate_present = any(
-        item.get("claim") == "external_buying_mandate"
-        for item in payload["evidence"]
-    )
-
     preview = None
     validation_error = None
     try:
@@ -52,7 +47,6 @@ def qualification_readiness(
         not missing_checks
         and not unknown_metrics
         and coverage >= 0.60
-        and buyer_mandate_present
         and validation_error is None
     )
     return {
@@ -72,8 +66,6 @@ def qualification_readiness(
         "unknown_metric_names": unknown_metrics,
         "commercial_metric_coverage_weight": round(coverage, 4),
         "minimum_metric_coverage_weight": 0.60,
-        "buyer_mandate_present": buyer_mandate_present,
-        "missing_buyer_mandate": not buyer_mandate_present,
         "fresh_evidence_count": len(payload["evidence"]),
         "stale_evidence_excluded": payload["stale_evidence"],
         "stale_metrics_excluded": payload["stale_metrics"],

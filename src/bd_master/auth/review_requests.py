@@ -156,7 +156,8 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
             if payload.get("metric_name") not in {"crypto_payment_fit", "expansion_and_adoption"}:
                 raise ValueError("First-party payment claims cannot directly establish payment_activity")
             if payload.get("evidence_claim") not in {
-                "crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
+                "crypto_payment_product_or_infrastructure", "payment_platform_or_checkout_activity",
+                "crypto_payment_integration_intent", "business_customer_or_merchant_focus",
             }:
                 raise ValueError("Payment claim evidence type is invalid")
             metric_value = payload.get("metric_value")
@@ -197,13 +198,13 @@ def _validate_payload(operation: str, payload: Mapping[str, object]) -> None:
         if payload.get("pipeline") not in {"market_making_hft", "crypto_payments"}:
             raise ValueError("Evidence pipeline is invalid")
         shared_claims = {
-            "buying_signals", "operational_business", "commercial_capacity",
-            "external_buying_mandate",
+            "market_expansion_activity", "operational_business", "commercial_capacity",
             "retail_only_signal", "consumer_only_signal", "unsupported_entity",
         }
         pipeline_claims = (
             shared_claims | {
-                "market_making_or_hft_activity", "institutional_or_professional_presence",
+                "market_making_or_hft_activity", "market_making_activity", "hft_activity",
+                "cex_dex_liquidity_management", "institutional_or_professional_presence",
                 "market_quality_need", "company_exchange_symbol_attribution",
             }
             if payload["pipeline"] == "market_making_hft"

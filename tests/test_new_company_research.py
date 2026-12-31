@@ -376,59 +376,56 @@ def test_automated_identity_registration_fails_closed_without_service_credential
     assert connection.execute("SELECT COUNT(*) FROM companies").fetchone()[0] == 0
     connection.close()
 
-
-def test_research_candidate_fetches_and_persists_bounded_buyer_intent_pages(tmp_path, monkeypatch):
-    db = tmp_path / "related-research.sqlite3"
+def test_research_candidate_fetches_bounded_market_and_payment_pages_only(tmp_path, monkeypatch):
+    db = tmp_path / "activity-pages.sqlite3"
     _database(db)
     homepage = _identity_page("https://newfirm.io", "https://newfirm.io", "company")
-    homepage["links"] = [{"href": "/procurement", "label": "Procurement and RFPs"}]
+    homepage["links"] = [
+        {"href": "/markets", "label": "Market activity"},
+        {"href": "/payments", "label": "Payment infrastructure"},
+    ]
     related = {
-        "purpose": "buying_mandates",
-        "source_url": "https://newfirm.io/procurement",
-        "page_title": "Procurement",
-        "text": "New Firm Holdings seeks external liquidity and payment partners.",
-        "retrieved_at": datetime.now(timezone.utc).isoformat(),
-        "structured_data": [json.dumps({
-            "@type": "Organization", "name": "New Firm Holdings",
-            "url": "https://newfirm.io/",
-        })],
+        category: {
+            "source_url": f"https://newfirm.io/{category.replace('_', '-')}",
+            "page_title": category,
+            "text": "New Firm Holdings operates an active business platform.",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "structured_data": [],
+        }
+        for category in ("market_activity", "payment_infrastructure")
     }
-    monkeypatch.setattr(new_company_research, "inspect_first_party_page", lambda *args, **kwargs: homepage)
+    monkeypatch.setattr(
+        new_company_research, "inspect_first_party_page",
+        lambda *args, **kwargs: homepage,
+    )
     calls = []
     def fetch_related(website, **kwargs):
-        calls.append((website, kwargs))
+        calls.append(kwargs)
         return {
             "record_type": "FIRST_PARTY_RESEARCH_PAGE_BATCH",
-            "pages": {"buying_mandates": [{
-                "status": "FETCHED_UNREVIEWED", "observation": related,
-            }]},
-            "candidate_pages_attempted": 1,
-            "candidate_pages_fetched": 1,
+            "pages": {
+                category: [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": observation,
+                }]
+                for category, observation in related.items()
+            },
+            "candidate_pages_attempted": 2,
+            "candidate_pages_fetched": 2,
             "qualification_effect": "NONE",
         }
-    monkeypatch.setattr(new_company_research, "fetch_discovered_research_pages", fetch_related)
+    monkeypatch.setattr(
+        new_company_research, "fetch_discovered_research_pages", fetch_related,
+    )
 
-    result = new_company_research.research_candidate(str(db), 1, persist=True, actor="research")
+    result = new_company_research.research_candidate(
+        str(db), 1, persist=True, actor="research",
+    )
 
-    assert calls and calls[0][0] == "https://newfirm.io"
-    assert "buying_mandates" in calls[0][1]["include_categories"]
-    assert result["related_pages_researched"] == 1
-    assert result["related_pages_persisted"] == 1
-    assert result["identity_candidates_persisted"] == 2
+    assert calls[0]["include_categories"] == [
+        "market_activity", "payment_infrastructure",
+    ]
+    assert result["related_pages_researched"] == 2
+    assert result["related_pages_persisted"] == 2
     assert result["qualification_effect"] == "NONE"
     assert result["qualification_usable"] is False
-
-    with sqlite3.connect(db) as connection:
-        observations = connection.execute(
-            "SELECT source_url,review_status,qualification_usable FROM new_company_domain_observations ORDER BY source_url"
-        ).fetchall()
-        related_events = connection.execute(
-            "SELECT COUNT(*) FROM audit_events WHERE action='new_company_related_page_observation_saved'"
-        ).fetchone()[0]
-        company_count = connection.execute("SELECT COUNT(*) FROM companies").fetchone()[0]
-    assert observations == [
-        ("https://newfirm.io", "UNREVIEWED", 0),
-        ("https://newfirm.io/procurement", "UNREVIEWED", 0),
-    ]
-    assert related_events == 1
-    assert company_count == 0

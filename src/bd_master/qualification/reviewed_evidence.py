@@ -19,17 +19,24 @@ MAX_METRIC_AGE_DAYS = 90
 MAX_EVIDENCE_AGE_DAYS = {
     IDENTITY_CLAIM: 365,
     "market_making_or_hft_activity": 90,
-    "buying_signals": 90,
+    "market_expansion_activity": 90,
     "institutional_or_professional_presence": 180,
     "operational_business": 180,
     "crypto_payment_product_or_infrastructure": 90,
     "crypto_payment_integration_intent": 90,
+    "payment_platform_or_checkout_activity": 90,
     "verified_payment_activity": 90,
     "business_customer_or_merchant_focus": 180,
     "commercial_capacity": 180,
 }
 DEFAULT_EVIDENCE_AGE_DAYS = 180
 FUTURE_CLOCK_SKEW = timedelta(minutes=5)
+
+CHECK_CLAIM_ALTERNATIVES = {
+    "market_making_hft": {
+        "active_market_activity": frozenset({"market_making_or_hft_activity", "cex_dex_liquidity_management"}),
+    },
+}
 
 CHECK_CLAIMS = {
     "market_making_hft": {
@@ -40,7 +47,7 @@ CHECK_CLAIMS = {
     },
     "crypto_payments": {
         "operational_business": "operational_business",
-        "genuine_payment_use_case": "crypto_payment_integration_intent",
+        "genuine_payment_use_case": "payment_platform_or_checkout_activity",
         "business_customer_or_merchant_focus": "business_customer_or_merchant_focus",
         "commercial_capacity": "commercial_capacity",
     },
@@ -397,7 +404,8 @@ def build_reviewed_evidence_payload(
         if check_name == "token_or_entity_identity_verified":
             hard_checks[check_name] = "PASS" if identity_records else "UNKNOWN"
         else:
-            hard_checks[check_name] = "PASS" if claim in claims else "UNKNOWN"
+            accepted = {claim, *CHECK_CLAIM_ALTERNATIVES.get(pipeline, {}).get(check_name, frozenset())}
+            hard_checks[check_name] = "PASS" if accepted & claims else "UNKNOWN"
 
     return {
         "company_id": company_id,

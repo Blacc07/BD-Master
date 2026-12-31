@@ -155,7 +155,7 @@ def test_crypto_payment_pipeline_requires_its_own_explicit_claims(tmp_path):
         "company_identity_and_first_party_presence",
         "operational_business",
         "crypto_payment_product_or_infrastructure",
-        "crypto_payment_integration_intent",
+        "payment_platform_or_checkout_activity",
         "business_customer_or_merchant_focus",
         "commercial_capacity",
     ):

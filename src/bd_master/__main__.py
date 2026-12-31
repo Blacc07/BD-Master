@@ -1432,7 +1432,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     multichain_commands = multichain.add_subparsers(dest="multichain_command", required=True)
     multichain_discover = multichain_commands.add_parser(
-        "discover", help="Find token candidates from public profiles/boost feeds; never implies buyer intent",
+        "discover", help="Find token and project candidates from public market feeds",
     )
     multichain_discover.add_argument(
         "--network-ids", nargs="+", required=True,
@@ -1543,10 +1543,10 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--company-contacts", action="store_true")
     token_discovery.add_argument("--company-payment-research", dest="company_payment_research",
                                  action="store_true", default=True,
-                                 help="Run bounded official payment-page research (default)")
+                                 help="Run bounded payment-platform and crypto-capability research (default)")
     token_discovery.add_argument("--skip-company-payment-research", dest="company_payment_research",
                                  action="store_false",
-                                 help="Skip official payment-page research for this run")
+                                 help="Skip payment-platform and crypto-capability research for this run")
     token_discovery.add_argument("--company-prospects-csv", default=None,
                                  help="Optional CSV export for attributed company prospects and public contact channels")
     token_discovery.add_argument("--output", default=None,
@@ -1622,7 +1622,12 @@ def build_parser() -> argparse.ArgumentParser:
     evidence_add.add_argument("--claim", choices=[
         "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
-        "buying_signals",
+        "market_expansion_activity",
+        "market_making_activity",
+        "hft_activity",
+        "cex_dex_liquidity_management",
+        "payment_platform_or_checkout_activity",
+        "crypto_payment_integration_intent",
         "institutional_or_professional_presence",
         "operational_business",
         "crypto_payment_product_or_infrastructure",
@@ -1936,7 +1941,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     commercial = subparsers.add_parser(
         "commercial-intelligence",
-        help="Research founders, service owners, public contact routes and procurement evidence",
+        help="Research founders, service owners and public contact routes",
     )
     commercial_commands = commercial.add_subparsers(dest="commercial_command", required=True)
     people_research = commercial_commands.add_parser(
@@ -1971,27 +1976,10 @@ def build_parser() -> argparse.ArgumentParser:
     contact_discover.add_argument("--max-pages", type=int, default=3)
     contact_discover.add_argument("--db", default="bd_master.sqlite3")
     contact_discover.add_argument("--fail-on-error", action="store_true")
-    procurement_research = commercial_commands.add_parser(
-        "procurement-discover", help="Search free public sources and inspect allowlisted procurement pages",
-    )
-    procurement_research.add_argument("company_id")
-    procurement_research.add_argument("--opportunity-type", choices=[
-        "hft", "market_making", "cex_dex_liquidity", "crypto_payments_integration",
-    ], required=True)
-    procurement_research.add_argument("--trusted-source-domain", action="append", default=[],
-                                      help="Verified official governance/procurement hostname; repeat as needed")
-    procurement_research.add_argument("--max-queries", type=int, default=5)
-    procurement_research.add_argument("--max-results-per-query", type=int, default=5)
-    procurement_research.add_argument("--max-pages", type=int, default=10)
-    procurement_research.add_argument("--persist", action="store_true",
-                                      help="Persist inspected procurement candidates as unreviewed, non-qualifying records")
-    procurement_research.add_argument("--db", default="bd_master.sqlite3")
-
     for action, help_text in (
         ("people-list", "List unreviewed service-specific people candidates"),
         ("github-list", "List raw public GitHub ecosystem observations"),
         ("contact-list", "List public business contact-channel candidates"),
-        ("procurement-list", "List procurement and buying-intent candidates"),
         ("signal-list", "List interpreted commercial signal candidates"),
         ("provider-list", "List existing-provider candidates"),
     ):
@@ -2008,7 +1996,6 @@ def build_parser() -> argparse.ArgumentParser:
     brief_export.add_argument("--output", required=True)
     brief_export.add_argument("--db", default="bd_master.sqlite3")
     for action, help_text in (
-        ("procurement-add", "Persist a procurement candidate from a JSON file"),
         ("signal-add", "Persist a commercial signal candidate from a JSON file"),
         ("provider-add", "Persist an existing-provider candidate from a JSON file"),
         ("contact-add", "Persist an explicitly published public contact channel from a JSON file"),
@@ -2240,31 +2227,6 @@ def _run_commercial_intelligence(args) -> None:
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return
 
-    if command == "procurement-discover":
-        from bd_master.research.procurement_discovery import discover_procurement_candidates
-        company = repo.get_company(args.company_id)
-        if not company.get("website"):
-            raise ValueError("Company has no recorded official website")
-        report = discover_procurement_candidates(
-            company_id=args.company_id,
-            company_name=company["name"],
-            official_website=company["website"],
-            opportunity_type=args.opportunity_type,
-            trusted_source_domains=tuple(args.trusted_source_domain),
-            max_queries=args.max_queries,
-            max_results_per_query=args.max_results_per_query,
-            max_pages=args.max_pages,
-        )
-        persisted = 0
-        if args.persist:
-            for candidate in report["candidates"]:
-                repo.save_procurement_candidate(candidate, actor="research_automation")
-                persisted += 1
-        report["persisted"] = bool(args.persist)
-        report["persisted_candidates"] = persisted
-        print(json.dumps(report, indent=2, ensure_ascii=False))
-        return
-
     if command == "contact-discover":
         if not 1 <= args.max_pages <= 5:
             raise ValueError("--max-pages must be between 1 and 5")
@@ -2355,13 +2317,12 @@ def _run_commercial_intelligence(args) -> None:
         "people-list": "list_person_relationship_candidates",
         "github-list": "list_github_ecosystem_observations",
         "contact-list": "list_contact_channel_candidates",
-        "procurement-list": "list_procurement_candidates",
         "signal-list": "list_commercial_signal_candidates",
         "provider-list": "list_provider_relationship_candidates",
     }
     if command in list_methods:
         method = getattr(repo, list_methods[command])
-        if args.service and command in {"people-list", "procurement-list"}:
+        if args.service and command == "people-list":
             records = method(args.company_id, args.service)
         else:
             records = method(args.company_id)
@@ -2372,9 +2333,7 @@ def _run_commercial_intelligence(args) -> None:
 
     with open(args.json_file, "r", encoding="utf-8") as handle:
         candidate = json.load(handle)
-    if command == "procurement-add":
-        result = {"procurement_id": repo.save_procurement_candidate(candidate)}
-    elif command == "signal-add":
+    if command == "signal-add":
         result = {"signal_record_id": repo.save_commercial_signal_candidate(candidate)}
     elif command == "provider-add":
         result = {"provider_id": repo.save_provider_relationship_candidate(candidate)}
@@ -2550,9 +2509,9 @@ def main(argv: list[str] | None = None) -> None:
                 )
                 for company in company_prospect_report["companies"]:
                     if (company["company_name"].casefold(), company["official_website"].casefold()) == company_key:
-                        company["payment_provider_candidate"] = payment_company["payment_provider_candidate"]
-                        company["potential_crypto_payment_buyer"] = payment_company["potential_crypto_payment_buyer"]
-                        company["buyer_context_candidate"] = payment_company["buyer_context_candidate"]
+                        company["payment_platform_activity_candidate"] = payment_company["payment_platform_activity_candidate"]
+                        company["crypto_payment_support_observed"] = payment_company["crypto_payment_support_observed"]
+                        company["crypto_payment_integration_fit_candidate"] = payment_company["crypto_payment_integration_fit_candidate"]
                         company["crypto_payment_research"] = payment_company
                         break
         report = {

@@ -90,7 +90,6 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
         "institutional_or_professional_presence",
         "commercial_capacity",
         "buying_signals",
-        "external_buying_mandate",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
     _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control",
@@ -104,8 +103,6 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
     )
     assert result["readiness_status"] == "READY_FOR_SUBMISSION_REVIEW"
     assert result["decision_preview"]["submission_eligible"] is True
-    assert result["buyer_mandate_present"] is True
-    assert result["missing_buyer_mandate"] is False
     assert result["decision_persisted"] is False
     assert result["submission_created"] is False
     assert repo.list_submissions() == []
@@ -154,31 +151,3 @@ def test_readiness_cli_is_read_only(tmp_path, capsys):
     assert result["decision_persisted"] is False
     assert result["submission_created"] is False
     assert repo.list_submissions() == []
-
-
-def test_readiness_blocks_submission_preview_without_external_buyer_mandate(tmp_path):
-    repo = SQLiteRepository(tmp_path / "readiness-no-buyer-mandate.sqlite3")
-    company = Company("Example HFT", "https://example.com")
-    repo.save_company(company, actor="reviewer")
-    for claim in (
-        "company_identity_and_first_party_presence",
-        "market_making_or_hft_activity",
-        "institutional_or_professional_presence",
-        "commercial_capacity",
-        "buying_signals",
-    ):
-        _add(repo, company.company_id, "market_making_hft", claim)
-    _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control",
-         "https://exchange-registry.example/account")
-    _add(repo, company.company_id, "market_making_hft", "verified_company_trading_activity",
-         "https://regulator.example/trading")
-
-    result = qualification_readiness(
-        repo, company.company_id, "market_making_hft", _hft_metrics(),
-        as_of=datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc),
-    )
-    assert result["buyer_mandate_present"] is False
-    assert result["missing_buyer_mandate"] is True
-    assert result["decision_preview"]["status"] == "MONITOR"
-    assert result["decision_preview"]["submission_eligible"] is False
-    assert result["readiness_status"] == "NEEDS_EVIDENCE_OR_METRICS"

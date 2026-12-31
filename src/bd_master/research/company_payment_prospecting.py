@@ -1,9 +1,8 @@
-"""Bounded first-party crypto-payment and potential-buyer research for attributed companies.
+"""Bounded first-party payment-platform activity research for attributed companies.
 
-This layer inspects official payment/integration pages only. It separates companies
-already describing payment infrastructure from businesses explicitly evaluating
-or procuring crypto-payment integrations. Findings remain unreviewed and cannot
-change qualification or purchase-intent state.
+The report identifies payment/checkout activity and whether crypto-payment
+support was observed in the limited pages inspected. It does not infer buyer
+intent or claim a capability gap from absence alone.
 """
 from __future__ import annotations
 
@@ -40,9 +39,9 @@ def research_company_payment_opportunities(
             "official_website": website,
             "pages_attempted": 0,
             "pages_assessed": 0,
-            "payment_provider_findings": [],
-            "potential_buyer_findings": [],
-            "buyer_context_findings": [],
+            "payment_platform_activity_findings": [],
+            "crypto_payment_support_findings": [],
+            "integration_fit_review_candidates": [],
             "source_status": "UNAVAILABLE",
         }
         try:
@@ -57,8 +56,6 @@ def research_company_payment_opportunities(
                 observation = record.get("observation")
                 if not isinstance(observation, dict):
                     continue
-                # Adapt the canonical page-observation schema without upgrading its
-                # UNREVIEWED status or NONE qualification effect.
                 assessment_input = {
                     "purpose": observation.get("purpose"),
                     "source_url": observation.get("source_url"),
@@ -77,45 +74,55 @@ def research_company_payment_opportunities(
                     "page_title": assessment["page_title"],
                     "retrieved_at": assessment["retrieved_at"],
                     "assessment": assessment["assessment"],
-                    "business_payment_language_found": assessment["business_payment_language_found"],
-                    "buyer_fit_status": assessment["buyer_fit_status"],
+                    "payment_platform_activity_found": assessment["payment_platform_activity_found"],
+                    "crypto_payment_support_found": assessment["crypto_payment_support_found"],
                     "findings": assessment["findings"],
-                    "buyer_fit_signals": assessment["buyer_fit_signals"],
                     "review_status": "UNREVIEWED",
                     "qualification_usable": False,
                 }
-                if assessment["business_payment_language_found"]:
-                    company_result["payment_provider_findings"].append(finding)
-                if assessment["explicit_payment_integration_intent"]:
-                    company_result["potential_buyer_findings"].append(finding)
-                elif assessment["buyer_fit_signal_count"]:
-                    company_result["buyer_context_findings"].append(finding)
+                if assessment["payment_platform_activity_found"]:
+                    company_result["payment_platform_activity_findings"].append(finding)
+                if assessment["crypto_payment_support_found"]:
+                    company_result["crypto_payment_support_findings"].append(finding)
+                if assessment["potential_crypto_payment_integration_fit"]:
+                    company_result["integration_fit_review_candidates"].append(finding)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             company_result["source_status"] = "UNAVAILABLE"
             company_result["error_type"] = type(exc).__name__
-        company_result["payment_provider_candidate"] = bool(company_result["payment_provider_findings"])
-        company_result["potential_crypto_payment_buyer"] = bool(company_result["potential_buyer_findings"])
-        company_result["buyer_context_candidate"] = bool(company_result["buyer_context_findings"])
-        company_result["purchase_intent_confirmed"] = False
+
+        company_result["payment_platform_activity_candidate"] = bool(
+            company_result["payment_platform_activity_findings"]
+        )
+        company_result["crypto_payment_support_observed"] = bool(
+            company_result["crypto_payment_support_findings"]
+        )
+        company_result["crypto_payment_integration_fit_candidate"] = bool(
+            company_result["integration_fit_review_candidates"]
+        )
         company_result["qualification_effect"] = "NONE"
         company_result["qualification_usable"] = False
         results.append(company_result)
 
     return {
-        "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_COMPANY_RESEARCH",
+        "record_type": "FIRST_PARTY_PAYMENT_PLATFORM_ACTIVITY_RESEARCH",
         "company_count": len(results),
-        "payment_provider_candidate_count": sum(item["payment_provider_candidate"] for item in results),
-        "potential_buyer_count": sum(item["potential_crypto_payment_buyer"] for item in results),
-        "buyer_context_company_count": sum(item["buyer_context_candidate"] for item in results),
+        "payment_platform_activity_candidate_count": sum(
+            item["payment_platform_activity_candidate"] for item in results
+        ),
+        "crypto_payment_support_observed_count": sum(
+            item["crypto_payment_support_observed"] for item in results
+        ),
+        "integration_fit_review_candidate_count": sum(
+            item["crypto_payment_integration_fit_candidate"] for item in results
+        ),
         "companies": results,
-        "purchase_intent_confirmed": False,
         "qualification_effect": "NONE",
         "qualification_usable": False,
         "outreach_sent": False,
         "warnings": [
-            "Official-page phrase matches are unreviewed research leads, not proof of live products, adoption, procurement or buyer intent.",
-            "Existing crypto-payment providers and potential buyers are reported separately.",
-            "Only explicit payment-integration or vendor-selection language creates a potential-buyer finding.",
-            "Missing payment language is not evidence that a company lacks payment capability.",
+            "Official-page phrase matches are unreviewed research signals, not proof of live products, adoption, payment volume, or revenue.",
+            "Not observing crypto-payment support in the bounded pages fetched is not proof that the company lacks that capability.",
+            "Integration-fit candidates require human review of complete product and payment-method documentation.",
+            "No procurement, buyer-intent, qualification, score, or outreach state is inferred or changed.",
         ],
     }

@@ -18,7 +18,7 @@ def test_hft_metrics_are_created_only_from_matching_verified_claims():
         _evidence("market_making_or_hft_activity", "Provides market-making across multiple exchanges."),
         _evidence("market_quality_need", "Improves order book depth and reduces slippage."),
         _evidence("institutional_or_professional_presence", "Licensed institutional trading provider."),
-        _evidence("buying_signals", "Seeking liquidity partners for new trading pairs."),
+        _evidence("market_expansion_activity", "Expanding into new trading pairs and additional venues."),
         _evidence("commercial_capacity", "Raised $25 million in Series B funding."),
     ]
 
@@ -28,7 +28,7 @@ def test_hft_metrics_are_created_only_from_matching_verified_claims():
         "liquidity_and_trading_activity",
         "market_quality_need",
         "professional_maturity",
-        "buying_signals",
+        "market_expansion_activity",
         "ability_to_pay",
     }
     assert metrics["liquidity_and_trading_activity"]["value"] == 80.0
