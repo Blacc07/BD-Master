@@ -39,8 +39,8 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
 
     cleanup = workflow.index('rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"', encrypt)
     assert restore_check < discovery < post_run_check < encrypt
-    assert encrypt < decrypt_verify < byte_compare < snapshot_check < publish < report_encrypt < report_artifact
-    assert report_encrypt < report_cleanup < report_artifact
+    assert report_encrypt < report_cleanup < encrypt
+    assert encrypt < decrypt_verify < byte_compare < snapshot_check < publish < report_artifact
     assert cleanup > encrypt
     assert 'trap cleanup EXIT' in workflow
     assert 'if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then' in workflow

@@ -44,6 +44,10 @@ jobs:
         run: python scripts/validate_production_secrets.py
       - name: Install BD Master
         run: python -m pip install -e .
+      - name: Verify installed report manifest module
+        run: |
+          python -c "import bd_master.exports.report_manifest as manifest; print(manifest.__file__)"
+          python -m bd_master.exports.report_manifest --help
       - name: Restore encrypted SQLite state
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
@@ -129,58 +133,6 @@ jobs:
           fi
       - name: Verify SQLite state after discovery and qualification
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
-      - name: Encrypt and persist SQLite state on encrypted state branch
-        env:
-          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          plaintext="$RUNNER_TEMP/bd_master.sqlite3"
-          verified="$RUNNER_TEMP/bd_master.sqlite3.verify"
-          encrypted="$RUNNER_TEMP/bd_master.sqlite3.gpg"
-          keyfile="$RUNNER_TEMP/bd-master-state.key"
-          cleanup() {
-            rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"
-          }
-          trap cleanup EXIT
-          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
-            echo "::error::BD_MASTER_PRODUCTION_STATE_KEY is required; refusing to publish state."
-            exit 1
-          fi
-          cp data/bd_master.sqlite3 "$plaintext"
-          printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"
-          chmod 600 "$keyfile"
-          gpg --batch --yes --pinentry-mode loopback \
-            --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
-            --symmetric --cipher-algo AES256 \
-            --output "$encrypted" \
-            "$plaintext"
-          gpg --batch --yes --pinentry-mode loopback \
-            --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
-            --decrypt --output "$verified" \
-            "$encrypted"
-          cmp "$RUNNER_TEMP/bd_master.sqlite3" "$verified"
-          python scripts/verify_sqlite_state.py "$verified"
-          if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
-            git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
-            git checkout -B bd-master-state origin/bd-master-state
-            git rm -rf . >/dev/null 2>&1 || true
-          else
-            lookup_status=$?
-            if [ "$lookup_status" -ne 2 ]; then
-              echo "Unable to determine whether the encrypted state branch exists; refusing to initialize a new state branch."
-              exit "$lookup_status"
-            fi
-            git checkout --orphan bd-master-state
-            git rm -rf . >/dev/null 2>&1 || true
-          fi
-          cp "$encrypted" bd_master.sqlite3.gpg
-          git add bd_master.sqlite3.gpg
-          git -c user.name="github-actions[bot]" \
-            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "chore(state): update encrypted BD Master database"
-          git push origin HEAD:refs/heads/bd-master-state
-
       - name: Build report integrity manifest
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -234,6 +186,59 @@ jobs:
           rm -f data/token-discovery-run-report.json data/telegram-delivery-report.json \
             data/multichain-prospect-dossiers.jsonl data/multichain-run-report.json \
             data/report-manifest.json
+
+
+      - name: Encrypt and persist SQLite state on encrypted state branch
+        env:
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          plaintext="$RUNNER_TEMP/bd_master.sqlite3"
+          verified="$RUNNER_TEMP/bd_master.sqlite3.verify"
+          encrypted="$RUNNER_TEMP/bd_master.sqlite3.gpg"
+          keyfile="$RUNNER_TEMP/bd-master-state.key"
+          cleanup() {
+            rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"
+          }
+          trap cleanup EXIT
+          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
+            echo "::error::BD_MASTER_PRODUCTION_STATE_KEY is required; refusing to publish state."
+            exit 1
+          fi
+          cp data/bd_master.sqlite3 "$plaintext"
+          printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"
+          chmod 600 "$keyfile"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
+            --symmetric --cipher-algo AES256 \
+            --output "$encrypted" \
+            "$plaintext"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
+            --decrypt --output "$verified" \
+            "$encrypted"
+          cmp "$RUNNER_TEMP/bd_master.sqlite3" "$verified"
+          python scripts/verify_sqlite_state.py "$verified"
+          if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
+            git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
+            git checkout -B bd-master-state origin/bd-master-state
+            git rm -rf . >/dev/null 2>&1 || true
+          else
+            lookup_status=$?
+            if [ "$lookup_status" -ne 2 ]; then
+              echo "Unable to determine whether the encrypted state branch exists; refusing to initialize a new state branch."
+              exit "$lookup_status"
+            fi
+            git checkout --orphan bd-master-state
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          cp "$encrypted" bd_master.sqlite3.gpg
+          git add bd_master.sqlite3.gpg
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "chore(state): update encrypted BD Master database"
+          git push origin HEAD:refs/heads/bd-master-state
 
       - name: Publish encrypted lead report artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
