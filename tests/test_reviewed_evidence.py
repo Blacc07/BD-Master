@@ -109,6 +109,7 @@ def test_hft_payload_uses_only_pipeline_scoped_reviewed_evidence(tmp_path):
         "market_making_or_hft_activity",
         "institutional_or_professional_presence",
         "commercial_capacity",
+        "external_buying_mandate",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
     _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control", "https://exchange-registry.example/account")
@@ -242,7 +243,7 @@ def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsy
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "QUALIFIED_HIGH"
     assert result["submission_eligible"] is True
-    assert result["evidence_records_used"] == 6
+    assert result["evidence_records_used"] == 7
     assert len(repo.list_submissions("market_making_hft")) == 1
 
 
