@@ -32,6 +32,7 @@ def test_hft_metrics_are_created_only_from_matching_verified_claims():
         "ability_to_pay",
     }
     assert metrics["liquidity_and_trading_activity"]["value"] == 80.0
+    assert metrics["market_quality_need"]["value"] == 40.0
     assert metrics["professional_maturity"]["value"] == 80.0
     assert metrics["ability_to_pay"]["value"] == 80.0
     assert all(item["source_url"].startswith("https://") for item in metrics.values())
@@ -76,7 +77,7 @@ def test_automated_metrics_do_not_invent_missing_dimensions():
         "market_making_hft",
         [_evidence("market_making_or_hft_activity", "Provides market-making services.")],
     )
-    assert set(metrics) == {"liquidity_and_trading_activity", "market_quality_need"}
+    assert set(metrics) == {"liquidity_and_trading_activity"}
 
 
 
