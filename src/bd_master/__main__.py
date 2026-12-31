@@ -1163,7 +1163,7 @@ def _run_company_domain_discovery_for_lead_run(args) -> dict:
         or report.get("qualification_effect") not in (None, "NONE", "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE")
         or safety.get("qualification_effect") not in (None, "NONE", "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE")
     ):
-        raise RuntimeError("company-domain discovery must not qualify buyers or send outreach")
+        raise RuntimeError("company-domain research must not qualify prospects or send outreach")
     if not requested_json:
         report["status"] = "COMPLETED"
         report["qualification_effect"] = "NONE"
