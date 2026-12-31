@@ -219,7 +219,9 @@ def test_daily_discovery_runs_token_project_prospecting_and_encrypts_its_reports
     assert "python -m bd_master token-discovery" in stage
     assert "--gecko-pages 3" in stage
     assert "--max-dex-market-candidates 20" in stage
-    assert "--max-project-research-candidates 150" in stage
+    assert "--max-project-research-candidates 20" in stage
+    assert "--basket" in stage
+    assert 'cron: "0 */2 * * *"' in workflow
     assert "--cex-orderbooks" in stage
     assert "--persist" in stage
     assert "token-discovery-run-report.json" in stage
