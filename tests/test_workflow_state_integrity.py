@@ -13,7 +13,7 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     assert "secrets.BD_MASTER_STATE_KEY" not in workflow
     assert workflow.count("git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state") == 2
     assert workflow.count("set -euo pipefail") >= 2
-    assert "data/service-prospects-run-report.json" in workflow
+    assert "data/token-discovery-run-report.json" in workflow
     assert "data/autonomous-run-report.json" in workflow
 
     checkout = workflow.index("actions/checkout@")
@@ -33,11 +33,11 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     publish = workflow.index("git push origin HEAD:refs/heads/bd-master-state", encrypt)
     report_encrypt = workflow.index("Encrypt lead and readiness reports for public-repository storage")
     report_artifact = workflow.index("name: Publish encrypted lead report artifact")
-    report_cleanup = workflow.index("rm -f data/portfolio-readiness.json data/service-prospects.csv")
+    report_cleanup = workflow.index("rm -f data/token-discovery-run-report.json data/telegram-delivery-report.json")
     assert workflow.index("BD_MASTER_REPORT_ENCRYPTION_KEY") < report_encrypt
     assert "bd-master-reports.tar.gz.gpg" in workflow
     assert "tee data/autonomous-run-report.json" not in workflow
-    assert "tee data/service-prospects-run-report.json" not in workflow
+    assert "service-prospects-run-report.json" not in workflow
     assert "cat data/autonomous-run-report.json" not in workflow
 
     cleanup = workflow.index('rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"', encrypt)
