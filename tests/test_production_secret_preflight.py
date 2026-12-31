@@ -53,3 +53,19 @@ def test_production_secret_preflight_rejects_reused_keys():
     environment[SECRET_NAMES[1]] = environment[SECRET_NAMES[0]]
     with pytest.raises(ValueError, match="three distinct values"):
         validate_production_secrets(environment)
+
+
+@pytest.mark.parametrize(
+    "weak_value",
+    [
+        "a" * 64,
+        "ab" * 32,
+        "abcd" * 16,
+        "abcdefgh" * 8,
+    ],
+)
+def test_production_secret_preflight_rejects_obviously_repetitive_values(weak_value):
+    environment = valid_environment()
+    environment[SECRET_NAMES[0]] = weak_value
+    with pytest.raises(ValueError, match="obviously weak"):
+        validate_production_secrets(environment)
