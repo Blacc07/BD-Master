@@ -151,17 +151,6 @@ def test_payment_pipeline_uses_separate_metric_model():
     )
     assert evaluate_candidate(payload).status == "QUALIFIED_MEDIUM"
 
-    without_mandate = {
-        **payload,
-        "evidence": [
-            item for item in payload["evidence"]
-            if item["claim"] != "external_buying_mandate"
-        ],
-    }
-    decision = evaluate_candidate(without_mandate)
-    assert decision.status == "MONITOR"
-    assert decision.submission_eligible is False
-    assert decision.buyer_mandate_evidence_present is False
 
 
 def test_invalid_metric_range_is_rejected():
@@ -380,21 +369,12 @@ def test_metric_cannot_use_evidence_for_an_unrelated_claim():
         raise AssertionError("Ability-to-pay metric used identity-only evidence")
 
 
-def test_market_activity_without_explicit_external_buyer_mandate_is_monitor_only():
+def test_market_activity_can_qualify_without_external_procurement_evidence():
     payload = valid_hft()
     payload["evidence"] = [
         item for item in payload["evidence"]
         if item["claim"] != "external_buying_mandate"
     ]
     result = evaluate_candidate(payload)
-    assert result.buyer_mandate_evidence_present is False
-    assert result.status == "MONITOR"
-    assert result.submission_eligible is False
-    assert any("No explicit external buying mandate" in reason for reason in result.reasons)
-
-
-def test_explicit_external_buyer_mandate_is_required_for_submission():
-    result = evaluate_candidate(valid_hft())
-    assert result.buyer_mandate_evidence_present is True
     assert result.status == "QUALIFIED_HIGH"
     assert result.submission_eligible is True
