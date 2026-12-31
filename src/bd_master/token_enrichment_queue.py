@@ -3,9 +3,16 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+
+def _json_default(value: Any) -> str:
+    if isinstance(value, Decimal):
+        return str(value)
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
 
 
 def _timestamp(value: str | None = None) -> str:
@@ -82,7 +89,7 @@ def enqueue_token_candidates(
                 skipped += 1
                 continue
             try:
-                encoded = json.dumps(candidate, ensure_ascii=False, sort_keys=True, allow_nan=False)
+                encoded = json.dumps(candidate, ensure_ascii=False, sort_keys=True, allow_nan=False, default=_json_default)
             except (TypeError, ValueError):
                 skipped += 1
                 continue
@@ -209,7 +216,7 @@ def complete_token_candidate_batch(
                 raise ValueError(f"queue item {queue_id} is not currently claimed")
             key = f"{row['chain_id']}:{row['token_address']}"
             result = result_by_identity.get(key, {})
-            encoded = json.dumps(result, ensure_ascii=False, sort_keys=True, allow_nan=False)
+            encoded = json.dumps(result, ensure_ascii=False, sort_keys=True, allow_nan=False, default=_json_default)
             cursor = connection.execute("""
                 UPDATE token_project_enrichment_queue
                 SET status='ENRICHED',enriched_at=?,claimed_at=NULL,result_json=?
