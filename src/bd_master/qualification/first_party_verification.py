@@ -19,8 +19,8 @@ _PATTERNS = {
     "market_making_hft": {
         "market_making_or_hft_activity": (
             r"\bmarket[ -]making\b",
-            r"\bmarket[ -]maker\b",
-            r"\bliquidity provider\b",
+            r"\bmarket[ -]makers?\b",
+            r"\bliquidity providers?\b",
             r"\bprovide(?:s|d|ing)? liquidity\b",
             r"\bliquidity provision\b",
             r"\bhigh[ -]frequency trading\b",
@@ -150,6 +150,11 @@ _NEGATION = re.compile(
     r"(?:\W+\w+){0,5}\W*$",
     re.IGNORECASE,
 )
+_BUYER_SEEKING_CONTEXT = re.compile(
+    r"\b(?:seeking|looking for|evaluating|selecting|procuring|requesting|"
+    r"inviting proposals from)\b(?:\W+\w+){0,8}\W*$",
+    re.IGNORECASE,
+)
 
 
 def _host(url: str) -> str:
@@ -189,8 +194,14 @@ def _find_claims(text: str, pipeline: str) -> list[dict]:
     for claim, patterns in _PATTERNS[pipeline].items():
         for pattern in patterns:
             for match in re.finditer(pattern, text, re.IGNORECASE):
-                prefix = text[max(0, match.start() - 100):match.start()]
+                prefix = text[max(0, match.start() - 140):match.start()]
                 if _NEGATION.search(prefix):
+                    continue
+                if (
+                    pipeline == "market_making_hft"
+                    and claim in {"market_making_or_hft_activity", "market_making_activity"}
+                    and _BUYER_SEEKING_CONTEXT.search(prefix)
+                ):
                     continue
                 left, right = max(0, match.start() - 180), min(len(text), match.end() + 180)
                 excerpt = " ".join(text[left:right].split())
