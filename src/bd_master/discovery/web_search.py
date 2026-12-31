@@ -45,7 +45,13 @@ DEFAULT_QUERIES = {
 
 
 class WebSearchUnavailable(RuntimeError):
-    """Both free DuckDuckGo search endpoints failed."""
+    """Free DuckDuckGo search failed, with safe machine-readable diagnostics."""
+
+    def __init__(self, message: str, *, code: str = "provider_unavailable",
+                 endpoint_errors: dict[str, dict] | None = None):
+        super().__init__(message)
+        self.code = code
+        self.endpoint_errors = endpoint_errors or {}
 
 
 class _SameHostRedirect(HTTPRedirectHandler):
@@ -63,7 +69,7 @@ class _SameHostRedirect(HTTPRedirectHandler):
             or target.password
             or not safe_port
         ):
-            raise WebSearchUnavailable("DuckDuckGo attempted an unsafe redirect")
+            raise WebSearchUnavailable("DuckDuckGo attempted an unsafe redirect", code="unsafe_redirect")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -169,7 +175,7 @@ def _validate_search_page(payload: bytes | str) -> str:
     elif isinstance(payload, str):
         html = payload
     else:
-        raise WebSearchUnavailable("DuckDuckGo returned an invalid response body")
+        raise WebSearchUnavailable("DuckDuckGo returned an invalid response body", code="invalid_response_body")
 
     lowered = html.casefold()
     challenge_markers = (
@@ -180,7 +186,7 @@ def _validate_search_page(payload: bytes | str) -> str:
         "bots use duckduckgo",
     )
     if any(marker in lowered for marker in challenge_markers):
-        raise WebSearchUnavailable("DuckDuckGo returned an anti-automation challenge")
+        raise WebSearchUnavailable("DuckDuckGo returned an anti-automation challenge", code="anti_automation_challenge")
 
     parser = _DuckDuckGoResultParser()
     parser.feed(html[:MAX_RESPONSE_BYTES])
@@ -197,7 +203,7 @@ def _validate_search_page(payload: bytes | str) -> str:
     if any(marker in lowered for marker in empty_markers):
         return "EMPTY"
 
-    raise WebSearchUnavailable("DuckDuckGo returned an unrecognized search page")
+    raise WebSearchUnavailable("DuckDuckGo returned an unrecognized search page", code="unrecognized_search_page")
 
 
 def _parse_results(payload: bytes | str, endpoint: str, source: str) -> list[dict]:
@@ -239,11 +245,30 @@ def _fetch_html(endpoint: str, query: str) -> bytes:
     with opener.open(request, timeout=8) as response:
         content_type = response.headers.get("Content-Type", "").lower()
         if "html" not in content_type:
-            raise WebSearchUnavailable("DuckDuckGo returned non-HTML content")
+            raise WebSearchUnavailable("DuckDuckGo returned non-HTML content", code="non_html_response")
         payload = response.read(MAX_RESPONSE_BYTES + 1)
     if len(payload) > MAX_RESPONSE_BYTES:
-        raise WebSearchUnavailable("DuckDuckGo response exceeded the size limit")
+        raise WebSearchUnavailable("DuckDuckGo response exceeded the size limit", code="response_too_large")
     return payload
+
+
+def _safe_endpoint_error(exc: Exception) -> dict:
+    """Classify a provider failure without recording URLs, queries, or exception text."""
+    if isinstance(exc, HTTPError):
+        return {
+            "status": "UNAVAILABLE",
+            "error_code": "http_error",
+            "http_status": int(exc.code),
+        }
+    if isinstance(exc, TimeoutError):
+        return {"status": "UNAVAILABLE", "error_code": "timeout"}
+    if isinstance(exc, URLError):
+        return {"status": "UNAVAILABLE", "error_code": "network_error"}
+    if isinstance(exc, WebSearchUnavailable):
+        return {"status": "UNAVAILABLE", "error_code": exc.code}
+    if isinstance(exc, OSError):
+        return {"status": "UNAVAILABLE", "error_code": "network_error"}
+    return {"status": "UNAVAILABLE", "error_code": "unexpected_error"}
 
 
 class DuckDuckGoSearchProvider:
@@ -258,11 +283,10 @@ class DuckDuckGoSearchProvider:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_RESULTS:
             raise ValueError("limit must be an integer from 1 to 20")
 
-        failures = 0
-        last_error: WebSearchUnavailable | None = None
-        for endpoint, source in (
-            (HTML_ENDPOINT, "DuckDuckGo HTML"),
-            (LITE_ENDPOINT, "DuckDuckGo Lite"),
+        endpoint_errors: dict[str, dict] = {}
+        for endpoint, source, endpoint_name in (
+            (HTML_ENDPOINT, "DuckDuckGo HTML", "html"),
+            (LITE_ENDPOINT, "DuckDuckGo Lite", "lite"),
         ):
             try:
                 payload = self._fetch_html(endpoint, query.strip())
@@ -271,13 +295,18 @@ class DuckDuckGoSearchProvider:
                 if results:
                     return results[:limit]
             except (HTTPError, URLError, TimeoutError, OSError, WebSearchUnavailable) as exc:
-                failures += 1
-                if isinstance(exc, WebSearchUnavailable):
-                    last_error = exc
-        if failures == 2:
-            if last_error is not None:
-                raise last_error
-            raise WebSearchUnavailable("Both free DuckDuckGo endpoints were unavailable")
+                endpoint_errors[endpoint_name] = _safe_endpoint_error(exc)
+        if len(endpoint_errors) == 2:
+            codes = {item["error_code"] for item in endpoint_errors.values()}
+            code = next(iter(codes)) if len(codes) == 1 else "both_endpoints_failed"
+            message = (
+                "DuckDuckGo search endpoints returned an anti-automation challenge"
+                if code == "anti_automation_challenge"
+                else "Both free DuckDuckGo endpoints were unavailable"
+            )
+            raise WebSearchUnavailable(
+                message, code=code, endpoint_errors=endpoint_errors,
+            )
         return []
 
 
@@ -320,7 +349,12 @@ def discover_web_signals(
                 "records": len(results),
             }
         except Exception as exc:
-            status[label] = {"status": "UNAVAILABLE", "error": type(exc).__name__}
+            item = {"status": "UNAVAILABLE", "error": type(exc).__name__}
+            if isinstance(exc, WebSearchUnavailable):
+                item["error_code"] = exc.code
+                if exc.endpoint_errors:
+                    item["endpoint_errors"] = exc.endpoint_errors
+            status[label] = item
             results = []
 
         query_url = HTML_ENDPOINT + "?" + urlencode({"q": query})
