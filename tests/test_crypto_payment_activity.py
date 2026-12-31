@@ -18,22 +18,33 @@ def make_assessment(text="Our payment gateway enables merchants to accept crypto
     )
 
 
-def test_business_payment_language_is_candidate_not_qualification():
-    result = make_assessment()
-    assert result["assessment"] == "BUSINESS_PAYMENT_LANGUAGE_CANDIDATE"
-    assert result["business_payment_language_found"] is True
+def test_payment_platform_activity_is_reported_without_qualification_effect():
+    result = make_assessment("Our payment gateway enables card payments and merchant checkout.")
+    assert result["payment_platform_activity_found"] is True
+    assert result["crypto_payment_support_found"] is False
+    assert result["potential_crypto_payment_integration_fit"] is True
     assert result["qualification_usable"] is False
     assert result["review_status"] == "UNREVIEWED"
+    assert result["qualification_effect"] == "NONE"
+    assert "buyer_fit_status" not in result
 
 
-def test_consumer_wallet_language_alone_is_not_business_payment_fit():
+def test_existing_crypto_payment_support_is_not_mislabeled_as_a_gap():
+    result = make_assessment("Our crypto payment gateway processes stablecoin payments for merchants.")
+    assert result["payment_platform_activity_found"] is True
+    assert result["crypto_payment_support_found"] is True
+    assert result["potential_crypto_payment_integration_fit"] is False
+    assert result["assessment"] == "CRYPTO_PAYMENT_SUPPORT_OBSERVED"
+
+
+def test_consumer_wallet_language_alone_is_not_payment_platform_fit():
     result = make_assessment("Our personal crypto wallet helps consumers trade cryptocurrencies.")
-    assert result["assessment"] == "CONSUMER_OR_EXCHANGE_LANGUAGE_ONLY"
-    assert result["business_payment_language_found"] is False
+    assert result["payment_platform_activity_found"] is False
+    assert result["potential_crypto_payment_integration_fit"] is False
 
 
 def test_negated_payment_claim_is_not_returned():
-    result = make_assessment("We do not offer crypto payment processing.")
+    result = make_assessment("We do not offer payment processing.")
     assert result["finding_count"] == 0
 
 
@@ -54,7 +65,7 @@ def test_payment_assessment_persists_idempotently_and_is_audited(tmp_path):
     assert len(records) == 1
     assert records[0]["review_status"] == "UNREVIEWED"
     assert records[0]["qualification_usable"] == 0
-    assert records[0]["assessment"]["assessment"] == "BUSINESS_PAYMENT_LANGUAGE_CANDIDATE"
+    assert records[0]["assessment"]["assessment"] == "PAYMENT_PLATFORM_CRYPTO_SUPPORT_NOT_OBSERVED_REQUIRES_REVIEW"
     assert [event["action"] for event in repo.list_audit_events(company.company_id)].count(
         "crypto_payment_assessment_saved"
     ) == 1
@@ -77,49 +88,3 @@ def test_payment_assessment_is_not_added_to_qualification_evidence(tmp_path):
     repo.save_crypto_payment_assessment(company.company_id, make_assessment())
     with sqlite3.connect(tmp_path / "payments.sqlite3") as connection:
         assert connection.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == 0
-
-
-@pytest.mark.parametrize(
-    "text,expected_phrase",
-    [
-        ("We are evaluating stablecoin payment providers for our marketplace.", "evaluating stablecoin payment providers"),
-        ("We are seeking a crypto payment integration provider for our marketplace.", "seeking a crypto payment integration provider"),
-        ("The company is seeking a crypto payment gateway.", "seeking a crypto payment gateway"),
-        ("We issued an RFP for a cryptocurrency payment processor.", "RFP for a cryptocurrency payment processor"),
-        ("Vendor selection for a stablecoin payment integration is underway.", "Vendor selection for a stablecoin payment integration"),
-        ("We plan to launch a stablecoin payment gateway for merchants.", "plan to launch a stablecoin payment gateway"),
-    ],
-)
-def test_explicit_payment_vendor_procurement_is_flagged_as_unreviewed_buyer_fit(text, expected_phrase):
-    result = make_assessment(text)
-    assert result["buyer_fit_status"] == "POTENTIAL_BUYER_REQUIRES_REVIEW"
-    assert result["buyer_fit_signal_count"] >= 1
-    assert any(expected_phrase.lower() in item["signal_phrase"].lower()
-               for item in result["buyer_fit_signals"])
-    assert result["qualification_usable"] is False
-    assert all(item["qualification_usable"] is False for item in result["buyer_fit_signals"])
-
-
-def test_existing_payment_gateway_activity_is_not_misclassified_as_procurement_intent():
-    result = make_assessment(
-        "Our crypto payment gateway processes stablecoin payments for thousands of merchants."
-    )
-    assert result["business_payment_language_found"] is True
-    assert result["buyer_fit_status"] == "NO_BUYER_SIGNAL_FOUND"
-    assert result["buyer_fit_signal_count"] == 0
-
-
-def test_negated_payment_vendor_search_is_not_flagged_as_buyer_intent():
-    result = make_assessment(
-        "We are not seeking a crypto payment gateway and have no plans to add stablecoin payments."
-    )
-    assert result["buyer_fit_status"] == "NO_BUYER_SIGNAL_FOUND"
-    assert result["buyer_fit_signal_count"] == 0
-
-def test_marketplace_context_alone_is_not_a_potential_payment_buyer():
-    result = make_assessment(
-        "We operate a large marketplace and support cross-border payments."
-    )
-    assert result["buyer_fit_signal_count"] >= 1
-    assert result["explicit_payment_integration_intent"] is False
-    assert result["buyer_fit_status"] == "BUYER_CONTEXT_ONLY"
