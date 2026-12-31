@@ -18,6 +18,7 @@ from bd_master.qualification.decision import evaluate_candidate
             [
                 ("company_identity_and_first_party_presence", "https://example.com/about"),
                 ("market_making_or_hft_activity", "https://example.com/markets"),
+                ("market_quality_need", "https://example.com/markets"),
                 ("institutional_or_professional_presence", "https://example.com/institutional"),
                 ("commercial_capacity", "https://example.com/capacity"),
                 ("company_exchange_account_control", "https://registry.example/account"),
