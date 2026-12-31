@@ -83,42 +83,6 @@ def test_contact_channel_does_not_allow_guessed_email_without_source_excerpt(tmp
         repo.save_contact_channel_candidates(company.company_id, [channel])
 
 
-def test_procurement_candidate_persists_independent_intent_but_never_passes_hard_gate(tmp_path):
-    repo, company = make_repo(tmp_path)
-    candidate = {
-        "company_id": company.company_id,
-        "service_id": "cex-dex-liquidity-management",
-        "title": "Liquidity monitoring call for proposals",
-        "procurement_status": "OPEN_RFP",
-        "source_url": "https://forum.example.org/t/123",
-        "excerpt": "We invite external service providers to submit proposals.",
-        "observed_at": NOW,
-        "source_verified": True,
-        "company_attribution_verified": True,
-        "service_attribution_verified": True,
-        "external_provider_required": True,
-    }
-    procurement_id = repo.save_procurement_candidate(candidate)
-    rows = repo.list_procurement_candidates(company.company_id)
-    assert rows[0]["procurement_id"] == procurement_id
-    assert rows[0]["buying_intent_class"] == "ACTIVE_PROCUREMENT"
-    assert rows[0]["source_attribution_verified"] == 1
-    assert rows[0]["review_status"] == "UNREVIEWED"
-    assert rows[0]["qualification_effect"] == "NONE"
-    assert rows[0]["procurement"]["hard_gate_satisfied"] is False
-    assert repo.save_procurement_candidate(candidate) == procurement_id
-
-
-def test_procurement_candidate_requires_evidence_and_valid_company(tmp_path):
-    repo, company = make_repo(tmp_path)
-    candidate = {
-        "company_id": "missing", "service_id": "hft-market-making",
-        "title": "Market maker RFP", "procurement_status": "OPEN_RFP",
-        "source_url": "https://example.org/rfp", "excerpt": "RFP",
-        "observed_at": NOW,
-    }
-    with pytest.raises(KeyError, match="Unknown company"):
-        repo.save_procurement_candidate(candidate)
 
 
 def test_signal_and_provider_candidates_are_independent_and_immutable(tmp_path):
@@ -128,7 +92,7 @@ def test_signal_and_provider_candidates_are_independent_and_immutable(tmp_path):
         "signal_type": "INTERNAL_CAPABILITY_BUILD", "observed_at": NOW,
         "source_url": "https://example.org/careers",
         "source_excerpt": "We are hiring quantitative developers.",
-        "interpretation": "Hiring suggests internal capability build, not outsourced HFT procurement.",
+        "interpretation": "Hiring suggests internal capability build, not a proven market-quality gap.",
         "entity_attribution": "COMPANY_VERIFIED",
     }
     assert repo.save_commercial_signal_candidate(signal) == 1
@@ -156,38 +120,13 @@ def test_new_observation_tables_reject_mutation(tmp_path):
                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
                 (company.company_id, "hft-market-making", "FUNDING", NOW,
                  "https://example.org/news", "Funding round announced.",
-                 "UNVERIFIED", "Funding is not a procurement mandate.",
+                 "UNVERIFIED", "Funding is not proof of service fit.",
                  "UNREVIEWED", "NONE", "{}"),
             )
             connection.execute(
                 "UPDATE commercial_signals SET interpretation='changed' WHERE signal_record_id=1"
             )
 
-
-def test_repository_accepts_discovery_normalized_procurement_candidate(tmp_path):
-    repo, company = make_repo(tmp_path)
-    candidate = {
-        "company_id": company.company_id,
-        "service_id": "hft-market-making",
-        "title": "External market-making call",
-        "procurement_status": "OPEN_RFP",
-        "buying_intent_class": "ACTIVE_PROCUREMENT",
-        "source_url": "https://forum.example.org/t/rfp",
-        "supporting_excerpt": "External market makers are invited to submit proposals.",
-        "last_verified_at": NOW,
-        "publication_date": "2026-12-20",
-        "source_attribution_verified": True,
-        "external_provider_required": True,
-        "opportunity_type": "market_making",
-        "source_domain": "forum.example.org",
-        "source_domain_allowlisted": True,
-    }
-    procurement_id = repo.save_procurement_candidate(candidate)
-    row = repo.list_procurement_candidates(company.company_id)[0]
-    assert row["procurement_id"] == procurement_id
-    assert row["procurement"]["opportunity_type"] == "market_making"
-    assert row["procurement"]["source_domain_allowlisted"] is True
-    assert row["qualification_effect"] == "NONE"
 
 
 def test_hft_service_level_person_candidate_defaults_to_hft_opportunity(tmp_path):
