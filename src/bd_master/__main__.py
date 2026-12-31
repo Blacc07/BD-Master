@@ -1527,8 +1527,8 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="GeckoTerminal pages to fetch (0 disables; 1–10 opt-in)")
     token_discovery.add_argument("--max-dex-market-candidates", type=int, default=20,
                                  help="Maximum exact-address DEX pair lookups (1–50)")
-    token_discovery.add_argument("--max-project-research-candidates", type=int, default=50,
-                                 help="Maximum discovered token projects to inspect for market weaknesses (1–100)")
+    token_discovery.add_argument("--max-project-research-candidates", type=int, default=150,
+                                 help="Maximum discovered token projects to inspect for market weaknesses (1–200)")
     token_discovery.add_argument("--skip-dex-market-research", action="store_true",
                                  help="Skip exact-address DEX pool metric research")
     token_discovery.add_argument("--cex-orderbooks", action="store_true")
@@ -2384,8 +2384,8 @@ def main(argv: list[str] | None = None) -> None:
             parser.error("--gecko-pages must be between 0 and 10")
         if not 1 <= args.max_dex_market_candidates <= 50:
             parser.error("--max-dex-market-candidates must be between 1 and 50")
-        if not 1 <= args.max_project_research_candidates <= 100:
-            parser.error("--max-project-research-candidates must be between 1 and 100")
+        if not 1 <= args.max_project_research_candidates <= 200:
+            parser.error("--max-project-research-candidates must be between 1 and 200")
         batch = PublicTokenDiscovery().discover(
             search_queries=tuple(args.query),
             gecko_pages=args.gecko_pages,
