@@ -303,3 +303,19 @@ def test_bulk_domain_research_only_fetches_unreviewed_nonqualifying_candidates(t
     )
     assert [item[0] for item in calls] == [1, 5]
     assert payment_result["candidate_count"] == 1
+
+
+def test_bulk_domain_research_empty_database_returns_complete_summary(tmp_path):
+    db = tmp_path / "empty.sqlite3"
+    result = research.research_unreviewed_domain_candidates(str(db), limit=5)
+    assert result == {
+        "candidate_count": 0,
+        "researched_count": 0,
+        "identity_candidates_found": 0,
+        "fetch_failed_count": 0,
+        "results": [],
+        "persisted": True,
+        "qualification_effect": "NONE",
+        "purchase_intent_confirmed": False,
+        "outreach_sent": False,
+    }
