@@ -1,6 +1,7 @@
 """Command-line tools for discovery and human review."""
 import argparse
 import contextlib
+from decimal import Decimal
 import io
 import json
 import os
@@ -62,6 +63,13 @@ from bd_master.token_candidate_research import research_token_candidate, list_to
 from bd_master.token_project_prospecting import research_token_project_prospects
 from bd_master.research.contact_discovery import discover_company_contact_channels
 
+
+
+def _token_discovery_json_default(value):
+    """Serialize exact decimal market values without converting through binary floats."""
+    if isinstance(value, Decimal):
+        return str(value)
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
 
 
 def _authenticated_reviewer(requested: str | None = None) -> str:
@@ -2438,7 +2446,7 @@ def main(argv: list[str] | None = None) -> None:
                 "outreach_sent": False,
             },
         }
-        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        rendered = json.dumps(report, indent=2, ensure_ascii=False, default=_token_discovery_json_default)
         if args.output:
             try:
                 destination = write_json_output(args.output, rendered, overwrite=args.overwrite)
