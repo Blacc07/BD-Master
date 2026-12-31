@@ -448,10 +448,18 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
     elif opportunity_score < MEDIUM_OPPORTUNITY_SCORE:
         status = "MONITOR"
         reasons.append("Commercial opportunity is below the medium-priority threshold")
+    elif "external_buying_mandate" not in claims_present:
+        # Activity, capacity, or a provider's own sales activity is not evidence
+        # that this company wants to procure our services. Keep it monitor-only.
+        status = "MONITOR"
+        reasons.append(
+            "No explicit external buying mandate is recorded; market activity alone "
+            "cannot qualify a prospective buyer"
+        )
     else:
         status = "QUALIFIED_HIGH" if opportunity_score >= HIGH_OPPORTUNITY_SCORE else "QUALIFIED_MEDIUM"
         eligible = True
-        reasons.append("Identity verified; all mandatory checks passed; confidence and commercial thresholds met")
+        reasons.append("Identity verified; all mandatory checks passed; external buyer mandate, confidence and commercial thresholds met")
 
     if identity == "INVALID" and not identity_invalid_definitive and not definitive_failure:
         reasons.append("Identity invalidity was supplied without definitive corroboration; treated as unknown")
