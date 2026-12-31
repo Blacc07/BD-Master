@@ -45,6 +45,9 @@ from bd_master.research.corroboration import assess_discovery_signal
 from bd_master.research.identity_matching import match_signal_to_companies
 from bd_master.research.identity_activity import assess_identity_activity_candidate
 from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
+from bd_master.research.priority_chain_dex import PriorityChainDexResearch
+from bd_master.research.market_snapshot_collector import SnapshotRequest, collect_market_snapshots
+from bd_master.sources.dex_screener_market_provider import DexScreenerMarketDataProvider
 from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import (scan_database as scan_new_company_domains, scan_web_search as discover_new_company_domains_from_web)
@@ -103,6 +106,65 @@ def _repository(args) -> SQLiteRepository:
 def _signed_automated_decision(decision: dict) -> dict:
     """Attribute persisted decisions to the authenticated software analyst."""
     return sign_automated_decision(decision)
+
+
+def _run_multichain(args) -> None:
+    """Run explicit, read-only multi-chain discovery or exact-token snapshots."""
+    if args.multichain_command == "discover":
+        research = PriorityChainDexResearch()
+        result = research.discover_candidates(
+            args.network_ids, include_boosts=not args.profiles_only,
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return
+    if args.multichain_command == "snapshot":
+        provider = DexScreenerMarketDataProvider()
+        failed_requests = []
+        saved_ids = ()
+        if args.dry_run:
+            observations = provider.fetch_observations(args.network_id, args.asset_id)
+        else:
+            result = collect_market_snapshots(
+                _repository(args),
+                [provider],
+                [SnapshotRequest("dexscreener", args.network_id, args.asset_id)],
+                max_requests=1,
+            )
+            failed_requests = list(result.failed_requests)
+            saved_ids = result.saved_observation_ids
+            observations = (
+                provider.fetch_observations(args.network_id, args.asset_id)
+                if not failed_requests else []
+            )
+        output = {
+            "network_id": args.network_id,
+            "asset_identifier": args.asset_id,
+            "collected_count": len(observations),
+            "saved_observation_ids": list(saved_ids),
+            "failed_requests": failed_requests,
+            "dry_run": args.dry_run,
+            "qualification_effect": "NONE",
+            "review_status": "UNREVIEWED",
+            "observations": [
+                {
+                    "venue_id": row.venue_id,
+                    "metric_name": row.metric_name,
+                    "value": row.value,
+                    "unit": row.unit,
+                    "period_start": row.period_start,
+                    "period_end": row.period_end,
+                    "provider_id": row.provider_id,
+                    "source_url": row.source_url,
+                    "retrieved_at": row.retrieved_at,
+                    "verification_status": row.verification_status,
+                    "methodology": row.methodology,
+                }
+                for row in observations
+            ],
+        }
+        print(json.dumps(output, indent=2, ensure_ascii=False))
+        if failed_requests:
+            raise SystemExit(2)
 
 
 def _run_discovery(args) -> None:
@@ -879,6 +941,38 @@ def _run_service_prospects(args) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="BD Master evidence-first prospect discovery")
     subparsers = parser.add_subparsers(dest="command")
+
+    multichain = subparsers.add_parser(
+        "multichain", help="Read-only multi-chain token discovery and DEX market snapshots",
+    )
+    multichain_commands = multichain.add_subparsers(dest="multichain_command", required=True)
+    multichain_discover = multichain_commands.add_parser(
+        "discover", help="Find token candidates from public profiles/boost feeds; never implies buyer intent",
+    )
+    multichain_discover.add_argument(
+        "--network-ids", nargs="+", required=True,
+        choices=[
+            "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+            "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
+            "eip155:10", "hyperliquid",
+        ],
+    )
+    multichain_discover.add_argument("--profiles-only", action="store_true")
+
+    multichain_snapshot = multichain_commands.add_parser(
+        "snapshot", help="Collect an exact token's DEX pair observations; no qualification",
+    )
+    multichain_snapshot.add_argument(
+        "--network-id", required=True,
+        choices=[
+            "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+            "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
+            "eip155:10", "hyperliquid",
+        ],
+    )
+    multichain_snapshot.add_argument("--asset-id", required=True)
+    multichain_snapshot.add_argument("--db", default="bd_master.sqlite3")
+    multichain_snapshot.add_argument("--dry-run", action="store_true")
 
     discover = subparsers.add_parser("discover", help="Fetch configured public RSS feeds")
     discover.add_argument("--pipeline", choices=[p.value for p in Pipeline])
@@ -1687,7 +1781,9 @@ def _run_commercial_intelligence(args) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(normalize_argv(sys.argv[1:] if argv is None else argv))
-    if args.command == "discover":
+    if args.command == "multichain":
+        _run_multichain(args)
+    elif args.command == "discover":
         _run_discovery(args)
     elif args.command == "web-search-discovery":
         if not 1 <= args.limit <= 20 or not 1 <= args.max_queries <= 12:

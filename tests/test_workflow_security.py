@@ -267,3 +267,21 @@ def test_live_smoke_exercises_bounded_free_company_domain_discovery_without_qual
         'report.get("outreach_sent") is False',
     ):
         assert required in stage
+
+
+def test_live_smoke_checks_dex_profile_discovery_for_all_priority_networks():
+    workflow = Path(".github/workflows/live-smoke.yml").read_text()
+    assert "workflow_dispatch:" in workflow
+    assert "schedule:" not in workflow
+    assert "Validate live DEX profile discovery across the 13 priority networks" in workflow
+    assert "python -m bd_master multichain discover" in workflow
+    for network_id in (
+        "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+        "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
+        "eip155:10", "hyperliquid",
+    ):
+        assert network_id in workflow
+    assert "--profiles-only" in workflow
+    assert "GITHUB_STEP_SUMMARY" in workflow
+    assert "Promotional/profile visibility is not buyer intent" in workflow
+    assert "A zero count means no candidate appeared" in workflow

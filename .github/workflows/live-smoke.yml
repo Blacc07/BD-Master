@@ -136,3 +136,44 @@ jobs:
               "result": "PASS",
           }, indent=2))
           PY
+      - name: Validate live DEX profile discovery across the 13 priority networks
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/bd-master-multichain-smoke.json"
+          trap 'rm -f "$report"' EXIT
+          python -m bd_master multichain discover \
+            --network-ids eip155:1 solana eip155:56 eip155:8453 eip155:42161 \
+              eip155:137 tron eip155:43114 ton sui aptos eip155:10 hyperliquid \
+            --profiles-only > "$report"
+          python - "$report" <<'PY'
+          import json
+          import os
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              result = json.load(stream)
+          counts = {
+              slug: sum(1 for item in result["candidates"] if item["chain_id"] == slug)
+              for slug in result["requested_chain_slugs"]
+          }
+          lines = [
+              "## Multi-chain DEX profile smoke test",
+              "",
+              f"- Source: {result['source_urls'][0]}",
+              f"- Retrieved: {result['observed_at']}",
+              f"- Candidate profiles: {result['candidate_count']}",
+              "- Counts are latest profile-feed observations, not chain-wide token coverage.",
+              "",
+              "| Provider chain slug | Candidate profiles |",
+              "|---|---:|",
+          ]
+          lines.extend(f"| {slug} | {count} |" for slug, count in sorted(counts.items()))
+          lines.extend([
+              "",
+              "A zero count means no candidate appeared in this latest profile response; it does not prove the chain has no tokens or markets.",
+              "Promotional/profile visibility is not buyer intent. All candidates remain review-required.",
+          ])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+              stream.write("\\n".join(lines) + "\\n")
+          PY

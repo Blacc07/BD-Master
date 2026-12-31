@@ -1138,3 +1138,113 @@ BEFORE DELETE ON github_ecosystem_observations
 BEGIN
     SELECT RAISE(ABORT, 'GitHub ecosystem observations are immutable');
 END;
+
+-- Provider-independent multi-chain registry and raw observation ledger.
+-- Raw observations are immutable provenance records; they are not qualification evidence.
+CREATE TABLE IF NOT EXISTS chains (
+    network_id TEXT PRIMARY KEY,
+    canonical_name TEXT NOT NULL UNIQUE,
+    network_group TEXT NOT NULL,
+    architecture TEXT NOT NULL,
+    native_asset TEXT NOT NULL,
+    explorer_url TEXT,
+    integration_status TEXT NOT NULL CHECK(integration_status IN (
+        'SUPPORTED','PARTIALLY_SUPPORTED','RESEARCH_ONLY','NOT_INTEGRATED','SOURCE_UNAVAILABLE'
+    )),
+    supported_metrics_json TEXT NOT NULL DEFAULT '[]',
+    limitations TEXT NOT NULL DEFAULT '',
+    last_successful_retrieval TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS data_providers (
+    provider_id TEXT PRIMARY KEY,
+    provider_name TEXT NOT NULL UNIQUE,
+    provider_category TEXT NOT NULL CHECK(provider_category IN (
+        'ONCHAIN','DEX','CEX','IDENTITY','OFFICIAL_PROJECT'
+    )),
+    access_model TEXT NOT NULL CHECK(access_model IN ('PUBLIC_NO_KEY','FREE_KEY','PAID','UNKNOWN')),
+    commercial_use_status TEXT NOT NULL CHECK(commercial_use_status IN (
+        'PERMITTED','RESTRICTED','REVIEW_REQUIRED','PROHIBITED','UNKNOWN'
+    )),
+    terms_url TEXT,
+    attribution_required INTEGER CHECK(attribution_required IN (0,1)),
+    reviewed_at TEXT,
+    notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS provider_endpoints (
+    endpoint_id TEXT PRIMARY KEY,
+    provider_id TEXT NOT NULL REFERENCES data_providers(provider_id),
+    network_id TEXT REFERENCES chains(network_id),
+    endpoint_name TEXT NOT NULL,
+    endpoint_url TEXT NOT NULL,
+    data_category TEXT NOT NULL CHECK(data_category IN ('ONCHAIN','DEX','CEX','IDENTITY','OFFICIAL_PROJECT')),
+    access_requirement TEXT NOT NULL,
+    documented_rate_limit TEXT,
+    endpoint_status TEXT NOT NULL CHECK(endpoint_status IN (
+        'AVAILABLE','DEGRADED','UNAVAILABLE','NOT_TESTED','REVIEW_REQUIRED'
+    )),
+    last_checked_at TEXT,
+    notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS provider_quotas (
+    quota_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider_id TEXT NOT NULL REFERENCES data_providers(provider_id),
+    endpoint_id TEXT REFERENCES provider_endpoints(endpoint_id),
+    window_started_at TEXT NOT NULL,
+    window_seconds INTEGER NOT NULL CHECK(window_seconds > 0),
+    request_count INTEGER NOT NULL DEFAULT 0 CHECK(request_count >= 0),
+    quota_limit INTEGER CHECK(quota_limit IS NULL OR quota_limit >= 0),
+    observed_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_provider_quotas_window
+    ON provider_quotas(provider_id, endpoint_id, window_started_at, window_seconds);
+
+CREATE TABLE IF NOT EXISTS market_observations (
+    observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    network_id TEXT NOT NULL REFERENCES chains(network_id),
+    asset_identifier TEXT NOT NULL,
+    venue_id TEXT NOT NULL,
+    pair_identifier TEXT,
+    metric_name TEXT NOT NULL,
+    metric_value TEXT,
+    unit TEXT NOT NULL,
+    period_start TEXT,
+    period_end TEXT,
+    provider_id TEXT NOT NULL REFERENCES data_providers(provider_id),
+    source_url TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    freshness_status TEXT NOT NULL CHECK(freshness_status IN ('FRESH','STALE','UNKNOWN')),
+    verification_status TEXT NOT NULL CHECK(verification_status IN (
+        'VERIFIED','PARTIALLY_VERIFIED','UNVERIFIED','UNAVAILABLE','STALE','CONFLICTING'
+    )),
+    methodology TEXT NOT NULL DEFAULT '',
+    raw_payload_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_market_observations_asset_metric
+    ON market_observations(network_id, asset_identifier, metric_name, retrieved_at);
+
+CREATE TABLE IF NOT EXISTS onchain_observations (
+    observation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    network_id TEXT NOT NULL REFERENCES chains(network_id),
+    entity_identifier TEXT NOT NULL,
+    metric_name TEXT NOT NULL,
+    metric_value TEXT,
+    unit TEXT NOT NULL,
+    period_start TEXT,
+    period_end TEXT,
+    provider_id TEXT NOT NULL REFERENCES data_providers(provider_id),
+    source_url TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    freshness_status TEXT NOT NULL CHECK(freshness_status IN ('FRESH','STALE','UNKNOWN')),
+    verification_status TEXT NOT NULL CHECK(verification_status IN (
+        'VERIFIED','PARTIALLY_VERIFIED','UNVERIFIED','UNAVAILABLE','STALE','CONFLICTING'
+    )),
+    methodology TEXT NOT NULL DEFAULT '',
+    raw_payload_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_onchain_observations_entity_metric
+    ON onchain_observations(network_id, entity_identifier, metric_name, retrieved_at);
