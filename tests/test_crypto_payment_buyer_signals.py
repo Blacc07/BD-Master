@@ -16,35 +16,29 @@ def _observe(text):
     )
 
 
-def test_buyer_side_platform_profile_is_separate_from_crypto_payment_provider_activity():
-    result = _observe("We operate an e-commerce platform and marketplace for international merchants.")
-    assert result["buyer_fit_status"] == "BUYER_CONTEXT_ONLY"
-    assert result["explicit_payment_integration_intent"] is False
-    assert result["buyer_fit_signal_count"] >= 2
-    assert result["business_payment_language_found"] is False
+def test_payment_platform_is_identified_from_observable_business_activity():
+    result = _observe("We operate a merchant checkout and payment gateway for international businesses.")
+    assert result["payment_platform_activity_found"] is True
+    assert result["merchant_or_b2b_activity_found"] is True
+    assert result["potential_crypto_payment_integration_fit"] is True
     assert result["qualification_usable"] is False
 
 
-def test_explicit_crypto_payment_integration_intent_is_detected_as_unreviewed_buyer_signal():
-    result = _observe("We are planning to integrate stablecoin payments into our merchant checkout.")
-    assert result["buyer_fit_status"] == "POTENTIAL_BUYER_REQUIRES_REVIEW"
-    assert any(item["signal_category"] == "PAYMENT_INTEGRATION_INTENT" for item in result["buyer_fit_signals"])
-    assert all(item["qualification_usable"] is False for item in result["buyer_fit_signals"])
+def test_announced_crypto_payment_roadmap_is_not_required_for_platform_fit():
+    result = _observe("Our online checkout supports card payments and bank transfer payments.")
+    assert result["payment_platform_activity_found"] is True
+    assert result["potential_crypto_payment_integration_fit"] is True
 
 
-def test_existing_crypto_payment_provider_activity_is_not_mislabeled_as_buyer_intent():
+def test_existing_crypto_payment_support_is_distinguished_from_platform_fit():
     result = _observe("Our payment gateway processes cryptocurrency payments for merchants.")
-    assert result["business_payment_language_found"] is True
-    assert result["buyer_fit_status"] == "NO_BUYER_SIGNAL_FOUND"
+    assert result["payment_platform_activity_found"] is True
+    assert result["crypto_payment_support_found"] is True
+    assert result["potential_crypto_payment_integration_fit"] is False
 
 
-def test_current_crypto_payment_acceptance_is_not_future_integration_intent():
-    result = _observe("We accept cryptocurrency at checkout today and already process stablecoin payments.")
-    assert result["business_payment_language_found"] is True
-    assert result["buyer_fit_status"] == "NO_BUYER_SIGNAL_FOUND"
-
-
-def test_existing_payment_integration_product_copy_is_not_buyer_intent():
-    result = _observe("Our API provides crypto payment integration for merchants today.")
-    assert result["business_payment_language_found"] is True
-    assert result["buyer_fit_status"] == "NO_BUYER_SIGNAL_FOUND"
+def test_no_payment_activity_is_not_inferred_from_unrelated_company_copy():
+    result = _observe("We build software for businesses.")
+    assert result["payment_platform_activity_found"] is False
+    assert result["potential_crypto_payment_integration_fit"] is False
+    assert "buyer_fit_status" not in result
