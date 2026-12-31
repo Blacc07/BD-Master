@@ -66,7 +66,17 @@ def verify_sqlite_state(database_path: str | Path) -> dict:
         os.close(database_fd)
         os.close(parent_fd)
 
-    required_tables = {"companies", "evidence"}
+    # BD Master supports two persisted state families:
+    # - the legacy company/evidence research database;
+    # - the current identity-free token-project discovery database.
+    # A token-only run must not be forced to create placeholder company/evidence
+    # tables, because that would reintroduce the identity stage this workflow removed.
+    if "token_discovery_candidates" in tables:
+        required_tables = {"token_discovery_candidates"}
+        schema_family = "TOKEN_PROJECT_DISCOVERY"
+    else:
+        required_tables = {"companies", "evidence"}
+        schema_family = "LEGACY_COMPANY_RESEARCH"
     missing_tables = sorted(required_tables - tables)
     healthy = integrity == ["ok"] and not violations and not missing_tables
     return {
@@ -75,5 +85,6 @@ def verify_sqlite_state(database_path: str | Path) -> dict:
         "integrity_check": integrity,
         "foreign_key_violations": violations,
         "missing_required_tables": missing_tables,
+        "schema_family": schema_family,
         "read_only": True,
     }
