@@ -604,7 +604,7 @@ def test_discovered_token_research_fetches_bounded_same_site_commercial_and_team
     assert research["persisted"] is False
 
 
-def test_discovered_token_research_extracts_first_party_buying_signal_for_review_only(monkeypatch):
+def test_discovered_token_research_extracts_market_expansion_activity_for_review_only(monkeypatch):
     from bd_master.research import first_party, people_discovery
     from bd_master import new_company_research
 
@@ -628,7 +628,7 @@ def test_discovered_token_research_extracts_first_party_buying_signal_for_review
             "pages": {"market_activity": [{
                 "observation": page(
                     "https://example.org/markets", "Markets",
-                    "We are expanding trading pairs and seeking liquidity providers.",
+                    "Example Protocol is expanding trading pairs while operating its token markets.",
                 )
             }]},
             "qualification_effect": "NONE",
