@@ -2,17 +2,18 @@
 
 ## Current release-candidate integration — 31 December 2026
 
-PR [#97](https://github.com/Blacc07/BD-Master/pull/97) is now squash-merged into `main`.
+PR [#118](https://github.com/Blacc07/BD-Master/pull/118) is merged into `main` as commit `c1596fe999a41a5c994524ea48071c7e4420e97a`.
 
-- Integrated commit: `42957e8f60bf01d09b3f71d47c95364d2e71b4af`.
-- Exact PR-head CI run [#52905563975](https://github.com/Blacc07/BD-Master/actions/runs/52905563975) passed.
-- Post-merge main push CI run [#52905921866](https://github.com/Blacc07/BD-Master/actions/runs/52905921866) was in progress at this update. Wait for this exact-head run to finish before claiming main CI is green.
-- The integrated `lead-run` combines token discovery, exact-address DEX market research, first-party token/company attribution, public company contact and payment-integration research, read-only CEX order-book context, and optional multichain dossiers. The protected manual batch workflow includes token and multichain stages and encrypts their report outputs before artifact publication.
-- Multichain registry and GeckoTerminal support were already merged via PRs #93/#94; PR #97 wires them into the unified workflow.
-- Optional CMC and DEXTools API adapters require explicit opt-in and keys; GeckoTerminal is default-off pending API-specific commercial-use review. CoinGecko Demo is excluded. The default discovery path remains $0.
-- PR #96 was closed without merge because its documentation snapshot was superseded by the newer PR #97 integration.
+- Exact PR head: `a12c8127e05ed2420aa0da7ccb03126b1c0abdb8`.
+- Exact PR-head CI run [#52967032517](https://github.com/Blacc07/BD-Master/actions/runs/52967032517) passed **1,863 tests**, dependency audit, immutable GitHub Actions SHA pins, Terraform formatting/validation and GPG AES-256 encryption round-trip.
+- Post-merge `main` CI run [#52967459144](https://github.com/Blacc07/BD-Master/actions/runs/52967459144) passed **1,863 tests** and the same security/infrastructure checks.
+- Post-merge isolated restore drill [#52967459073](https://github.com/Blacc07/BD-Master/actions/runs/52967459073) passed, including wrong-key rejection and no publication of a failed restore target.
+- PR #118 removed the active procurement/buyer-mandate discovery path and restored the intended workflow: discover projects, resolve company/asset identity, inspect observable market/product activity, assess measurable service-fit hypotheses, retain evidence and produce reviewable prospects.
+- HFT, market making, CEX/DEX liquidity management and crypto-payment integration remain distinct opportunity types. Token and pool observations remain review-only until company attribution, relevant measurements and human review are established.
+- The default discovery path remains zero-cost. Pump.fun's undocumented frontend feed is disabled; CoinGecko Demo is excluded; CoinMarketCap Basic and DEXTools Free are optional key-based adapters; GeckoTerminal remains excluded from the commercial default pending confirmation of applicable API-use terms.
+- The live-smoke workflow remains manual-only. It must not create unrequested provider traffic on every main push.
 
-**Release status remains NO-GO / NOT PRODUCTION READY.** The available GitHub connection cannot dispatch Actions workflows or inspect protected environment secret metadata. Live-source smoke, production-state preflight/bootstrap, two controlled state runs, independent offline backup/fresh-target restore and the real-prospect shadow trial remain unverified. Do not claim product-ready or enable schedules, reviewer API, outreach, trading, custody or payment execution based on code integration and CI alone.
+**Release status remains NO-GO / NOT PRODUCTION READY.** Automated CI and the isolated synthetic restore drill are green, but they do not prove live-source behaviour, production-state bootstrap/persistence, independent offline backup, or real-prospect shadow-trial acceptance. The available GitHub connection cannot dispatch Actions workflows or inspect protected environment secret metadata. The owner must complete the manual gates below. Keep schedules, reviewer API, outreach, trading, custody and payment execution disabled.
 
 ## Release scope decision — zero-budget batch release
 
@@ -84,7 +85,7 @@ Replace `/media/OWNER/OFFLINE` with the actual mounted removable-drive directory
 4. Only after the preflight passes and the owner confirms the production environment is main-restricted, run manual `daily-discovery` once to initialize (if needed) and persist the encrypted database. Verify the resulting `bd-master-state` branch contains exactly one regular encrypted database file.
 5. Complete two consecutive controlled state runs and the production-state restore/wrong-key drill.
 5. Download an encrypted database backup, copy it to owner-controlled offline storage, keep the key separately, and restore into a fresh target. Record hashes and integrity checks; never overwrite the only copy.
-6. Run the owner-approved four-type real-prospect shadow trial on an isolated database. Preserve evidence and explicitly classify negative controls; do not force four buyer wins if public evidence does not support them.
+6. Run the owner-approved four-type real-prospect shadow trial on an isolated database. Preserve evidence and explicitly classify negative controls; do not force positive cases or count raw token/news discoveries as company leads when public evidence does not support them.
 7. Keep schedules, reviewer API, outreach, trading, custody and payments disabled. Owner reviews the release evidence and explicitly approves any later scope expansion.
 
 The first release may be described as a controlled batch prospect-discovery and qualification tool only after these gates pass. It must not be described as hosted SaaS or as providing operational remote maker-checker reviewer authentication.
