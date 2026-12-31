@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 from argparse import Namespace
 from types import SimpleNamespace
 
@@ -234,3 +235,29 @@ def test_multichain_research_parser_accepts_review_dossier_export_path():
         "--export-dossiers-jsonl", "out/prospects.jsonl",
     ])
     assert args.export_dossiers_jsonl == "out/prospects.jsonl"
+
+
+
+def test_multichain_research_cli_serializes_decimal_market_values(monkeypatch, capsys, tmp_path):
+    class Research:
+        def research_discovered_candidates(self, network_ids, *, include_boosts, max_candidates):
+            return {
+                "record_type": "MULTICHAIN_TOKEN_RESEARCH_REVIEW_QUEUE",
+                "researched_candidate_count": 1,
+                "candidates": [{
+                    "market_observations": {
+                        "liquidity_usd": Decimal("123456789.123456789000000001")
+                    }
+                }],
+            }
+
+    monkeypatch.setattr(cli, "PriorityChainDexResearch", Research)
+    cli._run_multichain(Namespace(
+        multichain_command="research",
+        network_ids=["eip155:1"],
+        profiles_only=False,
+        max_candidates=5,
+        export_dossiers_jsonl=None,
+    ))
+    result = json.loads(capsys.readouterr().out)
+    assert result["candidates"][0]["market_observations"]["liquidity_usd"] == "123456789.123456789000000001"
