@@ -131,7 +131,9 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     encryption = workflow.index("Encrypt lead and readiness reports for public-repository storage")
     artifact = workflow.index("Publish encrypted lead report artifact")
     assert encryption < artifact
-\n\ndef test_audit_delivery_supports_public_repository_without_exposing_event_reports():
+
+
+def test_audit_delivery_supports_public_repository_without_exposing_event_reports():
     workflow = Path(".github/workflows/audit-outbox-delivery.yml").read_text()
     assert "workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
@@ -237,11 +239,15 @@ def test_daily_discovery_runs_token_project_prospecting_and_encrypts_its_reports
         "multichain-prospect-dossiers.jsonl", "multichain-run-report.json",
     ):
         assert report in encryption
-\n\ndef test_live_smoke_does_not_run_retired_company_identity_discovery():
+
+
+def test_live_smoke_does_not_run_retired_company_identity_discovery():
     workflow = Path(".github/workflows/live-smoke.yml").read_text()
     assert "research-discovered-company-domains" not in workflow
     assert "company-domain discovery" not in workflow
-\n\ndef test_live_smoke_checks_dex_profile_discovery_for_all_priority_networks():
+
+
+def test_live_smoke_checks_dex_profile_discovery_for_all_priority_networks():
     workflow = Path(".github/workflows/live-smoke.yml").read_text()
     assert "workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
@@ -308,7 +314,9 @@ def test_daily_discovery_integrates_token_project_and_multichain_research_withou
         "multichain-prospect-dossiers.jsonl", "multichain-run-report.json",
     ):
         assert report in encryption
-\n\ndef test_pull_request_test_runs_cancel_superseded_runs_for_same_pr():
+
+
+def test_pull_request_test_runs_cancel_superseded_runs_for_same_pr():
     workflow = Path(".github/workflows/tests.yml").read_text()
     assert "group: bd-master-tests-${{ github.event.pull_request.number || github.ref }}" in workflow
     assert "cancel-in-progress: true" in workflow
