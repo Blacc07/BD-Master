@@ -158,50 +158,44 @@ def build_company_prospect_report(
                 group["domain_candidate_id"] = company.get("domain_candidate_id")
                 group["candidate_domain"] = company.get("candidate_domain")
                 group["identity_evidence"] = company.get("identity_evidence")
-            for liquidity_report in company.get("liquidity_need_findings", []):
-                if not isinstance(liquidity_report, dict):
+            for finding in company.get("market_quality_findings", []):
+                if not isinstance(finding, dict):
                     continue
-                for finding in liquidity_report.get("findings", []):
-                    if not isinstance(finding, dict):
-                        continue
-                    if finding.get("signal_category") != "LIQUIDITY_QUALITY_PROBLEM":
-                        continue
-                    weakness = {
-                        "signal_code": "FIRST_PARTY_LIQUIDITY_QUALITY_PROBLEM",
-                        "severity": "MEDIUM",
-                        "observed_value": finding.get("signal_phrase"),
-                        "threshold": None,
-                        "interpretation": "Company-published liquidity-quality concern; unreviewed prospecting evidence only.",
-                        "service_opportunity": "CEX_DEX_LIQUIDITY",
-                        "source_url": finding.get("source_url"),
-                        "excerpt": finding.get("excerpt"),
-                        "observed_at": finding.get("retrieved_at"),
-                        "qualification_usable": False,
-                    }
-                    if weakness not in group["business_weaknesses"]:
-                        group["business_weaknesses"].append(weakness)
+                weakness = {
+                    "signal_code": "FIRST_PARTY_LIQUIDITY_QUALITY_CONCERN",
+                    "severity": "REQUIRES_MARKET_DATA_CORROBORATION",
+                    "observed_value": finding.get("signal_phrase"),
+                    "threshold": None,
+                    "interpretation": (
+                        "Company-published concern only. Corroborate against exact asset, pair, "
+                        "venue, depth, spread and observation-window metrics before qualification."
+                    ),
+                    "service_opportunity": "CEX_DEX_LIQUIDITY",
+                    "source_url": finding.get("source_url"),
+                    "excerpt": finding.get("excerpt"),
+                    "observed_at": finding.get("retrieved_at"),
+                    "qualification_usable": False,
+                }
+                if weakness not in group["business_weaknesses"]:
+                    group["business_weaknesses"].append(weakness)
             group["service_research_priority_score"] = company.get("research_priority_score", 0)
             group["service_research_priority_band"] = company.get("research_priority_band", "UNRANKED")
-            group["explicit_service_buyer_candidate"] = bool(company.get("potential_buyer_candidate"))
+            group["activity_based_service_fit_candidate"] = bool(company.get("activity_based_service_fit_candidate"))
             group["service_provider_or_competitor_candidate"] = bool(company.get("service_provider_or_competitor_candidate"))
-            if company.get("potential_buyer_candidate") or company.get("liquidity_need_context_candidate"):
-                group["matched_service_opportunities"].update([
-                    service for service, matched in (
-                        ("HFT_MARKET_MAKING", company.get("explicit_hft_buyer_candidate")),
-                        ("CEX_DEX_LIQUIDITY", (
-                            company.get("explicit_liquidity_buyer_candidate")
-                            or company.get("liquidity_need_context_candidate")
-                        )),
-                        ("CRYPTO_PAYMENT_INTEGRATION", company.get("explicit_crypto_payment_buyer_candidate")),
-                    ) if matched
-                ])
+            if company.get("hft_activity_observed"):
+                group["matched_service_opportunities"].add("HFT_ACTIVITY_REQUIRES_INDEPENDENT_VERIFICATION")
+            if company.get("market_quality_concern_observed"):
+                group["matched_service_opportunities"].add("CEX_DEX_LIQUIDITY_REQUIRES_MARKET_DATA_CORROBORATION")
+            if company.get("market_expansion_activity_observed"):
+                group["matched_service_opportunities"].add("MARKET_EXPANSION_ACTIVITY")
+            if company.get("payment_platform_activity_observed"):
+                group["matched_service_opportunities"].add("PAYMENT_PLATFORM_ACTIVITY")
+            if company.get("crypto_payment_support_not_observed_in_reviewed_pages"):
+                group["matched_service_opportunities"].add("CRYPTO_PAYMENT_SUPPORT_NOT_OBSERVED_REQUIRES_REVIEW")
+            if company.get("crypto_payment_support_observed"):
+                group["matched_service_opportunities"].add("EXISTING_CRYPTO_PAYMENT_PROVIDER")
             if company.get("service_provider_or_competitor_candidate"):
-                group["matched_service_opportunities"].update([
-                    service for service, matched in (
-                        ("MARKET_MAKING_PROVIDER", company.get("market_making_provider_candidate")),
-                        ("CRYPTO_PAYMENT_PROVIDER", company.get("crypto_payment_provider_candidate")),
-                    ) if matched
-                ])
+                group["matched_service_opportunities"].add("SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH")
     for report in contact_reports:
         if not isinstance(report, dict):
             continue
@@ -225,8 +219,8 @@ def build_company_prospect_report(
         group["company_prospect_status"] = (
             "AUTO_QUALIFIED_COMPANY_PROSPECT"
             if group["auto_qualified_token_count"]
-            else "EXPLICIT_SERVICE_BUYER_RESEARCH_CANDIDATE"
-            if group.get("explicit_service_buyer_candidate")
+            else "ACTIVITY_BASED_SERVICE_FIT_RESEARCH_CANDIDATE"
+            if group.get("activity_based_service_fit_candidate")
             else "SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH"
             if group.get("service_provider_or_competitor_candidate")
             else "UNREVIEWED_COMPANY_IDENTITY_RESEARCH_ONLY"
@@ -235,7 +229,6 @@ def build_company_prospect_report(
             if group.get("service_opportunity_research")
             else "ATTRIBUTED_COMPANY_RESEARCH_ONLY"
         )
-        group["purchase_intent_confirmed"] = False
         group["decision_maker_required"] = False
         group["decision_maker_found"] = False
         group["contact_channel_count"] = len(group["contact_channels"])
@@ -260,8 +253,8 @@ def build_company_prospect_report(
     return {
         "record_type": "ATTRIBUTED_COMPANY_PROSPECT_REPORT",
         "company_count": len(prospects),
-        "service_buyer_research_candidate_count": sum(
-            item.get("company_prospect_status") == "EXPLICIT_SERVICE_BUYER_RESEARCH_CANDIDATE"
+        "activity_based_service_fit_candidate_count": sum(
+            item.get("company_prospect_status") == "ACTIVITY_BASED_SERVICE_FIT_RESEARCH_CANDIDATE"
             for item in prospects
         ),
         "service_provider_or_competitor_count": sum(
@@ -275,6 +268,5 @@ def build_company_prospect_report(
         "companies_without_decision_makers_retained": True,
         "companies": prospects,
         "qualification_effect": "NONE",
-        "purchase_intent_confirmed": False,
         "outreach_sent": False,
     }
