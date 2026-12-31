@@ -2735,7 +2735,6 @@ def main(argv: list[str] | None = None) -> None:
             "json_output": args.output,
             "csv_output": args.csv,
             "qualification_effect": "NONE",
-            "purchase_intent_confirmed": False,
             "outreach_sent": False,
         }, indent=2))
     elif args.command == "db-backup":
