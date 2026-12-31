@@ -2518,7 +2518,7 @@ def main(argv: list[str] | None = None) -> None:
                     complete_token_candidate_batch(
                         args.db, queue_claim["queue_ids"],
                         result_by_identity={
-                            f"{item.get('chain_id', '').lower()}:{(str(item.get('token_address', '')).lower() if str(item.get('token_address', '')).startswith('0x') else str(item.get('token_address', ''))}": item
+                            f"{item.get('chain_id', '').lower()}:{str(item.get('token_address', '')).lower() if str(item.get('token_address', '')).startswith('0x') else str(item.get('token_address', ''))}": item
                             for item in project_prospect_report.get("projects", [])
                             if item.get("chain_id") and item.get("token_address")
                         },
