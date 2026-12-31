@@ -37,7 +37,7 @@ def valid_hft(**overrides):
             "liquidity_and_trading_activity": metric(90, "https://company.example/markets"),
             "market_quality_need": metric(80, "https://company.example/markets"),
             "professional_maturity": metric(80, "https://regulator.example/registry"),
-            "buying_signals": metric(85, "https://company.example/buying"),
+            "market_expansion_activity": metric(85, "https://company.example/markets"),
             "ability_to_pay": metric(80, "https://regulator.example/capacity"),
         },
         "evidence": [
@@ -48,8 +48,7 @@ def valid_hft(**overrides):
                      "institutional_or_professional_presence"),
             evidence("https://regulator.example/capacity", 0.95,
                      "commercial_capacity"),
-            evidence("https://company.example/buying", claim="buying_signals"),
-            evidence("https://company.example/buying", claim="external_buying_mandate"),
+            evidence("https://company.example/markets", claim="market_expansion_activity"),
             evidence("https://exchange-registry.example/accounts/company", 0.95, "company_exchange_account_control"),
             evidence("https://regulator.example/filings/trading", 0.95, "verified_company_trading_activity"),
         ],
@@ -104,7 +103,7 @@ def test_commercial_score_does_not_override_low_confidence():
         evidence("https://company.example/markets", 0.2, "market_making_or_hft_activity"),
         evidence("https://regulator.example/registry", 0.2, "institutional_or_professional_presence"),
         evidence("https://regulator.example/capacity", 0.2, "commercial_capacity"),
-        evidence("https://company.example/buying", 0.2, "buying_signals"),
+        evidence("https://company.example/markets", 0.2, "market_expansion_activity"),
     ])
     result = evaluate_candidate(payload)
     assert result.opportunity_score > 75
@@ -195,14 +194,14 @@ def _use_metric_source(payload, source_url=None):
         for claim in {
             "market_making_or_hft_activity",
             "institutional_or_professional_presence",
-            "buying_signals",
+            "market_expansion_activity",
             "commercial_capacity",
         }
     }
     payload["commercial_metrics"]["liquidity_and_trading_activity"]["source_url"] = claim_sources["market_making_or_hft_activity"]
     payload["commercial_metrics"]["market_quality_need"]["source_url"] = claim_sources["market_making_or_hft_activity"]
     payload["commercial_metrics"]["professional_maturity"]["source_url"] = claim_sources["institutional_or_professional_presence"]
-    payload["commercial_metrics"]["buying_signals"]["source_url"] = claim_sources["buying_signals"]
+    payload["commercial_metrics"]["market_expansion_activity"]["source_url"] = claim_sources["market_expansion_activity"]
     payload["commercial_metrics"]["ability_to_pay"]["source_url"] = claim_sources["commercial_capacity"]
     return payload
 
@@ -213,7 +212,7 @@ def test_subdomains_of_one_organisation_do_not_count_as_independent_sources():
         evidence("https://blog.company.example/news", 0.95, "market_making_or_hft_activity"),
         evidence("https://research.company.example/report", 0.95, "institutional_or_professional_presence"),
         evidence("https://www.company.example/capacity", 0.95, "commercial_capacity"),
-        evidence("https://www.company.example/buying", 0.95, "buying_signals"),
+        evidence("https://www.company.example/markets", 0.95, "market_expansion_activity"),
     ])
     payload = _use_metric_source(payload, "https://www.company.example/about")
     result = evaluate_candidate(payload)
@@ -227,7 +226,7 @@ def test_distinct_registrable_domains_count_as_independent_sources():
         evidence("https://www.company.example/activity", 0.95, "market_making_or_hft_activity"),
         evidence("https://registry.example/company", 0.95, "institutional_or_professional_presence"),
         evidence("https://registry.example/capacity", 0.95, "commercial_capacity"),
-        evidence("https://www.company.example/buying", 0.95, "buying_signals"),
+        evidence("https://www.company.example/markets", 0.95, "market_expansion_activity"),
     ])
     payload = _use_metric_source(payload, "https://www.company.example/about")
     result = evaluate_candidate(payload)
@@ -240,7 +239,7 @@ def test_compound_public_suffix_subdomains_are_grouped_together():
         evidence("https://www.example.co.uk/activity", 0.95, "market_making_or_hft_activity"),
         evidence("https://research.example.co.uk/reports", 0.95, "institutional_or_professional_presence"),
         evidence("https://www.example.co.uk/capacity", 0.95, "commercial_capacity"),
-        evidence("https://news.example.co.uk/buying", 0.95, "buying_signals"),
+        evidence("https://news.example.co.uk/markets", 0.95, "market_expansion_activity"),
     ], company_website="https://example.co.uk")
     payload = _use_metric_source(payload, "https://news.example.co.uk/about")
     result = evaluate_candidate(payload)
@@ -253,7 +252,7 @@ def test_shared_hosting_platform_tenants_do_not_count_as_independent_sources():
         evidence("https://beta.github.io/activity", 0.95, "market_making_or_hft_activity"),
         evidence("https://beta.github.io/professional", 0.95, "institutional_or_professional_presence"),
         evidence("https://alpha.github.io/capacity", 0.95, "commercial_capacity"),
-        evidence("https://alpha.github.io/buying", 0.95, "buying_signals"),
+        evidence("https://alpha.github.io/markets", 0.95, "market_expansion_activity"),
     ], company_website="https://alpha.github.io")
     payload = _use_metric_source(payload, "https://alpha.github.io/profile")
     result = evaluate_candidate(payload)
