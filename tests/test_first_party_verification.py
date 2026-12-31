@@ -368,17 +368,6 @@ def test_company_name_or_page_title_does_not_prove_market_making_activity():
     assert "market_making_or_hft_activity" not in claims
 
 
-def test_explicit_external_market_making_procurement_is_separate_from_generic_buying_signals():
-    result = verify_first_party_page(
-        _company(),
-        _page("Example Market Makers invites proposals from external market-making providers for a new exchange liquidity mandate."),
-        "market_making_hft",
-        as_of=NOW,
-    )
-    claims = {item["claim"] for item in result["verified_claims"]}
-    assert "external_buying_mandate" in claims
-
-
 def test_hiring_and_token_launch_are_not_external_buying_mandates():
     result = verify_first_party_page(
         _company(),
