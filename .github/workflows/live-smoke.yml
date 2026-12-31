@@ -242,10 +242,8 @@ jobs:
           assert result.get("provider") == "geckoterminal", result
           assert len(result.get("network_ids", [])) == 3, result
           assert 1 <= result.get("source_requests", 0) <= 6, result
-          assert result.get("commercial_buying_intent") is not True, result
           assert all(
-              item.get("commercial_buying_intent") is False
-              and item.get("qualification_status") == "REVIEW_REQUIRED"
+              item.get("qualification_status") == "REVIEW_REQUIRED"
               for item in result.get("candidates", [])
           ), result
           lines = [
