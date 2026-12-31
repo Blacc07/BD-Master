@@ -129,6 +129,9 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     assert "tee data/service-prospects-run-report.json" not in workflow
     assert "cat data/autonomous-run-report.json" not in workflow
     assert '2> "$RUNNER_TEMP/autonomous-run.stderr"' in workflow
+    assert "summarize_autonomous_errors.py data/autonomous-run-report.json" in workflow
+    assert "raw diagnostics remain private" in workflow
+    assert "cat data/autonomous-run-report.json" not in workflow
     assert '2> "$RUNNER_TEMP/service-prospects-run.stderr"' in workflow
     assert "portfolio-readiness.stderr" in workflow
     encryption = workflow.index("Encrypt lead and readiness reports for public-repository storage")
