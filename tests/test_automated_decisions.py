@@ -43,6 +43,7 @@ def valid_hft(**overrides):
         "evidence": [
             evidence(claim="company_identity_and_first_party_presence"),
             evidence("https://company.example/markets", claim="market_making_or_hft_activity"),
+            evidence("https://company.example/markets", claim="market_quality_need"),
             evidence("https://company.example/trading", claim="hft_activity"),
             evidence("https://regulator.example/registry", 0.95,
                      "institutional_or_professional_presence"),
