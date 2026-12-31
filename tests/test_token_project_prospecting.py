@@ -158,3 +158,9 @@ def test_market_data_prospect_survives_first_party_website_fetch_failure(monkeyp
     assert report["errors"] == [{
         "token_symbol": "EXM", "stage": "FIRST_PARTY_RESEARCH", "error_type": "RuntimeError",
     }]
+
+
+def test_project_research_candidate_limit_is_bounded_to_200():
+    import pytest
+    with pytest.raises(ValueError, match="between 1 and 200"):
+        research.research_token_project_prospects([], max_candidates=201)
