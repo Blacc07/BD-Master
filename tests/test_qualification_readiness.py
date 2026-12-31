@@ -10,7 +10,7 @@ from bd_master.qualification.readiness import qualification_readiness
 def _hft_metrics():
     names = (
         "liquidity_and_trading_activity", "market_quality_need",
-        "professional_maturity", "buying_signals", "ability_to_pay",
+        "professional_maturity", "market_expansion_activity", "ability_to_pay",
     )
     return {
         name: {
@@ -89,7 +89,7 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
         "market_making_or_hft_activity",
         "institutional_or_professional_presence",
         "commercial_capacity",
-        "buying_signals",
+        "market_expansion_activity",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
     _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control",
