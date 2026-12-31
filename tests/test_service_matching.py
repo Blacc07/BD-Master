@@ -23,6 +23,8 @@ def _evidence(claim, url, excerpt):
 
 def _payment_evidence():
     return [
+        _evidence("company_identity_and_first_party_presence", "https://commerce.example/about",
+                  "Example Commerce is the verified operating company."),
         _evidence("payment_platform_or_checkout_activity", "https://commerce.example/payments",
                   "Example Commerce operates a payment gateway and merchant checkout platform."),
         _evidence("operational_business", "https://commerce.example/about",
@@ -34,6 +36,8 @@ def _payment_evidence():
 
 def _liquidity_evidence():
     return [
+        _evidence("company_identity_and_first_party_presence", "https://project.example/about",
+                  "Example Project is the verified operating company."),
         _evidence("market_making_activity", "https://project.example/markets",
                   "The company operates market making across several digital-asset venues."),
         _evidence("institutional_or_professional_presence", "https://research.example/profile/project",
