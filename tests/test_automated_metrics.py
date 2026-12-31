@@ -41,7 +41,7 @@ def test_hft_metrics_are_created_only_from_matching_verified_claims():
 def test_crypto_payment_metrics_require_their_own_evidence_claims():
     evidence = [
         _evidence("operational_business", "Currently serving business customers."),
-        _evidence("crypto_payment_product_or_infrastructure", "Stablecoin payment API and merchant settlement rails."),
+        _evidence("payment_platform_or_checkout_activity", "Operates a merchant checkout and payment gateway."),
         _evidence("verified_payment_activity", "Independent payment network report confirms settled merchant transactions.", "https://payments-registry.example/activity"),
         _evidence("business_customer_or_merchant_focus", "Supports 2,500 merchants across multiple countries."),
         _evidence("commercial_capacity", "Processed $12 million in payment volume."),
@@ -60,7 +60,7 @@ def test_crypto_payment_metrics_require_their_own_evidence_claims():
     assert metrics["ability_to_pay"]["value"] == 80.0
 
 
-def test_payment_product_disclosure_does_not_create_payment_activity_metric():
+def test_payment_platform_activity_does_not_create_payment_activity_metric():
     evidence = [
         _evidence("crypto_payment_product_or_infrastructure", "Stablecoin payment API and merchant settlement rails."),
         _evidence("business_customer_or_merchant_focus", "Supports merchants across several countries."),
@@ -108,3 +108,12 @@ def test_cex_dex_liquidity_activity_supports_activity_metric_not_market_quality_
     metrics = build_automated_commercial_metrics("market_making_hft", evidence)
     assert set(metrics) == {"liquidity_and_trading_activity"}
     assert metrics["liquidity_and_trading_activity"]["value"] == 70.0
+
+def test_existing_crypto_payment_product_disclosure_does_not_create_integration_fit_metric():
+    evidence = [
+        _evidence("crypto_payment_product_or_infrastructure", "Stablecoin payment API and merchant settlement rails."),
+        _evidence("business_customer_or_merchant_focus", "Supports merchants across several countries."),
+    ]
+    metrics = build_automated_commercial_metrics("crypto_payments", evidence)
+    assert "crypto_payment_fit" not in metrics
+    assert "payment_activity" not in metrics
