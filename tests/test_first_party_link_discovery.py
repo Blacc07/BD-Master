@@ -176,3 +176,48 @@ def test_fetcher_rejects_invalid_category_limits(monkeypatch):
         fetch_discovered_research_pages(
             "https://issuer.example", category_limits={"decision_makers": 4}
         )
+
+
+def test_discovery_finds_procurement_and_external_provider_pages():
+    result = discover("""
+      <a href="/procurement/rfp">Request for Proposal and vendor selection</a>
+      <a href="/partnerships/liquidity">External market-making and liquidity partners</a>
+      <a href="/integrations/stablecoin">Stablecoin payment integration partners</a>
+    """)
+    candidates = result["candidate_urls"]["buying_mandates"]
+    assert len(candidates) == 3
+    assert {item["url"] for item in candidates} == {
+        "https://issuer.example/procurement/rfp",
+        "https://issuer.example/partnerships/liquidity",
+        "https://issuer.example/integrations/stablecoin",
+    }
+
+
+def test_fetcher_accepts_buyer_mandate_page_category(monkeypatch):
+    from bd_master.research import first_party
+
+    monkeypatch.setattr(
+        first_party, "discover_first_party_research_links",
+        lambda *args, **kwargs: {
+            "candidate_urls": {
+                "buying_mandates": [{
+                    "url": "https://issuer.example/procurement/rfp",
+                    "link_text": "Request for Proposal", "match_score": 2,
+                    "status": "UNFETCHED_CANDIDATE",
+                }],
+            },
+        },
+    )
+    observed = []
+    monkeypatch.setattr(
+        first_party, "inspect_first_party_page",
+        lambda website, url, purpose: observed.append((url, purpose)) or {
+            "source_url": url, "page_title": "RFP", "text": "External provider request",
+            "structured_data": [], "retrieved_at": "2026-12-30T10:00:00+00:00",
+        },
+    )
+    result = fetch_discovered_research_pages(
+        "https://issuer.example", include_categories=["buying_mandates"],
+    )
+    assert observed == [("https://issuer.example/procurement/rfp", "buying_mandates")]
+    assert result["candidate_pages_fetched"] == 1

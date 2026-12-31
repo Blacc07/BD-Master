@@ -13,7 +13,9 @@ from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
-from bd_master.research.first_party import inspect_first_party_page
+from bd_master.research.first_party import (
+    fetch_discovered_research_pages, inspect_first_party_page,
+)
 from bd_master.qualification.automated_analyst import (
     ANALYST_PRINCIPAL, sign_automated_decision, verify_automated_decision_signature,
 )
@@ -559,6 +561,56 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
             "qualification_effect": "NONE",
         }
 
+    related_page_research = None
+    related_page_observations = []
+    if page.get("links"):
+        try:
+            related_page_research = fetch_discovered_research_pages(
+                website,
+                max_per_category=1,
+                include_categories=[
+                    "market_activity", "payment_infrastructure", "buying_mandates",
+                ],
+                category_limits={"buying_mandates": 2},
+            )
+            for category, records in related_page_research.get("pages", {}).items():
+                for record in records:
+                    related = record.get("observation")
+                    if record.get("status") == "FETCHED_UNREVIEWED" and isinstance(related, dict):
+                        related_page_observations.append({
+                            **related,
+                            "research_category": category,
+                            "candidate_id": candidate_id,
+                            "signal_id": candidate["signal_id"],
+                            "pipeline": candidate["pipeline"],
+                            "candidate_domain": domain,
+                            "status": "FETCHED_UNREVIEWED",
+                            "review_status": "UNREVIEWED",
+                            "qualification_usable": False,
+                            "qualification_effect": "NONE",
+                        })
+        except Exception as exc:
+            # A secondary page-index failure must not discard a successful
+            # homepage observation or be mistaken for a negative company signal.
+            related_page_research = {
+                "record_type": "FIRST_PARTY_RESEARCH_PAGE_BATCH",
+                "status": "DISCOVERY_FAILED",
+                "error_type": type(exc).__name__,
+                "pages": {},
+                "persisted": False,
+                "qualification_effect": "NONE",
+            }
+
+    identity_candidates_by_key = {}
+    for observed_page in [page, *related_page_observations]:
+        for identity in extract_organization_identity_candidates(observed_page, domain):
+            key = (
+                identity["company_name"].casefold(), identity["official_website"],
+                identity["source_url"], identity["retrieved_at"],
+            )
+            identity_candidates_by_key.setdefault(key, identity)
+    identity_candidates = list(identity_candidates_by_key.values())
+
     observation = {
         "candidate_id": candidate_id,
         "signal_id": candidate["signal_id"],
@@ -572,9 +624,13 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
         "review_status": "UNREVIEWED",
         "qualification_usable": False,
         "qualification_effect": "NONE",
-        "identity_candidates": extract_organization_identity_candidates(page, domain),
+        "related_page_research": related_page_research,
+        "related_page_count": len(related_page_observations),
+        "related_page_observations": related_page_observations,
+        "identity_candidates": identity_candidates,
         "warnings": [
             "A reachable homepage does not prove that the article's domain mention identifies the company.",
+            "Related pages are selected from same-site homepage links and remain unreviewed observations.",
             "JSON-LD organization records are first-party assertions, not independent verification.",
             "Company identity candidates remain unreviewed and cannot qualify a lead.",
         ],
@@ -599,27 +655,40 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
                     UNIQUE(candidate_id,source_url,retrieved_at)
                 )
             """)
-            cursor = connection.execute("""
-                INSERT OR IGNORE INTO new_company_domain_observations(
-                    candidate_id,source_url,page_title,retrieved_at,observation_json,
-                    review_status,qualification_usable,created_at
-                ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)
-            """, (candidate_id, page["source_url"], page["page_title"],
-                  page["retrieved_at"], json.dumps(observation, sort_keys=True), now))
-            inserted = bool(cursor.rowcount)
-            if inserted:
-                connection.execute("""
-                    INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
-                    VALUES(?,?,?,?,?)
+            related_pages_persisted = 0
+            pages_to_persist = [("homepage", page, observation)] + [
+                ("related", related, related) for related in related_page_observations
+            ]
+            for page_kind, observed_page, page_payload in pages_to_persist:
+                cursor = connection.execute("""
+                    INSERT OR IGNORE INTO new_company_domain_observations(
+                        candidate_id,source_url,page_title,retrieved_at,observation_json,
+                        review_status,qualification_usable,created_at
+                    ) VALUES(?,?,?,?,?,'UNREVIEWED',0,?)
                 """, (
-                    candidate["signal_id"], "new_company_homepage_observation_saved", actor,
-                    json.dumps({
-                        "candidate_id": candidate_id,
-                        "candidate_domain": domain,
-                        "source_url": page["source_url"],
-                        "qualification_usable": False,
-                    }, sort_keys=True), now,
+                    candidate_id, observed_page["source_url"], observed_page["page_title"],
+                    observed_page["retrieved_at"], json.dumps(page_payload, sort_keys=True), now,
                 ))
+                if cursor.rowcount:
+                    if page_kind == "homepage":
+                        inserted = True
+                        action = "new_company_homepage_observation_saved"
+                    else:
+                        related_pages_persisted += 1
+                        action = "new_company_related_page_observation_saved"
+                    connection.execute("""
+                        INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                        VALUES(?,?,?,?,?)
+                    """, (
+                        candidate["signal_id"], action, actor,
+                        json.dumps({
+                            "candidate_id": candidate_id,
+                            "candidate_domain": domain,
+                            "source_url": observed_page["source_url"],
+                            "research_category": page_payload.get("research_category", "homepage"),
+                            "qualification_usable": False,
+                        }, sort_keys=True), now,
+                    ))
             for identity in observation["identity_candidates"]:
                 cursor = connection.execute("""
                     INSERT OR IGNORE INTO new_company_identity_candidates(
@@ -655,6 +724,8 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
         **observation,
         "persisted": persist,
         "newly_persisted": inserted,
+        "related_pages_researched": len(related_page_observations),
+        "related_pages_persisted": related_pages_persisted if persist else 0,
         "identity_candidates_persisted": identity_inserted,
         "qualification_effect": "NONE",
     }
