@@ -12,6 +12,7 @@ from bd_master.research.crypto_payment_activity import assess_crypto_payment_fir
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.company_prospect_report import build_company_prospect_report
 from bd_master.models import Pipeline
+from bd_master.new_company_research import research_candidate as research_new_company_domain_candidate
 
 _CATEGORIES = ["market_activity", "payment_infrastructure"]
 
@@ -370,11 +371,98 @@ def build_discovered_domain_prospect_report(
     } for item in identities]
     report = _assemble_company_service_prospect_report(
         companies, limit=limit,
-        record_type="DISCOVERED_DOMAIN_UNIFIED_PROSPECT_REPORT",
+        record_type="UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
     )
+    identity_by_key = {
+        (item["company_name"].casefold(), item["official_website"].casefold()): item
+        for item in identities
+    }
+    for company in report["companies"]:
+        identity = identity_by_key.get((
+            company["company_name"].casefold(), company["official_website"].casefold()
+        ))
+        if identity:
+            company["company_identity_status"] = "UNREVIEWED_FIRST_PARTY_JSONLD_IDENTITY_CANDIDATE"
+            company["identity_candidate_id"] = identity["identity_candidate_id"]
+            company["domain_candidate_id"] = identity["candidate_id"]
+            company["candidate_domain"] = identity["candidate_domain"]
+            company["source_pipeline"] = identity["pipeline"]
+            company["identity_evidence"] = {
+                "source_url": identity["source_url"],
+                "retrieved_at": identity["retrieved_at"],
+                "source_type": identity["source_type"],
+                "legal_name": identity["legal_name"],
+                "organization_types": identity["organization_types"],
+                "review_status": identity["review_status"],
+                "qualification_usable": False,
+            }
+            if company["company_prospect_status"] == "COMPANY_SERVICE_RESEARCH_ONLY":
+                company["company_prospect_status"] = "UNREVIEWED_COMPANY_IDENTITY_RESEARCH_ONLY"
     report["identity_research"] = {
         "identity_candidates_loaded": len(identities),
         "company_records_created": 0,
+        "identity_approval_required_for_company_registration": True,
         "qualification_effect": "NONE",
     }
+    report["qualification_effect"] = "NONE"
+    report["qualification_usable"] = False
+    report["outreach_sent"] = False
     return report
+
+
+def research_unreviewed_domain_candidates(
+    database_path: str, *, limit: int = 50, actor: str = "domain_prospect_research",
+    pipeline: str | None = None,
+) -> dict:
+    """Fetch unreviewed domain candidates and save non-qualifying identity observations."""
+    import sqlite3
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ValueError("limit must be between 1 and 100")
+    if not isinstance(actor, str) or not actor.strip():
+        raise ValueError("actor must be a non-empty string")
+    selected_pipeline = Pipeline(pipeline).value if pipeline is not None else None
+    connection = sqlite3.connect(database_path)
+    try:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='new_company_candidates'"
+        ).fetchone()
+        if not exists:
+            return {
+                "candidate_count": 0, "researched_count": 0,
+                "identity_candidates_found": 0, "fetch_failed_count": 0,
+                "results": [], "persisted": True, "qualification_effect": "NONE",
+                "outreach_sent": False,
+            }
+        rows = connection.execute("""
+            SELECT candidate_id FROM new_company_candidates
+            WHERE status='DOMAIN_MENTION_CANDIDATE'
+              AND review_status='UNREVIEWED'
+              AND qualification_usable=0
+              AND (? IS NULL OR pipeline=?)
+            ORDER BY candidate_id DESC LIMIT ?
+        """, (selected_pipeline, selected_pipeline, limit)).fetchall()
+        candidate_ids = [row[0] for row in rows]
+    finally:
+        connection.close()
+    results = [
+        research_new_company_domain_candidate(
+            database_path, candidate_id, persist=True, actor=actor,
+        )
+        for candidate_id in candidate_ids
+    ]
+    return {
+        "candidate_count": len(candidate_ids),
+        "researched_count": sum(
+            item.get("status") in {"FETCHED_UNREVIEWED", "SKIPPED_RECENTLY_RESEARCHED"}
+            for item in results
+        ),
+        "identity_candidates_found": sum(
+            item.get("identity_candidates_persisted", item.get("identity_candidates_available", 0))
+            for item in results
+        ),
+        "fetch_failed_count": sum(item.get("status") == "FETCH_FAILED" for item in results),
+        "results": results,
+        "persisted": True,
+        "qualification_effect": "NONE",
+        "outreach_sent": False,
+    }
