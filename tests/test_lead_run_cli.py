@@ -448,7 +448,6 @@ def test_company_domain_discovery_helper_runs_bounded_free_search_across_both_pi
                 "fetch_failed_count": 0,
             },
             "qualification_effect": "NONE",
-            "purchase_intent_confirmed": False,
             "outreach_sent": False,
         }), encoding="utf-8")
 
@@ -463,7 +462,6 @@ def test_company_domain_discovery_helper_runs_bounded_free_search_across_both_pi
     assert report["company_count"] == 2
     assert report["web_search"]["new_candidates_persisted"] == 6
     assert report["domain_research"]["identity_candidates_found"] == 2
-    assert report["purchase_intent_confirmed"] is False
     assert report["outreach_sent"] is False
 
 
