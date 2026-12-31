@@ -329,10 +329,11 @@ class PublicTokenDiscovery:
                 "cmc_token_id": _nonnegative(row.get("cid")),
                 "price_usd": _nonnegative(row.get("pu")),
                 "price_change_24h_pct": _number(row.get("pc24h")),
-                "volume_24h_usd": _nonnegative(row.get("v24h")),
+                "dex_market_volume_24h_usd": _nonnegative(row.get("v24h")),
                 "fdv_usd": _nonnegative(row.get("fdv")),
                 "market_cap_usd": _nonnegative(row.get("mc")),
-                "liquidity_usd": _nonnegative(row.get("liq")),
+                "dex_market_liquidity_usd": _nonnegative(row.get("liq")),
+                "cmc_dex_metric_scope": "TOKEN_DEX_SEARCH_AGGREGATE",
                 "unique_traders_24h": _nonnegative(row.get("ut24h")),
             },
             "qualification_usable": False,
@@ -413,8 +414,8 @@ class PublicTokenDiscovery:
             "market_observations": {
                 "dex": _text(row.get("dexId"), 80),
                 "pair_address": _text(row.get("pairAddress"), 200),
-                "liquidity_usd": _nonnegative(liquidity.get("usd")),
-                "volume_24h_usd": _nonnegative(volume.get("h24")),
+                "dex_pool_liquidity_usd": _nonnegative(liquidity.get("usd")),
+                "dex_pool_volume_24h_usd": _nonnegative(volume.get("h24")),
                 "fdv_usd": _nonnegative(row.get("fdv")),
                 "market_cap_usd": _nonnegative(row.get("marketCap")),
                 "pair_created_at_ms": _nonnegative(row.get("pairCreatedAt")),
@@ -448,7 +449,8 @@ class PublicTokenDiscovery:
                 "pool_address": _text(attrs.get("address"), 200),
                 "pool_created_at": _text(attrs.get("pool_created_at"), 80),
                 "reserve_usd": _nonnegative(attrs.get("reserve_in_usd")),
-                "volume_24h_usd": _nonnegative(
+                "dex_pool_liquidity_usd": _nonnegative(attrs.get("reserve_in_usd")),
+                "dex_pool_volume_24h_usd": _nonnegative(
                     (attrs.get("volume_usd") or {}).get("h24")
                     if isinstance(attrs.get("volume_usd"), dict) else None
                 ),
