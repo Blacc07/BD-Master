@@ -27,7 +27,6 @@ MAX_EVIDENCE_AGE = {
     "market_making_activity": timedelta(days=90),
     "hft_activity": timedelta(days=90),
     "buying_signals": timedelta(days=90),
-    "external_buying_mandate": timedelta(days=90),
     "institutional_or_professional_presence": timedelta(days=180),
     "operational_business": timedelta(days=180),
     "crypto_payment_product_or_infrastructure": timedelta(days=90),
@@ -53,7 +52,6 @@ CHECK_EVIDENCE_CLAIMS = {
         "active_market_activity": "market_making_or_hft_activity",
         "professional_market_presence": "institutional_or_professional_presence",
         "commercial_capacity": "commercial_capacity",
-        "external_buying_mandate": "external_buying_mandate",
     },
     "crypto_payments": {
         "operational_business": "operational_business",
@@ -152,7 +150,6 @@ class AutomatedDecision:
     pipeline: str
     status: str
     submission_eligible: bool
-    buyer_mandate_evidence_present: bool
     opportunity_score: float
     evidence_confidence: float
     confidence_band: str
@@ -451,18 +448,10 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
     elif opportunity_score < MEDIUM_OPPORTUNITY_SCORE:
         status = "MONITOR"
         reasons.append("Commercial opportunity is below the medium-priority threshold")
-    elif "external_buying_mandate" not in claims_present:
-        # Activity, capacity, or a provider's own sales activity is not evidence
-        # that this company wants to procure our services. Keep it monitor-only.
-        status = "MONITOR"
-        reasons.append(
-            "No explicit external buying mandate is recorded; market activity alone "
-            "cannot qualify a prospective buyer"
-        )
     else:
         status = "QUALIFIED_HIGH" if opportunity_score >= HIGH_OPPORTUNITY_SCORE else "QUALIFIED_MEDIUM"
         eligible = True
-        reasons.append("Identity verified; all mandatory checks passed; external buyer mandate, confidence and commercial thresholds met")
+        reasons.append("Identity verified; all mandatory checks passed; confidence and commercial thresholds met")
 
     if identity == "INVALID" and not identity_invalid_definitive and not definitive_failure:
         reasons.append("Identity invalidity was supplied without definitive corroboration; treated as unknown")
@@ -473,7 +462,6 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
         pipeline=pipeline,
         status=status,
         submission_eligible=eligible,
-        buyer_mandate_evidence_present=("external_buying_mandate" in claims_present),
         opportunity_score=opportunity_score,
         evidence_confidence=confidence,
         confidence_band=confidence_band,
