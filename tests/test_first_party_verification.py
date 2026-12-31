@@ -417,3 +417,27 @@ def test_vendor_marketing_is_not_a_buyer_mandate():
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "crypto_payment_product_or_infrastructure" in claims
     assert "external_buying_mandate" not in claims
+
+@pytest.mark.parametrize(
+    ("company", "pipeline", "statement"),
+    [
+        (
+            _company(), "market_making_hft",
+            "Example Market Makers is seeking an external market maker for our exchange.",
+        ),
+        (
+            {"company_id": "co-pay", "name": "Example Pay", "website": "https://pay.example"},
+            "crypto_payments",
+            "Example Pay is seeking an external stablecoin payment processor for merchant checkout.",
+        ),
+    ],
+)
+def test_first_party_verification_extracts_explicit_external_buyer_mandates(company, pipeline, statement):
+    result = verify_first_party_page(
+        company,
+        _page(statement, url=company["website"] + "/procurement"),
+        pipeline,
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "external_buying_mandate" in claims
