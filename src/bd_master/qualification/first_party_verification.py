@@ -108,14 +108,6 @@ _PATTERNS = {
             r"\bcryptocurrency payment processing\b",
             r"\bprocess(?:es|ing)? crypto payments?\b",
             r"\bstablecoin payment rails?\b",
-            r"\bmerchant settlement\b",
-            r"\bbusiness payouts?\b",
-            r"\bpayment API\b",
-        ),
-        "crypto_payment_integration_intent": (
-            r"\b(?:plan(?:s|ning)?|intend(?:s|ing)?|aim(?:s|ing)?|seek(?:s|ing)?|looking|preparing)\s+to\s+(?:integrate|add|support|accept)\s+(?:crypto|cryptocurrency|stablecoin) payments?\b",
-            r"\b(?:announced|announcing)\s+(?:plans|an intention)\s+to\s+(?:integrate|add|support|accept)\s+(?:crypto|cryptocurrency|stablecoin) payments?\b",
-            r"\b(?:crypto|stablecoin) payment integration (?:is )?(?:planned|on our roadmap|coming soon)\b",
         ),
         "business_customer_or_merchant_focus": (
             r"\bmerchants?\b",
@@ -150,7 +142,7 @@ _NEGATION = re.compile(
     r"(?:\W+\w+){0,5}\W*$",
     re.IGNORECASE,
 )
-_BUYER_SEEKING_CONTEXT = re.compile(
+_EXTERNAL_PROVIDER_REQUEST_CONTEXT = re.compile(
     r"\b(?:seeking|looking for|evaluating|selecting|procuring|requesting|"
     r"inviting proposals from)\b(?:\W+\w+){0,8}\W*$",
     re.IGNORECASE,
@@ -208,7 +200,7 @@ def _find_claims(text: str, pipeline: str, company_name: str | None = None) -> l
                         "hft_activity", "cex_dex_liquidity_management",
                         "payment_platform_or_checkout_activity",
                     }
-                    and _BUYER_SEEKING_CONTEXT.search(prefix)
+                    and _EXTERNAL_PROVIDER_REQUEST_CONTEXT.search(prefix)
                 ):
                     continue
                 left, right = max(0, match.start() - 180), min(len(text), match.end() + 180)
