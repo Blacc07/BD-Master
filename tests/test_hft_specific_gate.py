@@ -19,8 +19,8 @@ def _payload(*, hft_activity=False):
         _evidence("market_making_activity", "https://maker.example/markets", "Provides market making."),
         _evidence("institutional_or_professional_presence", "https://registry.example/entity", "Professional market participant."),
         _evidence("commercial_capacity", "https://registry.example/capacity", "Commercial capacity verified."),
-        _evidence("market_expansion_activity", "https://maker.example/buying", "Seeking liquidity partners."),
-        _evidence("external_buying_mandate", "https://maker.example/procurement", "Seeking an external market-making provider."),
+        _evidence("market_expansion_activity", "https://maker.example/markets", "The company is expanding to new CEX and DEX venues."),
+        _evidence("market_quality_need", "https://maker.example/markets", "The company reports thin liquidity and wide bid-ask spreads."),
     ]
     if hft_activity:
         evidence.append(_evidence(
@@ -63,13 +63,13 @@ def _payload(*, hft_activity=False):
     }
 
 
-def test_market_making_buyer_does_not_need_hft_account_control_evidence():
+def test_market_making_activity_does_not_require_hft_account_control_evidence():
     decision = evaluate_candidate(_payload(hft_activity=False))
     assert decision.status == "QUALIFIED_HIGH"
     assert decision.submission_eligible is True
 
 
-def test_hft_buyer_still_needs_independent_account_and_trading_evidence():
+def test_hft_activity_still_needs_independent_account_and_trading_evidence():
     decision = evaluate_candidate(_payload(hft_activity=True))
     assert decision.status == "MONITOR"
     assert decision.submission_eligible is False
