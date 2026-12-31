@@ -1261,9 +1261,12 @@ def _run_lead_run(args) -> None:
         "outreach_authorized": False,
         "qualification_note": (
             "Qualified submissions passed the reviewed-evidence qualification gates. "
-            "Service-prospect candidates are a separate review queue and must not be "
-            "presented as qualified submissions. Multichain token dossiers are a separate "
-            "research-only queue; they do not establish issuer ownership or company qualification."
+            "Service-prospect candidates are a separate research queue and must not be "
+            "presented as qualified submissions. Token market-gap prospects can auto-qualify "
+            "without human approval when configured objective thresholds are met; a company-level "
+            "prospect still requires first-party exact chain/address and company-role attribution. "
+            "Market fit does not establish buyer intent. Full multichain token dossiers are a "
+            "separate research-only queue and do not establish issuer ownership by themselves."
         ),
     }
     if not args.export_prospects_jsonl:
