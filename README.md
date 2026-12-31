@@ -421,3 +421,8 @@ BD Master keeps two concepts separate:
 Generic hiring, token launch/listing, market expansion, product roadmaps, provider-side marketing, vendor-announced partnerships, or a company merely describing its existing product cannot establish a buying mandate. Missing mandate evidence means buyer intent is unknown; it does not invalidate an otherwise qualified prospect.
 
 The mandate evidence remains available to downstream prioritisation and reporting. It does not trigger outreach, and it does not become a prerequisite for lead discovery or automatic business-weakness qualification.
+
+## Multi-chain crypto research
+
+The initial 13-network research CLI supports public token-profile discovery and exact-address DEX snapshots. These commands are read-only; dry-run does not open the database, and market observations do not automatically qualify companies or create buyer intent. Snapshot collection also supports an optional SQLite-backed provider quota gate that reserves request capacity before outbound calls and fails closed when a configured limit is exhausted. See the [multi-chain architecture diagram](docs/multichain-architecture.md), [multi-chain CLI guide](docs/multichain-cli.md), and [provider integration matrix](docs/multichain-provider-integration-matrix.md) for data boundaries, actual network coverage and limitations.
+

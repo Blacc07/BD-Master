@@ -1,0 +1,369 @@
+import pytest
+
+from bd_master.research.priority_chain_dex import (
+    PRIORITY_CHAIN_SLUGS, PriorityChainDexResearch,
+)
+
+
+EXPECTED = {
+    "eip155:1": "ethereum",
+    "solana": "solana",
+    "eip155:56": "bsc",
+    "eip155:8453": "base",
+    "eip155:42161": "arbitrum",
+    "eip155:137": "polygon",
+    "tron": "tron",
+    "eip155:43114": "avalanche",
+    "ton": "ton",
+    "sui": "sui",
+    "aptos": "aptos",
+    "eip155:10": "optimism",
+    "hyperliquid": "hyperliquid",
+}
+
+
+class FakeDex:
+    def __init__(self):
+        self.calls = []
+
+    def fetch_pairs(self, slug, token):
+        self.calls.append((slug, token))
+        return {"pairs": [], "pair_count": 0, "source_url": "https://api.dexscreener.com/test"}
+
+
+def test_priority_scope_is_exactly_the_13_requested_networks():
+    assert PRIORITY_CHAIN_SLUGS == EXPECTED
+
+
+@pytest.mark.parametrize("network_id,slug", EXPECTED.items())
+def test_priority_network_routes_to_explicit_provider_slug(network_id, slug):
+    fake = FakeDex()
+    result = PriorityChainDexResearch(fake).fetch_token_pairs(network_id, "asset-address-123456789012")
+    assert fake.calls == [(slug, "asset-address-123456789012")]
+    assert result["network_id"] == network_id
+    assert result["coverage_status"] == "PARTIALLY_SUPPORTED"
+    assert "automatic token discovery" in result["not_covered"]
+
+
+def test_unknown_or_non_priority_network_never_falls_back_to_another_slug():
+    with pytest.raises(ValueError, match="outside"):
+        PriorityChainDexResearch(FakeDex()).fetch_token_pairs("bitcoin", "some-token-address")
+
+
+def test_hyperliquid_dex_scope_separates_native_perpetual_adapter():
+    fake = FakeDex()
+    result = PriorityChainDexResearch(fake).fetch_token_pairs(
+        "hyperliquid", "0x" + "a" * 40
+    )
+    assert any("native perpetual" in item for item in result["not_covered"])
+    assert PriorityChainDexResearch(FakeDex()).fetch_hyperliquid_perpetual_observations.__doc__
+
+
+def test_priority_discovery_uses_only_requested_networks_and_marks_signal_scope():
+    class FakeDiscovery:
+        def __init__(self):
+            self.calls = []
+
+        def discover(self, slugs, *, include_boosts=True):
+            self.calls.append((slugs, include_boosts))
+            return {"candidates": [], "candidate_count": 0}
+
+    fake = FakeDiscovery()
+    result = PriorityChainDexResearch(FakeDex(), fake).discover_candidates(
+        ["eip155:1", "solana"], include_boosts=False
+    )
+    assert fake.calls == [(["ethereum", "solana"], False)]
+    assert result["network_ids"] == ["eip155:1", "solana"]
+    assert result["coverage_status"] == "PARTIALLY_SUPPORTED"
+
+
+def test_priority_discovery_validates_all_networks_before_calling_provider():
+    class FakeDiscovery:
+        called = False
+
+        def discover(self, *args, **kwargs):
+            self.called = True
+            return {}
+
+    fake = FakeDiscovery()
+    with pytest.raises(ValueError):
+        PriorityChainDexResearch(FakeDex(), fake).discover_candidates(
+            ["eip155:1", "bitcoin"]
+        )
+    assert fake.called is False
+
+
+def test_priority_dex_results_normalize_to_provenance_rich_observations():
+    class ObservationDex:
+        def fetch_pairs(self, slug, token):
+            return {
+                "observed_at": "2026-12-29T12:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/" + token,
+                "pairs": [{
+                    "dex_id": "uniswap",
+                    "pair_address": "0x" + "b" * 40,
+                    "pair_url": "https://dexscreener.com/ethereum/pair",
+                    "liquidity_usd": 120000.0,
+                    "volume_24h_usd": 45000.0,
+                    "buys_24h": 100,
+                    "sells_24h": 80,
+                    "price_usd": "1.25",
+                }],
+            }
+
+    research = PriorityChainDexResearch(ObservationDex())
+    rows = research.fetch_market_observations("eip155:1", "0x" + "a" * 40)
+    assert {row.metric_name for row in rows} == {
+        "dex_pool_liquidity_usd", "dex_volume_24h_usd",
+        "dex_buys_24h", "dex_sells_24h", "dex_price_usd",
+    }
+    assert all(row.network_id == "eip155:1" for row in rows)
+    assert all(row.provider_id == "dexscreener" for row in rows)
+    assert all(row.verification_status == "UNVERIFIED" for row in rows)
+    assert all(row.source_url.startswith("https://dexscreener.com/") for row in rows)
+    volume = next(row for row in rows if row.metric_name == "dex_volume_24h_usd")
+    assert volume.period_start == "2026-12-28T12:00:00+00:00"
+    assert volume.value == 45000.0
+
+
+def test_priority_dex_normalization_preserves_missing_metrics_as_absent():
+    class PartialDex:
+        def fetch_pairs(self, slug, token):
+            return {
+                "observed_at": "2026-12-29T12:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/test",
+                "pairs": [{"dex_id": "raydium", "pair_address": "pool-1",
+                           "liquidity_usd": None, "volume_24h_usd": 0,
+                           "buys_24h": None, "sells_24h": None, "price_usd": None}],
+            }
+
+    rows = PriorityChainDexResearch(PartialDex()).fetch_market_observations(
+        "solana", "So11111111111111111111111111111111111111112"
+    )
+    assert len(rows) == 1
+    assert rows[0].metric_name == "dex_volume_24h_usd"
+    assert rows[0].value == 0
+
+
+def test_priority_research_routes_hyperliquid_perpetuals_to_native_adapter():
+    class FakeHyperliquid:
+        def __init__(self):
+            self.coins = []
+
+        def fetch_observations(self, coin):
+            self.coins.append(coin)
+            return ["native-perp-observation"]
+
+    native = FakeHyperliquid()
+    research = PriorityChainDexResearch(FakeDex(), hyperliquid_adapter=native)
+    assert research.fetch_hyperliquid_perpetual_observations("BTC") == [
+        "native-perp-observation"
+    ]
+    assert native.coins == ["BTC"]
+
+
+def test_priority_research_routes_evm_contract_observations():
+    class FakeEVM:
+        def __init__(self):
+            self.calls = []
+
+        def fetch_token_observations(self, network_id, address):
+            self.calls.append((network_id, address))
+            return ["evm-contract-observation"]
+
+    evm = FakeEVM()
+    research = PriorityChainDexResearch(FakeDex(), evm_adapter=evm)
+    address = "0x" + "a" * 40
+    assert research.fetch_evm_token_observations("eip155:8453", address) == [
+        "evm-contract-observation"
+    ]
+    assert evm.calls == [("eip155:8453", address)]
+
+
+def test_priority_research_rejects_non_evm_chain_for_evm_contract_adapter():
+    research = PriorityChainDexResearch(FakeDex())
+    with pytest.raises(ValueError, match="EVM network"):
+        research.fetch_evm_token_observations("solana", "0x" + "a" * 40)
+
+
+def test_priority_research_routes_solana_to_native_rpc_adapter():
+    class FakeSolana:
+        def __init__(self):
+            self.mints = []
+        def fetch_token_observations(self, mint):
+            self.mints.append(mint)
+            return ["solana-native-observation"]
+
+    native = FakeSolana()
+    research = PriorityChainDexResearch(FakeDex(), solana_adapter=native)
+    assert research.fetch_solana_token_observations("So11111111111111111111111111111111111111112") == [
+        "solana-native-observation"
+    ]
+    assert native.mints == ["So11111111111111111111111111111111111111112"]
+
+
+def test_priority_research_routes_sui_to_native_rpc_adapter():
+    class FakeSui:
+        def __init__(self):
+            self.coin_types = []
+        def fetch_coin_observations(self, coin_type):
+            self.coin_types.append(coin_type)
+            return ["sui-native-observation"]
+
+    native = FakeSui()
+    research = PriorityChainDexResearch(FakeDex(), sui_adapter=native)
+    assert research.fetch_sui_coin_observations("0x2::sui::SUI") == [
+        "sui-native-observation"
+    ]
+    assert native.coin_types == ["0x2::sui::SUI"]
+
+
+def test_priority_research_routes_aptos_to_native_rest_adapter():
+    class FakeAptos:
+        def __init__(self):
+            self.coin_types = []
+        def fetch_coin_observations(self, coin_type):
+            self.coin_types.append(coin_type)
+            return ["aptos-native-observation"]
+
+    native = FakeAptos()
+    research = PriorityChainDexResearch(FakeDex(), aptos_adapter=native)
+    assert research.fetch_aptos_coin_observations("0x1::aptos_coin::AptosCoin") == [
+        "aptos-native-observation"
+    ]
+    assert native.coin_types == ["0x1::aptos_coin::AptosCoin"]
+
+
+def test_priority_research_routes_ton_account_observations():
+    class FakeTON:
+        def __init__(self):
+            self.addresses = []
+        def fetch_account_observations(self, address):
+            self.addresses.append(address)
+            return ["ton-account-observation"]
+    native = FakeTON()
+    research = PriorityChainDexResearch(FakeDex(), ton_adapter=native)
+    address = "0:" + "a" * 64
+    assert research.fetch_ton_account_observations(address) == ["ton-account-observation"]
+    assert native.addresses == [address]
+
+
+def test_priority_research_routes_tron_account_observations():
+    class FakeTRON:
+        def __init__(self):
+            self.addresses = []
+        def fetch_account_observations(self, address):
+            self.addresses.append(address)
+            return ["tron-account-observation"]
+    native = FakeTRON()
+    research = PriorityChainDexResearch(FakeDex(), tron_adapter=native)
+    address = "41" + "a" * 40
+    assert research.fetch_tron_account_observations(address) == ["tron-account-observation"]
+    assert native.addresses == [address]
+
+
+def test_priority_research_exposes_kraken_as_independent_cex_source():
+    class FakeKraken:
+        def __init__(self):
+            self.calls = []
+        def fetch_snapshot(self, pair, depth=100):
+            self.calls.append((pair, depth))
+            return {"provider_id": "kraken-public-spot", "pair": pair}
+    native = FakeKraken()
+    research = PriorityChainDexResearch(FakeDex(), kraken_adapter=native)
+    assert research.fetch_kraken_spot_snapshot("XBTUSD", depth=25) == {
+        "provider_id": "kraken-public-spot", "pair": "XBTUSD",
+    }
+    assert native.calls == [("XBTUSD", 25)]
+
+
+def test_priority_research_exposes_coinbase_as_second_cex_source():
+    class FakeCoinbase:
+        def __init__(self):
+            self.products = []
+        def fetch_snapshot(self, product_id):
+            self.products.append(product_id)
+            return {"provider_id": "coinbase-exchange-public", "product_id": product_id}
+    native = FakeCoinbase()
+    research = PriorityChainDexResearch(FakeDex(), coinbase_adapter=native)
+    assert research.fetch_coinbase_spot_snapshot("ETH-USD") == {
+        "provider_id": "coinbase-exchange-public", "product_id": "ETH-USD",
+    }
+    assert native.products == ["ETH-USD"]
+
+
+def test_priority_research_routes_aptos_fungible_asset_observations():
+    class FakeAptos:
+        def __init__(self):
+            self.addresses = []
+        def fetch_fungible_asset_observations(self, address):
+            self.addresses.append(address)
+            return ["aptos-fa-observation"]
+    native = FakeAptos()
+    research = PriorityChainDexResearch(FakeDex(), aptos_adapter=native)
+    address = "0xabc"
+    assert research.fetch_aptos_fungible_asset_observations(address) == ["aptos-fa-observation"]
+    assert native.addresses == [address]
+
+
+def test_priority_research_persists_dex_observations_without_qualification_side_effects():
+    class ObservationDex:
+        def fetch_pairs(self, slug, token):
+            return {
+                "observed_at": "2026-12-30T03:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/" + token,
+                "pairs": [{
+                    "dex_id": "uniswap",
+                    "pair_address": "0x" + "b" * 40,
+                    "pair_url": "https://dexscreener.com/ethereum/pair",
+                    "liquidity_usd": 120000.0,
+                    "volume_24h_usd": 45000.0,
+                    "buys_24h": 100,
+                    "sells_24h": 80,
+                    "price_usd": 1.25,
+                }],
+            }
+
+    class EvidenceStore:
+        def __init__(self):
+            self.saved = None
+        def save_market_observations(self, observations):
+            self.saved = observations
+            return list(range(101, 101 + len(observations)))
+
+    store = EvidenceStore()
+    research = PriorityChainDexResearch(ObservationDex())
+    ids = research.persist_dex_market_observations(
+        store, "eip155:1", "0x" + "a" * 40
+    )
+    assert len(ids) == 5
+    assert ids == [101, 102, 103, 104, 105]
+    assert len(store.saved) == 5
+    assert all(row.verification_status == "UNVERIFIED" for row in store.saved)
+
+
+def test_priority_research_does_not_persist_empty_dex_response_as_zero():
+    class EmptyDex:
+        def fetch_pairs(self, slug, token):
+            return {
+                "observed_at": "2026-12-30T03:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/" + token,
+                "pairs": [],
+            }
+
+    class EvidenceStore:
+        def save_market_observations(self, observations):
+            raise AssertionError("empty results must not be persisted")
+
+    research = PriorityChainDexResearch(EmptyDex())
+    assert research.persist_dex_market_observations(
+        EvidenceStore(), "eip155:1", "0x" + "a" * 40
+    ) == []
+
+
+def test_priority_research_requires_repository_persistence_contract():
+    research = PriorityChainDexResearch(FakeDex())
+    with pytest.raises(ValueError, match="repository"):
+        research.persist_dex_market_observations(
+            object(), "eip155:1", "0x" + "a" * 40
+        )
