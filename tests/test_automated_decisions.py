@@ -377,3 +377,19 @@ def test_market_activity_can_qualify_without_external_procurement_evidence():
     result = evaluate_candidate(payload)
     assert result.status == "QUALIFIED_HIGH"
     assert result.submission_eligible is True
+
+def test_cex_dex_liquidity_activity_can_satisfy_market_activity_gate_without_hft_claim():
+    payload = valid_hft()
+    payload["evidence"] = [
+        item for item in payload["evidence"] if item["claim"] not in {
+            "market_making_or_hft_activity", "hft_activity",
+        }
+    ]
+    payload["evidence"].append(
+        evidence("https://company.example/liquidity", claim="cex_dex_liquidity_management")
+    )
+    payload["commercial_metrics"]["liquidity_and_trading_activity"]["source_url"] = "https://company.example/liquidity"
+    payload["commercial_metrics"].pop("market_quality_need", None)
+    result = evaluate_candidate(payload)
+    assert result.status in {"QUALIFIED_HIGH", "QUALIFIED_MEDIUM"}
+    assert result.submission_eligible is True
