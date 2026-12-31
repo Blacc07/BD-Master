@@ -1150,6 +1150,10 @@ def _run_company_domain_discovery_for_lead_run(args) -> dict:
         report = json.loads(report_path.read_text(encoding="utf-8"))
 
     identity = report.get("identity_research", {})
+    if identity.get("company_records_created", 0) != 0:
+        raise RuntimeError("company-domain discovery must not register company records")
+    if report.get("purchase_intent_confirmed") is True or report.get("outreach_sent") is True:
+        raise RuntimeError("company-domain discovery must not infer purchase intent or send outreach")
     contacts = report.get("contact_research", {})
     services = report.get("service_research", {})
     web_search = report.get("web_search", {})
