@@ -160,7 +160,7 @@ def research_registered_company_services(
         item["activity_based_service_fit_candidate"] = bool(
             item["hft_activity_observed"]
             or item["market_quality_concern_observed"]
-            or item["payment_platform_activity_observed"]
+            or bool(item["integration_fit_review_candidates"])
         )
         item["service_provider_or_competitor_candidate"] = bool(
             item["crypto_payment_support_observed"]
@@ -189,7 +189,7 @@ def research_registered_company_services(
         priority = (
             60 if item["market_quality_concern_observed"] else
             50 if item["hft_activity_observed"] else
-            40 if item["payment_platform_activity_observed"] else
+            40 if item["integration_fit_review_candidates"] else
             25 if item["market_expansion_activity_observed"] else
             10 if item["service_provider_or_competitor_candidate"] else 0
         )
@@ -198,7 +198,7 @@ def research_registered_company_services(
         item["research_priority_reason"] = (
             "First-party market-quality concern requiring market-data corroboration" if item["market_quality_concern_observed"] else
             "First-party trading activity requiring independent company and market verification" if item["hft_activity_observed"] else
-            "Operating B2B payment platform; crypto-support status requires full product-documentation review" if item["payment_platform_activity_observed"] else
+            "Operating B2B payment platform with crypto support not observed in bounded review; full product-documentation review required" if item["integration_fit_review_candidates"] else
             "Market expansion activity; no market weakness inferred" if item["market_expansion_activity_observed"] else
             "Existing service-provider activity; review as provider/competitor, not an integration gap" if item["service_provider_or_competitor_candidate"] else
             "No relevant first-party activity found in pages reviewed"
