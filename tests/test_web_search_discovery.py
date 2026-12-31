@@ -243,3 +243,104 @@ def test_discovery_reports_safe_provider_error_code_and_endpoint_diagnostics():
     assert item["endpoint_errors"]["html"]["http_status"] == 403
     assert item["endpoint_errors"]["lite"]["error_code"] == "network_error"
     assert "sensitive" not in repr(item)
+
+
+GOOGLE_NEWS_SAMPLE = b"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+  <item>
+    <title>Acme Exchange expands spot markets and seeks liquidity partners</title>
+    <link>https://news.google.com/rss/articles/example-id</link>
+    <description><![CDATA[Acme announced expansion. <a href="https://acme.example/news/liquidity">Company announcement</a>]]></description>
+  </item>
+</channel></rss>"""
+
+
+def test_google_news_rss_fallback_returns_source_linked_results_after_ddg_block():
+    calls = []
+
+    def fail_html(endpoint, query):
+        calls.append(("ddg", endpoint))
+        raise HTTPError(endpoint, 403, "Forbidden", {}, None)
+
+    def rss(query):
+        calls.append(("rss", query))
+        return GOOGLE_NEWS_SAMPLE, "https://news.google.com/rss/search?q=market+making"
+
+    rows = DuckDuckGoSearchProvider(fetch_html=fail_html, fetch_rss=rss).search(
+        "crypto market maker", limit=5,
+    )
+
+    assert len(rows) == 1
+    assert rows[0]["source"] == "Google News RSS"
+    assert rows[0]["feed_url"].startswith("https://news.google.com/rss/search?")
+    assert rows[0]["url"] == "https://news.google.com/rss/articles/example-id"
+    assert "https://acme.example/news/liquidity" in rows[0]["snippet"]
+    assert calls == [
+        ("ddg", HTML_ENDPOINT),
+        ("ddg", LITE_ENDPOINT),
+        ("rss", "crypto market maker"),
+    ]
+
+
+def test_google_news_rss_fallback_is_bounded_and_rejects_unsafe_xml():
+    from bd_master.discovery.web_search import _parse_google_news_rss
+
+    with pytest.raises(WebSearchUnavailable) as caught:
+        _parse_google_news_rss(
+            b"<!DOCTYPE rss [<!ENTITY x SYSTEM 'file:///etc/passwd'>]><rss/>",
+            "https://news.google.com/rss/search?q=x",
+            5,
+        )
+    assert caught.value.code == "unsafe_xml"
+
+
+def test_google_news_rss_valid_empty_result_is_not_provider_outage():
+    def fail_html(*_):
+        raise OSError("network blocked")
+
+    empty_rss = b"<rss version='2.0'><channel><title>Search</title></channel></rss>"
+    provider = DuckDuckGoSearchProvider(
+        fetch_html=fail_html,
+        fetch_rss=lambda query: (empty_rss, "https://news.google.com/rss/search?q=x"),
+    )
+    assert provider.search("crypto market maker") == []
+
+
+def test_all_free_search_routes_report_safe_endpoint_diagnostics():
+    def fail_html(endpoint, query):
+        raise HTTPError(endpoint, 403, "Forbidden", {}, None)
+
+    def fail_rss(query):
+        raise OSError("network blocked with private query")
+
+    with pytest.raises(WebSearchUnavailable) as caught:
+        DuckDuckGoSearchProvider(fetch_html=fail_html, fetch_rss=fail_rss).search(
+            "private search phrase",
+        )
+    assert caught.value.code == "http_error"
+    assert caught.value.endpoint_errors["html"]["http_status"] == 403
+    assert caught.value.endpoint_errors["lite"]["http_status"] == 403
+    assert caught.value.endpoint_errors["google_news_rss"]["error_code"] == "network_error"
+    assert "private" not in repr(caught.value.endpoint_errors)
+
+
+def test_discovery_uses_actual_fallback_feed_url_as_signal_provenance():
+    class Provider:
+        def search(self, query, limit):
+            return [{
+                "title": "Acme exchange seeks liquidity partner",
+                "url": "https://news.google.com/rss/articles/example-id",
+                "snippet": "Company site https://acme.example/market-making",
+                "source": "Google News RSS",
+                "feed_url": "https://news.google.com/rss/search?q=actual-query",
+            }]
+
+    report = discover_web_signals(
+        pipeline=Pipeline.MARKET_MAKING_HFT,
+        max_queries=1,
+        provider=Provider(),
+        sleeper=lambda _: None,
+    )
+    assert len(report.signals) == 1
+    assert report.signals[0].source_name == "Google News RSS"
+    assert report.signals[0].feed_url == "https://news.google.com/rss/search?q=actual-query"
