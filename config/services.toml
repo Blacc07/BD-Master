@@ -37,7 +37,7 @@ value_proposition = "Review existing payment flows and product documentation to 
 customer_problem = "A payment platform may have merchant, checkout, settlement or payout activity that makes crypto-payment support worth reviewing; do not infer a missing capability from silence."
 recommended_cta = "Review the platform's current payment methods and integration requirements before discussing crypto-payment support."
 required_claims = ["payment_platform_or_checkout_activity", "operational_business", "business_customer_or_merchant_focus"]
-supporting_claims = ["verified_payment_activity", "commercial_capacity", "crypto_payment_integration_intent"]
+supporting_claims = ["verified_payment_activity", "commercial_capacity"]
 [services.minimum_metrics]
 operational_maturity = 65
 crypto_payment_fit = 70
