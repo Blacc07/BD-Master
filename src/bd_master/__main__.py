@@ -1,10 +1,13 @@
 """Command-line tools for discovery and human review."""
 import argparse
+import contextlib
+import io
 import json
 import os
 import sqlite3
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
@@ -1002,6 +1005,60 @@ def _run_service_prospects(args) -> None:
 
 
 
+def _run_token_discovery_for_lead_run(args) -> dict:
+    """Run the bounded token/company discovery CLI as an isolated lead-run stage."""
+    gecko_pages = getattr(args, "token_discovery_gecko_pages", 0)
+    max_seeds = getattr(args, "token_discovery_max_attribution_seeds", 20)
+    if isinstance(gecko_pages, bool) or not isinstance(gecko_pages, int) or not 0 <= gecko_pages <= 10:
+        raise ValueError("token_discovery_gecko_pages must be between 0 and 10")
+    if isinstance(max_seeds, bool) or not isinstance(max_seeds, int) or not 1 <= max_seeds <= 100:
+        raise ValueError("token_discovery_max_attribution_seeds must be between 1 and 100")
+
+    requested_json = getattr(args, "export_token_research_json", None)
+    requested_csv = getattr(args, "export_token_company_prospects_csv", None)
+    with tempfile.TemporaryDirectory(prefix="bd-master-token-discovery-") as temporary:
+        report_path = Path(requested_json) if requested_json else Path(temporary) / "token-research.json"
+        command = [
+            "token-discovery",
+            "--db", args.db,
+            "--gecko-pages", str(gecko_pages),
+            "--max-attribution-seeds", str(max_seeds),
+            "--persist",
+            "--company-contacts",
+            "--output", str(report_path),
+        ]
+        if requested_csv:
+            command.extend(["--company-prospects-csv", str(requested_csv)])
+        if getattr(args, "token_discovery_cex_orderbooks", False):
+            command.append("--cex-orderbooks")
+        if getattr(args, "token_discovery_enable_cmc_api", False):
+            command.append("--enable-cmc-api")
+        if getattr(args, "token_discovery_enable_dextools_api", False):
+            command.append("--enable-dextools-api")
+
+        # Reuse the canonical CLI implementation so lead-run and token-discovery
+        # cannot drift in attribution, contact, payment-research or safety logic.
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                main(command)
+            except SystemExit as exc:
+                if exc.code not in (None, 0):
+                    raise RuntimeError(f"token-discovery exited with status {exc.code}") from exc
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        report.setdefault("safety", {})
+        if report["safety"].get("outreach_sent") is not False:
+            raise ValueError("token-discovery safety contract did not confirm outreach_sent=false")
+        if report["safety"].get("paid_services_required") is not False:
+            raise ValueError("token-discovery safety contract did not confirm paid_services_required=false")
+        if report["safety"].get("qualification_usable") is not False:
+            raise ValueError("token-discovery safety contract did not confirm qualification_usable=false")
+        if requested_json:
+            report["report_export"] = str(report_path)
+        if requested_csv:
+            report["company_prospects_csv"] = str(requested_csv)
+        return report
+
+
 def _run_lead_run(args) -> None:
     """Run bounded discovery, multichain token research, service-fit leads and exports."""
     repo = _repository(args)
@@ -1016,6 +1073,21 @@ def _run_lead_run(args) -> None:
         evaluate_reviewed=args.evaluate_reviewed,
         autonomous=False,
     )
+
+    token_discovery = None
+    if getattr(args, "include_token_discovery", True):
+        try:
+            token_discovery = _run_token_discovery_for_lead_run(args)
+        except Exception as exc:
+            token_discovery = {
+                "status": "UNAVAILABLE",
+                "error_type": type(exc).__name__,
+                "safety": {
+                    "paid_services_required": False,
+                    "qualification_usable": False,
+                    "outreach_sent": False,
+                },
+            }
 
     multichain_research = None
     if getattr(args, "include_multichain", True):
@@ -1089,6 +1161,14 @@ def _run_lead_run(args) -> None:
 
     errors = list(discovery.get("errors", []))
     errors.extend(diagnostics.get("processing_errors", []))
+    if token_discovery:
+        if token_discovery.get("status") == "UNAVAILABLE":
+            errors.append(
+                f"token discovery failed: {token_discovery.get('error_type', 'UnknownError')}"
+            )
+        for source, status in token_discovery.get("source_status", {}).items():
+            if isinstance(status, dict) and status.get("status") == "UNAVAILABLE":
+                errors.append(f"token discovery source unavailable: {source}")
     if multichain_research:
         errors.extend(multichain_research.get("source_failures", []))
         gecko_status = multichain_research.get("geckoterminal_research", {}).get("status")
@@ -1104,6 +1184,7 @@ def _run_lead_run(args) -> None:
             "stages": discovery.get("stages", {}),
             "errors": discovery.get("errors", []),
         },
+        "token_discovery": token_discovery,
         "multichain_research": multichain_research,
         "qualified_submission_count": len(qualified),
         "service_prospect_candidate_count": len(prospects),
@@ -1237,7 +1318,9 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--cmc-query", action="append", default=[],
                                  help="CoinMarketCap Basic-tier DEX token-search query (requires CMC_API_KEY); repeat as needed")
     token_discovery.add_argument("--gecko-pages", type=int, default=1,
-                                 help="GeckoTerminal pages to fetch (1–10)")
+                                 help="GeckoTerminal pages to fetch (0 disables; 1–10 opt-in)")
+    token_discovery.add_argument("--max-attribution-seeds", type=int, default=20,
+                                 help="Maximum token-derived company attribution hypotheses (1–100)")
     token_discovery.add_argument("--cex-orderbooks", action="store_true")
     token_discovery.add_argument("--attribution-evidence", default=None)
     token_discovery.add_argument("--company-seeds", default=None)
@@ -1489,6 +1572,22 @@ def build_parser() -> argparse.ArgumentParser:
     lead_run.add_argument("--evaluate-reviewed", action="store_true")
     lead_run.add_argument("--research-contacts", action="store_true")
     lead_run.add_argument("--max-contact-companies", type=int, default=10)
+    lead_run.add_argument("--skip-token-discovery", dest="include_token_discovery", action="store_false", default=True,
+                          help="Skip the bounded token-to-company discovery and attribution stage")
+    lead_run.add_argument("--token-discovery-gecko-pages", type=int, default=0,
+                          help="GeckoTerminal pages (0 disables the beta API pending API-terms review; 1–10 opt-in)")
+    lead_run.add_argument("--token-discovery-max-attribution-seeds", type=int, default=20,
+                          help="Maximum token-derived company attribution hypotheses (1–100)")
+    lead_run.add_argument("--token-discovery-cex-orderbooks", action="store_true",
+                          help="Add bounded public CEX order-book context; symbol mappings remain unverified")
+    lead_run.add_argument("--token-discovery-enable-cmc-api", action="store_true",
+                          help="Explicitly enable CMC Basic API if a free-tier key is configured and terms are accepted")
+    lead_run.add_argument("--token-discovery-enable-dextools-api", action="store_true",
+                          help="Explicitly enable DEXTools API if a permitted free-tier key is configured")
+    lead_run.add_argument("--export-token-research-json",
+                          help="Optional JSON export for multi-source token and attributed-company research")
+    lead_run.add_argument("--export-token-company-prospects-csv",
+                          help="Optional CSV export for first-party attributed company prospects")
     lead_run.add_argument("--skip-multichain", dest="include_multichain", action="store_false", default=True,
                           help="Skip bounded DEX Screener multi-chain token research")
     lead_run.add_argument(
@@ -2103,8 +2202,10 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "identity-activity-candidates":
         print(json.dumps(_repository(args).list_identity_activity_candidates(), indent=2, ensure_ascii=False))
     elif args.command == "token-discovery":
-        if not 1 <= args.gecko_pages <= 10:
-            parser.error("--gecko-pages must be between 1 and 10")
+        if not 0 <= args.gecko_pages <= 10:
+            parser.error("--gecko-pages must be between 0 and 10")
+        if not 1 <= args.max_attribution_seeds <= 100:
+            parser.error("--max-attribution-seeds must be between 1 and 100")
         batch = PublicTokenDiscovery().discover(
             search_queries=tuple(args.query),
             gecko_pages=args.gecko_pages,
@@ -2144,7 +2245,9 @@ def main(argv: list[str] | None = None) -> None:
                 parser.error("--company-seeds must contain a JSON array")
             attribution_seed_mode = "USER_SUPPLIED"
         else:
-            company_seeds = derive_company_attribution_seeds(batch.candidates)
+            company_seeds = derive_company_attribution_seeds(
+                batch.candidates, max_seeds=args.max_attribution_seeds,
+            )
             attribution_seed_mode = "AUTOMATIC_TOKEN_METADATA_HYPOTHESES"
         if company_seeds:
             attribution_research_report = research_first_party_token_company_attributions(
