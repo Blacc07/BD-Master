@@ -1622,7 +1622,7 @@ def build_parser() -> argparse.ArgumentParser:
     evidence_add.add_argument("--claim", choices=[
         "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
-        "buying_signals",
+        "market_expansion_activity",
         "institutional_or_professional_presence",
         "operational_business",
         "crypto_payment_product_or_infrastructure",
