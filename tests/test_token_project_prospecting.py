@@ -53,6 +53,7 @@ def test_token_project_prospect_research_does_not_require_company_identity(monke
 
 
 def test_project_without_reviewable_weakness_is_not_promoted(monkeypatch):
+    monkeypatch.setattr(research, "detect_market_gap_signals", lambda *a, **k: {"signals": []})
     monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: {
         "source_url": "https://example.org/", "page_title": "Example",
         "text": "A project.", "retrieved_at": "2026-12-31T10:01:00+00:00",
