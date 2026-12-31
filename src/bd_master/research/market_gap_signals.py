@@ -159,7 +159,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
         public_contact_count=candidate.get("public_contact_count", 0),
     )
     return {
-        "status": "MARKET_GAP_CANDIDATE" if signals else "NO_THRESHOLD_GAP_DETECTED",
+        "status": "MARKET_GAP_RESEARCH_CANDIDATE" if signals else "NO_REVIEWABLE_MARKET_GAP",
         "signals": signals,
         "metrics_used": {
             "market_cap_usd": market_cap,
