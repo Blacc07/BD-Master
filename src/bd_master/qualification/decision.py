@@ -25,6 +25,7 @@ MAX_EVIDENCE_AGE = {
     "company_identity_and_first_party_presence": timedelta(days=365),
     "market_making_or_hft_activity": timedelta(days=90),
     "market_making_activity": timedelta(days=90),
+    "cex_dex_liquidity_management": timedelta(days=90),
     "hft_activity": timedelta(days=90),
     "buying_signals": timedelta(days=90),
     "institutional_or_professional_presence": timedelta(days=180),
@@ -63,8 +64,8 @@ CHECK_EVIDENCE_CLAIMS = {
 
 METRIC_EVIDENCE_CLAIMS = {
     "market_making_hft": {
-        "liquidity_and_trading_activity": {"market_making_or_hft_activity"},
-        "market_quality_need": {"market_quality_need", "market_making_or_hft_activity"},
+        "liquidity_and_trading_activity": {"market_making_or_hft_activity", "cex_dex_liquidity_management"},
+        "market_quality_need": {"market_quality_need", "market_making_or_hft_activity", "cex_dex_liquidity_management"},
         "professional_maturity": {"institutional_or_professional_presence"},
         "buying_signals": {"buying_signals"},
         "ability_to_pay": {"commercial_capacity"},
