@@ -52,11 +52,12 @@ python -m bd_master lead-run \
 The default run now combines:
 - configured RSS/Atom discovery and the existing evidence-first company research cycle;
 - bounded multi-source token discovery (DEX Screener and Pump.fun by default; CoinGecko Demo is deliberately skipped under the $0/commercial-use policy);
-- exact-chain/address DEX market research and source-attributed multichain dossiers across the 13 priority networks;
+- exact-chain/address DEX pool observations for up to 20 token candidates across the 13 priority networks; the highest-liquidity individual pool is used without cross-pool sums, and pool volume/liquidity remains separate from project-wide turnover;
+- optional full first-party multichain dossier research and source-attributed reports across the 13 priority networks;
 - first-party exact-address token-to-company attribution, public company contact routes and official crypto-payment page research;
 - existing service-fit prospect candidates and previously qualified submissions.
 
-The token-company report, multichain dossiers and service-prospect queue are separate outputs. Token profiles, boosts, pool observations and token-derived market weaknesses do not become company leads unless the exact chain/contract-to-company relationship is verified. Research dossiers remain unqualified review artifacts; only the existing evidence-backed company qualification path can create a qualified submission. The run never sends outreach.
+The token-company report, optional multichain dossiers and service-prospect queue are separate outputs. Exact-address pool metrics can automatically qualify a token-level market-gap prospect when a configured threshold is met (for example, 24h pool volume at least 5x pool liquidity); this does not prove project-wide turnover or buyer intent. Token profiles, boosts, pool observations and token-derived market weaknesses do not become company leads unless the exact chain/contract-to-company relationship is verified. Research dossiers remain unqualified review artifacts; only the existing evidence-backed company qualification path can create a qualified submission. The run never sends outreach.
 
 GeckoTerminal is excluded from the unified default because its API-specific commercial-use terms remain to be confirmed. Opt in explicitly with `--token-discovery-gecko-pages 1` and/or `--multichain-include-geckoterminal` only after the operator has accepted the applicable API terms. CoinMarketCap and DEXTools API calls require explicit opt-in flags and their respective configured keys; no paid plan is permitted. Token-to-company attribution is capped at 20 hypotheses by default; raise the cap only after reviewing the resulting request volume.
 
