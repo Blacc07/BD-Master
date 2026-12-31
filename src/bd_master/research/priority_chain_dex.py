@@ -410,10 +410,15 @@ class PriorityChainDexResearch:
             else:
                 market, failure = market_result
             if failure is not None:
-                failure = dict(failure)
+                failure = (
+                    dict(failure) if isinstance(failure, dict)
+                    else {"error_type": type(failure).__name__}
+                )
                 failure["chain_id"] = candidate.get("chain_id")
+                failure["token_address"] = candidate.get("token_address")
                 source_failures.append(failure)
-            pairs = market.get("pairs", []) if isinstance(market, dict) else []
+            pairs_value = market.get("pairs", []) if isinstance(market, dict) else []
+            pairs = pairs_value if isinstance(pairs_value, list) else []
             primary = max(
                 pairs,
                 key=lambda pair: (
