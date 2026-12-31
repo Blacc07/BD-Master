@@ -1639,6 +1639,8 @@ def build_parser() -> argparse.ArgumentParser:
                           help="GeckoTerminal pages (0 disables the beta API pending API-terms review; 1–10 opt-in)")
     lead_run.add_argument("--token-discovery-max-attribution-seeds", type=int, default=20,
                           help="Maximum token-derived company attribution hypotheses (1–100)")
+    lead_run.add_argument("--token-discovery-max-dex-market-candidates", type=int, default=20,
+                          help="Maximum exact-address DEX pair lookups (1–50)")
     lead_run.add_argument("--token-discovery-cex-orderbooks", action="store_true",
                           help="Add bounded public CEX order-book context; symbol mappings remain unverified")
     lead_run.add_argument("--token-discovery-enable-cmc-api", action="store_true",
