@@ -655,7 +655,7 @@ def test_discovered_token_research_extracts_market_expansion_activity_for_review
     assert all(item["independent_corroboration"] is False for item in reviews)
     assert all(item["qualification_effect"] == "NONE" for item in reviews)
     assert any(
-        claim["claim"] == "buying_signals"
+        claim["claim"] == "market_expansion_activity"
         for item in reviews if item["pipeline"] == "market_making_hft"
         for claim in item["claims"]
     )
