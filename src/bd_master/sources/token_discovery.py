@@ -373,7 +373,7 @@ class PublicTokenDiscovery:
                 "fee": _nonnegative(row.get("fee")),
             },
             "qualification_usable": False,
-            "qualification_warning": "DEXTools hot-pair ranking is a market activity observation, not evidence of buyer intent.",
+            "qualification_warning": "DEXTools hot-pair ranking is a market activity observation, not evidence of service need.",
         }
 
     @staticmethod
@@ -393,7 +393,7 @@ class PublicTokenDiscovery:
                 "boost_total_amount": _nonnegative(row.get("totalAmount")),
             },
             "qualification_usable": False,
-            "qualification_warning": "Token discovery and paid boosts are research signals, not proof of company identity, buying intent, or service need.",
+            "qualification_warning": "Token discovery and paid boosts are research signals, not proof of company identity, service need, or service need.",
         }
 
     @staticmethod
