@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+import runpy
+from pathlib import Path
+
+import pytest
+
+_module = runpy.run_path(
+    str(Path(__file__).resolve().parents[1] / "scripts" / "validate_production_secrets.py")
+)
+SECRET_NAMES = _module["SECRET_NAMES"]
+validate_production_secrets = _module["validate_production_secrets"]
+
+
+def valid_environment() -> dict[str, str]:
+    return {
+        SECRET_NAMES[0]: "state-key-" + "a" * 40,
+        SECRET_NAMES[1]: "report-key-" + "b" * 40,
+        SECRET_NAMES[2]: "analyst-key-" + "c" * 40,
+    }
+
+
+def test_production_secret_preflight_accepts_distinct_strong_single_line_keys():
+    validate_production_secrets(valid_environment())
+
+
+@pytest.mark.parametrize("name", SECRET_NAMES)
+def test_production_secret_preflight_rejects_missing_key(name):
+    environment = valid_environment()
+    environment[name] = ""
+    with pytest.raises(ValueError, match="is missing"):
+        validate_production_secrets(environment)
+
+
+@pytest.mark.parametrize("name", SECRET_NAMES)
+def test_production_secret_preflight_rejects_short_key(name):
+    environment = valid_environment()
+    environment[name] = "x" * 31
+    with pytest.raises(ValueError, match="at least 32 bytes"):
+        validate_production_secrets(environment)
+
+
+@pytest.mark.parametrize("bad_value", ["x" * 32 + "\n", "x" * 32 + "\r", "x" * 32 + "\x00"])
+def test_production_secret_preflight_rejects_line_breaks_and_nul(bad_value):
+    environment = valid_environment()
+    environment[SECRET_NAMES[0]] = bad_value
+    with pytest.raises(ValueError, match="single line"):
+        validate_production_secrets(environment)
+
+
+def test_production_secret_preflight_rejects_reused_keys():
+    environment = valid_environment()
+    environment[SECRET_NAMES[1]] = environment[SECRET_NAMES[0]]
+    with pytest.raises(ValueError, match="three distinct values"):
+        validate_production_secrets(environment)
+
+
+def test_production_state_preflight_workflow_is_manual_read_only_and_main_restricted():
+    workflow = (
+        Path(__file__).resolve().parents[1]
+        / ".github"
+        / "workflows"
+        / "production-state-preflight.yml"
+    ).read_text(encoding="utf-8")
+
+    assert "workflow_dispatch:" in workflow
+    assert "push:" not in workflow
+    assert "schedule:" not in workflow
+    assert "if: github.ref == 'refs/heads/main'" in workflow
+    assert "environment:\\n      name: production-state" in workflow
+    assert "permissions:\\n  contents: read" in workflow
+    assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in workflow
+    assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" in workflow
+    assert "git fetch origin +refs/heads/bd-master-state" in workflow
+    assert "python scripts/verify_sqlite_state.py" in workflow
+    assert "contents: write" not in workflow
+    assert "upload-artifact" not in workflow
+    assert "create-branch" not in workflow
