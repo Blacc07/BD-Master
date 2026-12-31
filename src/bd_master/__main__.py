@@ -1112,6 +1112,90 @@ def _run_token_discovery_for_lead_run(args) -> dict:
         return report
 
 
+def _run_company_domain_discovery_for_lead_run(args) -> dict:
+    """Run free web-domain discovery and bounded first-party company service research."""
+    max_domains = getattr(args, "company_domain_max_candidates", 50)
+    max_queries = getattr(args, "company_domain_max_queries", 6)
+    results_per_query = getattr(args, "company_domain_search_results_per_query", 10)
+    if isinstance(max_domains, bool) or not isinstance(max_domains, int) or not 1 <= max_domains <= 100:
+        raise ValueError("company_domain_max_candidates must be between 1 and 100")
+    if isinstance(max_queries, bool) or not isinstance(max_queries, int) or not 1 <= max_queries <= 12:
+        raise ValueError("company_domain_max_queries must be between 1 and 12")
+    if isinstance(results_per_query, bool) or not isinstance(results_per_query, int) or not 1 <= results_per_query <= 20:
+        raise ValueError("company_domain_search_results_per_query must be between 1 and 20")
+
+    requested_json = getattr(args, "export_company_domain_prospects_json", None)
+    requested_csv = getattr(args, "export_company_domain_prospects_csv", None)
+    with tempfile.TemporaryDirectory(prefix="bd-master-company-domains-") as temporary:
+        report_path = Path(requested_json) if requested_json else Path(temporary) / "company-domain-prospects.json"
+        command = [
+            "research-discovered-company-domains",
+            "--db", str(args.db),
+            "--limit", str(max_domains),
+            "--max-queries", str(max_queries),
+            "--search-results-per-query", str(results_per_query),
+            "--web-search",
+            "--persist",
+            "--output", str(report_path),
+        ]
+        if getattr(args, "pipeline", None):
+            command.extend(["--pipeline", str(args.pipeline)])
+        if requested_csv:
+            command.extend(["--csv", str(requested_csv)])
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(command)
+        if not report_path.is_file():
+            raise RuntimeError("company-domain discovery completed without its JSON report")
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+
+    identity = report.get("identity_research", {})
+    contacts = report.get("contact_research", {})
+    services = report.get("service_research", {})
+    web_search = report.get("web_search", {})
+    domain_research = report.get("domain_research", {})
+    summary = {
+        "status": "COMPLETED",
+        "record_type": report.get("record_type"),
+        "company_count": report.get("company_count", 0),
+        "service_buyer_research_candidate_count": report.get(
+            "service_buyer_research_candidate_count", 0,
+        ),
+        "service_provider_or_competitor_count": report.get(
+            "service_provider_or_competitor_count", 0,
+        ),
+        "identity_research": {
+            "identity_candidates_loaded": identity.get("identity_candidates_loaded", 0),
+            "company_records_created": identity.get("company_records_created", 0),
+        },
+        "contact_research": {
+            "channels_found": contacts.get("channels_found", 0),
+            "failures": contacts.get("failures", []),
+        },
+        "service_research": {
+            "source_status_counts": services.get("source_status_counts", {}),
+            "pages_attempted": services.get("pages_attempted", 0),
+            "pages_fetched": services.get("pages_fetched", 0),
+        },
+        "web_search": {
+            "candidate_count": web_search.get("candidate_count", 0),
+            "new_candidates_persisted": web_search.get("new_candidates_persisted", 0),
+        },
+        "domain_research": {
+            "researched_count": domain_research.get("researched_count", 0),
+            "identity_candidates_found": domain_research.get("identity_candidates_found", 0),
+            "fetch_failed_count": domain_research.get("fetch_failed_count", 0),
+        },
+        "qualification_effect": "NONE",
+        "purchase_intent_confirmed": False,
+        "outreach_sent": False,
+    }
+    if requested_json:
+        summary["report_export"] = str(report_path)
+    if requested_csv:
+        summary["company_prospects_csv"] = str(requested_csv)
+    return summary
+
+
 def _run_lead_run(args) -> None:
     """Run bounded discovery, multichain token research, service-fit leads and exports."""
     repo = _repository(args)
