@@ -1117,8 +1117,8 @@ def _run_company_domain_discovery_for_lead_run(args) -> dict:
     max_domains = getattr(args, "company_domain_max_candidates", 50)
     max_queries = getattr(args, "company_domain_max_queries", 6)
     results_per_query = getattr(args, "company_domain_search_results_per_query", 10)
-    if isinstance(max_domains, bool) or not isinstance(max_domains, int) or not 1 <= max_domains <= 100:
-        raise ValueError("company_domain_max_candidates must be between 1 and 100")
+    if isinstance(max_domains, bool) or not isinstance(max_domains, int) or not 1 <= max_domains <= 50:
+        raise ValueError("company_domain_max_candidates must be between 1 and 50")
     if isinstance(max_queries, bool) or not isinstance(max_queries, int) or not 1 <= max_queries <= 12:
         raise ValueError("company_domain_max_queries must be between 1 and 12")
     if isinstance(results_per_query, bool) or not isinstance(results_per_query, int) or not 1 <= results_per_query <= 20:
@@ -1226,6 +1226,19 @@ def _run_lead_run(args) -> None:
                 },
             }
 
+    company_domain_discovery = None
+    if getattr(args, "include_company_domain_discovery", True):
+        try:
+            company_domain_discovery = _run_company_domain_discovery_for_lead_run(args)
+        except Exception as exc:
+            company_domain_discovery = {
+                "status": "UNAVAILABLE",
+                "error_type": type(exc).__name__,
+                "qualification_effect": "NONE",
+                "purchase_intent_confirmed": False,
+                "outreach_sent": False,
+            }
+
     multichain_research = None
     if getattr(args, "include_multichain", True):
         network_ids = getattr(args, "multichain_network_ids", None) or [
@@ -1313,6 +1326,24 @@ def _run_lead_run(args) -> None:
                     f"{failure.get('chain_id')}:{failure.get('token_address')} "
                     f"({failure.get('error_type', 'UnknownError')})"
                 )
+    if company_domain_discovery:
+        if company_domain_discovery.get("status") == "UNAVAILABLE":
+            errors.append(
+                "company-domain discovery failed: "
+                f"{company_domain_discovery.get('error_type', 'UnknownError')}"
+            )
+        domain_failures = company_domain_discovery.get("domain_research", {}).get("fetch_failed_count", 0)
+        if domain_failures:
+            errors.append(f"company-domain first-party fetch failures: {domain_failures}")
+        service_status_counts = company_domain_discovery.get("service_research", {}).get("source_status_counts", {})
+        if service_status_counts.get("UNAVAILABLE", 0):
+            errors.append(
+                "company-domain service research unavailable for "
+                f"{service_status_counts['UNAVAILABLE']} source checks"
+            )
+        contact_failures = company_domain_discovery.get("contact_research", {}).get("failures", [])
+        if contact_failures:
+            errors.append(f"company-domain contact research failures: {len(contact_failures)}")
     if multichain_research:
         errors.extend(multichain_research.get("source_failures", []))
         gecko_status = multichain_research.get("geckoterminal_research", {}).get("status")
@@ -1329,6 +1360,7 @@ def _run_lead_run(args) -> None:
             "errors": discovery.get("errors", []),
         },
         "token_discovery": token_discovery,
+        "company_domain_discovery": company_domain_discovery,
         "multichain_research": multichain_research,
         "qualified_submission_count": len(qualified),
         "service_prospect_candidate_count": len(prospects),
@@ -1727,6 +1759,19 @@ def build_parser() -> argparse.ArgumentParser:
     lead_run.add_argument("--evaluate-reviewed", action="store_true")
     lead_run.add_argument("--research-contacts", action="store_true")
     lead_run.add_argument("--max-contact-companies", type=int, default=10)
+    lead_run.add_argument("--skip-company-domain-discovery", dest="include_company_domain_discovery",
+                          action="store_false", default=True,
+                          help="Skip free DuckDuckGo company-domain discovery and first-party service research")
+    lead_run.add_argument("--company-domain-max-candidates", type=int, default=50,
+                          help="Maximum unreviewed company domains to research (1–50)")
+    lead_run.add_argument("--company-domain-max-queries", type=int, default=6,
+                          help="Bounded free web-search query count (1–12)")
+    lead_run.add_argument("--company-domain-search-results-per-query", type=int, default=10,
+                          help="Maximum DuckDuckGo results per query (1–20)")
+    lead_run.add_argument("--export-company-domain-prospects-json",
+                          help="Optional JSON export for web-discovered company-domain prospects")
+    lead_run.add_argument("--export-company-domain-prospects-csv",
+                          help="Optional CSV export for web-discovered company-domain prospects")
     lead_run.add_argument("--skip-token-discovery", dest="include_token_discovery", action="store_false", default=True,
                           help="Skip the bounded token-to-company discovery and attribution stage")
     lead_run.add_argument("--token-discovery-gecko-pages", type=int, default=0,
