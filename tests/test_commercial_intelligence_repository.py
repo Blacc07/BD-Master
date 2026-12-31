@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import sqlite3
 
 import pytest
 
@@ -355,3 +356,84 @@ def test_github_ecosystem_observation_is_persisted_unreviewed_and_immutable(tmp_
             connection.execute(
                 "UPDATE github_ecosystem_observations SET review_status='APPROVED' WHERE observation_id=1"
             )
+
+
+def test_legacy_commercial_signal_schema_migrates_without_losing_rows_or_immutability(tmp_path):
+    database = tmp_path / "legacy-commercial-signals.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Legacy Example", "https://legacy.example")
+    repo.save_company(company)
+    legacy_signal = {
+        "company_id": company.company_id,
+        "service_id": "crypto-payment-infrastructure",
+        "signal_type": "PRODUCT_LAUNCH",
+        "observed_at": NOW,
+        "source_url": "https://legacy.example/payments",
+        "source_excerpt": "Legacy platform launched merchant checkout.",
+        "entity_attribution": "COMPANY_VERIFIED",
+        "interpretation": "Legacy activity record remains research-only.",
+    }
+    assert repo.save_commercial_signal_candidate(legacy_signal) == 1
+
+    # Rebuild the table with the pre-activity CHECK constraint to model an
+    # already-deployed database. Preserve the row while removing new signal types.
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA foreign_keys = OFF")
+        connection.execute("DROP INDEX IF EXISTS idx_commercial_signals_company_service")
+        connection.execute("ALTER TABLE commercial_signals RENAME TO commercial_signals_current")
+        connection.execute(
+            """CREATE TABLE commercial_signals (
+                signal_record_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                company_id TEXT NOT NULL REFERENCES companies(company_id),
+                service_id TEXT NOT NULL CHECK(service_id IN (
+                    'hft-market-making','cex-dex-liquidity-management',
+                    'crypto-payment-infrastructure'
+                )),
+                signal_type TEXT NOT NULL CHECK(signal_type IN (
+                    'PROCUREMENT','EXTERNAL_PARTNER_REQUEST','TREASURY_AUTHORIZATION',
+                    'GOVERNANCE_DISCUSSION','OPERATIONAL_PROBLEM','FUNDING','EXPANSION',
+                    'HIRING','LEADERSHIP_CHANGE','PRODUCT_LAUNCH','EXISTING_PROVIDER',
+                    'PROVIDER_TERMINATION','LISTING_ANNOUNCEMENT','INTERNAL_CAPABILITY_BUILD'
+                )),
+                event_time TEXT,
+                observed_at TEXT NOT NULL,
+                source_url TEXT NOT NULL,
+                source_excerpt TEXT NOT NULL,
+                entity_attribution TEXT NOT NULL DEFAULT 'UNVERIFIED',
+                interpretation TEXT NOT NULL,
+                review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
+                qualification_effect TEXT NOT NULL DEFAULT 'NONE' CHECK(qualification_effect='NONE'),
+                signal_json TEXT NOT NULL,
+                UNIQUE(company_id,service_id,signal_type,source_url,source_excerpt)
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO commercial_signals
+               SELECT * FROM commercial_signals_current"""
+        )
+        connection.execute("DROP TABLE commercial_signals_current")
+        connection.commit()
+
+    migrated = SQLiteRepository(database)
+    rows = migrated.list_commercial_signal_candidates(company.company_id)
+    assert len(rows) == 1
+    assert rows[0]["signal_type"] == "PRODUCT_LAUNCH"
+    assert rows[0]["source_url"] == "https://legacy.example/payments"
+
+    activity_signal = {
+        **legacy_signal,
+        "signal_type": "PAYMENT_PLATFORM_ACTIVITY",
+        "source_url": "https://legacy.example/checkout",
+        "source_excerpt": "The platform operates merchant checkout.",
+    }
+    assert migrated.save_commercial_signal_candidate(activity_signal) == 1
+    with migrated._connect() as connection:
+        with pytest.raises(Exception, match="immutable"):
+            connection.execute(
+                "UPDATE commercial_signals SET interpretation='changed' WHERE signal_type='PAYMENT_PLATFORM_ACTIVITY'"
+            )
+        with pytest.raises(Exception, match="cannot be deleted"):
+            connection.execute(
+                "DELETE FROM commercial_signals WHERE signal_type='PAYMENT_PLATFORM_ACTIVITY'"
+            )
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
