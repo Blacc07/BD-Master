@@ -189,11 +189,16 @@ def _contains_company_name(company_name: str, text: str) -> bool:
     return re.search(r"(?<![\w])" + re.escape(name) + r"(?![\w])", normalized) is not None
 
 
-def _find_claims(text: str, pipeline: str) -> list[dict]:
+def _find_claims(text: str, pipeline: str, company_name: str | None = None) -> list[dict]:
     claims = []
+    identity_spans = [
+        match.span() for match in re.finditer(re.escape(company_name), text, re.IGNORECASE)
+    ] if isinstance(company_name, str) and company_name.strip() else []
     for claim, patterns in _PATTERNS[pipeline].items():
         for pattern in patterns:
             for match in re.finditer(pattern, text, re.IGNORECASE):
+                if any(match.start() < end and match.end() > start for start, end in identity_spans):
+                    continue
                 prefix = text[max(0, match.start() - 140):match.start()]
                 if _NEGATION.search(prefix):
                     continue
@@ -281,7 +286,7 @@ def verify_first_party_page(
         }
 
     # Company names/page titles are identity evidence, not proof of commercial activity.
-    claims = _find_claims(page_text, pipeline)
+    claims = _find_claims(page_text, pipeline, company_name)
     if pipeline == "market_making_hft":
         # Only accept an explicit first-party Binance symbol declaration. Random
         # uppercase tickers or mentions of Binance are not attribution evidence.
