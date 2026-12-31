@@ -1031,6 +1031,10 @@ def _run_token_discovery_for_lead_run(args) -> dict:
             command.extend(["--company-prospects-csv", str(requested_csv)])
         if getattr(args, "token_discovery_cex_orderbooks", False):
             command.append("--cex-orderbooks")
+        if getattr(args, "token_discovery_enable_cmc_api", False):
+            command.append("--enable-cmc-api")
+        if getattr(args, "token_discovery_enable_dextools_api", False):
+            command.append("--enable-dextools-api")
 
         # Reuse the canonical CLI implementation so lead-run and token-discovery
         # cannot drift in attribution, contact, payment-research or safety logic.
@@ -1318,6 +1322,10 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--max-attribution-seeds", type=int, default=20,
                                  help="Maximum token-derived company attribution hypotheses (1–100)")
     token_discovery.add_argument("--cex-orderbooks", action="store_true")
+    token_discovery.add_argument("--enable-cmc-api", action="store_true",
+                                 help="Explicitly opt in to the CMC Basic API; requires CMC_API_KEY and terms review")
+    token_discovery.add_argument("--enable-dextools-api", action="store_true",
+                                 help="Explicitly opt in to the DEXTools API; requires DEXTOOLS_API_KEY and terms review")
     token_discovery.add_argument("--attribution-evidence", default=None)
     token_discovery.add_argument("--company-seeds", default=None)
     token_discovery.add_argument("--company-contacts", action="store_true")
@@ -1576,6 +1584,10 @@ def build_parser() -> argparse.ArgumentParser:
                           help="Maximum token-derived company attribution hypotheses (1–100)")
     lead_run.add_argument("--token-discovery-cex-orderbooks", action="store_true",
                           help="Add bounded public CEX order-book context; symbol mappings remain unverified")
+    lead_run.add_argument("--token-discovery-enable-cmc-api", action="store_true",
+                          help="Explicitly enable CMC Basic API when a free-tier key is configured and terms are accepted")
+    lead_run.add_argument("--token-discovery-enable-dextools-api", action="store_true",
+                          help="Explicitly enable DEXTools API when a permitted free-tier key is configured")
     lead_run.add_argument("--export-token-research-json",
                           help="Optional JSON export for multi-source token and attributed-company research")
     lead_run.add_argument("--export-token-company-prospects-csv",
@@ -2202,6 +2214,8 @@ def main(argv: list[str] | None = None) -> None:
             search_queries=tuple(args.query),
             gecko_pages=args.gecko_pages,
             cmc_queries=tuple(args.cmc_query) if args.cmc_query else DEFAULT_CMC_QUERIES,
+            enable_cmc_api=args.enable_cmc_api,
+            enable_dextools_api=args.enable_dextools_api,
         )
         cex_report = None
         cex_attached = 0
