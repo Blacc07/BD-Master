@@ -23,8 +23,10 @@ def test_pair_search_extracts_market_context_without_claiming_company_activity()
     adapter = PublicTokenDiscovery(fetch_json=lambda url: payload)
     row = adapter.dexscreener_search("ALP")[0]
     assert row["token_address"] == "Token1"
-    assert row["market_observations"]["liquidity_usd"] == 125000
-    assert row["market_observations"]["volume_24h_usd"] == 42000
+    assert row["market_observations"]["dex_pool_liquidity_usd"] == 125000
+    assert row["market_observations"]["dex_pool_volume_24h_usd"] == 42000
+    assert "liquidity_usd" not in row["market_observations"]
+    assert "volume_24h_usd" not in row["market_observations"]
     assert row["qualification_usable"] is False
 
 
@@ -46,6 +48,8 @@ def test_geckoterminal_pool_resolves_included_base_token():
     row = adapter.geckoterminal_new_pools()[0]
     assert row["token_address"] == "0xtoken"
     assert row["market_observations"]["reserve_usd"] == 90000
+    assert row["market_observations"]["dex_pool_liquidity_usd"] == 90000
+    assert row["market_observations"]["dex_pool_volume_24h_usd"] == 25000
     assert "geckoterminal_new_pool" in row["signals"]
 
 
@@ -168,7 +172,8 @@ def test_coinmarketcap_free_basic_key_uses_authenticated_endpoint_without_loggin
     rows = adapter.coinmarketcap_dex_search("ACM")
     assert rows[0]["token_address"] == "0xabc"
     assert rows[0]["market_observations"]["price_change_24h_pct"] == -4.2
-    assert rows[0]["market_observations"]["liquidity_usd"] == 9000
+    assert rows[0]["market_observations"]["dex_market_liquidity_usd"] == 9000
+    assert "liquidity_usd" not in rows[0]["market_observations"]
     assert "/public-api/" not in calls[0][0]
     assert calls[0][1] == {"X-CMC_PRO_API_KEY": "free-basic-key"}
 
