@@ -148,24 +148,26 @@ Historical runner-allocation incidents with `runner_id=0` are not current test r
 
 ## 8. Real-prospect shadow trial
 
-Research status as of **2026-12-28**:
+Research status as of **31 December 2026**:
 
-- **Market making:** Lido DAO / Lido Ecosystem Foundation has a first-party, budget-authorized but contingent CEX market-making mandate. Activation notice, selected provider, executed agreement and drawdown remain unverified. Cryptex DAO's competing market-maker bids are documented, but formal vote outcome, funding, provider selection and activation remain unverified. Neither is counted as an active paid contract.
-- **HFT:** no verified external HFT procurement buyer has been identified. LCX Exchange USA, Euclid Protocol and Autheo have first-party/internal vacancy evidence for their own quant, market-making or venue liquidity functions. These are internal-build negative controls, not outsourced buyer demand. Temporal, GRVT, HPP, AttuneTrade and venue market-maker programmes remain partner/channel research.
-- **CEX/DEX liquidity:** GnosisDAO's explicit RFP was awarded and execution began; dYdX programme records identify incumbent market-maker agreements. No currently open managed-liquidity procurement buyer has been verified.
-- **Crypto payments:** PagFinance publicly requests an external party for fiat-connector DevNet off-ramp/on-ramp validation, but its 6.2M CC grant proposal is only submitted; grant approval, funded scope, paid work package and vendor selection are unverified. KG Financial, Kakao Pay and Toss are roadmap/partnership signals, not confirmed external supplier procurement. Flutterwave already has a Turnkey/Nuvion stablecoin wallet stack and is a provider-activity negative control.
+- The corrected activity-based build has passed its PR and post-merge automated CI, but the real-prospect shadow trial has **not yet been run** against the corrected build.
+- Procurement-led prospect lists and buyer classifications from earlier work are legacy research only. They are not qualification inputs, release requirements or evidence of service fit.
+- Use the activity-based trial in `docs/real-prospect-shadow-trial.md` on an isolated database.
+- Validate four distinct opportunity types: HFT, market making, CEX/DEX liquidity management and crypto-payment integration.
+- For HFT, require first-party company activity plus independent company-account and trading-activity corroboration.
+- For market making and CEX/DEX liquidity management, preserve exact token/contract/pool/venue identity and corroborate any weakness with measured market-quality data; volume alone is insufficient.
+- For crypto-payment integration, verify an operating payment/checkout platform and merchant/B2B context. Not observing crypto support in bounded pages is not proof of absence.
+- Include realistic negative controls, source URLs, excerpts, observation times, metrics/methodology, company attribution, freshness and reviewer outcomes. Do not count raw token discoveries or news snippets as company leads.
 
-These records establish useful research and pursuit channels, not four confirmed paid buyers. Do not promote internal hiring, partner programmes, awarded RFPs, existing providers or funding-contingent proposals into the paid-buyer count.
-
-Follow `docs/real-prospect-shadow-trial.md` using an isolated copy of verified state. Use four genuine, currently operating prospects, one each for HFT, Market Making, CEX/DEX Liquidity Management and Crypto Payment Infrastructure. HFT and Market Making share a pipeline but must be represented as distinct opportunity records. Preserve identity/domain verification, exact source excerpts/URLs/timestamps, publisher relationships, pipeline hard gates, supported metrics, reviewer provenance, dedupe, freshness, decision explanations, audit records and internal submission results. Unknown evidence stays unresolved; do not lower thresholds or substitute synthetic prospects. No email, messaging, trading, payment or other external action is permitted.
+The trial passes only when positive activity cases are classified correctly and negative controls are rejected without weakening evidence thresholds. No outreach, trading, custody or payment execution is permitted.
 
 ## 9. Independent security and operations sign-off
 
-Security reviewer must assess threat model, code, deployment, Entra policies, legacy mutation closure, audit sink, backup/restore and adversarial HTTP tests; record findings, severity disposition and retest evidence. Operations owner must name on-call, backup, audit-alert and incident owners; approve retention and RTO/RPO; test alert delivery, rollback and restore.
+Security reviewer must assess the hostless batch threat model, code, public-repository artifact handling, protected environment boundaries, legacy mutation closure, backup/restore and adversarial HTTP tests; record findings, severity disposition and retest evidence. Entra policy, hosted API ingress and remote audit-sink review are deferred with the reviewer API and are not first-release gates. Operations owner must record the manual run operator, backup/recovery owner, retention decision and restore outcome; test rollback and recovery.
 
 ## 10. Final release record
 
-Attach (never secrets): exact release SHA and successful push/PR run URLs; redacted Entra policy/auth evidence; host/TLS review; provider contract entitlement and live read-only smoke result; protected state two-run/separate-target/wrong-key/reconciliation results; both shadow-trial records; monitoring/alert and RTO/RPO sign-off; independent security review and explicit accountable-owner approval.
+Attach (never secrets): exact release SHA and successful push/PR run URLs; owner-attested protected-environment configuration; manual live read-only smoke result; provider commercial-use review for every enabled source; first and second controlled state-run evidence; separate-target and independent offline backup/restore results; activity-based four-type shadow-trial records; hostless operating and recovery ownership; independent security review and explicit accountable-owner approval. Entra, hosted ingress and remote reviewer API evidence is deferred unless that future scope is separately approved.
 
 **Release rule:** every gate must be PASS with evidence tied to the exact release SHA and deployed configuration. UNKNOWN, NOT RUN, PARTIAL or missing owner approval means NO-GO. Do not activate the API, schedule discovery or initiate outreach to bypass missing evidence.
 
