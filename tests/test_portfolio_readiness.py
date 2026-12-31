@@ -63,6 +63,7 @@ def test_portfolio_report_counts_gate_gaps_and_metric_gaps_without_writes(tmp_pa
     for claim in (
         "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
+        "market_quality_need",
         "institutional_or_professional_presence",
         "commercial_capacity",
     ):
