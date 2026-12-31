@@ -254,7 +254,7 @@ def test_live_smoke_exercises_bounded_free_company_domain_discovery_without_qual
     )[1]
     for required in (
         "research-discovered-company-domains",
-        "--max-queries 1",
+        "--max-queries 6",
         "--search-results-per-query 3",
         "--limit 3",
         "--pipeline market_making_hft",
