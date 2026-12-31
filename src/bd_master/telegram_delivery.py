@@ -1,0 +1,113 @@
+"""Deliver owner-facing BD Master prospect summaries to a configured Telegram chat."""
+from __future__ import annotations
+
+import json
+import os
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+
+_MAX_MESSAGE_LENGTH = 3900
+
+
+def format_prospect_message(prospect: dict) -> str:
+    if not isinstance(prospect, dict):
+        raise ValueError("prospect must be an object")
+    lines = [
+        "BD MASTER — NEW PROJECT PROSPECT",
+        f"Project: {prospect.get('project_name') or 'Unknown'}",
+        f"Token: {prospect.get('token_symbol') or 'Unknown'}",
+        f"Chain: {prospect.get('chain_id') or 'Unknown'}",
+        f"Contract: {prospect.get('token_address') or 'Not available'}",
+        f"Website: {prospect.get('official_website') or 'Not available'}",
+        "",
+        "SERVICE-RELEVANT FINDINGS",
+    ]
+    for item in prospect.get("service_opportunities", [])[:6]:
+        lines.append(f"- Service: {item.get('service', 'Review required')}")
+        lines.append(f"  Signal: {item.get('signal_code', 'Not specified')}")
+        lines.append(f"  Evidence: {item.get('evidence', 'See source report')}")
+        if item.get("observed_value") is not None:
+            lines.append(f"  Observed: {item['observed_value']}")
+        if item.get("threshold"):
+            lines.append(f"  Threshold: {item['threshold']}")
+    lines.extend(["", "PUBLIC CONTACT CHANNELS"])
+    contacts = prospect.get("public_contacts", [])
+    if contacts:
+        for contact in contacts[:12]:
+            lines.append(
+                f"- {contact.get('channel_type', 'CONTACT')}: "
+                f"{contact.get('channel_value', 'Not available')}"
+            )
+    else:
+        lines.append("- No public contact channel was found on the reviewed official pages.")
+    lines.extend([
+        "",
+        "Evidence is a research lead, not a confirmed diagnosis. Human review required.",
+        f"First-party source: {(prospect.get('first_party_research') or {}).get('source_url', 'Not available')}",
+        "No prospect outreach has been sent.",
+    ])
+    message = "\n".join(lines)
+    if len(message) > _MAX_MESSAGE_LENGTH:
+        message = message[:_MAX_MESSAGE_LENGTH - 40].rstrip() + "\n[Report truncated; see encrypted run report.]"
+    return message
+
+
+def send_telegram_message(bot_token: str, chat_id: str, message: str, *, timeout: int = 15) -> dict:
+    if not isinstance(bot_token, str) or not bot_token.strip():
+        raise ValueError("Telegram bot token is required")
+    if not isinstance(chat_id, str) or not chat_id.strip():
+        raise ValueError("Telegram chat ID is required")
+    if not isinstance(message, str) or not message.strip() or len(message) > 4096:
+        raise ValueError("Telegram message must contain 1–4096 characters")
+    if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 60:
+        raise ValueError("timeout must be between 1 and 60 seconds")
+
+    payload = json.dumps({"chat_id": chat_id.strip(), "text": message}).encode("utf-8")
+    request = Request(
+        f"https://api.telegram.org/bot{bot_token.strip()}/sendMessage",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            result = json.loads(response.read(256_000).decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+        # Do not include the exception text: the request URL contains the bot token.
+        raise RuntimeError(f"Telegram delivery failed ({type(exc).__name__})") from None
+    if not isinstance(result, dict) or result.get("ok") is not True:
+        raise RuntimeError("Telegram API rejected the delivery")
+    return {"sent": True, "message_id": (result.get("result") or {}).get("message_id")}
+
+
+def deliver_prospect_report(report: dict, *, bot_token: str | None = None,
+                             chat_id: str | None = None, pause_seconds: float = 1.0) -> dict:
+    if not isinstance(report, dict) or report.get("record_type") != "TOKEN_PROJECT_PROSPECT_RESEARCH":
+        raise ValueError("Expected a token project prospect research report")
+    token = bot_token if bot_token is not None else os.environ.get("BD_MASTER_TELEGRAM_BOT_TOKEN")
+    destination = chat_id if chat_id is not None else os.environ.get("BD_MASTER_TELEGRAM_CHAT_ID")
+    prospects = report.get("prospects", [])
+    if not isinstance(prospects, list):
+        raise ValueError("Prospects field must be a list")
+    if not prospects:
+        return {"status": "NO_PROSPECTS", "prospects_found": 0, "messages_sent": 0}
+    if not token or not destination:
+        raise RuntimeError("Telegram delivery requires BD_MASTER_TELEGRAM_BOT_TOKEN and BD_MASTER_TELEGRAM_CHAT_ID")
+    if isinstance(pause_seconds, bool) or not isinstance(pause_seconds, (int, float)) or not 0 <= pause_seconds <= 5:
+        raise ValueError("pause_seconds must be between 0 and 5 seconds")
+
+    sent = []
+    for index, prospect in enumerate(prospects[:50]):
+        result = send_telegram_message(token, destination, format_prospect_message(prospect))
+        sent.append({"project_name": prospect.get("project_name"), "message_id": result.get("message_id")})
+        if pause_seconds and index + 1 < min(len(prospects), 50):
+            time.sleep(pause_seconds)
+    return {
+        "status": "SENT",
+        "prospects_found": len(prospects),
+        "messages_sent": len(sent),
+        "deliveries": sent,
+        "prospect_outreach_sent": False,
+    }
