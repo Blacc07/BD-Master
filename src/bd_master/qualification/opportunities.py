@@ -15,7 +15,7 @@ OPPORTUNITY_RULES = {
             "Institutional market-access partnership",
             "The evidence indicates professional or institutional market activity.",
         ),
-        "buying_signals": (
+        "market_expansion_activity": (
             "Market expansion and new-venue activity",
             "The source records new markets, trading pairs, expansion, or relevant trading-team hiring.",
         ),
