@@ -67,9 +67,9 @@ terms = ["low-latency engineer", "quantitative researcher", "systematic trader",
 enabled = true
 max_items = 50
 
-# Buyer-intent and market-need feeds. These are candidate discovery only.
-# They intentionally search for evidence that a prospective customer may need
-# one of BD Master's three services; they do not establish company qualification.
+# Market-activity and service-fit feeds. These are discovery clues only.
+# They surface observable project, liquidity, trading and payment-platform activity;
+# they do not establish company identity or qualification.
 
 [[feeds]]
 name = "Google News — CEX DEX Liquidity Need"
@@ -88,26 +88,26 @@ enabled = true
 max_items = 50
 
 [[feeds]]
-name = "Google News — Liquidity Partnerships"
+name = "Google News — Liquidity Management Activity"
 pipeline = "market_making_hft"
-url = "https://news.google.com/rss/search?q=%28%22seeking+liquidity%22+OR+%22liquidity+partnership%22+OR+%22market+making+partner%22+OR+%22liquidity+management%22%29+crypto+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
-terms = ["seeking liquidity", "liquidity partnership", "market making partner", "liquidity management"]
+url = "https://news.google.com/rss/search?q=%28%22liquidity+management%22+OR+%22market+maker%22+OR+%22liquidity+provider%22+OR+%22liquidity+pool%22%29+crypto+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["liquidity management", "market maker", "liquidity provider", "liquidity pool"]
 enabled = true
 max_items = 50
 
 [[feeds]]
-name = "Google News — Crypto Payment Integration Demand"
+name = "Google News — Crypto Payment Platform Activity"
 pipeline = "crypto_payments"
-url = "https://news.google.com/rss/search?q=%28%22integrate+crypto+payments%22+OR+%22accept+cryptocurrency%22+OR+%22stablecoin+payments%22+OR+%22crypto+payment+gateway%22%29+business+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
-terms = ["integrate crypto payments", "accept cryptocurrency", "stablecoin payments", "crypto payment gateway"]
+url = "https://news.google.com/rss/search?q=%28%22crypto+payment+gateway%22+OR+%22crypto+payment+processing%22+OR+%22stablecoin+payments%22+OR+%22merchant+checkout%22%29+business+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["crypto payment gateway", "crypto payment processing", "stablecoin payments", "merchant checkout"]
 enabled = true
 max_items = 50
 
 [[feeds]]
-name = "Google News — Payment Integration and Stablecoin Hiring"
+name = "Google News — Payment Platform Product and Hiring Activity"
 pipeline = "crypto_payments"
-url = "https://news.google.com/rss/search?q=(%22payment+integration%22+OR+%22stablecoin+payments%22+OR+%22crypto+payments%22)+(%22hiring%22+OR+%22partnership%22+OR+%22API+integration%22)+fintech+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
-terms = ["payment integration", "stablecoin payments", "crypto payments", "hiring", "API integration", "payment partnership"]
+url = "https://news.google.com/rss/search?q=(%22payment+integration%22+OR+%22stablecoin+payments%22+OR+%22crypto+payments%22+OR+%22API+integration%22)+(%22hiring%22+OR+%22product+launch%22)+fintech+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["payment integration", "stablecoin payments", "crypto payments", "hiring", "API integration", "product launch"]
 enabled = true
 max_items = 50
 
@@ -120,57 +120,12 @@ enabled = true
 max_items = 50
 
 [[feeds]]
-name = "Google News — Fintech Payment Partnerships"
+name = "Google News — Fintech Payment Infrastructure Activity"
 pipeline = "crypto_payments"
-url = "https://news.google.com/rss/search?q=%28payment+partnership+OR+merchant+acquiring+OR+payment+integration+OR+alternative+payment+methods%29+fintech+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
-terms = ["payment partnership", "merchant acquiring", "payment integration", "alternative payment methods"]
+url = "https://news.google.com/rss/search?q=%28payment+gateway+OR+merchant+acquiring+OR+payment+processing+OR+alternative+payment+methods%29+fintech+when%3A7d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["payment gateway", "merchant acquiring", "payment processing", "alternative payment methods"]
 enabled = true
 max_items = 50
-
-# Procurement-focused feeds. These queries look for external buying intent,
-# not generic provider announcements or internal hiring. Every result remains
-# an unreviewed discovery signal until company identity and evidence are checked.
-
-[[feeds]]
-name = "Google News — External Market-Making Procurement"
-pipeline = "market_making_hft"
-url = "https://news.google.com/rss/search?q=%28%22seeking+external+market+maker%22+OR+%22market+making+RFP%22+OR+%22liquidity+provider+mandate%22+OR+%22liquidity+management+as+a+service%22%29+crypto+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen"
-terms = ["seeking external market maker", "market making RFP", "liquidity provider mandate", "liquidity management as a service", "request for proposal"]
-enabled = true
-max_items = 50
-
-[[feeds]]
-name = "Google News — CEX DEX External Liquidity Procurement"
-pipeline = "market_making_hft"
-url = "https://news.google.com/rss/search?q=%28%22seeking+market+makers%22+OR+%22external+liquidity+manager%22+OR+%22liquidity+partner%22+OR+%22new+trading+pairs%22%29+crypto+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen"
-terms = ["seeking market makers", "external liquidity manager", "liquidity partner", "new trading pairs", "market maker"]
-enabled = true
-max_items = 50
-
-[[feeds]]
-name = "Google News — External HFT and Execution Procurement"
-pipeline = "market_making_hft"
-url = "https://news.google.com/rss/search?q=%28%22outsourced+HFT%22+OR+%22external+HFT+provider%22+OR+%22low+latency+execution+provider%22+OR+%22algorithmic+trading+mandate%22%29+crypto+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen"
-terms = ["outsourced HFT", "external HFT provider", "low latency execution provider", "algorithmic trading mandate"]
-enabled = true
-max_items = 50
-
-[[feeds]]
-name = "Google News — Stablecoin Payment Vendor Procurement"
-pipeline = "crypto_payments"
-url = "https://news.google.com/rss/search?q=%28%22stablecoin+payment+processor%22+OR+%22crypto+payment+gateway+RFP%22+OR+%22seeking+crypto+payment+provider%22+OR+%22digital+asset+payment+integration%22%29+fintech+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen"
-terms = ["stablecoin payment processor", "crypto payment gateway RFP", "seeking crypto payment provider", "digital asset payment integration", "vendor selection"]
-enabled = true
-max_items = 50
-
-[[feeds]]
-name = "Google News — External Crypto Payment Integration"
-pipeline = "crypto_payments"
-url = "https://news.google.com/rss/search?q=%28%22external+crypto+payment+provider%22+OR+%22stablecoin+payment+integration%22+OR+%22crypto+payment+infrastructure+RFP%22+OR+%22merchant+stablecoin+checkout%22%29+business+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen"
-terms = ["external crypto payment provider", "stablecoin payment integration", "crypto payment infrastructure RFP", "merchant stablecoin checkout"]
-enabled = true
-max_items = 50
-
 
 # Listing and token-discovery routes. News-index results are discovery clues,
 # never proof of live markets, issuer ownership, legitimacy or buyer intent.
