@@ -16,6 +16,40 @@ from urllib.parse import urlparse
 _DOMAIN_RE = re.compile(
     r"(?<![A-Za-z0-9_.-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}(?![A-Za-z0-9_-])"
 )
+_RSS_REFERENCE_MARKER = "Referenced publisher links:"
+_RSS_REFERENCE_URL_RE = re.compile(r"https://[^\\s<>\\\"']+", re.IGNORECASE)
+
+
+def _rss_reference_domains(summary: str) -> list[tuple[str, str]]:
+    """Extract only explicit HTTPS URLs in the RSS parser's reference section.
+
+    These are untrusted discovery clues: URLs are parsed locally and never fetched.
+    """
+    if not isinstance(summary, str) or _RSS_REFERENCE_MARKER not in summary:
+        return []
+    reference_text = summary.split(_RSS_REFERENCE_MARKER, 1)[1]
+    found: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for match in _RSS_REFERENCE_URL_RE.finditer(reference_text):
+        reference_url = match.group(0).rstrip(".,;:)]}")
+        if len(reference_url) > 2048:
+            continue
+        parsed = urlparse(reference_url)
+        try:
+            standard_port = parsed.port in (None, 443)
+        except ValueError:
+            standard_port = False
+        if (parsed.scheme.lower() != "https" or not parsed.hostname
+                or parsed.username or parsed.password or not standard_port):
+            continue
+        domain = _normalise_domain(parsed.hostname)
+        if not domain or reference_url in seen:
+            continue
+        seen.add(reference_url)
+        found.append((domain, reference_url))
+    return found
+
+
 _IGNORED_SUFFIXES = {
     "png", "jpg", "jpeg", "gif", "svg", "webp", "pdf", "xml", "json",
     "html", "htm", "css", "js", "zip", "gov", "edu",
@@ -114,21 +148,34 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
     seen = set()
     for signal in report.signals:
         parsed = urlparse(signal.article_url)
-        host = _normalise_domain(parsed.hostname or "")
-        if not host or host in excluded_hosts or any(_is_same_or_subdomain(host, item) for item in excluded_hosts):
-            continue
-        if any(_is_same_or_subdomain(host, item) for item in registered) or (host, signal.pipeline.value) in seen:
-            continue
-        seen.add((host, signal.pipeline.value))
-        candidates.append({
-            "candidate_domain": host, "signal_id": signal.signal_id,
-            "pipeline": signal.pipeline.value, "source_url": signal.article_url,
-            "matched_text": f"Explicit HTTPS search-result URL host: {host}",
-            "match_method": "EXPLICIT_DOMAIN_TEXT_MENTION",
-            "status": "DOMAIN_MENTION_CANDIDATE",
-            "review_status": "UNREVIEWED", "qualification_usable": False,
-            "search_result_title": signal.title,
-        })
+        article_host = _normalise_domain(parsed.hostname or "")
+        discovered: list[tuple[str, str]] = []
+        if article_host:
+            discovered.append((article_host, f"Explicit HTTPS search-result URL host: {article_host}"))
+        # Google News RSS can retain official/project URLs in a clearly delimited
+        # metadata section. Do not scan arbitrary snippets for domains: only use
+        # the explicit marker emitted by the RSS parser.
+        discovered.extend(
+            (domain, f"Explicit HTTPS RSS publisher reference URL: {reference_url}")
+            for domain, reference_url in _rss_reference_domains(signal.summary)
+        )
+        for host, matched_text in discovered:
+            if host in excluded_hosts or any(_is_same_or_subdomain(host, item) for item in excluded_hosts):
+                continue
+            if any(_is_same_or_subdomain(host, item) for item in registered):
+                continue
+            if (host, signal.pipeline.value) in seen:
+                continue
+            seen.add((host, signal.pipeline.value))
+            candidates.append({
+                "candidate_domain": host, "signal_id": signal.signal_id,
+                "pipeline": signal.pipeline.value, "source_url": signal.article_url,
+                "matched_text": matched_text,
+                "match_method": "EXPLICIT_DOMAIN_TEXT_MENTION",
+                "status": "DOMAIN_MENTION_CANDIDATE",
+                "review_status": "UNREVIEWED", "qualification_usable": False,
+                "search_result_title": signal.title,
+            })
     inserted_signals = 0
     inserted_candidates = 0
     if persist and report.signals:
