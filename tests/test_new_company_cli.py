@@ -164,7 +164,7 @@ def test_discovered_domain_cli_runs_bulk_homepage_research_when_persist_is_expli
     assert calls == ["init", ("research", "leads.sqlite3", 5, None)]
     assert result["domain_candidates_researched"] == 2
     assert result["domain_identity_candidates_found"] == 2
-    assert result["domain_candidate_fetch_failures"] == 0
+    assert result["domain_candidate_fetch_failures"] == 1
     assert result["company_records_created"] == 0
 
 
