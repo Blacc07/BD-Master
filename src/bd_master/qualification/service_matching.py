@@ -341,13 +341,19 @@ def match_services_to_prospect_evidence(
         for match in service_matches:
             if service["id"] == "hft-market-making":
                 claims = {item.get("claim") for item in clean}
-                if "hft_activity" in claims:
+                hft_independent_claims = {
+                    "company_exchange_account_control", "verified_company_trading_activity",
+                }
+                if (
+                    "hft_activity" in claims
+                    and hft_independent_claims.issubset(claims)
+                ):
                     hft = dict(match)
                     hft["opportunity_type"] = "hft"
                     hft["pitch_brief"] = {**match["pitch_brief"], "opportunity_type": "hft"}
                     matches.append(hft)
                 if "market_making_activity" in claims or (
-                    "market_making_or_hft_activity" in claims and "hft_activity" not in claims
+                    "market_making_or_hft_activity" in claims
                 ):
                     market = dict(match)
                     market["opportunity_type"] = "market_making"
