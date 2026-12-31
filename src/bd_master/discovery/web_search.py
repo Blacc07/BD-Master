@@ -316,12 +316,24 @@ def _fetch_google_news_rss(query: str) -> tuple[bytes, str]:
 
 def _parse_google_news_rss(payload: bytes, feed_url: str, limit: int) -> list[dict]:
     """Parse bounded RSS/Atom items and retain explicit publisher links as untrusted clues."""
-    if b"<!DOCTYPE" in payload.upper() or b"<!ENTITY" in payload.upper():
+    if not isinstance(payload, bytes) or len(payload) > MAX_RESPONSE_BYTES:
+        raise WebSearchUnavailable(
+            "Google News RSS returned an invalid or oversized response body",
+            code="invalid_response_body",
+        )
+    try:
+        xml_text = payload.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise WebSearchUnavailable(
+            "Google News RSS returned invalid UTF-8 XML",
+            code="invalid_xml_encoding",
+        ) from exc
+    if "<!DOCTYPE" in xml_text.upper() or "<!ENTITY" in xml_text.upper():
         raise WebSearchUnavailable(
             "Google News RSS contained a prohibited XML declaration",
             code="unsafe_xml",
         )
-    root = ET.fromstring(payload)
+    root = ET.fromstring(xml_text)
     root_name = root.tag.rsplit("}", 1)[-1].lower()
     if root_name not in {"rss", "feed", "rdf"}:
         raise WebSearchUnavailable(
