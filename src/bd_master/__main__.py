@@ -1054,6 +1054,11 @@ def _run_token_discovery_for_lead_run(args) -> dict:
             raise ValueError("token-discovery safety contract did not confirm qualification_usable=false")
         if requested_json:
             report["report_export"] = str(report_path)
+            for detail_key in (
+                "candidates", "company_prospects",
+                "token_company_attribution_research", "company_contact_research",
+            ):
+                report.pop(detail_key, None)
         if requested_csv:
             report["company_prospects_csv"] = str(requested_csv)
         return report
