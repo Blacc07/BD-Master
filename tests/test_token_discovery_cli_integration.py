@@ -264,8 +264,8 @@ def test_token_discovery_attaches_exact_dex_pool_metrics_before_company_qualific
     assessed = captured["candidate"]["market_gap_assessment"]
     assert captured["candidate"]["market_observations"]["dex_pool_liquidity_usd"] == 100_000
     assert captured["candidate"]["market_observations"]["dex_pool_volume_24h_usd"] == 900_000
-    assert assessed["automated_prospect_decision"]["status"] == "AUTO_QUALIFIED_PROSPECT"
-    assert assessed["automated_prospect_decision"]["human_review_required"] is False
-    assert assessed["automated_prospect_decision"]["purchase_intent_confirmed"] is False
+    assert assessed["automated_prospect_decision"]["status"] == "MARKET_GAP_RESEARCH_CANDIDATE"
+    assert assessed["automated_prospect_decision"]["human_review_required"] is True
+    assert assessed["automated_prospect_decision"]["qualification_effect"] == "NONE"
     assert report["dex_market_research"]["researched_candidate_count"] == 1
     assert report["dex_market_candidates_enriched"] == 1
