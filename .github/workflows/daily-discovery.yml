@@ -118,6 +118,7 @@ jobs:
             --db data/bd_master.sqlite3 \
             --gecko-pages 0 \
             --max-attribution-seeds 20 \
+            --max-dex-market-candidates 20 \
             --cex-orderbooks \
             --company-contacts \
             --persist \
