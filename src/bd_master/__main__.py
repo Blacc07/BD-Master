@@ -1003,7 +1003,7 @@ def _run_service_prospects(args) -> None:
 
 
 def _run_lead_run(args) -> None:
-    """Run bounded discovery, build service-fit leads, and hand them to the owner."""
+    """Run bounded discovery, multichain token research, service-fit leads and exports."""
     repo = _repository(args)
     discovery = run_cycle(
         repo,
@@ -1016,6 +1016,37 @@ def _run_lead_run(args) -> None:
         evaluate_reviewed=args.evaluate_reviewed,
         autonomous=False,
     )
+
+    multichain_research = None
+    if getattr(args, "include_multichain", True):
+        network_ids = getattr(args, "multichain_network_ids", None) or [
+            "eip155:1", "solana", "eip155:56", "eip155:8453",
+            "eip155:42161", "eip155:137", "tron", "eip155:43114",
+            "ton", "sui", "aptos", "eip155:10", "hyperliquid",
+        ]
+        max_candidates = getattr(args, "multichain_max_candidates", 10)
+        if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 50:
+            raise ValueError("multichain_max_candidates must be between 1 and 50")
+        research_options = {"max_candidates": max_candidates}
+        if getattr(args, "multichain_include_geckoterminal", False):
+            research_options.update({
+                "include_geckoterminal": True,
+                "gecko_max_networks": 3,
+            })
+        multichain_research = PriorityChainDexResearch().research_discovered_candidates(
+            network_ids, **research_options,
+        )
+        dossier_path = getattr(args, "export_multichain_dossiers_jsonl", None)
+        if dossier_path:
+            multichain_research["dossier_export"] = str(
+                export_prospect_dossiers(multichain_research, dossier_path)
+            )
+            # Keep the main run report compact when the complete dossiers have
+            # been written to the dedicated JSONL artifact.
+            multichain_research = {
+                key: value for key, value in multichain_research.items()
+                if key != "candidates"
+            }
 
     qualified = repo.list_submissions(args.pipeline)
     diagnostics = {}
@@ -1048,6 +1079,11 @@ def _run_lead_run(args) -> None:
 
     errors = list(discovery.get("errors", []))
     errors.extend(diagnostics.get("processing_errors", []))
+    if multichain_research:
+        errors.extend(multichain_research.get("source_failures", []))
+        gecko_status = multichain_research.get("geckoterminal_research", {}).get("status")
+        if gecko_status == "UNAVAILABLE":
+            errors.append("GeckoTerminal multichain research was unavailable")
     if contact_research and contact_research.get("failures"):
         errors.append(f"contact research failures: {contact_research['failures']}")
     result = {
@@ -1057,6 +1093,7 @@ def _run_lead_run(args) -> None:
             "stages": discovery.get("stages", {}),
             "errors": discovery.get("errors", []),
         },
+        "multichain_research": multichain_research,
         "qualified_submission_count": len(qualified),
         "service_prospect_candidate_count": len(prospects),
         "service_prospect_company_count": len({
@@ -1073,7 +1110,8 @@ def _run_lead_run(args) -> None:
         "qualification_note": (
             "Qualified submissions passed the reviewed-evidence qualification gates. "
             "Service-prospect candidates are a separate review queue and must not be "
-            "presented as qualified submissions."
+            "presented as qualified submissions. Multichain token dossiers are a separate "
+            "research-only queue; they do not establish issuer ownership or company qualification."
         ),
     }
     if not args.export_prospects_jsonl:
@@ -1440,6 +1478,28 @@ def build_parser() -> argparse.ArgumentParser:
     lead_run.add_argument("--evaluate-reviewed", action="store_true")
     lead_run.add_argument("--research-contacts", action="store_true")
     lead_run.add_argument("--max-contact-companies", type=int, default=10)
+    lead_run.add_argument("--skip-multichain", dest="include_multichain", action="store_false", default=True,
+                          help="Skip bounded DEX Screener multi-chain token research")
+    lead_run.add_argument(
+        "--multichain-network-ids", nargs="+",
+        choices=[
+            "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+            "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
+            "eip155:10", "hyperliquid",
+        ],
+        default=[
+            "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+            "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
+            "eip155:10", "hyperliquid",
+        ],
+        help="Bounded priority networks for DEX Screener token discovery",
+    )
+    lead_run.add_argument("--multichain-max-candidates", type=int, default=10,
+                          help="Maximum exact-address DEX market research dossiers (1–50)")
+    lead_run.add_argument("--multichain-include-geckoterminal", action="store_true",
+                          help="Opt in to GeckoTerminal beta pool discovery (free public API; terms review remains required)")
+    lead_run.add_argument("--export-multichain-dossiers-jsonl",
+                          help="Optional JSONL export for unqualified token research dossiers")
     lead_run.add_argument("--export-prospects-jsonl")
     lead_run.add_argument("--export-qualified-jsonl")
     lead_run.add_argument("--fail-on-error", action="store_true")
