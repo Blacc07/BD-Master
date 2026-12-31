@@ -2286,11 +2286,12 @@ def main(argv: list[str] | None = None) -> None:
             enable_dextools_api=args.enable_dextools_api,
         )
         dex_market_research = None
+        dex_market_candidates_enriched = 0
         if not args.skip_dex_market_research:
             dex_market_research = PriorityChainDexResearch().research_candidate_market_data(
                 batch.candidates, max_candidates=args.max_dex_market_candidates,
             )
-            _attach_dex_market_research_to_token_candidates(
+            dex_market_candidates_enriched = _attach_dex_market_research_to_token_candidates(
                 batch.candidates, dex_market_research,
             )
 
@@ -2397,6 +2398,7 @@ def main(argv: list[str] | None = None) -> None:
             "source_status": batch.source_status,
             "cex_orderbook_research": cex_report,
             "dex_market_research": dex_market_research,
+            "dex_market_candidates_enriched": dex_market_candidates_enriched,
             "cex_candidates_enriched": cex_attached,
             "token_company_attribution": attribution_report,
             "token_company_attribution_research": attribution_research_report,
