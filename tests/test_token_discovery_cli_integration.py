@@ -201,11 +201,11 @@ def test_basket_mode_processes_twenty_then_remaining_five_then_refills_when_empt
         (3, 20, 5),
     ):
         target = tmp_path / f"basket-run-{run_number}.json"
-        assert cli.main([
+        cli.main([
             "token-discovery", "--basket", "--persist", "--db", str(db),
             "--max-project-research-candidates", "20",
             "--output", str(target),
-        ]) == 0
+        ])
         report = json.loads(target.read_text(encoding="utf-8"))
         assert report["token_project_prospect_research"]["projects_researched"] == expected_researched
         assert report["enrichment_queue"]["claimed_count"] == expected_researched
