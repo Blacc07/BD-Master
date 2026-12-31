@@ -132,3 +132,94 @@ def test_token_discovery_does_not_research_contacts_for_company_identity(monkeyp
     cli.main(["token-discovery", "--output", str(target)])
     report = json.loads(target.read_text(encoding="utf-8"))
     assert report["token_project_prospect_research"]["prospect_count"] == 0
+
+
+def test_basket_mode_processes_twenty_then_remaining_five_then_refills_when_empty(monkeypatch, tmp_path):
+    discovery_calls = []
+    research_batches = []
+    discovery_generation = {"value": 0}
+
+    def make_candidate(index):
+        return {
+            "token_name": f"Project {index}",
+            "token_symbol": f"P{index}",
+            "chain_id": "eip155:1",
+            "token_address": "0x" + f"{index:040x}",
+            "links": [{"type": "telegram", "url": f"https://t.me/project{index}"}],
+            "market_observations": {"liquidity_usd": 1000},
+        }
+
+    class FakeDiscovery:
+        def discover(self, **kwargs):
+            discovery_calls.append(kwargs)
+            generation = discovery_generation["value"]
+            discovery_generation["value"] += 1
+            start = generation * 100
+            candidates = [make_candidate(start + index) for index in range(25)]
+            return SimpleNamespace(
+                observed_at=f"2026-12-31T{10 + generation:02d}:00:00+00:00",
+                candidates=candidates,
+                source_status={"fake_source": {"status": "OK"}},
+            )
+
+    class FakeDexMarketResearch:
+        def research_candidate_market_data(self, candidates, *, max_candidates=20):
+            return {
+                "record_type": "DEX_EXACT_ADDRESS_MARKET_RESEARCH",
+                "candidate_count": len(candidates),
+                "supported_candidate_count": 0,
+                "researched_candidate_count": 0,
+                "source_failures": [],
+                "candidates": [],
+                "qualification_effect": "NONE",
+            }
+
+    def fake_project_research(candidates, **kwargs):
+        research_batches.append([item["token_address"] for item in candidates])
+        projects = [{
+            "chain_id": item["chain_id"],
+            "token_address": item["token_address"],
+            "prospect_status": "NO_SERVICE_RELEVANT_WEAKNESS_FOUND",
+        } for item in candidates]
+        return {
+            "record_type": "TOKEN_PROJECT_PROSPECT_RESEARCH",
+            "prospect_count": 0,
+            "projects_researched": len(projects),
+            "projects": projects,
+            "prospects": [],
+            "safety": {"qualification_usable": False, "outreach_sent": False},
+        }
+
+    monkeypatch.setattr(cli, "PublicTokenDiscovery", FakeDiscovery)
+    monkeypatch.setattr(cli, "PriorityChainDexResearch", FakeDexMarketResearch)
+    monkeypatch.setattr(cli, "research_token_project_prospects", fake_project_research)
+
+    db = tmp_path / "basket.sqlite3"
+    for run_number, expected_researched, expected_pending in (
+        (1, 20, 5),
+        (2, 5, 0),
+        (3, 20, 5),
+    ):
+        target = tmp_path / f"basket-run-{run_number}.json"
+        assert cli.main([
+            "token-discovery", "--basket", "--persist", "--db", str(db),
+            "--max-project-research-candidates", "20",
+            "--output", str(target),
+        ]) == 0
+        report = json.loads(target.read_text(encoding="utf-8"))
+        assert report["token_project_prospect_research"]["projects_researched"] == expected_researched
+        assert report["enrichment_queue"]["claimed_count"] == expected_researched
+        assert report["enrichment_queue"]["pending_remaining"] == expected_pending
+
+    assert len(discovery_calls) == 2
+    assert [len(batch) for batch in research_batches] == [20, 5, 20]
+    assert len(set(research_batches[0] + research_batches[1])) == 25
+    assert set(research_batches[0] + research_batches[1]).isdisjoint(research_batches[2])
+
+
+def test_basket_mode_requires_persistence(tmp_path):
+    import pytest
+
+    with pytest.raises(SystemExit) as error:
+        cli.main(["token-discovery", "--basket", "--db", str(tmp_path / "basket.sqlite3")])
+    assert error.value.code == 2
