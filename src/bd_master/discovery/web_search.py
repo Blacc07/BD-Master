@@ -396,7 +396,12 @@ class DuckDuckGoSearchProvider:
         if healthy_empty:
             return []
         codes = {item["error_code"] for item in endpoint_errors.values()}
-        code = next(iter(codes)) if len(codes) == 1 else "all_free_search_routes_failed"
+        if "anti_automation_challenge" in codes:
+            code = "anti_automation_challenge"
+        elif len(codes) == 1:
+            code = next(iter(codes))
+        else:
+            code = "all_free_search_routes_failed"
         raise WebSearchUnavailable(
             "All configured free search routes were unavailable",
             code=code,
