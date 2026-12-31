@@ -165,6 +165,6 @@ def assess_crypto_payment_first_party_observation(
             "Phrase matches are unreviewed research signals, not proof of live product capability, customer adoption, payment volume, or revenue.",
             "Not observing crypto-payment support on a reviewed page is not proof that the company lacks that capability.",
             "Potential integration fit requires merchant/B2B context and human review of the complete product and payment-method documentation.",
-            "No procurement, buyer-intent, qualification, score, or outreach state is inferred or changed.",
+            "This bounded observation does not change qualification, scoring or outreach state.",
         ],
     }
