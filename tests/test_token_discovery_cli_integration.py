@@ -13,6 +13,7 @@ def test_token_discovery_cli_has_safe_free_defaults_and_no_identity_stage():
     assert args.query == []
     assert args.cex_orderbooks is False
     assert args.max_dex_market_candidates == 20
+    assert args.max_project_research_candidates == 50
     assert args.enable_cmc_api is False
     assert args.enable_dextools_api is False
     assert not hasattr(args, "attribution_evidence")
