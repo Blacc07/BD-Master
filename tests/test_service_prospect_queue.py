@@ -117,6 +117,8 @@ def test_market_making_and_cex_dex_liquidity_are_separate_opportunities(monkeypa
                       "The company manages CEX and DEX liquidity across venues."),
             _evidence("institutional_or_professional_presence", "https://research.example/profile/project",
                       "Independent research identifies institutional trading operations."),
+            _evidence("market_quality_need", "https://project.example/markets",
+                      "The company reports thin liquidity and wide bid-ask spreads."),
         ],
         "commercial_metrics": {},
         "stale_evidence": [],
@@ -125,6 +127,7 @@ def test_market_making_and_cex_dex_liquidity_are_separate_opportunities(monkeypa
     }
     repo = _setup_repo(monkeypatch, tmp_path, payload, {
         "liquidity_and_trading_activity": 82,
+        "market_quality_need": 70,
         "professional_maturity": 80,
     })
     prospects = repo.list_service_prospect_candidates("market_making_hft")
@@ -145,6 +148,8 @@ def test_hft_prospect_requires_independent_account_and_trading_evidence(monkeypa
                       "The firm operates high-frequency trading infrastructure."),
             _evidence("institutional_or_professional_presence", "https://research.example/firm",
                       "Independent coverage identifies professional trading operations."),
+            _evidence("market_quality_need", "https://firm.example/markets",
+                      "The company reports thin liquidity and wide bid-ask spreads."),
             _evidence("company_exchange_account_control", "https://exchange-proof.example/accounts",
                       "Independent evidence verifies company exchange-account control."),
             _evidence("verified_company_trading_activity", "https://activity-proof.example/trades",
@@ -157,6 +162,7 @@ def test_hft_prospect_requires_independent_account_and_trading_evidence(monkeypa
     }
     repo = _setup_repo(monkeypatch, tmp_path, payload, {
         "liquidity_and_trading_activity": 85,
+        "market_quality_need": 70,
         "professional_maturity": 82,
     })
     prospects = repo.list_service_prospect_candidates("market_making_hft")
