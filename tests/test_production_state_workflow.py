@@ -16,7 +16,6 @@ def valid_environment() -> dict[str, str]:
     return {
         SECRET_NAMES[0]: "state-key-0123456789abcdef-4f9c2a7e6b1d",
         SECRET_NAMES[1]: "report-key-fedcba9876543210-8a3e5c1d9b2f",
-        SECRET_NAMES[2]: "analyst-key-13579bdf02468ace-6c2a8e4f1b3d",
     }
 
 
@@ -51,7 +50,7 @@ def test_production_secret_preflight_rejects_line_breaks_and_nul(bad_value):
 def test_production_secret_preflight_rejects_reused_keys():
     environment = valid_environment()
     environment[SECRET_NAMES[1]] = environment[SECRET_NAMES[0]]
-    with pytest.raises(ValueError, match="three distinct values"):
+    with pytest.raises(ValueError, match="two distinct values"):
         validate_production_secrets(environment)
 
 
@@ -75,7 +74,7 @@ def test_production_state_preflight_workflow_is_manual_read_only_and_main_restri
     assert "python scripts/verify_sqlite_state.py" in workflow
     assert "BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}" in workflow
     assert "BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}" in workflow
-    assert "BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}" in workflow
+    assert "BD_MASTER_ANALYST_KEY" not in workflow
     assert "python scripts/validate_production_secrets.py" in workflow
     assert "git ls-remote --exit-code --heads origin bd-master-state" in workflow
     assert "lookup_status" in workflow
