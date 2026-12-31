@@ -34,12 +34,12 @@ DEFAULT_QUERIES = {
         '"digital asset exchange" ("low latency" OR "execution infrastructure" OR "market making")',
     ),
     Pipeline.CRYPTO_PAYMENTS: (
-        '"crypto payment gateway" merchant integration partnership',
-        '"stablecoin payments" fintech platform integration',
-        '"accept crypto payments" merchant platform',
-        'fintech ("cross-border payouts" OR remittance OR merchant acquiring) stablecoin infrastructure',
-        'ecommerce OR marketplace platform ("stablecoin settlement" OR "crypto checkout" OR "digital asset payments")',
-        '"crypto checkout" merchant integration provider',
+        "stablecoin payments API fintech platform merchant integration",
+        "crypto payment processing API ecommerce marketplace",
+        "payment service provider add crypto payments merchant checkout",
+        "cross border payments stablecoin payout fintech platform",
+        "merchant acquiring crypto payments integration payment gateway",
+        "stablecoin settlement payment orchestration platform fintech",
     ),
 }
 
