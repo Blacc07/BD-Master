@@ -293,7 +293,7 @@ def test_lead_run_integrates_bounded_multichain_research_as_separate_review_queu
     assert result["multichain_research"]["researched_candidate_count"] == 1
     assert result["multichain_research"]["dossier_export"] == str(tmp_path / "multichain.jsonl")
     assert "candidates" not in result["multichain_research"]
-    assert result["qualification_note"].find("research-only queue") >= 0
+    assert result["qualification_note"].find("not qualified submissions") >= 0
     assert result["outreach_sent"] is False
 
 
