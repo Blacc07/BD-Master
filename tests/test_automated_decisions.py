@@ -102,6 +102,7 @@ def test_commercial_score_does_not_override_low_confidence():
     payload = valid_hft(evidence=[
         evidence(reliability=0.2, claim="company_identity_and_first_party_presence"),
         evidence("https://company.example/markets", 0.2, "market_making_or_hft_activity"),
+        evidence("https://company.example/markets", 0.2, "market_quality_need"),
         evidence("https://regulator.example/registry", 0.2, "institutional_or_professional_presence"),
         evidence("https://regulator.example/capacity", 0.2, "commercial_capacity"),
         evidence("https://company.example/markets", 0.2, "market_expansion_activity"),
@@ -192,13 +193,14 @@ def _use_metric_source(payload, source_url=None):
         claim: next(item["source_url"] for item in payload["evidence"] if item["claim"] == claim)
         for claim in {
             "market_making_or_hft_activity",
+            "market_quality_need",
             "institutional_or_professional_presence",
             "market_expansion_activity",
             "commercial_capacity",
         }
     }
     payload["commercial_metrics"]["liquidity_and_trading_activity"]["source_url"] = claim_sources["market_making_or_hft_activity"]
-    payload["commercial_metrics"]["market_quality_need"]["source_url"] = claim_sources["market_making_or_hft_activity"]
+    payload["commercial_metrics"]["market_quality_need"]["source_url"] = next(item["source_url"] for item in payload["evidence"] if item["claim"] == "market_quality_need")
     payload["commercial_metrics"]["professional_maturity"]["source_url"] = claim_sources["institutional_or_professional_presence"]
     payload["commercial_metrics"]["market_expansion_activity"]["source_url"] = claim_sources["market_expansion_activity"]
     payload["commercial_metrics"]["ability_to_pay"]["source_url"] = claim_sources["commercial_capacity"]
