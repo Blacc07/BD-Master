@@ -497,7 +497,7 @@ def test_commercial_input_readiness_reports_missing_claims_and_metrics_without_q
 
     assert readiness["status"] == "INPUTS_INCOMPLETE"
     assert readiness["data_coverage_complete"] is False
-    assert "crypto_payment_integration_intent" in readiness["missing_required_claims"]
+    assert "payment_platform_or_checkout_activity" in readiness["missing_required_claims"]
     assert "payment_activity" in readiness["missing_metric_dimensions"]
     assert readiness["not_a_qualification_decision"] is True
     assert readiness["qualification_usable"] is False
@@ -1352,7 +1352,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
         Pipeline.CRYPTO_PAYMENTS.value: {
             "company_identity_and_first_party_presence": "identity",
             "operational_business": "operations",
-            "crypto_payment_integration_intent": "payment-intent",
+            "payment_platform_or_checkout_activity": "payment-intent",
             "business_customer_or_merchant_focus": "merchants",
             "verified_payment_activity": "https://payments-registry.test/activity",
             "commercial_capacity": "capacity",
