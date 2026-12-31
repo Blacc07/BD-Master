@@ -12,7 +12,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
-from bd_master.new_company_research import extract_organization_identity_candidates
 from bd_master.research.first_party import inspect_first_party_page
 
 
@@ -133,7 +132,6 @@ def research_token_candidate(
         # inspect_first_party_page pins DNS to public IPs, bounds response size/time,
         # blocks credentials/private addresses and restricts redirects to same-site.
         page = inspect_first_party_page(website, website, purpose="company")
-        identity_candidates = extract_organization_identity_candidates(page, domain)
         service_signals = extract_service_activity_signals(page.get("text", ""))
         observation = {
             "token_candidate_id": candidate_id,
@@ -145,15 +143,12 @@ def research_token_candidate(
             "source_url": page["source_url"],
             "page_title": page.get("page_title", ""),
             "retrieved_at": page["retrieved_at"],
-            "identity_candidates": identity_candidates,
             "service_activity_signals": service_signals,
             "review_status": "UNREVIEWED",
             "research_mode": "AUTHENTICATED_AUTONOMOUS" if autonomous else "REVIEWER_QUEUED",
             "qualification_usable": False,
             "qualification_effect": "NONE",
             "limitations": [
-                "A token listing or project website does not establish the legal operating company.",
-                "JSON-LD identity fields are first-party assertions, not independent verification.",
                 "Literal activity phrases are research leads, not proof of service fit or a persistent market weakness.",
                 "No token, website statement or extracted phrase is qualification evidence.",
             ],
@@ -205,8 +200,7 @@ def research_token_candidate(
                     json.dumps({
                         "token_candidate_id": candidate_id,
                         "source_url": page["source_url"],
-                        "identity_candidates": len(identity_candidates),
-                        "service_activity_pipeline_count": len(service_signals),
+                                "service_activity_pipeline_count": len(service_signals),
                         "qualification_effect": "NONE",
                     }, sort_keys=True), now,
                 ))
