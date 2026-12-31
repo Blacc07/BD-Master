@@ -141,7 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="DEX Screener pair-search query; repeat to run multiple searches",
     )
     parser.add_argument(
-        "--gecko-pages", type=int, default=1,
+        "--gecko-pages", type=int, default=0,
         help="GeckoTerminal new-pool pages to fetch (0 disables; 1–10 opt-in)",
     )
     parser.add_argument(
