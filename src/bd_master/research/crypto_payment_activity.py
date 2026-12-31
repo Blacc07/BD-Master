@@ -11,41 +11,41 @@ from urllib.parse import urlparse
 
 _PATTERNS = {
     "PAYMENT_PLATFORM_OR_CHECKOUT_ACTIVITY": (
-        r"\\bpayment (?:platform|gateway|processing|processor|infrastructure|API)\\b",
-        r"\\bmerchant checkout\\b",
-        r"\\bonline checkout\\b",
-        r"\\bcard payments?\\b",
-        r"\\bbank transfer payments?\\b",
-        r"\\bmerchant acquiring\\b",
-        r"\\bmerchant settlement\\b",
-        r"\\bbusiness payouts?\\b",
-        r"\\bpayment rails?\\b",
-        r"\\bcheckout (?:platform|API|infrastructure)\\b",
+        r"\bpayment (?:platform|gateway|processing|processor|infrastructure|API)\\b",
+        r"\bmerchant checkout\\b",
+        r"\bonline checkout\\b",
+        r"\bcard payments?\\b",
+        r"\bbank transfer payments?\\b",
+        r"\bmerchant acquiring\\b",
+        r"\bmerchant settlement\\b",
+        r"\bbusiness payouts?\\b",
+        r"\bpayment rails?\\b",
+        r"\bcheckout (?:platform|API|infrastructure)\\b",
     ),
     "CRYPTO_PAYMENT_SUPPORT": (
-        r"\\bcrypto payment (?:gateway|processing|processor|infrastructure)\\b",
-        r"\\bcryptocurrency payment processing\\b",
-        r"\\bprocess(?:es|ing)? (?:crypto|cryptocurrency|stablecoin) payments?\\b",
-        r"\\baccept(?:s|ing)? (?:crypto|cryptocurrency|stablecoin) payments?\\b",
-        r"\\bstablecoin payment rails?\\b",
-        r"\\bcrypto payment orchestration\\b",
+        r"\bcrypto payment (?:gateway|processing|processor|infrastructure)\\b",
+        r"\bcryptocurrency payment processing\\b",
+        r"\bprocess(?:es|ing)? (?:crypto|cryptocurrency|stablecoin) payments?\\b",
+        r"\baccept(?:s|ing)? (?:crypto|cryptocurrency|stablecoin) payments?\\b",
+        r"\bstablecoin payment rails?\\b",
+        r"\bcrypto payment orchestration\\b",
     ),
     "MERCHANT_OR_B2B_ACTIVITY": (
-        r"\\bmerchants?\\b",
-        r"\\bbusiness customers?\\b",
-        r"\\benterprise customers?\\b",
-        r"\\bB2B payments?\\b",
-        r"\\bsupplier payouts?\\b",
+        r"\bmerchants?\\b",
+        r"\bbusiness customers?\\b",
+        r"\benterprise customers?\\b",
+        r"\bB2B payments?\\b",
+        r"\bsupplier payouts?\\b",
     ),
     "CONSUMER_WALLET_OR_EXCHANGE_ONLY": (
-        r"\\bpersonal crypto wallet\\b",
-        r"\\bretail crypto exchange\\b",
-        r"\\btrade cryptocurrencies\\b",
-        r"\\bconsumer wallet\\b",
+        r"\bpersonal crypto wallet\\b",
+        r"\bretail crypto exchange\\b",
+        r"\btrade cryptocurrencies\\b",
+        r"\bconsumer wallet\\b",
     ),
 }
 _NEGATION = re.compile(
-    r"\\b(?:not|never|does not|do not|doesn't|don't|no longer|no|ceased|stopped)\\b"
+    r"\b(?:not|never|does not|do not|doesn't|don't|no longer|no|ceased|stopped)\\b"
     r"(?:\\W+\\w+){0,5}\\W*$", re.IGNORECASE,
 )
 
