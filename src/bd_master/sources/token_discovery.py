@@ -63,7 +63,7 @@ def _fetch_json(url: str, *, headers: dict | None = None, max_attempts: int = 3)
         safe_port = False
     if parsed.scheme != "https" or parsed.hostname not in {
         "api.dexscreener.com", "api.geckoterminal.com",
-        "pro-api.coinmarketcap.com", "public-api.dextools.io", "frontend-api.pump.fun", "api.binance.com", "api.exchange.coinbase.com",
+        "pro-api.coinmarketcap.com", "public-api.dextools.io", "api.binance.com", "api.exchange.coinbase.com",
     } or parsed.username or parsed.password or not safe_port:
         raise ValueError("Only approved public discovery API hosts are allowed")
     request_headers = {
