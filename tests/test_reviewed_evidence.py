@@ -153,7 +153,6 @@ def test_crypto_payment_pipeline_requires_its_own_explicit_claims(tmp_path):
     for claim in (
         "company_identity_and_first_party_presence",
         "operational_business",
-        "crypto_payment_product_or_infrastructure",
         "payment_platform_or_checkout_activity",
         "business_customer_or_merchant_focus",
         "commercial_capacity",
@@ -415,14 +414,14 @@ def test_unreviewed_crypto_payment_assessment_cannot_satisfy_reviewed_gate(tmp_p
     repo.save_company(company, actor="reviewer")
     now = datetime.now(timezone.utc)
     repo.save_crypto_payment_assessment(company.company_id, {
-        "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE",
+        "record_type": "FIRST_PARTY_PAYMENT_PLATFORM_ACTIVITY_CANDIDATE",
         "source_url": "https://example.com/payments",
         "page_title": "Example Pay",
         "retrieved_at": now.isoformat(),
-        "assessment": "DIRECT_PAYMENT_LANGUAGE_FOUND",
+        "assessment": "PAYMENT_PLATFORM_CRYPTO_SUPPORT_NOT_OBSERVED_REQUIRES_REVIEW",
         "review_status": "UNREVIEWED",
         "qualification_usable": False,
-        "findings": [{"claim": "crypto_payment_product_or_infrastructure"}],
+        "findings": [{"activity_category": "PAYMENT_PLATFORM_OR_CHECKOUT_ACTIVITY"}],
     })
     payload = build_reviewed_evidence_payload(
         repo, company.company_id, "crypto_payments", {}, as_of=now,
