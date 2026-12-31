@@ -388,3 +388,20 @@ def test_external_provider_seeking_language_is_not_a_market_activity_signal():
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "buying_signals" not in claims
     assert "market_making_or_hft_activity" not in claims
+
+
+def test_payment_platform_activity_is_detected_without_crypto_integration_intent():
+    result = verify_first_party_page(
+        _company(),
+        _page(
+            "Example Market Makers operates a merchant checkout and payment gateway "
+            "for business customers, supporting card payments and bank transfers."
+        ),
+        "crypto_payments",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "payment_platform_or_checkout_activity" in claims
+    assert "business_customer_or_merchant_focus" in claims
+    assert "crypto_payment_integration_intent" not in claims
+    assert result["qualification_usable"] is False
