@@ -344,9 +344,32 @@ def match_services_to_prospect_evidence(
                 hft_independent_claims = {
                     "company_exchange_account_control", "verified_company_trading_activity",
                 }
+                identity_groups = {
+                    _source_group(urlparse(item["source_url"]).hostname)
+                    for item in clean
+                    if item.get("claim") == "company_identity_and_first_party_presence"
+                    and isinstance(item.get("source_url"), str)
+                    and urlparse(item["source_url"]).hostname
+                }
+                account_groups = {
+                    _source_group(urlparse(item["source_url"]).hostname)
+                    for item in clean
+                    if item.get("claim") == "company_exchange_account_control"
+                    and isinstance(item.get("source_url"), str)
+                    and urlparse(item["source_url"]).hostname
+                } - identity_groups
+                trading_groups = {
+                    _source_group(urlparse(item["source_url"]).hostname)
+                    for item in clean
+                    if item.get("claim") == "verified_company_trading_activity"
+                    and isinstance(item.get("source_url"), str)
+                    and urlparse(item["source_url"]).hostname
+                } - identity_groups
                 if (
                     "hft_activity" in claims
                     and hft_independent_claims.issubset(claims)
+                    and account_groups and trading_groups
+                    and account_groups.isdisjoint(trading_groups)
                 ):
                     hft = dict(match)
                     hft["opportunity_type"] = "hft"
