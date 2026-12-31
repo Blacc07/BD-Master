@@ -164,6 +164,7 @@ def test_discovered_domain_cli_runs_bulk_homepage_research_when_persist_is_expli
     assert calls == ["init", ("research", "leads.sqlite3", 5, None)]
     assert result["domain_candidates_researched"] == 2
     assert result["domain_identity_candidates_found"] == 2
+    assert result["domain_candidate_fetch_failures"] == 1
     assert result["company_records_created"] == 0
 
 
@@ -180,7 +181,7 @@ def test_discovered_domain_cli_can_run_free_search_through_contact_research(monk
     monkeypatch.setattr(
         cli, "research_unreviewed_domain_candidates",
         lambda database, limit, pipeline=None: calls.append(("homepage", database, limit, pipeline)) or {
-            "researched_count": 3, "identity_candidates_found": 2, "fetch_failed_count": 1,
+            "researched_count": 3, "identity_candidates_found": 2,
         },
     )
     expected = {
