@@ -305,7 +305,10 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
         if not identity_sources:
             raise ValueError("VERIFIED identity requires fresh reviewed evidence from the recorded official HTTPS domain")
     hft_independent_evidence_missing = False
-    if pipeline == "market_making_hft":
+    if pipeline == "market_making_hft" and "hft_activity" in claims_present:
+        # The independent account-control/trading-activity gate is specific to
+        # HFT. Do not make ordinary market-making or liquidity-management leads
+        # prove that the company itself operates an HFT desk.
         official_host = ""
         website = payload.get("company_website")
         if identity == "VERIFIED":
