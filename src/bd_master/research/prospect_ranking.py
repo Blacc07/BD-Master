@@ -1,4 +1,4 @@
-"""Deterministic, explainable priority ranking for automatically qualified prospects."""
+"""Deterministic, explainable priority ranking for human-reviewed market-gap candidates."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -33,7 +33,13 @@ def score_market_gap_prospect(
     severities = {"HIGH": 30, "MEDIUM": 20, "LOW": 10}
     severity_points = max((severities.get(item.get("severity"), 0)
                            for item in signals if isinstance(item, dict)), default=0)
-    service_fit_points = 25 if signals else 0
+    service_fit_signals = [
+        item for item in signals if isinstance(item, dict)
+        and item.get("service_opportunity") not in {
+            "MARKET_ACTIVITY_CONTEXT_ONLY", "LIQUIDITY_TURNOVER_CONTEXT_REQUIRES_REVIEW",
+        }
+    ]
+    service_fit_points = 25 if service_fit_signals else 0
 
     market_cap = _finite_number(metrics.get("market_cap_usd"))
     if market_cap is None or market_cap <= 0:
