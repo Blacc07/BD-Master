@@ -32,7 +32,7 @@ def test_daily_discovery_defines_and_cleans_encrypted_state_temp_files():
     assert 'keyfile="$RUNNER_TEMP/bd-master-state.key"' in workflow
     assert 'trap cleanup EXIT' in workflow
     assert 'rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"' in workflow
-    assert workflow.index("git push origin HEAD:refs/heads/bd-master-state") < workflow.index("name: Encrypt lead and readiness reports for public-repository storage")
+    assert workflow.index("name: Encrypt lead and readiness reports for public-repository storage") < workflow.index("git push origin HEAD:refs/heads/bd-master-state")
 
 
 def test_live_smoke_remains_manual_and_read_only():
