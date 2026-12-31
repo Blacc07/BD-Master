@@ -13,7 +13,7 @@ def test_token_discovery_cli_has_safe_free_defaults_and_no_identity_stage():
     assert args.query == []
     assert args.cex_orderbooks is False
     assert args.max_dex_market_candidates == 20
-    assert args.max_project_research_candidates == 150
+    assert args.max_project_research_candidates == 20
     assert args.enable_cmc_api is False
     assert args.enable_dextools_api is False
     assert not hasattr(args, "attribution_evidence")
@@ -87,7 +87,7 @@ def test_token_discovery_runs_project_research_without_company_identity(monkeypa
     report = json.loads(target.read_text(encoding="utf-8"))
 
     assert calls and calls[0][0] == [candidate]
-    assert calls[0][1]["max_candidates"] == 150
+    assert calls[0][1]["max_candidates"] == 20
     assert report["token_project_prospect_research"]["prospect_count"] == 1
     assert report["candidates"][0]["market_observations"]["market_cap_usd"] == "10000000.125000000000000001"
     assert report["safety"]["legal_entity_identity_required"] is False
