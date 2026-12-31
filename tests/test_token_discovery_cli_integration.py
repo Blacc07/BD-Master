@@ -11,6 +11,9 @@ def test_main_cli_exposes_token_discovery_with_safe_defaults():
     assert args.cex_orderbooks is False
     assert args.attribution_evidence is None
     assert args.company_contacts is False
+    assert args.max_attribution_seeds == 20
+    assert args.enable_cmc_api is False
+    assert args.enable_dextools_api is False
 
 
 def test_main_cli_accepts_multiple_token_search_queries():
