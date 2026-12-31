@@ -357,6 +357,13 @@ def test_lead_run_includes_token_discovery_and_reports_unavailable_sources(
             "source_status": {
                 "dexscreener_profiles": {"status": "UNAVAILABLE"},
             },
+            "dex_market_research": {
+                "source_failures": [{
+                    "chain_id": "ethereum",
+                    "token_address": "0x" + "a" * 40,
+                    "error_type": "Timeout",
+                }],
+            },
             "safety": {
                 "outreach_sent": False,
                 "paid_services_required": False,
@@ -377,6 +384,7 @@ def test_lead_run_includes_token_discovery_and_reports_unavailable_sources(
     assert result["run_status"] == "PARTIAL"
     assert result["token_discovery"]["candidate_count"] == 1
     assert "token discovery source unavailable: dexscreener_profiles" in result["errors"]
+    assert any(error.startswith("DEX market research unavailable for ethereum:0x") for error in result["errors"])
 
 
 def test_lead_run_parser_includes_token_discovery_by_default_and_allows_skip():
