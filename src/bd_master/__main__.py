@@ -1077,7 +1077,7 @@ def _run_token_discovery_for_lead_run(args) -> dict:
         ]
         if requested_csv:
             command.extend(["--company-prospects-csv", str(requested_csv)])
-        if getattr(args, "token_discovery_cex_orderbooks", False):
+        if not getattr(args, "skip_token_discovery_cex_orderbooks", False):
             command.append("--cex-orderbooks")
         if getattr(args, "token_discovery_enable_cmc_api", False):
             command.append("--enable-cmc-api")
@@ -1651,8 +1651,8 @@ def build_parser() -> argparse.ArgumentParser:
                           help="Maximum token-derived company attribution hypotheses (1–100)")
     lead_run.add_argument("--token-discovery-max-dex-market-candidates", type=int, default=20,
                           help="Maximum exact-address DEX pair lookups (1–50)")
-    lead_run.add_argument("--token-discovery-cex-orderbooks", action="store_true",
-                          help="Add bounded public CEX order-book context; symbol mappings remain unverified")
+    lead_run.add_argument("--skip-token-discovery-cex-orderbooks", action="store_true",
+                          help="Skip bounded public CEX order-book context (included by default; ticker-only mappings cannot qualify)")
     lead_run.add_argument("--token-discovery-enable-cmc-api", action="store_true",
                           help="Explicitly enable CMC Basic API when a free-tier key is configured and terms are accepted")
     lead_run.add_argument("--token-discovery-enable-dextools-api", action="store_true",
