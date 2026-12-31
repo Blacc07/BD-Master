@@ -455,7 +455,7 @@ def rank_service_contacts(
             r"\b(?:head of liquidity|liquidity director|head of markets|head of market making|head of token operations)\b",
             r"\b(?:head of listings|listing partnerships|growth director|tokenomics|treasury)\b",
         )
-    elif service_id == "hft-market-making" and opportunity_type in {"cex_dex_liquidity", "cex_dex_liquidity_management"}
+    elif service_id == "hft-market-making" and opportunity_type in {"cex_dex_liquidity", "cex_dex_liquidity_management"}:
         patterns = (
             r"\b(?:CEO|chief executive officer|founder|co-founder|COO|chief operating officer)\b",
             r"\b(?:head of liquidity|liquidity director|head of markets|market structure)\b",
