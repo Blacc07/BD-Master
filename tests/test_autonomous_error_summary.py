@@ -15,8 +15,8 @@ def test_summary_exposes_stage_and_safe_error_category_without_raw_details(tmp_p
     report = tmp_path / "run.json"
     report.write_text(json.dumps({
         "errors": [
-            "web_discovery: HTTPError: 429 Too Many Requests at https://private.example/search?token=secret",
-            "research: TimeoutError: company-domain timeout",
+            "web_search HFT DDG: HTTPError: 429 Too Many Requests at https://private.example/search?token=secret",
+            "specialized_research private-company-id purpose: TimeoutError: company-domain timeout",
             {
                 "company_id": "private-company-id",
                 "pipeline": "MARKET_MAKING_HFT",
@@ -48,3 +48,29 @@ def test_summary_handles_unclassified_errors_without_leaking_message(tmp_path):
     assert result == [
         {"stage": "orchestration", "error_type": "OtherError", "category": "UNCLASSIFIED"}
     ]
+
+
+
+def test_summary_maps_real_orchestration_error_prefixes_and_exception_types(tmp_path):
+    report = tmp_path / "run.json"
+    report.write_text(json.dumps({
+        "errors": [
+            "payment_corroboration private-company-id https://private.example: HTTPError: 403 Forbidden",
+            "new_company_homepage private.example: HTTPError: 404 Not Found",
+            "token_project_bridge: RuntimeError: private provider response",
+            "identity_matching private-signal-id: ValueError: private identity details",
+        ]
+    }), encoding="utf-8")
+
+    result = summarize(report)
+
+    assert result == [
+        {"stage": "external_corroboration", "error_type": "HTTPError", "category": "AUTH_OR_ACCESS"},
+        {"stage": "new_company", "error_type": "HTTPError", "category": "NOT_FOUND"},
+        {"stage": "token_project", "error_type": "RuntimeError", "category": "UNCLASSIFIED"},
+        {"stage": "matching", "error_type": "ValueError", "category": "UNCLASSIFIED"},
+    ]
+    serialized = json.dumps(result)
+    assert "private-company-id" not in serialized
+    assert "private.example" not in serialized
+    assert "private provider response" not in serialized
