@@ -22,7 +22,7 @@ DEFAULT_RULES = MappingProxyType({
         excluded_claims=PIPELINE_EXCLUDED_EVIDENCE_CLAIMS[Pipeline.MARKET_MAKING_HFT.value],
     ),
     Pipeline.CRYPTO_PAYMENTS: PipelineRules(
-        required_claims=frozenset({"crypto_payment_integration_intent", "business_customer_or_merchant_focus", "operational_business"}),
+        required_claims=frozenset({"payment_platform_or_checkout_activity", "business_customer_or_merchant_focus", "operational_business"}),
         excluded_claims=PIPELINE_EXCLUDED_EVIDENCE_CLAIMS[Pipeline.CRYPTO_PAYMENTS.value],
     ),
 })
