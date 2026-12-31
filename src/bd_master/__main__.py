@@ -1381,8 +1381,10 @@ def _run_lead_run(args) -> None:
             "presented as qualified submissions. Token market-gap prospects can auto-qualify "
             "without human approval when configured objective thresholds are met; a company-level "
             "prospect still requires first-party exact chain/address and company-role attribution. "
-            "Market fit does not establish buyer intent. Full multichain token dossiers are a "
-            "separate research-only queue and do not establish issuer ownership by themselves."
+            "Market fit does not establish buyer intent. Web-discovered company-domain records "
+            "are first-party research candidates, not confirmed buyers or qualified submissions. "
+            "Full multichain token dossiers are a separate research-only queue and do not establish "
+            "issuer ownership by themselves."
         ),
     }
     if not args.export_prospects_jsonl:
