@@ -19,7 +19,7 @@ def make_assessment(text="Our payment gateway enables merchants to accept crypto
 
 
 def test_payment_platform_activity_is_reported_without_qualification_effect():
-    result = make_assessment("Our payment gateway enables card payments and merchant checkout.")
+    result = make_assessment("Our payment gateway enables card payments and merchant checkout for merchants.")
     assert result["payment_platform_activity_found"] is True
     assert result["crypto_payment_support_found"] is False
     assert result["potential_crypto_payment_integration_fit"] is True
