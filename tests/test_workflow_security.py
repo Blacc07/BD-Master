@@ -312,7 +312,8 @@ def test_daily_discovery_integrates_bounded_token_and_multichain_research_withou
     assert "--cex-orderbooks" in token_stage
     assert "--company-contacts" in token_stage
     assert "--persist" in token_stage
-    assert "--fail-on-source-error" in token_stage
+    assert "--fail-on-source-error" not in token_stage
+    assert "> data/token-discovery-run-report.json" in token_stage
     assert "data/token-company-research.json" in token_stage
     assert "data/token-company-prospects.csv" in token_stage
 
