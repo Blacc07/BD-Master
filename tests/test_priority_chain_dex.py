@@ -1006,3 +1006,17 @@ def test_candidate_market_research_normalizes_canonical_network_id_to_provider_s
     assert adapter.calls == [("ethereum", token["token_address"])]
     assert result["candidates"][0]["chain_id"] == "eip155:1"
     assert result["candidates"][0]["provider_chain_slug"] == "ethereum"
+
+
+def test_candidate_market_research_keeps_provider_failure_explicit_without_zero_metrics():
+    class FailingDex:
+        def fetch_pairs(self, slug, token):
+            raise TimeoutError("provider timed out")
+
+    token = {"chain_id": "ethereum", "token_address": "0x" + "a" * 40}
+    result = PriorityChainDexResearch(FailingDex()).research_candidate_market_data([token])
+    row = result["candidates"][0]
+    assert row["status"] == "UNAVAILABLE"
+    assert row["primary_pair"] is None
+    assert row["source_failure"]["error_type"] == "TimeoutError"
+    assert result["source_failures"][0]["chain_id"] == "ethereum"
