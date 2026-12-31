@@ -1,0 +1,203 @@
+import argparse
+import json
+
+import pytest
+
+from bd_master import __main__ as cli
+
+
+class FakeRepository:
+    def __init__(self):
+        self.saved = []
+
+    def list_submissions(self, pipeline):
+        return [{
+            "opportunity_id": "qualified-1",
+            "company_id": "company-1",
+            "pipeline": pipeline or "market_making_hft",
+            "status": "QUALIFIED_HIGH",
+            "outreach_authorized": False,
+        }]
+
+    def list_service_prospect_candidates(self, pipeline, diagnostics=None):
+        if diagnostics is not None:
+            diagnostics.update({"processing_errors": [], "companies_scanned": 2})
+        return [{
+            "opportunity_id": "candidate-1",
+            "company_id": "company-2",
+            "pipeline": pipeline or "crypto_payments",
+            "status": "REVIEW_REQUIRED",
+            "outreach_authorized": False,
+        }]
+
+    def save_service_prospect_opportunities(self, prospects):
+        self.saved.extend(prospects)
+        return len(prospects)
+
+
+def _args(tmp_path, **overrides):
+    values = {
+        "db": str(tmp_path / "leads.sqlite3"),
+        "config": "config/sources.toml",
+        "pipeline": "market_making_hft",
+        "actor": "test-run",
+        "max_research_companies": 5,
+        "max_corroboration_articles": 3,
+        "evaluate_reviewed": False,
+        "research_contacts": False,
+        "max_contact_companies": 5,
+        "export_prospects_jsonl": str(tmp_path / "prospects.jsonl"),
+        "export_qualified_jsonl": str(tmp_path / "qualified.jsonl"),
+        "fail_on_error": False,
+    }
+    values.update(overrides)
+    return argparse.Namespace(**values)
+
+
+def test_lead_run_combines_discovery_prospects_and_owner_exports(monkeypatch, tmp_path, capsys):
+    repo = FakeRepository()
+    calls = []
+
+    def fake_run_cycle(repository, **kwargs):
+        calls.append(kwargs)
+        return {
+            "totals": {"rss_signals_discovered": 12},
+            "stages": {"rss_discovery": "COMPLETED"},
+            "errors": [],
+        }
+
+    monkeypatch.setattr(cli, "_repository", lambda args: repo)
+    monkeypatch.setattr(cli, "run_cycle", fake_run_cycle)
+
+    cli._run_lead_run(_args(tmp_path))
+    result = json.loads(capsys.readouterr().out)
+
+    assert calls == [{
+        "config_path": "config/sources.toml",
+        "pipeline": "market_making_hft",
+        "persist": True,
+        "actor": "test-run",
+        "max_research_companies": 5,
+        "max_corroboration_articles": 3,
+        "evaluate_reviewed": False,
+        "autonomous": False,
+    }]
+    assert result["run_status"] == "COMPLETED"
+    assert result["qualified_submission_count"] == 1
+    assert result["service_prospect_candidate_count"] == 1
+    assert result["opportunity_type_counts"] == {"UNSPECIFIED": 1}
+    assert result["opportunity_type_filter"] is None
+    assert result["outreach_sent"] is False
+    assert result["outreach_authorized"] is False
+    assert json.loads((tmp_path / "prospects.jsonl").read_text())["status"] == "REVIEW_REQUIRED"
+    assert json.loads((tmp_path / "qualified.jsonl").read_text())["status"] == "QUALIFIED_HIGH"
+
+
+def test_lead_run_reports_partial_when_discovery_has_errors(monkeypatch, tmp_path, capsys):
+    repo = FakeRepository()
+    monkeypatch.setattr(cli, "_repository", lambda args: repo)
+    monkeypatch.setattr(cli, "run_cycle", lambda *a, **k: {
+        "totals": {}, "stages": {}, "errors": ["feed unavailable"],
+    })
+
+    cli._run_lead_run(_args(tmp_path, export_prospects_jsonl=None, export_qualified_jsonl=None))
+    result = json.loads(capsys.readouterr().out)
+    assert result["run_status"] == "PARTIAL"
+    assert result["discovery"]["errors"] == ["feed unavailable"]
+
+
+def test_lead_run_can_fail_after_emitting_complete_report(monkeypatch, tmp_path, capsys):
+    repo = FakeRepository()
+    monkeypatch.setattr(cli, "_repository", lambda args: repo)
+    monkeypatch.setattr(cli, "run_cycle", lambda *a, **k: {
+        "totals": {}, "stages": {}, "errors": ["feed unavailable"],
+    })
+
+    with pytest.raises(SystemExit) as exc:
+        cli._run_lead_run(_args(
+            tmp_path, export_prospects_jsonl=None, export_qualified_jsonl=None,
+            fail_on_error=True,
+        ))
+    assert exc.value.code == 2
+    assert json.loads(capsys.readouterr().out)["run_status"] == "PARTIAL"
+
+
+def test_lead_run_parser_exposes_bounded_discovery_and_both_owner_exports():
+    args = cli.build_parser().parse_args([
+        "lead-run",
+        "--pipeline", "crypto_payments",
+        "--max-research-companies", "7",
+        "--research-contacts",
+        "--export-prospects-jsonl", "out/prospects.jsonl",
+        "--export-qualified-jsonl", "out/qualified.jsonl",
+    ])
+    assert args.pipeline == "crypto_payments"
+    assert args.max_research_companies == 7
+    assert args.research_contacts is True
+    assert args.export_prospects_jsonl == "out/prospects.jsonl"
+    assert args.export_qualified_jsonl == "out/qualified.jsonl"
+
+
+def test_lead_run_returns_lead_records_in_stdout_when_no_export_paths_given(monkeypatch, tmp_path, capsys):
+    repo = FakeRepository()
+    monkeypatch.setattr(cli, "_repository", lambda args: repo)
+    monkeypatch.setattr(cli, "run_cycle", lambda *a, **k: {
+        "totals": {}, "stages": {}, "errors": [],
+    })
+
+    cli._run_lead_run(_args(
+        tmp_path, export_prospects_jsonl=None, export_qualified_jsonl=None,
+    ))
+    result = json.loads(capsys.readouterr().out)
+    assert result["service_prospect_candidates"][0]["opportunity_id"] == "candidate-1"
+    assert result["qualified_submissions"][0]["opportunity_id"] == "qualified-1"
+
+
+def test_lead_run_filters_distinct_opportunity_type_before_persist_and_export(monkeypatch, tmp_path, capsys):
+    repo = FakeRepository()
+    candidates = [
+        {
+            "opportunity_id": "mm-1", "company_id": "co-1",
+            "opportunity_type": "market_making", "status": "REVIEW_REQUIRED",
+        },
+        {
+            "opportunity_id": "hft-1", "company_id": "co-1",
+            "opportunity_type": "hft", "status": "REVIEW_REQUIRED",
+        },
+        {
+            "opportunity_id": "dex-1", "company_id": "co-2",
+            "opportunity_type": "cex_dex_liquidity", "status": "REVIEW_REQUIRED",
+        },
+    ]
+    repo.list_service_prospect_candidates = lambda pipeline, diagnostics=None: candidates
+    monkeypatch.setattr(cli, "_repository", lambda args: repo)
+    monkeypatch.setattr(cli, "run_cycle", lambda *a, **k: {
+        "totals": {}, "stages": {}, "errors": [],
+    })
+
+    cli._run_lead_run(_args(
+        tmp_path,
+        opportunity_type="hft",
+        export_prospects_jsonl=str(tmp_path / "hft.jsonl"),
+        export_qualified_jsonl=None,
+    ))
+    result = json.loads(capsys.readouterr().out)
+    exported = [
+        json.loads(line)
+        for line in (tmp_path / "hft.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert [item["opportunity_type"] for item in exported] == ["hft"]
+    assert [item["opportunity_id"] for item in repo.saved] == ["hft-1"]
+    assert result["service_prospect_candidate_count"] == 1
+    assert result["opportunity_type_filter"] == "hft"
+    assert result["opportunity_type_counts"] == {"hft": 1}
+
+
+def test_lead_run_parser_accepts_each_distinct_opportunity_type():
+    for opportunity_type in (
+        "hft", "market_making", "cex_dex_liquidity", "crypto_payments_integration",
+    ):
+        args = cli.build_parser().parse_args([
+            "lead-run", "--opportunity-type", opportunity_type,
+        ])
+        assert args.opportunity_type == opportunity_type

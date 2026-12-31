@@ -15,7 +15,8 @@ from bd_master.discovery.config import load_feeds
 from bd_master.discovery.rss import RSSDiscoveryAdapter
 from bd_master.discovery.web_search import discover_web_signals
 from bd_master.exports.signal_export import export_signals
-from bd_master.exports.submission_export import export_submissions
+from bd_master.exports.submission_export import export_submissions, export_submissions_jsonl
+from bd_master.exports.prospect_dossier_export import export_prospect_dossiers
 from bd_master.models import Contact, Evidence, Pipeline
 from bd_master.research.first_party import inspect_first_party_page, discover_first_party_research_links
 from bd_master.research.people_discovery import discover_public_people
@@ -114,6 +115,37 @@ def _run_multichain(args) -> None:
         research = PriorityChainDexResearch()
         result = research.discover_candidates(
             args.network_ids, include_boosts=not args.profiles_only,
+        )
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return
+    if args.multichain_command == "research":
+        research = PriorityChainDexResearch()
+        research_options = {
+            "include_boosts": not args.profiles_only,
+            "max_candidates": args.max_candidates,
+        }
+        if getattr(args, "include_geckoterminal", False):
+            research_options.update({
+                "include_geckoterminal": True,
+                "gecko_max_networks": getattr(args, "gecko_max_networks", 3),
+            })
+        result = research.research_discovered_candidates(
+            args.network_ids, **research_options,
+        )
+        dossier_export = None
+        export_path = getattr(args, "export_dossiers_jsonl", None)
+        if export_path:
+            dossier_export = str(export_prospect_dossiers(result, export_path))
+        if dossier_export:
+            result["dossier_export"] = dossier_export
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return
+    if args.multichain_command == "pool-discover":
+        research = PriorityChainDexResearch()
+        result = research.discover_geckoterminal_pools(
+            args.network_ids,
+            include_trending=args.include_trending,
+            max_networks=args.max_networks,
         )
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return
@@ -805,14 +837,21 @@ def _run_first_party_verification_review(args) -> None:
 
 def _run_submissions(args) -> None:
     submissions = _repository(args).list_submissions(args.pipeline)
+    exports = {}
     if args.export_csv:
         destination = export_submissions(submissions, args.export_csv)
+        exports["csv_path"] = str(destination)
+    if getattr(args, "export_jsonl", None):
+        destination = export_submissions_jsonl(submissions, args.export_jsonl)
+        exports["jsonl_path"] = str(destination)
+    if exports:
         result = {
             "exported": True,
-            "path": str(destination),
             "submission_count": len(submissions),
             "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in submissions),
             "outreach_sent": False,
+            "outreach_authorized": False,
+            **exports,
         }
     else:
         result = submissions
@@ -878,19 +917,35 @@ def _research_public_contacts_for_service_prospects(repo, prospects, max_compani
     }
 
 
+def _filter_opportunity_type(prospects: list[dict], opportunity_type: str | None) -> list[dict]:
+    """Select one independently evidenced opportunity type without merging company mandates."""
+    if opportunity_type is None:
+        return prospects
+    return [
+        item for item in prospects
+        if isinstance(item, dict) and item.get("opportunity_type") == opportunity_type
+    ]
+
+
 def _run_service_prospects(args) -> None:
     repo = _repository(args)
     companies_scanned = len(repo.list_companies())
     qualified_submissions = repo.list_submissions(args.pipeline)
     discovery_diagnostics = {}
-    prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics)
+    prospects = _filter_opportunity_type(
+        repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics),
+        getattr(args, "opportunity_type", None),
+    )
     contact_research = (
         _research_public_contacts_for_service_prospects(
             repo, prospects, args.max_contact_companies,
         ) if args.research_contacts else None
     )
     if contact_research is not None:
-        prospects = repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics)
+        prospects = _filter_opportunity_type(
+            repo.list_service_prospect_candidates(args.pipeline, diagnostics=discovery_diagnostics),
+            getattr(args, "opportunity_type", None),
+        )
     persisted = repo.save_service_prospect_opportunities(prospects)
     opportunity_type_counts = {}
     contact_status_counts = {}
@@ -923,18 +978,110 @@ def _run_service_prospects(args) -> None:
             "Companies without a service match are not necessarily rejected; this run found no matching candidate."
         ),
     }
-    if args.export_csv:
-        destination = export_submissions(prospects, args.export_csv)
+    export_csv = getattr(args, "export_csv", None)
+    export_jsonl = getattr(args, "export_jsonl", None)
+    if export_csv or export_jsonl:
         result.update({
             "exported": True,
-            "path": str(destination),
-            "csv_opportunity_count": len(prospects),
+            "csv_opportunity_count": len(prospects) if export_csv else 0,
+            "jsonl_opportunity_count": len(prospects) if export_jsonl else 0,
             "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in prospects),
         })
+        if export_csv:
+            destination = export_submissions(prospects, export_csv)
+            result["csv_path"] = str(destination)
+        if export_jsonl:
+            destination = export_submissions_jsonl(prospects, export_jsonl)
+            result["jsonl_path"] = str(destination)
     else:
         result["opportunities"] = prospects
     print(json.dumps(result, indent=2, ensure_ascii=False))
     if args.fail_on_error and result["run_status"] != "COMPLETED":
+        raise SystemExit(2)
+
+
+
+
+def _run_lead_run(args) -> None:
+    """Run bounded discovery, build service-fit leads, and hand them to the owner."""
+    repo = _repository(args)
+    discovery = run_cycle(
+        repo,
+        config_path=args.config,
+        pipeline=args.pipeline,
+        persist=True,
+        actor=args.actor,
+        max_research_companies=args.max_research_companies,
+        max_corroboration_articles=args.max_corroboration_articles,
+        evaluate_reviewed=args.evaluate_reviewed,
+        autonomous=False,
+    )
+
+    qualified = repo.list_submissions(args.pipeline)
+    diagnostics = {}
+    prospects = _filter_opportunity_type(
+        repo.list_service_prospect_candidates(args.pipeline, diagnostics=diagnostics),
+        getattr(args, "opportunity_type", None),
+    )
+    contact_research = None
+    if args.research_contacts:
+        contact_research = _research_public_contacts_for_service_prospects(
+            repo, prospects, args.max_contact_companies,
+        )
+        prospects = _filter_opportunity_type(
+            repo.list_service_prospect_candidates(args.pipeline, diagnostics=diagnostics),
+            getattr(args, "opportunity_type", None),
+        )
+    persisted_opportunities = repo.save_service_prospect_opportunities(prospects)
+    opportunity_type_counts: dict[str, int] = {}
+    for prospect in prospects:
+        opportunity_type = prospect.get("opportunity_type", "UNSPECIFIED")
+        opportunity_type_counts[opportunity_type] = opportunity_type_counts.get(opportunity_type, 0) + 1
+
+    exports = {}
+    if args.export_prospects_jsonl:
+        destination = export_submissions_jsonl(prospects, args.export_prospects_jsonl)
+        exports["prospects_jsonl"] = str(destination)
+    if args.export_qualified_jsonl:
+        destination = export_submissions_jsonl(qualified, args.export_qualified_jsonl)
+        exports["qualified_jsonl"] = str(destination)
+
+    errors = list(discovery.get("errors", []))
+    errors.extend(diagnostics.get("processing_errors", []))
+    if contact_research and contact_research.get("failures"):
+        errors.append(f"contact research failures: {contact_research['failures']}")
+    result = {
+        "run_status": "PARTIAL" if errors else "COMPLETED",
+        "discovery": {
+            "totals": discovery.get("totals", {}),
+            "stages": discovery.get("stages", {}),
+            "errors": discovery.get("errors", []),
+        },
+        "qualified_submission_count": len(qualified),
+        "service_prospect_candidate_count": len(prospects),
+        "service_prospect_company_count": len({
+            item.get("company_id") for item in prospects if item.get("company_id")
+        }),
+        "opportunity_type_filter": getattr(args, "opportunity_type", None),
+        "opportunity_type_counts": dict(sorted(opportunity_type_counts.items())),
+        "persisted_service_prospect_opportunities": persisted_opportunities,
+        "discovery_diagnostics": diagnostics,
+        "contact_research": contact_research,
+        "exports": exports,
+        "outreach_sent": False,
+        "outreach_authorized": False,
+        "qualification_note": (
+            "Qualified submissions passed the reviewed-evidence qualification gates. "
+            "Service-prospect candidates are a separate review queue and must not be "
+            "presented as qualified submissions."
+        ),
+    }
+    if not args.export_prospects_jsonl:
+        result["service_prospect_candidates"] = prospects
+    if not args.export_qualified_jsonl:
+        result["qualified_submissions"] = qualified
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    if args.fail_on_error and errors:
         raise SystemExit(2)
 
 
@@ -958,6 +1105,44 @@ def build_parser() -> argparse.ArgumentParser:
         ],
     )
     multichain_discover.add_argument("--profiles-only", action="store_true")
+
+    multichain_research = multichain_commands.add_parser(
+        "research",
+        help="Join newly discovered token profiles to exact-address DEX market research; outputs an unqualified review queue",
+    )
+    multichain_research.add_argument(
+        "--network-ids", nargs="+", required=True,
+        choices=[
+            "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+            "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
+            "eip155:10", "hyperliquid",
+        ],
+    )
+    multichain_research.add_argument("--profiles-only", action="store_true")
+    multichain_research.add_argument("--include-geckoterminal", action="store_true",
+                                     help="Merge GeckoTerminal new/trending pool candidates with DEX Screener profiles")
+    multichain_research.add_argument("--gecko-max-networks", type=int, default=3,
+                                     help="Maximum GeckoTerminal networks per run (1-3; respects public rate limits)")
+    multichain_research.add_argument("--max-candidates", type=int, default=20,
+                                     help="Maximum exact-token market lookups (1-50)")
+    multichain_research.add_argument(
+        "--export-dossiers-jsonl",
+        help="Export source-attributed, unqualified prospect research dossiers as JSON Lines",
+    )
+
+    pool_discover = multichain_commands.add_parser(
+        "pool-discover", help="Find new/trending DEX pools via GeckoTerminal public API",
+    )
+    pool_discover.add_argument(
+        "--network-ids", nargs="+", required=True,
+        choices=[
+            "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
+            "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos", "eip155:10",
+        ],
+    )
+    pool_discover.add_argument("--include-trending", action="store_true")
+    pool_discover.add_argument("--max-networks", type=int, default=3,
+                               help="Bound public API calls; maximum 3 networks per invocation by default")
 
     multichain_snapshot = multichain_commands.add_parser(
         "snapshot", help="Collect an exact token's DEX pair observations; no qualification",
@@ -1237,6 +1422,28 @@ def build_parser() -> argparse.ArgumentParser:
     cycle.add_argument("--autonomous", action="store_true", help="Run discovery, signed evidence promotion, automated scoring and qualification without a human-review gate")
     cycle.add_argument("--fail-on-error", action="store_true", help="Exit non-zero after emitting the complete run report if any pipeline stage records an error")
 
+    lead_run = subparsers.add_parser(
+        "lead-run",
+        help="Run bounded discovery, research service-fit prospects, and export owner-ready lead files",
+    )
+    lead_run.add_argument("--db", default="bd_master.sqlite3")
+    lead_run.add_argument("--config", default="config/sources.toml")
+    lead_run.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    lead_run.add_argument(
+        "--opportunity-type",
+        choices=["hft", "market_making", "cex_dex_liquidity", "crypto_payments_integration"],
+        help="Limit the prospect handoff to one opportunity type; qualified submissions remain pipeline-scoped",
+    )
+    lead_run.add_argument("--actor", default="lead_run")
+    lead_run.add_argument("--max-research-companies", type=int, default=10)
+    lead_run.add_argument("--max-corroboration-articles", type=int, default=5)
+    lead_run.add_argument("--evaluate-reviewed", action="store_true")
+    lead_run.add_argument("--research-contacts", action="store_true")
+    lead_run.add_argument("--max-contact-companies", type=int, default=10)
+    lead_run.add_argument("--export-prospects-jsonl")
+    lead_run.add_argument("--export-qualified-jsonl")
+    lead_run.add_argument("--fail-on-error", action="store_true")
+
     new_domains = subparsers.add_parser(
         "new-company-domains",
         help="Find unregistered company domains from stored signals or free web search",
@@ -1309,6 +1516,7 @@ def build_parser() -> argparse.ArgumentParser:
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     submissions.add_argument("--export-csv", help="Write the latest qualified internal submissions to this CSV path")
+    submissions.add_argument("--export-jsonl", help="Write complete qualified lead records as JSON Lines")
 
     service_prospects = subparsers.add_parser(
         "service-prospects",
@@ -1316,7 +1524,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     service_prospects.add_argument("--db", default="bd_master.sqlite3")
     service_prospects.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    service_prospects.add_argument("--opportunity-type", choices=["hft", "market_making", "cex_dex_liquidity", "crypto_payments_integration"])
     service_prospects.add_argument("--export-csv", help="Export service-specific prospect candidates to CSV")
+    service_prospects.add_argument("--export-jsonl", help="Export one service-specific prospect opportunity per JSON Lines row")
     service_prospects.add_argument("--research-contacts", action="store_true", help="Fetch one official team page per eligible company and save unreviewed public contact candidates")
     service_prospects.add_argument("--max-contact-companies", type=int, default=10, help="Maximum unique companies for optional contact research (1-50)")
     service_prospects.add_argument("--fail-on-error", action="store_true", help="Exit non-zero after emitting the report if prospect evaluation or contact research has errors")
@@ -2036,6 +2246,8 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps(result, indent=2, ensure_ascii=False))
         if args.fail_on_error and result.get("errors"):
             raise SystemExit(2)
+    elif args.command == "lead-run":
+        _run_lead_run(args)
     elif args.command == "new-company-domains":
         _repository(args)  # Ensure the core database schema exists before scanning.
         if args.action == "scan":

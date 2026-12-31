@@ -367,3 +367,551 @@ def test_priority_research_requires_repository_persistence_contract():
         research.persist_dex_market_observations(
             object(), "eip155:1", "0x" + "a" * 40
         )
+
+
+def test_discovered_token_research_joins_exact_address_market_data_without_qualifying():
+    class Discovery:
+        def discover(self, slugs, *, include_boosts=True):
+            assert slugs == ["ethereum"]
+            return {
+                "candidate_count": 1,
+                "candidates": [{
+                    "chain_id": "ethereum",
+                    "token_address": "0x" + "a" * 40,
+                    "links": [{"type": "website", "url": "https://project.example"}],
+                    "qualification_status": "REVIEW_REQUIRED",
+                }],
+            }
+
+    class Market:
+        def __init__(self):
+            self.calls = []
+        def fetch_pairs(self, slug, address):
+            self.calls.append((slug, address))
+            return {
+                "pair_count": 2,
+                "pairs": [
+                    {"dex_id": "uniswap", "liquidity_usd": 50000.0,
+                     "volume_24h_usd": 12000.0},
+                    {"dex_id": "sushiswap", "liquidity_usd": 20000.0,
+                     "volume_24h_usd": 7000.0},
+                ],
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/token",
+            }
+
+    market = Market()
+    research = PriorityChainDexResearch(adapter=market, discovery_adapter=Discovery())
+    result = research.research_discovered_candidates(["eip155:1"], max_candidates=10)
+    assert market.calls == [("ethereum", "0x" + "a" * 40)]
+    item = result["candidates"][0]
+    assert item["market_summary"]["observed_pair_count"] == 2
+    assert item["market_summary"]["venue_count"] == 2
+    assert item["market_summary"]["highest_reported_pool_liquidity_usd"] == 50000.0
+    assert item["market_summary"]["highest_reported_pool_volume_24h_usd"] == 12000.0
+    assert item["identity_research"]["status"] == "UNVERIFIED"
+    assert item["commercial_qualification"]["status"] == "NOT_QUALIFIED"
+    assert item["commercial_qualification"]["qualification_usable"] is False
+
+
+def test_discovered_token_market_source_failure_is_unknown_not_zero():
+    class Discovery:
+        def discover(self, slugs, *, include_boosts=True):
+            return {"candidate_count": 1, "candidates": [{
+                "chain_id": "ethereum", "token_address": "0x" + "a" * 40,
+            }]}
+    class Market:
+        def fetch_pairs(self, slug, address):
+            raise RuntimeError("provider timeout")
+    result = PriorityChainDexResearch(
+        adapter=Market(), discovery_adapter=Discovery(),
+    ).research_discovered_candidates(["eip155:1"])
+    item = result["candidates"][0]
+    assert item["market_summary"]["market_metrics_status"] == "UNAVAILABLE"
+    assert item["market_summary"]["highest_reported_pool_liquidity_usd"] is None
+    assert result["source_failures"][0]["error_type"] == "RuntimeError"
+
+
+def test_discovered_token_research_caps_candidate_lookups():
+    with pytest.raises(ValueError, match="between 1 and 50"):
+        PriorityChainDexResearch().research_discovered_candidates(
+            ["eip155:1"], max_candidates=51,
+        )
+
+
+def test_discovered_token_first_party_research_extracts_review_only_identity_and_people(monkeypatch):
+    from bd_master.research import first_party, people_discovery
+    from bd_master import new_company_research
+
+    fetched = []
+    def fake_inspect(official, page_url, purpose):
+        fetched.append((official, page_url, purpose))
+        return {
+            "source_url": page_url,
+            "page_title": "Example Protocol",
+            "text": "Example Protocol builds a decentralised exchange.",
+            "retrieved_at": "2026-12-30T07:00:00+00:00",
+            "structured_data": [],
+        }
+    monkeypatch.setattr(first_party, "inspect_first_party_page", fake_inspect)
+    monkeypatch.setattr(first_party, "fetch_discovered_research_pages", lambda *args, **kwargs: {
+        "record_type": "FIRST_PARTY_RESEARCH_PAGE_BATCH",
+        "candidate_pages_attempted": 0, "candidate_pages_fetched": 0,
+        "pages": {}, "persisted": False, "qualification_effect": "NONE",
+    })
+    monkeypatch.setattr(
+        new_company_research, "extract_organization_identity_candidates",
+        lambda page, domain: [{
+            "company_name": "Example Protocol Ltd",
+            "official_website": "https://example.org",
+            "source_url": page["source_url"],
+            "review_status": "UNREVIEWED",
+            "qualification_usable": False,
+        }],
+    )
+    monkeypatch.setattr(
+        people_discovery, "extract_public_people_candidates",
+        lambda **kwargs: {"candidates": [{
+            "full_name": "Jane Doe", "role": "Founder",
+            "review_status": "UNREVIEWED", "qualification_effect": "NONE",
+        }]},
+    )
+    result = PriorityChainDexResearch._research_candidate_first_party({
+        "name": "Example", "links": [
+            {"type": "website", "url": "https://example.org"},
+            {"type": "twitter", "url": "https://social.example/example"},
+        ],
+    })
+    assert fetched == [("https://example.org/", "https://example.org/", "company")]
+    assert result["identity_research"]["project_name"] == "Example Protocol Ltd"
+    assert result["identity_research"]["status"] == "IDENTITY_CANDIDATE_FOUND"
+    assert result["identity_research"]["token_issuer_ownership"] == "UNVERIFIED"
+    assert result["identity_research"]["qualification_usable"] is False
+    assert result["first_party_research"]["decision_maker_candidates"][0]["role"] == "Founder"
+    assert result["first_party_research"]["qualification_effect"] == "NONE"
+
+
+def test_discovered_token_first_party_research_skips_unsafe_or_malformed_websites():
+    result = PriorityChainDexResearch._research_candidate_first_party({
+        "links": [
+            {"type": "website", "url": "http://example.org"},
+            {"type": "website", "url": "https://user:pass@example.org"},
+            {"type": "website", "url": "https://example.org:bad"},
+            {"type": "website", "url": "javascript:alert(1)"},
+        ],
+    })
+    assert result["identity_research"]["status"] == "UNVERIFIED"
+    assert result["first_party_research"]["status"] == "UNAVAILABLE"
+    assert result["first_party_research"]["pages_attempted"] == 0
+
+
+def test_discovered_token_first_party_fetch_failure_remains_unverified(monkeypatch):
+    from bd_master.research import first_party
+    def fail(*args, **kwargs):
+        raise ValueError("blocked or unavailable")
+    monkeypatch.setattr(first_party, "inspect_first_party_page", fail)
+    result = PriorityChainDexResearch._research_candidate_first_party({
+        "links": [{"type": "website", "url": "https://example.org"}],
+    })
+    assert result["identity_research"]["status"] == "UNVERIFIED"
+    assert result["first_party_research"]["status"] == "FETCH_FAILED"
+    assert result["first_party_research"]["failures"][0]["error_type"] == "ValueError"
+
+
+def test_discovered_token_research_fetches_bounded_same_site_commercial_and_team_pages(monkeypatch):
+    from bd_master.research import first_party, people_discovery
+    from bd_master import new_company_research
+
+    calls = []
+    def fake_inspect(official, page_url, purpose):
+        calls.append((official, page_url, purpose))
+        return {
+            "source_url": page_url,
+            "page_title": purpose.title(),
+            "text": f"Public {purpose} information.",
+            "retrieved_at": "2026-12-30T07:00:00+00:00",
+            "structured_data": [],
+        }
+    def fake_batch(website, **kwargs):
+        assert website == "https://example.org/"
+        assert kwargs["include_categories"] == [
+            "issuer_asset_registry", "decision_makers",
+            "market_activity", "payment_infrastructure",
+        ]
+        assert kwargs["category_limits"] == {"decision_makers": 2}
+        return {
+            "candidate_pages_attempted": 4,
+            "candidate_pages_fetched": 4,
+            "pages": {
+                "issuer_asset_registry": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": fake_inspect(website, "https://example.org/token", "issuer_asset_registry"),
+                }],
+                "decision_makers": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": fake_inspect(website, "https://example.org/team", "decision_makers"),
+                }],
+                "market_activity": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": fake_inspect(website, "https://example.org/markets", "market_activity"),
+                }],
+                "payment_infrastructure": [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": fake_inspect(website, "https://example.org/payments", "payment_infrastructure"),
+                }],
+            },
+            "persisted": False, "qualification_effect": "NONE",
+        }
+    monkeypatch.setattr(first_party, "inspect_first_party_page", fake_inspect)
+    monkeypatch.setattr(first_party, "fetch_discovered_research_pages", fake_batch)
+    monkeypatch.setattr(
+        new_company_research, "extract_organization_identity_candidates",
+        lambda page, domain: [{
+            "company_name": "Example Ltd", "official_website": "https://example.org",
+        }],
+    )
+    monkeypatch.setattr(
+        people_discovery, "extract_public_people_candidates",
+        lambda **kwargs: {"candidates": [{
+            "full_name": "Jane Doe", "role": "Founder",
+            "source_url": kwargs["page"]["source_url"],
+            "review_status": "UNREVIEWED",
+        }]},
+    )
+    result = PriorityChainDexResearch._research_candidate_first_party({
+        "name": "Example",
+        "links": [{"type": "website", "url": "https://example.org"}],
+    })
+    research = result["first_party_research"]
+    assert research["same_site_page_research"]["candidate_pages_fetched"] == 4
+    assert research["research_page_count"] == 5  # homepage plus four linked pages
+    assert {item["page_category"] for item in research["observations"] if item.get("page_category")} == {
+        "issuer_asset_registry", "decision_makers", "market_activity", "payment_infrastructure",
+    }
+    assert research["decision_maker_candidate_count"] == 2
+    assert {person["source_url"] for person in research["decision_maker_candidates"]} == {
+        "https://example.org/", "https://example.org/team",
+    }
+    assert research["service_aligned_public_contacts"]["hft"]
+    assert research["service_aligned_public_contacts"]["market_making"]
+    assert research["service_aligned_public_contacts"]["cex_dex_liquidity_management"]
+    assert research["service_aligned_public_contacts"]["crypto_payment_infrastructure"]
+    assert all(
+        item["buying_authority_established"] is False
+        for group in research["service_aligned_public_contacts"].values()
+        for item in group
+    )
+    assert research["qualification_effect"] == "NONE"
+    assert research["persisted"] is False
+
+
+def test_discovered_token_research_extracts_first_party_buying_signal_for_review_only(monkeypatch):
+    from bd_master.research import first_party, people_discovery
+    from bd_master import new_company_research
+
+    def page(url, title, body):
+        return {
+            "source_url": url, "page_title": title, "text": body,
+            "retrieved_at": "2026-12-30T07:00:00+00:00",
+            "structured_data": [],
+        }
+    monkeypatch.setattr(
+        first_party, "inspect_first_party_page",
+        lambda *args: page(
+            "https://example.org/", "Example Protocol",
+            "Example Protocol is seeking liquidity providers for its token markets.",
+        ),
+    )
+    monkeypatch.setattr(
+        first_party, "fetch_discovered_research_pages",
+        lambda *args, **kwargs: {
+            "candidate_pages_attempted": 1, "candidate_pages_fetched": 1,
+            "pages": {"market_activity": [{
+                "observation": page(
+                    "https://example.org/markets", "Markets",
+                    "We are expanding trading pairs and seeking liquidity providers.",
+                )
+            }]},
+            "qualification_effect": "NONE",
+        },
+    )
+    monkeypatch.setattr(
+        new_company_research, "extract_organization_identity_candidates",
+        lambda page, domain: [{
+            "company_name": "Example Protocol",
+            "official_website": "https://example.org",
+        }],
+    )
+    monkeypatch.setattr(
+        people_discovery, "extract_public_people_candidates",
+        lambda **kwargs: {"candidates": []},
+    )
+    result = PriorityChainDexResearch._research_candidate_first_party({
+        "name": "Example Protocol",
+        "links": [{"type": "website", "url": "https://example.org"}],
+    })
+    reviews = result["first_party_research"]["commercial_claim_reviews"]
+    assert reviews
+    assert all(item["review_status"] == "UNREVIEWED_FIRST_PARTY_DISCLOSURE" for item in reviews)
+    assert all(item["independent_corroboration"] is False for item in reviews)
+    assert all(item["qualification_effect"] == "NONE" for item in reviews)
+    assert any(
+        claim["claim"] == "buying_signals"
+        for item in reviews if item["pipeline"] == "market_making_hft"
+        for claim in item["claims"]
+    )
+
+
+def test_service_contact_routing_distinguishes_hft_and_market_making_roles():
+    from bd_master.qualification.service_matching import rank_service_contacts
+
+    contacts = [
+        {"full_name": "Quant Lead", "role": "Head of Quantitative Research", "source_url": "https://issuer.example/team"},
+        {"full_name": "Liquidity Lead", "role": "Head of Liquidity", "source_url": "https://issuer.example/team"},
+        {"full_name": "Founder", "role": "Co-Founder", "source_url": "https://issuer.example/team"},
+    ]
+    hft = rank_service_contacts("hft-market-making", contacts, opportunity_type="hft")
+    market_making = rank_service_contacts(
+        "hft-market-making", contacts, opportunity_type="market_making",
+    )
+    hft_high = {item["full_name"] for item in hft if item["service_role_alignment"] == "HIGH"}
+    mm_high = {item["full_name"] for item in market_making if item["service_role_alignment"] == "HIGH"}
+    assert hft_high == {"Quant Lead", "Founder"}
+    assert mm_high == {"Liquidity Lead", "Founder"}
+    cex_dex = rank_service_contacts(
+        "hft-market-making", contacts,
+        opportunity_type="cex_dex_liquidity_management",
+    )
+    cex_dex_high = {
+        item["full_name"] for item in cex_dex
+        if item["service_role_alignment"] == "HIGH"
+    }
+    assert cex_dex_high == {"Liquidity Lead", "Founder"}
+    assert all(
+        item["buying_authority_established"] is False
+        for item in hft + market_making + cex_dex
+    )
+
+
+def test_discovered_token_research_attaches_external_rss_matches_as_non_qualifying(monkeypatch):
+    from types import SimpleNamespace
+    from bd_master.models import Pipeline
+    from bd_master.discovery import config, rss
+
+    class Discovery:
+        def discover(self, slugs, *, include_boosts=True):
+            return {"candidate_count": 1, "candidates": [{
+                "name": "Example Protocol",
+                "chain_id": "ethereum",
+                "token_address": "0x" + "a" * 40,
+                "links": [{"type": "website", "url": "https://example.org"}],
+            }]}
+
+    class Market:
+        def fetch_pairs(self, slug, address):
+            return {"pairs": [], "pair_count": 0}
+
+    signal = SimpleNamespace(
+        pipeline=Pipeline.MARKET_MAKING_HFT,
+        signal_id="rss-signal-1",
+        source_name="Independent News",
+        publisher="Independent News",
+        article_url="https://news.example.net/example-protocol-liquidity",
+        title="Example Protocol expands liquidity programme",
+        summary="Example Protocol is working with a liquidity provider for its token market.",
+        published_at="2026-12-29T12:00:00+00:00",
+        observed_at=__import__("datetime").datetime.fromisoformat("2026-12-30T07:00:00+00:00"),
+    )
+    monkeypatch.setattr(config, "load_feeds", lambda path: (type("EnabledFeed", (), {"enabled": True})(),))
+    class FakeRSS:
+        def __init__(self, feeds, **kwargs):
+            assert len(feeds) == 1
+        def discover(self):
+            return [signal]
+    monkeypatch.setattr(rss, "RSSDiscoveryAdapter", FakeRSS)
+    monkeypatch.setattr(
+        PriorityChainDexResearch, "_research_candidate_first_party",
+        staticmethod(lambda candidate: {
+            "identity_research": {
+                "official_website": "https://example.org",
+                "project_name": "Example Protocol",
+            },
+            "first_party_research": {"status": "FETCHED_UNREVIEWED"},
+        }),
+    )
+
+    result = PriorityChainDexResearch(
+        adapter=Market(), discovery_adapter=Discovery(),
+    ).research_discovered_candidates(["eip155:1"])
+    item = result["candidates"][0]
+    external = item["external_corroboration"]
+    assert external["candidate_count"] == 1
+    assert external["candidates"][0]["status"] == "INDEPENDENT_SUPPORT_CANDIDATE"
+    assert external["candidates"][0]["review_status"] == "UNREVIEWED"
+    assert external["candidates"][0]["qualification_usable"] is False
+    assert external["candidates"][0]["qualification_effect"] == "NONE"
+    assert item["commercial_qualification"]["status"] == "NOT_QUALIFIED"
+
+
+def test_gecko_pool_candidates_merge_with_dex_profiles_by_exact_chain_asset_and_keep_pool_provenance(monkeypatch):
+    from bd_master.discovery import config
+
+    dex_address = "0x" + "a" * 40
+    gecko_only_address = "0x" + "b" * 40
+
+    class Discovery:
+        def discover(self, slugs, *, include_boosts=True):
+            assert slugs == ["ethereum"]
+            return {"candidate_count": 1, "candidates": [{
+                "chain_id": "ethereum",
+                "token_address": dex_address,
+                "links": [],
+                "qualification_status": "REVIEW_REQUIRED",
+            }]}
+
+    class Market:
+        def __init__(self):
+            self.calls = []
+        def fetch_pairs(self, slug, address):
+            self.calls.append((slug, address))
+            return {"pair_count": 0, "pairs": [], "source_url": "https://api.dexscreener.com/test"}
+
+    market = Market()
+    research = PriorityChainDexResearch(adapter=market, discovery_adapter=Discovery())
+    monkeypatch.setattr(config, "load_feeds", lambda path: ())
+    monkeypatch.setattr(
+        PriorityChainDexResearch, "_research_candidate_first_party",
+        staticmethod(lambda candidate: {
+            "identity_research": {"official_website": None, "project_name": None, "status": "UNVERIFIED"},
+            "first_party_research": {"status": "UNAVAILABLE"},
+        }),
+    )
+    def fake_gecko(network_ids, **kwargs):
+        assert network_ids == ["eip155:1"]
+        return {
+            "candidate_count": 2, "source_requests": 2,
+            "sources": [{"network_id": "eip155:1", "kind": "new_pools", "url": "https://api.geckoterminal.com/api/v2/networks/eth/new_pools?page=1", "retrieved_at": "2026-12-30T10:00:00+00:00"}],
+            "warning": "test warning",
+            "candidates": [
+                {"network_id": "eip155:1", "base_token_address": dex_address,
+                 "pool_address": "0xpool1", "pool_name": "TOKEN/USDC",
+                 "pool_created_at": "2026-12-30T09:00:00Z", "reserve_in_usd": "25000",
+                 "volume_usd_24h": "10000", "discovery_signals": ["new_pools"],
+                 "signal_sources": [{"url": "https://api.geckoterminal.com/api/v2/networks/eth/new_pools?page=1"}]},
+                {"network_id": "eip155:1", "base_token_address": gecko_only_address,
+                 "pool_address": "0xpool2", "pool_name": "NEW/USDC",
+                 "pool_created_at": "2026-12-30T09:30:00Z", "reserve_in_usd": "12000",
+                 "volume_usd_24h": "3000", "discovery_signals": ["new_pools"],
+                 "signal_sources": [{"url": "https://api.geckoterminal.com/api/v2/networks/eth/new_pools?page=1"}]},
+            ],
+        }
+    research.discover_geckoterminal_pools = fake_gecko
+
+    result = research.research_discovered_candidates(
+        ["eip155:1"], include_geckoterminal=True, max_candidates=10,
+    )
+
+    assert result["discovery_candidate_count"] == 2
+    assert result["geckoterminal_research"]["new_token_candidates_added"] == 1
+    assert result["geckoterminal_research"]["qualification_effect"] == "NONE"
+    assert market.calls == [("ethereum", dex_address), ("ethereum", gecko_only_address)]
+    by_address = {item["candidate"]["token_address"]: item for item in result["candidates"]}
+    assert by_address[dex_address]["discovery_provenance"]["providers"] == ["dexscreener", "geckoterminal"]
+    assert by_address[dex_address]["discovery_provenance"]["geckoterminal_pool_observations"][0]["pool_address"] == "0xpool1"
+    assert by_address[gecko_only_address]["discovery_provenance"]["providers"] == ["geckoterminal"]
+    assert all(item["commercial_qualification"]["status"] == "NOT_QUALIFIED" for item in result["candidates"])
+
+
+def test_gecko_pool_merge_does_not_treat_quote_token_as_a_discovered_project():
+    candidates, added = PriorityChainDexResearch._merge_gecko_pool_candidates([], {
+        "candidates": [{
+            "network_id": "eip155:1", "base_token_address": None,
+            "quote_token_address": "0x" + "c" * 40,
+            "pool_address": "0xpool",
+        }],
+    })
+    assert candidates == []
+    assert added == 0
+
+
+def test_gecko_discovery_network_limit_is_validated_before_fetch(monkeypatch):
+    research = PriorityChainDexResearch(
+        adapter=FakeDex(),
+        discovery_adapter=type("Discovery", (), {
+            "discover": lambda self, slugs, include_boosts=True: {"candidates": []}
+        })(),
+    )
+    called = []
+    research.discover_geckoterminal_pools = lambda *args, **kwargs: called.append(args) or {}
+    with pytest.raises(ValueError, match="between 1 and 3"):
+        research.research_discovered_candidates(
+            ["eip155:1"], include_geckoterminal=True, gecko_max_networks=4,
+        )
+    assert called == []
+
+
+def test_market_batch_uses_bounded_parallel_workers_and_preserves_candidate_order():
+    import threading
+    import time
+
+    class ConcurrentFakeDex:
+        def __init__(self):
+            self.lock = threading.Lock()
+            self.active = 0
+            self.peak = 0
+            self.calls = []
+
+        def fetch_pairs(self, slug, token):
+            with self.lock:
+                self.active += 1
+                self.peak = max(self.peak, self.active)
+                self.calls.append(token)
+            time.sleep(0.02)
+            with self.lock:
+                self.active -= 1
+            return {"pairs": [{"token": token}], "pair_count": 1}
+
+    fake = ConcurrentFakeDex()
+    candidates = [
+        {"chain_id": "ethereum", "token_address": f"token-{i}"}
+        for i in range(8)
+    ]
+    results = PriorityChainDexResearch._fetch_candidate_market_batch(fake, candidates)
+    assert list(results) == list(range(8))
+    assert 2 <= fake.peak <= 3
+    assert [results[i][0]["pairs"][0]["token"] for i in range(8)] == [
+        f"token-{i}" for i in range(8)
+    ]
+    assert all(results[i][1] is None for i in range(8))
+
+
+def test_market_batch_keeps_provider_failures_as_unavailable_per_candidate():
+    class PartiallyFailingDex:
+        def fetch_pairs(self, slug, token):
+            if token == "bad-token":
+                raise TimeoutError("provider timeout")
+            return {"pairs": [], "pair_count": 0}
+
+    candidates = [
+        {"chain_id": "ethereum", "token_address": "good-token"},
+        {"chain_id": "ethereum", "token_address": "bad-token"},
+        {"chain_id": "ethereum", "token_address": "good-token-2"},
+    ]
+    results = PriorityChainDexResearch._fetch_candidate_market_batch(
+        PartiallyFailingDex(), candidates,
+    )
+    assert results[0][1] is None
+    assert results[1][0]["source_failure"] == "TimeoutError"
+    assert results[1][0]["pair_count"] is None
+    assert results[1][1] == {
+        "chain_id": "ethereum", "token_address": "bad-token",
+        "error_type": "TimeoutError",
+    }
+    assert results[2][1] is None
+
+
+@pytest.mark.parametrize("workers", [0, 5, True, "3"])
+def test_market_batch_rejects_unsafe_worker_limits(workers):
+    with pytest.raises(ValueError, match="max_workers"):
+        PriorityChainDexResearch._fetch_candidate_market_batch(
+            FakeDex(), [], max_workers=workers,
+        )

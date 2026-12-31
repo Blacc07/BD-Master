@@ -643,6 +643,11 @@ _OPPORTUNITY_BUYER_ROLE_PATTERNS = {
         r"\b(?:head of liquidity|liquidity director|head of markets|market structure)\b",
         r"\b(?:head of listings|exchange partnerships|tokenomics|treasury|ecosystem director)\b",
     ),
+    "cex_dex_liquidity_management": (
+        r"\b(?:CEO|chief executive officer|founder|co-founder|COO|chief operating officer)\b",
+        r"\b(?:head of liquidity|liquidity director|head of markets|market structure|liquidity operations)\b",
+        r"\b(?:head of listings|exchange partnerships|tokenomics|treasury|ecosystem director|DEX partnerships)\b",
+    ),
 }
 
 

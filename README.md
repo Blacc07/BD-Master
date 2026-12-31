@@ -5,7 +5,7 @@ BD Master is an evidence-first prospect discovery and qualification system for t
 1. **Market Making & HFT**
 2. **Crypto Payment Infrastructure**
 
-The system is designed for a $0/month enrichment budget. Its target workflow is autonomous discovery, source verification, metric analysis, qualification, scoring, and internal submission. Current limitation: discovery and research candidates remain unreviewed; qualification currently requires explicitly reviewed, fresh evidence and commercial metrics. For Crypto Payments, product/infrastructure disclosure is not treated as proof of payment activity: the `payment_activity` metric requires a separately reviewed claim from an external source domain; live transaction measurement remains an outstanding adapter requirement. Fully autonomous evidence verification is not yet production-ready. Human review must never be replaced by invented company facts, people, roles, emails, metrics, or source evidence.
+The system is designed for a $0/month enrichment budget. Its workflow is autonomous discovery, source verification, metric analysis, business-weakness detection, prospect ranking and owner handoff. Configured, source-backed market-gap weaknesses can qualify automatically without a human-review gate. This does not turn a token ticker, search snippet, pool promotion or company-context clue into verified company identity, buyer intent or purchase intent: exact asset identity and first-party company attribution remain separate evidence requirements. For Crypto Payments, product/infrastructure disclosure is not proof of live payment activity; missing payment metrics remain unknown rather than inferred. Human review is not a gate for configured business-weakness prospecting, and no company facts, people, roles, emails, metrics or source evidence may be invented.
 
 ## Zero-budget operating policy
 
@@ -27,7 +27,7 @@ BD Master is a prospect discovery and qualification tool only. It does not send 
 
 ## Architecture
 
-- `discovery`: independent RSS/Atom discovery pipelines and explicit human review.
+- `discovery`: independent RSS/Atom, web-search and token/pool discovery routes with source provenance and safe candidate states.
 - `qualification`: hard eligibility gates and explicit statuses.
 - `scoring`: transparent, explainable score components.
 - `sources`: provenance records and adapter contracts.
@@ -75,7 +75,7 @@ Signals are stored with source/feed URL, article URL, publisher, publication dat
 
 ## Service-specific prospect queue
 
-After company identity and evidence have been reviewed, list prospects matched to the three sellable services independently of the legacy company-activity qualification:
+List prospects matched to the three sellable services independently of legacy company-activity qualification. Configured business weaknesses are assessed automatically; first-party identity attribution is still required before assigning a token-level opportunity to a company:
 
 ```bash
 python -m bd_master service-prospects --db bd_master.sqlite3
@@ -85,7 +85,7 @@ python -m bd_master service-prospects --export-csv exports/service-prospects.csv
 python -m bd_master service-prospects --research-contacts --max-contact-companies 10 --export-csv exports/service-prospects.csv --db bd_master.sqlite3
 ```
 
-This queue requires identity-verified companies and protected, fresh, source-attributed evidence. It can identify market-making and HFT buyers from explicit partner requests or infrastructure-hiring signals, CEX/DEX liquidity needs, and crypto-payment integration buyers without requiring a company to already operate as a market maker, HFT firm or crypto-payment provider. It emits one durable opportunity per service type: HFT and market-making are separate opportunities under the HFT & Market Making service line, alongside CEX/DEX liquidity and crypto-payment integration. One deduplicated company can therefore have up to four distinct evidence-backed opportunity types. Running the command upserts records into `service_prospect_opportunities`, preserves first-seen time, updates last-seen time and appends audit events for first discovery and material refreshes. Add `--research-contacts` to inspect one same-site team/leadership page for up to ten companies per run; only explicit Person JSON-LD candidates are saved, unreviewed, for authenticated analyst approval. Existing contacts/candidates are not repeatedly fetched. CSV export produces one CRM row per service opportunity type with its pitch brief, evidence-backed metrics, approved contacts and pending candidate-review details. A published role is not proof of buying authority. All records remain analyst-review candidates: `submission_eligible=false` and `outreach_authorized=false`; no outreach is sent.
+This queue requires identity-verified companies and protected, fresh, source-attributed evidence. It can identify market-making and HFT buyers from explicit partner requests or infrastructure-hiring signals, CEX/DEX liquidity needs, and crypto-payment integration buyers without requiring a company to already operate as a market maker, HFT firm or crypto-payment provider. It emits one durable opportunity per service type: HFT and market-making are separate opportunities under the HFT & Market Making service line, alongside CEX/DEX liquidity and crypto-payment integration. One deduplicated company can therefore have up to four distinct evidence-backed opportunity types. Running the command upserts records into `service_prospect_opportunities`, preserves first-seen time, updates last-seen time and appends audit events for first discovery and material refreshes. Add `--research-contacts` to inspect one same-site team/leadership page for up to ten companies per run; only explicit Person JSON-LD candidates are saved, unreviewed, for authenticated analyst approval. Existing contacts/candidates are not repeatedly fetched. CSV export produces one CRM row per service opportunity type with its pitch brief, evidence-backed metrics, approved contacts and pending candidate-review details. A published role is not proof of buying authority. These service-fit handoff rows remain separate from the automatic market-gap qualification decision: configured market weaknesses qualify at the prospecting layer without analyst approval, while token-to-company attribution still requires first-party evidence. `submission_eligible=false` on this service-fit queue means the row is not a formal buyer-mandate submission; it does not reverse an automatic market-gap prospect decision. `outreach_authorized=false`; no outreach is sent.
 
 ### Founder, decision-maker and procurement research
 
@@ -425,4 +425,23 @@ The mandate evidence remains available to downstream prioritisation and reportin
 ## Multi-chain crypto research
 
 The initial 13-network research CLI supports public token-profile discovery and exact-address DEX snapshots. These commands are read-only; dry-run does not open the database, and market observations do not automatically qualify companies or create buyer intent. Snapshot collection also supports an optional SQLite-backed provider quota gate that reserves request capacity before outbound calls and fails closed when a configured limit is exhausted. See the [multi-chain architecture diagram](docs/multichain-architecture.md), [multi-chain CLI guide](docs/multichain-cli.md), and [provider integration matrix](docs/multichain-provider-integration-matrix.md) for data boundaries, actual network coverage and limitations.
+
+
+## Owner-ready lead handoff (CSV and JSON Lines)
+
+BD Master exports qualified submissions and service-fit prospect candidates separately. JSON Lines preserves nested evidence, contact candidates, score breakdowns and service recommendations, one opportunity per line.
+
+```bash
+python -m bd_master submissions --export-jsonl out/qualified-leads.jsonl
+python -m bd_master service-prospects --pipeline market_making_hft --export-jsonl out/hft-prospects.jsonl
+python -m bd_master service-prospects --pipeline crypto_payments --export-jsonl out/payment-prospects.jsonl
+python -m bd_master lead-run --pipeline market_making_hft --research-contacts \
+  --export-prospects-jsonl out/hft-prospects.jsonl \
+  --export-qualified-jsonl out/hft-qualified.jsonl
+python -m bd_master lead-run --pipeline crypto_payments --research-contacts \
+  --export-prospects-jsonl out/payment-prospects.jsonl \
+  --export-qualified-jsonl out/payment-qualified.jsonl
+```
+
+The lead-run command persists bounded research and owner-handoff candidates. Qualified submissions remain separate from review-required service-fit prospects. It never sends outreach. Use --opportunity-type to filter the prospect handoff by HFT, market making, CEX/DEX liquidity or crypto-payment integration; this is a reporting filter, not a qualification shortcut.
 

@@ -177,3 +177,40 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
               stream.write("\\n".join(lines) + "\\n")
           PY
+
+      - name: Smoke-test bounded GeckoTerminal new/trending pool discovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/bd-master-geckoterminal-smoke.json"
+          trap 'rm -f "$report"' EXIT
+          python -m bd_master multichain pool-discover \
+            --network-ids eip155:1 solana eip155:8453 \
+            --include-trending --max-networks 3 > "$report"
+          python - "$report" <<'PY'
+          import json
+          import os
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              result = json.load(stream)
+          assert result.get("provider") == "geckoterminal", result
+          assert len(result.get("network_ids", [])) == 3, result
+          assert 1 <= result.get("source_requests", 0) <= 6, result
+          assert result.get("commercial_buying_intent") is not True, result
+          assert all(
+              item.get("commercial_buying_intent") is False
+              and item.get("qualification_status") == "REVIEW_REQUIRED"
+              for item in result.get("candidates", [])
+          ), result
+          lines = [
+              "## GeckoTerminal new/trending pool smoke test",
+              "",
+              f"- Networks queried: {len(result['network_ids'])}",
+              f"- Public requests: {result['source_requests']}",
+              f"- Pool candidates: {result['candidate_count']}",
+              "- Pool visibility is discovery context only; it does not establish buyer intent or qualification.",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+              stream.write("\\n".join(lines) + "\\n")
+          PY

@@ -54,11 +54,39 @@ Omit `--dry-run` to persist the returned observations. Replace the example asset
 - A candidate profile or boost is promotional/profile visibility only, not a commercial buying signal.
 - DEX observations are pair-level provider reports, initially `UNVERIFIED`; missing values remain unavailable.
 - Exact token identity is matched against the base or quote token returned for the requested network.
-- The CLI does not attribute a token to a company and does not qualify a prospect.
-- Persisted observations are market research evidence only. A human-reviewed, independently sourced commercial case is still required.
+- Token profile/pool discovery is a candidate-generation stage and does not itself qualify a prospect.
+- The multichain research command applies configured market-gap thresholds automatically; no analyst approval is required for that prospecting decision.
+- A detected market weakness is not proof of buyer intent, ability to pay, issuer ownership or a mandate. Company-level attribution still requires first-party evidence for the exact chain and contract.
+- Formal qualified submissions remain separate and must satisfy their pipeline-specific evidence/identity gates; that formal submission state is not a human-review gate for automatic market-gap prospect qualification.
 - Public-source terms and commercial-use permissions remain subject to the provider review documented in the integration matrix.
 
 
 ## Live source smoke test
 
-The GitHub Actions `live-smoke` workflow is manually dispatched only. It now includes one read-only DEX Screener latest-profile request covering the 13 priority chain slugs and writes per-chain candidate counts plus source retrieval time to the workflow summary. It does not persist candidate data or treat a zero count as absence of chain activity. Run it from the repository's **Actions → live-smoke → Run workflow** interface when you want a fresh live-source check. The normal CI suite tests adapters with deterministic fixtures; it is not a substitute for this live-source run.
+The GitHub Actions live-smoke workflow is manually dispatched only. It includes a read-only DEX Screener latest-profile request covering the 13 priority chain slugs and a bounded GeckoTerminal new/trending-pool request covering up to three networks. It writes per-source candidate counts and request metadata to the workflow summary. It does not persist candidate data or treat a zero count as absence of chain activity. Run it from the repository's **Actions → live-smoke → Run workflow** interface when you want a fresh live-source check. The normal CI suite tests adapters with deterministic fixtures; it is not a substitute for this live-source run.
+
+
+## Join discovery to market-gap research and export dossiers
+
+The bounded research command joins newly discovered DEX Screener profiles to exact-address DEX market observations and can optionally add GeckoTerminal pool candidates:
+
+```bash
+python -m bd_master multichain research \
+  --network-ids eip155:1 solana eip155:8453 \
+  --include-geckoterminal --gecko-max-networks 3 \
+  --max-candidates 20 \
+  --export-dossiers-jsonl out/multichain-prospects.jsonl
+```
+
+The dossier export preserves chain/contract identity, market observations, weakness signals, score breakdowns, source URLs and unknown fields. A market-gap signal automatically creates an AUTO_QUALIFIED_PROSPECT at the token/market prospecting layer. Company names are attached only after verified first-party token-to-company attribution; tickers and symbols alone are never enough.
+
+## Discover GeckoTerminal pools separately
+
+```bash
+python -m bd_master multichain pool-discover \
+  --network-ids eip155:1 solana eip155:8453 \
+  --include-trending --max-networks 3
+```
+
+GeckoTerminal requests are bounded to at most three networks and six new/trending endpoint calls per invocation. Its pool visibility records remain discovery-only and do not imply buyer intent or qualification.
+

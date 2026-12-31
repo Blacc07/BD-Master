@@ -267,3 +267,67 @@ def test_discover_with_report_reports_all_sources_unavailable():
     assert report["completed_feed_count"] == 0
     assert report["unavailable_feed_count"] == 1
     assert report["discovered_signal_count"] == 0
+
+
+
+def test_rss_parser_preserves_explicit_publisher_linked_project_domains_for_review_only_discovery():
+    payload = b"""<?xml version="1.0"?>
+    <rss version="2.0"><channel><item>
+    <title>New liquidity partnership announced</title>
+    <link>https://publisher.example/story/3</link>
+    <description>A project expands trading support.</description>
+    <source url="https://project-example.xyz/">Publisher News</source>
+    <link rel="related" href="https://project-example.xyz/about"/>
+    <link rel="related" href="http://unsafe.example/path"/>
+    <link rel="related" href="https://user:pass@private.example/"/>
+    </item></channel></rss>"""
+    config = RSSFeedConfig(
+        "Liquidity news", "https://feed.example/rss",
+        Pipeline.MARKET_MAKING_HFT, ("liquidity partnership",),
+    )
+    signals = parse_feed(payload, config)
+    assert len(signals) == 1
+    assert "https://project-example.xyz/" in signals[0].summary
+    assert "https://project-example.xyz/about" in signals[0].summary
+    assert "http://unsafe.example/path" not in signals[0].summary
+    assert "https://user:pass@private.example/" not in signals[0].summary
+
+
+def test_rss_linked_domains_are_still_review_only_candidates_not_qualification_evidence():
+    from bd_master.new_company_discovery import extract_domain_candidates
+
+    payload = b"""<?xml version="1.0"?>
+    <rss version="2.0"><channel><item>
+    <title>New liquidity partnership announced</title>
+    <link>https://publisher.example/story/4</link>
+    <description>A project expands trading support.</description>
+    <link rel="related" href="https://project-example.xyz/"/>
+    </item></channel></rss>"""
+    config = RSSFeedConfig(
+        "Liquidity news", "https://feed.example/rss",
+        Pipeline.MARKET_MAKING_HFT, ("liquidity partnership",),
+    )
+    signal = parse_feed(payload, config)[0]
+    candidates = extract_domain_candidates(
+        signal.summary, excluded_domains={"publisher.example"},
+    )
+    assert [item["candidate_domain"] for item in candidates] == ["project-example.xyz"]
+    assert candidates[0]["match_method"] == "EXPLICIT_DOMAIN_TEXT_MENTION"
+    assert candidates[0]["qualification_usable"] is False
+
+
+def test_rss_parser_extracts_https_project_href_from_description_cdata():
+    payload = b"""<?xml version="1.0"?>
+    <rss version="2.0"><channel><item>
+    <title>Stablecoin payment launch</title>
+    <link>https://publisher.example/story/5</link>
+    <description><![CDATA[New merchant product: <a href="https://merchant-project.example/product">product page</a>.]]></description>
+    </item></channel></rss>"""
+    config = RSSFeedConfig(
+        "Payment news", "https://feed.example/rss",
+        Pipeline.CRYPTO_PAYMENTS, ("stablecoin payment",),
+    )
+    signals = parse_feed(payload, config)
+    assert len(signals) == 1
+    assert "https://merchant-project.example/product" in signals[0].summary
+
