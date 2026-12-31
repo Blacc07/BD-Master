@@ -153,3 +153,19 @@ def test_exact_dex_pool_liquidity_uses_circulating_market_cap_but_fdv_is_not_sub
     }
     assert result["metrics_used"]["liquidity_to_market_cap_ratio"] == 0.0025
     assert result["metrics_used"]["volume_to_market_cap_ratio"] is None
+
+
+def test_cmc_dex_search_aggregate_is_not_mislabeled_as_project_wide_volume_or_single_pool():
+    result = detect_market_gap_signals(_candidate(
+        dex_market_volume_24h_usd=600_000,
+        dex_market_liquidity_usd=100_000,
+    ))
+    signal = next(
+        row for row in result["signals"]
+        if row["code"] == "HIGH_DEX_VOLUME_TO_LIQUIDITY"
+    )
+    assert signal["evidence_scope"] == "TOKEN_DEX_SEARCH_AGGREGATE"
+    assert signal["observed_value"] == 6
+    assert result["metrics_used"]["volume_24h_usd"] is None
+    assert result["metrics_used"]["pool_volume_to_liquidity_ratio"] is None
+    assert result["metrics_used"]["dex_market_volume_to_liquidity_ratio"] == 6
