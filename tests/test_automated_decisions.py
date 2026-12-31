@@ -193,14 +193,14 @@ def _use_metric_source(payload, source_url=None):
         claim: next(item["source_url"] for item in payload["evidence"] if item["claim"] == claim)
         for claim in {
             "market_making_or_hft_activity",
-            "market_quality_need",
             "institutional_or_professional_presence",
             "market_expansion_activity",
             "commercial_capacity",
         }
     }
     payload["commercial_metrics"]["liquidity_and_trading_activity"]["source_url"] = claim_sources["market_making_or_hft_activity"]
-    payload["commercial_metrics"]["market_quality_need"]["source_url"] = next(item["source_url"] for item in payload["evidence"] if item["claim"] == "market_quality_need")
+    # Source-independence fixtures intentionally omit market-quality evidence.
+    payload["commercial_metrics"].pop("market_quality_need", None)
     payload["commercial_metrics"]["professional_maturity"]["source_url"] = claim_sources["institutional_or_professional_presence"]
     payload["commercial_metrics"]["market_expansion_activity"]["source_url"] = claim_sources["market_expansion_activity"]
     payload["commercial_metrics"]["ability_to_pay"]["source_url"] = claim_sources["commercial_capacity"]
