@@ -41,7 +41,6 @@ jobs:
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
           BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}
-          BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}
         run: python scripts/validate_production_secrets.py
       - name: Install BD Master
         run: python -m pip install -e .
@@ -92,48 +91,25 @@ jobs:
           else
             echo "No prior state exists; the first run will initialize a new database."
           fi
-      - name: Run autonomous research, evidence verification, and signed qualification
-        env:
-          BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}
-        run: |
-          set -euo pipefail
-          if [ -z "${BD_MASTER_ANALYST_KEY:-}" ]; then
-            echo "Environment secret BD_MASTER_ANALYST_KEY is required for authenticated autonomous qualification."
-            exit 1
-          fi
-          mkdir -p data
-          if python -m bd_master run-cycle \
-            --db data/bd_master.sqlite3 \
-            --config config/sources.toml \
-            --persist \
-            --autonomous \
-            --fail-on-error \
-            --max-research-companies 10 \
-            --max-corroboration-articles 5 \
-            > data/autonomous-run-report.json 2> "$RUNNER_TEMP/autonomous-run.stderr"; then
-            :
-          else
-            status=$?
-            # The repository is public: expose only stage, exception class and
-            # coarse failure category. Never print raw reports or exception text.
-            python scripts/summarize_autonomous_errors.py data/autonomous-run-report.json || true
-            echo "Autonomous discovery failed; raw diagnostics remain private and are not written to Actions logs."
-            exit "$status"
-          fi
-      - name: Discover multi-source tokens and verify token-to-company relationships
+      - name: Discover tokens and research project weaknesses without company identity
         run: |
           set -euo pipefail
           python -m bd_master token-discovery \
             --db data/bd_master.sqlite3 \
-            --gecko-pages 0 \
-            --max-attribution-seeds 20 \
+            --gecko-pages 3 \
             --max-dex-market-candidates 20 \
             --cex-orderbooks \
-            --company-contacts \
             --persist \
-            --output data/token-company-research.json \
-            --company-prospects-csv data/token-company-prospects.csv \
-            > data/token-discovery-run-report.json
+            --output data/token-discovery-run-report.json
+      - name: Deliver reviewable project prospects to owner Telegram
+        env:
+          BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}
+          BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          python scripts/send_telegram_prospects.py \
+            --report data/token-discovery-run-report.json \
+            --output data/telegram-delivery-report.json
       - name: Research exact-address multichain markets and export review-only dossiers
         run: |
           set -euo pipefail
@@ -151,34 +127,8 @@ jobs:
             printf '%s\n' '{"record_type":"MULTICHAIN_RESEARCH_EMPTY","status":"NO_CANDIDATES","qualification_effect":"NONE"}' \
               > data/multichain-prospect-dossiers.jsonl
           fi
-      - name: Discover new company domains and build HFT/liquidity/payment prospects
-        run: |
-          set -euo pipefail
-          python -m bd_master research-discovered-company-domains \
-            --db data/bd_master.sqlite3 \
-            --limit 50 \
-            --max-queries 6 \
-            --search-results-per-query 10 \
-            --web-search \
-            --persist \
-            --output data/discovered-domain-prospects.json \
-            --csv data/discovered-domain-prospects.csv \
-            > data/discovered-domain-run-report.json
-
-      - name: Build and persist service-specific prospect opportunities
-        run: |
-          set -euo pipefail
-          python -m bd_master service-prospects \
-            --db data/bd_master.sqlite3 \
-            --research-contacts --max-contact-companies 10 \
-            --fail-on-error \
-            --export-csv data/service-prospects.csv \
-            > data/service-prospects-run-report.json 2> "$RUNNER_TEMP/service-prospects-run.stderr"
       - name: Verify SQLite state after discovery and qualification
         run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
-      - name: Generate read-only portfolio readiness report
-        run: |
-          python -m bd_master portfolio-readiness --db data/bd_master.sqlite3 > data/portfolio-readiness.json 2> "$RUNNER_TEMP/portfolio-readiness.stderr"
       - name: Encrypt and persist SQLite state on encrypted state branch
         env:
           BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
@@ -261,30 +211,18 @@ jobs:
           fi
           printf '%s' "$BD_MASTER_REPORT_ENCRYPTION_KEY" > "$keyfile"
           chmod 600 "$keyfile"
-          for report in portfolio-readiness.json service-prospects.csv \
-            service-prospects-run-report.json discovered-domain-prospects.json \
-            discovered-domain-prospects.csv discovered-domain-run-report.json \
-            token-company-research.json token-company-prospects.csv \
-            token-discovery-run-report.json multichain-prospect-dossiers.jsonl \
-            multichain-run-report.json autonomous-run-report.json report-manifest.json; do
+          for report in token-discovery-run-report.json telegram-delivery-report.json \
+            multichain-prospect-dossiers.jsonl multichain-run-report.json report-manifest.json; do
             if [ ! -f "data/$report" ] || [ -L "data/$report" ] || [ ! -s "data/$report" ]; then
               echo "::error::Required lead report is missing, empty, or not a regular file: $report"
               exit 1
             fi
           done
           tar -czf "$archive" -C data \
-            portfolio-readiness.json \
-            service-prospects.csv \
-            service-prospects-run-report.json \
-            discovered-domain-prospects.json \
-            discovered-domain-prospects.csv \
-            discovered-domain-run-report.json \
-            token-company-research.json \
-            token-company-prospects.csv \
             token-discovery-run-report.json \
+            telegram-delivery-report.json \
             multichain-prospect-dossiers.jsonl \
             multichain-run-report.json \
-            autonomous-run-report.json \
             report-manifest.json
           gpg --batch --yes --pinentry-mode loopback \
             --passphrase-file "$keyfile" --symmetric --cipher-algo AES256 \
@@ -293,12 +231,8 @@ jobs:
             --passphrase-file "$keyfile" --decrypt --output "$verified" "$encrypted"
           cmp "$archive" "$verified"
           test -s "$encrypted"
-          rm -f data/portfolio-readiness.json data/service-prospects.csv \
-            data/service-prospects-run-report.json data/discovered-domain-prospects.json \
-            data/discovered-domain-prospects.csv data/discovered-domain-run-report.json \
-            data/token-company-research.json data/token-company-prospects.csv \
-            data/token-discovery-run-report.json data/multichain-prospect-dossiers.jsonl \
-            data/multichain-run-report.json data/autonomous-run-report.json \
+          rm -f data/token-discovery-run-report.json data/telegram-delivery-report.json \
+            data/multichain-prospect-dossiers.jsonl data/multichain-run-report.json \
             data/report-manifest.json
 
       - name: Publish encrypted lead report artifact
