@@ -170,17 +170,17 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
         "source_name": "Official company site",
         "source_url": "https://example.com/buying",
         "observed_at": "2026-12-22T10:00:00+00:00",
-        "excerpt": "The company is actively seeking market-making partners.",
+        "excerpt": "The company is expanding to new CEX and DEX venues.",
         "source_reliability": 0.95,
         "claim": "market_expansion_activity",
     }
     source_f = {
         "source_name": "Official company site",
-        "source_url": "https://example.com/procurement",
+        "source_url": "https://example.com/liquidity",
         "observed_at": "2026-12-22T10:00:00+00:00",
-        "excerpt": "The company is seeking an external market-making provider.",
+        "excerpt": "The company manages CEX and DEX liquidity across venues.",
         "source_reliability": 0.95,
-        "claim": "external_buying_mandate",
+        "claim": "cex_dex_liquidity_management",
     }
     metrics = {
         "liquidity_and_trading_activity": {"value": 85, "source_url": source_b["source_url"], "observed_at": source_b["observed_at"], "method": "Documented internal 30-day scoring rubric"},
