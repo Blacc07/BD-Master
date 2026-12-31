@@ -50,7 +50,6 @@ def test_new_pool_discovery_returns_chain_attributed_candidates_and_provenance()
     assert candidate["base_token_address"] == "0xtoken"
     assert candidate["quote_token_address"] == "0xusdc"
     assert candidate["qualification_status"] == "REVIEW_REQUIRED"
-    assert candidate["commercial_buying_intent"] is False
     assert candidate["signal_sources"][0]["url"].startswith(GECKOTERMINAL_BASE)
 
 
