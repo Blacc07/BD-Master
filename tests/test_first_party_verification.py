@@ -377,3 +377,14 @@ def test_hiring_and_token_launch_are_activity_signals():
     )
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "buying_signals" in claims
+
+def test_external_provider_seeking_language_is_not_a_market_activity_signal():
+    result = verify_first_party_page(
+        _company(),
+        _page("Example Market Makers is seeking external liquidity partners and market makers."),
+        "market_making_hft",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "buying_signals" not in claims
+    assert "market_making_or_hft_activity" not in claims
