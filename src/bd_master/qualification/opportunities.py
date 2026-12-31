@@ -16,8 +16,8 @@ OPPORTUNITY_RULES = {
             "The evidence indicates professional or institutional market activity.",
         ),
         "buying_signals": (
-            "Liquidity expansion or venue-partnership opportunity",
-            "The source contains an explicit partnership, expansion, or buying signal.",
+            "Market expansion and new-venue activity",
+            "The source records new markets, trading pairs, expansion, or relevant trading-team hiring.",
         ),
         "commercial_capacity": (
             "Commercial-scale partnership",
