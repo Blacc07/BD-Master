@@ -370,7 +370,7 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
         "company", "product", "institutional", "team", "leadership",
         "issuer_asset_registry", "reserve_transparency", "redemption",
         "decision_makers", "market_activity", "payment_infrastructure",
-        "buying_mandates", "public_contact_channels", "contact",
+        "public_contact_channels", "contact",
     }
     if purpose not in allowed_purposes:
         raise ValueError(f"purpose must be one of: {', '.join(sorted(allowed_purposes))}")
@@ -516,13 +516,6 @@ _PAGE_KEYWORDS = {
         "payment infrastructure", "crypto payments", "merchant payments",
         "payment api", "payment processing", "settlement", "payouts",
         "accept payments", "merchant services", "checkout",
-    ),
-    "buying_mandates": (
-        "procurement", "request for proposal", "request for tender", "rfp",
-        "tender", "vendor selection", "supplier selection", "market maker",
-        "market making partner", "liquidity provider", "liquidity partner",
-        "payment processor", "payment gateway", "stablecoin integration",
-        "integration partner", "partnerships",
     ),
     "public_contact_channels": (
         "contact", "get in touch", "partnerships", "business enquiries",
