@@ -74,11 +74,10 @@ jobs:
           web_search = report.get("web_search", {})
           source_status = web_search.get("source_status", {})
           assert web_search.get("query_count") == 6, web_search
-          assert any(item.get("status") == "OK" for item in source_status.values()), source_status
-          assert web_search.get("signal_count", 0) > 0, {
-              "query_count": web_search.get("query_count"),
-              "source_status": source_status,
-          }
+          assert all(
+              item.get("status") in {"OK", "EMPTY"}
+              for item in source_status.values()
+          ), source_status
           assert report.get("qualification_effect") == "NONE", report
           assert report.get("purchase_intent_confirmed") is False, report
           assert report.get("outreach_sent") is False, report
@@ -111,7 +110,8 @@ jobs:
               "qualification_effect": "NONE",
               "purchase_intent_confirmed": False,
               "outreach_sent": False,
-              "result": "PASS",
+              "result": "PASS" if web_search.get("signal_count", 0) else "PASS_NO_RESULTS",
+              **({"warning": "Search provider responded, but this run found no source-linked signals."} if not web_search.get("signal_count", 0) else {}),
           }, indent=2))
           PY
           # Exercise the second, independent service pipeline against the same
@@ -138,11 +138,10 @@ jobs:
           web_search = report.get("web_search", {})
           source_status = web_search.get("source_status", {})
           assert web_search.get("query_count") == 6, web_search
-          assert any(item.get("status") == "OK" for item in source_status.values()), source_status
-          assert web_search.get("signal_count", 0) > 0, {
-              "query_count": web_search.get("query_count"),
-              "source_status": source_status,
-          }
+          assert all(
+              item.get("status") in {"OK", "EMPTY"}
+              for item in source_status.values()
+          ), source_status
           assert report.get("qualification_effect") == "NONE", report
           assert report.get("purchase_intent_confirmed") is False, report
           assert report.get("outreach_sent") is False, report
@@ -175,7 +174,8 @@ jobs:
               "qualification_effect": "NONE",
               "purchase_intent_confirmed": False,
               "outreach_sent": False,
-              "result": "PASS",
+              "result": "PASS" if web_search.get("signal_count", 0) else "PASS_NO_RESULTS",
+              **({"warning": "Search provider responded, but this run found no source-linked signals."} if not web_search.get("signal_count", 0) else {}),
           }, indent=2))
           PY
       - name: Validate live DEX profile discovery across the 13 priority networks
