@@ -1,0 +1,82 @@
+name: production-state-preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bd-master-production-state-preflight
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production-state
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Validate all production secrets and key separation
+        env:
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
+          BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}
+          BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}
+        run: python scripts/validate_production_secrets.py
+      - name: Install BD Master
+        run: python -m pip install -e .
+      - name: Verify encrypted production state without modifying it
+        shell: bash
+        env:
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
+        run: |
+          set -euo pipefail
+          keyfile="$RUNNER_TEMP/bd-master-state.key"
+          encrypted="$RUNNER_TEMP/bd-master-state.gpg"
+          plaintext="$RUNNER_TEMP/bd-master-state.sqlite3"
+          cleanup() {
+            rm -f "$keyfile" "$encrypted" "$plaintext"
+          }
+          trap cleanup EXIT
+          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
+            echo "::error::BD_MASTER_PRODUCTION_STATE_KEY is required."
+            exit 1
+          fi
+          printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"
+          chmod 600 "$keyfile"
+          set +e
+          git ls-remote --exit-code --heads origin bd-master-state >/dev/null
+          lookup_status=$?
+          set -e
+          if [ "$lookup_status" -eq 2 ]; then
+            echo "Production secrets passed. No encrypted state branch exists yet; the first approved daily-discovery run will initialize it after successful database verification."
+            exit 0
+          elif [ "$lookup_status" -ne 0 ]; then
+            echo "::error::Could not determine encrypted state branch availability; refusing to treat this as a fresh installation."
+            exit "$lookup_status"
+          fi
+          git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
+          state_paths="$(git ls-tree -r --name-only origin/bd-master-state)"
+          state_entry="$(git ls-tree origin/bd-master-state -- bd_master.sqlite3.gpg)"
+          state_metadata="${state_entry%%$'\t'*}"
+          if [ "$state_paths" != "bd_master.sqlite3.gpg" ] ||
+             [ "${state_metadata%% *}" != "100644" ] ||
+             [ "$(printf '%s' "$state_metadata" | cut -d' ' -f2)" != "blob" ]; then
+            echo "::error::Encrypted state branch must contain exactly one regular file: bd_master.sqlite3.gpg."
+            exit 1
+          fi
+          git show origin/bd-master-state:bd_master.sqlite3.gpg > "$encrypted"
+          test -s "$encrypted"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$keyfile" \
+            --decrypt --output "$plaintext" "$encrypted"
+          python scripts/verify_sqlite_state.py "$plaintext"
+          echo "Production secrets and existing encrypted SQLite state passed read-only preflight. No state was changed."

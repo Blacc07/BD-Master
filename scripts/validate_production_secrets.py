@@ -23,10 +23,23 @@ def validate_production_secrets(environment: Mapping[str, str]) -> None:
             raise ValueError(f"Required production environment secret is missing: {name}")
         if "\n" in value or "\r" in value or "\x00" in value:
             raise ValueError(f"Production environment secret must be a single line: {name}")
-        if len(value.encode("utf-8")) < MINIMUM_SECRET_BYTES:
+        encoded = value.encode("utf-8")
+        if len(encoded) < MINIMUM_SECRET_BYTES:
             raise ValueError(
                 f"Production environment secret must contain at least "
                 f"{MINIMUM_SECRET_BYTES} bytes: {name}"
+            )
+        # Length alone accepts values such as 32 repeated characters. This
+        # inexpensive guard rejects obvious low-diversity and short-period
+        # values without pretending to estimate cryptographic entropy.
+        if len(set(encoded)) < 12 or any(
+            len(encoded) % period == 0
+            and encoded == encoded[:period] * (len(encoded) // period)
+            for period in range(1, min(17, len(encoded)))
+        ):
+            raise ValueError(
+                f"Production environment secret has an obviously weak "
+                f"repeating pattern or insufficient character diversity: {name}"
             )
         values.append(value)
 

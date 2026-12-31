@@ -8,11 +8,11 @@ All three feature PRs are merged into `main`:
 - [PR #89](https://github.com/Blacc07/BD-Master/pull/89) merged as `ed22b10f813eb9608c43665ccb91633f7f375fb7` (free multi-source token and pool discovery).
 - [PR #90](https://github.com/Blacc07/BD-Master/pull/90) merged as `d188b0d3cc054d6ff5361a521a635d731334c584` (founder/service-owner research, public company contact channels, procurement intelligence, company-domain discovery and encrypted report integration).
 
-Integrated main head: `d188b0d3cc054d6ff5361a521a635d731334c584`. Exact-main CI [#52843219470](https://github.com/Blacc07/BD-Master/actions/runs/52843219470) passed **1,565 tests** and dependency, action-pin, Terraform and GPG checks. Exact-main isolated restore/wrong-key drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
+Integrated main head: `496aae72eabb8d854bfeafedfea11fd61a88f468`. Latest exact-main CI [#52844020343](https://github.com/Blacc07/BD-Master/actions/runs/52844020343) on `496aae72eabb8d854bfeafedfea11fd61a88f468` passed **1,577 tests** and dependency, action-pin, Terraform and GPG checks. The isolated fixture restore/wrong-key drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed on the preceding integrated code head; this validates the fixture recovery path, not restoration of the production-state branch.
 
 **Release status: NO-GO / NOT PRODUCTION READY.** The manual live-source smoke has not been dispatched. The `production-state` branch was checked and is absent. The GitHub connector cannot inspect environment secret metadata; owner confirmation is still required. Production state bootstrap, two consecutive controlled runs, independent offline backup/fresh-target restore and the four-opportunity real-prospect shadow trial remain outstanding.
 
-The live-smoke workflow is `workflow_dispatch` only. The available connected GitHub actions in this session are read-oriented for workflow runs and do not provide a workflow-dispatch operation, so I cannot launch it from this connection. Do not substitute a claim of live acceptance. The production owner can dispatch it from GitHub Actions after confirming the intended source configuration. Keep schedules, reviewer API, outreach, trading, custody and payment execution disabled until all gates pass.
+The live-smoke, production-state-preflight, daily-discovery and restore-drill workflows are `workflow_dispatch` only. The available connected GitHub actions in this session do not provide a workflow-dispatch operation, so I cannot launch them from this connection. Do not substitute a claim of live acceptance. The production owner can dispatch it from GitHub Actions after confirming the intended source configuration. Keep schedules, reviewer API, outreach, trading, custody and payment execution disabled until all gates pass.
 
 ## Release scope decision — zero-budget batch release
 
@@ -34,12 +34,55 @@ The owner's approval covers real-prospect public-source research, evidence verif
 
 Do not introduce SQL solely as a backup. SQLite remains the operational database. A separate SQL service would require a separately administered instance, credentials, backup/restore ownership and often hosting; it is not the zero-budget default. Use encrypted offline copies for the independent recovery boundary. GitHub's encrypted state branch is operational persistence, not the sole disaster-recovery copy.
 
+### Independent offline backup and fresh-target restore
+
+After the first controlled production run has created `bd-master-state`, perform this on an owner-controlled computer with the repository checked out at the release `main` commit. Use an encrypted removable drive mounted at the destination path below. Keep the production-state key and the new offline-backup passphrase separate; never paste either into chat, commit them, or save them beside the backup.
+
+```bash
+set -euo pipefail
+umask 077
+work="$(mktemp -d)"
+offline_dir="/media/OWNER/OFFLINE"
+mountpoint -q "$offline_dir" || { echo "Offline drive is not mounted at $offline_dir" >&2; exit 1; }
+backup="$offline_dir/BD-Master-$(date -u +%Y%m%dT%H%M%SZ).sqlite3.gpg"
+trap 'rm -rf "$work"; unset BD_MASTER_PRODUCTION_STATE_KEY BD_MASTER_BACKUP_PASSPHRASE' EXIT
+
+python -m pip install -e .
+git fetch origin refs/heads/bd-master-state
+git show FETCH_HEAD:bd_master.sqlite3.gpg > "$work/production-state.gpg"
+
+read -rsp "Production state key: " BD_MASTER_PRODUCTION_STATE_KEY
+printf '\n'
+printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$work/state.key"
+chmod 600 "$work/state.key"
+gpg --batch --yes --pinentry-mode loopback \
+  --passphrase-file "$work/state.key" \
+  --decrypt --output "$work/source.sqlite3" "$work/production-state.gpg"
+python scripts/verify_sqlite_state.py "$work/source.sqlite3"
+
+read -rsp "New independent offline-backup passphrase (use a separate strong key): " BD_MASTER_BACKUP_PASSPHRASE
+printf '\n'
+export BD_MASTER_BACKUP_PASSPHRASE
+python -m bd_master db-backup \
+  --db "$work/source.sqlite3" \
+  --destination "$backup" \
+  --encrypt
+python -m bd_master db-restore \
+  --backup "$backup" \
+  --destination "$work/restored.sqlite3"
+python scripts/verify_sqlite_state.py "$work/restored.sqlite3"
+sha256sum "$backup" > "$backup.sha256"
+```
+
+Replace `/media/OWNER/OFFLINE` with the actual mounted removable-drive directory. The script creates a fresh temporary plaintext workspace, verifies the downloaded state, creates a separately encrypted backup using a new passphrase, restores it to a fresh temporary target, verifies SQLite integrity, and records the encrypted backup hash. The temporary plaintext database and key file are removed on exit. Keep the offline passphrase in a separate offline password manager or sealed recovery record. A successful command run is evidence only when the backup file and checksum are present on the disconnected medium and the operator records the restore result.
+
 ### First-release acceptance sequence
 
-1. PRs #88, #89 and #90 have been integrated into `main` as the current release-candidate head `d188b0d3cc054d6ff5361a521a635d731334c584`; exact-main CI [#52843219470](https://github.com/Blacc07/BD-Master/actions/runs/52843219470) and isolated restore drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
-2. From main, run the manual public-source smoke workflow and inspect aggregate success/failure output; keep prospect details out of public logs.
-3. Run manual discovery only after the owner confirms the three protected environment secrets are configured and the production environment restricts deployment to main.
-4. Complete two consecutive controlled state runs and the isolated restore/wrong-key drill.
+1. PRs #88, #89 and #90 have been integrated into `main` as the current release-candidate head `496aae72eabb8d854bfeafedfea11fd61a88f468`; exact-main CI [#52843219470](https://github.com/Blacc07/BD-Master/actions/runs/52843219470) and isolated restore drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed.
+2. After this preflight workflow is merged, run `production-state-preflight` manually from `main`. It validates the three distinct protected environment secrets and, if the encrypted state branch exists, decrypts a temporary copy and verifies SQLite integrity without mutating production state. If the branch is absent, it reports first-run readiness but does not create the branch.
+3. Run the manual public-source `live-smoke` workflow and inspect aggregate success/failure output; keep prospect details out of public logs.
+4. Only after the preflight passes and the owner confirms the production environment is main-restricted, run manual `daily-discovery` once to initialize (if needed) and persist the encrypted database. Verify the resulting `bd-master-state` branch contains exactly one regular encrypted database file.
+5. Complete two consecutive controlled state runs and the production-state restore/wrong-key drill.
 5. Download an encrypted database backup, copy it to owner-controlled offline storage, keep the key separately, and restore into a fresh target. Record hashes and integrity checks; never overwrite the only copy.
 6. Run the owner-approved four-type real-prospect shadow trial on an isolated database. Preserve evidence and explicitly classify negative controls; do not force four buyer wins if public evidence does not support them.
 7. Keep schedules, reviewer API, outreach, trading, custody and payments disabled. Owner reviews the release evidence and explicitly approves any later scope expansion.
