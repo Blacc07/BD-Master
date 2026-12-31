@@ -193,6 +193,9 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
         "automated_prospect_decision": {
             "status": "MARKET_GAP_RESEARCH_CANDIDATE" if signals else "NO_REVIEWABLE_MARKET_GAP",
             "human_review_required": bool(signals),
+            "qualification_usable": False,
+            "qualification_effect": "NONE",
+            "outreach_sent": False,
             "matched_service_opportunities": sorted({item["service_opportunity"] for item in signals}),
             "qualification_basis": (
                 "Triage thresholds were met. A human must verify persistence, venue importance, "
