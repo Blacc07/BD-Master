@@ -91,17 +91,17 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
                 "code": "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP",
                 "severity": "HIGH",
                 "observed_value": liquidity_ratio,
-                "threshold": "reported DEX liquidity / circulating market cap < 0.5%",
+                "threshold": "reported liquidity / circulating market cap < 0.5%",
                 "evidence_scope": liquidity_cap_scope,
                 "service_opportunity": "DEX_LIQUIDITY_MANAGEMENT",
-                "interpretation": "Reported pool liquidity is small relative to circulating market capitalisation; check pool coverage and executable depth.",
+                "interpretation": "Reported liquidity is small relative to circulating market capitalisation; verify source scope, pool coverage and executable depth.",
             })
         elif liquidity_ratio < 0.01:
             signals.append({
                 "code": "LIMITED_LIQUIDITY_RELATIVE_TO_MARKET_CAP",
                 "severity": "MEDIUM",
                 "observed_value": liquidity_ratio,
-                "threshold": "reported DEX liquidity / circulating market cap < 1%",
+                "threshold": "reported liquidity / circulating market cap < 1%",
                 "evidence_scope": liquidity_cap_scope,
                 "service_opportunity": "DEX_LIQUIDITY_MANAGEMENT",
                 "interpretation": "Reported pool liquidity is limited relative to circulating market capitalisation.",
