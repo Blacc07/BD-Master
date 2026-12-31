@@ -169,6 +169,9 @@ jobs:
                       "status": value.get("status"),
                       "records": value.get("records", 0),
                       **({"error": value.get("error")} if value.get("error") else {}),
+                      **({"error_code": value.get("error_code")} if value.get("error_code") else {}),
+                      **({"endpoint_errors": value.get("endpoint_errors")} if value.get("endpoint_errors") else {}),
+                      **({"provider_diagnostics": value.get("provider_diagnostics")} if value.get("provider_diagnostics") else {}),
                   }
                   for key, value in source_status.items()
               },
