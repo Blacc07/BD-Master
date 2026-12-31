@@ -421,7 +421,7 @@ class PublicTokenDiscovery:
                 "pair_created_at_ms": _nonnegative(row.get("pairCreatedAt")),
             },
             "qualification_usable": False,
-            "qualification_warning": "DEX pair metrics are venue observations; they do not establish company ownership, account control, or procurement intent.",
+            "qualification_warning": "DEX pair metrics are venue observations; they do not establish company ownership, account control, or service need.",
         }
         return candidate
 
