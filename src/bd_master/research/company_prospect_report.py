@@ -184,6 +184,10 @@ def build_company_prospect_report(
             group["service_provider_or_competitor_candidate"] = bool(company.get("service_provider_or_competitor_candidate"))
             if company.get("hft_activity_observed"):
                 group["matched_service_opportunities"].add("HFT_ACTIVITY_REQUIRES_INDEPENDENT_VERIFICATION")
+            if company.get("market_making_activity_observed"):
+                group["matched_service_opportunities"].add("MARKET_MAKING_PROVIDER_ACTIVITY_REQUIRES_REVIEW")
+            if company.get("other_trading_activity_observed"):
+                group["matched_service_opportunities"].add("GENERAL_TRADING_ACTIVITY_CONTEXT")
             if company.get("market_quality_concern_observed"):
                 group["matched_service_opportunities"].add("CEX_DEX_LIQUIDITY_REQUIRES_MARKET_DATA_CORROBORATION")
             if company.get("market_expansion_activity_observed"):
