@@ -123,3 +123,43 @@ def test_sqlite_state_integrity_does_not_reopen_resolved_path(tmp_path, monkeypa
     assert result["status"] == "PASS"
     assert result["read_only"] is True
 
+
+
+
+def test_sqlite_state_integrity_accepts_identity_free_token_project_database(tmp_path):
+    database = tmp_path / "token-state.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("""
+        CREATE TABLE token_discovery_candidates (
+            token_candidate_id INTEGER PRIMARY KEY,
+            chain_id TEXT NOT NULL,
+            token_address TEXT NOT NULL,
+            review_status TEXT NOT NULL,
+            qualification_usable INTEGER NOT NULL
+        )
+    """)
+    connection.commit()
+    connection.close()
+
+    result = verify_sqlite_state(database)
+
+    assert result["status"] == "PASS"
+    assert result["schema_family"] == "TOKEN_PROJECT_DISCOVERY"
+    assert result["missing_required_tables"] == []
+    assert result["integrity_check"] == ["ok"]
+    assert result["foreign_key_violations"] == []
+    assert result["read_only"] is True
+
+
+def test_sqlite_state_integrity_still_rejects_incomplete_token_project_database(tmp_path):
+    database = tmp_path / "incomplete-token-state.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE unrelated (value TEXT)")
+    connection.commit()
+    connection.close()
+
+    result = verify_sqlite_state(database)
+
+    assert result["status"] == "FAIL"
+    assert result["schema_family"] == "LEGACY_COMPANY_RESEARCH"
+    assert result["missing_required_tables"] == ["companies", "evidence"]
