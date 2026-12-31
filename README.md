@@ -426,3 +426,22 @@ The mandate evidence remains available to downstream prioritisation and reportin
 
 The initial 13-network research CLI supports public token-profile discovery and exact-address DEX snapshots. These commands are read-only; dry-run does not open the database, and market observations do not automatically qualify companies or create buyer intent. Snapshot collection also supports an optional SQLite-backed provider quota gate that reserves request capacity before outbound calls and fails closed when a configured limit is exhausted. See the [multi-chain architecture diagram](docs/multichain-architecture.md), [multi-chain CLI guide](docs/multichain-cli.md), and [provider integration matrix](docs/multichain-provider-integration-matrix.md) for data boundaries, actual network coverage and limitations.
 
+
+## Owner-ready lead handoff (CSV and JSON Lines)
+
+BD Master exports qualified submissions and service-fit prospect candidates separately. JSON Lines preserves nested evidence, contact candidates, score breakdowns and service recommendations, one opportunity per line.
+
+```bash
+python -m bd_master submissions --export-jsonl out/qualified-leads.jsonl
+python -m bd_master service-prospects --pipeline market_making_hft --export-jsonl out/hft-prospects.jsonl
+python -m bd_master service-prospects --pipeline crypto_payments --export-jsonl out/payment-prospects.jsonl
+python -m bd_master lead-run --pipeline market_making_hft --research-contacts \
+  --export-prospects-jsonl out/hft-prospects.jsonl \
+  --export-qualified-jsonl out/hft-qualified.jsonl
+python -m bd_master lead-run --pipeline crypto_payments --research-contacts \
+  --export-prospects-jsonl out/payment-prospects.jsonl \
+  --export-qualified-jsonl out/payment-qualified.jsonl
+```
+
+The lead-run command persists bounded research and owner-handoff candidates. Qualified submissions remain separate from review-required service-fit prospects. It never sends outreach. Use --opportunity-type to filter the prospect handoff by HFT, market making, CEX/DEX liquidity or crypto-payment integration; this is a reporting filter, not a qualification shortcut.
+
