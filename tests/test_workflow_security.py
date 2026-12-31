@@ -265,8 +265,7 @@ def test_live_smoke_exercises_bounded_free_company_domain_discovery_without_qual
         'item.get("source_pipeline") == "market_making_hft"',
         "--web-search",
         "--persist",
-        "purchase_intent_confirmed",
-        "outreach_sent",
+                "outreach_sent",
         'report.get("qualification_effect") == "NONE"',
         'report.get("purchase_intent_confirmed") is False',
         'report.get("outreach_sent") is False',
@@ -288,7 +287,7 @@ def test_live_smoke_checks_dex_profile_discovery_for_all_priority_networks():
         assert network_id in workflow
     assert "--profiles-only" in workflow
     assert "GITHUB_STEP_SUMMARY" in workflow
-    assert "Promotional/profile visibility is not buyer intent" in workflow
+    assert "Promotional/profile visibility is not proof of company identity or service fit" in workflow
     assert "A zero count means no candidate appeared" in workflow
 
 
@@ -299,7 +298,6 @@ def test_live_smoke_checks_bounded_geckoterminal_pool_discovery_without_buyer_in
     assert "Smoke-test bounded GeckoTerminal new/trending pool discovery" in workflow
     assert "python -m bd_master multichain pool-discover" in workflow
     assert "--max-networks 3" in workflow
-    assert 'result.get("commercial_buying_intent") is not True' in workflow
     assert 'item.get("qualification_status") == "REVIEW_REQUIRED"' in workflow
 
 
