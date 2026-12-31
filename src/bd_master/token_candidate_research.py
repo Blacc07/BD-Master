@@ -1,6 +1,6 @@
 """Review-only first-party research for newly discovered token projects.
 
-This module records bounded official-site observations and literal service-interest
+This module records bounded official-site observations and literal service-activity
 phrases. It never creates companies, qualification evidence, decisions, or outreach.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from bd_master.research.first_party import inspect_first_party_page
 
 
 # Exact phrases are retained with source excerpts; matches are research prompts,
-# not evidence of buying intent or a qualification decision.
+# not evidence of service need or a qualification decision.
 _SERVICE_PHRASES = {
     "market_making_hft": (
         "market making", "market maker", "order book", "trading infrastructure",
@@ -138,7 +138,7 @@ def research_token_candidate(
             "limitations": [
                 "A token listing or project website does not establish the legal operating company.",
                 "JSON-LD identity fields are first-party assertions, not independent verification.",
-                "Literal service phrases are research leads, not proof of buying intent or service need.",
+                "Literal service phrases are research leads, not proof of service need or service need.",
                 "No token, website statement or extracted phrase is qualification evidence.",
             ],
         }
