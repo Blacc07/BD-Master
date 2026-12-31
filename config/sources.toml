@@ -170,3 +170,55 @@ url = "https://news.google.com/rss/search?q=%28%22external+crypto+payment+provid
 terms = ["external crypto payment provider", "stablecoin payment integration", "crypto payment infrastructure RFP", "merchant stablecoin checkout"]
 enabled = true
 max_items = 50
+
+
+# Listing and token-discovery routes. News-index results are discovery clues,
+# never proof of live markets, issuer ownership, legitimacy or buyer intent.
+[[feeds]]
+name = "Google News — CoinGecko New Listings"
+pipeline = "market_making_hft"
+url = "https://news.google.com/rss/search?q=site%3Acoingecko.com%2Fen%2Fcoins+%28new+OR+listed+OR+listing+OR+launch%29+crypto+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["new", "listed", "listing", "launch"]
+enabled = true
+max_items = 50
+
+[[feeds]]
+name = "Google News — CoinMarketCap New Listings"
+pipeline = "market_making_hft"
+url = "https://news.google.com/rss/search?q=site%3Acoinmarketcap.com%2Fcurrencies+%28new+OR+listed+OR+listing+OR+launch%29+crypto+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["new", "listed", "listing", "launch"]
+enabled = true
+max_items = 50
+
+[[feeds]]
+name = "Google News — DEXTools Token Listings"
+pipeline = "market_making_hft"
+url = "https://news.google.com/rss/search?q=site%3Adextools.io+%28new+token+OR+new+pair+OR+listed+OR+listing+OR+launch%29+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["new token", "new pair", "listed", "listing", "launch"]
+enabled = true
+max_items = 50
+
+[[feeds]]
+name = "Google News — DEX Screener New Tokens and Pairs"
+pipeline = "market_making_hft"
+url = "https://news.google.com/rss/search?q=site%3Adexscreener.com+%28new+token+OR+new+pair+OR+new+listing+OR+liquidity%29+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["new token", "new pair", "new listing", "liquidity"]
+enabled = true
+max_items = 50
+
+[[feeds]]
+name = "Google News — GeckoTerminal New Pools"
+pipeline = "market_making_hft"
+url = "https://news.google.com/rss/search?q=site%3Ageckoterminal.com+%28new+pool+OR+new+token+OR+new+listing+OR+liquidity%29+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["new pool", "new token", "new listing", "liquidity"]
+enabled = true
+max_items = 50
+
+[[feeds]]
+name = "Google News — Multi-chain Token Generation Events"
+pipeline = "market_making_hft"
+url = "https://news.google.com/rss/search?q=%28TGE+OR+token+generation+event+OR+token+launch+OR+mainnet+launch%29+%28Ethereum+OR+Solana+OR+Base+OR+Arbitrum+OR+BNB+OR+Polygon+OR+TRON+OR+Avalanche+OR+TON+OR+Sui+OR+Aptos+OR+Optimism%29+when%3A30d&hl=en-US&gl=US&ceid=US%3Aen"
+terms = ["TGE", "token generation event", "token launch", "mainnet launch"]
+enabled = true
+max_items = 50
+
