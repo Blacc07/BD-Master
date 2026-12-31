@@ -90,7 +90,7 @@ def test_first_party_token_research_persists_only_unqualified_observation(tmp_pa
     assert result["qualification_decisions_created"] == 0
     assert result["outreach_sent"] is False
     assert result["qualification_usable"] is False
-    assert len(result["identity_candidates"]) == 1
+    assert "identity_candidates" not in result
     assert set(result["service_activity_signals"]) == {"market_making_hft", "cex_dex_liquidity", "crypto_payments"}
 
     saved = list_token_candidate_project_observations(db)
