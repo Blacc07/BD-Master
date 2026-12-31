@@ -48,7 +48,7 @@ _NEGATION = re.compile(
     r"\b(?:not|never|does not|do not|doesn't|don't|no longer|no|ceased|stopped)\b"
     r"(?:\W+\w+){0,5}\W*$", re.IGNORECASE,
 )
-_BUYER_SEEKING_CONTEXT = re.compile(
+_EXTERNAL_PROVIDER_REQUEST_CONTEXT = re.compile(
     r"\b(?:seeking|looking for|evaluating|selecting|procuring|requesting|"
     r"inviting proposals from)\b(?:\W+\w+){0,8}\W*$", re.IGNORECASE,
 )
@@ -104,7 +104,7 @@ def assess_crypto_payment_first_party_observation(
                     continue
                 if (
                     category in {"PAYMENT_PLATFORM_OR_CHECKOUT_ACTIVITY", "CRYPTO_PAYMENT_SUPPORT"}
-                    and _BUYER_SEEKING_CONTEXT.search(prefix)
+                    and _EXTERNAL_PROVIDER_REQUEST_CONTEXT.search(prefix)
                 ):
                     continue
                 key = (category, start, end)
