@@ -388,7 +388,24 @@ class PriorityChainDexResearch:
                 and candidate.get("token_address").strip()
             ):
                 eligible.append((candidate, provider_slug))
-        selected = eligible[:max_candidates]
+        # Round-robin across priority networks so a burst on one chain
+        # cannot consume the entire bounded market-research budget.
+        by_slug = {}
+        for candidate, provider_slug in eligible:
+            by_slug.setdefault(provider_slug, []).append((candidate, provider_slug))
+        network_order = list(dict.fromkeys(PRIORITY_CHAIN_SLUGS.values()))
+        selected = []
+        while len(selected) < max_candidates:
+            added = False
+            for provider_slug in network_order:
+                network_candidates = by_slug.get(provider_slug, [])
+                if network_candidates:
+                    selected.append(network_candidates.pop(0))
+                    added = True
+                    if len(selected) >= max_candidates:
+                        break
+            if not added:
+                break
         market_inputs = []
         for candidate, provider_slug in selected:
             market_input = dict(candidate)
@@ -468,6 +485,7 @@ class PriorityChainDexResearch:
             "skipped_outside_priority_scope": len(candidates) - len(eligible),
             "max_candidates": max_candidates,
             "truncated": len(eligible) > max_candidates,
+            "selection_policy": "Round-robin across supported priority networks; preserve discovery order within each network.",
             "source_failures": source_failures,
             "candidates": researched,
             "qualification_effect": "NONE",
