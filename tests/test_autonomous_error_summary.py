@@ -1,6 +1,14 @@
+import importlib.util
 import json
+from pathlib import Path
 
-from scripts.summarize_autonomous_errors import summarize
+
+_helper_path = Path(__file__).resolve().parents[1] / "scripts" / "summarize_autonomous_errors.py"
+_spec = importlib.util.spec_from_file_location("summarize_autonomous_errors", _helper_path)
+assert _spec and _spec.loader
+_helper = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_helper)
+summarize = _helper.summarize
 
 
 def test_summary_exposes_stage_and_safe_error_category_without_raw_details(tmp_path):
