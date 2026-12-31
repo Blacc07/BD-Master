@@ -125,10 +125,14 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
             volume_liquidity_code = "HIGH_DEX_VOLUME_TO_LIQUIDITY"
             volume_liquidity_threshold = "reported token-level DEX volume / DEX liquidity >= 5x"
             volume_liquidity_interpretation = "Reported token-level DEX volume is high relative to reported DEX liquidity; investigate venue coverage, slippage and inventory management."
-        else:
+        elif liquidity_scope == "INDIVIDUAL_DEX_POOL":
             volume_liquidity_code = "HIGH_VOLUME_TO_POOL_LIQUIDITY"
             volume_liquidity_threshold = "reported 24h volume / reported individual-pool liquidity >= 5x"
-            volume_liquidity_interpretation = "Reported daily turnover is high relative to displayed pool liquidity; assess slippage, concentration and whether the volume is organic."
+            volume_liquidity_interpretation = "Reported daily turnover is high relative to the observed individual pool; assess slippage, concentration and whether the volume is organic."
+        else:
+            volume_liquidity_code = "HIGH_VOLUME_TO_POOL_LIQUIDITY"
+            volume_liquidity_threshold = "reported provider volume / reported provider liquidity >= 5x; underlying scope unknown"
+            volume_liquidity_interpretation = "Reported volume is high relative to reported liquidity, but the provider aggregation scope is unknown; verify the underlying venue data before prioritizing."
         signals.append({
             "code": volume_liquidity_code,
             "severity": "MEDIUM",
