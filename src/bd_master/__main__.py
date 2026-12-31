@@ -1180,8 +1180,8 @@ def _run_company_domain_discovery_for_lead_run(args) -> dict:
         "status": "COMPLETED",
         "record_type": report.get("record_type"),
         "company_count": report.get("company_count", 0),
-        "service_buyer_research_candidate_count": report.get(
-            "service_buyer_research_candidate_count", 0,
+        "activity_based_service_fit_candidate_count": report.get(
+            "activity_based_service_fit_candidate_count", 0,
         ),
         "service_provider_or_competitor_count": report.get(
             "service_provider_or_competitor_count", 0,
@@ -1408,10 +1408,11 @@ def _run_lead_run(args) -> None:
             "presented as qualified submissions. Token market-gap prospects can auto-qualify "
             "without human approval when configured objective thresholds are met; a company-level "
             "prospect still requires first-party exact chain/address and company-role attribution. "
-            "Market fit does not establish buyer intent. Web-discovered company-domain records "
-            "are first-party research candidates, not confirmed buyers or qualified submissions. "
-            "Full multichain token dossiers are a separate research-only queue and do not establish "
-            "issuer ownership by themselves."
+            "Token and pool observations are not attributed to an issuer without verified first-party identity evidence. "
+            "Company activity observations are research candidates, not proof of service need or market weakness. "
+            "Market-quality concerns require exact asset/venue metrics; HFT requires independent account and trading "
+            "verification; payment-support absence is never inferred from silence. Full multichain token dossiers "
+            "remain research-only until issuer and company relationships are verified."
         ),
     }
     if not args.export_prospects_jsonl:
@@ -2705,7 +2706,7 @@ def main(argv: list[str] | None = None) -> None:
             "company_count": result["company_count"],
             "identity_candidates_loaded": result["identity_research"]["identity_candidates_loaded"],
             "company_records_created": result["identity_research"]["company_records_created"],
-            "service_buyer_research_candidate_count": result["service_buyer_research_candidate_count"],
+            "activity_based_service_fit_candidate_count": result["activity_based_service_fit_candidate_count"],
             "contact_channels_found": result["contact_research"]["channels_found"],
             "service_source_status_counts": result["service_research"]["source_status_counts"],
             "service_pages_attempted": result["service_research"]["pages_attempted"],
@@ -2732,7 +2733,7 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps({
             "record_type": result["record_type"],
             "company_count": result["company_count"],
-            "service_buyer_research_candidate_count": result["service_buyer_research_candidate_count"],
+            "activity_based_service_fit_candidate_count": result["activity_based_service_fit_candidate_count"],
             "service_provider_or_competitor_count": result["service_provider_or_competitor_count"],
             "contact_channels_found": result["contact_research"]["channels_found"],
             "service_source_status_counts": result["service_research"]["source_status_counts"],
