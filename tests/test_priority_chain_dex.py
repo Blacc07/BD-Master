@@ -915,3 +915,67 @@ def test_market_batch_rejects_unsafe_worker_limits(workers):
         PriorityChainDexResearch._fetch_candidate_market_batch(
             FakeDex(), [], max_workers=workers,
         )
+
+
+def test_candidate_market_research_uses_exact_address_and_highest_liquidity_pool_only():
+    class MultiPoolDex:
+        def __init__(self):
+            self.calls = []
+
+        def fetch_pairs(self, slug, token):
+            self.calls.append((slug, token))
+            return {
+                "observed_at": "2026-12-31T01:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/" + slug + "/" + token,
+                "pairs": [
+                    {
+                        "dex_id": "uniswap",
+                        "pair_address": "0x" + "b" * 40,
+                        "pair_url": "https://dexscreener.com/ethereum/pool-a",
+                        "liquidity_usd": 100_000.0,
+                        "volume_24h_usd": 900_000.0,
+                    },
+                    {
+                        "dex_id": "sushiswap",
+                        "pair_address": "0x" + "c" * 40,
+                        "pair_url": "https://dexscreener.com/ethereum/pool-b",
+                        "liquidity_usd": 40_000.0,
+                        "volume_24h_usd": 400_000.0,
+                    },
+                ],
+            }
+
+    adapter = MultiPoolDex()
+    token = {"chain_id": "ethereum", "token_address": "0x" + "a" * 40}
+    unsupported = {"chain_id": "bitcoin", "token_address": "btc"}
+    result = PriorityChainDexResearch(adapter).research_candidate_market_data(
+        [token, unsupported], max_candidates=5,
+    )
+
+    assert adapter.calls == [("ethereum", token["token_address"])]
+    assert result["supported_candidate_count"] == 1
+    assert result["skipped_outside_priority_scope"] == 1
+    assert result["researched_candidate_count"] == 1
+    row = result["candidates"][0]
+    assert row["status"] == "OBSERVED"
+    assert row["pair_count"] == 2
+    assert row["primary_pair"]["dex_id"] == "uniswap"
+    assert row["primary_pair"]["liquidity_usd"] == 100_000.0
+    assert row["aggregation_policy"].startswith("Highest-liquidity individual pool")
+    assert result["qualification_effect"] == "NONE"
+
+
+def test_candidate_market_research_preserves_empty_and_failed_pool_results():
+    class EmptyDex:
+        def fetch_pairs(self, slug, token):
+            return {
+                "observed_at": "2026-12-31T01:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/empty",
+                "pairs": [],
+            }
+
+    token = {"chain_id": "solana", "token_address": "So11111111111111111111111111111111111111112"}
+    result = PriorityChainDexResearch(EmptyDex()).research_candidate_market_data([token])
+    assert result["candidates"][0]["status"] == "NO_MATCHING_PAIRS_RETURNED"
+    assert result["candidates"][0]["primary_pair"] is None
+    assert result["source_failures"] == []
