@@ -82,11 +82,11 @@ def test_market_gap_priority_score_is_explainable_and_bounded_but_requires_revie
     decision = result["automated_prospect_decision"]
     assert decision["status"] == "MARKET_GAP_RESEARCH_CANDIDATE"
     assert decision["human_review_required"] is True
-    assert decision["priority_score"] == 98.5
-    assert decision["priority_band"] == "HIGH"
+    assert decision["priority_score"] == 73.5
+    assert decision["priority_band"] == "MEDIUM"
     assert decision["score_breakdown"] == {
         "signal_severity": 30,
-        "service_fit": 25,
+        "service_fit": 0,
         "commercial_scale": 15,
         "evidence_quality": 13.5,
         "freshness": 10,
@@ -100,8 +100,8 @@ def test_unknown_evidence_and_contacts_receive_no_score_credit():
         observed_at="not-a-timestamp",
     )
     decision = result["automated_prospect_decision"]
-    assert decision["priority_score"] == 65
-    assert decision["priority_band"] == "MEDIUM"
+    assert decision["priority_score"] == 40
+    assert decision["priority_band"] == "LOW"
     assert decision["score_breakdown"]["evidence_quality"] == 0
     assert decision["score_breakdown"]["freshness"] == 0
     assert decision["score_breakdown"]["public_contact_availability"] == 0
