@@ -168,7 +168,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
     }
     source_e = {
         "source_name": "Official company site",
-        "source_url": "https://example.com/buying",
+        "source_url": "https://example.com/market-expansion",
         "observed_at": "2026-12-22T10:00:00+00:00",
         "excerpt": "The company is expanding to new CEX and DEX venues.",
         "source_reliability": 0.95,
