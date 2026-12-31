@@ -323,6 +323,9 @@ def test_daily_discovery_integrates_bounded_token_and_multichain_research_withou
     assert "python -m bd_master multichain research" in multichain_stage
     assert "--max-candidates 10" in multichain_stage
     assert "--export-dossiers-jsonl data/multichain-prospect-dossiers.jsonl" in multichain_stage
+    assert "if ! python -m bd_master multichain research" in multichain_stage
+    assert "MULTICHAIN_RESEARCH_UNAVAILABLE" in multichain_stage
+    assert "MULTICHAIN_RESEARCH_EMPTY" in multichain_stage
     for network in (
         "eip155:1", "solana", "eip155:56", "eip155:8453", "eip155:42161",
         "eip155:137", "tron", "eip155:43114", "ton", "sui", "aptos",
