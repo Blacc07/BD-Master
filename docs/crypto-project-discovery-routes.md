@@ -56,7 +56,7 @@ References:
 
 ### DEXTools
 
-DEXTools is included as a public discovery/research destination via indexed pages and announcements. No API integration is claimed: API access, quotas, attribution and commercial-use terms have not been verified as an unrestricted zero-cost production dependency. Do not scrape around login, subscription or access controls.
+DEXTools is included as a public discovery/research destination via indexed pages and announcements. An optional Free-tier hot-pairs adapter is implemented, but it is disabled by default and requires `DEXTOOLS_API_KEY` plus the explicit `--enable-dextools-api` flag. Do not scrape around login, subscription or access controls. Keep the adapter disabled until its current Free-tier quota, attribution, data retention and commercial-use terms are confirmed for BD Master's intended internal prospecting and exports.
 
 ### DEX Screener
 
@@ -67,7 +67,7 @@ Reference:
 
 ### GeckoTerminal
 
-The public API provides `/networks/{network}/new_pools` and `/networks/{network}/trending_pools`. It is beta, cached for roughly one minute and limited to approximately 10 calls per minute. The adapter is deliberately bounded and defaults to three networks per invocation; use caching and scheduled batches rather than fanning out across all networks every minute.
+The public API provides `/networks/{network}/new_pools` and `/networks/{network}/trending_pools`. It is beta, cached for roughly one minute and rate-limited (the public documentation currently says approximately 10 calls/minute; newer support material says 30, so BD Master uses the lower limit). The adapter is deliberately bounded and defaults to three networks per invocation. It is disabled by default in `token-discovery` and the production batch until API-specific commercial-use terms are confirmed; explicit opt-in is required.
 
 References:
 - https://api.geckoterminal.com/docs/index.html
@@ -87,9 +87,9 @@ Promotion activity, paid boosts, trending ranks, newly created pools, TVL and ra
 
 ## Remaining gaps
 
-- CoinGecko authenticated Demo API adapter: not implemented; requires an owner-provided key and commercial-use review.
-- CoinMarketCap dedicated new-listings endpoint: not available on the documented free Basic plan; not integrated.
-- DEXTools API: no integration until a permitted $0 access path and commercial-use terms are verified.
+- CoinGecko authenticated Demo API adapter: deliberately not implemented because the free Demo plan does not include commercial rights; paid commercial tiers violate the $0 policy.
+- CoinMarketCap dedicated new-listings endpoint: not available on the documented free Basic plan; the optional Basic DEX search adapter is opt-in and is not a new-listings feed.
+- DEXTools Free-tier hot-pairs adapter: implemented but disabled by default pending explicit operator acceptance of current terms and quota.
 - Platform website crawling: not implemented; BD Master does not bypass authentication, paywalls, CAPTCHAs or access controls.
 - GeckoTerminal does not list Hyperliquid; Hyperliquid perp discovery remains a separate native market-data route.
 
