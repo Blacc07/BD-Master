@@ -592,6 +592,7 @@ class PublicTokenDiscovery:
     def discover(
         self, *, search_queries: tuple[str, ...] = (), gecko_pages: int = 1,
         cmc_queries: tuple[str, ...] = DEFAULT_CMC_QUERIES,
+        enable_cmc_api: bool = False, enable_dextools_api: bool = False,
     ) -> DiscoveryBatch:
         """Run free and optional free-tier sources; preserve partial success and deduplicate."""
         batch = DiscoveryBatch()
@@ -603,12 +604,13 @@ class PublicTokenDiscovery:
         ]
         for query in search_queries:
             jobs.append((f"dexscreener_search:{query[:40]}", lambda q=query: self.dexscreener_search(q)))
-        if self._environ.get("CMC_API_KEY"):
+        if enable_cmc_api and self._environ.get("CMC_API_KEY"):
             for query in cmc_queries:
                 jobs.append((f"coinmarketcap_dex_search:{query[:40]}", lambda q=query: self.coinmarketcap_dex_search(q)))
         else:
             batch.source_status["coinmarketcap_dex_search"] = {
-                "status": "SKIPPED_NO_KEY", "required_env": "CMC_API_KEY",
+                "status": "SKIPPED_NO_KEY" if enable_cmc_api else "SKIPPED_NOT_OPTED_IN",
+                "required_env": "CMC_API_KEY",
             }
         batch.source_status["coingecko_demo_api"] = {
             "status": "SKIPPED_LICENSE_POLICY",
@@ -617,12 +619,13 @@ class PublicTokenDiscovery:
         for page in range(1, gecko_pages + 1):
             jobs.append((f"geckoterminal_new_pools:{page}", lambda p=page: self.geckoterminal_new_pools(p)))
 
-        if self._environ.get("DEXTOOLS_API_KEY"):
+        if enable_dextools_api and self._environ.get("DEXTOOLS_API_KEY"):
             for chain in DEXTOOLS_CHAINS:
                 jobs.append((f"dextools_hotpairs:{chain}", lambda c=chain: self.dextools_hotpairs(c)))
         else:
             batch.source_status["dextools_hotpairs"] = {
-                "status": "SKIPPED_NO_KEY", "required_env": "DEXTOOLS_API_KEY",
+                "status": "SKIPPED_NO_KEY" if enable_dextools_api else "SKIPPED_NOT_OPTED_IN",
+                "required_env": "DEXTOOLS_API_KEY",
             }
         merged: dict[str, dict] = {}
         for label, operation in jobs:
