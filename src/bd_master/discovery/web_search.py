@@ -162,6 +162,44 @@ def _destination_url(href: str, endpoint: str) -> str | None:
     return urlunparse(("https", parsed.netloc.lower(), parsed.path or "/", parsed.params, parsed.query, ""))
 
 
+def _validate_search_page(payload: bytes | str) -> str:
+    """Reject challenge pages and unknown markup instead of reporting them as empty feeds."""
+    if isinstance(payload, bytes):
+        html = payload.decode("utf-8", errors="replace")
+    elif isinstance(payload, str):
+        html = payload
+    else:
+        raise WebSearchUnavailable("DuckDuckGo returned an invalid response body")
+
+    lowered = html.casefold()
+    challenge_markers = (
+        "anomaly-modal",
+        "captcha",
+        "unusual traffic",
+        "automated requests",
+        "bots use duckduckgo",
+    )
+    if any(marker in lowered for marker in challenge_markers):
+        raise WebSearchUnavailable("DuckDuckGo returned an anti-automation challenge")
+
+    parser = _DuckDuckGoResultParser()
+    parser.feed(html[:MAX_RESPONSE_BYTES])
+    if parser.results:
+        return "RESULTS"
+
+    # A genuine empty-results page is healthy; unknown markup or an interstitial
+    # must not silently masquerade as a valid zero-result search.
+    empty_markers = (
+        "no results",
+        "no-results",
+        "no result found",
+    )
+    if any(marker in lowered for marker in empty_markers):
+        return "EMPTY"
+
+    raise WebSearchUnavailable("DuckDuckGo returned an unrecognized search page")
+
+
 def _parse_results(payload: bytes | str, endpoint: str, source: str) -> list[dict]:
     if isinstance(payload, bytes):
         html = payload.decode("utf-8", errors="replace")
@@ -227,6 +265,7 @@ class DuckDuckGoSearchProvider:
         ):
             try:
                 payload = self._fetch_html(endpoint, query.strip())
+                _validate_search_page(payload)
                 results = _parse_results(payload, endpoint, source)
                 if results:
                     return results[:limit]
@@ -271,7 +310,10 @@ def discover_web_signals(
         label = f"{target_pipeline.value}:{index + 1}"
         try:
             results = searcher.search(query, limit=max_results_per_query)
-            status[label] = {"status": "OK", "records": len(results)}
+            status[label] = {
+                "status": "OK" if results else "EMPTY",
+                "records": len(results),
+            }
         except Exception as exc:
             status[label] = {"status": "UNAVAILABLE", "error": type(exc).__name__}
             results = []
