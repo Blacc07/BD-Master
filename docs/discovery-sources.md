@@ -9,11 +9,9 @@ A signal is not proof that the publisher-mentioned company is a target. An analy
 ## Configured sources
 
 ### Market Making & HFT
-- Google News query feeds for market making, HFT, electronic trading, liquidity provision and algorithmic trading. These are experimental: the query endpoint is observed but not a formally documented Google RSS API.
 - Finextra Trade Execution channel, filtered for execution and liquidity-related terms.
 
 ### Crypto Payment Infrastructure
-- Google News query feed for crypto payments, stablecoin payments and merchant payments.
 - Finextra Payments channel, filtered for crypto, stablecoin, digital asset, blockchain and tokenized-deposit terms.
 - Finextra Crypto channel, filtered for payment, stablecoin, merchant and cross-border terms. It is a broad crypto-news source; the term filter is not proof of product fit.
 
@@ -40,7 +38,7 @@ A read-only validator is available:
 python scripts/validate_feeds.py
 ```
 
-It fetches only enabled configured feeds, applies request spacing, limits each response to 2 MB, checks the XML and verifies that entries exist. It does not persist content, follow article links, or qualify companies. GitHub Actions exposes this as a manual workflow and runs it weekly. A failed feed check should be investigated before changing source configuration.
+It fetches only enabled configured feeds, applies request spacing, limits each response to 2 MB, and checks the XML structure. Google News query feeds have been removed from the configured source set. It does not persist content, follow article links, or qualify companies. GitHub Actions exposes this as a manual workflow and runs it weekly. A failed feed check should be investigated before changing source configuration.
 
 ## Run discovery
 
@@ -60,7 +58,6 @@ Discovery persists signals to SQLite by default. Use `--dry-run` to preview with
 - Each feed is limited to 200 parsed entries maximum.
 - Malformed feeds and network errors are surfaced to the operator; they are not silently converted to empty results.
 - Review source terms, robots/access rules, and publisher restrictions before enabling or increasing polling frequency.
-- Google News RSS endpoint is undocumented and may change. Disable or replace it if it becomes unavailable.
 
 ## Public source references
 
