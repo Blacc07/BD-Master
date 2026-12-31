@@ -48,6 +48,7 @@ def valid_hft(**overrides):
             evidence("https://regulator.example/capacity", 0.95,
                      "commercial_capacity"),
             evidence("https://company.example/buying", claim="buying_signals"),
+            evidence("https://company.example/buying", claim="external_buying_mandate"),
             evidence("https://exchange-registry.example/accounts/company", 0.95, "company_exchange_account_control"),
             evidence("https://regulator.example/filings/trading", 0.95, "verified_company_trading_activity"),
         ],
@@ -138,6 +139,7 @@ def test_payment_pipeline_uses_separate_metric_model():
             evidence("https://registry.example/company", claim="operational_business"),
             evidence("https://registry.example/company", claim="crypto_payment_product_or_infrastructure"),
             evidence("https://registry.example/company", claim="crypto_payment_integration_intent"),
+            evidence("https://registry.example/procurement", claim="external_buying_mandate"),
             evidence("https://registry.example/company", claim="business_customer_or_merchant_focus"),
             evidence("https://registry.example/company", claim="commercial_capacity"),
             evidence("https://payments-registry.example/activity", claim="verified_payment_activity"),
@@ -363,3 +365,23 @@ def test_metric_cannot_use_evidence_for_an_unrelated_claim():
         assert "reviewed evidence for claim(s): commercial_capacity" in str(exc)
     else:
         raise AssertionError("Ability-to-pay metric used identity-only evidence")
+
+
+def test_market_activity_without_explicit_external_buyer_mandate_is_monitor_only():
+    payload = valid_hft()
+    payload["evidence"] = [
+        item for item in payload["evidence"]
+        if item["claim"] != "external_buying_mandate"
+    ]
+    result = evaluate_candidate(payload)
+    assert result.buyer_mandate_evidence_present is False
+    assert result.status == "MONITOR"
+    assert result.submission_eligible is False
+    assert any("No explicit external buying mandate" in reason for reason in result.reasons)
+
+
+def test_explicit_external_buyer_mandate_is_required_for_submission():
+    result = evaluate_candidate(valid_hft())
+    assert result.buyer_mandate_evidence_present is True
+    assert result.status == "QUALIFIED_HIGH"
+    assert result.submission_eligible is True
