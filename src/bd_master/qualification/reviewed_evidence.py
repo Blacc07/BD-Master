@@ -24,6 +24,7 @@ MAX_EVIDENCE_AGE_DAYS = {
     "operational_business": 180,
     "crypto_payment_product_or_infrastructure": 90,
     "crypto_payment_integration_intent": 90,
+    "payment_platform_or_checkout_activity": 90,
     "verified_payment_activity": 90,
     "business_customer_or_merchant_focus": 180,
     "commercial_capacity": 180,
@@ -40,7 +41,7 @@ CHECK_CLAIMS = {
     },
     "crypto_payments": {
         "operational_business": "operational_business",
-        "genuine_payment_use_case": "crypto_payment_integration_intent",
+        "genuine_payment_use_case": "payment_platform_or_checkout_activity",
         "business_customer_or_merchant_focus": "business_customer_or_merchant_focus",
         "commercial_capacity": "commercial_capacity",
     },
