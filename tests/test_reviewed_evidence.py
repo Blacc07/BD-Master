@@ -34,7 +34,7 @@ def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evid
     now = datetime.now(timezone.utc).isoformat()
     excerpt = (
         "The company plans to integrate stablecoin payments into its merchant checkout."
-        if claim == "crypto_payment_integration_intent"
+        if claim == "payment_platform_or_checkout_activity"
         else f"Reviewed excerpt supporting {claim}"
     )
     with repo._connect() as connection:
@@ -109,7 +109,6 @@ def test_hft_payload_uses_only_pipeline_scoped_reviewed_evidence(tmp_path):
         "market_making_or_hft_activity",
         "institutional_or_professional_presence",
         "commercial_capacity",
-        "external_buying_mandate",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
     _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control", "https://exchange-registry.example/account")
