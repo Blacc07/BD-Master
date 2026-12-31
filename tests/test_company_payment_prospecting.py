@@ -64,3 +64,24 @@ def test_payment_research_bounds_company_and_page_limits():
         research.research_company_payment_opportunities([], max_companies=101)
     with pytest.raises(ValueError):
         research.research_company_payment_opportunities([], max_pages_per_company=4)
+
+def test_payment_platform_without_observed_crypto_support_is_a_review_candidate(monkeypatch):
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda *a, **k: {
+        "candidate_pages_attempted": 1,
+        "pages": {"payment_infrastructure": [{
+            "observation": {
+                "purpose": "payment_infrastructure",
+                "source_url": "https://example.org/checkout",
+                "page_title": "Checkout",
+                "text": "Our online checkout supports card payments and bank transfers for merchants.",
+                "retrieved_at": "2026-12-30T10:00:00+00:00",
+            },
+        }]},
+    })
+    company = research.research_company_payment_opportunities([{
+        "company_name": "Example Co", "official_website": "https://example.org",
+    }])["companies"][0]
+    assert company["payment_platform_activity_candidate"] is True
+    assert company["crypto_payment_support_observed"] is False
+    assert company["crypto_payment_integration_fit_candidate"] is True
+    assert company["qualification_usable"] is False
