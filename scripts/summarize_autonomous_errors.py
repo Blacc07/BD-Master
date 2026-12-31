@@ -41,21 +41,17 @@ def _error_text(item: object) -> tuple[str, str]:
     if isinstance(item, dict):
         raw = str(item.get("error", ""))
         stage = "qualification" if "error" in item else "orchestration"
-        detail = raw
     else:
         raw = str(item)
-        prefix, separator, detail = raw.partition(":")
-        prefix = prefix.strip().lower()
         stage = next(
             (mapped for known, mapped in _STAGE_PREFIXES.items()
-             if prefix == known or prefix.startswith(known + " ")),
+             if raw.strip().lower().startswith(known + ":")
+             or raw.strip().lower().startswith(known + " ")),
             "orchestration",
         )
-        if not separator:
-            detail = raw
     match = re.search(
-        r"\b(" + "|".join(sorted(_ERROR_TYPES)) + r")\s*:",
-        detail,
+        r"\\b(" + "|".join(sorted(_ERROR_TYPES)) + r")\\s*:",
+        raw,
     )
     error_type = match.group(1) if match else "OtherError"
     return stage, error_type
