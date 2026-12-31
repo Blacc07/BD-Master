@@ -128,7 +128,7 @@ enabled = true
 max_items = 50
 
 # Listing and token-discovery routes. News-index results are discovery clues,
-# never proof of live markets, issuer ownership, legitimacy or buyer intent.
+# never proof of live markets, issuer ownership, legitimacy or service fit.
 [[feeds]]
 name = "Google News — CoinGecko New Listings"
 pipeline = "market_making_hft"
