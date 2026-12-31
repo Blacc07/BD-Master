@@ -1153,14 +1153,15 @@ def _run_company_domain_discovery_for_lead_run(args) -> dict:
     company_records_created = int(identity.get("company_records_created", 0) or 0)
     if company_records_created != 0:
         raise RuntimeError("company-domain discovery must not register company records")
-    safety = report.get("safety", {})
+    safety_value = report.get("safety")
+    safety = safety_value if isinstance(safety_value, dict) else {}
     if (
         report.get("purchase_intent_confirmed") is True
         or report.get("outreach_sent") is True
         or safety.get("purchase_intent_confirmed") is True
         or safety.get("outreach_sent") is True
-        or report.get("qualification_effect") not in (None, "NONE")
-        or safety.get("qualification_effect") not in (None, "NONE")
+        or report.get("qualification_effect") not in (None, "NONE", "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE")
+        or safety.get("qualification_effect") not in (None, "NONE", "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE")
     ):
         raise RuntimeError("company-domain discovery must not qualify buyers or send outreach")
     if not requested_json:
