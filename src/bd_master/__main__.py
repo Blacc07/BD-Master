@@ -1527,6 +1527,8 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="GeckoTerminal pages to fetch (0 disables; 1–10 opt-in)")
     token_discovery.add_argument("--max-dex-market-candidates", type=int, default=20,
                                  help="Maximum exact-address DEX pair lookups (1–50)")
+    token_discovery.add_argument("--max-project-research-candidates", type=int, default=50,
+                                 help="Maximum discovered token projects to inspect for market weaknesses (1–100)")
     token_discovery.add_argument("--skip-dex-market-research", action="store_true",
                                  help="Skip exact-address DEX pool metric research")
     token_discovery.add_argument("--cex-orderbooks", action="store_true")
@@ -1545,7 +1547,7 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--fail-on-source-error", action="store_true")
 
     token_candidates = subparsers.add_parser(
-        "token-candidates", help="List token discoveries awaiting company identity review"
+        "token-candidates", help="List discovered token projects awaiting human review"
     )
     token_candidates.add_argument("--db", default="bd_master.sqlite3")
     token_candidates.add_argument("--limit", type=int, default=100)
@@ -2382,6 +2384,8 @@ def main(argv: list[str] | None = None) -> None:
             parser.error("--gecko-pages must be between 0 and 10")
         if not 1 <= args.max_dex_market_candidates <= 50:
             parser.error("--max-dex-market-candidates must be between 1 and 50")
+        if not 1 <= args.max_project_research_candidates <= 100:
+            parser.error("--max-project-research-candidates must be between 1 and 100")
         batch = PublicTokenDiscovery().discover(
             search_queries=tuple(args.query),
             gecko_pages=args.gecko_pages,
@@ -2412,7 +2416,7 @@ def main(argv: list[str] | None = None) -> None:
                 batch.candidates, cex_report, observed_at=batch.observed_at,
             )
         project_prospect_report = research_token_project_prospects(
-            batch.candidates, max_candidates=min(args.max_dex_market_candidates, 20),
+            batch.candidates, max_candidates=args.max_project_research_candidates,
         )
         persistence = None
         if args.persist:
@@ -2452,8 +2456,18 @@ def main(argv: list[str] | None = None) -> None:
                 destination = write_json_output(args.output, rendered, overwrite=args.overwrite)
             except (OSError, ValueError) as exc:
                 parser.error(str(exc))
-            print(json.dumps({"output": str(destination),
-                              "candidate_count": len(batch.candidates)}))
+            print(json.dumps({
+                "output": str(destination),
+                "candidate_count": len(batch.candidates),
+                "projects_researched": project_prospect_report.get("projects_researched", 0),
+                "official_website_count": project_prospect_report.get("official_website_count", 0),
+                "missing_official_website_count": project_prospect_report.get("missing_official_website_count", 0),
+                "first_party_pages_fetched": project_prospect_report.get("first_party_pages_fetched", 0),
+                "prospects_found": project_prospect_report.get("prospect_count", 0),
+                "contact_channels_found": project_prospect_report.get("contact_channels_found", 0),
+                "research_errors": len(project_prospect_report.get("errors", [])),
+                "service_opportunity_counts": project_prospect_report.get("service_opportunity_counts", {}),
+            }, sort_keys=True))
         else:
             print(rendered)
         if args.fail_on_source_error and (
