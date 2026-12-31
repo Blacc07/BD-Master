@@ -86,6 +86,17 @@ _PATTERNS = {
         ),
     },
     "crypto_payments": {
+        "payment_platform_or_checkout_activity": (
+            r"\\bpayment (?:platform|gateway|processing|processor|infrastructure|API)\\b",
+            r"\\bmerchant checkout\\b",
+            r"\\bonline checkout\\b",
+            r"\\bcard payments?\\b",
+            r"\\bbank transfer payments?\\b",
+            r"\\bmerchant acquiring\\b",
+            r"\\bmerchant settlement\\b",
+            r"\\bbusiness payouts?\\b",
+            r"\\bpayment rails?\\b",
+        ),
         "crypto_payment_product_or_infrastructure": (
             r"\bcrypto payment (?:gateway|processing|processor|infrastructure)\b",
             r"\bcryptocurrency payment processing\b",
