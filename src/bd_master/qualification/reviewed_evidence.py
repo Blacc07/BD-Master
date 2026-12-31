@@ -32,6 +32,12 @@ MAX_EVIDENCE_AGE_DAYS = {
 DEFAULT_EVIDENCE_AGE_DAYS = 180
 FUTURE_CLOCK_SKEW = timedelta(minutes=5)
 
+CHECK_CLAIM_ALTERNATIVES = {
+    "market_making_hft": {
+        "active_market_activity": frozenset({"market_making_or_hft_activity", "cex_dex_liquidity_management"}),
+    },
+}
+
 CHECK_CLAIMS = {
     "market_making_hft": {
         "token_or_entity_identity_verified": IDENTITY_CLAIM,
@@ -398,7 +404,8 @@ def build_reviewed_evidence_payload(
         if check_name == "token_or_entity_identity_verified":
             hard_checks[check_name] = "PASS" if identity_records else "UNKNOWN"
         else:
-            hard_checks[check_name] = "PASS" if claim in claims else "UNKNOWN"
+            accepted = {claim, *CHECK_CLAIM_ALTERNATIVES.get(pipeline, {}).get(check_name, frozenset())}
+            hard_checks[check_name] = "PASS" if accepted & claims else "UNKNOWN"
 
     return {
         "company_id": company_id,
