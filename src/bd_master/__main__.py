@@ -1156,9 +1156,7 @@ def _run_company_domain_discovery_for_lead_run(args) -> dict:
     safety_value = report.get("safety")
     safety = safety_value if isinstance(safety_value, dict) else {}
     if (
-        report.get("purchase_intent_confirmed") is True
-        or report.get("outreach_sent") is True
-        or safety.get("purchase_intent_confirmed") is True
+        report.get("outreach_sent") is True
         or safety.get("outreach_sent") is True
         or report.get("qualification_effect") not in (None, "NONE", "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE")
         or safety.get("qualification_effect") not in (None, "NONE", "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE")
@@ -1167,7 +1165,6 @@ def _run_company_domain_discovery_for_lead_run(args) -> dict:
     if not requested_json:
         report["status"] = "COMPLETED"
         report["qualification_effect"] = "NONE"
-        report["purchase_intent_confirmed"] = False
         report["outreach_sent"] = False
         if requested_csv:
             report["company_prospects_csv"] = str(requested_csv)
@@ -1209,7 +1206,6 @@ def _run_company_domain_discovery_for_lead_run(args) -> dict:
             "fetch_failed_count": domain_research.get("fetch_failed_count", 0),
         },
         "qualification_effect": "NONE",
-        "purchase_intent_confirmed": False,
         "outreach_sent": False,
     }
     if requested_json:
@@ -1258,7 +1254,6 @@ def _run_lead_run(args) -> None:
                 "status": "UNAVAILABLE",
                 "error_type": type(exc).__name__,
                 "qualification_effect": "NONE",
-                "purchase_intent_confirmed": False,
                 "outreach_sent": False,
             }
 
@@ -1628,7 +1623,6 @@ def build_parser() -> argparse.ArgumentParser:
         "hft_activity",
         "cex_dex_liquidity_management",
         "payment_platform_or_checkout_activity",
-        "crypto_payment_integration_intent",
         "institutional_or_professional_presence",
         "operational_business",
         "crypto_payment_product_or_infrastructure",
@@ -2719,7 +2713,6 @@ def main(argv: list[str] | None = None) -> None:
             "json_output": args.output,
             "csv_output": args.csv,
             "qualification_effect": "NONE",
-            "purchase_intent_confirmed": False,
             "outreach_sent": False,
         }, indent=2))
     elif args.command == "research-company-services":
