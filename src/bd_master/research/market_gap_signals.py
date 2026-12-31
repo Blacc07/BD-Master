@@ -1,7 +1,7 @@
 """Candidate-only market structure gap detection for token prospecting.
 
-Metrics indicate observable market conditions that may create a service opportunity.
-They are not proof of issuer ownership, buyer intent, or a mandate.
+Metrics indicate observable market conditions that may warrant human review.
+They are not proof of a persistent weakness, issuer ownership, or service need.
 """
 from __future__ import annotations
 
@@ -191,11 +191,15 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
         },
         "observed_at": timestamp,
         "automated_prospect_decision": {
-            "status": "AUTO_QUALIFIED_PROSPECT" if signals else "NOT_QUALIFIED",
-            "human_review_required": False,
+            "status": "MARKET_GAP_RESEARCH_CANDIDATE" if signals else "NO_REVIEWABLE_MARKET_GAP",
+            "human_review_required": bool(signals),
             "matched_service_opportunities": sorted({item["service_opportunity"] for item in signals}),
-            "qualification_basis": "One or more configured market-gap thresholds were met." if signals else "No configured market-gap threshold was met.",
-            "purchase_intent_confirmed": False,
+            "qualification_basis": (
+                "Triage thresholds were met. A human must verify persistence, venue importance, "
+                "exact asset/pair mapping, executable depth, spreads, slippage, pool scope and "
+                "company attribution before treating this as a service-fit opportunity."
+                if signals else "No configured market-observation triage threshold was met."
+            ),
             "priority_score": ranking["score"],
             "priority_band": ranking["priority_band"],
             "score_breakdown": ranking["score_breakdown"],
@@ -209,7 +213,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
             "CoinMarketCap DEX token-search volume/liquidity is retained as DEX aggregate scope, not project-wide spot turnover.",
             "When several pools are available, the highest-liquidity individual pool is used; pool values are never summed across venues.",
             "Market cap, volume and liquidity definitions differ by provider and may be stale, manipulated or incomplete.",
-            "Low turnover or pool liquidity is a prospecting hypothesis, not proof the issuer wants or needs an external provider.",
+            "Low turnover, low reported liquidity and high volume-to-liquidity ratios are triage flags, not proof of poor executable liquidity or service need.",
             "No market-cap ratio is calculated using FDV as a substitute for circulating market capitalisation.",
             "Verify token-to-project/company attribution from an official source before presenting a company-specific finding.",
             *([cap_limitation] if cap_limitation else []),
