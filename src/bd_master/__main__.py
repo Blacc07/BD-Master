@@ -1138,8 +1138,9 @@ def _run_company_domain_discovery_for_lead_run(args) -> dict:
             "--persist",
             "--output", str(report_path),
         ]
-        if getattr(args, "pipeline", None):
-            command.extend(["--pipeline", str(args.pipeline)])
+        company_domain_pipeline = getattr(args, "company_domain_pipeline", None)
+        if company_domain_pipeline:
+            command.extend(["--pipeline", str(company_domain_pipeline)])
         if requested_csv:
             command.extend(["--csv", str(requested_csv)])
         with contextlib.redirect_stdout(io.StringIO()):
@@ -1764,6 +1765,8 @@ def build_parser() -> argparse.ArgumentParser:
     lead_run.add_argument("--skip-company-domain-discovery", dest="include_company_domain_discovery",
                           action="store_false", default=True,
                           help="Skip free DuckDuckGo company-domain discovery and first-party service research")
+    lead_run.add_argument("--company-domain-pipeline", choices=[p.value for p in Pipeline],
+                          help="Optionally restrict company-domain research; default searches both service pipelines")
     lead_run.add_argument("--company-domain-max-candidates", type=int, default=50,
                           help="Maximum unreviewed company domains to research (1–50)")
     lead_run.add_argument("--company-domain-max-queries", type=int, default=6,
