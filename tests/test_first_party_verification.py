@@ -171,7 +171,7 @@ def test_extracts_hft_commercial_capacity_market_quality_and_buying_signals():
         _company(),
         _page(
             "Example Market Makers provides market making, improves order book depth, "
-            "is expanding into new trading pairs, and raised $25 million."
+            "is expanding trading pairs, and raised $25 million."
         ),
         "market_making_hft",
         as_of=NOW,
