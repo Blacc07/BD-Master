@@ -132,7 +132,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
         else:
             volume_liquidity_code = "HIGH_VOLUME_TO_POOL_LIQUIDITY"
             volume_liquidity_threshold = "reported provider volume / reported provider liquidity >= 5x; underlying scope unknown"
-            volume_liquidity_interpretation = "Reported volume is high relative to reported liquidity, but provider scope is unknown. Treat as activity context only until underlying venue data, executable depth and slippage are verified."
+            volume_liquidity_interpretation = "Reported volume is high relative to reported liquidity, but provider scope is unknown. Treat as activity context only; assess slippage and executable depth using underlying venue data before drawing conclusions."
         signals.append({
             "code": volume_liquidity_code,
             "severity": "MEDIUM",
