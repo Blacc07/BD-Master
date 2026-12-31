@@ -17,7 +17,7 @@ _DOMAIN_RE = re.compile(
     r"(?<![A-Za-z0-9_.-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}(?![A-Za-z0-9_-])"
 )
 _RSS_REFERENCE_MARKER = "Referenced publisher links:"
-_RSS_REFERENCE_URL_RE = re.compile(r"https://[^\\s<>\\\"']+", re.IGNORECASE)
+_RSS_REFERENCE_URL_RE = re.compile(r"https://[^\s<>\"']+", re.IGNORECASE)
 
 
 def _rss_reference_domains(summary: str) -> list[tuple[str, str]]:
