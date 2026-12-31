@@ -443,6 +443,24 @@ def rank_service_contacts(
 ) -> list[dict[str, Any]]:
     """Rank public contacts by published role relevance, never assert authority."""
     patterns = _SERVICE_ROLE_PATTERNS.get(service_id)
+    if service_id == "hft-market-making" and opportunity_type == "hft":
+        patterns = (
+            r"\b(?:CEO|chief executive officer|founder|co-founder|CIO|chief investment officer)\b",
+            r"\b(?:CTO|chief technology officer|head of trading|head of execution|head of electronic trading)\b",
+            r"\b(?:head of quantitative research|head of quant|quantitative trading director)\b",
+        )
+    elif service_id == "hft-market-making" and opportunity_type == "market_making":
+        patterns = (
+            r"\b(?:CEO|chief executive officer|founder|co-founder|COO|chief operating officer)\b",
+            r"\b(?:head of liquidity|liquidity director|head of markets|head of market making|head of token operations)\b",
+            r"\b(?:head of listings|listing partnerships|growth director|tokenomics|treasury)\b",
+        )
+    elif service_id == "hft-market-making" and opportunity_type == "cex_dex_liquidity":
+        patterns = (
+            r"\b(?:CEO|chief executive officer|founder|co-founder|COO|chief operating officer)\b",
+            r"\b(?:head of liquidity|liquidity director|head of markets|market structure)\b",
+            r"\b(?:head of listings|exchange partnerships|tokenomics|treasury|ecosystem director|protocol operations)\b",
+        )
     if patterns is None or not isinstance(contacts, list):
         return []
     ranked = []
