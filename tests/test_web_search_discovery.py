@@ -75,15 +75,23 @@ def test_provider_reports_both_free_endpoints_unavailable():
         raise OSError("network unavailable")
 
     with pytest.raises(WebSearchUnavailable):
-        DuckDuckGoSearchProvider(fetch_html=fail).search("stablecoin payments")
+        DuckDuckGoSearchProvider(
+            fetch_html=fail,
+            fetch_rss=lambda query: (_ for _ in ()).throw(OSError("RSS unavailable")),
+        ).search("stablecoin payments")
 
 
 def test_provider_rejects_challenge_or_unrecognized_html_instead_of_calling_it_empty():
     def challenge(*_):
         return "<html><body>Automated requests detected. Complete captcha.</body></html>"
 
-    with pytest.raises(WebSearchUnavailable, match="anti-automation challenge"):
-        DuckDuckGoSearchProvider(fetch_html=challenge).search("crypto market maker")
+    with pytest.raises(WebSearchUnavailable) as caught:
+        DuckDuckGoSearchProvider(
+            fetch_html=challenge,
+            fetch_rss=lambda query: (_ for _ in ()).throw(OSError("RSS unavailable")),
+        ).search("crypto market maker")
+    assert caught.value.code == "anti_automation_challenge"
+    assert caught.value.endpoint_errors["html"]["error_code"] == "anti_automation_challenge"
 
 
 def test_provider_accepts_a_recognized_empty_results_page():
@@ -189,9 +197,12 @@ def test_provider_exposes_safe_per_endpoint_failure_categories():
         return "<html><body>Automated requests detected. Complete captcha.</body></html>"
 
     with pytest.raises(WebSearchUnavailable) as caught:
-        DuckDuckGoSearchProvider(fetch_html=fail).search("crypto market maker")
+        DuckDuckGoSearchProvider(
+            fetch_html=fail,
+            fetch_rss=lambda query: (_ for _ in ()).throw(OSError("RSS unavailable")),
+        ).search("crypto market maker")
 
-    assert caught.value.code == "both_endpoints_failed"
+    assert caught.value.code == "all_free_search_routes_failed"
     assert caught.value.endpoint_errors == {
         "html": {
             "status": "UNAVAILABLE",
@@ -211,12 +222,16 @@ def test_provider_preserves_shared_challenge_classification():
         return "<html><body>Automated requests detected. Complete captcha.</body></html>"
 
     with pytest.raises(WebSearchUnavailable) as caught:
-        DuckDuckGoSearchProvider(fetch_html=challenge).search("crypto market maker")
+        DuckDuckGoSearchProvider(
+            fetch_html=challenge,
+            fetch_rss=lambda query: (_ for _ in ()).throw(OSError("RSS unavailable")),
+        ).search("crypto market maker")
 
     assert caught.value.code == "anti_automation_challenge"
     assert caught.value.endpoint_errors == {
         "html": {"status": "UNAVAILABLE", "error_code": "anti_automation_challenge"},
         "lite": {"status": "UNAVAILABLE", "error_code": "anti_automation_challenge"},
+        "google_news_rss": {"status": "UNAVAILABLE", "error_code": "network_error"},
     }
 
 
