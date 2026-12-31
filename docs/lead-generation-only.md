@@ -54,6 +54,7 @@ The default run now combines:
 - configured RSS/Atom discovery and the existing evidence-first company research cycle;
 - bounded multi-source token discovery (DEX Screener and Pump.fun by default; CoinGecko Demo is deliberately skipped under the $0/commercial-use policy);
 - exact-chain/address DEX pool observations for up to 20 token candidates across the 13 priority networks; the highest-liquidity individual pool is used without cross-pool sums, and pool volume/liquidity remains separate from project-wide turnover;
+- bounded read-only Binance and Coinbase spot order-book context for up to 20 distinct symbols by default in `lead-run`; ticker-only matches remain `SYMBOL_ONLY_UNVERIFIED` and cannot qualify a CEX prospect;
 - optional full first-party multichain dossier research and source-attributed reports across the 13 priority networks;
 - first-party exact-address token-to-company attribution, public company contact routes and official crypto-payment page research;
 - existing service-fit prospect candidates and previously qualified submissions.
