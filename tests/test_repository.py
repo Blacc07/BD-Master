@@ -172,7 +172,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
         "observed_at": "2026-12-22T10:00:00+00:00",
         "excerpt": "The company is actively seeking market-making partners.",
         "source_reliability": 0.95,
-        "claim": "buying_signals",
+        "claim": "market_expansion_activity",
     }
     source_f = {
         "source_name": "Official company site",
@@ -186,7 +186,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
         "liquidity_and_trading_activity": {"value": 85, "source_url": source_b["source_url"], "observed_at": source_b["observed_at"], "method": "Documented internal 30-day scoring rubric"},
         "market_quality_need": {"value": 85, "source_url": source_b["source_url"], "observed_at": source_b["observed_at"], "method": "Documented internal 30-day scoring rubric"},
         "professional_maturity": {"value": 85, "source_url": source_c["source_url"], "observed_at": source_c["observed_at"], "method": "Documented internal 30-day scoring rubric"},
-        "buying_signals": {"value": 85, "source_url": source_e["source_url"], "observed_at": source_e["observed_at"], "method": "Documented internal 30-day scoring rubric"},
+        "market_expansion_activity": {"value": 85, "source_url": source_e["source_url"], "observed_at": source_e["observed_at"], "method": "Documented internal 30-day scoring rubric"},
         "ability_to_pay": {"value": 85, "source_url": source_d["source_url"], "observed_at": source_d["observed_at"], "method": "Documented internal 30-day scoring rubric"},
     }
     payload = {
