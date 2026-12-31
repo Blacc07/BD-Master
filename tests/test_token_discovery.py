@@ -173,7 +173,9 @@ def test_coinmarketcap_free_basic_key_uses_authenticated_endpoint_without_loggin
     assert rows[0]["token_address"] == "0xabc"
     assert rows[0]["market_observations"]["price_change_24h_pct"] == -4.2
     assert rows[0]["market_observations"]["dex_market_liquidity_usd"] == 9000
+    assert rows[0]["market_observations"]["dex_market_volume_24h_usd"] == 12000
     assert "liquidity_usd" not in rows[0]["market_observations"]
+    assert "volume_24h_usd" not in rows[0]["market_observations"]
     assert "/public-api/" not in calls[0][0]
     assert calls[0][1] == {"X-CMC_PRO_API_KEY": "free-basic-key"}
 
