@@ -199,6 +199,7 @@ def test_token_discovery_attaches_exact_dex_pool_metrics_before_company_qualific
     monkeypatch, tmp_path,
 ):
     import json
+    from types import SimpleNamespace
     from bd_master import __main__ as cli
 
     candidate = {
