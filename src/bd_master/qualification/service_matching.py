@@ -315,6 +315,11 @@ def match_services_to_prospect_evidence(
     """Match service-fit opportunities from observable company activity, never procurement intent."""
     if pipeline not in PIPELINE_DIMENSIONS or not isinstance(evidence, list) or not isinstance(metrics, dict):
         return []
+    if not any(
+        isinstance(item, dict) and item.get("claim") == "company_identity_and_first_party_presence"
+        for item in evidence
+    ):
+        return []
     if pipeline == "crypto_payments" and any(
         isinstance(item, dict) and item.get("claim") == "crypto_payment_product_or_infrastructure"
         for item in evidence
@@ -327,7 +332,10 @@ def match_services_to_prospect_evidence(
         claim, excerpt = item.get("claim"), item.get("excerpt", "")
         if claim in {"market_making_or_hft_activity", "market_making_activity",
                      "hft_activity", "cex_dex_liquidity_management"}:
-            if classify_liquidity_opportunity_signal(excerpt) == "unclassified":
+            disposition = classify_liquidity_opportunity_signal(excerpt)
+            if disposition in {
+                "unclassified", "provider_activity", "internal_build", "partner_channel",
+            }:
                 continue
         if claim == "payment_platform_or_checkout_activity":
             if classify_crypto_payment_opportunity_signal(excerpt) != "payment_platform_activity":
