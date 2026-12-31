@@ -49,10 +49,10 @@ def _payment_payload(existing_provider=False):
     }
 
 
-def _setup_repo(monkeypatch, tmp_path, payload, metrics, contacts=None):
+def _setup_repo(monkeypatch, tmp_path, payload, metrics, contacts=None, reviewed_metrics=None):
     repo = SQLiteRepository(tmp_path / "prospects.sqlite3")
     monkeypatch.setattr(repo, "list_companies", lambda: [_company()])
-    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: {})
+    monkeypatch.setattr(repo, "list_reviewed_commercial_metrics", lambda *args: reviewed_metrics or {})
     monkeypatch.setattr(repo, "list_contacts", lambda company_id: contacts or [])
     monkeypatch.setattr(
         repository_module, "build_reviewed_evidence_payload",
@@ -127,9 +127,12 @@ def test_market_making_and_cex_dex_liquidity_are_separate_opportunities(monkeypa
     }
     repo = _setup_repo(monkeypatch, tmp_path, payload, {
         "liquidity_and_trading_activity": 82,
-        "market_quality_need": 70,
         "professional_maturity": 80,
-    })
+    }, reviewed_metrics={"market_quality_need": {
+        "value": 70, "source_url": "https://project.example/markets",
+        "observed_at": "2026-12-31T09:00:00+00:00",
+        "method": "HUMAN_REVIEWED_MARKET_DATA_V1",
+    }})
     prospects = repo.list_service_prospect_candidates("market_making_hft")
     assert {item["opportunity_type"] for item in prospects} == {
         "market_making", "cex_dex_liquidity",
@@ -162,9 +165,12 @@ def test_hft_prospect_requires_independent_account_and_trading_evidence(monkeypa
     }
     repo = _setup_repo(monkeypatch, tmp_path, payload, {
         "liquidity_and_trading_activity": 85,
-        "market_quality_need": 70,
         "professional_maturity": 82,
-    })
+    }, reviewed_metrics={"market_quality_need": {
+        "value": 70, "source_url": "https://firm.example/markets",
+        "observed_at": "2026-12-31T09:00:00+00:00",
+        "method": "HUMAN_REVIEWED_MARKET_DATA_V1",
+    }})
     prospects = repo.list_service_prospect_candidates("market_making_hft")
     assert any(item["opportunity_type"] == "hft" for item in prospects)
 
