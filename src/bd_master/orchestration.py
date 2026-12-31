@@ -721,7 +721,6 @@ def run_cycle(
 
     # Token/project discovery is the prospect entry point. No company identity
     # registration or RSS-derived company-shell workflow is required.
-    new_company_errors: list[str] = []
     database_path = getattr(repository, "database_path", None)
 
     # Authenticated autonomous token-project bridge. Token observations remain
@@ -1014,5 +1013,5 @@ def run_cycle(
             "automated_outreach": False,
             "trading_or_payments": False,
         },
-        "errors": discovery_errors + web_discovery_errors + token_project_errors + matching_errors + research_errors + external_corroboration_errors + hft_external_corroboration_errors + new_company_errors + qualification_errors,
+        "errors": discovery_errors + web_discovery_errors + token_project_errors + matching_errors + research_errors + external_corroboration_errors + hft_external_corroboration_errors + qualification_errors,
     }
