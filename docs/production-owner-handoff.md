@@ -2,17 +2,18 @@
 
 ## Current release-candidate integration — 31 December 2026
 
-PR [#97](https://github.com/Blacc07/BD-Master/pull/97) is now squash-merged into `main`.
+PR [#118](https://github.com/Blacc07/BD-Master/pull/118) is merged into `main` as commit `c1596fe999a41a5c994524ea48071c7e4420e97a`.
 
-- Integrated commit: `42957e8f60bf01d09b3f71d47c95364d2e71b4af`.
-- Exact PR-head CI run [#52905563975](https://github.com/Blacc07/BD-Master/actions/runs/52905563975) passed.
-- Post-merge main push CI run [#52905921866](https://github.com/Blacc07/BD-Master/actions/runs/52905921866) was in progress at this update. Wait for this exact-head run to finish before claiming main CI is green.
-- The integrated `lead-run` combines token discovery, exact-address DEX market research, first-party token/company attribution, public company contact and payment-integration research, read-only CEX order-book context, and optional multichain dossiers. The protected manual batch workflow includes token and multichain stages and encrypts their report outputs before artifact publication.
-- Multichain registry and GeckoTerminal support were already merged via PRs #93/#94; PR #97 wires them into the unified workflow.
-- Optional CMC and DEXTools API adapters require explicit opt-in and keys; GeckoTerminal is default-off pending API-specific commercial-use review. CoinGecko Demo is excluded. The default discovery path remains $0.
-- PR #96 was closed without merge because its documentation snapshot was superseded by the newer PR #97 integration.
+- Exact PR head: `a12c8127e05ed2420aa0da7ccb03126b1c0abdb8`.
+- Exact PR-head CI run [#52967032517](https://github.com/Blacc07/BD-Master/actions/runs/52967032517) passed **1,863 tests**, dependency audit, immutable GitHub Actions SHA pins, Terraform formatting/validation and GPG AES-256 encryption round-trip.
+- Post-merge `main` CI run [#52967459144](https://github.com/Blacc07/BD-Master/actions/runs/52967459144) passed **1,863 tests** and the same security/infrastructure checks.
+- Post-merge isolated restore drill [#52967459073](https://github.com/Blacc07/BD-Master/actions/runs/52967459073) passed, including wrong-key rejection and no publication of a failed restore target.
+- PR #118 removed the active procurement/buyer-mandate discovery path and restored the intended workflow: discover projects, resolve company/asset identity, inspect observable market/product activity, assess measurable service-fit hypotheses, retain evidence and produce reviewable prospects.
+- HFT, market making, CEX/DEX liquidity management and crypto-payment integration remain distinct opportunity types. Token and pool observations remain review-only until company attribution, relevant measurements and human review are established.
+- The default discovery path remains zero-cost. Pump.fun's undocumented frontend feed is disabled; CoinGecko Demo is excluded; CoinMarketCap Basic and DEXTools Free are optional key-based adapters; GeckoTerminal remains excluded from the commercial default pending confirmation of applicable API-use terms.
+- The live-smoke workflow remains manual-only. It must not create unrequested provider traffic on every main push.
 
-**Release status remains NO-GO / NOT PRODUCTION READY.** The available GitHub connection cannot dispatch Actions workflows or inspect protected environment secret metadata. Live-source smoke, production-state preflight/bootstrap, two controlled state runs, independent offline backup/fresh-target restore and the real-prospect shadow trial remain unverified. Do not claim product-ready or enable schedules, reviewer API, outreach, trading, custody or payment execution based on code integration and CI alone.
+**Release status remains NO-GO / NOT PRODUCTION READY.** Automated CI and the isolated synthetic restore drill are green, but they do not prove live-source behaviour, production-state bootstrap/persistence, independent offline backup, or real-prospect shadow-trial acceptance. The available GitHub connection cannot dispatch Actions workflows or inspect protected environment secret metadata. The owner must complete the manual gates below. Keep schedules, reviewer API, outreach, trading, custody and payment execution disabled.
 
 ## Release scope decision — zero-budget batch release
 
@@ -84,18 +85,18 @@ Replace `/media/OWNER/OFFLINE` with the actual mounted removable-drive directory
 4. Only after the preflight passes and the owner confirms the production environment is main-restricted, run manual `daily-discovery` once to initialize (if needed) and persist the encrypted database. Verify the resulting `bd-master-state` branch contains exactly one regular encrypted database file.
 5. Complete two consecutive controlled state runs and the production-state restore/wrong-key drill.
 5. Download an encrypted database backup, copy it to owner-controlled offline storage, keep the key separately, and restore into a fresh target. Record hashes and integrity checks; never overwrite the only copy.
-6. Run the owner-approved four-type real-prospect shadow trial on an isolated database. Preserve evidence and explicitly classify negative controls; do not force four buyer wins if public evidence does not support them.
+6. Run the owner-approved four-type real-prospect shadow trial on an isolated database. Preserve evidence and explicitly classify negative controls; do not force positive cases or count raw token/news discoveries as company leads when public evidence does not support them.
 7. Keep schedules, reviewer API, outreach, trading, custody and payments disabled. Owner reviews the release evidence and explicitly approves any later scope expansion.
 
 The first release may be described as a controlled batch prospect-discovery and qualification tool only after these gates pass. It must not be described as hosted SaaS or as providing operational remote maker-checker reviewer authentication.
 
 **Status: NO-GO / NOT PRODUCTION READY.** This document makes every external gate assignable. It does not claim that a tenant, cloud account, provider contract, production host, customer trial or independent approval exists.
 
-PR #67 is merged into `main` as `9c2124cb8baa1ca0b3d9b97284de091a27f101d6`. Keep the reviewer API plus all outreach/trading/payment actions disabled until every release gate below has evidence tied to the exact release SHA. PR #56 is superseded and must not be merged independently. Daily discovery is the intended product operating mode, but the workflow remains manual-only until the protected `production-state` environment, all required distinct secrets, exact-head CI, encrypted-state restore drill, commercial shadow trials, monitoring and accountable-owner approval have passed. Add the daily cron only in a separately reviewed release change after those gates pass.
+Activity-based correction PR #118 is merged into `main` as `c1596fe999a41a5c994524ea48071c7e4420e97a`. Keep the reviewer API plus all outreach/trading/payment actions disabled until every applicable first-release gate below has evidence tied to the exact release SHA. The intended operating mode is a manual hostless batch workflow; do not add a daily cron or enable scheduled discovery until the owner explicitly approves a separately reviewed change after production acceptance.
 
-## 1. Entra tenant administrator
+## 1. Deferred: Entra tenant for a future hosted reviewer API
 
-Provide/configure a dedicated single-tenant Entra API registration, exact API audience, allowlisted calling-client IDs, required app role, authentication-context ID backed by Conditional Access/MFA, and a separate temporary bootstrap app role assigned to two distinct administrators.
+This is a future-scope checklist only. The zero-budget first release is a manual, hostless batch workflow; it does not require an Entra tenant or a remote reviewer API. Keep `BD_REVIEW_API_ENABLED=false`. If a hosted reviewer API is separately approved later, configure a dedicated single-tenant Entra API registration, exact API audience, allowlisted calling-client IDs, required app role, authentication-context ID backed by Conditional Access/MFA, and a separate temporary bootstrap app role assigned to two distinct administrators.
 
 Canonical runtime variables used by the current code:
 - `BD_REVIEW_ENTRA_TENANT_ID`
@@ -109,11 +110,11 @@ Canonical runtime variables used by the current code:
 
 Evidence: redacted app registration/policy configuration; successful token tests for two distinct admins; negative tests for wrong tenant/audience/client, missing role/auth context, expired token, disabled user and self-approval. Never guess GUIDs or role values. The current bootstrap CLI uses no-echo interactive token prompts; do not export tokens into shell variables or pass them in command arguments. Do not send tokens/secrets to ChatGPT, issues or commits.
 
-## 2. Host and deployment owner
+## 2. Deferred: hosted API host and deployment
 
-Supply an approved Linux/container host, DNS, TLS certificate, dedicated service identity, private persistent database path, secret manager, patch owner and on-call owner. Deploy the WSGI API behind TLS termination, loopback/private bind, request-size/rate limits and health monitoring. Restrict SQLite and host access to the service/operator identity. Run the existing production DB validator against a verified restored database; never initialize an empty live database.
+This is not a first-release requirement. The initial product runs as a manual batch job on a GitHub-hosted runner and local SQLite workflow. Do not provision a VPS, DNS, TLS ingress or hosted reviewer service under the $0 policy. If a hosted reviewer API is separately approved later, supply an approved Linux/container host, DNS, TLS certificate, dedicated service identity, private persistent database path, secret manager, patch owner and on-call owner. Deploy the WSGI API behind TLS termination, loopback/private bind, request-size/rate limits and health monitoring. Restrict SQLite and host access to the service/operator identity. Run the existing production DB validator against a verified restored database; never initialize an empty live database.
 
-Evidence: hardened host record, TLS scan, service permissions, restart/rollback test, health and alert test, log-redaction check, backup/restore test. Keep `BD_REVIEW_API_ENABLED=false` until canary approval.
+Future hosted-API evidence: hardened host record, TLS scan, service permissions, restart/rollback test, health and alert test, log-redaction check, backup/restore test. These do not block the manual hostless first release. Keep `BD_REVIEW_API_ENABLED=false`.
 
 ## 3. Public data sources and optional provider owner
 
@@ -123,11 +124,11 @@ Implementation acceptance: typed adapter isolated from qualification logic; read
 
 ## 4. GitHub protected state environment
 
-**Public repository operation is supported; repository visibility is not a release blocker.** BD Master keeps its source public to preserve the available GitHub usage allowance. The daily-discovery workflow must never print prospect records or publish plaintext lead reports: it redirects run output away from Actions logs, encrypts the report bundle with AES-256 using the separate environment secret `BD_MASTER_REPORT_ENCRYPTION_KEY`, verifies the encrypted round-trip, removes plaintext report files, and uploads only the encrypted artifact. The `bd-master-state` branch contains only the encrypted SQLite database. Configure `production-state` under Settings → Environments, restrict it to `main`, and add `BD_MASTER_PRODUCTION_STATE_KEY`, `BD_MASTER_ANALYST_KEY` and `BD_MASTER_REPORT_ENCRYPTION_KEY` as environment-only secrets. In Settings → Actions → General, allow the repository `GITHUB_TOKEN` to have read/write workflow permissions; the workflow grants `contents: write` only to the daily-discovery job that persists encrypted state, while other workflows retain read-only permissions. Use three independently generated high-entropy values of at least 32 UTF-8 bytes for the state, report and analyst keys. The workflow preflight rejects missing, short, multiline or reused values. Never put any key in source, logs, artifacts or repository-level secrets. Public CI artifacts are downloadable by repository visitors, so ciphertext is still public and must remain strongly encrypted. See `docs/public-repository-security.md` for the report decryption procedure and verification controls. The `bd-master-state` branch was checked on 2026-12-27 and did not exist at that time. Its current existence and contents must be checked immediately before any restore or second-run test; do not infer bootstrap completion from this historical observation. After that successful bootstrap, run the manual `restore-drill` workflow; it verifies a separate temporary restore target, SQLite integrity and wrong-key rejection without changing production state. Do not activate the production schedule until all release gates pass; before activation, execute two consecutive successful state runs, complete separate-target restore, wrong-key rejection and application-level reconciliation, confirm the state branch contains ciphertext only, and obtain accountable-owner approval.
+**Public repository operation is supported; repository visibility is not a release blocker.** BD Master keeps its source public to preserve the available GitHub usage allowance. The daily-discovery workflow must never print prospect records or publish plaintext lead reports: it redirects run output away from Actions logs, encrypts the report bundle with AES-256 using the separate environment secret `BD_MASTER_REPORT_ENCRYPTION_KEY`, verifies the encrypted round-trip, removes plaintext report files, and uploads only the encrypted artifact. The `bd-master-state` branch contains only the encrypted SQLite database. Configure `production-state` under Settings → Environments, restrict it to `main`, and add `BD_MASTER_PRODUCTION_STATE_KEY`, `BD_MASTER_ANALYST_KEY` and `BD_MASTER_REPORT_ENCRYPTION_KEY` as environment-only secrets. In Settings → Actions → General, allow the repository `GITHUB_TOKEN` to have read/write workflow permissions; the workflow grants `contents: write` only to the daily-discovery job that persists encrypted state, while other workflows retain read-only permissions. Use three independently generated high-entropy values of at least 32 UTF-8 bytes for the state, report and analyst keys. The workflow preflight rejects missing, short, multiline or reused values. Never put any key in source, logs, artifacts or repository-level secrets. Public CI artifacts are downloadable by repository visitors, so ciphertext is still public and must remain strongly encrypted. See `docs/public-repository-security.md` for the report decryption procedure and verification controls. A historical check on 2026-12-27 found no `bd-master-state` branch. That observation is not current-state evidence. Verify the branch's current existence and ciphertext-only contents immediately before any restore or second-run test; do not infer bootstrap completion from this historical observation. After that successful bootstrap, run the manual `restore-drill` workflow; it verifies a separate temporary restore target, SQLite integrity and wrong-key rejection without changing production state. Do not activate the production schedule until all release gates pass; before activation, execute two consecutive successful state runs, complete separate-target restore, wrong-key rejection and application-level reconciliation, confirm the state branch contains ciphertext only, and obtain accountable-owner approval.
 
-### Default-branch integration status — 29 Dec 2026
+### Default-branch integration status — 31 Dec 2026
 
-PR #67 was squash-merged to `main` as `9c2124cb8baa1ca0b3d9b97284de091a27f101d6`; the hardened environment-scoped `daily-discovery.yml` and isolated `restore-drill.yml` are now present on `main`. Main protection requires the `pytest` check and remains active. The main-branch CI result for the later documentation commit is tracked separately and must pass before further acceptance. **Do not dispatch production bootstrap until the owner has confirmed the environment-only secret names and deployment restriction in GitHub Settings, and the live-source smoke has passed.** The connected GitHub integration cannot inspect environment secret metadata or values; never disclose secrets. The manual restore drill requires the encrypted state branch to exist first.
+Activity-based correction PR #118 is merged to `main` as `c1596fe999a41a5c994524ea48071c7e4420e97a`. Exact-head PR CI and post-merge `main` CI both passed 1,863 tests plus dependency, workflow-pin, Terraform and GPG checks; the post-merge isolated restore drill also passed wrong-key rejection. Main protection requires the `pytest` check and remains active. The connected GitHub integration cannot inspect protected environment secret metadata or values; those remain owner-attested. The manual restore drill requires the encrypted state branch to exist first.
 
 ## 5. Optional future AWS audit sink
 
@@ -135,36 +136,38 @@ The local transactional audit outbox is required for the initial release. The se
 
 If the business later elects to enable remote immutable delivery, follow `docs/audit-outbox-delivery.md`. That separate deployment requires an independently controlled AWS account, OIDC workload identity, versioned Object Lock bucket, customer-managed KMS key, retention policy approved by legal/compliance, cross-account bucket/KMS policies and a live delivery/restore drill. Until that optional configuration is completed, do not claim remote audit delivery is active.
 
-## 6. Direct-mutation closure
+## 6. Deferred reviewer-API mutation boundary
 
-Use `docs/reviewer-mutation-inventory.md` to inspect every route, CLI command and repository mutation call site. Prove every untrusted path goes through the authenticated transaction boundary or fails closed. Static inventory alone is not closure. Remove or permanently block legacy actor-string mutation methods before production network exposure.
+The hosted reviewer API is disabled for the first release. Legacy CLI mutation commands must remain fail-closed, and no untrusted route may expose direct repository mutations. If remote reviewer mutations are brought into scope later, use `docs/reviewer-mutation-inventory.md` to inspect every route, CLI command and repository mutation call site. Prove every untrusted path goes through the authenticated transaction boundary or fails closed. Static inventory alone is not closure.
 
-Evidence: complete call-site inventory, negative tests for each legacy path, API route-to-service mapping, reviewer authorization tests, maker/checker and revocation tests, independent code review.
+Future hosted reviewer-API evidence: complete call-site inventory, negative tests for each legacy path, API route-to-service mapping, reviewer authorization tests, maker/checker and revocation tests, independent code review.
 
 ## 7. Exact-head CI recovery
 
-Historical runner-allocation incidents with `runner_id=0` are not current test results. The integrated PR #67 exact head passed its pull-request CI; the first main push CI also passed on commit `9c2124cb8baa1ca0b3d9b97284de091a27f101d6` (1,335 tests, dependency audit, Terraform validation and GPG/AES-256 round-trip). Subsequent docs-only changes also passed exact-head PR CI. Keep requiring successful exact-head push/PR checks; do not treat historical queued or runner-allocation incidents as current failures or passes.
+The activity-based PR #118 exact head and post-merge `main` commit `c1596fe999a41a5c994524ea48071c7e4420e97a` both passed exact-head CI with 1,863 tests, dependency audit, immutable action pins, Terraform validation and GPG/AES-256 round-trip. The post-merge isolated restore drill also passed. Keep requiring successful exact-head push/PR checks for subsequent changes; do not treat queued or runner-allocation incidents as completed results.
 
 ## 8. Real-prospect shadow trial
 
-Research status as of **2026-12-28**:
+Research status as of **31 December 2026**:
 
-- **Market making:** Lido DAO / Lido Ecosystem Foundation has a first-party, budget-authorized but contingent CEX market-making mandate. Activation notice, selected provider, executed agreement and drawdown remain unverified. Cryptex DAO's competing market-maker bids are documented, but formal vote outcome, funding, provider selection and activation remain unverified. Neither is counted as an active paid contract.
-- **HFT:** no verified external HFT procurement buyer has been identified. LCX Exchange USA, Euclid Protocol and Autheo have first-party/internal vacancy evidence for their own quant, market-making or venue liquidity functions. These are internal-build negative controls, not outsourced buyer demand. Temporal, GRVT, HPP, AttuneTrade and venue market-maker programmes remain partner/channel research.
-- **CEX/DEX liquidity:** GnosisDAO's explicit RFP was awarded and execution began; dYdX programme records identify incumbent market-maker agreements. No currently open managed-liquidity procurement buyer has been verified.
-- **Crypto payments:** PagFinance publicly requests an external party for fiat-connector DevNet off-ramp/on-ramp validation, but its 6.2M CC grant proposal is only submitted; grant approval, funded scope, paid work package and vendor selection are unverified. KG Financial, Kakao Pay and Toss are roadmap/partnership signals, not confirmed external supplier procurement. Flutterwave already has a Turnkey/Nuvion stablecoin wallet stack and is a provider-activity negative control.
+- The corrected activity-based build has passed its PR and post-merge automated CI, but the real-prospect shadow trial has **not yet been run** against the corrected build.
+- Procurement-led prospect lists and buyer classifications from earlier work are legacy research only. They are not qualification inputs, release requirements or evidence of service fit.
+- Use the activity-based trial in `docs/real-prospect-shadow-trial.md` on an isolated database.
+- Validate four distinct opportunity types: HFT, market making, CEX/DEX liquidity management and crypto-payment integration.
+- For HFT, require first-party company activity plus independent company-account and trading-activity corroboration.
+- For market making and CEX/DEX liquidity management, preserve exact token/contract/pool/venue identity and corroborate any weakness with measured market-quality data; volume alone is insufficient.
+- For crypto-payment integration, verify an operating payment/checkout platform and merchant/B2B context. Not observing crypto support in bounded pages is not proof of absence.
+- Include realistic negative controls, source URLs, excerpts, observation times, metrics/methodology, company attribution, freshness and reviewer outcomes. Do not count raw token discoveries or news snippets as company leads.
 
-These records establish useful research and pursuit channels, not four confirmed paid buyers. Do not promote internal hiring, partner programmes, awarded RFPs, existing providers or funding-contingent proposals into the paid-buyer count.
-
-Follow `docs/real-prospect-shadow-trial.md` using an isolated copy of verified state. Use four genuine, currently operating prospects, one each for HFT, Market Making, CEX/DEX Liquidity Management and Crypto Payment Infrastructure. HFT and Market Making share a pipeline but must be represented as distinct opportunity records. Preserve identity/domain verification, exact source excerpts/URLs/timestamps, publisher relationships, pipeline hard gates, supported metrics, reviewer provenance, dedupe, freshness, decision explanations, audit records and internal submission results. Unknown evidence stays unresolved; do not lower thresholds or substitute synthetic prospects. No email, messaging, trading, payment or other external action is permitted.
+The trial passes only when positive activity cases are classified correctly and negative controls are rejected without weakening evidence thresholds. No outreach, trading, custody or payment execution is permitted.
 
 ## 9. Independent security and operations sign-off
 
-Security reviewer must assess threat model, code, deployment, Entra policies, legacy mutation closure, audit sink, backup/restore and adversarial HTTP tests; record findings, severity disposition and retest evidence. Operations owner must name on-call, backup, audit-alert and incident owners; approve retention and RTO/RPO; test alert delivery, rollback and restore.
+Security reviewer must assess the hostless batch threat model, code, public-repository artifact handling, protected environment boundaries, legacy mutation closure, backup/restore and adversarial HTTP tests; record findings, severity disposition and retest evidence. Entra policy, hosted API ingress and remote audit-sink review are deferred with the reviewer API and are not first-release gates. Operations owner must record the manual run operator, backup/recovery owner, retention decision and restore outcome; test rollback and recovery.
 
 ## 10. Final release record
 
-Attach (never secrets): exact release SHA and successful push/PR run URLs; redacted Entra policy/auth evidence; host/TLS review; provider contract entitlement and live read-only smoke result; protected state two-run/separate-target/wrong-key/reconciliation results; both shadow-trial records; monitoring/alert and RTO/RPO sign-off; independent security review and explicit accountable-owner approval.
+Attach (never secrets): exact release SHA and successful push/PR run URLs; owner-attested protected-environment configuration; manual live read-only smoke result; provider commercial-use review for every enabled source; first and second controlled state-run evidence; separate-target and independent offline backup/restore results; activity-based four-type shadow-trial records; hostless operating and recovery ownership; independent security review and explicit accountable-owner approval. Entra, hosted ingress and remote reviewer API evidence is deferred unless that future scope is separately approved.
 
 **Release rule:** every gate must be PASS with evidence tied to the exact release SHA and deployed configuration. UNKNOWN, NOT RUN, PARTIAL or missing owner approval means NO-GO. Do not activate the API, schedule discovery or initiate outreach to bypass missing evidence.
 
@@ -202,11 +205,15 @@ For the initial hostless release, retain SQLite and create an encrypted recovery
 The hostless first release is a controlled prospect-discovery and qualification batch system, not an always-on SaaS/API service. It may be accepted only after its manual Actions workflows, environment secrets, ciphertext-only state, independent backup/restore, live-source smoke test, exact-head CI and real-prospect shadow trial pass. Entra and a hosted reviewer API are deferred scope, not silently waived controls. Any feature requiring live multi-user mutation, automated outreach, trading, custody or payments remains disabled.
 
 
-## Integration update — 29 December 2026
+## Historical integration notes — superseded by the current release status at the top of this document
+
+The following dated notes are retained only for audit history. They are not current release status or current CI evidence.
+
+### Integration update — 29 December 2026
 
 PR #67 has been squash-merged to `main` as `9c2124cb8baa1ca0b3d9b97284de091a27f101d6`. This integration is not a production release. Main-branch CI run [#52459830014](https://github.com/Blacc07/BD-Master/actions/runs/52459830014) was still running when this handoff was updated. The connected GitHub integration cannot read Actions environment secret metadata; do not assume the three production-state secrets are configured merely because the owner previously reported completing configuration checks. Verify the environment and secret names in GitHub Settings, never share their values. Continue with live-source smoke, encrypted-state bootstrap and second run, isolated restore/wrong-key rejection, offline backup/fresh-target restore, and the real-prospect shadow trial. Status remains NO-GO until these gates pass. The commercial trial is PARTIAL / NOT PASSED.
 
 
-## Post-integration correction — 29 December 2026
+### Post-integration correction — 29 December 2026
 
 PR #67 is merged to `main`; the hardened workflows are no longer merely proposed. PR #73 updated the acceptance record and was merged as `2f2ed36ea9f04a19b02c742081ee10dd681d80d5`. The main CI run for that documentation commit is [#52460315211](https://github.com/Blacc07/BD-Master/actions/runs/52460315211), which passed: 1,335 tests, zero failures, immutable action pins, dependency audit with no known vulnerabilities, Terraform validation and GPG/AES-256 round-trip. The production-state branch bootstrap, second controlled state run, restore/wrong-key drill, owner-held offline backup/restore, live-source smoke and real-prospect shadow acceptance remain unproven. Status remains NO-GO until each applicable gate has retained evidence.

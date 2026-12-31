@@ -52,13 +52,18 @@ Without a managed identity tenant or hosted application, do not expose the revie
 
 ## 5. Prospect data and free research
 
-- Prioritize first-party evidence: company websites, official product docs, official procurement/RFP pages, investor/annual reports and employer-hosted job listings.
-- Use free public sources as discovery leads, not as proof of buying intent.
-- Preserve source URL, exact excerpt, observed date, source type and disposition.
-- Distinguish buyer procurement from partner programmes, internal hiring, providers, completed integrations and generic roadmaps.
-- Do not scrape behind logins, bypass controls, harvest private personal details or send unsolicited outreach automatically.
-- A paid-buyer status requires a verifiable external mandate, live scope, accountable business owner and credible procurement/budget evidence. If these are absent, classify as review-required or negative control.
+- Prioritize first-party evidence: official company websites, product documentation, public filings, market disclosures and employer-hosted technical or operating updates.
+- Use free public market and discovery sources as research inputs, not as proof of company identity, beneficial ownership, market weakness or service need.
+- Preserve source URL, exact excerpt, observed/retrieved time, source type, chain, contract, pool and venue identifiers where relevant.
+- Distinguish operating-company activity from provider/competitor activity, internal capability building, partner programmes, token promotion and generic market commentary.
+- For market making and CEX/DEX liquidity management, use measured spread, depth, slippage, pool liquidity and venue coverage where available. Volume alone is not proof of a liquidity weakness.
+- For HFT, require explicit company activity and independent company-account/trading evidence; token or exchange activity alone is insufficient.
+- For crypto-payment integration, require an operating payment/checkout platform and merchant or B2B context. A bounded page review that does not observe crypto support is not proof that the capability is absent.
+- Do not require a company to publish procurement intent, an RFP, a tender, vendor selection or a request for an external provider. Do not manufacture such evidence.
+- Do not scrape behind logins, bypass access controls, harvest private personal details or send unsolicited outreach automatically.
 
+A service-fit hypothesis must remain distinct from observed facts. Keep unreviewed findings non-qualifying until the required company identity, source provenance, market measurements and human review are established.
+ 
 ## 6. Cost guardrails
 
 Before adding a service, library, action or API, answer:
