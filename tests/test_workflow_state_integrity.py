@@ -14,7 +14,6 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     assert workflow.count("git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state") == 2
     assert workflow.count("set -euo pipefail") >= 2
     assert "data/token-discovery-run-report.json" in workflow
-    assert "data/autonomous-run-report.json" in workflow
 
     checkout = workflow.index("actions/checkout@")
     branch_guard = workflow.index("Require default branch before accessing production state")
@@ -23,9 +22,8 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     assert 'if [ "$GITHUB_REF" != "refs/heads/main" ]; then' in workflow
 
     restore_check = workflow.index("Verify restored SQLite state before use")
-    discovery = workflow.index("Run autonomous research, evidence verification, and signed qualification")
+    discovery = workflow.index("Discover tokens and research project weaknesses without company identity")
     post_run_check = workflow.index("Verify SQLite state after discovery and qualification")
-    readiness = workflow.index("Generate read-only portfolio readiness report")
     encrypt = workflow.index("Encrypt and persist SQLite state")
     decrypt_verify = workflow.index('--decrypt --output "$verified"', encrypt)
     byte_compare = workflow.index('cmp "$RUNNER_TEMP/bd_master.sqlite3" "$verified"', encrypt)
@@ -36,12 +34,11 @@ def test_encrypted_state_workflow_checks_restore_and_snapshot_before_publish():
     report_cleanup = workflow.index("rm -f data/token-discovery-run-report.json data/telegram-delivery-report.json")
     assert workflow.index("BD_MASTER_REPORT_ENCRYPTION_KEY") < report_encrypt
     assert "bd-master-reports.tar.gz.gpg" in workflow
-    assert "tee data/autonomous-run-report.json" not in workflow
+    assert "autonomous-run-report.json" not in workflow
     assert "service-prospects-run-report.json" not in workflow
-    assert "cat data/autonomous-run-report.json" not in workflow
 
     cleanup = workflow.index('rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"', encrypt)
-    assert restore_check < discovery < post_run_check < readiness < encrypt
+    assert restore_check < discovery < post_run_check < encrypt
     assert encrypt < decrypt_verify < byte_compare < snapshot_check < publish < report_encrypt < report_artifact
     assert report_encrypt < report_cleanup < report_artifact
     assert cleanup > encrypt
