@@ -294,3 +294,14 @@ def test_company_prospect_csv_export_preserves_nested_evidence_and_refuses_overw
 def test_token_discovery_parser_exposes_company_prospect_csv_export():
     args = build_parser().parse_args(["--company-prospects-csv", "companies.csv"])
     assert args.company_prospects_csv == "companies.csv"
+
+def test_commercial_cli_does_not_expose_procurement_discovery():
+    import pytest
+    from bd_master.__main__ import build_parser
+
+    parser = build_parser()
+    with pytest.raises(SystemExit):
+        parser.parse_args([
+            "commercial-intelligence", "procurement-discover", "company-123",
+            "--opportunity-type", "crypto_payments_integration",
+        ])
