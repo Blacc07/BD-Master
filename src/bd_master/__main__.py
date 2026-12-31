@@ -1033,19 +1033,29 @@ def _run_lead_run(args) -> None:
                 "include_geckoterminal": True,
                 "gecko_max_networks": 3,
             })
-        multichain_research = PriorityChainDexResearch().research_discovered_candidates(
-            network_ids, **research_options,
-        )
-        dossier_path = getattr(args, "export_multichain_dossiers_jsonl", None)
-        if dossier_path:
-            multichain_research["dossier_export"] = str(
-                export_prospect_dossiers(multichain_research, dossier_path)
+        try:
+            multichain_research = PriorityChainDexResearch().research_discovered_candidates(
+                network_ids, **research_options,
             )
-            # Keep the main run report compact when the complete dossiers have
-            # been written to the dedicated JSONL artifact.
+            dossier_path = getattr(args, "export_multichain_dossiers_jsonl", None)
+            if dossier_path:
+                multichain_research["dossier_export"] = str(
+                    export_prospect_dossiers(multichain_research, dossier_path)
+                )
+                # Keep the main run report compact when the complete dossiers have
+                # been written to the dedicated JSONL artifact.
+                multichain_research = {
+                    key: value for key, value in multichain_research.items()
+                    if key != "candidates"
+                }
+        except Exception as exc:
             multichain_research = {
-                key: value for key, value in multichain_research.items()
-                if key != "candidates"
+                "status": "UNAVAILABLE",
+                "error_type": type(exc).__name__,
+                "source_failures": [
+                    f"multichain token research failed: {type(exc).__name__}"
+                ],
+                "qualification_effect": "NONE",
             }
 
     qualified = repo.list_submissions(args.pipeline)
@@ -1088,6 +1098,7 @@ def _run_lead_run(args) -> None:
         errors.append(f"contact research failures: {contact_research['failures']}")
     result = {
         "run_status": "PARTIAL" if errors else "COMPLETED",
+        "errors": errors,
         "discovery": {
             "totals": discovery.get("totals", {}),
             "stages": discovery.get("stages", {}),
