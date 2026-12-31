@@ -91,3 +91,24 @@ def test_procurement_feeds_cover_external_hft_liquidity_and_payment_buyers():
     assert integration.pipeline == Pipeline.CRYPTO_PAYMENTS
     assert {"external crypto payment provider", "crypto payment infrastructure RFP"} <= set(integration.terms)
     assert all(feed.max_items == 50 for feed in (market_making, cex_dex, hft, payments, integration))
+
+
+
+def test_token_listing_platform_discovery_routes_are_configured_for_hft():
+    feeds = load_feeds(Path(__file__).parents[1] / "config" / "sources.toml")
+    platform_feeds = {
+        feed.name: feed for feed in feeds
+        if feed.enabled and any(name in feed.name for name in (
+            "CoinGecko", "CoinMarketCap", "DEXTools", "DEX Screener", "GeckoTerminal",
+        ))
+    }
+    assert {
+        "Google News — CoinGecko New Listings",
+        "Google News — CoinMarketCap New Listings",
+        "Google News — DEXTools Token Listings",
+        "Google News — DEX Screener New Tokens and Pairs",
+        "Google News — GeckoTerminal New Pools",
+    } <= set(platform_feeds)
+    assert all(feed.pipeline == Pipeline.MARKET_MAKING_HFT for feed in platform_feeds.values())
+    assert all("https://news.google.com/rss/search?" in feed.url for feed in platform_feeds.values())
+
