@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 from types import SimpleNamespace
 
 from bd_master.__main__ import build_parser
@@ -36,7 +37,7 @@ def test_token_discovery_runs_project_research_without_company_identity(monkeypa
         "chain_id": "eip155:1",
         "token_address": "0x" + "a" * 40,
         "project_url": "https://example.org",
-        "market_observations": {"market_cap_usd": 10_000_000},
+        "market_observations": {"market_cap_usd": Decimal("10000000.125000000000000001")},
     }
 
     class FakeDiscovery:
@@ -86,6 +87,7 @@ def test_token_discovery_runs_project_research_without_company_identity(monkeypa
 
     assert calls and calls[0][0] == [candidate]
     assert report["token_project_prospect_research"]["prospect_count"] == 1
+    assert report["candidates"][0]["market_observations"]["market_cap_usd"] == "10000000.125000000000000001"
     assert report["safety"]["legal_entity_identity_required"] is False
     assert report["safety"]["token_to_company_attribution_required"] is False
     assert "token_company_attribution" not in report
