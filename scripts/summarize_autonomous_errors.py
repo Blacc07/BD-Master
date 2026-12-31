@@ -26,6 +26,7 @@ _STAGE_NAMES = {
 
 
 def _error_text(item: object) -> tuple[str, str]:
+    has_stage_prefix = False
     if isinstance(item, dict):
         raw = str(item.get("error", ""))
         stage = "qualification" if "error" in item else "orchestration"
@@ -35,7 +36,8 @@ def _error_text(item: object) -> tuple[str, str]:
         prefix = raw.split(":", 1)[0].strip().lower()
         if prefix in _STAGE_NAMES:
             stage = prefix
-    detail = raw.split(":", 1)[1].lstrip() if stage != "orchestration" and ":" in raw else raw
+            has_stage_prefix = True
+    detail = raw.split(":", 1)[1].lstrip() if has_stage_prefix and ":" in raw else raw
     match = re.match(r"^([A-Za-z][A-Za-z0-9_.]*)\s*:", detail)
     error_type = match.group(1) if match else "UnclassifiedError"
     if error_type not in {
