@@ -3878,7 +3878,7 @@ class SQLiteRepository:
         """Persist an immutable, unreviewed business-payment language candidate."""
         if not isinstance(actor, str) or not actor.strip():
             raise ValueError("An actor label is required")
-        if not isinstance(assessment, dict) or assessment.get("record_type") != "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE":
+        if not isinstance(assessment, dict) or assessment.get("record_type") not in {"FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE", "FIRST_PARTY_PAYMENT_PLATFORM_ACTIVITY_CANDIDATE"}:
             raise ValueError("A first-party crypto-payment candidate assessment is required")
         if assessment.get("review_status") != "UNREVIEWED" or assessment.get("qualification_usable") is not False:
             raise ValueError("Payment assessments must remain UNREVIEWED and non-qualifying")
