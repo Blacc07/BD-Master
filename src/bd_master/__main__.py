@@ -2328,7 +2328,7 @@ def _run_commercial_intelligence(args) -> None:
 
     with open(args.json_file, "r", encoding="utf-8") as handle:
         candidate = json.load(handle)
-elif command == "signal-add":
+if command == "signal-add":
         result = {"signal_record_id": repo.save_commercial_signal_candidate(candidate)}
     elif command == "provider-add":
         result = {"provider_id": repo.save_provider_relationship_candidate(candidate)}
