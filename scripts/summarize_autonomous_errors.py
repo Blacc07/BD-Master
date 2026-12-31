@@ -63,7 +63,7 @@ def _parts(item: object) -> tuple[str, str, str]:
              if lowered.startswith(known + ":") or lowered.startswith(known + " ")),
             "orchestration",
         )
-    match = re.search(r"\\b(" + "|".join(sorted(_ERROR_TYPES)) + r")\\s*:", raw)
+    match = re.search(r"\b(" + "|".join(sorted(_ERROR_TYPES)) + r")\s*:", raw)
     error_type = match.group(1) if match else "OtherError"
     detail = raw[match.end():].strip() if match else ""
     return stage, error_type, detail
@@ -75,7 +75,7 @@ def _category(detail: str) -> str:
     value = detail.casefold()
     if "429" in value or "rate limit" in value or "too many requests" in value:
         return "RATE_LIMIT"
-    if re.search(r"\\b(401|403)\\b", value) or "unauthorized" in value or "forbidden" in value:
+    if re.search(r"\b(401|403)\b", value) or "unauthorized" in value or "forbidden" in value:
         return "AUTH_OR_ACCESS"
     if "timeout" in value or "timed out" in value:
         return "TIMEOUT"
