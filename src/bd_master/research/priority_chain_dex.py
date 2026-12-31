@@ -6,6 +6,7 @@ asset discovery, Hyperliquid perpetual data, or issuer attribution.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
 
 from bd_master.research.chain_registry import get_chain
 from bd_master.research.market_data import MarketObservation, compare_cross_venue_observations
@@ -226,3 +227,571 @@ class PriorityChainDexResearch:
                 "Hyperliquid native perpetual order book, funding, open interest and liquidations"
             )
         return result
+
+
+    def discover_geckoterminal_pools(
+        self, network_ids: list[str], *, include_trending: bool = True,
+        max_networks: int = 3, adapter=None,
+    ) -> dict:
+        """Discover new/trending DEX pools; never qualifies a token or issuer."""
+        if adapter is None:
+            from bd_master.sources.geckoterminal_pool_discovery import GeckoTerminalPoolDiscovery
+            adapter = GeckoTerminalPoolDiscovery()
+        return adapter.discover(
+            network_ids, include_trending=include_trending,
+            max_networks=max_networks,
+        )
+
+    @staticmethod
+    def _merge_gecko_pool_candidates(candidates: list[dict], pool_report: dict) -> tuple[list[dict], int]:
+        """Merge GeckoTerminal base-token discoveries by chain and exact asset ID."""
+        slug_by_network = dict(PRIORITY_CHAIN_SLUGS)
+        by_key = {}
+        for item in candidates:
+            if not isinstance(item, dict):
+                continue
+            chain, address = item.get("chain_id"), item.get("token_address")
+            if isinstance(chain, str) and isinstance(address, str):
+                normalized = address.lower() if chain in {
+                    "ethereum", "bsc", "base", "arbitrum", "polygon",
+                    "avalanche", "optimism",
+                } else address
+                by_key[(chain, normalized)] = item
+
+        added = 0
+        for pool in pool_report.get("candidates", []):
+            if not isinstance(pool, dict):
+                continue
+            chain_slug = slug_by_network.get(pool.get("network_id"))
+            address = pool.get("base_token_address")
+            if not chain_slug or not isinstance(address, str) or not address.strip():
+                continue
+            normalized = address.lower() if chain_slug in {
+                "ethereum", "bsc", "base", "arbitrum", "polygon",
+                "avalanche", "optimism",
+            } else address
+            key = (chain_slug, normalized)
+            observation = {
+                "provider": "geckoterminal",
+                "network_id": pool.get("network_id"),
+                "pool_address": pool.get("pool_address"),
+                "pool_name": pool.get("pool_name"),
+                "pool_created_at": pool.get("pool_created_at"),
+                "reserve_in_usd": pool.get("reserve_in_usd"),
+                "volume_usd_24h": pool.get("volume_usd_24h"),
+                "discovery_signals": list(pool.get("discovery_signals", [])),
+                "signal_sources": list(pool.get("signal_sources", [])),
+                "interpretation": "POOL_VISIBILITY_ONLY",
+            }
+            candidate = by_key.get(key)
+            if candidate is None:
+                candidate = {
+                    "chain_id": chain_slug, "token_address": address,
+                    "url": None, "description": pool.get("pool_name"),
+                    "links": [], "discovery_signals": [],
+                    "signal_sources": {},
+                    "discovery_signal_interpretation": "NEW_OR_TRENDING_POOL_VISIBILITY_ONLY",
+                    "commercial_buying_intent": False,
+                    "qualification_status": "REVIEW_REQUIRED",
+                    "discovery_providers": ["geckoterminal"],
+                }
+                candidates.append(candidate)
+                by_key[key] = candidate
+                added += 1
+            providers = candidate.setdefault("discovery_providers", ["dexscreener"])
+            if "geckoterminal" not in providers:
+                providers.append("geckoterminal")
+            pools = candidate.setdefault("geckoterminal_pool_observations", [])
+            pool_key = (pool.get("network_id"), pool.get("pool_address"))
+            if not any((row.get("network_id"), row.get("pool_address")) == pool_key
+                       for row in pools if isinstance(row, dict)):
+                pools.append(observation)
+            candidate["multi_source_discovery"] = True
+        return candidates, added
+
+
+    @staticmethod
+    def _fetch_candidate_market_batch(adapter, candidates: list[dict], *, max_workers: int = 3) -> dict[int, tuple[dict, dict | None]]:
+        """Fetch independent exact-token market lookups concurrently, with a hard worker cap.
+
+        Results are returned in candidate-index order regardless of completion order.
+        A provider failure is retained per candidate as unavailable evidence; it
+        never becomes a zero metric or silently removes the candidate.
+        """
+        if isinstance(max_workers, bool) or not isinstance(max_workers, int) or not 1 <= max_workers <= 4:
+            raise ValueError("max_workers must be between 1 and 4")
+        requests = []
+        for index, candidate in enumerate(candidates):
+            if not isinstance(candidate, dict):
+                continue
+            chain_slug = candidate.get("chain_id")
+            token_address = candidate.get("token_address")
+            if isinstance(chain_slug, str) and isinstance(token_address, str):
+                requests.append((index, chain_slug, token_address))
+        if not requests:
+            return {}
+
+        def fetch_one(item):
+            index, chain_slug, token_address = item
+            try:
+                return index, adapter.fetch_pairs(chain_slug, token_address), None
+            except Exception as exc:
+                return index, {
+                    "source_name": "DEX Screener token-pairs market data",
+                    "chain_id": chain_slug,
+                    "token_address": token_address,
+                    "pair_count": None,
+                    "pairs": [],
+                    "source_failure": type(exc).__name__,
+                }, {
+                    "chain_id": chain_slug,
+                    "token_address": token_address,
+                    "error_type": type(exc).__name__,
+                }
+
+        results = {}
+        with ThreadPoolExecutor(
+            max_workers=min(max_workers, len(requests)),
+            thread_name_prefix="bdm-market",
+        ) as executor:
+            # executor.map preserves input order, making output reproducible.
+            for index, market, failure in executor.map(fetch_one, requests):
+                results[index] = (market, failure)
+        return results
+
+    def research_discovered_candidates(
+        self, network_ids: list[str], *, include_boosts: bool = True,
+        max_candidates: int = 20, include_geckoterminal: bool = False,
+        gecko_max_networks: int = 3,
+    ) -> dict:
+        """Join public token discovery to exact-address DEX market research.
+
+        Output is a review queue, not qualified prospects. Company/issuer
+        ownership and commercial eligibility require separate first-party evidence.
+        """
+        if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 50:
+            raise ValueError("max_candidates must be between 1 and 50")
+        discovered = self.discover_candidates(network_ids, include_boosts=include_boosts)
+        candidates = discovered.get("candidates")
+        if not isinstance(candidates, list):
+            raise ValueError("Discovery adapter returned an invalid candidate list")
+        gecko_research = {"status": "NOT_REQUESTED", "candidate_count": 0,
+                          "new_token_candidates_added": 0, "qualification_effect": "NONE"}
+        if include_geckoterminal:
+            from bd_master.sources.geckoterminal_pool_discovery import NETWORKS
+            if isinstance(gecko_max_networks, bool) or not isinstance(gecko_max_networks, int) or not 1 <= gecko_max_networks <= 3:
+                raise ValueError("gecko_max_networks must be between 1 and 3")
+            selected_gecko_networks = [n for n in network_ids if n in NETWORKS][:gecko_max_networks]
+            if selected_gecko_networks:
+                try:
+                    pool_report = self.discover_geckoterminal_pools(
+                        selected_gecko_networks, include_trending=True,
+                        max_networks=gecko_max_networks,
+                    )
+                    candidates, added = self._merge_gecko_pool_candidates(candidates, pool_report)
+                    # Prioritize candidates independently surfaced by both providers
+                    # so a capped research batch does not starve the second source.
+                    candidates.sort(key=lambda item: not bool(
+                        isinstance(item, dict) and item.get("multi_source_discovery")
+                    ))
+                    gecko_research = {
+                        "status": "FETCHED_REVIEW_ONLY",
+                        "network_ids": selected_gecko_networks,
+                        "candidate_count": pool_report.get("candidate_count", 0),
+                        "new_token_candidates_added": added,
+                        "source_requests": pool_report.get("source_requests", 0),
+                        "sources": pool_report.get("sources", []),
+                        "warning": pool_report.get("warning"),
+                        "qualification_effect": "NONE",
+                    }
+                except Exception as exc:
+                    gecko_research = {
+                        "status": "UNAVAILABLE", "network_ids": selected_gecko_networks,
+                        "error_type": type(exc).__name__, "qualification_effect": "NONE",
+                    }
+            else:
+                gecko_research = {
+                    "status": "NOT_APPLICABLE",
+                    "reason": "No selected network is mapped to GeckoTerminal pool discovery.",
+                    "qualification_effect": "NONE",
+                }
+        researched = []
+        source_failures = []
+        # DEX lookups are independent and network-bound. Fetch them in a small,
+        # fixed worker pool to reduce wall-clock time without unbounded fan-out.
+        market_batch = self._fetch_candidate_market_batch(
+            self.adapter, candidates[:max_candidates], max_workers=3,
+        )
+        # Fetch a bounded sample of configured independent-publication feeds once
+        # per research run, then match only explicit candidate identity mentions.
+        external_signals = []
+        feed_research = {"status": "UNAVAILABLE", "feed_count": 0, "signal_count": 0}
+        try:
+            from pathlib import Path
+            from bd_master.discovery.config import load_feeds
+            from bd_master.discovery.rss import RSSDiscoveryAdapter
+            from bd_master.models import Pipeline
+            from bd_master.research.corroboration import assess_discovery_signal
+            configured_feeds = load_feeds(Path("config/sources.toml"))
+            selected_feeds = tuple(
+                feed for feed in configured_feeds if feed.enabled
+            )[:12]
+            if selected_feeds:
+                external_signals = RSSDiscoveryAdapter(
+                    selected_feeds, requests_per_second=0.5,
+                    max_attempts=2,
+                ).discover()
+                feed_research = {
+                    "status": "FETCHED_REVIEW_ONLY",
+                    "feed_count": len(selected_feeds),
+                    "signal_count": len(external_signals),
+                    "qualification_effect": "NONE",
+                }
+        except Exception as exc:
+            # Feed/XML/provider failures remain unavailable and never become
+            # negative market evidence or abort the token research batch.
+            feed_research = {
+                "status": "UNAVAILABLE",
+                "feed_count": 0,
+                "signal_count": 0,
+                "error_type": type(exc).__name__,
+                "qualification_effect": "NONE",
+            }
+        for candidate_index, candidate in enumerate(candidates[:max_candidates]):
+            if not isinstance(candidate, dict):
+                continue
+            chain_slug = candidate.get("chain_id")
+            token_address = candidate.get("token_address")
+            if not isinstance(chain_slug, str) or not isinstance(token_address, str):
+                continue
+            market_result = market_batch.get(candidate_index)
+            if market_result is None:
+                continue
+            market, failure = market_result
+            if failure is not None:
+                # A failed provider is an unknown market observation, not zero
+                # activity and not a reason to discard the candidate silently.
+                source_failures.append(failure)
+            pairs = market.get("pairs", [])
+            volumes = [p["volume_24h_usd"] for p in pairs if p.get("volume_24h_usd") is not None]
+            liquidities = [p["liquidity_usd"] for p in pairs if p.get("liquidity_usd") is not None]
+            venues = sorted({p["dex_id"] for p in pairs if isinstance(p.get("dex_id"), str)})
+            # Do not sum pool metrics: quote assets, duplicate routing and
+            # fragmented pools require normalization before portfolio totals.
+            candidate_identity_links = [
+                link for link in candidate.get("links", [])
+                if isinstance(link, dict) and link.get("url")
+            ]
+            first_party = self._research_candidate_first_party(candidate)
+            official_website = first_party.get("identity_research", {}).get("official_website")
+            external_corroboration = []
+            if isinstance(official_website, str):
+                from urllib.parse import urlparse
+                from bd_master.research.corroboration import assess_discovery_signal
+                official_domain = (urlparse(official_website).hostname or "").lower().removeprefix("www.")
+                identity_terms = [
+                    str(candidate.get("name") or "").strip(),
+                    str(first_party.get("identity_research", {}).get("project_name") or "").strip(),
+                    official_domain,
+                ]
+                identity_terms = [term.casefold() for term in identity_terms if len(term) >= 4]
+                for signal in external_signals:
+                    signal_text = f"{signal.title} {signal.summary}".casefold()
+                    if not any(term in signal_text for term in identity_terms):
+                        continue
+                    try:
+                        assessed = assess_discovery_signal(
+                            {
+                                "pipeline": signal.pipeline.value,
+                                "signal_id": signal.signal_id,
+                                "source_name": signal.source_name,
+                                "publisher": signal.publisher,
+                                "article_url": signal.article_url,
+                                "title": signal.title,
+                                "summary": signal.summary,
+                                "published_at": signal.published_at,
+                                "observed_at": signal.observed_at.isoformat(),
+                            },
+                            official_website=official_website,
+                        )
+                    except ValueError:
+                        continue
+                    assessed["candidate_identity_match"] = "EXPLICIT_NAME_OR_DOMAIN_MENTION"
+                    assessed["qualification_effect"] = "NONE"
+                    external_corroboration.append(assessed)
+            research_record = {
+                "candidate": candidate,
+                "discovery_provenance": {
+                    "providers": candidate.get("discovery_providers", ["dexscreener"]),
+                    "geckoterminal_pool_observations": candidate.get("geckoterminal_pool_observations", []),
+                    "qualification_effect": "NONE",
+                },
+                "market_research": market,
+                "market_summary": {
+                    "observed_pair_count": len(pairs),
+                    "venue_count": len(venues),
+                    "venues": venues,
+                    "highest_reported_pool_liquidity_usd": max(liquidities) if liquidities else None,
+                    "highest_reported_pool_volume_24h_usd": max(volumes) if volumes else None,
+                    "market_metrics_status": "OBSERVED" if pairs else (
+                        "UNAVAILABLE" if market.get("source_failure") else "NO_MATCHING_PAIRS_RETURNED"
+                    ),
+                    "aggregation_policy": "Per-pool maxima only; no cross-pool sums or inferred token-wide totals.",
+                },
+                "identity_research": {
+                    **first_party["identity_research"],
+                    "candidate_public_links": candidate_identity_links,
+                    "token_issuer_ownership": "UNVERIFIED",
+                    "next_required_step": "Independently verify issuer ownership of this exact chain and token contract; first-party website identity candidates are not sufficient.",
+                },
+                "first_party_research": first_party["first_party_research"],
+                "external_corroboration": {
+                    "status": "CANDIDATES_FOUND" if external_corroboration else "NO_MATCHING_EXTERNAL_SIGNALS",
+                    "candidate_count": len(external_corroboration),
+                    "candidates": external_corroboration,
+                    "feed_research": feed_research,
+                    "qualification_usable": False,
+                },
+                "commercial_qualification": {
+                    "status": "NOT_QUALIFIED",
+                    "review_status": "REVIEW_REQUIRED",
+                    "qualification_usable": False,
+                    "reason": "Token discovery and DEX market data alone do not establish a legitimate issuer, commercial need, ability to pay, or decision-maker.",
+                    "missing_requirements": [
+                        "verified project and issuer identity",
+                        "first-party evidence linking issuer to exact token contract",
+                        "independent commercial buying signal or plausible market-making need",
+                        "commercial capacity evidence",
+                        "relevant public decision-maker",
+                    ],
+                },
+            }
+            from bd_master.research.prospect_dossier import build_prospect_dossier
+            research_record["prospect_dossier"] = build_prospect_dossier(research_record)
+            researched.append(research_record)
+        return {
+            "record_type": "MULTICHAIN_TOKEN_RESEARCH_REVIEW_QUEUE",
+            "network_ids": sorted(set(network_ids)),
+            "discovery_candidate_count": len(candidates),
+            "researched_candidate_count": len(researched),
+            "max_candidates": max_candidates,
+            "source_failures": source_failures,
+            "geckoterminal_research": gecko_research,
+            "candidates": researched,
+            "qualification_policy": "No automatic qualification from token profiles, boosts, trending ranks, or pool metrics.",
+            "truncated": len(candidates) > max_candidates,
+        }
+
+
+    @staticmethod
+    def _research_candidate_first_party(candidate: dict) -> dict:
+        """Inspect one candidate-provided HTTPS website; never promote claims to qualification.
+
+        Token listing metadata is untrusted. The bounded first-party fetcher
+        enforces public-host, HTTPS, same-site redirect and response-size checks.
+        Extracted Organization and Person JSON-LD remain review-only.
+        """
+        from urllib.parse import urlparse
+        from bd_master.research.first_party import (
+            inspect_first_party_page, fetch_discovered_research_pages,
+        )
+        from bd_master.new_company_research import extract_organization_identity_candidates
+        from bd_master.research.people_discovery import extract_public_people_candidates
+
+        links = candidate.get("links", [])
+        websites = []
+        for link in links if isinstance(links, list) else []:
+            if not isinstance(link, dict) or str(link.get("type", "")).casefold() not in {
+                "website", "web", "official", "homepage"
+            }:
+                continue
+            value = link.get("url")
+            if not isinstance(value, str):
+                continue
+            parsed = urlparse(value)
+            try:
+                standard_port = parsed.port in (None, 443)
+            except ValueError:
+                standard_port = False
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+                    or parsed.password or not standard_port):
+                continue
+            normalized = f"https://{parsed.netloc}{parsed.path or '/'}"
+            if normalized not in websites:
+                websites.append(normalized)
+        if not websites:
+            return {
+                "identity_research": {
+                    "project_name": None, "official_website": None,
+                    "status": "UNVERIFIED",
+                    "reason": "NO_CANDIDATE_HTTPS_WEBSITE_LINK",
+                },
+                "first_party_research": {
+                    "status": "UNAVAILABLE", "pages_attempted": 0,
+                    "pages_fetched": 0, "organization_candidates": [],
+                    "decision_maker_candidates": [], "observations": [],
+                },
+            }
+
+        observations = []
+        organizations = []
+        people = []
+        failures = []
+        # One website and one page per token candidate: bounded, no recursive crawling.
+        for website in websites[:1]:
+            try:
+                page = inspect_first_party_page(website, website, "company")
+                observations.append({
+                    "source_url": page.get("source_url"),
+                    "page_title": page.get("page_title"),
+                    "retrieved_at": page.get("retrieved_at"),
+                    "text_excerpt": page.get("text", "")[:3000],
+                    "review_status": "UNREVIEWED",
+                    "qualification_effect": "NONE",
+                })
+                domain = urlparse(website).hostname or ""
+                organizations.extend(extract_organization_identity_candidates(page, domain))
+                people_result = extract_public_people_candidates(
+                    official_website=website,
+                    company_name=str(candidate.get("name") or candidate.get("symbol") or "Unverified project"),
+                    page=page,
+                )
+                people.extend(people_result.get("candidates", []))
+            except (ValueError, OSError, TimeoutError) as exc:
+                failures.append({"website": website, "error_type": type(exc).__name__})
+        page_batch = None
+        if observations:
+            try:
+                # Follow only links discovered on the candidate's own homepage.
+                # Small fixed budget: up to two leadership pages and one each
+                # for issuer registry, market activity and payment infrastructure.
+                page_batch = fetch_discovered_research_pages(
+                    websites[0],
+                    max_per_category=1,
+                    include_categories=[
+                        "issuer_asset_registry", "decision_makers",
+                        "market_activity", "payment_infrastructure",
+                    ],
+                    category_limits={"decision_makers": 2},
+                )
+                for category, records in page_batch.get("pages", {}).items():
+                    for record in records:
+                        observation = record.get("observation")
+                        if not isinstance(observation, dict):
+                            continue
+                        observations.append({
+                            "source_url": observation.get("source_url"),
+                            "page_title": observation.get("page_title"),
+                            "retrieved_at": observation.get("retrieved_at"),
+                            "text_excerpt": observation.get("text", "")[:3000],
+                            "page_category": category,
+                            "review_status": "UNREVIEWED",
+                            "qualification_effect": "NONE",
+                        })
+                        if category == "decision_makers":
+                            people_result = extract_public_people_candidates(
+                                official_website=websites[0],
+                                company_name=str(candidate.get("name") or candidate.get("symbol") or "Unverified project"),
+                                page=observation,
+                            )
+                            people.extend(people_result.get("candidates", []))
+            except (ValueError, OSError, TimeoutError) as exc:
+                failures.append({"website": websites[0], "research_stage": "same_site_page_discovery", "error_type": type(exc).__name__})
+        # Extract explicit first-party commercial wording as review candidates.
+        # This is not independent corroboration and never changes qualification.
+        from bd_master.qualification.first_party_verification import verify_first_party_page
+        project_label = str(candidate.get("name") or candidate.get("symbol") or "Unverified project")
+        commercial_claim_reviews = []
+        for observation in observations:
+            if not isinstance(observation.get("source_url"), str):
+                continue
+            page_for_review = {
+                "source_url": observation["source_url"],
+                "page_title": observation.get("page_title") or "",
+                "text": observation.get("text_excerpt") or "",
+                "retrieved_at": observation.get("retrieved_at"),
+            }
+            for pipeline in ("market_making_hft", "crypto_payments"):
+                try:
+                    review = verify_first_party_page(
+                        {"name": project_label, "website": websites[0]},
+                        page_for_review,
+                        pipeline,
+                    )
+                except (TypeError, ValueError):
+                    continue
+                if review.get("verified_claims"):
+                    commercial_claim_reviews.append({
+                        "pipeline": pipeline,
+                        "source_url": observation["source_url"],
+                        "page_category": observation.get("page_category", "homepage"),
+                        "retrieved_at": observation.get("retrieved_at"),
+                        "claims": review["verified_claims"],
+                        "review_status": "UNREVIEWED_FIRST_PARTY_DISCLOSURE",
+                        "independent_corroboration": False,
+                        "qualification_effect": "NONE",
+                    })
+        # De-duplicate explicit public people by normalized name, role and source.
+        unique_people = {}
+        for person in people:
+            if not isinstance(person, dict):
+                continue
+            key = (
+                str(person.get("full_name", "")).strip().casefold(),
+                str(person.get("role", "")).strip().casefold(),
+                str(person.get("source_url", "")).strip(),
+            )
+            if key[0] and key[1]:
+                unique_people[key] = person
+        people = list(unique_people.values())
+        # Rank public contacts by published role alignment for each service.
+        # This is routing assistance only, never proof of authority or qualification.
+        from bd_master.qualification.service_matching import rank_service_contacts
+        ranked_contacts = {
+            "hft": rank_service_contacts(
+                "hft-market-making", people, opportunity_type="hft",
+            ),
+            "market_making": rank_service_contacts(
+                "hft-market-making", people, opportunity_type="market_making",
+            ),
+            "cex_dex_liquidity_management": rank_service_contacts(
+                "hft-market-making", people, opportunity_type="cex_dex_liquidity_management",
+            ),
+            "crypto_payment_infrastructure": rank_service_contacts(
+                "crypto-payment-infrastructure", people,
+            ),
+        }
+        chosen = organizations[0] if len(organizations) == 1 else None
+        return {
+            "identity_research": {
+                "project_name": chosen.get("company_name") if chosen else None,
+                "official_website": chosen.get("official_website") if chosen else websites[0],
+                "status": "IDENTITY_CANDIDATE_FOUND" if chosen else "UNVERIFIED",
+                "organization_candidates": organizations,
+                "token_issuer_ownership": "UNVERIFIED",
+                "qualification_usable": False,
+            },
+            "first_party_research": {
+                "status": "FETCHED_UNREVIEWED" if observations else "FETCH_FAILED",
+                "pages_attempted": min(len(websites), 1),
+                "pages_fetched": len(observations),
+                "organization_candidates": organizations,
+                "decision_maker_candidates": people,
+                "service_aligned_public_contacts": ranked_contacts,
+                "observations": observations,
+                "same_site_page_research": page_batch,
+                "research_page_count": len(observations),
+                "decision_maker_candidate_count": len(people),
+                "commercial_claim_reviews": commercial_claim_reviews,
+                "commercial_claim_review_count": len(commercial_claim_reviews),
+                "failures": failures,
+                "persisted": False,
+                "qualification_effect": "NONE",
+                "limitations": [
+                    "Candidate-supplied website links are unverified until independently attributed to the token issuer.",
+                    "Homepage text and JSON-LD are observations, not accepted qualification evidence.",
+                    "Person records are unreviewed; roles and decision authority are not inferred.",
+                    "No contact is persisted, no email is guessed, and no outreach is sent.",
+                ],
+            },
+        }

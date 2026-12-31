@@ -109,3 +109,128 @@ def test_multichain_snapshot_persists_only_through_bounded_collector(monkeypatch
     assert result["saved_observation_ids"] == [42]
     assert result["qualification_effect"] == "NONE"
     assert len(calls) == 1
+
+
+def test_geckoterminal_pool_discovery_parser_is_explicit_and_rate_bounded():
+    parser = cli.build_parser()
+    args = parser.parse_args([
+        "multichain", "pool-discover",
+        "--network-ids", "eip155:1", "solana",
+        "--include-trending",
+    ])
+    assert args.multichain_command == "pool-discover"
+    assert args.network_ids == ["eip155:1", "solana"]
+    assert args.include_trending is True
+    assert args.max_networks == 3
+
+
+def test_geckoterminal_pool_discovery_cli_returns_unqualified_candidates(monkeypatch, capsys):
+    class Research:
+        def discover_geckoterminal_pools(self, network_ids, *, include_trending, max_networks):
+            assert network_ids == ["eip155:1"]
+            assert include_trending is False
+            assert max_networks == 3
+            return {
+                "candidate_count": 1,
+                "candidates": [{
+                    "pool_address": "0xpool",
+                    "qualification_status": "REVIEW_REQUIRED",
+                    "commercial_buying_intent": False,
+                }],
+            }
+
+    monkeypatch.setattr(cli, "PriorityChainDexResearch", Research)
+    cli._run_multichain(Namespace(
+        multichain_command="pool-discover",
+        network_ids=["eip155:1"],
+        include_trending=False,
+        max_networks=3,
+    ))
+    result = json.loads(capsys.readouterr().out)
+    assert result["candidate_count"] == 1
+    assert result["candidates"][0]["commercial_buying_intent"] is False
+
+
+def test_multichain_research_parser_bounds_candidate_market_lookups():
+    parser = cli.build_parser()
+    args = parser.parse_args([
+        "multichain", "research",
+        "--network-ids", "eip155:1", "solana",
+        "--max-candidates", "12",
+    ])
+    assert args.multichain_command == "research"
+    assert args.network_ids == ["eip155:1", "solana"]
+    assert args.max_candidates == 12
+
+
+def test_multichain_research_cli_returns_review_queue_not_qualified_leads(monkeypatch, capsys):
+    class Research:
+        def research_discovered_candidates(self, network_ids, *, include_boosts, max_candidates):
+            assert network_ids == ["eip155:1"]
+            assert include_boosts is True
+            assert max_candidates == 5
+            return {
+                "record_type": "MULTICHAIN_TOKEN_RESEARCH_REVIEW_QUEUE",
+                "researched_candidate_count": 1,
+                "candidates": [{
+                    "identity_research": {"status": "UNVERIFIED"},
+                    "commercial_qualification": {
+                        "status": "NOT_QUALIFIED",
+                        "qualification_usable": False,
+                    },
+                }],
+            }
+
+    monkeypatch.setattr(cli, "PriorityChainDexResearch", Research)
+    cli._run_multichain(Namespace(
+        multichain_command="research",
+        network_ids=["eip155:1"],
+        profiles_only=False,
+        max_candidates=5,
+    ))
+    result = json.loads(capsys.readouterr().out)
+    assert result["record_type"] == "MULTICHAIN_TOKEN_RESEARCH_REVIEW_QUEUE"
+    assert result["candidates"][0]["commercial_qualification"]["status"] == "NOT_QUALIFIED"
+
+
+def test_multichain_research_exports_review_only_dossiers_when_requested(monkeypatch, capsys, tmp_path):
+    exported = []
+    class Research:
+        def research_discovered_candidates(self, network_ids, *, include_boosts, max_candidates):
+            return {
+                "record_type": "MULTICHAIN_TOKEN_RESEARCH_REVIEW_QUEUE",
+                "candidates": [{
+                    "prospect_dossier": {
+                        "record_type": "BD_MASTER_PROSPECT_RESEARCH_DOSSIER",
+                        "lead_status": "RESEARCH_ONLY_REVIEW_REQUIRED",
+                        "qualification_usable": False,
+                    }
+                }],
+            }
+
+    def export(result, destination):
+        exported.append((result, destination))
+        return tmp_path / "dossiers.jsonl"
+
+    monkeypatch.setattr(cli, "PriorityChainDexResearch", Research)
+    monkeypatch.setattr(cli, "export_prospect_dossiers", export)
+    cli._run_multichain(Namespace(
+        multichain_command="research",
+        network_ids=["eip155:1"],
+        profiles_only=False,
+        max_candidates=5,
+        export_dossiers_jsonl=str(tmp_path / "requested.jsonl"),
+    ))
+    output = json.loads(capsys.readouterr().out)
+    assert len(exported) == 1
+    assert output["dossier_export"] == str(tmp_path / "dossiers.jsonl")
+
+
+def test_multichain_research_parser_accepts_review_dossier_export_path():
+    parser = cli.build_parser()
+    args = parser.parse_args([
+        "multichain", "research",
+        "--network-ids", "eip155:1",
+        "--export-dossiers-jsonl", "out/prospects.jsonl",
+    ])
+    assert args.export_dossiers_jsonl == "out/prospects.jsonl"

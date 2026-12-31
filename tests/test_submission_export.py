@@ -259,3 +259,91 @@ def test_submission_export_preserves_evidence_disposition_audit_trail(tmp_path):
     with destination.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     assert json.loads(rows[0]["evidence_dispositions_json"]) == dispositions
+
+
+def test_submission_jsonl_export_preserves_nested_evidence_and_unicode(tmp_path):
+    import json
+    from bd_master.exports.submission_export import export_submissions_jsonl
+
+    destination = tmp_path / "owner" / "qualified.jsonl"
+    submissions = [{
+        "company_id": "co-1",
+        "name": "Éxample Liquidity",
+        "pipeline": "market_making_hft",
+        "opportunity_score": 84.5,
+        "evidence": [{"source_url": "https://example.com/markets", "claim": "market_activity"}],
+        "contacts": [{"full_name": "Ada Example", "role": "Head of Trading"}],
+        "outreach_authorized": False,
+    }, {
+        "company_id": "co-2",
+        "name": "Stablecoin Payments Co",
+        "pipeline": "crypto_payments",
+        "evidence": [],
+        "contacts": [],
+        "outreach_authorized": False,
+    }]
+
+    assert export_submissions_jsonl(submissions, destination) == destination
+    lines = destination.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 2
+    assert [json.loads(line) for line in lines] == submissions
+    assert "Éxample Liquidity" in lines[0]
+
+
+def test_submission_jsonl_export_writes_empty_file_for_empty_pool(tmp_path):
+    from bd_master.exports.submission_export import export_submissions_jsonl
+
+    destination = tmp_path / "empty.jsonl"
+    export_submissions_jsonl([], destination)
+    assert destination.read_text(encoding="utf-8") == ""
+
+
+def test_submission_jsonl_export_rejects_non_json_and_non_finite_values_without_replacing_target(tmp_path):
+    import pytest
+    from bd_master.exports.submission_export import export_submissions_jsonl
+
+    destination = tmp_path / "leads.jsonl"
+    destination.write_text("previous-complete-export\\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="valid finite JSON"):
+        export_submissions_jsonl([{"name": "Bad", "score": float("nan")}], destination)
+    assert destination.read_text(encoding="utf-8") == "previous-complete-export\\n"
+
+
+def test_submissions_cli_exports_jsonl_without_sending(monkeypatch, tmp_path, capsys):
+    import argparse
+    import json
+    from bd_master import __main__ as cli
+
+    class FakeRepository:
+        def list_submissions(self, pipeline):
+            return [{"company_id": "co-1", "name": "Example", "decision_maker_count": 0}]
+
+    monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
+    destination = tmp_path / "owner" / "leads.jsonl"
+    cli._run_submissions(argparse.Namespace(
+        db="test.sqlite3", pipeline=None, export_csv=None, export_jsonl=str(destination),
+    ))
+    result = json.loads(capsys.readouterr().out)
+    assert result["jsonl_path"] == str(destination)
+    assert result["outreach_sent"] is False
+    assert json.loads(destination.read_text(encoding="utf-8"))["company_id"] == "co-1"
+
+
+def test_submissions_parser_supports_jsonl_handoff():
+    from bd_master import __main__ as cli
+
+    args = cli.build_parser().parse_args([
+        "submissions", "--export-jsonl", "out/owner-leads.jsonl",
+    ])
+    assert args.export_jsonl == "out/owner-leads.jsonl"
+
+
+def test_service_prospects_parser_supports_jsonl_handoff():
+    from bd_master import __main__ as cli
+
+    args = cli.build_parser().parse_args([
+        "service-prospects", "--pipeline", "crypto_payments",
+        "--export-jsonl", "out/payment-prospects.jsonl",
+    ])
+    assert args.pipeline == "crypto_payments"
+    assert args.export_jsonl == "out/payment-prospects.jsonl"

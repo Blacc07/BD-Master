@@ -1093,3 +1093,28 @@ def test_existing_payment_provider_with_separate_supplier_rfp_remains_review_can
         if item["claim"] == "crypto_payment_integration_intent"
     )
     assert disposition["disposition"] == "unclassified"
+
+
+def test_service_prospects_parser_accepts_four_opportunity_types():
+    from bd_master import __main__ as cli
+
+    for opportunity_type in (
+        "hft", "market_making", "cex_dex_liquidity", "crypto_payments_integration",
+    ):
+        args = cli.build_parser().parse_args([
+            "service-prospects", "--opportunity-type", opportunity_type,
+        ])
+        assert args.opportunity_type == opportunity_type
+
+
+def test_opportunity_type_filter_preserves_only_exact_matching_records():
+    from bd_master.__main__ import _filter_opportunity_type
+
+    records = [
+        {"company_id": "co-1", "opportunity_type": "market_making"},
+        {"company_id": "co-1", "opportunity_type": "hft"},
+        {"company_id": "co-2", "opportunity_type": "cex_dex_liquidity"},
+        {"company_id": "co-3", "opportunity_type": "crypto_payments_integration"},
+    ]
+    assert [item["opportunity_type"] for item in _filter_opportunity_type(records, "hft")] == ["hft"]
+    assert _filter_opportunity_type(records, None) == records
