@@ -95,19 +95,17 @@ def _discovery_contact_candidates(candidate: dict) -> list[dict]:
     return results
 
 
-def _service_opportunities(market_gap: dict, payment: dict) -> list[dict]:
+def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: dict) -> list[dict]:
     opportunities = []
     for signal in market_gap.get("signals", []):
         if not isinstance(signal, dict):
             continue
         code = signal.get("code")
         if code == "CEX_WIDE_SPREAD_OR_THIN_DEPTH":
-            service = "HFT_AND_MARKET_MAKING"
+            service = "CEX_MARKET_MAKING_AND_LIQUIDITY_MANAGEMENT"
         elif code in {
             "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP",
             "LIMITED_LIQUIDITY_RELATIVE_TO_MARKET_CAP",
-            "HIGH_VOLUME_TO_POOL_LIQUIDITY",
-            "HIGH_DEX_VOLUME_TO_LIQUIDITY",
         }:
             service = "CEX_DEX_LIQUIDITY_PROVISION_AND_MANAGEMENT"
         else:
@@ -120,6 +118,18 @@ def _service_opportunities(market_gap: dict, payment: dict) -> list[dict]:
             "threshold": signal.get("threshold"),
             "evidence_scope": signal.get("evidence_scope"),
             "source_type": "MARKET_DATA", "human_review_required": True,
+        })
+    for finding in liquidity_activity.get("findings", []):
+        if not isinstance(finding, dict) or finding.get("signal_category") != "LIQUIDITY_QUALITY_PROBLEM":
+            continue
+        opportunities.append({
+            "service": "CEX_DEX_LIQUIDITY_PROVISION_AND_MANAGEMENT",
+            "signal_code": "FIRST_PARTY_LIQUIDITY_QUALITY_CONCERN",
+            "severity": "REVIEW",
+            "evidence": finding.get("excerpt"),
+            "source_url": finding.get("source_url"),
+            "source_type": "FIRST_PARTY_MARKET_QUALITY_STATEMENT",
+            "human_review_required": True,
         })
     if payment.get("potential_crypto_payment_integration_fit") is True:
         opportunities.append({
@@ -170,7 +180,7 @@ def research_token_project_prospects(
             liquidity = detect_liquidity_need_candidate(observation, official_website=website)
             hft = assess_hft_first_party_observation(observation, official_website=website)
             payment = assess_crypto_payment_first_party_observation(observation, official_website=website)
-            opportunities = _service_opportunities(market_gap, payment)
+            opportunities = _service_opportunities(market_gap, liquidity, payment)
             contacts = discover_company_contact_channels(
                 official_website=website, company_name=name, max_pages=max_contact_pages,
             ) if opportunities else {"candidate_count": 0, "candidates": [], "pages_inspected": 0, "errors": []}
