@@ -259,6 +259,7 @@ class DuckDuckGoSearchProvider:
             raise ValueError("limit must be an integer from 1 to 20")
 
         failures = 0
+        last_error: WebSearchUnavailable | None = None
         for endpoint, source in (
             (HTML_ENDPOINT, "DuckDuckGo HTML"),
             (LITE_ENDPOINT, "DuckDuckGo Lite"),
@@ -269,9 +270,13 @@ class DuckDuckGoSearchProvider:
                 results = _parse_results(payload, endpoint, source)
                 if results:
                     return results[:limit]
-            except (HTTPError, URLError, TimeoutError, OSError, WebSearchUnavailable):
+            except (HTTPError, URLError, TimeoutError, OSError, WebSearchUnavailable) as exc:
                 failures += 1
+                if isinstance(exc, WebSearchUnavailable):
+                    last_error = exc
         if failures == 2:
+            if last_error is not None:
+                raise last_error
             raise WebSearchUnavailable("Both free DuckDuckGo endpoints were unavailable")
         return []
 
