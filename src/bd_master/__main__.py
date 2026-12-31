@@ -1543,10 +1543,10 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--company-contacts", action="store_true")
     token_discovery.add_argument("--company-payment-research", dest="company_payment_research",
                                  action="store_true", default=True,
-                                 help="Run bounded official payment-page research (default)")
+                                 help="Run bounded payment-platform and crypto-capability research (default)")
     token_discovery.add_argument("--skip-company-payment-research", dest="company_payment_research",
                                  action="store_false",
-                                 help="Skip official payment-page research for this run")
+                                 help="Skip payment-platform and crypto-capability research for this run")
     token_discovery.add_argument("--company-prospects-csv", default=None,
                                  help="Optional CSV export for attributed company prospects and public contact channels")
     token_discovery.add_argument("--output", default=None,
@@ -2550,9 +2550,9 @@ def main(argv: list[str] | None = None) -> None:
                 )
                 for company in company_prospect_report["companies"]:
                     if (company["company_name"].casefold(), company["official_website"].casefold()) == company_key:
-                        company["payment_provider_candidate"] = payment_company["payment_provider_candidate"]
-                        company["potential_crypto_payment_buyer"] = payment_company["potential_crypto_payment_buyer"]
-                        company["buyer_context_candidate"] = payment_company["buyer_context_candidate"]
+                        company["payment_platform_activity_candidate"] = payment_company["payment_platform_activity_candidate"]
+                        company["crypto_payment_support_observed"] = payment_company["crypto_payment_support_observed"]
+                        company["crypto_payment_integration_fit_candidate"] = payment_company["crypto_payment_integration_fit_candidate"]
                         company["crypto_payment_research"] = payment_company
                         break
         report = {
