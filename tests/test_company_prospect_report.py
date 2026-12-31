@@ -58,7 +58,7 @@ def _attributed_candidate(status="MARKET_GAP_RESEARCH_CANDIDATE"):
                 "human_review_required": True,
                 "priority_score": 88,
                 "priority_band": "HIGH",
-                "matched_service_opportunities": ["LIQUIDITY_DEPTH_AND_RISK_MANAGEMENT"],
+                "matched_service_opportunities": ["LIQUIDITY_TURNOVER_CONTEXT_REQUIRES_REVIEW"],
             },
         },
     }
@@ -79,7 +79,7 @@ def test_company_report_aggregates_only_verified_token_attribution_and_requires_
     assert report["company_count"] == 1
     company = report["companies"][0]
     assert company["company_prospect_status"] == "MARKET_GAP_RESEARCH_CANDIDATE"
-    assert company["matched_service_opportunities"] == ["LIQUIDITY_DEPTH_AND_RISK_MANAGEMENT"]
+    assert company["matched_service_opportunities"] == ["LIQUIDITY_TURNOVER_CONTEXT_REQUIRES_REVIEW"]
     assert company["contact_channel_count"] == 1
     assert company["decision_maker_required"] is False
     assert company["decision_maker_found"] is False
