@@ -402,18 +402,16 @@ gh auth status
 If GitHub CLI is missing, unauthenticated, or the supplied label differs from the verified login, the review command fails closed. This is a CLI-level identity binding, not a complete multi-user authorization service: repository methods can still be called directly by trusted Python code, and anyone with unrestricted database-file access can bypass application-level controls. Production deployment must run reviews through a controlled service identity boundary, restrict direct database access, enforce reviewer roles, and retain independently protected audit backups.
 
 
-## External buying-mandate evidence
+## Activity-based service-fit qualification
 
-A token launch, exchange listing, job vacancy, partnership or provider announcement is an activity clue, not proof of a market-quality weakness or service fit. Require source-attributed company identity, actual activity evidence and the relevant metrics before promoting a candidate.
+A token launch, exchange listing, job vacancy, partnership or provider announcement is an activity clue, not proof of a market-quality weakness or service fit. Require source-attributed company identity, relevant activity and the appropriate supporting evidence before promoting a candidate.
 
-BD Master keeps two concepts separate:
+- **HFT:** explicit first-party HFT/low-latency activity plus independent company exchange-account-control and trading-activity evidence from distinct sources.
+- **Market making and CEX/DEX liquidity management:** exact asset, pair, venue and pool observations. First-party claims and turnover ratios are triage context; a separate reviewed market-quality metric is required before service-fit promotion.
+- **Crypto payment integration:** an operating payment/checkout platform with merchant or B2B context. Existing crypto-payment providers are kept distinct. Not observing crypto support in reviewed pages is not proof that support is absent.
+- **Token market-gap observations:** configured market-data thresholds create human-review research candidates only. Verify persistence, executable depth, spreads, slippage, pool scope and issuer/company attribution before treating a candidate as a service opportunity.
 
-- **Automatically qualified prospect:** a verified company with an evidenced business weakness or service opportunity. This is eligible for the lead-generation pipeline under the configured evidence, freshness, identity and service-fit rules. A published RFP or external buying mandate is not required.
-- **Confirmed external buying mandate:** a separate evidence field set only when fresh, source-attributed evidence explicitly shows the company is seeking or procuring an outside provider. Examples include a published RFP, tender, vendor-selection notice, or explicit appointment search.
-
-Generic hiring, token launch/listing, market expansion, product roadmaps, provider-side marketing or a company merely describing its product do not establish a service weakness by themselves. Missing market/product evidence remains unknown; do not infer a gap.
-
-The mandate evidence remains available to downstream prioritisation and reporting. It does not trigger outreach, and it does not become a prerequisite for lead discovery or automatic business-weakness qualification.
+Generic hiring, token launch/listing, market expansion, provider-side marketing or a company merely describing its product do not establish a service weakness by themselves. Missing market/product evidence remains unknown; do not infer a gap.
 
 ## Multi-chain crypto research
 
