@@ -97,3 +97,14 @@ def test_exchange_symbol_attribution_and_market_context_never_create_company_met
 def test_automated_metrics_reject_unknown_pipeline():
     with pytest.raises(ValueError, match="Unsupported"):
         build_automated_commercial_metrics("unknown", [])
+
+def test_cex_dex_liquidity_activity_supports_activity_metric_not_market_quality_need():
+    evidence = [
+        _evidence(
+            "cex_dex_liquidity_management",
+            "Example Exchange provides CEX and DEX liquidity management.",
+        ),
+    ]
+    metrics = build_automated_commercial_metrics("market_making_hft", evidence)
+    assert set(metrics) == {"liquidity_and_trading_activity"}
+    assert metrics["liquidity_and_trading_activity"]["value"] == 70.0
