@@ -163,6 +163,7 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
         "institutional_or_professional_presence": "https://registry.example/entity",
         "commercial_capacity": "https://registry.example/capacity",
         "buying_signals": "https://maker.example/buying",
+        "external_buying_mandate": "https://maker.example/procurement",
     }
     for claim, url in evidence_urls.items():
         add_evidence(repo, company.company_id, claim, url)
@@ -257,6 +258,7 @@ def test_evaluate_ready_excludes_unlinked_payment_activity_without_external_revi
         "verified_payment_activity": "https://payments-registry.example/activity",
         "business_customer_or_merchant_focus": "https://registry.example/company",
         "commercial_capacity": "https://registry.example/financials",
+        "external_buying_mandate": "https://paymaker.example/procurement",
     }
     for claim, url in evidence_sources.items():
         add_evidence(repo, company.company_id, claim, url, pipeline="crypto_payments")

@@ -212,6 +212,9 @@ def _hft_decision_payload(*, independent=False):
         {"claim": "market_making_or_hft_activity", "source_name": "Official site",
          "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Provides market making.", "source_reliability": 0.75},
+        {"claim": "hft_activity", "source_name": "Official site",
+         "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
+         "excerpt": "Runs high-frequency trading strategies.", "source_reliability": 0.75},
         {"claim": "market_quality_need", "source_name": "Official site",
          "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Improves order book depth.", "source_reliability": 0.75},
@@ -220,7 +223,10 @@ def _hft_decision_payload(*, independent=False):
          "excerpt": "Serves institutional clients.", "source_reliability": 0.75},
         {"claim": "buying_signals", "source_name": "Official site",
          "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
-         "excerpt": "Seeking liquidity partners.", "source_reliability": 0.75},
+         "excerpt": "Seeking an external market-making provider.", "source_reliability": 0.75},
+        {"claim": "external_buying_mandate", "source_name": "Official site",
+         "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
+         "excerpt": "Seeking an external market-making provider.", "source_reliability": 0.75},
         {"claim": "commercial_capacity", "source_name": "Official site",
          "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Raised $25 million.", "source_reliability": 0.75},
@@ -414,3 +420,27 @@ def test_vendor_marketing_is_not_a_buyer_mandate():
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "crypto_payment_product_or_infrastructure" in claims
     assert "external_buying_mandate" not in claims
+
+@pytest.mark.parametrize(
+    ("company", "pipeline", "statement"),
+    [
+        (
+            _company(), "market_making_hft",
+            "Example Market Makers is seeking an external market maker for our exchange.",
+        ),
+        (
+            {"company_id": "co-pay", "name": "Example Pay", "website": "https://pay.example"},
+            "crypto_payments",
+            "Example Pay is seeking an external stablecoin payment processor for merchant checkout.",
+        ),
+    ],
+)
+def test_first_party_verification_extracts_explicit_external_buyer_mandates(company, pipeline, statement):
+    result = verify_first_party_page(
+        company,
+        _page(statement, url=company["website"] + "/procurement"),
+        pipeline,
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "external_buying_mandate" in claims

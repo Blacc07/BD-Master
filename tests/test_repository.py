@@ -174,6 +174,14 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
         "source_reliability": 0.95,
         "claim": "buying_signals",
     }
+    source_f = {
+        "source_name": "Official company site",
+        "source_url": "https://example.com/procurement",
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "The company is seeking an external market-making provider.",
+        "source_reliability": 0.95,
+        "claim": "external_buying_mandate",
+    }
     metrics = {
         "liquidity_and_trading_activity": {"value": 85, "source_url": source_b["source_url"], "observed_at": source_b["observed_at"], "method": "Documented internal 30-day scoring rubric"},
         "market_quality_need": {"value": 85, "source_url": source_b["source_url"], "observed_at": source_b["observed_at"], "method": "Documented internal 30-day scoring rubric"},
@@ -192,7 +200,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
             "commercial_capacity": "PASS",
         },
         "commercial_metrics": metrics,
-        "evidence": [source_a, source_b, source_b_independent, source_c, source_d, source_e],
+        "evidence": [source_a, source_b, source_b_independent, source_c, source_d, source_e, source_f],
     }
     payload["evidence"].extend([
         {"source_name":"Exchange registry","source_url":"https://exchange-registry.example/account","observed_at":"2026-12-22T10:00:00+00:00","excerpt":"Registry links company to exchange account.","source_reliability":0.95,"claim":"company_exchange_account_control"},

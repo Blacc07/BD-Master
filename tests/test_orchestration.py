@@ -1345,6 +1345,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
             "market_making_or_hft_activity": "markets",
             "institutional_or_professional_presence": "professional",
             "commercial_capacity": "capacity",
+            "external_buying_mandate": "procurement",
             "company_exchange_account_control": "https://exchange-registry.test/account",
             "verified_company_trading_activity": "https://regulator.test/trading",
         },
@@ -1355,6 +1356,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
             "business_customer_or_merchant_focus": "merchants",
             "verified_payment_activity": "https://payments-registry.test/activity",
             "commercial_capacity": "capacity",
+            "external_buying_mandate": "procurement",
         },
     }
     for pipeline_name, claims in evidence_by_pipeline.items():
