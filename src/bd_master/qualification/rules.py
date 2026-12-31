@@ -6,7 +6,7 @@ from bd_master.models import DecisionStatus, Evidence, Opportunity, Pipeline
 
 PIPELINE_EXCLUDED_EVIDENCE_CLAIMS = MappingProxyType({
     Pipeline.MARKET_MAKING_HFT.value: frozenset({"retail_only_signal", "unsupported_entity"}),
-    Pipeline.CRYPTO_PAYMENTS.value: frozenset({"consumer_only_signal", "unsupported_entity"}),
+    Pipeline.CRYPTO_PAYMENTS.value: frozenset({"consumer_only_signal", "unsupported_entity", "crypto_payment_product_or_infrastructure"}),
 })
 
 
