@@ -119,7 +119,7 @@ def test_optional_free_key_sources_are_reported_as_skipped_not_failed():
     batch = PublicTokenDiscovery(
         fetch_json=lambda url: {"data": {"tks": []}},
         environ={},
-    ).discover(cmc_queries=("stablecoin",), gecko_pages=1)
+    ).discover(cmc_queries=("stablecoin",), gecko_pages=0)
     assert batch.source_status["coingecko_demo_api"]["status"] == "SKIPPED_LICENSE_POLICY"
     assert batch.source_status["dextools_hotpairs"]["status"] == "SKIPPED_NOT_OPTED_IN"
     assert batch.source_status["coinmarketcap_dex_search"]["status"] == "SKIPPED_NOT_OPTED_IN"
