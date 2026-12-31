@@ -32,8 +32,8 @@ _PATTERNS = {
         ),
         "market_making_activity": (
             r"\bmarket[ -]making\b",
-            r"\bmarket[ -]maker\b",
-            r"\bliquidity provider\b",
+            r"\bmarket[ -]makers?\b",
+            r"\bliquidity providers?\b",
             r"\bprovide(?:s|d|ing)? liquidity\b",
             r"\bliquidity provision\b",
         ),
