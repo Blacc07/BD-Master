@@ -12,7 +12,7 @@ from typing import Any
 _RULES = {
     "market_making_hft": {
         "liquidity_and_trading_activity": (("market_making_or_hft_activity", "cex_dex_liquidity_management"), 70, "explicit market-making/HFT or CEX/DEX liquidity-management activity"),
-        "market_quality_need": ("market_quality_need", 70, "explicit market-quality or liquidity-need disclosure"),
+        "market_quality_need": ("market_quality_need", 40, "first-party market-quality concern only; a reviewed market-data metric is required for service-fit promotion"),
         "professional_maturity": ("institutional_or_professional_presence", 65, "explicit professional/institutional presence"),
         "market_expansion_activity": ("market_expansion_activity", 80, "explicit new markets, trading pairs, listings, launches, or relevant team expansion"),
         "ability_to_pay": ("commercial_capacity", 65, "explicit commercial-capacity disclosure"),
@@ -62,11 +62,6 @@ def build_automated_commercial_metrics(
     for metric_name, (claim, base_score, rationale) in rules.items():
         accepted_claims = {claim} if isinstance(claim, str) else set(claim)
         supporting = [item for item in usable if item.get("claim") in accepted_claims]
-        if metric_name == "market_quality_need" and not supporting:
-            # Legacy HFT assessments used explicit market-making activity as the
-            # source for this dimension; retain that path while preferring the
-            # dedicated market-quality claim whenever it exists.
-            supporting = [item for item in usable if item.get("claim") == "market_making_or_hft_activity"]
         if not supporting:
             continue
         supporting.sort(
