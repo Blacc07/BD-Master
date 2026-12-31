@@ -140,6 +140,8 @@ _MARKET_QUALITY = (
 _CEX_DEX_ACTIVITY = (
     r"\bCEX/DEX liquidity management\b",
     r"\b(?:CEX|DEX) liquidity management\b",
+    r"\b(?:manages?|provides?)\b.{0,80}\b(?:CEX|DEX)(?:\s*(?:and|/)\s*(?:CEX|DEX))?\b.{0,40}\bliquidity\b",
+    r"\bliquidity management across (?:CEX|DEX)(?: and (?:CEX|DEX))? venues\b",
     r"\bliquidity management (?:for|across) (?:CEX|DEX|centralized|decentralized) exchanges?\b",
     r"\bcentralized and decentralized exchange liquidity management\b",
 )
