@@ -378,7 +378,7 @@ def test_hiring_and_token_launch_are_activity_signals():
 def test_external_provider_seeking_language_is_not_a_market_activity_signal():
     result = verify_first_party_page(
         _company(),
-        _page("Example Market Makers is seeking external liquidity partners and market makers."),
+        _page("Example Market Makers is seeking an external liquidity provider and market-making partners."),
         "market_making_hft",
         as_of=NOW,
     )
