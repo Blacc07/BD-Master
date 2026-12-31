@@ -98,6 +98,7 @@ def test_company_report_aggregates_only_verified_token_attribution_and_requires_
         "https://api.dexscreener.com/test"
     ]
     assert company["qualification_usable"] is False
+    assert company["human_review_required"] is True
     assert report["market_gap_research_candidate_count"] == 1
 
 
