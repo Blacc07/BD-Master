@@ -98,7 +98,7 @@ def write_company_prospects_csv(
         "service_research_priority_score", "service_research_priority_band",
         "explicit_service_buyer_candidate", "service_provider_or_competitor_candidate",
         "service_opportunity_research",
-        "business_weaknesses", "matched_service_opportunities",
+        "business_weaknesses", "market_gap_evidence", "matched_service_opportunities",
         "contact_channels", "attribution_evidence", "payment_provider_candidate",
         "potential_crypto_payment_buyer", "buyer_context_candidate",
         "crypto_payment_research", "purchase_intent_confirmed",
@@ -111,8 +111,9 @@ def write_company_prospects_csv(
         if not isinstance(company, dict):
             continue
         row = dict(company)
-        for key in ("business_weaknesses", "matched_service_opportunities",
-                    "contact_channels", "attribution_evidence", "crypto_payment_research",
+        for key in ("business_weaknesses", "market_gap_evidence",
+                    "matched_service_opportunities", "contact_channels",
+                    "attribution_evidence", "crypto_payment_research",
                     "service_opportunity_research", "identity_evidence"):
             row[key] = json.dumps(row.get(key, []), ensure_ascii=False)
         writer.writerow(row)
