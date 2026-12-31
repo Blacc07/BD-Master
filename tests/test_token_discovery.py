@@ -350,4 +350,4 @@ def test_optional_key_providers_run_only_after_explicit_opt_in_and_key_presence(
         enable_cmc_api=True, enable_dextools_api=True,
     )
     assert batch.source_status["coinmarketcap_dex_search:ACM"]["status"] == "OK"
-    assert batch.source_status["dextools_hotpairs:ethereum"]["status"] == "OK"
+    assert batch.source_status["dextools_hotpairs:ether"]["status"] == "OK"
