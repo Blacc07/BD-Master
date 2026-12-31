@@ -1020,3 +1020,30 @@ def test_candidate_market_research_keeps_provider_failure_explicit_without_zero_
     assert row["primary_pair"] is None
     assert row["source_failure"]["error_type"] == "TimeoutError"
     assert result["source_failures"][0]["chain_id"] == "ethereum"
+
+
+def test_candidate_market_research_round_robins_networks_under_lookup_cap():
+    class EmptyDex:
+        def fetch_pairs(self, slug, token):
+            return {
+                "observed_at": "2026-12-31T03:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/" + slug,
+                "pairs": [],
+            }
+
+    candidates = [
+        {"chain_id": "solana", "token_address": "So11111111111111111111111111111111111111112"},
+        {"chain_id": "solana", "token_address": "So11111111111111111111111111111111111111113"},
+        {"chain_id": "solana", "token_address": "So11111111111111111111111111111111111111114"},
+        {"chain_id": "ethereum", "token_address": "0x" + "a" * 40},
+        {"chain_id": "bsc", "token_address": "0x" + "b" * 40},
+    ]
+    result = PriorityChainDexResearch(EmptyDex()).research_candidate_market_data(
+        candidates, max_candidates=3,
+    )
+    assert result["researched_candidate_count"] == 3
+    assert result["truncated"] is True
+    assert {row["chain_id"] for row in result["candidates"]} == {
+        "solana", "ethereum", "bsc",
+    }
+    assert result["selection_policy"].startswith("Round-robin")
