@@ -314,6 +314,7 @@ def test_daily_discovery_integrates_bounded_token_and_multichain_research_withou
     assert "--gecko-pages 0" in token_stage
     assert "--max-attribution-seeds 20" in token_stage
     assert "--max-dex-market-candidates 20" in token_stage
+    assert "--skip-dex-market-research" not in token_stage
     assert "--cex-orderbooks" in token_stage
     assert "--company-contacts" in token_stage
     assert "--persist" in token_stage
