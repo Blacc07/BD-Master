@@ -127,8 +127,9 @@ def _review_first_party_verification_on_connection(
             *(
                 {"market_making_or_hft_activity", "market_making_activity", "hft_activity", "cex_dex_liquidity_management", "institutional_or_professional_presence", "market_quality_need", "market_expansion_activity", "commercial_capacity", "company_exchange_symbol_attribution", "company_exchange_account_control", "verified_company_trading_activity"}
                 if pipeline == Pipeline.MARKET_MAKING_HFT.value else
-                {"crypto_payment_product_or_infrastructure", "crypto_payment_integration_intent",
-                 "business_customer_or_merchant_focus", "operational_business", "commercial_capacity", "external_buying_mandate"}
+                {"crypto_payment_product_or_infrastructure", "payment_platform_or_checkout_activity",
+                 "verified_payment_activity", "business_customer_or_merchant_focus",
+                 "operational_business", "commercial_capacity"}
             ),
         }
         source = urlparse(row["source_url"])
@@ -2705,7 +2706,7 @@ class SQLiteRepository:
                             "selection_guidance": (
                                 "Prioritise a published role aligned to this service. "
                                 "Review unreviewed candidates through the authenticated reviewer API. "
-                                "A title alone does not establish buying authority."
+                                "A title alone does not establish decision authority."
                             ),
                         }
                         opportunity_id = hashlib.sha256(
