@@ -837,14 +837,21 @@ def _run_first_party_verification_review(args) -> None:
 
 def _run_submissions(args) -> None:
     submissions = _repository(args).list_submissions(args.pipeline)
+    exports = {}
     if args.export_csv:
         destination = export_submissions(submissions, args.export_csv)
+        exports["csv_path"] = str(destination)
+    if getattr(args, "export_jsonl", None):
+        destination = export_submissions_jsonl(submissions, args.export_jsonl)
+        exports["jsonl_path"] = str(destination)
+    if exports:
         result = {
             "exported": True,
-            "path": str(destination),
             "submission_count": len(submissions),
             "decision_makers_exported": sum(item.get("decision_maker_count", 0) for item in submissions),
             "outreach_sent": False,
+            "outreach_authorized": False,
+            **exports,
         }
     else:
         result = submissions
@@ -1509,6 +1516,7 @@ def build_parser() -> argparse.ArgumentParser:
     submissions.add_argument("--db", default="bd_master.sqlite3")
     submissions.add_argument("--pipeline", choices=[p.value for p in Pipeline])
     submissions.add_argument("--export-csv", help="Write the latest qualified internal submissions to this CSV path")
+    submissions.add_argument("--export-jsonl", help="Write complete qualified lead records as JSON Lines")
 
     service_prospects = subparsers.add_parser(
         "service-prospects",
@@ -1516,7 +1524,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     service_prospects.add_argument("--db", default="bd_master.sqlite3")
     service_prospects.add_argument("--pipeline", choices=[p.value for p in Pipeline])
+    service_prospects.add_argument("--opportunity-type", choices=["hft", "market_making", "cex_dex_liquidity", "crypto_payments_integration"])
     service_prospects.add_argument("--export-csv", help="Export service-specific prospect candidates to CSV")
+    service_prospects.add_argument("--export-jsonl", help="Export one service-specific prospect opportunity per JSON Lines row")
     service_prospects.add_argument("--research-contacts", action="store_true", help="Fetch one official team page per eligible company and save unreviewed public contact candidates")
     service_prospects.add_argument("--max-contact-companies", type=int, default=10, help="Maximum unique companies for optional contact research (1-50)")
     service_prospects.add_argument("--fail-on-error", action="store_true", help="Exit non-zero after emitting the report if prospect evaluation or contact research has errors")
