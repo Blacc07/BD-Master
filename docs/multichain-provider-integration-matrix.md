@@ -45,13 +45,18 @@ This matrix distinguishes code integration from operational and legal approval. 
 6. Before production use, an operator must record a dated review of each provider's official terms, quotas, attribution, retention and commercial-use permission. If terms are ambiguous, disable that provider for production and use another permitted source.
 7. Do not advertise 30-day historical coverage until the application has collected and retained at least 30 days of timestamped observations or has a permitted historical source. Current rolling 24-hour aggregates are not historical candles.
 
-## Next engineering work
+## Remaining engineering and operational work
 
-- Add TRC-20 contract metadata and read-only supply/balance observations with strict address and ABI validation.
-- Add TON Jetton master metadata and supply observations with exact master-address identity.
-- Add operator-invoked snapshot collection with caching, bounded requests, explicit cadence and per-provider backoff.
-- Validate all source responses in live smoke tests; keep those tests opt-in and safe for shared public endpoints.
-- Integrate market evidence into the existing service-specific qualification pipeline only after independent project/company identity and commercial buying signals are present.
+The following capabilities are already implemented in the current main tree and should not be treated as unbuilt tasks: TRC-20 contract metadata and raw supply reads; TON Jetton master metadata and raw supply reads; bounded operator-invoked market snapshot collection; and normalized DEX observation persistence.
+
+The remaining work is primarily acceptance and measured coverage:
+
+- Run the manual live-source smoke workflow and retain per-provider success, throttle, empty-result and error evidence.
+- Complete dated provider-terms, quota, attribution, retention and commercial-use reviews before enabling each provider for production.
+- Expand actual metric coverage beyond the 13 priority networks only when a free public adapter, exact-identity validation, rate-limit handling and regression tests exist. A registry entry is not an integrated adapter.
+- Accumulate historical observations through operator-controlled collection; do not claim historical coverage until timestamps demonstrate it.
+- Keep observations unverified until exact asset identity and source provenance are established. Attach token-level market gaps to companies only after first-party chain-and-contract attribution; never infer a missing payment capability or buying mandate from absent data.
+- Complete the four-opportunity real-prospect shadow trial and reconcile lead exports against evidence and qualification decisions.
 
 
 ### TRON TRC-20 and TON Jetton contract reads
