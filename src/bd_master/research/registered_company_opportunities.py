@@ -62,6 +62,8 @@ def research_registered_company_services(
             "pages_fetched": 0,
             "pages_assessed": 0,
             "hft_activity_findings": [],
+            "market_making_activity_findings": [],
+            "other_trading_activity_findings": [],
             "market_quality_findings": [],
             "market_expansion_findings": [],
             "payment_platform_activity_findings": [],
@@ -93,15 +95,32 @@ def research_registered_company_services(
                     try:
                         if category == "market_activity":
                             hft = assess_hft_first_party_observation(obs, official_website=website)
-                            if hft["findings"]:
-                                item["hft_activity_findings"].append({
-                                    "source_url": hft["source_url"],
-                                    "page_title": hft["page_title"],
-                                    "retrieved_at": hft["retrieved_at"],
-                                    "assessment": hft["assessment"],
-                                    "findings": hft["findings"],
-                                    "qualification_usable": False,
-                                })
+                            hft_findings = [
+                                finding for finding in hft["findings"]
+                                if finding.get("activity_category") == "HIGH_FREQUENCY_TRADING"
+                            ]
+                            market_making_findings = [
+                                finding for finding in hft["findings"]
+                                if finding.get("activity_category") in {"MARKET_MAKING", "LIQUIDITY_PROVISION"}
+                            ]
+                            other_trading_findings = [
+                                finding for finding in hft["findings"]
+                                if finding.get("activity_category") in {"PROPRIETARY_TRADING", "ELECTRONIC_TRADING"}
+                            ]
+                            for key, selected in (
+                                ("hft_activity_findings", hft_findings),
+                                ("market_making_activity_findings", market_making_findings),
+                                ("other_trading_activity_findings", other_trading_findings),
+                            ):
+                                if selected:
+                                    item[key].append({
+                                        "source_url": hft["source_url"],
+                                        "page_title": hft["page_title"],
+                                        "retrieved_at": hft["retrieved_at"],
+                                        "assessment": hft["assessment"],
+                                        "findings": selected,
+                                        "qualification_usable": False,
+                                    })
                             liquidity = detect_liquidity_need_candidate(obs, official_website=website)
                             for finding in liquidity["findings"]:
                                 category_name = finding.get("signal_category")
@@ -150,6 +169,12 @@ def research_registered_company_services(
                 item["source_status"] = "OK"
 
         item["hft_activity_observed"] = bool(item["hft_activity_findings"])
+        item["market_making_activity_observed"] = bool(item["market_making_activity_findings"])
+        item["other_trading_activity_observed"] = bool(item["other_trading_activity_findings"])
+        item["trading_activity_observed"] = bool(
+            item["hft_activity_findings"] or item["market_making_activity_findings"]
+            or item["other_trading_activity_findings"]
+        )
         item["market_quality_concern_observed"] = bool(item["market_quality_findings"])
         item["market_expansion_activity_observed"] = bool(item["market_expansion_findings"])
         item["payment_platform_activity_observed"] = bool(item["payment_platform_activity_findings"])
@@ -164,11 +189,7 @@ def research_registered_company_services(
         )
         item["service_provider_or_competitor_candidate"] = bool(
             item["crypto_payment_support_observed"]
-            or any(
-                finding.get("direct_market_making_language")
-                for entry in item["hft_activity_findings"]
-                for finding in entry.get("findings", [])
-            )
+            or item["market_making_activity_observed"]
         )
         item["business_weaknesses"] = [
             {
@@ -197,10 +218,10 @@ def research_registered_company_services(
         item["research_priority_band"] = "HIGH" if priority >= 50 else "MEDIUM" if priority >= 30 else "LOW" if priority else "UNRANKED"
         item["research_priority_reason"] = (
             "First-party market-quality concern requiring market-data corroboration" if item["market_quality_concern_observed"] else
-            "First-party trading activity requiring independent company and market verification" if item["hft_activity_observed"] else
+            "First-party HFT activity requiring independent company-account and trading verification" if item["hft_activity_observed"] else
             "Operating B2B payment platform with crypto support not observed in bounded review; full product-documentation review required" if item["integration_fit_review_candidates"] else
             "Market expansion activity; no market weakness inferred" if item["market_expansion_activity_observed"] else
-            "Existing service-provider activity; review as provider/competitor, not an integration gap" if item["service_provider_or_competitor_candidate"] else
+            "Existing market-making or crypto-payment provider activity; review as provider/competitor, not as an assumed customer" if item["service_provider_or_competitor_candidate"] else
             "No relevant first-party activity found in pages reviewed"
         )
         item["missing_capability_inferred"] = False
