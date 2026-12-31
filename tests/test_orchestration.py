@@ -1343,6 +1343,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
         Pipeline.MARKET_MAKING_HFT.value: {
             "company_identity_and_first_party_presence": "identity",
             "market_making_or_hft_activity": "markets",
+            "market_quality_need": "markets",
             "institutional_or_professional_presence": "professional",
             "commercial_capacity": "capacity",
             "company_exchange_account_control": "https://exchange-registry.test/account",
@@ -1371,7 +1372,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
     metric_sources = {
         Pipeline.MARKET_MAKING_HFT.value: {
             "liquidity_and_trading_activity": ("market_making_or_hft_activity", "markets"),
-            "market_quality_need": ("market_making_or_hft_activity", "markets"),
+            "market_quality_need": ("market_quality_need", "markets"),
             "professional_maturity": ("institutional_or_professional_presence", "professional"),
         },
         Pipeline.CRYPTO_PAYMENTS.value: {
