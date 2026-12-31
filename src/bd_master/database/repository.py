@@ -4706,6 +4706,8 @@ class SQLiteRepository:
                    WHERE company_id=? AND service_id=? AND signal_type=? AND source_url=? AND source_excerpt=?""",
                 (company_id, service_id, signal_type, source_url, excerpt.strip()),
             ).fetchone()
+            if row is None:
+                raise RuntimeError("Commercial signal insert was ignored by an unrelated database constraint")
             return int(row["signal_record_id"])
 
     def list_commercial_signal_candidates(self, company_id: str) -> list[dict]:
