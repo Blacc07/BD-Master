@@ -119,6 +119,7 @@ def test_optional_free_key_sources_are_reported_as_skipped_not_failed():
     assert batch.source_status["coingecko_demo_api"]["status"] == "SKIPPED_LICENSE_POLICY"
     assert batch.source_status["dextools_hotpairs"]["status"] == "SKIPPED_NOT_OPTED_IN"
     assert batch.source_status["coinmarketcap_dex_search"]["status"] == "SKIPPED_NOT_OPTED_IN"
+    assert batch.source_status["geckoterminal_new_pools"]["status"] == "SKIPPED_NOT_OPTED_IN"
 
 
 def test_pumpfun_recent_tokens_preserve_only_reported_values_without_fabricating_liquidity():
