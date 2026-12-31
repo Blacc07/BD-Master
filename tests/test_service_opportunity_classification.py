@@ -46,3 +46,17 @@ def test_market_making_hft_opportunities_are_distinct_and_activity_based():
         "CEX/DEX liquidity management opportunity",
     } <= titles
     assert all(item["evidence_source"] for item in opportunities)
+
+def test_payment_platform_activity_creates_reviewable_integration_fit_not_buyer_opportunity():
+    evidence = [{
+        "claim": "payment_platform_or_checkout_activity",
+        "source_url": "https://example.com/payments",
+        "excerpt": "Example operates merchant checkout and payment gateway infrastructure.",
+    }]
+    opportunities = build_business_opportunities({
+        "pipeline": "crypto_payments", "evidence": evidence,
+    })
+    assert len(opportunities) == 1
+    assert opportunities[0]["opportunity"] == "Crypto payment integration fit for an existing payment platform"
+    assert "must be checked separately" in opportunities[0]["rationale"]
+    assert opportunities[0]["evidence_source"] == "https://example.com/payments"
