@@ -51,7 +51,7 @@ def _attributed_candidate(status="MARKET_GAP_RESEARCH_CANDIDATE"):
                 "observed_value": 9.0,
                 "threshold": "reported 24h volume / reported individual-pool liquidity >= 5x",
                 "interpretation": "High turnover relative to the observed pool; validate slippage and persistence.",
-                "service_opportunity": "LIQUIDITY_DEPTH_AND_RISK_MANAGEMENT",
+                "service_opportunity": "LIQUIDITY_TURNOVER_CONTEXT_REQUIRES_REVIEW",
             }],
             "automated_prospect_decision": {
                 "status": status,
