@@ -32,6 +32,7 @@ MAX_EVIDENCE_AGE = {
     "operational_business": timedelta(days=180),
     "crypto_payment_product_or_infrastructure": timedelta(days=90),
     "crypto_payment_integration_intent": timedelta(days=90),
+    "payment_platform_or_checkout_activity": timedelta(days=90),
     "verified_payment_activity": timedelta(days=90),
     "business_customer_or_merchant_focus": timedelta(days=180),
     "commercial_capacity": timedelta(days=180),
@@ -56,7 +57,7 @@ CHECK_EVIDENCE_CLAIMS = {
     },
     "crypto_payments": {
         "operational_business": "operational_business",
-        "genuine_payment_use_case": "crypto_payment_integration_intent",
+        "genuine_payment_use_case": "payment_platform_or_checkout_activity",
         "business_customer_or_merchant_focus": "business_customer_or_merchant_focus",
         "commercial_capacity": "commercial_capacity",
     },
@@ -74,7 +75,7 @@ METRIC_EVIDENCE_CLAIMS = {
         "operational_maturity": {"operational_business"},
         "payment_activity": {"verified_payment_activity"},
         "expansion_and_adoption": {"business_customer_or_merchant_focus"},
-        "crypto_payment_fit": {"crypto_payment_product_or_infrastructure", "crypto_payment_integration_intent"},
+        "crypto_payment_fit": {"payment_platform_or_checkout_activity", "business_customer_or_merchant_focus"},
         "ability_to_pay": {"commercial_capacity"},
     },
 }
