@@ -12,8 +12,11 @@ def test_main_cli_exposes_token_discovery_with_safe_defaults():
     assert args.attribution_evidence is None
     assert args.company_contacts is False
     assert args.max_attribution_seeds == 20
+    assert args.max_dex_market_candidates == 20
+    assert args.skip_dex_market_research is False
     assert args.enable_cmc_api is False
     assert args.enable_dextools_api is False
+    assert args.max_dex_market_candidates == 20
 
 
 def test_main_cli_accepts_multiple_token_search_queries():
