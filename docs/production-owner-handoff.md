@@ -2,6 +2,20 @@
 
 ## Current release-candidate integration — 31 December 2026
 
+## Owner-approved enrichment cadence — 31 December 2026
+
+The owner has explicitly approved a bounded two-hour Daily Discovery schedule. PR #131 implements this operating model:
+
+- The encrypted SQLite database contains a persistent token/project enrichment basket.
+- A scheduled run executes every two hours (UTC) and enriches no more than 20 pending projects.
+- Projects remain pending until their enrichment report is successfully generated; enriched projects are not requeued when rediscovered.
+- When the basket is empty, the next run refills it from configured discovery routes before claiming up to 20 projects.
+- Other workflows remain manual. This schedule does not enable prospect outreach, trading, custody, payment execution or the reviewer API.
+- Telegram bot token and destination ID are mandatory protected environment secrets; missing values fail preflight.
+
+This owner-approved cadence supersedes older statements in this handoff that discovery must remain manual-only or that all schedules must remain disabled. The remaining production acceptance, backup, source-terms and owner-approval gates still apply.
+
+
 PR [#118](https://github.com/Blacc07/BD-Master/pull/118) is merged into `main` as commit `c1596fe999a41a5c994524ea48071c7e4420e97a`.
 
 - Exact PR head: `a12c8127e05ed2420aa0da7ccb03126b1c0abdb8`.

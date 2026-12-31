@@ -79,7 +79,7 @@ def test_project_research_errors_are_privacy_safe(monkeypatch):
     ))
     report = research.research_token_project_prospects([_candidate()])
     assert report["errors"] == [{
-        "token_symbol": "EXM", "stage": "TOKEN_PROJECT_RESEARCH", "error_type": "RuntimeError",
+        "token_symbol": "EXM", "stage": "FIRST_PARTY_RESEARCH", "error_type": "RuntimeError",
     }]
     assert "private URL" not in str(report)
 
@@ -112,3 +112,55 @@ def test_official_website_link_is_preferred_over_chart_page_url():
 def test_chart_page_is_not_accepted_as_official_project_website():
     candidate = {"project_url": "https://dexscreener.com/ethereum/0x123"}
     assert research._project_url(candidate) is None
+
+
+def test_market_data_can_surface_a_prospect_without_an_official_website(monkeypatch):
+    candidate = {
+        "token_name": "No Homepage Project",
+        "token_symbol": "NHP",
+        "chain_id": "eip155:1",
+        "token_address": "0x" + "c" * 40,
+        "project_url": "https://dexscreener.com/ethereum/0x123",
+        "observed_at": "2026-12-31T10:00:00+00:00",
+        "source_urls": ["https://api.dexscreener.com/latest/dex/tokens/0x123"],
+        "links": [{"type": "telegram", "url": "https://t.me/nohomepage"}],
+        "market_observations": {
+            "market_cap_usd": 50_000_000,
+            "dex_pool_liquidity_usd": 10_000,
+            "dex_pool_volume_24h_usd": 20_000,
+        },
+    }
+    monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: (
+        (_ for _ in ()).throw(AssertionError("No website should be fetched"))
+    ))
+    report = research.research_token_project_prospects([candidate])
+    assert report["projects_researched"] == 1
+    assert report["official_website_count"] == 0
+    assert report["missing_official_website_count"] == 1
+    assert report["prospect_count"] == 1
+    prospect = report["prospects"][0]
+    assert prospect["service_opportunities"][0]["service"] == "CEX_DEX_LIQUIDITY_PROVISION_AND_MANAGEMENT"
+    assert prospect["public_contacts"][0]["channel_value"] == "https://t.me/nohomepage"
+    assert prospect["first_party_research"]["status"] == "NO_OFFICIAL_WEBSITE_IN_DISCOVERY_METADATA"
+    assert prospect["qualification_usable"] is False
+    assert prospect["outreach_sent"] is False
+
+
+def test_market_data_prospect_survives_first_party_website_fetch_failure(monkeypatch):
+    candidate = _candidate()
+    monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: (
+        (_ for _ in ()).throw(RuntimeError("private request URL"))
+    ))
+    report = research.research_token_project_prospects([candidate])
+    assert report["prospect_count"] == 1
+    assert report["projects"][0]["official_website_status"] == "FETCH_FAILED"
+    assert report["projects"][0]["service_opportunities"][0]["service"] == "CEX_MARKET_MAKING_AND_LIQUIDITY_MANAGEMENT"
+    assert report["errors"] == [{
+        "token_symbol": "EXM", "stage": "FIRST_PARTY_RESEARCH", "error_type": "RuntimeError",
+    }]
+
+
+def test_project_research_candidate_limit_is_bounded_to_twenty():
+    import pytest
+    with pytest.raises(ValueError, match="between 1 and 20"):
+        research.research_token_project_prospects([], max_candidates=21)

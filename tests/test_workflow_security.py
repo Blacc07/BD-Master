@@ -12,7 +12,7 @@ def test_daily_discovery_is_bound_to_protected_main_environment():
     assert "secrets.BD_MASTER_STATE_KEY" not in workflow
     assert "github.ref_name" not in workflow
     assert "workflow_dispatch:" in workflow
-    assert "schedule:" not in workflow
+    assert 'cron: "0 */2 * * *"' in workflow
     assert "cron: '17 6 * * *'" not in workflow
 
 
@@ -106,6 +106,9 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     assert "BD_MASTER_ANALYST_KEY" not in workflow
     assert "BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}" in workflow
     assert "BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}" in workflow
+    preflight = workflow.split("Validate all production secrets before any discovery or state mutation", 1)[1].split("Install BD Master", 1)[0]
+    assert "BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}" in preflight
+    assert "BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}" in preflight
     assert "Validate all production secrets before any discovery or state mutation" in workflow
     assert "python scripts/validate_production_secrets.py" in workflow
     assert "Discover tokens and research project weaknesses without company identity" in workflow
@@ -183,7 +186,8 @@ def test_zero_budget_batch_release_defers_hosted_reviewer_api_and_paid_services(
     readme = Path("README.md").read_text()
     operating_model = Path("docs/zero-budget-operating-model.md").read_text()
     owner_handoff = Path("docs/production-owner-handoff.md").read_text()
-    assert "manually dispatched batch application" in readme
+    assert "scheduled, hostless batch application" in readme
+    assert "every two hours" in readme
     assert "not an always-on SaaS service" in operating_model
     assert "VPS" in operating_model
     assert "BD_REVIEW_API_ENABLED must remain false" in owner_handoff
@@ -193,13 +197,12 @@ def test_zero_budget_batch_release_defers_hosted_reviewer_api_and_paid_services(
     assert "no outreach" in owner_handoff
 
 
-def test_first_release_workflows_remain_manual_and_schedules_disabled():
-    for name in (
-        "daily-discovery.yml",
-        "restore-drill.yml",
-        "live-smoke.yml",
-        "feed-health.yml",
-    ):
+def test_daily_discovery_is_scheduled_and_other_first_release_workflows_remain_manual():
+    daily = Path(".github/workflows/daily-discovery.yml").read_text()
+    assert "workflow_dispatch:" in daily
+    assert 'cron: "0 */2 * * *"' in daily
+
+    for name in ("restore-drill.yml", "live-smoke.yml", "feed-health.yml"):
         workflow = Path(".github/workflows", name).read_text()
         assert "workflow_dispatch:" in workflow
         assert "schedule:" not in workflow
@@ -216,6 +219,9 @@ def test_daily_discovery_runs_token_project_prospecting_and_encrypts_its_reports
     assert "python -m bd_master token-discovery" in stage
     assert "--gecko-pages 3" in stage
     assert "--max-dex-market-candidates 20" in stage
+    assert "--max-project-research-candidates 20" in stage
+    assert "--basket" in stage
+    assert 'cron: "0 */2 * * *"' in workflow
     assert "--cex-orderbooks" in stage
     assert "--persist" in stage
     assert "token-discovery-run-report.json" in stage

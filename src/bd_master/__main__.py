@@ -9,6 +9,8 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
+from types import SimpleNamespace
 from pathlib import Path
 
 from bd_master.database.repository import SQLiteRepository
@@ -59,6 +61,11 @@ from bd_master.new_company_research import research_candidate as research_new_co
 from bd_master.sources.token_discovery import PublicTokenDiscovery, DEFAULT_CMC_QUERIES
 from bd_master.token_discovery_cli import write_json_output
 from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events, link_token_candidate_to_company, list_token_candidate_company_links
+from bd_master.token_enrichment_queue import (
+    enqueue_token_candidates, pending_token_candidate_count,
+    claim_token_candidate_batch, complete_token_candidate_batch,
+    token_enrichment_queue_status,
+)
 from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
 from bd_master.token_project_prospecting import research_token_project_prospects
 from bd_master.research.contact_discovery import discover_company_contact_channels
@@ -1527,6 +1534,8 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="GeckoTerminal pages to fetch (0 disables; 1–10 opt-in)")
     token_discovery.add_argument("--max-dex-market-candidates", type=int, default=20,
                                  help="Maximum exact-address DEX pair lookups (1–50)")
+    token_discovery.add_argument("--max-project-research-candidates", type=int, default=20,
+                                 help="Maximum projects to enrich from the persistent basket per run (1–20)")
     token_discovery.add_argument("--skip-dex-market-research", action="store_true",
                                  help="Skip exact-address DEX pool metric research")
     token_discovery.add_argument("--cex-orderbooks", action="store_true")
@@ -1542,10 +1551,12 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="SQLite database used with --persist")
     token_discovery.add_argument("--persist", action="store_true",
                                  help="Save deduplicated token observations to the review-only queue")
+    token_discovery.add_argument("--basket", action="store_true",
+                                 help="Enrich up to 20 pending projects from the persistent SQLite basket; discover only when empty")
     token_discovery.add_argument("--fail-on-source-error", action="store_true")
 
     token_candidates = subparsers.add_parser(
-        "token-candidates", help="List token discoveries awaiting company identity review"
+        "token-candidates", help="List discovered token projects awaiting human review"
     )
     token_candidates.add_argument("--db", default="bd_master.sqlite3")
     token_candidates.add_argument("--limit", type=int, default=100)
@@ -2382,13 +2393,55 @@ def main(argv: list[str] | None = None) -> None:
             parser.error("--gecko-pages must be between 0 and 10")
         if not 1 <= args.max_dex_market_candidates <= 50:
             parser.error("--max-dex-market-candidates must be between 1 and 50")
-        batch = PublicTokenDiscovery().discover(
-            search_queries=tuple(args.query),
-            gecko_pages=args.gecko_pages,
-            cmc_queries=tuple(args.cmc_query) if args.cmc_query else DEFAULT_CMC_QUERIES,
-            enable_cmc_api=args.enable_cmc_api,
-            enable_dextools_api=args.enable_dextools_api,
-        )
+        if not 1 <= args.max_project_research_candidates <= 20:
+            parser.error("--max-project-research-candidates must be between 1 and 20")
+        if args.basket and not args.persist:
+            parser.error("--basket requires --persist so the candidate basket survives workflow runs")
+
+        queue_claim = None
+        queue_discovery = None
+        initial_persistence = None
+        if args.basket:
+            if pending_token_candidate_count(args.db) == 0:
+                discovered_batch = PublicTokenDiscovery().discover(
+                    search_queries=tuple(args.query),
+                    gecko_pages=args.gecko_pages,
+                    cmc_queries=tuple(args.cmc_query) if args.cmc_query else DEFAULT_CMC_QUERIES,
+                    enable_cmc_api=args.enable_cmc_api,
+                    enable_dextools_api=args.enable_dextools_api,
+                )
+                queue_discovery = enqueue_token_candidates(
+                    args.db, discovered_batch.candidates, discovered_at=discovered_batch.observed_at,
+                )
+                initial_persistence = persist_token_candidates(
+                    args.db, discovered_batch.candidates, observed_at=discovered_batch.observed_at,
+                )
+                queue_observed_at = discovered_batch.observed_at
+                queue_source_status = discovered_batch.source_status
+            else:
+                queue_observed_at = datetime.now(timezone.utc).isoformat()
+                queue_source_status = {
+                    "persistent_candidate_basket": {
+                        "status": "REUSED_PENDING",
+                        "pending_before_claim": pending_token_candidate_count(args.db),
+                    },
+                }
+            queue_claim = claim_token_candidate_batch(
+                args.db, limit=args.max_project_research_candidates,
+            )
+            batch = SimpleNamespace(
+                candidates=queue_claim["candidates"],
+                observed_at=queue_observed_at,
+                source_status=queue_source_status,
+            )
+        else:
+            batch = PublicTokenDiscovery().discover(
+                search_queries=tuple(args.query),
+                gecko_pages=args.gecko_pages,
+                cmc_queries=tuple(args.cmc_query) if args.cmc_query else DEFAULT_CMC_QUERIES,
+                enable_cmc_api=args.enable_cmc_api,
+                enable_dextools_api=args.enable_dextools_api,
+            )
         dex_market_research = None
         dex_market_candidates_enriched = 0
         if not args.skip_dex_market_research:
@@ -2412,13 +2465,17 @@ def main(argv: list[str] | None = None) -> None:
                 batch.candidates, cex_report, observed_at=batch.observed_at,
             )
         project_prospect_report = research_token_project_prospects(
-            batch.candidates, max_candidates=min(args.max_dex_market_candidates, 20),
+            batch.candidates, max_candidates=args.max_project_research_candidates,
         )
-        persistence = None
-        if args.persist:
-            persistence = persist_token_candidates(
+        persistence = initial_persistence
+        if args.persist and batch.candidates:
+            updated_persistence = persist_token_candidates(
                 args.db, batch.candidates, observed_at=batch.observed_at,
             )
+            persistence = {
+                "discovery_batch": initial_persistence,
+                "enrichment_batch": updated_persistence,
+            } if initial_persistence is not None else updated_persistence
         report = {
             "observed_at": batch.observed_at,
             "candidate_count": len(batch.candidates),
@@ -2430,6 +2487,13 @@ def main(argv: list[str] | None = None) -> None:
             "token_project_prospect_research": project_prospect_report,
             "candidates": batch.candidates,
             "persistence": persistence,
+            "enrichment_queue": {
+                "enabled": bool(args.basket),
+                "claimed_count": queue_claim["claimed_count"] if queue_claim else 0,
+                "pending_remaining": queue_claim["pending_remaining"] if queue_claim else None,
+                "discovery_refill": queue_discovery,
+                "status_before_completion": token_enrichment_queue_status(args.db) if args.basket else None,
+            },
             "safety": {
                 "read_only_sources": True,
                 "paid_services_required": False,
@@ -2450,12 +2514,33 @@ def main(argv: list[str] | None = None) -> None:
         if args.output:
             try:
                 destination = write_json_output(args.output, rendered, overwrite=args.overwrite)
+                if queue_claim and queue_claim["queue_ids"]:
+                    complete_token_candidate_batch(
+                        args.db, queue_claim["queue_ids"],
+                        result_by_identity={
+                            f"{item.get('chain_id', '').lower()}:{str(item.get('token_address', '')).lower() if str(item.get('token_address', '')).startswith('0x') else str(item.get('token_address', ''))}": item
+                            for item in project_prospect_report.get("projects", [])
+                            if item.get("chain_id") and item.get("token_address")
+                        },
+                    )
             except (OSError, ValueError) as exc:
                 parser.error(str(exc))
-            print(json.dumps({"output": str(destination),
-                              "candidate_count": len(batch.candidates)}))
+            print(json.dumps({
+                "output": str(destination),
+                "candidate_count": len(batch.candidates),
+                "projects_researched": project_prospect_report.get("projects_researched", 0),
+                "official_website_count": project_prospect_report.get("official_website_count", 0),
+                "missing_official_website_count": project_prospect_report.get("missing_official_website_count", 0),
+                "first_party_pages_fetched": project_prospect_report.get("first_party_pages_fetched", 0),
+                "prospects_found": project_prospect_report.get("prospect_count", 0),
+                "contact_channels_found": project_prospect_report.get("contact_channels_found", 0),
+                "research_errors": len(project_prospect_report.get("errors", [])),
+                "service_opportunity_counts": project_prospect_report.get("service_opportunity_counts", {}),
+            }, sort_keys=True))
         else:
             print(rendered)
+            if queue_claim and queue_claim["queue_ids"]:
+                complete_token_candidate_batch(args.db, queue_claim["queue_ids"])
         if args.fail_on_source_error and (
             any(item.get("status") == "UNAVAILABLE" for item in batch.source_status.values())
             or bool(dex_market_research and dex_market_research.get("source_failures"))

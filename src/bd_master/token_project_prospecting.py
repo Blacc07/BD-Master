@@ -150,92 +150,190 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
 def research_token_project_prospects(
     candidates: list[dict], *, max_candidates: int = 20, max_contact_pages: int = 3,
 ) -> dict:
-    """Research discovered token projects and return evidence-backed review candidates."""
+    """Research market activity first; a missing website never suppresses market evidence."""
     if not isinstance(candidates, list):
         raise ValueError("candidates must be a list")
-    if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 100:
-        raise ValueError("max_candidates must be between 1 and 100")
+    if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 20:
+        raise ValueError("max_candidates must be between 1 and 20")
     if isinstance(max_contact_pages, bool) or not isinstance(max_contact_pages, int) or not 1 <= max_contact_pages <= 5:
         raise ValueError("max_contact_pages must be between 1 and 5")
 
+    selected = [item for item in candidates[:max_candidates] if isinstance(item, dict)]
     projects, errors = [], []
-    for candidate in candidates[:max_candidates]:
-        if not isinstance(candidate, dict):
-            continue
+    website_count = 0
+    first_party_pages_fetched = 0
+    contact_channels_found = 0
+
+    for candidate in selected:
         name, website = _project_name(candidate), _project_url(candidate)
-        if not website:
-            errors.append({"token_symbol": candidate.get("token_symbol"),
-                           "stage": "PROJECT_WEBSITE", "error_type": "MissingProjectWebsite"})
-            continue
+        if website:
+            website_count += 1
+
+        # Exact-address market observations are assessed independently of any
+        # website or company attribution. This keeps the workflow identity-free.
         try:
-            market_gap = detect_market_gap_signals(candidate, observed_at=candidate.get("observed_at"))
-            page = inspect_first_party_page(website, website, purpose="company")
-            observation = {
-                "purpose": "company", "source_url": page["source_url"],
-                "page_title": page.get("page_title") or name,
-                "extracted_text": page.get("text", ""),
-                "retrieved_at": page["retrieved_at"],
-                "status": "UNREVIEWED", "qualification_effect": "NONE",
-            }
-            liquidity = detect_liquidity_need_candidate(observation, official_website=website)
-            hft = assess_hft_first_party_observation(observation, official_website=website)
-            payment = assess_crypto_payment_first_party_observation(observation, official_website=website)
-            opportunities = _service_opportunities(market_gap, liquidity, payment)
-            contacts = discover_company_contact_channels(
-                official_website=website, company_name=name, max_pages=max_contact_pages,
-            ) if opportunities else {"candidate_count": 0, "candidates": [], "pages_inspected": 0, "errors": []}
-            public_contacts = contacts.get("candidates", []) + _discovery_contact_candidates(candidate)
-            deduplicated_contacts = []
-            seen_contacts = set()
-            for contact in public_contacts:
-                key = (contact.get("channel_type"), str(contact.get("channel_value", "")).casefold())
-                if key not in seen_contacts:
-                    seen_contacts.add(key)
-                    deduplicated_contacts.append(contact)
-            projects.append({
-                "project_name": name, "token_symbol": candidate.get("token_symbol"),
-                "chain_id": candidate.get("chain_id"), "token_address": candidate.get("token_address"),
-                "official_website": website, "market_source_urls": candidate.get("source_urls", []),
-                "market_observations": candidate.get("market_observations", {}),
-                "market_observed_at": candidate.get("observed_at"),
-                "first_party_research": {
-                    "source_url": page["source_url"], "page_title": page.get("page_title", ""),
-                    "retrieved_at": page["retrieved_at"], "liquidity_activity": liquidity,
-                    "hft_activity": hft, "crypto_payment_activity": payment,
-                },
-                "market_gap_assessment": market_gap, "service_opportunities": opportunities,
-                "public_contacts": deduplicated_contacts,
-                "contact_research": {
-                    "candidate_count": len(deduplicated_contacts),
+            market_gap = detect_market_gap_signals(
+                candidate, observed_at=candidate.get("observed_at"),
+            )
+        except Exception as exc:
+            market_gap = {"status": "MARKET_DATA_RESEARCH_FAILED", "signals": [],
+                          "error_type": type(exc).__name__}
+            errors.append({
+                "token_symbol": candidate.get("token_symbol"),
+                "stage": "MARKET_DATA_RESEARCH", "error_type": type(exc).__name__,
+            })
+
+        page = None
+        liquidity = {"findings": [], "status": "NOT_RUN"}
+        hft = {"findings": [], "status": "NOT_RUN"}
+        payment = {"findings": [], "potential_crypto_payment_integration_fit": False,
+                   "status": "NOT_RUN"}
+        first_party_status = "NO_OFFICIAL_WEBSITE_IN_DISCOVERY_METADATA"
+
+        if website:
+            try:
+                page = inspect_first_party_page(website, website, purpose="company")
+                first_party_pages_fetched += 1
+                observation = {
+                    "purpose": "company", "source_url": page["source_url"],
+                    "page_title": page.get("page_title") or name,
+                    "extracted_text": page.get("text", ""),
+                    "retrieved_at": page["retrieved_at"],
+                    "status": "UNREVIEWED", "qualification_effect": "NONE",
+                }
+                liquidity = detect_liquidity_need_candidate(
+                    observation, official_website=website,
+                )
+                hft = assess_hft_first_party_observation(
+                    observation, official_website=website,
+                )
+                payment = assess_crypto_payment_first_party_observation(
+                    observation, official_website=website,
+                )
+                first_party_status = "FETCHED"
+            except Exception as exc:
+                first_party_status = "FETCH_FAILED"
+                errors.append({
+                    "token_symbol": candidate.get("token_symbol"),
+                    "stage": "FIRST_PARTY_RESEARCH", "error_type": type(exc).__name__,
+                })
+
+        opportunities = _service_opportunities(market_gap, liquidity, payment)
+
+        # Public social/contact links supplied by discovery are retained even
+        # when no website exists. They remain explicitly unverified candidates.
+        public_contacts = _discovery_contact_candidates(candidate)
+        contact_research = {
+            "candidate_count": 0, "pages_inspected": 0, "errors": [],
+        }
+        if opportunities and website and first_party_status == "FETCHED":
+            try:
+                contacts = discover_company_contact_channels(
+                    official_website=website, company_name=name,
+                    max_pages=max_contact_pages,
+                )
+                page_contacts = contacts.get("candidates", [])
+                if isinstance(page_contacts, list):
+                    public_contacts.extend(page_contacts)
+                contact_research = {
+                    "candidate_count": len(page_contacts) if isinstance(page_contacts, list) else 0,
                     "pages_inspected": contacts.get("pages_inspected", 0),
                     "errors": contacts.get("errors", []),
-                },
-                "prospect_status": "REVIEWABLE_PROSPECT" if opportunities else "NO_SERVICE_RELEVANT_WEAKNESS_FOUND",
-                "review_status": "UNREVIEWED", "qualification_usable": False,
-                "qualification_effect": "NONE", "outreach_sent": False,
-                "limitations": [
-                    "Legal-entity identity and company registration are not required.",
-                    "Market metrics are source-attributed observations, not proof of executable depth or persistent weakness.",
-                    "A website phrase or unobserved feature is not proof of a weakness; human review is required.",
-                    "Crypto payment fit requires explicit payment-platform and merchant/B2B activity; unobserved support is not proof of absence.",
-                    "Contacts are retained only when explicitly published or linked from the official project website.",
-                    "No qualification decision or prospect outreach is performed.",
-                ],
-            })
-        except Exception as exc:
-            errors.append({"token_symbol": candidate.get("token_symbol"),
-                           "stage": "TOKEN_PROJECT_RESEARCH", "error_type": type(exc).__name__})
+                }
+            except Exception as exc:
+                contact_research["errors"].append({"error_type": type(exc).__name__})
+                errors.append({
+                    "token_symbol": candidate.get("token_symbol"),
+                    "stage": "PUBLIC_CONTACT_RESEARCH", "error_type": type(exc).__name__,
+                })
+
+        deduplicated_contacts = []
+        seen_contacts = set()
+        for contact in public_contacts:
+            if not isinstance(contact, dict):
+                continue
+            key = (
+                contact.get("channel_type"),
+                str(contact.get("channel_value", "")).casefold(),
+            )
+            if key not in seen_contacts:
+                seen_contacts.add(key)
+                deduplicated_contacts.append(contact)
+        contact_channels_found += len(deduplicated_contacts)
+
+        prospect_status = (
+            "REVIEWABLE_PROSPECT" if opportunities
+            else "NO_SERVICE_RELEVANT_WEAKNESS_FOUND"
+        )
+        projects.append({
+            "project_name": name, "token_symbol": candidate.get("token_symbol"),
+            "chain_id": candidate.get("chain_id"),
+            "token_address": candidate.get("token_address"),
+            "official_website": website,
+            "official_website_status": first_party_status,
+            "market_source_urls": candidate.get("source_urls", []),
+            "market_observations": candidate.get("market_observations", {}),
+            "market_observed_at": candidate.get("observed_at"),
+            "first_party_research": {
+                "status": first_party_status,
+                "source_url": page.get("source_url") if page else None,
+                "page_title": page.get("page_title", "") if page else "",
+                "retrieved_at": page.get("retrieved_at") if page else None,
+                "liquidity_activity": liquidity,
+                "hft_activity": hft,
+                "crypto_payment_activity": payment,
+            },
+            "market_gap_assessment": market_gap,
+            "service_opportunities": opportunities,
+            "public_contacts": deduplicated_contacts,
+            "contact_research": {
+                "candidate_count": len(deduplicated_contacts),
+                "official_site_candidate_count": contact_research["candidate_count"],
+                "pages_inspected": contact_research["pages_inspected"],
+                "errors": contact_research["errors"],
+            },
+            "prospect_status": prospect_status,
+            "review_status": "UNREVIEWED", "qualification_usable": False,
+            "qualification_effect": "NONE", "outreach_sent": False,
+            "limitations": [
+                "Legal-entity identity and token-to-company attribution are not required.",
+                "Market metrics are source-attributed observations, not proof of executable depth or persistent weakness.",
+                "A market signal is a review candidate, not a confirmed diagnosis; human review is required.",
+                "Crypto payment fit is assessed only from reviewed first-party product activity; unobserved support is not proof of absence.",
+                "Public social links from discovery metadata are unverified contact candidates.",
+                "No qualification decision or prospect outreach is performed.",
+            ],
+        })
 
     prospects = [item for item in projects if item["prospect_status"] == "REVIEWABLE_PROSPECT"]
+    opportunity_counts = {}
+    for prospect in prospects:
+        for opportunity in prospect["service_opportunities"]:
+            service = opportunity.get("service", "UNSPECIFIED")
+            opportunity_counts[service] = opportunity_counts.get(service, 0) + 1
+
     return {
         "record_type": "TOKEN_PROJECT_PROSPECT_RESEARCH",
         "observed_at": datetime.now(timezone.utc).isoformat(),
-        "candidate_count": min(len(candidates), max_candidates),
-        "projects_researched": len(projects), "prospect_count": len(prospects),
-        "projects": projects, "prospects": prospects, "errors": errors,
+        "candidate_count": len(candidates),
+        "candidates_considered": len(selected),
+        "max_candidates": max_candidates,
+        "projects_researched": len(projects),
+        "official_website_count": website_count,
+        "missing_official_website_count": len(projects) - website_count,
+        "first_party_pages_fetched": first_party_pages_fetched,
+        "contact_channels_found": contact_channels_found,
+        "prospect_count": len(prospects),
+        "service_opportunity_counts": opportunity_counts,
+        "projects": projects,
+        "prospects": prospects,
+        "errors": errors,
         "safety": {
-            "legal_entity_identity_required": False, "company_records_created": 0,
-            "token_to_company_attribution_required": False, "qualification_usable": False,
-            "outreach_sent": False, "paid_services_required": False,
+            "legal_entity_identity_required": False,
+            "company_records_created": 0,
+            "token_to_company_attribution_required": False,
+            "qualification_usable": False,
+            "outreach_sent": False,
+            "paid_services_required": False,
         },
     }

@@ -11,6 +11,10 @@ SECRET_NAMES = (
     "BD_MASTER_REPORT_ENCRYPTION_KEY",
 )
 MINIMUM_SECRET_BYTES = 32
+REQUIRED_DELIVERY_SECRET_NAMES = (
+    "BD_MASTER_TELEGRAM_BOT_TOKEN",
+    "BD_MASTER_TELEGRAM_CHAT_ID",
+)
 
 
 def validate_production_secrets(environment: Mapping[str, str]) -> None:
@@ -44,6 +48,16 @@ def validate_production_secrets(environment: Mapping[str, str]) -> None:
 
     if len(set(values)) != len(SECRET_NAMES):
         raise ValueError("State and report encryption secrets must be two distinct values.")
+
+    for name in REQUIRED_DELIVERY_SECRET_NAMES:
+        value = environment.get(name, "")
+        if not value:
+            raise ValueError(f"Required Telegram delivery secret is missing: {name}")
+        if value != value.strip() or any(char.isspace() for char in value) or "\x00" in value:
+            raise ValueError(f"Telegram delivery secret must be a non-empty single token: {name}")
+    bot_token = environment[REQUIRED_DELIVERY_SECRET_NAMES[0]]
+    if len(bot_token) < 20:
+        raise ValueError("Telegram bot token appears too short; check the configured secret.")
 
 
 def main() -> int:
