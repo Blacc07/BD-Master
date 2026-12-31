@@ -47,14 +47,7 @@ def test_live_smoke_remains_manual_and_read_only():
     assert "if: inputs.include_geckoterminal == true" in gecko_smoke
     # Persistence is permitted only in the explicitly isolated, disposable
     # temporary SQLite smoke database; production state is never mounted.
-    domain_smoke = workflow.split(
-        "Smoke-test free company-domain discovery and first-party research", 1
-    )[1]
-    assert 'db="$RUNNER_TEMP/bd-master-domain-smoke.sqlite3"' in domain_smoke
-    assert '--db "$db"' in domain_smoke
-    assert "--persist" in domain_smoke
-    assert 'trap cleanup EXIT' in domain_smoke
-    assert 'rm -f "$db" "$db-wal" "$db-shm"' in domain_smoke
+    assert "research-discovered-company-domains" not in workflow
     setup_python = workflow.index("actions/setup-python@")
     feed_check = workflow.index("Validate live public RSS and Atom feeds")
     assert setup_python < feed_check
