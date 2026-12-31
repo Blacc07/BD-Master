@@ -35,19 +35,27 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
     dex_pool_liquidity = _metric(metrics.get("dex_pool_liquidity_usd"))
     dex_market_volume = _metric(metrics.get("dex_market_volume_24h_usd"))
     dex_market_liquidity = _metric(metrics.get("dex_market_liquidity_usd"))
-    if dex_pool_volume is not None or dex_pool_liquidity is not None:
+    if dex_pool_volume is not None and dex_pool_liquidity is not None:
         liquidity_scope = "INDIVIDUAL_DEX_POOL"
-        pool_volume = dex_pool_volume if dex_pool_volume is not None else volume
-        pool_liquidity = dex_pool_liquidity if dex_pool_liquidity is not None else liquidity
-    elif dex_market_volume is not None or dex_market_liquidity is not None:
+        pool_volume = dex_pool_volume
+        pool_liquidity = dex_pool_liquidity
+    elif dex_market_volume is not None and dex_market_liquidity is not None:
         liquidity_scope = "TOKEN_DEX_SEARCH_AGGREGATE"
-        pool_volume = dex_market_volume if dex_market_volume is not None else volume
-        pool_liquidity = dex_market_liquidity if dex_market_liquidity is not None else liquidity
+        pool_volume = dex_market_volume
+        pool_liquidity = dex_market_liquidity
     else:
         liquidity_scope = "LEGACY_PROVIDER_SCOPE_UNKNOWN"
         pool_volume = volume
         pool_liquidity = liquidity
-    liquidity_for_cap = pool_liquidity
+    if dex_pool_liquidity is not None:
+        liquidity_for_cap = dex_pool_liquidity
+        liquidity_cap_scope = "INDIVIDUAL_DEX_POOL"
+    elif dex_market_liquidity is not None:
+        liquidity_for_cap = dex_market_liquidity
+        liquidity_cap_scope = "TOKEN_DEX_SEARCH_AGGREGATE"
+    else:
+        liquidity_for_cap = liquidity
+        liquidity_cap_scope = "LEGACY_PROVIDER_SCOPE_UNKNOWN"
     cex_spread_bps = _metric(metrics.get("cex_spread_bps_max"))
     cex_depth = _metric(metrics.get("cex_depth_1pct_usd_min"))
     cex_mapping_verified = metrics.get("cex_asset_mapping_verified") is True
@@ -167,6 +175,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
                 else None
             ),
             "liquidity_observation_scope": liquidity_scope,
+            "liquidity_to_market_cap_scope": liquidity_cap_scope,
             "volume_to_market_cap_ratio": turnover,
             "liquidity_to_market_cap_ratio": liquidity_ratio,
             "cex_spread_bps_max": cex_spread_bps,
