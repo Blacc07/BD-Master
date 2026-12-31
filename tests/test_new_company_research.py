@@ -393,7 +393,7 @@ def test_research_candidate_fetches_and_persists_bounded_buyer_intent_pages(tmp_
             "url": "https://newfirm.io/",
         })],
     }
-    monkeypatch.setattr(new_company_research, "inspect_first_party_page", lambda *args: homepage)
+    monkeypatch.setattr(new_company_research, "inspect_first_party_page", lambda *args, **kwargs: homepage)
     calls = []
     def fetch_related(website, **kwargs):
         calls.append((website, kwargs))
