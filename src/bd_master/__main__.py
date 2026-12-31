@@ -1322,7 +1322,7 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="DEX Screener pair-search query; repeat as needed")
     token_discovery.add_argument("--cmc-query", action="append", default=[],
                                  help="CoinMarketCap Basic-tier DEX token-search query (requires CMC_API_KEY); repeat as needed")
-    token_discovery.add_argument("--gecko-pages", type=int, default=1,
+    token_discovery.add_argument("--gecko-pages", type=int, default=0,
                                  help="GeckoTerminal pages to fetch (0 disables; 1–10 opt-in)")
     token_discovery.add_argument("--max-attribution-seeds", type=int, default=20,
                                  help="Maximum token-derived company attribution hypotheses (1–100)")
