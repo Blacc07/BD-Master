@@ -198,8 +198,7 @@ def _find_claims(text: str, pipeline: str) -> list[dict]:
                 if _NEGATION.search(prefix):
                     continue
                 if (
-                    pipeline == "market_making_hft"
-                    and claim in {
+                    claim in {
                         "market_making_or_hft_activity", "market_making_activity",
                         "hft_activity", "cex_dex_liquidity_management",
                         "payment_platform_or_checkout_activity",
