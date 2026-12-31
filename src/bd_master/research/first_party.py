@@ -369,7 +369,8 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
     allowed_purposes = {
         "company", "product", "institutional", "team", "leadership",
         "issuer_asset_registry", "reserve_transparency", "redemption",
-        "market_activity", "payment_infrastructure", "contact",
+        "decision_makers", "market_activity", "payment_infrastructure",
+        "buying_mandates", "public_contact_channels", "contact",
     }
     if purpose not in allowed_purposes:
         raise ValueError(f"purpose must be one of: {', '.join(sorted(allowed_purposes))}")
