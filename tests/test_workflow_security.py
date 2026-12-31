@@ -285,3 +285,15 @@ def test_live_smoke_checks_dex_profile_discovery_for_all_priority_networks():
     assert "GITHUB_STEP_SUMMARY" in workflow
     assert "Promotional/profile visibility is not buyer intent" in workflow
     assert "A zero count means no candidate appeared" in workflow
+
+
+def test_live_smoke_checks_bounded_geckoterminal_pool_discovery_without_buyer_inference():
+    workflow = Path(".github/workflows/live-smoke.yml").read_text()
+    assert "workflow_dispatch:" in workflow
+    assert "schedule:" not in workflow
+    assert "Smoke-test bounded GeckoTerminal new/trending pool discovery" in workflow
+    assert "python -m bd_master multichain pool-discover" in workflow
+    assert "--max-networks 3" in workflow
+    assert 'result.get("commercial_buying_intent") is not True' in workflow
+    assert 'item.get("qualification_status") == "REVIEW_REQUIRED"' in workflow
+
