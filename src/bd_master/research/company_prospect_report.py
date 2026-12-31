@@ -229,6 +229,7 @@ def build_company_prospect_report(
             if group.get("service_opportunity_research")
             else "ATTRIBUTED_COMPANY_RESEARCH_ONLY"
         )
+        group["human_review_required"] = True
         group["decision_maker_required"] = False
         group["decision_maker_found"] = False
         group["contact_channel_count"] = len(group["contact_channels"])
