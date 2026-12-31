@@ -418,7 +418,10 @@ class PriorityChainDexResearch:
                 failure["token_address"] = candidate.get("token_address")
                 source_failures.append(failure)
             pairs_value = market.get("pairs", []) if isinstance(market, dict) else []
-            pairs = pairs_value if isinstance(pairs_value, list) else []
+            pairs = [
+                pair for pair in pairs_value
+                if isinstance(pair, dict)
+            ] if isinstance(pairs_value, list) else []
             primary = max(
                 pairs,
                 key=lambda pair: (
