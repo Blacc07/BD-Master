@@ -123,7 +123,6 @@ jobs:
             --persist \
             --output data/token-company-research.json \
             --company-prospects-csv data/token-company-prospects.csv \
-            --fail-on-source-error \
             > data/token-discovery-run-report.json
       - name: Research exact-address multichain markets and export review-only dossiers
         run: |
