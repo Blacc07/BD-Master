@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       include_geckoterminal:
-        description: "Run GeckoTerminal only after its API-specific commercial-use terms have been reviewed"
+        description: "Run the bounded GeckoTerminal technical smoke test (commercial-use approval is a separate release check)"
         required: false
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
