@@ -16,7 +16,6 @@ def valid_environment() -> dict[str, str]:
     return {
         SECRET_NAMES[0]: "state-key-0123456789abcdef-4f9c2a7e6b1d",
         SECRET_NAMES[1]: "report-key-fedcba9876543210-8a3e5c1d9b2f",
-        SECRET_NAMES[2]: "analyst-key-13579bdf02468ace-6c2a8e4f1b3d",
     }
 
 
@@ -51,7 +50,7 @@ def test_production_secret_preflight_rejects_line_breaks_and_nul(bad_value):
 def test_production_secret_preflight_rejects_reused_keys():
     environment = valid_environment()
     environment[SECRET_NAMES[1]] = environment[SECRET_NAMES[0]]
-    with pytest.raises(ValueError, match="three distinct values"):
+    with pytest.raises(ValueError, match="two distinct values"):
         validate_production_secrets(environment)
 
 
