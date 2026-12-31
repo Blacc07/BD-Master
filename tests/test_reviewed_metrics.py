@@ -162,8 +162,7 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
         "market_making_or_hft_activity": "https://maker.example/markets",
         "institutional_or_professional_presence": "https://registry.example/entity",
         "commercial_capacity": "https://registry.example/capacity",
-        "buying_signals": "https://maker.example/buying",
-        "external_buying_mandate": "https://maker.example/procurement",
+        "market_expansion_activity": "https://maker.example/buying",
     }
     for claim, url in evidence_urls.items():
         add_evidence(repo, company.company_id, claim, url)
@@ -174,7 +173,7 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
         "liquidity_and_trading_activity": evidence_urls["market_making_or_hft_activity"],
         "market_quality_need": evidence_urls["market_making_or_hft_activity"],
         "professional_maturity": evidence_urls["institutional_or_professional_presence"],
-        "buying_signals": evidence_urls["buying_signals"],
+        "market_expansion_activity": evidence_urls["market_expansion_activity"],
         "ability_to_pay": evidence_urls["commercial_capacity"],
     }
     for metric_name, source_url in metric_sources.items():
@@ -254,7 +253,7 @@ def test_evaluate_ready_excludes_unlinked_payment_activity_without_external_revi
         "company_identity_and_first_party_presence": "https://paymaker.example/about",
         "operational_business": "https://paymaker.example/about",
         "crypto_payment_product_or_infrastructure": "https://paymaker.example/payments",
-        "crypto_payment_integration_intent": "https://paymaker.example/roadmap",
+        "payment_platform_or_checkout_activity": "https://paymaker.example/roadmap",
         "verified_payment_activity": "https://payments-registry.example/activity",
         "business_customer_or_merchant_focus": "https://registry.example/company",
         "commercial_capacity": "https://registry.example/financials",
