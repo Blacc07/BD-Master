@@ -374,20 +374,32 @@ class PriorityChainDexResearch:
         if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 50:
             raise ValueError("max_candidates must be between 1 and 50")
         supported_slugs = set(PRIORITY_CHAIN_SLUGS.values())
-        eligible = [
-            candidate for candidate in candidates
-            if isinstance(candidate, dict)
-            and candidate.get("chain_id") in supported_slugs
-            and isinstance(candidate.get("token_address"), str)
-            and candidate.get("token_address").strip()
-        ]
+        eligible = []
+        for candidate in candidates:
+            if not isinstance(candidate, dict):
+                continue
+            chain_id = candidate.get("chain_id")
+            provider_slug = PRIORITY_CHAIN_SLUGS.get(chain_id)
+            if provider_slug is None and chain_id in supported_slugs:
+                provider_slug = chain_id
+            if (
+                provider_slug is not None
+                and isinstance(candidate.get("token_address"), str)
+                and candidate.get("token_address").strip()
+            ):
+                eligible.append((candidate, provider_slug))
         selected = eligible[:max_candidates]
+        market_inputs = []
+        for candidate, provider_slug in selected:
+            market_input = dict(candidate)
+            market_input["chain_id"] = provider_slug
+            market_inputs.append(market_input)
         market_batch = self._fetch_candidate_market_batch(
-            self.adapter, selected, max_workers=3,
+            self.adapter, market_inputs, max_workers=3,
         )
         researched = []
         source_failures = []
-        for index, candidate in enumerate(selected):
+        for index, (candidate, provider_slug) in enumerate(selected):
             market_result = market_batch.get(index)
             if market_result is None:
                 market, failure = {}, {
@@ -398,6 +410,8 @@ class PriorityChainDexResearch:
             else:
                 market, failure = market_result
             if failure is not None:
+                failure = dict(failure)
+                failure["chain_id"] = candidate.get("chain_id")
                 source_failures.append(failure)
             pairs = market.get("pairs", []) if isinstance(market, dict) else []
             primary = max(
@@ -423,6 +437,7 @@ class PriorityChainDexResearch:
                 }
             researched.append({
                 "chain_id": candidate.get("chain_id"),
+                "provider_chain_slug": provider_slug,
                 "token_address": candidate.get("token_address"),
                 "status": (
                     "OBSERVED" if primary_summary is not None
