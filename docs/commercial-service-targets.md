@@ -53,8 +53,6 @@ Research operating companies and platforms with observable payment activity, suc
 
 Then inspect the official product and payment-method documentation for explicit crypto or stablecoin support. If support is not found in the bounded pages inspected, label the result **not observed in reviewed pages — requires human review**. Absence from a limited page sample is not proof that the company lacks crypto-payment capability.
 
-An announced plan to integrate crypto payments may be recorded as optional product-roadmap context. It is not a qualification requirement and is not a buyer mandate.
-
 ## Market expansion signals
 
 The following are observable activity signals, not buyer intent:
