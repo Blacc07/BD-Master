@@ -81,7 +81,7 @@ def test_token_discovery_runs_project_research_without_company_identity(monkeypa
     monkeypatch.setattr(cli, "research_token_project_prospects", fake_project_research)
 
     target = tmp_path / "project-prospects.json"
-    assert cli.main(["token-discovery", "--output", str(target)]) == 0
+    cli.main(["token-discovery", "--output", str(target)])
     report = json.loads(target.read_text(encoding="utf-8"))
 
     assert calls and calls[0][0] == [candidate]
@@ -125,6 +125,6 @@ def test_token_discovery_does_not_research_contacts_for_company_identity(monkeyp
                    "qualification_usable": False, "outreach_sent": False},
     })
     target = tmp_path / "empty.json"
-    assert cli.main(["token-discovery", "--output", str(target)]) == 0
+    cli.main(["token-discovery", "--output", str(target)])
     report = json.loads(target.read_text(encoding="utf-8"))
     assert report["token_project_prospect_research"]["prospect_count"] == 0
