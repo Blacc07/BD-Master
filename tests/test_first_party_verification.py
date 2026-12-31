@@ -166,7 +166,7 @@ def test_future_observation_and_unsupported_pipeline_fail_closed():
 
 
 
-def test_extracts_hft_commercial_capacity_market_quality_and_buying_signals():
+def test_extracts_hft_commercial_capacity_market_quality_and_market_expansion_activity():
     result = verify_first_party_page(
         _company(),
         _page(
@@ -180,7 +180,7 @@ def test_extracts_hft_commercial_capacity_market_quality_and_buying_signals():
     assert {
         "market_making_or_hft_activity",
         "market_quality_need",
-        "buying_signals",
+        "market_expansion_activity",
         "commercial_capacity",
     }.issubset(claims)
 
@@ -221,7 +221,7 @@ def _hft_decision_payload(*, independent=False):
         {"claim": "institutional_or_professional_presence", "source_name": "Official site",
          "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Serves institutional clients.", "source_reliability": 0.75},
-        {"claim": "buying_signals", "source_name": "Official site",
+        {"claim": "market_expansion_activity", "source_name": "Official site",
          "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Seeking an external market-making provider.", "source_reliability": 0.75},
         {"claim": "external_buying_mandate", "source_name": "Official site",
@@ -248,7 +248,7 @@ def _hft_decision_payload(*, independent=False):
         "liquidity_and_trading_activity": "market_making_or_hft_activity",
         "market_quality_need": "market_quality_need",
         "professional_maturity": "institutional_or_professional_presence",
-        "buying_signals": "buying_signals",
+        "market_expansion_activity": "market_expansion_activity",
         "ability_to_pay": "commercial_capacity",
     }
     payload = {
@@ -321,7 +321,7 @@ def test_verifies_explicit_hft_and_low_latency_activity_and_hiring_signals():
     )
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "market_making_or_hft_activity" in claims
-    assert "buying_signals" in claims
+    assert "market_expansion_activity" in claims
 
 
 def test_current_crypto_acceptance_is_not_misclassified_as_integration_intent():
@@ -376,7 +376,7 @@ def test_hiring_and_token_launch_are_activity_signals():
         as_of=NOW,
     )
     claims = {item["claim"] for item in result["verified_claims"]}
-    assert "buying_signals" in claims
+    assert "market_expansion_activity" in claims
 
 def test_external_provider_seeking_language_is_not_a_market_activity_signal():
     result = verify_first_party_page(
@@ -386,7 +386,7 @@ def test_external_provider_seeking_language_is_not_a_market_activity_signal():
         as_of=NOW,
     )
     claims = {item["claim"] for item in result["verified_claims"]}
-    assert "buying_signals" not in claims
+    assert "market_expansion_activity" not in claims
     assert "market_making_or_hft_activity" not in claims
 
 
