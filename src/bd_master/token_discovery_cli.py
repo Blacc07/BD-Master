@@ -142,8 +142,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--gecko-pages", type=int, default=1,
-        help="GeckoTerminal new-pool pages to fetch (1–10; public API is rate limited)",
+        help="GeckoTerminal new-pool pages to fetch (0 disables; 1–10 opt-in)",
     )
+    parser.add_argument(
+        "--max-attribution-seeds", type=int, default=20,
+        help="Maximum token-derived company attribution hypotheses (1–100)",
+    )
+    parser.add_argument("--enable-cmc-api", action="store_true",
+                        help="Explicitly opt in to CMC Basic API; requires CMC_API_KEY and terms review")
+    parser.add_argument("--enable-dextools-api", action="store_true",
+                        help="Explicitly opt in to DEXTools API; requires DEXTOOLS_API_KEY and terms review")
     parser.add_argument(
         "--cex-orderbooks", action="store_true",
         help="Collect public Binance and Coinbase spot order-book snapshots for discovered token symbols",
@@ -181,11 +189,15 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if not 1 <= args.gecko_pages <= 10:
-        parser.error("--gecko-pages must be between 1 and 10")
+    if not 0 <= args.gecko_pages <= 10:
+        parser.error("--gecko-pages must be between 0 and 10")
+    if not 1 <= args.max_attribution_seeds <= 100:
+        parser.error("--max-attribution-seeds must be between 1 and 100")
     batch = PublicTokenDiscovery().discover(
         search_queries=tuple(args.query),
         gecko_pages=args.gecko_pages,
+        enable_cmc_api=args.enable_cmc_api,
+        enable_dextools_api=args.enable_dextools_api,
     )
     cex_report = None
     cex_attached = 0
@@ -218,7 +230,9 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--company-seeds must contain a JSON array")
         attribution_seed_mode = "USER_SUPPLIED"
     else:
-        company_seeds = derive_company_attribution_seeds(batch.candidates)
+        company_seeds = derive_company_attribution_seeds(
+            batch.candidates, max_seeds=args.max_attribution_seeds,
+        )
         attribution_seed_mode = "AUTOMATIC_TOKEN_METADATA_HYPOTHESES"
     if company_seeds:
         attribution_research_report = research_first_party_token_company_attributions(
