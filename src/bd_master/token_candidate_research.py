@@ -16,6 +16,11 @@ from bd_master.new_company_research import extract_organization_identity_candida
 from bd_master.research.first_party import inspect_first_party_page
 
 
+_EXTERNAL_PROVIDER_REQUEST_CONTEXT = re.compile(
+    r"\b(?:seeking|looking for|evaluating|selecting|procuring|requesting|"
+    r"inviting proposals from)\b(?:\W+\w+){0,8}\W*$", re.IGNORECASE,
+)
+
 # Exact phrases are retained with source excerpts; matches are research prompts,
 # not evidence of service need or a qualification decision.
 _SERVICE_ACTIVITY_PHRASES = {
