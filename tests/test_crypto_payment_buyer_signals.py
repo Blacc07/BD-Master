@@ -25,7 +25,7 @@ def test_payment_platform_is_identified_from_observable_business_activity():
 
 
 def test_announced_crypto_payment_roadmap_is_not_required_for_platform_fit():
-    result = _observe("Our online checkout supports card payments and bank transfer payments.")
+    result = _observe("Our online checkout supports card payments and bank transfer payments for merchants.")
     assert result["payment_platform_activity_found"] is True
     assert result["potential_crypto_payment_integration_fit"] is True
 
