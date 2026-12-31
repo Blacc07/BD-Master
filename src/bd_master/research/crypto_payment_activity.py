@@ -140,7 +140,7 @@ def assess_crypto_payment_first_party_observation(
         item["activity_category"] == "MERCHANT_OR_B2B_ACTIVITY"
         for item in findings
     )
-    integration_fit = platform_activity and not crypto_support
+    integration_fit = platform_activity and merchant_activity and not crypto_support
     return {
         "record_type": "FIRST_PARTY_PAYMENT_PLATFORM_ACTIVITY_CANDIDATE",
         "source_url": source_url,
@@ -164,7 +164,7 @@ def assess_crypto_payment_first_party_observation(
         "warnings": [
             "Phrase matches are unreviewed research signals, not proof of live product capability, customer adoption, payment volume, or revenue.",
             "Not observing crypto-payment support on a reviewed page is not proof that the company lacks that capability.",
-            "Potential integration fit requires human review of the complete product and payment-method documentation.",
+            "Potential integration fit requires merchant/B2B context and human review of the complete product and payment-method documentation.",
             "No procurement, buyer-intent, qualification, score, or outreach state is inferred or changed.",
         ],
     }
