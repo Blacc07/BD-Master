@@ -33,11 +33,13 @@ def score_market_gap_prospect(
     severities = {"HIGH": 30, "MEDIUM": 20, "LOW": 10}
     severity_points = max((severities.get(item.get("severity"), 0)
                            for item in signals if isinstance(item, dict)), default=0)
+    # Token market-cap and turnover ratios are screening clues, not evidence of
+    # executable depth or a service gap. Award service-fit points only for a
+    # mapped CEX book observation with verified asset mapping.
     service_fit_signals = [
         item for item in signals if isinstance(item, dict)
-        and item.get("service_opportunity") not in {
-            "MARKET_ACTIVITY_CONTEXT_ONLY", "LIQUIDITY_TURNOVER_CONTEXT_REQUIRES_REVIEW",
-        }
+        and item.get("code") == "CEX_WIDE_SPREAD_OR_THIN_DEPTH"
+        and item.get("service_opportunity") == "CEX_MARKET_MAKING_AND_LIQUIDITY"
     ]
     service_fit_points = 25 if service_fit_signals else 0
 
