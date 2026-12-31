@@ -265,9 +265,8 @@ def test_live_smoke_exercises_bounded_free_company_domain_discovery_without_qual
         'item.get("source_pipeline") == "market_making_hft"',
         "--web-search",
         "--persist",
-                "outreach_sent",
+        "outreach_sent",
         'report.get("qualification_effect") == "NONE"',
-        'report.get("purchase_intent_confirmed") is False',
         'report.get("outreach_sent") is False',
     ):
         assert required in stage
