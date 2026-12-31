@@ -40,6 +40,10 @@ def test_live_smoke_remains_manual_and_read_only():
     assert "workflow_dispatch:" in workflow
     assert "schedule:" not in workflow
     assert "--autonomous" not in workflow
+    assert "include_geckoterminal:" in workflow
+    assert "default: false" in workflow
+    gecko_smoke = workflow.split("Smoke-test bounded GeckoTerminal", 1)[1]
+    assert "if: inputs.include_geckoterminal == true" in gecko_smoke
     # Persistence is permitted only in the explicitly isolated, disposable
     # temporary SQLite smoke database; production state is never mounted.
     domain_smoke = workflow.split(
