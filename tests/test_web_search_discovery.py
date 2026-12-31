@@ -77,6 +77,21 @@ def test_provider_reports_both_free_endpoints_unavailable():
         DuckDuckGoSearchProvider(fetch_html=fail).search("stablecoin payments")
 
 
+def test_provider_rejects_challenge_or_unrecognized_html_instead_of_calling_it_empty():
+    def challenge(*_):
+        return "<html><body>Automated requests detected. Complete captcha.</body></html>"
+
+    with pytest.raises(WebSearchUnavailable, match="anti-automation challenge"):
+        DuckDuckGoSearchProvider(fetch_html=challenge).search("crypto market maker")
+
+
+def test_provider_accepts_a_recognized_empty_results_page():
+    def empty(*_):
+        return "<html><body><div class='no-results'>No results found</div></body></html>"
+
+    assert DuckDuckGoSearchProvider(fetch_html=empty).search("crypto market maker") == []
+
+
 def test_discovery_deduplicates_results_and_assigns_service_pipeline():
     class Provider:
         def __init__(self):
@@ -125,6 +140,24 @@ def test_discovery_isolates_provider_failure_without_paid_fallback():
     assert report.source_status["crypto_payments:1"] == {
         "status": "UNAVAILABLE",
         "error": "WebSearchUnavailable",
+    }
+
+
+def test_discovery_marks_valid_empty_searches_separately_from_provider_errors():
+    class EmptyProvider:
+        def search(self, query, limit):
+            return []
+
+    report = discover_web_signals(
+        pipeline=Pipeline.CRYPTO_PAYMENTS,
+        max_queries=1,
+        provider=EmptyProvider(),
+        sleeper=lambda _: None,
+    )
+    assert report.signals == []
+    assert report.source_status["crypto_payments:1"] == {
+        "status": "EMPTY",
+        "records": 0,
     }
 
 
