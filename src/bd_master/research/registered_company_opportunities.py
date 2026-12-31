@@ -398,9 +398,15 @@ def research_unreviewed_domain_candidates(
         ).fetchone()
         if not exists:
             return {
-                "candidate_count": 0, "researched_count": 0,
-                "identity_candidates_found": 0, "results": [],
-                "persisted": True, "qualification_effect": "NONE",
+                "candidate_count": 0,
+                "researched_count": 0,
+                "identity_candidates_found": 0,
+                "fetch_failed_count": 0,
+                "results": [],
+                "persisted": True,
+                "qualification_effect": "NONE",
+                "purchase_intent_confirmed": False,
+                "outreach_sent": False,
             }
         rows = connection.execute("""
             SELECT candidate_id FROM new_company_candidates
