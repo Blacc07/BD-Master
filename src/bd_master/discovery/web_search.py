@@ -7,6 +7,7 @@ stores search results as unqualified discovery signals for human review.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 import time
@@ -21,6 +22,7 @@ from bd_master.models import Pipeline
 HTML_ENDPOINT = "https://html.duckduckgo.com/html/"
 LITE_ENDPOINT = "https://lite.duckduckgo.com/lite/"
 MAX_RESPONSE_BYTES = 1_000_000
+GOOGLE_NEWS_RSS_ENDPOINT = "https://news.google.com/rss/search"
 MAX_QUERY_LENGTH = 500
 MAX_RESULTS = 20
 USER_AGENT = "BD-Master/0.1 (public prospect research; no automated outreach)"
@@ -45,13 +47,21 @@ DEFAULT_QUERIES = {
 
 
 class WebSearchUnavailable(RuntimeError):
-    """Free DuckDuckGo search failed, with safe machine-readable diagnostics."""
+    """Free search failed, with safe machine-readable diagnostics."""
 
     def __init__(self, message: str, *, code: str = "provider_unavailable",
                  endpoint_errors: dict[str, dict] | None = None):
         super().__init__(message)
         self.code = code
         self.endpoint_errors = endpoint_errors or {}
+
+
+class SearchResults(list):
+    """List-compatible search results with safe provider health metadata."""
+
+    def __init__(self, items=(), diagnostics: dict | None = None):
+        super().__init__(items)
+        self.diagnostics = diagnostics or {}
 
 
 class _SameHostRedirect(HTTPRedirectHandler):
@@ -260,6 +270,10 @@ def _safe_endpoint_error(exc: Exception) -> dict:
             "error_code": "http_error",
             "http_status": int(exc.code),
         }
+    if isinstance(exc, ET.ParseError):
+        return {"status": "UNAVAILABLE", "error_code": "invalid_xml"}
+    if isinstance(exc, ValueError):
+        return {"status": "UNAVAILABLE", "error_code": "invalid_response"}
     if isinstance(exc, TimeoutError):
         return {"status": "UNAVAILABLE", "error_code": "timeout"}
     if isinstance(exc, URLError):
@@ -271,11 +285,101 @@ def _safe_endpoint_error(exc: Exception) -> dict:
     return {"status": "UNAVAILABLE", "error_code": "unexpected_error"}
 
 
-class DuckDuckGoSearchProvider:
-    """Free HTML search with Lite fallback; deliberately no paid-provider fallback."""
+def _fetch_google_news_rss(query: str) -> tuple[bytes, str]:
+    """Fetch a bounded Google News RSS search response as a free independent fallback."""
+    feed_url = GOOGLE_NEWS_RSS_ENDPOINT + "?" + urlencode({
+        "q": query,
+        "hl": "en-US",
+        "gl": "US",
+        "ceid": "US:en",
+    })
+    request = Request(feed_url, headers={
+        "User-Agent": "BD-Master/0.1 (public RSS research; no automated outreach)",
+        "Accept": "application/rss+xml, application/xml, text/xml",
+    })
+    opener = build_opener(ProxyHandler({}), _SameHostRedirect())
+    with opener.open(request, timeout=10) as response:
+        content_type = response.headers.get("Content-Type", "").lower()
+        if not any(kind in content_type for kind in ("xml", "rss", "atom")):
+            raise WebSearchUnavailable(
+                "Google News RSS returned a non-XML response",
+                code="non_xml_response",
+            )
+        payload = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(payload) > MAX_RESPONSE_BYTES:
+        raise WebSearchUnavailable(
+            "Google News RSS response exceeded the size limit",
+            code="response_too_large",
+        )
+    return payload, feed_url
 
-    def __init__(self, fetch_html=None):
+
+def _parse_google_news_rss(payload: bytes, feed_url: str, limit: int) -> list[dict]:
+    """Parse bounded RSS/Atom items and retain explicit publisher links as untrusted clues."""
+    if not isinstance(payload, bytes) or len(payload) > MAX_RESPONSE_BYTES:
+        raise WebSearchUnavailable(
+            "Google News RSS returned an invalid or oversized response body",
+            code="invalid_response_body",
+        )
+    try:
+        xml_text = payload.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise WebSearchUnavailable(
+            "Google News RSS returned invalid UTF-8 XML",
+            code="invalid_xml_encoding",
+        ) from exc
+    if "<!DOCTYPE" in xml_text.upper() or "<!ENTITY" in xml_text.upper():
+        raise WebSearchUnavailable(
+            "Google News RSS contained a prohibited XML declaration",
+            code="unsafe_xml",
+        )
+    root = ET.fromstring(xml_text)
+    root_name = root.tag.rsplit("}", 1)[-1].lower()
+    if root_name not in {"rss", "feed", "rdf"}:
+        raise WebSearchUnavailable(
+            "Google News RSS returned an unrecognized XML document",
+            code="unrecognized_xml",
+        )
+    from bd_master.discovery.rss import _entry_link, _entry_reference_urls, _local_name, _text
+
+    results = []
+    seen = set()
+    for entry in root.iter():
+        if _local_name(entry.tag) not in {"item", "entry"}:
+            continue
+        title = ""
+        summary = ""
+        for child in entry:
+            local = _local_name(child.tag)
+            if local == "title" and not title:
+                title = _text(child)
+            elif local in {"description", "summary", "content"} and not summary:
+                summary = _text(child)
+        article_url = _destination_url(_entry_link(entry), feed_url)
+        if not title or not article_url or article_url in seen:
+            continue
+        seen.add(article_url)
+        references = _entry_reference_urls(entry, article_url)
+        if references:
+            summary = (summary + " Referenced publisher links: " + " ".join(references)).strip()
+        results.append({
+            "title": title[:500],
+            "url": article_url,
+            "snippet": summary[:2_000],
+            "source": "Google News RSS",
+            "feed_url": feed_url,
+        })
+        if len(results) >= limit:
+            break
+    return results
+
+
+class DuckDuckGoSearchProvider:
+    """Free DuckDuckGo search with an independent Google News RSS fallback."""
+
+    def __init__(self, fetch_html=None, fetch_rss=None):
         self._fetch_html = fetch_html or _fetch_html
+        self._fetch_rss = fetch_rss or _fetch_google_news_rss
 
     def search(self, query: str, limit: int = 10) -> list[dict]:
         if not isinstance(query, str) or not query.strip() or len(query) > MAX_QUERY_LENGTH:
@@ -284,6 +388,8 @@ class DuckDuckGoSearchProvider:
             raise ValueError("limit must be an integer from 1 to 20")
 
         endpoint_errors: dict[str, dict] = {}
+        healthy_empty = False
+        empty_provider = None
         for endpoint, source, endpoint_name in (
             (HTML_ENDPOINT, "DuckDuckGo HTML", "html"),
             (LITE_ENDPOINT, "DuckDuckGo Lite", "lite"),
@@ -293,21 +399,47 @@ class DuckDuckGoSearchProvider:
                 _validate_search_page(payload)
                 results = _parse_results(payload, endpoint, source)
                 if results:
-                    return results[:limit]
+                    return SearchResults(results[:limit], {
+                        "fallback_used": None,
+                        "endpoint_errors": endpoint_errors,
+                    })
+                healthy_empty = True
+                empty_provider = "duckduckgo"
             except (HTTPError, URLError, TimeoutError, OSError, WebSearchUnavailable) as exc:
                 endpoint_errors[endpoint_name] = _safe_endpoint_error(exc)
-        if len(endpoint_errors) == 2:
-            codes = {item["error_code"] for item in endpoint_errors.values()}
-            code = next(iter(codes)) if len(codes) == 1 else "both_endpoints_failed"
-            message = (
-                "DuckDuckGo search endpoints returned an anti-automation challenge"
-                if code == "anti_automation_challenge"
-                else "Both free DuckDuckGo endpoints were unavailable"
-            )
-            raise WebSearchUnavailable(
-                message, code=code, endpoint_errors=endpoint_errors,
-            )
-        return []
+
+        try:
+            rss_payload, feed_url = self._fetch_rss(query.strip())
+            rss_results = _parse_google_news_rss(rss_payload, feed_url, limit)
+            if rss_results:
+                return SearchResults(rss_results[:limit], {
+                    "fallback_used": "google_news_rss",
+                    "endpoint_errors": endpoint_errors,
+                })
+            healthy_empty = True
+            empty_provider = "google_news_rss"
+        except (HTTPError, URLError, TimeoutError, OSError, WebSearchUnavailable, ET.ParseError) as exc:
+            endpoint_errors["google_news_rss"] = _safe_endpoint_error(exc)
+
+        # A healthy endpoint returning a valid empty feed is not a provider outage.
+        if healthy_empty:
+            return SearchResults([], {
+                "fallback_used": "google_news_rss" if empty_provider == "google_news_rss" else None,
+                "empty_provider": empty_provider,
+                "endpoint_errors": endpoint_errors,
+            })
+        codes = {item["error_code"] for item in endpoint_errors.values()}
+        if "anti_automation_challenge" in codes:
+            code = "anti_automation_challenge"
+        elif len(codes) == 1:
+            code = next(iter(codes))
+        else:
+            code = "all_free_search_routes_failed"
+        raise WebSearchUnavailable(
+            "All configured free search routes were unavailable",
+            code=code,
+            endpoint_errors=endpoint_errors,
+        )
 
 
 @dataclass(frozen=True)
@@ -347,6 +479,10 @@ def discover_web_signals(
             status[label] = {
                 "status": "OK" if results else "EMPTY",
                 "records": len(results),
+                **(
+                    {"provider_diagnostics": results.diagnostics}
+                    if getattr(results, "diagnostics", None) else {}
+                ),
             }
         except Exception as exc:
             item = {"status": "UNAVAILABLE", "error": type(exc).__name__}
@@ -383,7 +519,7 @@ def discover_web_signals(
                 merged[key] = DiscoverySignal(
                     pipeline=target_pipeline,
                     source_name=str(result.get("source") or "DuckDuckGo")[:100],
-                    feed_url=query_url,
+                    feed_url=result.get("feed_url") or query_url,
                     article_url=url,
                     title=title,
                     summary=snippet,
