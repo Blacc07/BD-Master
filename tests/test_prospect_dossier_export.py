@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 
 import pytest
 
@@ -44,3 +45,22 @@ def test_export_fails_closed_if_dossier_is_marked_qualified(tmp_path):
     data["candidates"][0]["prospect_dossier"]["qualification_usable"] = True
     with pytest.raises(ValueError, match="unqualified and review-only"):
         export_prospect_dossiers(data, tmp_path / "out.jsonl")
+
+
+
+def test_export_serializes_decimal_market_values_without_precision_loss(tmp_path):
+    data = queue()
+    exact_value = Decimal("123456789.123456789000000001")
+    data["candidates"][0]["prospect_dossier"]["market_observations"] = {
+        "volume_usd": exact_value
+    }
+    path = export_prospect_dossiers(data, tmp_path / "decimal.jsonl")
+    row = json.loads(path.read_text(encoding="utf-8").splitlines()[0])
+    assert row["market_observations"]["volume_usd"] == str(exact_value)
+
+
+def test_export_rejects_unexpected_non_json_object_types(tmp_path):
+    data = queue()
+    data["candidates"][0]["prospect_dossier"]["unexpected"] = object()
+    with pytest.raises(TypeError, match="not JSON serializable"):
+        export_prospect_dossiers(data, tmp_path / "unexpected.jsonl")

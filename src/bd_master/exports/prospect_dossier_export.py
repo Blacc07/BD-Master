@@ -2,8 +2,15 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
+
+def _json_default(value: Any) -> str:
+    """Preserve Decimal precision in JSONL without accepting arbitrary objects."""
+    if isinstance(value, Decimal):
+        return str(value)
+    raise TypeError(f"Object of type {value.__class__.__name__} is not JSON serializable")
 
 
 def export_prospect_dossiers(research_result: dict[str, Any], destination: str | Path) -> Path:
@@ -24,5 +31,5 @@ def export_prospect_dossiers(research_result: dict[str, Any], destination: str |
                 continue
             if dossier.get("qualification_usable") is not False or dossier.get("lead_status") != "RESEARCH_ONLY_REVIEW_REQUIRED":
                 raise ValueError("dossier must remain explicitly unqualified and review-only")
-            handle.write(json.dumps(dossier, ensure_ascii=False, sort_keys=True) + "\n")
+            handle.write(json.dumps(dossier, ensure_ascii=False, sort_keys=True, default=_json_default) + "\n")
     return path
