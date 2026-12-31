@@ -102,7 +102,7 @@ jobs:
             exit 1
           fi
           mkdir -p data
-          python -m bd_master run-cycle \
+          if python -m bd_master run-cycle \
             --db data/bd_master.sqlite3 \
             --config config/sources.toml \
             --persist \
@@ -110,7 +110,16 @@ jobs:
             --fail-on-error \
             --max-research-companies 10 \
             --max-corroboration-articles 5 \
-            > data/autonomous-run-report.json 2> "$RUNNER_TEMP/autonomous-run.stderr"
+            > data/autonomous-run-report.json 2> "$RUNNER_TEMP/autonomous-run.stderr"; then
+            :
+          else
+            status=$?
+            # The repository is public: expose only stage, exception class and
+            # coarse failure category. Never print raw reports or exception text.
+            python scripts/summarize_autonomous_errors.py data/autonomous-run-report.json || true
+            echo "Autonomous discovery failed; raw diagnostics remain private and are not written to Actions logs."
+            exit "$status"
+          fi
       - name: Discover multi-source tokens and verify token-to-company relationships
         run: |
           set -euo pipefail
