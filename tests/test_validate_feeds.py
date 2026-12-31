@@ -162,3 +162,19 @@ def test_validate_feeds_applies_delay_between_requests_and_preserves_order():
     assert [item["feed"] for item in results] == ["first", "second"]
     assert all(item["result"] == "ok" for item in results)
     assert delays == [2]
+
+
+def test_enabled_live_feed_configuration_excludes_google_news():
+    from bd_master.discovery.config import load_feeds
+
+    enabled = [
+        item for item in load_feeds("config/sources.toml") if item.enabled
+    ]
+
+    assert enabled
+    assert all(not item.name.startswith("Google News") for item in enabled)
+    assert {item.name for item in enabled} >= {
+        "Finextra — Trade Execution",
+        "Finextra — Payments",
+        "Finextra — Crypto",
+    }
