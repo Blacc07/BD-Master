@@ -2584,13 +2584,16 @@ class SQLiteRepository:
                         and not isinstance(record.get("value"), bool)
                     }
                     source_evidence = payload.get("evidence", [])
-                    liquidity_buyer_claims = {
-                        "buying_signals", "market_quality_need",
+                    liquidity_activity_claims = {
                         "market_making_or_hft_activity", "market_making_activity",
-                        "hft_activity",
+                        "hft_activity", "cex_dex_liquidity_management",
+                        "market_quality_need", "market_expansion_activity",
                     }
-                    payment_buyer_claims = {"crypto_payment_integration_intent"}
-                    excluded_liquidity_dispositions = {
+                    payment_activity_claims = {
+                        "payment_platform_or_checkout_activity",
+                        "crypto_payment_product_or_infrastructure",
+                    }
+                    excluded_activity_dispositions = {
                         "partner_channel", "internal_build", "provider_activity",
                     }
                     evidence_dispositions = [
@@ -2603,44 +2606,29 @@ class SQLiteRepository:
                             "source_reliability": item.get("source_reliability"),
                             "disposition": (
                                 classify_liquidity_opportunity_signal(item.get("excerpt", ""))
-                                if item.get("claim") in liquidity_buyer_claims
+                                if item.get("claim") in liquidity_activity_claims
                                 else classify_crypto_payment_opportunity_signal(item.get("excerpt", ""))
-                                if item.get("claim") in payment_buyer_claims
+                                if item.get("claim") in payment_activity_claims
                                 else "unclassified"
                             ),
                         }
                         for item in source_evidence if isinstance(item, dict)
                     ]
-                    buyer_evidence = [
+                    review_evidence = [
                         item for item in source_evidence
-                        if (
-                            item.get("claim") not in liquidity_buyer_claims
-                            or classify_liquidity_opportunity_signal(item.get("excerpt", ""))
-                            not in excluded_liquidity_dispositions
+                        if not (
+                            item.get("claim") in liquidity_activity_claims
+                            and classify_liquidity_opportunity_signal(item.get("excerpt", ""))
+                            in excluded_activity_dispositions
                         )
                         and not (
-                            item.get("claim") in payment_buyer_claims
-                            and classify_crypto_payment_opportunity_signal(item.get("excerpt", ""))
-                            == "provider_activity"
-                        )
-                    ]
-                    # Keep rejected liquidity evidence fully inspectable. It is
-                    # excluded from paid-buyer matching, never erased from audit.
-                    excluded_evidence = [
-                        item for item in source_evidence
-                        if (
-                            item.get("claim") in liquidity_buyer_claims
-                            and classify_liquidity_opportunity_signal(item.get("excerpt", ""))
-                            in excluded_liquidity_dispositions
-                        )
-                        or (
-                            item.get("claim") in payment_buyer_claims
+                            item.get("claim") in payment_activity_claims
                             and classify_crypto_payment_opportunity_signal(item.get("excerpt", ""))
                             == "provider_activity"
                         )
                     ]
                     matches = match_services_to_prospect_evidence(
-                        pipeline_value, buyer_evidence,
+                        pipeline_value, review_evidence,
                         score_breakdown, catalogue,
                     )
                     if not matches:
@@ -2672,7 +2660,7 @@ class SQLiteRepository:
                                     "A title alone does not establish buying authority."
                                 ),
                             }
-                    evidence = buyer_evidence
+                    evidence = review_evidence
                     # Emit one durable opportunity per service, not one blended
                     # company score. The company remains deduplicated by company_id.
                     for recommendation in matches:
