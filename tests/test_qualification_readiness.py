@@ -87,6 +87,7 @@ def test_readiness_can_preview_eligible_decision_but_never_persist_it(tmp_path):
     for claim in (
         "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
+        "market_quality_need",
         "institutional_or_professional_presence",
         "commercial_capacity",
         "market_expansion_activity",
