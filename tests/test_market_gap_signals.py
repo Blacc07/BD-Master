@@ -20,6 +20,9 @@ def test_large_cap_low_volume_is_a_review_candidate_not_an_auto_qualified_lead()
     decision = result["automated_prospect_decision"]
     assert decision["status"] == "MARKET_GAP_RESEARCH_CANDIDATE"
     assert decision["human_review_required"] is True
+    assert decision["qualification_usable"] is False
+    assert decision["qualification_effect"] == "NONE"
+    assert decision["outreach_sent"] is False
     assert "verify persistence" in decision["qualification_basis"]
 
 
