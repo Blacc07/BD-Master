@@ -43,6 +43,7 @@ def test_high_turnover_to_liquidity_is_not_proof_of_weak_executable_liquidity():
     assert "assess slippage" in signal["interpretation"]
     assert result["automated_prospect_decision"]["status"] == "MARKET_GAP_RESEARCH_CANDIDATE"
     assert result["automated_prospect_decision"]["human_review_required"] is True
+    assert result["automated_prospect_decision"]["score_breakdown"]["service_fit"] == 0
 
 
 def test_fdv_is_never_used_as_market_cap_substitute():
@@ -121,6 +122,7 @@ def test_wide_cex_spread_or_thin_depth_creates_reviewable_market_making_signal()
     assert signal["service_opportunity"] == "CEX_MARKET_MAKING_AND_LIQUIDITY"
     assert result["automated_prospect_decision"]["status"] == "MARKET_GAP_RESEARCH_CANDIDATE"
     assert result["automated_prospect_decision"]["human_review_required"] is True
+    assert result["automated_prospect_decision"]["score_breakdown"]["service_fit"] == 25
 
 
 def test_missing_cex_book_metrics_do_not_create_a_cex_signal():
