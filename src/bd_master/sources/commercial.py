@@ -64,7 +64,7 @@ _SECRET_URL_KEYS = _SECRET_QUERY_KEYS | {
 COMMERCIAL_DIMENSIONS = MappingProxyType({
     Pipeline.MARKET_MAKING_HFT: frozenset({
         "liquidity_and_trading_activity", "market_quality_need",
-        "professional_maturity", "buying_signals", "ability_to_pay",
+        "professional_maturity", "market_expansion_activity", "ability_to_pay",
     }),
     Pipeline.CRYPTO_PAYMENTS: frozenset({
         "operational_maturity", "payment_activity", "expansion_and_adoption",
