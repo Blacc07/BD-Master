@@ -11,42 +11,53 @@ import sys
 from pathlib import Path
 
 
-_STAGE_NAMES = {
-    "discovery",
-    "web_discovery",
-    "token_project",
-    "matching",
-    "research",
-    "external_corroboration",
-    "hft_external_corroboration",
-    "new_company",
-    "qualification",
-    "persistence",
+_STAGE_PREFIXES = {
+    "discovery": "discovery",
+    "web_search": "web_discovery",
+    "identity_matching": "matching",
+    "candidate_processing": "matching",
+    "first_party_research_queue": "research",
+    "specialized_research": "research",
+    "first_party_research": "research",
+    "payment_corroboration": "external_corroboration",
+    "hft_corroboration": "hft_external_corroboration",
+    "new_company_homepage": "new_company",
+    "new_company_identity": "new_company",
+    "new_company_domain_discovery": "new_company",
+    "token_candidate": "token_project",
+    "token_project_bridge": "token_project",
+    "persistence": "persistence",
+}
+_ERROR_TYPES = {
+    "TimeoutError", "ConnectTimeout", "ReadTimeout", "ConnectionError",
+    "SSLError", "HTTPError", "URLError", "JSONDecodeError",
+    "OperationalError", "IntegrityError", "ValueError", "KeyError",
+    "RuntimeError", "OSError", "PermissionError", "AuthenticationError",
+    "UnavailableError", "HTTPStatusError", "RequestException",
 }
 
 
 def _error_text(item: object) -> tuple[str, str]:
-    has_stage_prefix = False
     if isinstance(item, dict):
         raw = str(item.get("error", ""))
         stage = "qualification" if "error" in item else "orchestration"
+        detail = raw
     else:
         raw = str(item)
-        stage = "orchestration"
-        prefix = raw.split(":", 1)[0].strip().lower()
-        if prefix in _STAGE_NAMES:
-            stage = prefix
-            has_stage_prefix = True
-    detail = raw.split(":", 1)[1].lstrip() if has_stage_prefix and ":" in raw else raw
-    match = re.match(r"^([A-Za-z][A-Za-z0-9_.]*)\s*:", detail)
-    error_type = match.group(1) if match else "UnclassifiedError"
-    if error_type not in {
-        "TimeoutError", "ConnectTimeout", "ReadTimeout", "ConnectionError",
-        "SSLError", "HTTPError", "URLError", "JSONDecodeError",
-        "OperationalError", "IntegrityError", "ValueError", "KeyError",
-        "RuntimeError", "OSError", "PermissionError", "AuthenticationError",
-    }:
-        error_type = "OtherError"
+        prefix, separator, detail = raw.partition(":")
+        prefix = prefix.strip().lower()
+        stage = next(
+            (mapped for known, mapped in _STAGE_PREFIXES.items()
+             if prefix == known or prefix.startswith(known + " ")),
+            "orchestration",
+        )
+        if not separator:
+            detail = raw
+    match = re.search(
+        r"\\b(" + "|".join(sorted(_ERROR_TYPES)) + r")\\s*:",
+        detail,
+    )
+    error_type = match.group(1) if match else "OtherError"
     return stage, error_type
 
 
