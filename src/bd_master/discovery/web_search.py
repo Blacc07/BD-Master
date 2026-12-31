@@ -47,13 +47,21 @@ DEFAULT_QUERIES = {
 
 
 class WebSearchUnavailable(RuntimeError):
-    """Free DuckDuckGo search failed, with safe machine-readable diagnostics."""
+    """Free search failed, with safe machine-readable diagnostics."""
 
     def __init__(self, message: str, *, code: str = "provider_unavailable",
                  endpoint_errors: dict[str, dict] | None = None):
         super().__init__(message)
         self.code = code
         self.endpoint_errors = endpoint_errors or {}
+
+
+class SearchResults(list):
+    """List-compatible search results with safe provider health metadata."""
+
+    def __init__(self, items=(), diagnostics: dict | None = None):
+        super().__init__(items)
+        self.diagnostics = diagnostics or {}
 
 
 class _SameHostRedirect(HTTPRedirectHandler):
@@ -369,6 +377,7 @@ class DuckDuckGoSearchProvider:
 
         endpoint_errors: dict[str, dict] = {}
         healthy_empty = False
+        empty_provider = None
         for endpoint, source, endpoint_name in (
             (HTML_ENDPOINT, "DuckDuckGo HTML", "html"),
             (LITE_ENDPOINT, "DuckDuckGo Lite", "lite"),
@@ -378,8 +387,12 @@ class DuckDuckGoSearchProvider:
                 _validate_search_page(payload)
                 results = _parse_results(payload, endpoint, source)
                 if results:
-                    return results[:limit]
+                    return SearchResults(results[:limit], {
+                        "fallback_used": None,
+                        "endpoint_errors": endpoint_errors,
+                    })
                 healthy_empty = True
+                empty_provider = "duckduckgo"
             except (HTTPError, URLError, TimeoutError, OSError, WebSearchUnavailable) as exc:
                 endpoint_errors[endpoint_name] = _safe_endpoint_error(exc)
 
@@ -387,14 +400,22 @@ class DuckDuckGoSearchProvider:
             rss_payload, feed_url = self._fetch_rss(query.strip())
             rss_results = _parse_google_news_rss(rss_payload, feed_url, limit)
             if rss_results:
-                return rss_results[:limit]
+                return SearchResults(rss_results[:limit], {
+                    "fallback_used": "google_news_rss",
+                    "endpoint_errors": endpoint_errors,
+                })
             healthy_empty = True
+            empty_provider = "google_news_rss"
         except (HTTPError, URLError, TimeoutError, OSError, WebSearchUnavailable, ET.ParseError) as exc:
             endpoint_errors["google_news_rss"] = _safe_endpoint_error(exc)
 
         # A healthy endpoint returning a valid empty feed is not a provider outage.
         if healthy_empty:
-            return []
+            return SearchResults([], {
+                "fallback_used": "google_news_rss" if empty_provider == "google_news_rss" else None,
+                "empty_provider": empty_provider,
+                "endpoint_errors": endpoint_errors,
+            })
         codes = {item["error_code"] for item in endpoint_errors.values()}
         if "anti_automation_challenge" in codes:
             code = "anti_automation_challenge"
@@ -446,6 +467,10 @@ def discover_web_signals(
             status[label] = {
                 "status": "OK" if results else "EMPTY",
                 "records": len(results),
+                **(
+                    {"provider_diagnostics": results.diagnostics}
+                    if getattr(results, "diagnostics", None) else {}
+                ),
             }
         except Exception as exc:
             item = {"status": "UNAVAILABLE", "error": type(exc).__name__}
