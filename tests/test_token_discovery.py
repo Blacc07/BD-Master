@@ -133,7 +133,7 @@ def test_pumpfun_undocumented_frontend_feed_is_disabled_under_zero_cost_policy()
     from bd_master.sources.token_discovery import TokenDiscoveryUnavailable
 
     adapter = PublicTokenDiscovery(fetch_json=lambda url: pytest.fail("must not call an undocumented endpoint"))
-    with pytest.raises(TokenDiscoveryUnavailable, match="official Developer API is paid"):
+    with pytest.raises(TokenDiscoveryUnavailable, match="Developer API requires a paid subscription"):
         adapter.pumpfun_latest_tokens()
 
 
