@@ -60,6 +60,7 @@ from bd_master.token_discovery_cli import write_json_output
 from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events, link_token_candidate_to_company, list_token_candidate_company_links
 from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
 from bd_master.token_project_prospecting import research_token_project_prospects
+from bd_master.research.contact_discovery import discover_company_contact_channels
 
 
 
@@ -2371,8 +2372,6 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "token-discovery":
         if not 0 <= args.gecko_pages <= 10:
             parser.error("--gecko-pages must be between 0 and 10")
-        if not 1 <= args.max_attribution_seeds <= 100:
-            parser.error("--max-attribution-seeds must be between 1 and 100")
         if not 1 <= args.max_dex_market_candidates <= 50:
             parser.error("--max-dex-market-candidates must be between 1 and 50")
         batch = PublicTokenDiscovery().discover(
