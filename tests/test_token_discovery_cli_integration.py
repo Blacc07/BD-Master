@@ -130,7 +130,20 @@ def test_main_cli_attaches_official_payment_research_to_company_prospect_export(
         "qualification_effect": "NONE",
         "qualification_usable": False,
     }
+    class FakeDexMarketResearch:
+        def research_candidate_market_data(self, candidates, *, max_candidates=20):
+            return {
+                "record_type": "DEX_EXACT_ADDRESS_MARKET_RESEARCH",
+                "candidate_count": len(candidates),
+                "supported_candidate_count": 0,
+                "researched_candidate_count": 0,
+                "source_failures": [],
+                "candidates": [],
+                "qualification_effect": "NONE",
+            }
+
     monkeypatch.setattr(cli, "PublicTokenDiscovery", FakeDiscovery)
+    monkeypatch.setattr(cli, "PriorityChainDexResearch", FakeDexMarketResearch)
     monkeypatch.setattr(cli, "build_company_prospect_report", lambda *a, **k: company_report)
     calls = []
     def fake_payment_research(companies, **kwargs):
@@ -149,6 +162,8 @@ def test_main_cli_attaches_official_payment_research_to_company_prospect_export(
     assert report["safety"]["geckoterminal_enabled"] is False
     assert report["safety"]["coinmarketcap_api_enabled"] is False
     assert report["safety"]["dextools_api_enabled"] is False
+    assert report["safety"]["dex_market_research_enabled"] is True
+    assert report["dex_market_research"]["record_type"] == "DEX_EXACT_ADDRESS_MARKET_RESEARCH"
     exported_company = report["company_prospects"]["companies"][0]
     assert exported_company["potential_crypto_payment_buyer"] is True
     assert exported_company["crypto_payment_research"]["purchase_intent_confirmed"] is False
@@ -178,3 +193,76 @@ def test_token_discovery_parser_requires_explicit_optional_provider_opt_in():
     ])
     assert args.enable_cmc_api is True
     assert args.enable_dextools_api is True
+
+
+def test_token_discovery_attaches_exact_dex_pool_metrics_before_company_qualification(
+    monkeypatch, tmp_path,
+):
+    import json
+    from bd_master import __main__ as cli
+
+    candidate = {
+        "chain_id": "ethereum",
+        "token_address": "0x" + "a" * 40,
+        "token_name": "Example Token",
+        "token_symbol": "EXM",
+        "market_observations": {"fdv_usd": 100_000_000},
+    }
+
+    class FakeDiscovery:
+        def discover(self, **kwargs):
+            return SimpleNamespace(
+                observed_at="2026-12-31T01:00:00+00:00",
+                candidates=[candidate],
+                source_status={"dexscreener_profiles": {"status": "OK"}},
+            )
+
+    class FakeDexMarketResearch:
+        def research_candidate_market_data(self, candidates, *, max_candidates=20):
+            assert candidates == [candidate]
+            return {
+                "record_type": "DEX_EXACT_ADDRESS_MARKET_RESEARCH",
+                "candidate_count": 1,
+                "supported_candidate_count": 1,
+                "researched_candidate_count": 1,
+                "source_failures": [],
+                "candidates": [{
+                    "chain_id": "ethereum",
+                    "token_address": candidate["token_address"],
+                    "status": "OBSERVED",
+                    "observed_at": "2026-12-31T01:00:00+00:00",
+                    "source_url": "https://api.dexscreener.com/test",
+                    "pair_count": 1,
+                    "primary_pair": {
+                        "dex_id": "uniswap",
+                        "pair_address": "0x" + "b" * 40,
+                        "pair_url": "https://dexscreener.com/ethereum/pool",
+                        "liquidity_usd": 100_000,
+                        "volume_24h_usd": 900_000,
+                    },
+                    "source_failure": None,
+                    "qualification_effect": "NONE",
+                    "aggregation_policy": "Highest-liquidity individual pool only; no cross-pool sums.",
+                }],
+                "qualification_effect": "NONE",
+            }
+
+    captured = {}
+    def fake_company_report(candidates, **kwargs):
+        captured["candidate"] = candidates[0]
+        return {"companies": [], "company_count": 0}
+
+    monkeypatch.setattr(cli, "PublicTokenDiscovery", FakeDiscovery)
+    monkeypatch.setattr(cli, "PriorityChainDexResearch", FakeDexMarketResearch)
+    monkeypatch.setattr(cli, "build_company_prospect_report", fake_company_report)
+
+    target = tmp_path / "integrated-token-research.json"
+    cli.main(["token-discovery", "--output", str(target)])
+    report = json.loads(target.read_text(encoding="utf-8"))
+    assessed = captured["candidate"]["market_gap_assessment"]
+    assert captured["candidate"]["market_observations"]["dex_pool_liquidity_usd"] == 100_000
+    assert captured["candidate"]["market_observations"]["dex_pool_volume_24h_usd"] == 900_000
+    assert assessed["automated_prospect_decision"]["status"] == "AUTO_QUALIFIED_PROSPECT"
+    assert assessed["automated_prospect_decision"]["human_review_required"] is False
+    assert assessed["automated_prospect_decision"]["purchase_intent_confirmed"] is False
+    assert report["dex_market_research"]["researched_candidate_count"] == 1
