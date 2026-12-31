@@ -73,6 +73,21 @@ def test_production_state_preflight_workflow_is_manual_read_only_and_main_restri
     assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" in workflow
     assert "git fetch origin +refs/heads/bd-master-state" in workflow
     assert "python scripts/verify_sqlite_state.py" in workflow
+    assert "BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}" in workflow
+    assert "BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}" in workflow
+    assert "BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}" in workflow
+    assert "python scripts/validate_production_secrets.py" in workflow
+    assert "git ls-remote --exit-code --heads origin bd-master-state" in workflow
+    assert "lookup_status" in workflow
+    assert "refusing to treat this as a fresh installation" in workflow
+    assert 'state_paths" != "bd_master.sqlite3.gpg"' in workflow
+    assert '"100644"' in workflow
+    assert "gpg --batch --yes --pinentry-mode loopback" in workflow
     assert "contents: write" not in workflow
     assert "upload-artifact" not in workflow
     assert "create-branch" not in workflow
+
+    # Secret validation must precede any encrypted-state branch lookup.
+    assert workflow.index("python scripts/validate_production_secrets.py") < workflow.index(
+        "git ls-remote --exit-code --heads origin bd-master-state"
+    )
