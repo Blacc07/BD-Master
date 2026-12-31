@@ -42,7 +42,7 @@ def build_company_prospect_report(
             "matched_service_opportunities": set(),
             "priority_score": 0.0,
             "priority_band": "LOW",
-            "auto_qualified_token_count": 0,
+            "market_gap_research_candidate_count": 0,
             "contact_channels": [],
         })
         group["attribution_evidence"].append({
@@ -60,8 +60,8 @@ def build_company_prospect_report(
         assessment = candidate.get("market_gap_assessment", {})
         signals = assessment.get("signals", [])
         token_decision = decision.get("status")
-        if token_decision == "AUTO_QUALIFIED_PROSPECT":
-            group["auto_qualified_token_count"] += 1
+        if token_decision == "MARKET_GAP_RESEARCH_CANDIDATE":
+            group["market_gap_research_candidate_count"] += 1
         score = decision.get("priority_score", 0)
         if isinstance(score, (int, float)) and not isinstance(score, bool):
             group["priority_score"] = max(group["priority_score"], float(score))
@@ -148,7 +148,7 @@ def build_company_prospect_report(
                 "matched_service_opportunities": set(),
                 "priority_score": 0.0,
                 "priority_band": "LOW",
-                "auto_qualified_token_count": 0,
+                "market_gap_research_candidate_count": 0,
                 "contact_channels": [],
             })
             group["service_opportunity_research"] = company
@@ -215,10 +215,10 @@ def build_company_prospect_report(
         group["matched_service_opportunities"] = sorted(
             group["matched_service_opportunities"]
         )
-        group["priority_score_basis"] = "TOKEN_MARKET_GAP_SCORE_ONLY; service research priority is reported separately"
+        group["priority_score_basis"] = "TOKEN_MARKET_GAP_TRIAGE_SCORE_ONLY; human review is mandatory"
         group["company_prospect_status"] = (
-            "AUTO_QUALIFIED_COMPANY_PROSPECT"
-            if group["auto_qualified_token_count"]
+            "MARKET_GAP_RESEARCH_CANDIDATE"
+            if group["market_gap_research_candidate_count"]
             else "ACTIVITY_BASED_SERVICE_FIT_RESEARCH_CANDIDATE"
             if group.get("activity_based_service_fit_candidate")
             else "SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH"
@@ -235,15 +235,15 @@ def build_company_prospect_report(
         group["qualification_effect"] = "NONE"
         group["qualification_usable"] = False
         group["interpretation"] = (
-            "Token market-gap signals require exact first-party token/company attribution. "
-            "Company service signals are separately sourced from the registered official "
-            "website. Explicit requests are research candidates, not confirmed mandates; "
-            "provider activity may indicate a competitor or partner."
+            "Token market-gap observations are triage candidates only and require human "
+            "validation of exact asset, venue, pool scope, persistence and company attribution. "
+            "Company service signals are separately sourced from official pages; provider "
+            "activity may indicate a competitor or partner, not a service prospect."
         )
         prospects.append(group)
     prospects.sort(
         key=lambda item: (
-            item["company_prospect_status"] == "AUTO_QUALIFIED_COMPANY_PROSPECT",
+            item["company_prospect_status"] == "MARKET_GAP_RESEARCH_CANDIDATE",
             item["priority_score"],
             item.get("service_research_priority_score", 0),
             item["company_name"].casefold(),
@@ -261,8 +261,8 @@ def build_company_prospect_report(
             item.get("company_prospect_status") == "SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH"
             for item in prospects
         ),
-        "auto_qualified_company_prospect_count": sum(
-            item["company_prospect_status"] == "AUTO_QUALIFIED_COMPANY_PROSPECT"
+        "market_gap_research_candidate_count": sum(
+            item["company_prospect_status"] == "MARKET_GAP_RESEARCH_CANDIDATE"
             for item in prospects
         ),
         "companies_without_decision_makers_retained": True,
