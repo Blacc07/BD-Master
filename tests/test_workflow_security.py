@@ -349,3 +349,9 @@ def test_daily_discovery_integrates_bounded_token_and_multichain_research_withou
         "multichain-run-report.json",
     ):
         assert report in encryption
+
+
+def test_pull_request_test_runs_cancel_superseded_runs_for_same_pr():
+    workflow = Path(".github/workflows/tests.yml").read_text()
+    assert "group: bd-master-tests-${{ github.event.pull_request.number || github.ref }}" in workflow
+    assert "cancel-in-progress: true" in workflow
