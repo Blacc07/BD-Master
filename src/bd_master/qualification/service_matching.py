@@ -110,12 +110,15 @@ _LIQUIDITY_PROVIDER = (
     r"\b(?:market[ -]making|liquidity provision) services? (?:provider|company|firm)\b",
 )
 _LIQUIDITY_INTERNAL_BUILD = (
-    r"\b(?:hiring|recruiting)\b.{0,100}\b(?:quant(?:itative)? traders?|market makers?|liquidity traders?|trading engineers?|low[ -]latency engineers?)\b",
+    r"\b(?:hiring|recruiting)\b.{0,120}\b(?:quant(?:itative)? traders?|market makers?|liquidity traders?|trading engineers?|low[ -]latency(?: market[ -]making)? engineers?|market[ -]making engineers?|liquidity engineers?|HFT engineers?|trading infrastructure engineers?)\b",
+    r"\b(?:hiring|recruiting)\b.{0,120}\b(?:head|lead|director|senior|staff|principal)\b.{0,80}\b(?:liquidity|market structure|market[ -]making|trading|HFT|quantitative)\b",
     r"\b(?:build|building|expand|expanding)\b.{0,100}\b(?:in[ -]house )?(?:HFT|high[ -]frequency trading|market[ -]making|liquidity|quantitative trading) (?:team|desk|capability|platform|infrastructure)\b",
 )
 _LIQUIDITY_PARTNER_CHANNEL = (
     r"\b(?:market[ -]maker|liquidity provider) (?:program|programme)\b",
     r"\b(?:maker|fee) rebates? (?:for|to) (?:eligible )?(?:market[ -]makers?|liquidity providers?)\b",
+    r"\b(?:liquidity )?partners? (?:are|is) invited to apply\b",
+    r"\binviting (?:professional )?(?:liquidity )?partners? to apply\b",
 )
 _MARKET_EXPANSION = (
     r"\btoken generation event\b", r"\bTGE\b", r"\btoken launch\b",
