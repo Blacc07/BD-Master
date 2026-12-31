@@ -368,3 +368,29 @@ def test_discovery_uses_actual_fallback_feed_url_as_signal_provenance():
     assert len(report.signals) == 1
     assert report.signals[0].source_name == "Google News RSS"
     assert report.signals[0].feed_url == "https://news.google.com/rss/search?q=actual-query"
+
+
+
+def test_discovery_report_surfaces_ddg_failure_when_rss_fallback_succeeds():
+    def fail_html(endpoint, query):
+        raise HTTPError(endpoint, 403, "Forbidden", {}, None)
+
+    provider = DuckDuckGoSearchProvider(
+        fetch_html=fail_html,
+        fetch_rss=lambda query: (
+            GOOGLE_NEWS_SAMPLE,
+            "https://news.google.com/rss/search?q=market+making",
+        ),
+    )
+    report = discover_web_signals(
+        pipeline=Pipeline.MARKET_MAKING_HFT,
+        max_queries=1,
+        provider=provider,
+        sleeper=lambda _: None,
+    )
+
+    assert len(report.signals) == 1
+    diagnostics = report.source_status["market_making_hft:1"]["provider_diagnostics"]
+    assert diagnostics["fallback_used"] == "google_news_rss"
+    assert diagnostics["endpoint_errors"]["html"]["http_status"] == 403
+    assert diagnostics["endpoint_errors"]["lite"]["http_status"] == 403
