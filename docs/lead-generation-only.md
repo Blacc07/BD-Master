@@ -61,7 +61,7 @@ The token-company report, optional multichain dossiers and service-prospect queu
 
 GeckoTerminal is excluded from the unified default because its API-specific commercial-use terms remain to be confirmed. Opt in explicitly with `--token-discovery-gecko-pages 1` and/or `--multichain-include-geckoterminal` only after the operator has accepted the applicable API terms. CoinMarketCap and DEXTools API calls require explicit opt-in flags and their respective configured keys; no paid plan is permitted. Token-to-company attribution is capped at 20 hypotheses by default; raise the cap only after reviewing the resulting request volume.
 
-Use `--skip-token-discovery` or `--skip-multichain` only for a deliberate reduced-scope run. A failed or unavailable source remains visible as a partial run; do not relax qualification thresholds to increase lead counts.
+Use `--skip-token-discovery` to skip token discovery, exact-address DEX market observations, attribution and payment/contact research. `--skip-multichain` skips only the supplemental full-dossier research; exact-address pool metrics remain part of token discovery. A failed or unavailable source remains visible as a partial run; do not relax qualification thresholds to increase lead counts.
 
 For the autonomous reviewed-evidence qualification cycle, the separate command remains available:
 
