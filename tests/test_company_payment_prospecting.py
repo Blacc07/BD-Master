@@ -30,7 +30,7 @@ def test_payment_research_reports_platform_fit_without_buyer_intent(monkeypatch)
     company = report["companies"][0]
     assert company["payment_platform_activity_candidate"] is True
     assert company["crypto_payment_support_observed"] is True
-    assert company["crypto_payment_integration_fit_candidate"] is True
+    assert company["crypto_payment_integration_fit_candidate"] is False
     assert company["qualification_effect"] == "NONE"
     assert company["qualification_usable"] is False
     assert "potential_crypto_payment_buyer" not in company
