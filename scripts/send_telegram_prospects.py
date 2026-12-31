@@ -15,6 +15,8 @@ def main() -> int:
     args = parser.parse_args()
     try:
         report = json.loads(Path(args.report).read_text(encoding="utf-8"))
+        if isinstance(report, dict) and report.get("record_type") != "TOKEN_PROJECT_PROSPECT_RESEARCH":
+            report = report.get("token_project_prospect_research")
         result = deliver_prospect_report(report)
         Path(args.output).write_text(json.dumps(result, sort_keys=True) + "\\n", encoding="utf-8")
     except Exception as exc:
