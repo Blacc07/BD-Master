@@ -516,6 +516,13 @@ _PAGE_KEYWORDS = {
         "payment api", "payment processing", "settlement", "payouts",
         "accept payments", "merchant services", "checkout",
     ),
+    "buying_mandates": (
+        "procurement", "request for proposal", "request for tender", "rfp",
+        "tender", "vendor selection", "supplier selection", "market maker",
+        "market making partner", "liquidity provider", "liquidity partner",
+        "payment processor", "payment gateway", "stablecoin integration",
+        "integration partner", "partnerships",
+    ),
     "public_contact_channels": (
         "contact", "get in touch", "partnerships", "business enquiries",
         "business inquiries", "sales", "sales team", "support team",
