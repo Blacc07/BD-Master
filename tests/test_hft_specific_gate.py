@@ -19,7 +19,7 @@ def _payload(*, hft_activity=False):
         _evidence("market_making_activity", "https://maker.example/markets", "Provides market making."),
         _evidence("institutional_or_professional_presence", "https://registry.example/entity", "Professional market participant."),
         _evidence("commercial_capacity", "https://registry.example/capacity", "Commercial capacity verified."),
-        _evidence("buying_signals", "https://maker.example/buying", "Seeking liquidity partners."),
+        _evidence("market_expansion_activity", "https://maker.example/buying", "Seeking liquidity partners."),
         _evidence("external_buying_mandate", "https://maker.example/procurement", "Seeking an external market-making provider."),
     ]
     if hft_activity:
@@ -50,7 +50,7 @@ def _payload(*, hft_activity=False):
                 "value": 85, "source_url": "https://registry.example/entity",
                 "observed_at": "2026-12-30T10:00:00+00:00", "method": "Reviewed rubric",
             },
-            "buying_signals": {
+            "market_expansion_activity": {
                 "value": 85, "source_url": "https://maker.example/buying",
                 "observed_at": "2026-12-30T10:00:00+00:00", "method": "Reviewed rubric",
             },
