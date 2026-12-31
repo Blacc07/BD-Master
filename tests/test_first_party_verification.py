@@ -287,7 +287,7 @@ def test_hft_requires_account_control_and_trading_activity_from_distinct_externa
     assert decision.submission_eligible is True
 
 
-def test_verifies_explicit_crypto_payment_integration_intent_for_buyer_qualification():
+def test_records_announced_crypto_payment_roadmap_as_optional_activity():
     result = verify_first_party_page(
         {"company_id": "co_4", "name": "Example Commerce", "website": "https://commerce.example"},
         _page(
