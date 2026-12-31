@@ -191,6 +191,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
         "qualification_effect": "NONE",
         "limitations": [
             "DEX pair volume and liquidity are venue/pool observations, not necessarily project-wide market metrics.",
+            "CoinMarketCap DEX token-search volume/liquidity is retained as DEX aggregate scope, not project-wide spot turnover.",
             "When several pools are available, the highest-liquidity individual pool is used; pool values are never summed across venues.",
             "Market cap, volume and liquidity definitions differ by provider and may be stale, manipulated or incomplete.",
             "Low turnover or pool liquidity is a prospecting hypothesis, not proof the issuer wants or needs an external provider.",
