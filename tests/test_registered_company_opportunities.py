@@ -265,3 +265,22 @@ def test_bulk_domain_research_empty_database_returns_complete_summary(tmp_path):
         "qualification_effect": "NONE",
         "outreach_sent": False,
     }
+
+def test_market_making_activity_is_not_mislabeled_as_hft_or_a_customer_gap(monkeypatch):
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda website, **kwargs: {
+        "candidate_pages_attempted": 1,
+        "candidate_pages_fetched": 1,
+        "pages": {"market_activity": [_page(
+            website + "/markets", "market_activity",
+            "We operate professional market-making and liquidity provision services.",
+        )]},
+    })
+    company = research.research_registered_company_services([{
+        "name": "Market Maker", "website": "https://maker.example",
+    }])["companies"][0]
+    assert company["hft_activity_findings"] == []
+    assert company["market_making_activity_observed"] is True
+    assert company["hft_activity_observed"] is False
+    assert company["activity_based_service_fit_candidate"] is False
+    assert company["service_provider_or_competitor_candidate"] is True
+    assert company["research_priority_band"] == "LOW"
