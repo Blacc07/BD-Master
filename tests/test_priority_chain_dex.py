@@ -596,7 +596,7 @@ def test_discovered_token_research_fetches_bounded_same_site_commercial_and_team
     assert research["service_aligned_public_contacts"]["cex_dex_liquidity_management"]
     assert research["service_aligned_public_contacts"]["crypto_payment_infrastructure"]
     assert all(
-        item["buying_authority_established"] is False
+        item["decision_authority_established"] is False
         for group in research["service_aligned_public_contacts"].values()
         for item in group
     )
@@ -618,7 +618,7 @@ def test_discovered_token_research_extracts_market_expansion_activity_for_review
         first_party, "inspect_first_party_page",
         lambda *args: page(
             "https://example.org/", "Example Protocol",
-            "Example Protocol is seeking liquidity providers for its token markets.",
+            "Example Protocol launched its token and is expanding to additional CEX and DEX trading venues.",
         ),
     )
     monkeypatch.setattr(
@@ -687,7 +687,7 @@ def test_service_contact_routing_distinguishes_hft_and_market_making_roles():
     }
     assert cex_dex_high == {"Liquidity Lead", "Founder"}
     assert all(
-        item["buying_authority_established"] is False
+        item["decision_authority_established"] is False
         for item in hft + market_making + cex_dex
     )
 
