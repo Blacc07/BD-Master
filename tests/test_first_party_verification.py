@@ -171,7 +171,7 @@ def test_extracts_hft_commercial_capacity_market_quality_and_buying_signals():
         _company(),
         _page(
             "Example Market Makers provides market making, improves order book depth, "
-            "is seeking liquidity partners for new trading pairs, and raised $25 million."
+            "is expanding into new trading pairs, and raised $25 million."
         ),
         "market_making_hft",
         as_of=NOW,
@@ -368,7 +368,7 @@ def test_company_name_or_page_title_does_not_prove_market_making_activity():
     assert "market_making_or_hft_activity" not in claims
 
 
-def test_hiring_and_token_launch_are_not_external_buying_mandates():
+def test_hiring_and_token_launch_are_activity_signals():
     result = verify_first_party_page(
         _company(),
         _page("Example Market Makers is hiring low-latency engineers and preparing a token launch."),
