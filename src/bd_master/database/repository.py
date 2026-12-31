@@ -2693,7 +2693,6 @@ class SQLiteRepository:
                     existing_crypto_payment_provider = any(
                         isinstance(item, dict)
                         and item.get("claim") == "crypto_payment_product_or_infrastructure"
-                        and classify_crypto_payment_opportunity_signal(item.get("excerpt", "")) == "provider_activity"
                         for item in source_evidence
                     )
                     matches = (
