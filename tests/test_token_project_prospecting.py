@@ -160,7 +160,7 @@ def test_market_data_prospect_survives_first_party_website_fetch_failure(monkeyp
     }]
 
 
-def test_project_research_candidate_limit_is_bounded_to_200():
+def test_project_research_candidate_limit_is_bounded_to_twenty():
     import pytest
     with pytest.raises(ValueError, match="between 1 and 20"):
         research.research_token_project_prospects([], max_candidates=21)
