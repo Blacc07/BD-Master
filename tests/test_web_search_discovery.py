@@ -207,7 +207,7 @@ def test_provider_exposes_safe_per_endpoint_failure_categories():
             fetch_rss=lambda query: (_ for _ in ()).throw(OSError("RSS unavailable")),
         ).search("crypto market maker")
 
-    assert caught.value.code == "all_free_search_routes_failed"
+    assert caught.value.code == "anti_automation_challenge"
     assert caught.value.endpoint_errors == {
         "html": {
             "status": "UNAVAILABLE",
