@@ -137,7 +137,6 @@ def test_payment_pipeline_uses_separate_metric_model():
         "evidence": [
             evidence(claim="company_identity_and_first_party_presence"),
             evidence("https://registry.example/company", claim="operational_business"),
-            evidence("https://registry.example/company", claim="crypto_payment_product_or_infrastructure"),
             evidence("https://registry.example/company", claim="payment_platform_or_checkout_activity"),
             evidence("https://registry.example/company", claim="business_customer_or_merchant_focus"),
             evidence("https://registry.example/company", claim="commercial_capacity"),
