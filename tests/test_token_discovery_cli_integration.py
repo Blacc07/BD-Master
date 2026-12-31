@@ -146,6 +146,9 @@ def test_main_cli_attaches_official_payment_research_to_company_prospect_export(
     assert calls and calls[0][0] == company_report["companies"]
     assert report["company_payment_research"]["company_count"] == 1
     assert report["safety"]["company_payment_research_enabled"] is True
+    assert report["safety"]["geckoterminal_enabled"] is False
+    assert report["safety"]["coinmarketcap_api_enabled"] is False
+    assert report["safety"]["dextools_api_enabled"] is False
     exported_company = report["company_prospects"]["companies"][0]
     assert exported_company["potential_crypto_payment_buyer"] is True
     assert exported_company["crypto_payment_research"]["purchase_intent_confirmed"] is False
