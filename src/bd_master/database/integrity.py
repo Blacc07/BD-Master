@@ -66,8 +66,31 @@ def verify_sqlite_state(database_path: str | Path) -> dict:
         os.close(database_fd)
         os.close(parent_fd)
 
-    required_tables = {"companies", "evidence"}
-    missing_tables = sorted(required_tables - tables)
+    legacy_schema = {"companies", "evidence"}.issubset(tables)
+    token_columns = {
+        row[1] for row in sqlite3.connect(":memory:").execute("PRAGMA table_info(token_discovery_candidates)")
+    } if False else set()
+    # A token-led deployment intentionally stores review-only project candidates
+    # without creating legal-company or qualification-evidence records.
+    if "token_discovery_candidates" in tables:
+        try:
+            schema_connection = sqlite3.connect(f"file:{_fd_path(database_fd)}?mode=ro", uri=True)
+            token_columns = {
+                row[1] for row in schema_connection.execute(
+                    "PRAGMA table_info(token_discovery_candidates)"
+                )
+            }
+        finally:
+            schema_connection.close()
+    token_schema = {
+        "chain_id", "token_address", "signals_json", "source_urls_json",
+        "market_observations_json", "review_status", "qualification_usable",
+    }.issubset(token_columns)
+    schema_profile = (
+        "company_evidence" if legacy_schema else
+        "token_project_discovery" if token_schema else "unknown"
+    )
+    missing_tables = [] if schema_profile != "unknown" else ["supported BD Master schema"]
     healthy = integrity == ["ok"] and not violations and not missing_tables
     return {
         "database": str(absolute),
@@ -75,5 +98,6 @@ def verify_sqlite_state(database_path: str | Path) -> dict:
         "integrity_check": integrity,
         "foreign_key_violations": violations,
         "missing_required_tables": missing_tables,
+        "schema_profile": schema_profile,
         "read_only": True,
     }
