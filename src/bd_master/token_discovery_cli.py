@@ -334,14 +334,14 @@ def main(argv: list[str] | None = None) -> int:
         item.get("market_gap_assessment", {}).get("automated_prospect_decision", {})
         for item in candidates
     ]
-    qualified = [item for item in decisions if item.get("status") == "MARKET_GAP_RESEARCH_CANDIDATE"]
+    market_gap_candidates = [item for item in decisions if item.get("status") == "MARKET_GAP_RESEARCH_CANDIDATE"]
     company_prospect_report = build_company_prospect_report(batch.candidates, company_contact_reports)
     report = {
         "observed_at": batch.observed_at,
         "candidate_count": len(candidates),
-        "market_gap_research_candidate_count": len(qualified),
+        "market_gap_research_candidate_count": len(market_gap_candidates),
         "priority_band_counts": {
-            band: sum(1 for item in qualified if item.get("priority_band") == band)
+            band: sum(1 for item in market_gap_candidates if item.get("priority_band") == band)
             for band in ("HIGH", "MEDIUM", "LOW")
         },
         "source_status": batch.source_status,
