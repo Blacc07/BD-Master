@@ -41,7 +41,8 @@ def test_live_smoke_remains_manual_and_read_only():
     assert "schedule:" not in workflow
     assert "--autonomous" not in workflow
     assert "include_geckoterminal:" in workflow
-    assert "default: false" in workflow
+    # The bounded GeckoTerminal technical smoke is enabled by default; commercial approval remains a separate release gate.
+    assert "default: true" in workflow
     gecko_smoke = workflow.split("Smoke-test bounded GeckoTerminal", 1)[1]
     assert "if: inputs.include_geckoterminal == true" in gecko_smoke
     # Persistence is permitted only in the explicitly isolated, disposable
