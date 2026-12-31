@@ -54,7 +54,7 @@ def _error_text(item: object) -> tuple[str, str]:
         if not separator:
             detail = raw
     match = re.search(
-        r"\\b(" + "|".join(sorted(_ERROR_TYPES)) + r")\\s*:",
+        r"\b(" + "|".join(sorted(_ERROR_TYPES)) + r")\s*:",
         detail,
     )
     error_type = match.group(1) if match else "OtherError"
