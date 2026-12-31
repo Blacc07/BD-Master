@@ -1150,10 +1150,19 @@ def _run_company_domain_discovery_for_lead_run(args) -> dict:
         report = json.loads(report_path.read_text(encoding="utf-8"))
 
     identity = report.get("identity_research", {})
-    if identity.get("company_records_created", 0) != 0:
+    company_records_created = int(identity.get("company_records_created", 0) or 0)
+    if company_records_created != 0:
         raise RuntimeError("company-domain discovery must not register company records")
-    if report.get("purchase_intent_confirmed") is True or report.get("outreach_sent") is True:
-        raise RuntimeError("company-domain discovery must not infer purchase intent or send outreach")
+    safety = report.get("safety", {})
+    if (
+        report.get("purchase_intent_confirmed") is True
+        or report.get("outreach_sent") is True
+        or safety.get("purchase_intent_confirmed") is True
+        or safety.get("outreach_sent") is True
+        or report.get("qualification_effect") not in (None, "NONE")
+        or safety.get("qualification_effect") not in (None, "NONE")
+    ):
+        raise RuntimeError("company-domain discovery must not qualify buyers or send outreach")
     if not requested_json:
         report["status"] = "COMPLETED"
         report["qualification_effect"] = "NONE"
