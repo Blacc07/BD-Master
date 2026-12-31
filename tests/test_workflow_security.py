@@ -106,6 +106,9 @@ def test_daily_discovery_is_safe_for_public_repository_artifacts():
     assert "BD_MASTER_ANALYST_KEY" not in workflow
     assert "BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}" in workflow
     assert "BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}" in workflow
+    preflight = workflow.split("Validate all production secrets before any discovery or state mutation", 1)[1].split("Install BD Master", 1)[0]
+    assert "BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}" in preflight
+    assert "BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}" in preflight
     assert "Validate all production secrets before any discovery or state mutation" in workflow
     assert "python scripts/validate_production_secrets.py" in workflow
     assert "Discover tokens and research project weaknesses without company identity" in workflow
@@ -216,6 +219,7 @@ def test_daily_discovery_runs_token_project_prospecting_and_encrypts_its_reports
     assert "python -m bd_master token-discovery" in stage
     assert "--gecko-pages 3" in stage
     assert "--max-dex-market-candidates 20" in stage
+    assert "--max-project-research-candidates 50" in stage
     assert "--cex-orderbooks" in stage
     assert "--persist" in stage
     assert "token-discovery-run-report.json" in stage
