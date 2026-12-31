@@ -32,17 +32,18 @@ def test_queue_persists_full_candidate_metadata_and_claims_fifo_batches_of_twent
     assert pending_token_candidate_count(db) == 45
 
     first = claim_token_candidate_batch(db, limit=20, now=now)
+    assert first["claimed_count"] == 20
+    complete_token_candidate_batch(db, first["queue_ids"])
+
     second = claim_token_candidate_batch(
         db, limit=20, now=(datetime.fromisoformat(now) + timedelta(hours=2)).isoformat(),
     )
+    assert second["claimed_count"] == 20
+    complete_token_candidate_batch(db, second["queue_ids"])
+
     third = claim_token_candidate_batch(
         db, limit=20, now=(datetime.fromisoformat(now) + timedelta(hours=4)).isoformat(),
     )
-
-    assert first["claimed_count"] == 20
-    complete_token_candidate_batch(db, first["queue_ids"])
-    assert second["claimed_count"] == 20
-    complete_token_candidate_batch(db, second["queue_ids"])
     assert third["claimed_count"] == 5
     complete_token_candidate_batch(db, third["queue_ids"])
     assert first["candidates"][0]["token_name"] == "Project 0"
