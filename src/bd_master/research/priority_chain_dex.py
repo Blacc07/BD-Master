@@ -359,6 +359,97 @@ class PriorityChainDexResearch:
                 results[index] = (market, failure)
         return results
 
+    def research_candidate_market_data(
+        self, candidates: list[dict], *, max_candidates: int = 20,
+    ) -> dict:
+        """Fetch exact-address DEX pair metrics for already-discovered token candidates.
+
+        This joins discovery feeds to venue-level market observations without
+        re-running token discovery or inferring project/company ownership.
+        Only the highest-liquidity individual pool is used for the compact
+        market-gap input; pool metrics are never summed.
+        """
+        if not isinstance(candidates, list):
+            raise ValueError("candidates must be a list")
+        if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 50:
+            raise ValueError("max_candidates must be between 1 and 50")
+        supported_slugs = set(PRIORITY_CHAIN_SLUGS.values())
+        eligible = [
+            candidate for candidate in candidates
+            if isinstance(candidate, dict)
+            and candidate.get("chain_id") in supported_slugs
+            and isinstance(candidate.get("token_address"), str)
+            and candidate.get("token_address").strip()
+        ]
+        selected = eligible[:max_candidates]
+        market_batch = self._fetch_candidate_market_batch(
+            self.adapter, selected, max_workers=3,
+        )
+        researched = []
+        source_failures = []
+        for index, candidate in enumerate(selected):
+            market_result = market_batch.get(index)
+            if market_result is None:
+                market, failure = {}, {
+                    "chain_id": candidate.get("chain_id"),
+                    "token_address": candidate.get("token_address"),
+                    "error_type": "MissingMarketBatchResult",
+                }
+            else:
+                market, failure = market_result
+            if failure is not None:
+                source_failures.append(failure)
+            pairs = market.get("pairs", []) if isinstance(market, dict) else []
+            primary = max(
+                pairs,
+                key=lambda pair: (
+                    pair.get("liquidity_usd")
+                    if isinstance(pair, dict) and pair.get("liquidity_usd") is not None
+                    else -1
+                ),
+                default=None,
+            )
+            primary_summary = None
+            if isinstance(primary, dict):
+                primary_summary = {
+                    "dex_id": primary.get("dex_id"),
+                    "pair_address": primary.get("pair_address"),
+                    "pair_url": primary.get("pair_url"),
+                    "liquidity_usd": primary.get("liquidity_usd"),
+                    "volume_24h_usd": primary.get("volume_24h_usd"),
+                    "price_usd": primary.get("price_usd"),
+                    "buys_24h": primary.get("buys_24h"),
+                    "sells_24h": primary.get("sells_24h"),
+                }
+            researched.append({
+                "chain_id": candidate.get("chain_id"),
+                "token_address": candidate.get("token_address"),
+                "status": (
+                    "OBSERVED" if primary_summary is not None
+                    else "UNAVAILABLE" if failure is not None
+                    else "NO_MATCHING_PAIRS_RETURNED"
+                ),
+                "observed_at": market.get("observed_at") if isinstance(market, dict) else None,
+                "source_url": market.get("source_url") if isinstance(market, dict) else None,
+                "pair_count": len(pairs),
+                "primary_pair": primary_summary,
+                "source_failure": failure,
+                "qualification_effect": "NONE",
+                "aggregation_policy": "Highest-liquidity individual pool only; no cross-pool sums.",
+            })
+        return {
+            "record_type": "DEX_EXACT_ADDRESS_MARKET_RESEARCH",
+            "candidate_count": len(candidates),
+            "supported_candidate_count": len(eligible),
+            "researched_candidate_count": len(researched),
+            "skipped_outside_priority_scope": len(candidates) - len(eligible),
+            "max_candidates": max_candidates,
+            "truncated": len(eligible) > max_candidates,
+            "source_failures": source_failures,
+            "candidates": researched,
+            "qualification_effect": "NONE",
+        }
+
     def research_discovered_candidates(
         self, network_ids: list[str], *, include_boosts: bool = True,
         max_candidates: int = 20, include_geckoterminal: bool = False,
