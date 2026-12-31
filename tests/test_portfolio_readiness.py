@@ -114,6 +114,7 @@ def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(
         "institutional_or_professional_presence",
         "commercial_capacity",
         "buying_signals",
+        "external_buying_mandate",
     ):
         add_claim(repo, company.company_id, claim)
     add_claim(repo, company.company_id, "company_exchange_account_control", "https://exchange-registry.example/account")
