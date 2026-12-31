@@ -1,3 +1,5 @@
+import pytest
+
 from bd_master.sources.token_discovery import PublicTokenDiscovery
 
 
