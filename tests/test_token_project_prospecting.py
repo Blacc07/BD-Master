@@ -42,7 +42,7 @@ def test_token_project_prospect_research_does_not_require_company_identity(monke
     assert report["prospect_count"] == 1
     prospect = report["prospects"][0]
     assert prospect["project_name"] == "Example Project"
-    assert prospect["service_opportunities"][0]["service"] == "HFT_AND_MARKET_MAKING"
+    assert prospect["service_opportunities"][0]["service"] == "CEX_MARKET_MAKING_AND_LIQUIDITY_MANAGEMENT"
     assert prospect["public_contacts"][0]["channel_type"] == "OFFICIAL_TELEGRAM"
     assert report["safety"]["legal_entity_identity_required"] is False
     assert report["safety"]["token_to_company_attribution_required"] is False
@@ -81,3 +81,33 @@ def test_project_research_errors_are_privacy_safe(monkeypatch):
         "token_symbol": "EXM", "stage": "TOKEN_PROJECT_RESEARCH", "error_type": "RuntimeError",
     }]
     assert "private URL" not in str(report)
+
+
+
+def test_high_volume_to_liquidity_ratio_alone_is_not_treated_as_a_weakness():
+    opportunities = research._service_opportunities(
+        {"signals": [{
+            "code": "HIGH_VOLUME_TO_POOL_LIQUIDITY",
+            "severity": "MEDIUM",
+            "interpretation": "High volume to liquidity ratio; investigate further.",
+        }]},
+        {"findings": []},
+        {"potential_crypto_payment_integration_fit": False},
+    )
+    assert opportunities == []
+
+
+def test_official_website_link_is_preferred_over_chart_page_url():
+    candidate = {
+        "project_url": "https://dexscreener.com/ethereum/0x123",
+        "links": [
+            {"type": "twitter", "url": "https://x.com/example"},
+            {"type": "website", "url": "https://example.org"},
+        ],
+    }
+    assert research._project_url(candidate) == "https://example.org"
+
+
+def test_chart_page_is_not_accepted_as_official_project_website():
+    candidate = {"project_url": "https://dexscreener.com/ethereum/0x123"}
+    assert research._project_url(candidate) is None
