@@ -160,9 +160,10 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
     evidence_urls = {
         "company_identity_and_first_party_presence": "https://maker.example/about",
         "market_making_or_hft_activity": "https://maker.example/markets",
+        "market_quality_need": "https://maker.example/markets",
         "institutional_or_professional_presence": "https://registry.example/entity",
         "commercial_capacity": "https://registry.example/capacity",
-        "market_expansion_activity": "https://maker.example/buying",
+        "market_expansion_activity": "https://maker.example/market-expansion",
     }
     for claim, url in evidence_urls.items():
         add_evidence(repo, company.company_id, claim, url)
@@ -171,7 +172,7 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
 
     metric_sources = {
         "liquidity_and_trading_activity": evidence_urls["market_making_or_hft_activity"],
-        "market_quality_need": evidence_urls["market_making_or_hft_activity"],
+        "market_quality_need": evidence_urls["market_quality_need"],
         "professional_maturity": evidence_urls["institutional_or_professional_presence"],
         "market_expansion_activity": evidence_urls["market_expansion_activity"],
         "ability_to_pay": evidence_urls["commercial_capacity"],
