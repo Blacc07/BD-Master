@@ -37,7 +37,7 @@ def export_commercial_intelligence_brief(repository, company_id: str, destinatio
         def profiles(items):
             values = []
             for item in items:
-                relationship = item.get("relationship", {})
+                relationship = item.get("relationship") or {}
                 for url in relationship.get("profile_urls", []):
                     if url not in values:
                         values.append(url)
@@ -46,7 +46,7 @@ def export_commercial_intelligence_brief(repository, company_id: str, destinatio
         def role_history(items):
             values = []
             for item in items:
-                relationship = item.get("relationship", {})
+                relationship = item.get("relationship") or {}
                 profile_urls = relationship.get("profile_urls", [])
                 identity_key = (
                     "profile:" + profile_urls[0]
