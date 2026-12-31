@@ -9,7 +9,6 @@ from collections.abc import Mapping
 SECRET_NAMES = (
     "BD_MASTER_PRODUCTION_STATE_KEY",
     "BD_MASTER_REPORT_ENCRYPTION_KEY",
-    "BD_MASTER_ANALYST_KEY",
 )
 MINIMUM_SECRET_BYTES = 32
 
@@ -44,7 +43,7 @@ def validate_production_secrets(environment: Mapping[str, str]) -> None:
         values.append(value)
 
     if len(set(values)) != len(SECRET_NAMES):
-        raise ValueError("State, report and analyst secrets must be three distinct values.")
+        raise ValueError("State and report encryption secrets must be two distinct values.")
 
 
 def main() -> int:
