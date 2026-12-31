@@ -385,6 +385,7 @@ def test_external_provider_seeking_language_is_not_a_market_activity_signal():
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "market_expansion_activity" not in claims
     assert "market_making_or_hft_activity" not in claims
+    assert "market_making_activity" not in claims
 
 
 def test_payment_platform_activity_is_detected_without_crypto_integration_intent():
@@ -402,3 +403,18 @@ def test_payment_platform_activity_is_detected_without_crypto_integration_intent
     assert "business_customer_or_merchant_focus" in claims
     assert "crypto_payment_integration_intent" not in claims
     assert result["qualification_usable"] is False
+
+def test_existing_crypto_payment_provider_is_not_mislabeled_as_generic_payment_platform_fit():
+    result = verify_first_party_page(
+        {"company_id": "co_4", "name": "Example Pay", "website": "https://pay.example"},
+        _page(
+            "Example Pay operates a crypto payment gateway and processes cryptocurrency payments.",
+            url="https://pay.example/payments",
+            title="Example Pay",
+        ),
+        "crypto_payments",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "crypto_payment_product_or_infrastructure" in claims
+    assert "payment_platform_or_checkout_activity" not in claims
