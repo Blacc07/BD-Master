@@ -295,7 +295,7 @@ def test_stale_commercial_metrics_are_excluded_and_do_not_qualify(tmp_path):
     )
     decision = evaluate_candidate(payload)
     assert payload["commercial_metrics"] == {}
-    assert len(payload["stale_metrics"]) == 3
+    assert len(payload["stale_metrics"]) == 5
     assert decision.status == "MONITOR"
     assert decision.submission_eligible is False
 
