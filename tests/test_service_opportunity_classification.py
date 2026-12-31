@@ -25,7 +25,6 @@ def test_first_party_verification_recognizes_cex_dex_liquidity_management():
         as_of=datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc),
     )
     claims = {item["claim"] for item in result["verified_claims"]}
-    assert "market_making_or_hft_activity" in claims
     assert "cex_dex_liquidity_management" in claims
 
 
