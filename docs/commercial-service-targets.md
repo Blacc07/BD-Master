@@ -34,12 +34,14 @@ A company describing CEX/DEX liquidity-management activity is evidence of servic
 
 ### Market-quality weaknesses
 
-Potential market-making or liquidity-management fit can be surfaced from observable conditions such as:
-- Thin pool liquidity relative to observed trading volume.
-- Shallow order-book depth or wide bid/ask spreads where source data supports those measurements.
-- Fragmented liquidity across venues or pools.
-- Materially uneven liquidity distribution or unstable pool liquidity over time.
-- High slippage or other execution-quality indicators where directly measured.
+Potential market-making or liquidity-management fit can be surfaced from corroborated conditions such as:
+- Shallow executable order-book depth or wide bid/ask spreads where source data supports those measurements.
+- Fragmented liquidity across identified venues or pools, with overlap and aggregation scope checked.
+- Materially uneven liquidity distribution or unstable pool liquidity across repeated observations.
+- High slippage, price impact or other execution-quality indicators where directly measured.
+- Low reported pool liquidity relative to circulating market capitalisation as a triage clue only; verify pool coverage and executable depth.
+
+A high 24-hour volume-to-pool-liquidity ratio is activity context, not proof of weak liquidity. It can occur in healthy markets and must not earn service-fit credit without independent evidence of depth, slippage or price-impact problems.
 
 Every finding must preserve the exact chain, contract, pool or venue, metric, unit, observation time, source URL and calculation method. A single pool's volume is not project-wide turnover. Do not sum overlapping pools or infer order-book depth from AMM pool data. Do not call a market weak from 24-hour volume alone.
 
