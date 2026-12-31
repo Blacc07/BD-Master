@@ -98,6 +98,7 @@ def research_company_payment_opportunities(
         )
         company_result["crypto_payment_integration_fit_candidate"] = bool(
             company_result["integration_fit_review_candidates"]
+            and not company_result["crypto_payment_support_findings"]
         )
         company_result["qualification_effect"] = "NONE"
         company_result["qualification_usable"] = False
