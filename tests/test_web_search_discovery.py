@@ -98,7 +98,12 @@ def test_provider_accepts_a_recognized_empty_results_page():
     def empty(*_):
         return "<html><body><div class='no-results'>No results found</div></body></html>"
 
-    assert DuckDuckGoSearchProvider(fetch_html=empty).search("crypto market maker") == []
+    empty_rss = b"<rss version='2.0'><channel><title>Search</title></channel></rss>"
+    provider = DuckDuckGoSearchProvider(
+        fetch_html=empty,
+        fetch_rss=lambda query: (empty_rss, "https://news.google.com/rss/search?q=x"),
+    )
+    assert provider.search("crypto market maker") == []
 
 
 def test_discovery_deduplicates_results_and_assigns_service_pipeline():
@@ -212,6 +217,10 @@ def test_provider_exposes_safe_per_endpoint_failure_categories():
         "lite": {
             "status": "UNAVAILABLE",
             "error_code": "anti_automation_challenge",
+        },
+        "google_news_rss": {
+            "status": "UNAVAILABLE",
+            "error_code": "network_error",
         },
     }
     assert "duckduckgo.com" not in repr(caught.value.endpoint_errors)
