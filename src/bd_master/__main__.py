@@ -1031,10 +1031,6 @@ def _run_token_discovery_for_lead_run(args) -> dict:
             command.extend(["--company-prospects-csv", str(requested_csv)])
         if getattr(args, "token_discovery_cex_orderbooks", False):
             command.append("--cex-orderbooks")
-        if getattr(args, "token_discovery_enable_cmc_api", False):
-            command.append("--enable-cmc-api")
-        if getattr(args, "token_discovery_enable_dextools_api", False):
-            command.append("--enable-dextools-api")
 
         # Reuse the canonical CLI implementation so lead-run and token-discovery
         # cannot drift in attribution, contact, payment-research or safety logic.
@@ -1580,10 +1576,6 @@ def build_parser() -> argparse.ArgumentParser:
                           help="Maximum token-derived company attribution hypotheses (1–100)")
     lead_run.add_argument("--token-discovery-cex-orderbooks", action="store_true",
                           help="Add bounded public CEX order-book context; symbol mappings remain unverified")
-    lead_run.add_argument("--token-discovery-enable-cmc-api", action="store_true",
-                          help="Explicitly enable CMC Basic API if a free-tier key is configured and terms are accepted")
-    lead_run.add_argument("--token-discovery-enable-dextools-api", action="store_true",
-                          help="Explicitly enable DEXTools API if a permitted free-tier key is configured")
     lead_run.add_argument("--export-token-research-json",
                           help="Optional JSON export for multi-source token and attributed-company research")
     lead_run.add_argument("--export-token-company-prospects-csv",
