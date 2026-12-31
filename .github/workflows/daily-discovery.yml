@@ -137,6 +137,9 @@ jobs:
               > data/multichain-run-report.json
             printf '%s\n' '{"record_type":"MULTICHAIN_RESEARCH_UNAVAILABLE","status":"UNAVAILABLE","qualification_effect":"NONE"}' \
               > data/multichain-prospect-dossiers.jsonl
+          elif [ ! -s data/multichain-prospect-dossiers.jsonl ]; then
+            printf '%s\n' '{"record_type":"MULTICHAIN_RESEARCH_EMPTY","status":"NO_CANDIDATES","qualification_effect":"NONE"}' \
+              > data/multichain-prospect-dossiers.jsonl
           fi
       - name: Discover new company domains and build HFT/liquidity/payment prospects
         run: |
