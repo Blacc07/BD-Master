@@ -99,7 +99,7 @@ def load_service_catalogue(path: str | Path = DEFAULT_CATALOGUE_PATH) -> list[di
     return validated
 
 
-_BUYER_SEEKING = re.compile(
+_EXTERNAL_PROVIDER_REQUEST_CONTEXT = re.compile(
     r"\b(?:seeking|looking for|evaluating|selecting|procuring|requesting|"
     r"inviting proposals from)\b(?:\W+\w+){0,10}\W*$",
     re.IGNORECASE,
@@ -150,7 +150,7 @@ def classify_liquidity_opportunity_signal(excerpt: str) -> str:
     if not isinstance(excerpt, str) or not excerpt.strip():
         return "unclassified"
     text = excerpt.strip()
-    if _BUYER_SEEKING.search(text):
+    if _EXTERNAL_PROVIDER_REQUEST_CONTEXT.search(text):
         return "unclassified"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_PROVIDER):
         return "provider_activity"
@@ -192,7 +192,7 @@ def classify_crypto_payment_opportunity_signal(excerpt: str) -> str:
     if not isinstance(excerpt, str) or not excerpt.strip():
         return "unclassified"
     text = excerpt.strip()
-    if _BUYER_SEEKING.search(text):
+    if _EXTERNAL_PROVIDER_REQUEST_CONTEXT.search(text):
         return "unclassified"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _CRYPTO_PAYMENT_PROVIDER):
         return "provider_activity"
