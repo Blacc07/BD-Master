@@ -33,8 +33,20 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
     liquidity = _metric(metrics.get("liquidity_usd"))
     dex_pool_volume = _metric(metrics.get("dex_pool_volume_24h_usd"))
     dex_pool_liquidity = _metric(metrics.get("dex_pool_liquidity_usd"))
-    pool_volume = dex_pool_volume if dex_pool_volume is not None else volume
-    pool_liquidity = dex_pool_liquidity if dex_pool_liquidity is not None else liquidity
+    dex_market_volume = _metric(metrics.get("dex_market_volume_24h_usd"))
+    dex_market_liquidity = _metric(metrics.get("dex_market_liquidity_usd"))
+    if dex_pool_volume is not None or dex_pool_liquidity is not None:
+        liquidity_scope = "INDIVIDUAL_DEX_POOL"
+        pool_volume = dex_pool_volume if dex_pool_volume is not None else volume
+        pool_liquidity = dex_pool_liquidity if dex_pool_liquidity is not None else liquidity
+    elif dex_market_volume is not None or dex_market_liquidity is not None:
+        liquidity_scope = "TOKEN_DEX_SEARCH_AGGREGATE"
+        pool_volume = dex_market_volume if dex_market_volume is not None else volume
+        pool_liquidity = dex_market_liquidity if dex_market_liquidity is not None else liquidity
+    else:
+        liquidity_scope = "LEGACY_PROVIDER_SCOPE_UNKNOWN"
+        pool_volume = volume
+        pool_liquidity = liquidity
     liquidity_for_cap = pool_liquidity
     cex_spread_bps = _metric(metrics.get("cex_spread_bps_max"))
     cex_depth = _metric(metrics.get("cex_depth_1pct_usd_min"))
@@ -99,13 +111,22 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
         })
 
     if pool_volume is not None and pool_liquidity is not None and pool_liquidity > 0 and pool_volume >= 5 * pool_liquidity:
+        if liquidity_scope == "TOKEN_DEX_SEARCH_AGGREGATE":
+            volume_liquidity_code = "HIGH_DEX_VOLUME_TO_LIQUIDITY"
+            volume_liquidity_threshold = "reported token-level DEX volume / DEX liquidity >= 5x"
+            volume_liquidity_interpretation = "Reported token-level DEX volume is high relative to reported DEX liquidity; investigate venue coverage, slippage and inventory management."
+        else:
+            volume_liquidity_code = "HIGH_VOLUME_TO_POOL_LIQUIDITY"
+            volume_liquidity_threshold = "reported 24h volume / reported individual-pool liquidity >= 5x"
+            volume_liquidity_interpretation = "Reported daily turnover is high relative to displayed pool liquidity; assess slippage, concentration and whether the volume is organic."
         signals.append({
-            "code": "HIGH_VOLUME_TO_POOL_LIQUIDITY",
+            "code": volume_liquidity_code,
             "severity": "MEDIUM",
             "observed_value": pool_volume / pool_liquidity,
-            "threshold": "reported 24h volume / reported pool liquidity >= 5x",
+            "threshold": volume_liquidity_threshold,
+            "evidence_scope": liquidity_scope,
             "service_opportunity": "LIQUIDITY_DEPTH_AND_RISK_MANAGEMENT",
-            "interpretation": "Reported daily turnover is high relative to displayed pool liquidity; assess slippage, concentration and whether the volume is organic.",
+            "interpretation": volume_liquidity_interpretation,
         })
 
     if market_cap is None and fdv is not None:
@@ -133,11 +154,19 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
             "liquidity_usd": liquidity,
             "dex_pool_volume_24h_usd": dex_pool_volume,
             "dex_pool_liquidity_usd": dex_pool_liquidity,
+            "dex_market_volume_24h_usd": dex_market_volume,
+            "dex_market_liquidity_usd": dex_market_liquidity,
             "pool_volume_to_liquidity_ratio": (
-                pool_volume / pool_liquidity
-                if pool_volume is not None and pool_liquidity is not None and pool_liquidity > 0
+                dex_pool_volume / dex_pool_liquidity
+                if dex_pool_volume is not None and dex_pool_liquidity is not None and dex_pool_liquidity > 0
                 else None
             ),
+            "dex_market_volume_to_liquidity_ratio": (
+                dex_market_volume / dex_market_liquidity
+                if dex_market_volume is not None and dex_market_liquidity is not None and dex_market_liquidity > 0
+                else None
+            ),
+            "liquidity_observation_scope": liquidity_scope,
             "volume_to_market_cap_ratio": turnover,
             "liquidity_to_market_cap_ratio": liquidity_ratio,
             "cex_spread_bps_max": cex_spread_bps,
