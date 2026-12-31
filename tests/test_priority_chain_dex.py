@@ -979,3 +979,30 @@ def test_candidate_market_research_preserves_empty_and_failed_pool_results():
     assert result["candidates"][0]["status"] == "NO_MATCHING_PAIRS_RETURNED"
     assert result["candidates"][0]["primary_pair"] is None
     assert result["source_failures"] == []
+
+
+def test_candidate_market_research_normalizes_canonical_network_id_to_provider_slug():
+    class CanonicalDex:
+        def __init__(self):
+            self.calls = []
+
+        def fetch_pairs(self, slug, token):
+            self.calls.append((slug, token))
+            return {
+                "observed_at": "2026-12-31T02:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/canonical",
+                "pairs": [{
+                    "dex_id": "uniswap",
+                    "pair_address": "0x" + "b" * 40,
+                    "pair_url": "https://dexscreener.com/ethereum/pool",
+                    "liquidity_usd": 50_000.0,
+                    "volume_24h_usd": 300_000.0,
+                }],
+            }
+
+    adapter = CanonicalDex()
+    token = {"chain_id": "eip155:1", "token_address": "0x" + "a" * 40}
+    result = PriorityChainDexResearch(adapter).research_candidate_market_data([token])
+    assert adapter.calls == [("ethereum", token["token_address"])]
+    assert result["candidates"][0]["chain_id"] == "eip155:1"
+    assert result["candidates"][0]["provider_chain_slug"] == "ethereum"
