@@ -31,7 +31,6 @@ MAX_EVIDENCE_AGE = {
     "institutional_or_professional_presence": timedelta(days=180),
     "operational_business": timedelta(days=180),
     "crypto_payment_product_or_infrastructure": timedelta(days=90),
-    "crypto_payment_integration_intent": timedelta(days=90),
     "payment_platform_or_checkout_activity": timedelta(days=90),
     "verified_payment_activity": timedelta(days=90),
     "business_customer_or_merchant_focus": timedelta(days=180),
