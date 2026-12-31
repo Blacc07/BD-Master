@@ -53,7 +53,7 @@ def validate_production_secrets(environment: Mapping[str, str]) -> None:
         value = environment.get(name, "")
         if not value:
             raise ValueError(f"Required Telegram delivery secret is missing: {name}")
-        if value != value.strip() or any(char.isspace() for char in value) or "\\x00" in value:
+        if value != value.strip() or any(char.isspace() for char in value) or "\x00" in value:
             raise ValueError(f"Telegram delivery secret must be a non-empty single token: {name}")
     bot_token = environment[REQUIRED_DELIVERY_SECRET_NAMES[0]]
     if len(bot_token) < 20:
