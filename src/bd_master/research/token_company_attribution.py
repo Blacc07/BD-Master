@@ -106,7 +106,6 @@ def verify_token_company_attribution(
         "company_relationship_roles": roles,
         "ticker_or_name_only_match_used": False,
         "beneficial_ownership_proven": False,
-        "purchase_intent_confirmed": False,
         "qualification_usable": False,
         "qualification_effect": "NONE",
         "interpretation": (
@@ -299,6 +298,5 @@ def research_first_party_token_company_attributions(
             "maximum_pages_per_company": max_pages_per_company,
             "recursive_crawling": False,
             "paid_services_required": False,
-            "purchase_intent_confirmed": False,
         },
     }
