@@ -4,7 +4,6 @@ import runpy
 from pathlib import Path
 from types import SimpleNamespace
 import urllib.error
-import xml.etree.ElementTree as ET
 
 import pytest
 
@@ -13,6 +12,7 @@ _module = runpy.run_path(
 )
 validate_feed = _module["validate_feed"]
 validate_feeds = _module["validate_feeds"]
+result_exit_code = _module["result_exit_code"]
 MAX_FEED_BYTES = _module["MAX_FEED_BYTES"]
 
 
@@ -162,3 +162,14 @@ def test_validate_feeds_applies_delay_between_requests_and_preserves_order():
     assert [item["feed"] for item in results] == ["first", "second"]
     assert all(item["result"] == "ok" for item in results)
     assert delays == [2]
+
+
+def test_feed_errors_remain_fatal_by_default():
+    assert result_exit_code([{"result": "error"}]) == 1
+    assert result_exit_code([{"result": "ok"}]) == 0
+
+
+def test_feed_errors_can_be_advisory_without_hiding_the_report():
+    results = [{"result": "error"}, {"result": "ok"}]
+    assert result_exit_code(results, allow_errors=True) == 0
+    assert any(item["result"] == "error" for item in results)
