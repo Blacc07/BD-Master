@@ -223,6 +223,7 @@ def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsy
     for claim in (
         "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
+        "market_quality_need",
         "institutional_or_professional_presence",
         "commercial_capacity",
     ):
