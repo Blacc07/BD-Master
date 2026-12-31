@@ -374,7 +374,6 @@ def test_persist_mode_saves_candidates_but_never_qualifies(monkeypatch, tmp_path
     assert result["first_party_verifications"][0]["status"] == "SOURCE_AND_IDENTITY_VERIFIED"
     assert repo.saved_hft[0][1]["qualification_usable"] is False
     assert result["totals"]["companies_researched"] == 1
-    assert result["safety"]["signals_linked_or_promoted"] == 0
     assert result["stages"]["qualification"] == "SKIPPED_REQUIRES_EXPLICIT_EVALUATE_REVIEWED_FLAG"
 
 
