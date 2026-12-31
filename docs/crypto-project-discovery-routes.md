@@ -81,7 +81,7 @@ References:
 4. Verify the official website and project-to-token ownership relationship.
 5. Assess the live-market, activity, plausible service need and ability-to-pay requirements.
 6. Find a relevant public decision-maker/contact route.
-7. Only the existing reviewed qualification workflow can promote a prospect to a qualified submission.
+7. Configured market-gap weaknesses automatically qualify a token/market prospect without analyst approval. A company-level prospect is emitted only after first-party token-to-company attribution. Formal buyer-mandate submissions remain a separate status with their own pipeline-specific evidence checks; this distinction does not block automatic business-weakness prospect qualification.
 
 Promotion activity, paid boosts, trending ranks, newly created pools, TVL and raw transaction counts must not independently increase a prospect's commercial qualification score. Missing metrics remain unknown, not zero. Conflicting sources remain visible.
 
