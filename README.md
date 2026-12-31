@@ -1,11 +1,25 @@
 # BD Master
 
-BD Master is an evidence-first prospect discovery and qualification system for two independent markets:
+BD Master is a zero-cost, evidence-first B2B lead-generation and research system for crypto, Web3 and fintech companies.
 
-1. **Market Making & HFT**
-2. **Crypto Payment Infrastructure**
+It supports three service lines and four distinct opportunity types:
 
-The system is designed for a $0/month enrichment budget. Its workflow is autonomous discovery, source verification, metric analysis, business-weakness detection, prospect ranking and owner handoff. Configured, source-backed market-gap weaknesses can qualify automatically without a human-review gate. This does not turn a token ticker, search snippet, pool promotion or company-context clue into verified company identity, buyer intent or purchase intent: exact asset identity and first-party company attribution remain separate evidence requirements. For Crypto Payments, product/infrastructure disclosure is not proof of live payment activity; missing payment metrics remain unknown rather than inferred. Human review is not a gate for configured business-weakness prospecting, and no company facts, people, roles, emails, metrics or source evidence may be invented.
+1. **HFT** — high-frequency and low-latency trading activity.
+2. **Market making** — observable market-making activity and measurable market-quality conditions.
+3. **CEX/DEX liquidity management** — liquidity activity and venue/pool-level conditions.
+4. **Crypto payment integration** — operating payment and checkout platforms with merchant/B2B use cases.
+
+## Product workflow
+
+**Discover projects → resolve company and asset identity → inspect observable market/product activity → identify measurable weaknesses or service-fit hypotheses → retain source-backed evidence → produce reviewable prospects.**
+
+BD Master does not require a company to announce that it wants a provider. It does not search for or score external buyer intent, RFPs, tenders or vendor selection. Do not manufacture need from generic signals.
+
+For market making and liquidity management, market weakness must be supported by actual metrics. A token's 24-hour volume alone is not proof of weak liquidity. Pool metrics remain scoped to the exact pool; they are not project-wide turnover. For HFT, token or exchange activity alone does not prove the company operates an HFT desk. HFT-specific independent company-account and trading-activity verification remains mandatory.
+
+For crypto-payment integration, first identify an operating payment/checkout platform and merchant or B2B context. Existing crypto-payment providers are distinguished from integration prospects. If crypto support is not found in a bounded page review, record only that it was not observed in the pages reviewed; that is not proof the capability is absent.
+
+The system is designed for a $0/month enrichment budget. It uses configured free/public discovery sources, official company research and read-only market observations. No company facts, people, roles, emails, metrics or source evidence may be invented.
 
 ## Zero-budget operating policy
 
@@ -13,28 +27,29 @@ BD Master is designed to run at $0/month using open-source Python, SQLite, GnuPG
 
 ## Principles
 
-- Preserve source URLs, retrieval timestamps, evidence excerpts, and provenance.
-- Separate discovery, identity verification, hard eligibility, commercial scoring, evidence confidence, and internal submission.
-- Reject or flag records when required evidence is absent or contradictory.
+- Preserve source URLs, retrieval timestamps, evidence excerpts and provenance.
+- Separate discovery, company/token identity, measured market conditions, service-fit hypotheses, qualification and scoring.
+- Reject or flag records when required evidence is absent, stale, contradictory or misattributed.
 - Deduplicate companies while retaining multiple service opportunities.
-- Automatically submit only prospects that pass identity, all mandatory checks, evidence-confidence, and commercial thresholds; never initiate outreach automatically.
-- Keep an auditable decision history.
+- Keep unknown and unavailable information explicit; never invent missing metrics.
+- Preserve HFT-specific independent verification and separate CEX/DEX liquidity activity from market-quality weakness.
 - Use free/public sources and adapters only; no paid enrichment dependencies.
+- Never send outreach, execute trades, hold custody or execute payments.
 
 ## Lead-generation-only scope
 
-BD Master is a prospect discovery and qualification tool only. It does not send emails, messages, connection requests, proposals or follow-ups. The owner performs all outreach manually. See [lead-generation-only operating scope](docs/lead-generation-only.md) for the qualified-lead workflow, zero-cost research boundary and command sequence.
+BD Master is a prospect discovery and research tool only. The owner performs all outreach manually outside the system. See [lead-generation-only operating scope](docs/lead-generation-only.md) for the qualified-lead workflow, zero-cost research boundary and command sequence.
 
 ## Architecture
 
-- `discovery`: independent RSS/Atom, web-search and token/pool discovery routes with source provenance and safe candidate states.
-- `qualification`: hard eligibility gates and explicit statuses.
-- `scoring`: transparent, explainable score components.
+- `discovery`: RSS/Atom, web-search and token/pool discovery routes with source provenance and safe candidate states.
+- `qualification`: deterministic evidence gates and explicit statuses.
+- `scoring`: transparent, explainable service-fit score components.
 - `sources`: provenance records and adapter contracts.
 - `deduplication`: conservative company identity matching.
-- `database`: SQLite persistence for signals, companies, evidence, opportunities, contacts, and audit events.
-- `exports`: CSV output.
-- `tests`: acceptance tests for core rules and review safeguards.
+- `database`: SQLite persistence for signals, companies, evidence, opportunities, contacts and audit events.
+- `exports`: CSV/JSONL output.
+- `tests`: acceptance tests for qualification, evidence, provider boundaries and recovery safeguards.
 
 ## Quick start
 
@@ -49,9 +64,9 @@ pytest
 
 ## Run discovery
 
-The dual-pipeline discovery and reviewed-evidence evaluation workflow is currently **manual-only**. It is configured to encrypt SQLite state with GPG/AES-256 and persist only ciphertext on a separate `bd-master-state` branch; because this repository is public, the ciphertext and encrypted Actions artifacts are publicly downloadable and are protected by encryption, not access control. Before the workflow can run, pre-create the `production-state` GitHub Actions environment, restrict it to `main`, and set `BD_MASTER_PRODUCTION_STATE_KEY` as an environment secret (not a repository-level secret). Follow [the encrypted-state restore drill](docs/encrypted-state-restore-drill.md) before sustained use. The workflow fails closed if the secret is absent or decryption fails. This provides persistent encrypted state without committing plaintext prospect data, but it is not an independent backup. Keep an encrypted offline recovery copy and complete a tested restore procedure before sustained use. Do not enable a schedule until those controls and the live acceptance gates are verified. The feed-health and live-smoke workflows are also manual-only pending acceptance.
+The dual-pipeline discovery and reviewed-evidence evaluation workflow is manual-only. It is configured to encrypt SQLite state with GPG/AES-256 and persist only ciphertext on a separate `bd-master-state` branch. Because this repository is public, ciphertext and encrypted Actions artifacts are publicly downloadable and are protected by encryption, not access control. Follow [the encrypted-state restore drill](docs/encrypted-state-restore-drill.md) before sustained use. Keep an encrypted offline recovery copy and complete a tested restore procedure. Do not enable a schedule until the live acceptance gates are verified.
 
-To run locally, run both pipelines and persist newly discovered signals to SQLite:
+Run the local discovery cycle:
 
 ```bash
 python -m bd_master --db bd_master.sqlite3
@@ -60,22 +75,19 @@ python -m bd_master --db bd_master.sqlite3
 Run one pipeline:
 
 ```bash
-python -m bd_master --pipeline crypto_payments --db bd_master.sqlite3
 python -m bd_master --pipeline market_making_hft --db bd_master.sqlite3
+python -m bd_master --pipeline crypto_payments --db bd_master.sqlite3
 ```
 
-Preview without persistence (does not create or modify the database):
+Preview without persistence:
 
 ```bash
 python -m bd_master discover --dry-run
 ```
 
-Signals are stored with source/feed URL, article URL, publisher, publication date, matched terms, and observed timestamp. Repeated runs are idempotent. The default review state is `NEW`.
-
-
 ## Service-specific prospect queue
 
-List prospects matched to the three sellable services independently of legacy company-activity qualification. Configured business weaknesses are assessed automatically; first-party identity attribution is still required before assigning a token-level opportunity to a company:
+List evidence-backed service-fit candidates:
 
 ```bash
 python -m bd_master service-prospects --db bd_master.sqlite3
@@ -85,42 +97,23 @@ python -m bd_master service-prospects --export-csv exports/service-prospects.csv
 python -m bd_master service-prospects --research-contacts --max-contact-companies 10 --export-csv exports/service-prospects.csv --db bd_master.sqlite3
 ```
 
-This queue requires identity-verified companies and protected, fresh, source-attributed evidence. It can identify market-making and HFT buyers from explicit partner requests or infrastructure-hiring signals, CEX/DEX liquidity needs, and crypto-payment integration buyers without requiring a company to already operate as a market maker, HFT firm or crypto-payment provider. It emits one durable opportunity per service type: HFT and market-making are separate opportunities under the HFT & Market Making service line, alongside CEX/DEX liquidity and crypto-payment integration. One deduplicated company can therefore have up to four distinct evidence-backed opportunity types. Running the command upserts records into `service_prospect_opportunities`, preserves first-seen time, updates last-seen time and appends audit events for first discovery and material refreshes. Add `--research-contacts` to inspect one same-site team/leadership page for up to ten companies per run; only explicit Person JSON-LD candidates are saved, unreviewed, for authenticated analyst approval. Existing contacts/candidates are not repeatedly fetched. CSV export produces one CRM row per service opportunity type with its pitch brief, evidence-backed metrics, approved contacts and pending candidate-review details. A published role is not proof of buying authority. These service-fit handoff rows remain separate from the automatic market-gap qualification decision: configured market weaknesses qualify at the prospecting layer without analyst approval, while token-to-company attribution still requires first-party evidence. `submission_eligible=false` on this service-fit queue means the row is not a formal buyer-mandate submission; it does not reverse an automatic market-gap prospect decision. `outreach_authorized=false`; no outreach is sent.
+HFT and market making are separate opportunity types. CEX/DEX liquidity management is also distinct. A company can have more than one service opportunity when each has its own evidence. The queue retains source URLs, excerpts, observation times, identity attribution, metric provenance and review status. Contact research is bounded and saves only unreviewed public candidates. `outreach_authorized=false`; no outreach is sent.
 
-### Founder, decision-maker and procurement research
-
-The `commercial-intelligence` commands extend the existing same-site people research rather than creating a second company/contact database:
+## Founder, decision-maker and public contact research
 
 ```bash
-# Inspect at most five founder/team pages linked from a company's verified official homepage
-python -m bd_master commercial-intelligence research-people COMPANY_ID --max-pages 5 --search-fallback
+python -m bd_master commercial-intelligence research-people COMPANY_ID --max-pages 5
 python -m bd_master commercial-intelligence person-history "profile:https://www.linkedin.com/in/example" --db bd_master.sqlite3
-
-# Restrict candidate role mapping to one service line
 python -m bd_master commercial-intelligence research-people COMPANY_ID --service crypto-payment-infrastructure
-
-# Review the unreviewed person/service relationship candidates
 python -m bd_master commercial-intelligence people-list COMPANY_ID --db bd_master.sqlite3
-
-# Inspect procurement, contact-channel, signal and provider candidates
-python -m bd_master commercial-intelligence procurement-list COMPANY_ID
+python -m bd_master commercial-intelligence contact-discover COMPANY_ID
 python -m bd_master commercial-intelligence contact-list COMPANY_ID
-python -m bd_master commercial-intelligence signal-list COMPANY_ID
-python -m bd_master commercial-intelligence provider-list COMPANY_ID
-
-# Search and inspect procurement evidence from the company domain and allowlisted official forums
-python -m bd_master commercial-intelligence procurement-discover COMPANY_ID --opportunity-type market_making --trusted-source-domain forum.example.org --persist
+python -m bd_master commercial-intelligence github-research COMPANY_ID
 ```
 
-People research starts from the recorded official homepage, follows relevant same-site links and inspects no more than five pages per run. It extracts explicit Person JSON-LD and narrowly formatted visible name/title pairs. Professional profile URLs are retained only when the official page explicitly links them; external profiles are not scraped. Role mapping is separate for HFT, market making, CEX/DEX liquidity management and crypto-payment infrastructure. A role match does not prove current employment, budget ownership or decision authority: those remain `UNKNOWN` until independently verified.
+People and contact records remain unreviewed until admitted through the authenticated evidence-review workflow. A public role is not proof of decision authority. No email patterns are guessed, no mailboxes are probed and no outreach is sent.
 
-The new SQLite tables preserve person/service relationships, public contact channels, procurement events, raw commercial signals and existing-provider observations. Each record stores its source URL, exact excerpt, event/observation timestamps where available, review status and a non-qualifying effect. Observations are immutable; corrected or refreshed information is appended as a new observation. Public contact channels must be explicitly published and source-backed. No email patterns are guessed, no mailboxes are probed and no outreach is sent.
-
-Procurement status and buying-intent class are separate from commercial scoring. Active RFP/tender/vendor selection, explicit external-partner requests, contingent mandates, identified need without procurement, inferred need, existing providers and historical/closed procurement are distinguished. Even verified procurement candidates remain `UNREVIEWED` and `qualification_effect=NONE`; this subsystem does not satisfy or bypass the existing `external_buying_mandate` hard gate. Missing budgets, deadlines, people, providers and dates remain unknown rather than being inferred.
-
-The `procurement-add`, `signal-add`, `provider-add` and `contact-add` subcommands accept a JSON file for source-backed candidate ingestion. See `src/bd_master/research/commercial_intelligence.py` and the repository tests for the accepted fields and state vocabulary.
-
-The configured feeds are split by pipeline and now include buyer-intent searches: liquidity-provider requests, thin market depth, token launches/listings and CEX/DEX expansion for liquidity management; crypto-payment integration intent, cross-border payments, merchant checkout and stablecoin settlement for payment infrastructure. Existing HFT/electronic-trading and payments industry feeds remain supplementary discovery sources. Google News RSS is experimental because its query-feed endpoint is undocumented. Crypto Briefing's RSS feed is disabled because the publisher has announced that RSS is being retired. Feed availability is checked by a read-only GitHub Actions workflow that is currently manual-only.
+Configured feeds surface market, token, liquidity and payment-platform activity. Procurement/RFP/vendor-selection feeds are not part of the product. Google News RSS is experimental because its query-feed endpoint is undocumented; unavailable feeds are reported as unavailable, not converted to empty activity. Crypto Briefing's RSS feed remains disabled because the publisher announced its retirement.
 
 ## Production release ownership and acceptance
 
@@ -411,20 +404,20 @@ If GitHub CLI is missing, unauthenticated, or the supplied label differs from th
 
 ## External buying-mandate evidence
 
-A company is not a confirmed buyer merely because it launches a token, lists on an exchange, hires trading engineers, describes a liquidity problem, announces a partnership, or sells market-making/payment services itself. Those are discovery or service-fit clues, not proof of procurement.
+A token launch, exchange listing, job vacancy, partnership or provider announcement is an activity clue, not proof of a market-quality weakness or service fit. Require source-attributed company identity, actual activity evidence and the relevant metrics before promoting a candidate.
 
 BD Master keeps two concepts separate:
 
 - **Automatically qualified prospect:** a verified company with an evidenced business weakness or service opportunity. This is eligible for the lead-generation pipeline under the configured evidence, freshness, identity and service-fit rules. A published RFP or external buying mandate is not required.
 - **Confirmed external buying mandate:** a separate evidence field set only when fresh, source-attributed evidence explicitly shows the company is seeking or procuring an outside provider. Examples include a published RFP, tender, vendor-selection notice, or explicit appointment search.
 
-Generic hiring, token launch/listing, market expansion, product roadmaps, provider-side marketing, vendor-announced partnerships, or a company merely describing its existing product cannot establish a buying mandate. Missing mandate evidence means buyer intent is unknown; it does not invalidate an otherwise qualified prospect.
+Generic hiring, token launch/listing, market expansion, product roadmaps, provider-side marketing or a company merely describing its product do not establish a service weakness by themselves. Missing market/product evidence remains unknown; do not infer a gap.
 
 The mandate evidence remains available to downstream prioritisation and reporting. It does not trigger outreach, and it does not become a prerequisite for lead discovery or automatic business-weakness qualification.
 
 ## Multi-chain crypto research
 
-The initial 13-network research CLI supports public token-profile discovery and exact-address DEX snapshots. These commands are read-only; dry-run does not open the database, and market observations do not automatically qualify companies or create buyer intent. Snapshot collection also supports an optional SQLite-backed provider quota gate that reserves request capacity before outbound calls and fails closed when a configured limit is exhausted. See the [multi-chain architecture diagram](docs/multichain-architecture.md), [multi-chain CLI guide](docs/multichain-cli.md), and [provider integration matrix](docs/multichain-provider-integration-matrix.md) for data boundaries, actual network coverage and limitations.
+The initial 13-network research CLI supports public token-profile discovery and exact-address DEX snapshots. These commands are read-only; dry-run does not open the database, and market observations remain source-attributed review artifacts and do not automatically qualify companies. Snapshot collection also supports an optional SQLite-backed provider quota gate that reserves request capacity before outbound calls and fails closed when a configured limit is exhausted. See the [multi-chain architecture diagram](docs/multichain-architecture.md), [multi-chain CLI guide](docs/multichain-cli.md), and [provider integration matrix](docs/multichain-provider-integration-matrix.md) for data boundaries, actual network coverage and limitations.
 
 
 ## Owner-ready lead handoff (CSV and JSON Lines)
