@@ -50,7 +50,7 @@ def _error_text(item: object) -> tuple[str, str]:
             "orchestration",
         )
     match = re.search(
-        r"\\b(" + "|".join(sorted(_ERROR_TYPES)) + r")\\s*:",
+        r"\b(" + "|".join(sorted(_ERROR_TYPES)) + r")\s*:",
         raw,
     )
     error_type = match.group(1) if match else "OtherError"
