@@ -94,9 +94,9 @@ The first release may be described as a controlled batch prospect-discovery and 
 
 PR #67 is merged into `main` as `9c2124cb8baa1ca0b3d9b97284de091a27f101d6`. Keep the reviewer API plus all outreach/trading/payment actions disabled until every release gate below has evidence tied to the exact release SHA. PR #56 is superseded and must not be merged independently. Daily discovery is the intended product operating mode, but the workflow remains manual-only until the protected `production-state` environment, all required distinct secrets, exact-head CI, encrypted-state restore drill, commercial shadow trials, monitoring and accountable-owner approval have passed. Add the daily cron only in a separately reviewed release change after those gates pass.
 
-## 1. Entra tenant administrator
+## 1. Deferred: Entra tenant for a future hosted reviewer API
 
-Provide/configure a dedicated single-tenant Entra API registration, exact API audience, allowlisted calling-client IDs, required app role, authentication-context ID backed by Conditional Access/MFA, and a separate temporary bootstrap app role assigned to two distinct administrators.
+This is a future-scope checklist only. The zero-budget first release is a manual, hostless batch workflow; it does not require an Entra tenant or a remote reviewer API. Keep `BD_REVIEW_API_ENABLED=false`. If a hosted reviewer API is separately approved later, configure a dedicated single-tenant Entra API registration, exact API audience, allowlisted calling-client IDs, required app role, authentication-context ID backed by Conditional Access/MFA, and a separate temporary bootstrap app role assigned to two distinct administrators.
 
 Canonical runtime variables used by the current code:
 - `BD_REVIEW_ENTRA_TENANT_ID`
@@ -110,11 +110,11 @@ Canonical runtime variables used by the current code:
 
 Evidence: redacted app registration/policy configuration; successful token tests for two distinct admins; negative tests for wrong tenant/audience/client, missing role/auth context, expired token, disabled user and self-approval. Never guess GUIDs or role values. The current bootstrap CLI uses no-echo interactive token prompts; do not export tokens into shell variables or pass them in command arguments. Do not send tokens/secrets to ChatGPT, issues or commits.
 
-## 2. Host and deployment owner
+## 2. Deferred: hosted API host and deployment
 
-Supply an approved Linux/container host, DNS, TLS certificate, dedicated service identity, private persistent database path, secret manager, patch owner and on-call owner. Deploy the WSGI API behind TLS termination, loopback/private bind, request-size/rate limits and health monitoring. Restrict SQLite and host access to the service/operator identity. Run the existing production DB validator against a verified restored database; never initialize an empty live database.
+This is not a first-release requirement. The initial product runs as a manual batch job on a GitHub-hosted runner and local SQLite workflow. Do not provision a VPS, DNS, TLS ingress or hosted reviewer service under the $0 policy. If a hosted reviewer API is separately approved later, supply an approved Linux/container host, DNS, TLS certificate, dedicated service identity, private persistent database path, secret manager, patch owner and on-call owner. Deploy the WSGI API behind TLS termination, loopback/private bind, request-size/rate limits and health monitoring. Restrict SQLite and host access to the service/operator identity. Run the existing production DB validator against a verified restored database; never initialize an empty live database.
 
-Evidence: hardened host record, TLS scan, service permissions, restart/rollback test, health and alert test, log-redaction check, backup/restore test. Keep `BD_REVIEW_API_ENABLED=false` until canary approval.
+Future hosted-API evidence: hardened host record, TLS scan, service permissions, restart/rollback test, health and alert test, log-redaction check, backup/restore test. These do not block the manual hostless first release. Keep `BD_REVIEW_API_ENABLED=false`.
 
 ## 3. Public data sources and optional provider owner
 
@@ -126,9 +126,9 @@ Implementation acceptance: typed adapter isolated from qualification logic; read
 
 **Public repository operation is supported; repository visibility is not a release blocker.** BD Master keeps its source public to preserve the available GitHub usage allowance. The daily-discovery workflow must never print prospect records or publish plaintext lead reports: it redirects run output away from Actions logs, encrypts the report bundle with AES-256 using the separate environment secret `BD_MASTER_REPORT_ENCRYPTION_KEY`, verifies the encrypted round-trip, removes plaintext report files, and uploads only the encrypted artifact. The `bd-master-state` branch contains only the encrypted SQLite database. Configure `production-state` under Settings → Environments, restrict it to `main`, and add `BD_MASTER_PRODUCTION_STATE_KEY`, `BD_MASTER_ANALYST_KEY` and `BD_MASTER_REPORT_ENCRYPTION_KEY` as environment-only secrets. In Settings → Actions → General, allow the repository `GITHUB_TOKEN` to have read/write workflow permissions; the workflow grants `contents: write` only to the daily-discovery job that persists encrypted state, while other workflows retain read-only permissions. Use three independently generated high-entropy values of at least 32 UTF-8 bytes for the state, report and analyst keys. The workflow preflight rejects missing, short, multiline or reused values. Never put any key in source, logs, artifacts or repository-level secrets. Public CI artifacts are downloadable by repository visitors, so ciphertext is still public and must remain strongly encrypted. See `docs/public-repository-security.md` for the report decryption procedure and verification controls. The `bd-master-state` branch was checked on 2026-12-27 and did not exist at that time. Its current existence and contents must be checked immediately before any restore or second-run test; do not infer bootstrap completion from this historical observation. After that successful bootstrap, run the manual `restore-drill` workflow; it verifies a separate temporary restore target, SQLite integrity and wrong-key rejection without changing production state. Do not activate the production schedule until all release gates pass; before activation, execute two consecutive successful state runs, complete separate-target restore, wrong-key rejection and application-level reconciliation, confirm the state branch contains ciphertext only, and obtain accountable-owner approval.
 
-### Default-branch integration status — 29 Dec 2026
+### Default-branch integration status — 31 Dec 2026
 
-PR #67 was squash-merged to `main` as `9c2124cb8baa1ca0b3d9b97284de091a27f101d6`; the hardened environment-scoped `daily-discovery.yml` and isolated `restore-drill.yml` are now present on `main`. Main protection requires the `pytest` check and remains active. The main-branch CI result for the later documentation commit is tracked separately and must pass before further acceptance. **Do not dispatch production bootstrap until the owner has confirmed the environment-only secret names and deployment restriction in GitHub Settings, and the live-source smoke has passed.** The connected GitHub integration cannot inspect environment secret metadata or values; never disclose secrets. The manual restore drill requires the encrypted state branch to exist first.
+Activity-based correction PR #118 is merged to `main` as `c1596fe999a41a5c994524ea48071c7e4420e97a`. Exact-head PR CI and post-merge `main` CI both passed 1,863 tests plus dependency, workflow-pin, Terraform and GPG checks; the post-merge isolated restore drill also passed wrong-key rejection. Main protection requires the `pytest` check and remains active. The connected GitHub integration cannot inspect protected environment secret metadata or values; those remain owner-attested. The manual restore drill requires the encrypted state branch to exist first.
 
 ## 5. Optional future AWS audit sink
 
@@ -136,15 +136,15 @@ The local transactional audit outbox is required for the initial release. The se
 
 If the business later elects to enable remote immutable delivery, follow `docs/audit-outbox-delivery.md`. That separate deployment requires an independently controlled AWS account, OIDC workload identity, versioned Object Lock bucket, customer-managed KMS key, retention policy approved by legal/compliance, cross-account bucket/KMS policies and a live delivery/restore drill. Until that optional configuration is completed, do not claim remote audit delivery is active.
 
-## 6. Direct-mutation closure
+## 6. Deferred reviewer-API mutation boundary
 
-Use `docs/reviewer-mutation-inventory.md` to inspect every route, CLI command and repository mutation call site. Prove every untrusted path goes through the authenticated transaction boundary or fails closed. Static inventory alone is not closure. Remove or permanently block legacy actor-string mutation methods before production network exposure.
+The hosted reviewer API is disabled for the first release. Legacy CLI mutation commands must remain fail-closed, and no untrusted route may expose direct repository mutations. If remote reviewer mutations are brought into scope later, use `docs/reviewer-mutation-inventory.md` to inspect every route, CLI command and repository mutation call site. Prove every untrusted path goes through the authenticated transaction boundary or fails closed. Static inventory alone is not closure.
 
-Evidence: complete call-site inventory, negative tests for each legacy path, API route-to-service mapping, reviewer authorization tests, maker/checker and revocation tests, independent code review.
+Future hosted reviewer-API evidence: complete call-site inventory, negative tests for each legacy path, API route-to-service mapping, reviewer authorization tests, maker/checker and revocation tests, independent code review.
 
 ## 7. Exact-head CI recovery
 
-Historical runner-allocation incidents with `runner_id=0` are not current test results. The integrated PR #67 exact head passed its pull-request CI; the first main push CI also passed on commit `9c2124cb8baa1ca0b3d9b97284de091a27f101d6` (1,335 tests, dependency audit, Terraform validation and GPG/AES-256 round-trip). Subsequent docs-only changes also passed exact-head PR CI. Keep requiring successful exact-head push/PR checks; do not treat historical queued or runner-allocation incidents as current failures or passes.
+The activity-based PR #118 exact head and post-merge `main` commit `c1596fe999a41a5c994524ea48071c7e4420e97a` both passed exact-head CI with 1,863 tests, dependency audit, immutable action pins, Terraform validation and GPG/AES-256 round-trip. The post-merge isolated restore drill also passed. Keep requiring successful exact-head push/PR checks for subsequent changes; do not treat queued or runner-allocation incidents as completed results.
 
 ## 8. Real-prospect shadow trial
 
