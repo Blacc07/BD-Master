@@ -11,7 +11,7 @@ It supports three service lines and four distinct opportunity types:
 
 ## Product workflow
 
-**Discover projects → resolve company and asset identity → inspect observable market/product activity → identify measurable weaknesses or service-fit hypotheses → retain source-backed evidence → produce reviewable prospects.**
+**Discover projects → inspect observable market/product activity → identify measurable weaknesses or service-fit hypotheses → retain source-backed evidence → produce reviewable prospects.**
 
 BD Master does not require a company to announce that it wants a provider. It does not search for or score external buyer intent, RFPs, tenders or vendor selection. Do not manufacture need from generic signals.
 
@@ -23,7 +23,7 @@ The system is designed for a $0/month enrichment budget. It uses configured free
 
 ## Zero-budget operating policy
 
-BD Master is designed to run at $0/month using open-source Python, SQLite, GnuPG AES-256, GitHub public-repository workflows and first-party/public research sources. The first release is a manually dispatched batch application, not an always-on hosted SaaS service. It does not require a VPS, paid database, paid enrichment API or Microsoft Entra tenant. The reviewer API remains disabled in this profile. See [the zero-budget operating model](docs/zero-budget-operating-model.md) for cost guardrails, backup boundaries and deferred capabilities.
+BD Master is designed to run at $0/month using open-source Python, SQLite, GnuPG AES-256, GitHub public-repository workflows and first-party/public research sources. The first release is a scheduled, hostless batch application: every two hours it enriches up to 20 projects from a persistent discovery basket. It is not an always-on hosted SaaS service. It does not require a VPS, paid database, paid enrichment API or Microsoft Entra tenant. The reviewer API remains disabled in this profile. See [the zero-budget operating model](docs/zero-budget-operating-model.md) for cost guardrails, backup boundaries and deferred capabilities.
 
 ## Principles
 
@@ -64,7 +64,7 @@ pytest
 
 ## Run discovery
 
-The dual-pipeline discovery and reviewed-evidence evaluation workflow is manual-only. It is configured to encrypt SQLite state with GPG/AES-256 and persist only ciphertext on a separate `bd-master-state` branch. Because this repository is public, ciphertext and encrypted Actions artifacts are publicly downloadable and are protected by encryption, not access control. Follow [the encrypted-state restore drill](docs/encrypted-state-restore-drill.md) before sustained use. Keep an encrypted offline recovery copy and complete a tested restore procedure. Do not enable a schedule until the live acceptance gates are verified.
+Daily Discovery runs on a two-hour schedule from `main` and can also be dispatched manually. Each run claims at most 20 pending projects from the persistent SQLite basket; when the basket is empty, it refills through the configured discovery routes. SQLite state is encrypted with GPG/AES-256 and only ciphertext is persisted on the separate `bd-master-state` branch. Because this repository is public, ciphertext and encrypted Actions artifacts are publicly downloadable and are protected by encryption, not access control. Follow [the encrypted-state restore drill](docs/encrypted-state-restore-drill.md), keep an encrypted offline recovery copy and complete a tested restore procedure. The schedule does not enable outreach, trading, custody, payment execution or the reviewer API.
 
 Run the local discovery cycle:
 
@@ -117,7 +117,7 @@ Configured feeds surface market, token, liquidity and payment-platform activity.
 
 ## Production release ownership and acceptance
 
-The build is **not production-ready** until all externally owned configuration and evidence gates are closed. Use the [production owner handoff](docs/production-owner-handoff.md) as the authoritative owner-by-owner checklist and evidence pack, and [production acceptance](docs/production-acceptance.md) as the release decision record. Unknown, unrun, partial, or unapproved gates mean NO-GO. Do not enable the reviewer API, schedules, or external actions to bypass those gates.
+The build is **not production-ready** until all externally owned configuration and evidence gates are closed. Use the [production owner handoff](docs/production-owner-handoff.md) as the authoritative owner-by-owner checklist and evidence pack, and [production acceptance](docs/production-acceptance.md) as the release decision record. Unknown, unrun, partial, or unapproved gates mean NO-GO. The approved two-hour discovery schedule is bounded to 20-project enrichment batches and does not bypass any remaining release gates. Do not enable the reviewer API or external actions.
 
 ## Legacy CLI review mutations disabled
 
