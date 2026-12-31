@@ -104,7 +104,7 @@ jobs:
             --db data/bd_master.sqlite3 \
             --gecko-pages 3 \
             --max-dex-market-candidates 20 \
-            --max-project-research-candidates 50 \
+            --max-project-research-candidates 150 \
             --cex-orderbooks \
             --persist \
             --output data/token-discovery-run-report.json
