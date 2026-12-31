@@ -23,8 +23,6 @@ _PATTERNS = {
             r"\bliquidity provider\b",
             r"\bprovide(?:s|d|ing)? liquidity\b",
             r"\bliquidity provision\b",
-            r"\b(?:CEX|DEX)(?:\s*(?:/|and)\s*(?:CEX|DEX))? liquidity management\b",
-            r"\b(?:centralized|decentralized)(?:\s+and\s+(?:centralized|decentralized))? exchange liquidity management\b",
             r"\bhigh[ -]frequency trading\b",
             r"\bHFT (?:trading|strategies|systems|infrastructure|firm)\b",
             r"\blow[ -]latency trading\b",
