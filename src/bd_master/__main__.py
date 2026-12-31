@@ -1399,8 +1399,8 @@ def _run_lead_run(args) -> None:
         "outreach_authorized": False,
         "qualification_note": (
             "Qualified submissions passed the reviewed-evidence qualification gates. "
-            "Service-prospect candidates are a separate research queue and must not be "
-            "presented as qualified submissions. Token market-gap prospects can auto-qualify "
+            "Service-prospect candidates are a separate research queue; they are not qualified submissions. "
+            "They must never be presented as qualified submissions. Token market-gap prospects can auto-qualify "
             "without human approval when configured objective thresholds are met; a company-level "
             "prospect still requires first-party exact chain/address and company-role attribution. "
             "Token and pool observations are not attributed to an issuer without verified first-party identity evidence. "
