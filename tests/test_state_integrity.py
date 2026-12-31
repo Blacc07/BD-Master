@@ -104,7 +104,7 @@ def test_sqlite_state_integrity_rejects_valid_but_unrelated_database(tmp_path):
     result = verify_sqlite_state(database)
 
     assert result["status"] == "FAIL"
-    assert result["missing_required_tables"] == ["companies", "evidence"]
+    assert result["missing_required_tables"] == ["supported BD Master schema"]
 
 def test_sqlite_state_integrity_does_not_reopen_resolved_path(tmp_path, monkeypatch):
     database = tmp_path / "state.sqlite3"
@@ -123,3 +123,46 @@ def test_sqlite_state_integrity_does_not_reopen_resolved_path(tmp_path, monkeypa
     assert result["status"] == "PASS"
     assert result["read_only"] is True
 
+
+
+
+def test_token_project_discovery_schema_passes_without_legacy_identity_tables(tmp_path):
+    database = tmp_path / "token-state.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("""
+        CREATE TABLE token_discovery_candidates (
+            token_candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            chain_id TEXT NOT NULL,
+            token_address TEXT NOT NULL,
+            signals_json TEXT NOT NULL,
+            source_urls_json TEXT NOT NULL,
+            market_observations_json TEXT NOT NULL,
+            review_status TEXT NOT NULL DEFAULT 'UNREVIEWED',
+            qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable=0),
+            UNIQUE(chain_id, token_address)
+        )
+    """)
+    connection.commit()
+    connection.close()
+
+    result = verify_sqlite_state(database)
+
+    assert result["status"] == "PASS"
+    assert result["schema_profile"] == "token_project_discovery"
+    assert result["missing_required_tables"] == []
+    assert result["integrity_check"] == ["ok"]
+    assert result["foreign_key_violations"] == []
+    assert result["read_only"] is True
+
+
+def test_token_project_schema_with_wrong_columns_does_not_pass(tmp_path):
+    database = tmp_path / "wrong-token-state.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE token_discovery_candidates (id INTEGER PRIMARY KEY)")
+    connection.commit()
+    connection.close()
+
+    result = verify_sqlite_state(database)
+
+    assert result["status"] == "FAIL"
+    assert result["schema_profile"] == "unknown"

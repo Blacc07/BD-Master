@@ -53,9 +53,24 @@ def validate_protected_database_path(database_path: str) -> str:
                 }
         except sqlite3.DatabaseError:
             raise RuntimeError("BD_MASTER_DB_PATH is not a readable SQLite database") from None
-        if (integrity != ["ok"] or foreign_key_violations
-                or not {"companies", "evidence"}.issubset(tables)):
-            raise RuntimeError("BD_MASTER_DB_PATH is not an intact BD Master state database")
+        legacy_schema = {"companies", "evidence"}.issubset(tables)
+        token_columns = set()
+        if "token_discovery_candidates" in tables:
+            try:
+                with sqlite3.connect(database_uri, uri=True) as schema_connection:
+                    token_columns = {
+                        row[1] for row in schema_connection.execute(
+                            "PRAGMA table_info(token_discovery_candidates)"
+                        )
+                    }
+            except sqlite3.DatabaseError:
+                token_columns = set()
+        token_schema = {
+            "chain_id", "token_address", "signals_json", "source_urls_json",
+            "market_observations_json", "review_status", "qualification_usable",
+        }.issubset(token_columns)
+        if integrity != ["ok"] or foreign_key_violations or not (legacy_schema or token_schema):
+            raise RuntimeError("BD_MASTER_DB_PATH is not an intact supported BD Master state database")
     except OSError:
         raise RuntimeError("BD_MASTER_DB_PATH could not be safely inspected") from None
     return str(path)
