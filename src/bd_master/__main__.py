@@ -1355,8 +1355,12 @@ def _run_lead_run(args) -> None:
                 f"{service_status_counts['UNAVAILABLE']} source checks"
             )
         contact_failures = company_domain_discovery.get("contact_research", {}).get("failures", [])
-        if contact_failures:
-            errors.append(f"company-domain contact research failures: {len(contact_failures)}")
+        if isinstance(contact_failures, int):
+            contact_failure_count = contact_failures
+        else:
+            contact_failure_count = len(contact_failures) if contact_failures else 0
+        if contact_failure_count:
+            errors.append(f"company-domain contact research failures: {contact_failure_count}")
     if multichain_research:
         errors.extend(multichain_research.get("source_failures", []))
         gecko_status = multichain_research.get("geckoterminal_research", {}).get("status")
