@@ -40,6 +40,8 @@ def _liquidity_evidence():
                   "Example Project is the verified operating company."),
         _evidence("market_making_activity", "https://project.example/markets",
                   "The company operates market making across several digital-asset venues."),
+        _evidence("market_making_or_hft_activity", "https://project.example/markets",
+                  "The company operates market making across several digital-asset venues."),
         _evidence("institutional_or_professional_presence", "https://research.example/profile/project",
                   "Independent research identifies institutional trading operations."),
         _evidence("market_quality_need", "https://project.example/markets",
