@@ -189,6 +189,10 @@ def test_definitively_invalid_identity_is_rejected():
 
 
 def _use_metric_source(payload, source_url=None):
+    if not any(item["claim"] == "market_quality_need" for item in payload["evidence"]):
+        payload["evidence"].append(evidence(
+            "https://company.example/markets", 0.95, "market_quality_need",
+        ))
     claim_sources = {
         claim: next(item["source_url"] for item in payload["evidence"] if item["claim"] == claim)
         for claim in {
