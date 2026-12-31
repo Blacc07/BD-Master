@@ -145,6 +145,8 @@ def test_existing_crypto_payment_provider_is_not_mislabeled_as_an_integration_ga
 
 def test_hft_requires_distinct_independent_account_and_trading_evidence():
     evidence = [
+        _evidence("company_identity_and_first_party_presence", "https://firm.example/about",
+                  "The verified operating company is Example Firm."),
         _evidence("market_making_or_hft_activity", "https://firm.example/about",
                   "The company operates high-frequency trading systems."),
         _evidence("institutional_or_professional_presence", "https://research.example/firm",
