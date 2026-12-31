@@ -42,6 +42,8 @@ def _liquidity_evidence():
                   "The company operates market making across several digital-asset venues."),
         _evidence("institutional_or_professional_presence", "https://research.example/profile/project",
                   "Independent research identifies institutional trading operations."),
+        _evidence("market_quality_need", "https://project.example/markets",
+                  "The company reports thin liquidity and wide bid-ask spreads."),
         _evidence("cex_dex_liquidity_management", "https://project.example/liquidity",
                   "The company manages CEX and DEX liquidity across venues."),
     ]
@@ -102,7 +104,7 @@ def test_market_making_and_cex_dex_are_separate_opportunities():
     matches = match_services_to_prospect_evidence(
         "market_making_hft",
         _liquidity_evidence(),
-        {"liquidity_and_trading_activity": 82, "professional_maturity": 80},
+        {"liquidity_and_trading_activity": 82, "market_quality_need": 70, "professional_maturity": 80},
         load_service_catalogue(),
     )
     assert {item["opportunity_type"] for item in matches} == {
@@ -154,7 +156,7 @@ def test_hft_requires_distinct_independent_account_and_trading_evidence():
     ]
     matches = match_services_to_prospect_evidence(
         "market_making_hft", evidence,
-        {"liquidity_and_trading_activity": 85, "professional_maturity": 80},
+        {"liquidity_and_trading_activity": 85, "market_quality_need": 70, "professional_maturity": 80},
         load_service_catalogue(),
     )
     assert any(item["opportunity_type"] == "hft" for item in matches)
