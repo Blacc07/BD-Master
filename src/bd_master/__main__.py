@@ -2755,7 +2755,7 @@ def main(argv: list[str] | None = None) -> None:
             "web_search_candidates_persisted": web_search_report["new_candidates_persisted"] if web_search_report else 0,
             "domain_candidates_researched": domain_research["researched_count"] if domain_research else 0,
             "domain_identity_candidates_found": domain_research["identity_candidates_found"] if domain_research else 0,
-            "domain_candidate_fetch_failures": domain_research["fetch_failed_count"] if domain_research else 0,
+            "domain_candidate_fetch_failures": domain_research.get("fetch_failed_count", 0) if domain_research else 0,
             "json_output": args.output,
             "csv_output": args.csv,
             "qualification_effect": "NONE",
