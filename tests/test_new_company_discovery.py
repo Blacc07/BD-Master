@@ -175,3 +175,55 @@ def test_web_search_domain_candidate_uses_existing_first_party_research_stage(tm
     assert result["identity_candidates"][0]["company_name"] == "Acme Exchange"
     assert result["qualification_usable"] is False
     assert result["qualification_effect"] == "NONE"
+
+
+def test_rss_publisher_reference_url_becomes_unreviewed_domain_candidate(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.new_company_discovery import scan_web_search
+
+    db = tmp_path / "rss-reference-discovery.sqlite3"
+    SQLiteRepository(db)
+
+    class Provider:
+        def search(self, query, limit):
+            return [{
+                "title": "Industry coverage of exchange liquidity",
+                "url": "https://coindesk.com/story",
+                "snippet": (
+                    "Market update. Referenced publisher links: "
+                    "https://acmeexchange.example/markets"
+                ),
+                "source": "Google News RSS",
+            }]
+
+    result = scan_web_search(
+        db, pipeline="market_making_hft", persist=True,
+        max_queries=1, provider=Provider(),
+    )
+    assert result["candidate_count"] == 1
+    candidate = result["candidates"][0]
+    assert candidate["candidate_domain"] == "acmeexchange.example"
+    assert candidate["source_url"] == "https://coindesk.com/story"
+    assert "https://acmeexchange.example/markets" in candidate["matched_text"]
+    assert candidate["review_status"] == "UNREVIEWED"
+    assert candidate["qualification_usable"] is False
+    assert result["safety"]["company_records_created"] == 0
+    assert result["safety"]["outreach_sent"] is False
+
+
+def test_rss_reference_extraction_ignores_unmarked_and_unsafe_urls():
+    from bd_master.new_company_discovery import _rss_reference_domains
+
+    assert _rss_reference_domains(
+        "An unrelated https://not-a-reference.example URL"
+    ) == []
+    result = _rss_reference_domains(
+        "Referenced publisher links: "
+        "https://safe.example/path "
+        "http://insecure.example/ "
+        "https://user:pass@credential.example/ "
+        "https://unsafe-port.example:8443/ "
+        "https://127.0.0.1/ "
+        "https://safe.example/duplicate"
+    )
+    assert [domain for domain, _ in result] == ["safe.example"]
