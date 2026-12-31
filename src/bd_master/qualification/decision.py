@@ -58,7 +58,6 @@ CHECK_EVIDENCE_CLAIMS = {
         "genuine_payment_use_case": "crypto_payment_integration_intent",
         "business_customer_or_merchant_focus": "business_customer_or_merchant_focus",
         "commercial_capacity": "commercial_capacity",
-        "external_buying_mandate": "external_buying_mandate",
     },
 }
 
