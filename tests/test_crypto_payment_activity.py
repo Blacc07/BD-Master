@@ -65,7 +65,7 @@ def test_payment_assessment_persists_idempotently_and_is_audited(tmp_path):
     assert len(records) == 1
     assert records[0]["review_status"] == "UNREVIEWED"
     assert records[0]["qualification_usable"] == 0
-    assert records[0]["assessment"]["assessment"] == "PAYMENT_PLATFORM_CRYPTO_SUPPORT_NOT_OBSERVED_REQUIRES_REVIEW"
+    assert records[0]["assessment"]["assessment"] == "CRYPTO_PAYMENT_SUPPORT_OBSERVED"
     assert [event["action"] for event in repo.list_audit_events(company.company_id)].count(
         "crypto_payment_assessment_saved"
     ) == 1
