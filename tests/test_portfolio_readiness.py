@@ -112,6 +112,7 @@ def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(
     for claim in (
         "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
+        "market_quality_need",
         "institutional_or_professional_presence",
         "commercial_capacity",
         "market_expansion_activity",
