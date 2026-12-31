@@ -116,7 +116,7 @@ python -m bd_master multichain research --network-ids \
 
 Hyperliquid is accepted in the same discovery command but its perpetual-market data remains on its separate native adapter; it is not treated as a GeckoTerminal pool network.
 
-**Important:** this is an enriched review queue, not a qualified lead export. Token profile/boost metadata and DEX pair metrics cannot prove issuer ownership, that a website belongs to the issuer, company buying intent, commercial capacity or decision-maker identity. The output deliberately sets identity to UNVERIFIED and commercial status to NOT_QUALIFIED. The existing hard qualification engine and its reviewed evidence gates are unchanged. Human/first-party research must close those gaps before any lead can be submitted.
+**Important:** this is an enriched review queue, not a qualified lead export. Token profile/boost metadata and DEX pair metrics cannot prove issuer ownership, that a website belongs to the issuer, company buying intent, commercial capacity or decision-maker identity. The output deliberately sets identity to UNVERIFIED and commercial status to NOT_QUALIFIED. The existing hard qualification engine and its reviewed evidence gates are unchanged. First-party exact-address company attribution must close identity gaps before a company prospect is emitted. This is an evidence requirement, not a human approval gate: objective market-gap thresholds can automatically qualify token-level prospects. Buyer intent remains a separate claim.
 
 
 ## First-party identity and public leadership research (new)
