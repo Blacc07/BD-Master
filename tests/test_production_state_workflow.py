@@ -10,12 +10,15 @@ _module = runpy.run_path(
 )
 SECRET_NAMES = _module["SECRET_NAMES"]
 validate_production_secrets = _module["validate_production_secrets"]
+REQUIRED_DELIVERY_SECRET_NAMES = _module["REQUIRED_DELIVERY_SECRET_NAMES"]
 
 
 def valid_environment() -> dict[str, str]:
     return {
         SECRET_NAMES[0]: "state-key-0123456789abcdef-4f9c2a7e6b1d",
         SECRET_NAMES[1]: "report-key-fedcba9876543210-8a3e5c1d9b2f",
+        REQUIRED_DELIVERY_SECRET_NAMES[0]: "123456789:abcdefghijklmnopqrstuvwxyzABCDE",
+        REQUIRED_DELIVERY_SECRET_NAMES[1]: "-1001234567890",
     }
 
 
