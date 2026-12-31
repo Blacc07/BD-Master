@@ -35,7 +35,8 @@ def _error_text(item: object) -> tuple[str, str]:
         prefix = raw.split(":", 1)[0].strip().lower()
         if prefix in _STAGE_NAMES:
             stage = prefix
-    match = re.match(r"^([A-Za-z][A-Za-z0-9_.]*)\\s*:", raw)
+    detail = raw.split(":", 1)[1].lstrip() if stage != "orchestration" and ":" in raw else raw
+    match = re.match(r"^([A-Za-z][A-Za-z0-9_.]*)\\s*:", detail)
     error_type = match.group(1) if match else "UnclassifiedError"
     if error_type not in {
         "TimeoutError", "ConnectTimeout", "ReadTimeout", "ConnectionError",
