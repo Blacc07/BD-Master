@@ -382,9 +382,15 @@ def match_services_to_prospect_evidence(
                     hft["opportunity_type"] = "hft"
                     hft["pitch_brief"] = {**match["pitch_brief"], "opportunity_type": "hft"}
                     matches.append(hft)
-                if "market_making_activity" in claims or (
-                    "market_making_or_hft_activity" in claims
-                ):
+                explicit_market_making = any(
+                    item.get("claim") == "market_making_activity"
+                    or (
+                        item.get("claim") == "market_making_or_hft_activity"
+                        and re.search(r"\bmarket[ -]making\b", item.get("excerpt", ""), re.IGNORECASE)
+                    )
+                    for item in clean
+                )
+                if explicit_market_making:
                     market = dict(match)
                     market["opportunity_type"] = "market_making"
                     market["pitch_brief"] = {**match["pitch_brief"], "opportunity_type": "market_making"}
