@@ -53,7 +53,7 @@ def _args(tmp_path, **overrides):
         "token_discovery_gecko_pages": 0,
         "token_discovery_max_attribution_seeds": 20,
         "token_discovery_max_dex_market_candidates": 20,
-        "token_discovery_cex_orderbooks": False,
+        "skip_token_discovery_cex_orderbooks": False,
         "token_discovery_enable_cmc_api": False,
         "token_discovery_enable_dextools_api": False,
         "export_token_research_json": None,
@@ -344,6 +344,7 @@ def test_lead_run_token_discovery_reuses_canonical_cli_with_bounded_safe_default
     assert calls[0][calls[0].index("--max-dex-market-candidates") + 1] == "20"
     assert "--persist" in calls[0]
     assert "--company-contacts" in calls[0]
+    assert "--cex-orderbooks" in calls[0]
 
 
 def test_lead_run_includes_token_discovery_and_reports_unavailable_sources(
@@ -394,5 +395,8 @@ def test_lead_run_parser_includes_token_discovery_by_default_and_allows_skip():
     assert args.token_discovery_gecko_pages == 0
     assert args.token_discovery_max_attribution_seeds == 20
     assert args.token_discovery_max_dex_market_candidates == 20
+    assert args.skip_token_discovery_cex_orderbooks is False
     skipped = parser.parse_args(["lead-run", "--skip-token-discovery"])
+    skip_cex = parser.parse_args(["lead-run", "--skip-token-discovery-cex-orderbooks"])
+    assert skip_cex.skip_token_discovery_cex_orderbooks is True
     assert skipped.include_token_discovery is False
