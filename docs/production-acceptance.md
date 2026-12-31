@@ -1,5 +1,16 @@
 # Production acceptance gates
 
+## Release-gate recheck — 2026-12-31 (supersedes earlier operational notes)
+
+- Current default-branch head checked for this update: `de024b8b4c9c34c94cb30a205d64553f89a2a412`. Main CI run [#52906398967](https://github.com/Blacc07/BD-Master/actions/runs/52906398967) completed successfully. This confirms the integrated regression workflow only; it does not substitute for manual operational acceptance.
+- **Protected environment/secrets: OWNER-CONFIRMED COMPLETE.** The owner has already confirmed that the protected `production-state` environment, main-only deployment restriction, and three distinct environment-scoped secrets are configured. Treat this as owner-attested completion. The connected GitHub integration cannot inspect secret metadata or values. Do not ask the owner to recreate the environment, re-enter secrets, or disclose secret values. If a preflight workflow later reports a concrete failure, act on that failure rather than reopening the configuration request.
+- The encrypted state branch `bd-master-state` was checked and returned 404 (not found). Therefore production state has not yet been bootstrapped. The next owner-side action is to manually dispatch the read-only `production-state-preflight` workflow, inspect its result, then dispatch `live-smoke`; only after those pass should the first controlled `daily-discovery` run initialize encrypted state.
+- After bootstrap, run `daily-discovery` a second time to prove restore-and-republish persistence, then perform the isolated `restore-drill` and wrong-key rejection. Separately create an encrypted offline backup on owner-controlled storage and restore it into a fresh target; the GitHub state branch is not an independent backup.
+- The real-prospect shadow trial remains **PARTIAL / NOT PASSED**. Do not fabricate or promote provider/partner signals into paid-buyer evidence. It still needs genuine, current, source-attributed evidence across HFT, market making, managed CEX/DEX liquidity and crypto-payment integration.
+- **Release decision: NO-GO.** Keep schedules, reviewer API, outreach, trading, custody and payment execution disabled. The GitHub connection has no Actions workflow-dispatch capability, so manual workflow launches must be performed by an authorized repository operator. Once launched, the resulting run IDs can be inspected and any repository-side failures fixed.
+
+---
+
 This checklist distinguishes automated test coverage from verified operational
 readiness. A green unit-test run alone is not a production release.
 
