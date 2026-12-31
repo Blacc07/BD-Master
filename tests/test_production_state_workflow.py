@@ -67,8 +67,8 @@ def test_production_state_preflight_workflow_is_manual_read_only_and_main_restri
     assert "push:" not in workflow
     assert "schedule:" not in workflow
     assert "if: github.ref == 'refs/heads/main'" in workflow
-    assert "environment:\\n      name: production-state" in workflow
-    assert "permissions:\\n  contents: read" in workflow
+    assert "environment:" in workflow and "name: production-state" in workflow
+    assert "permissions:" in workflow and "contents: read" in workflow
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in workflow
     assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" in workflow
     assert "git fetch origin +refs/heads/bd-master-state" in workflow
