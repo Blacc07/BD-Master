@@ -26,7 +26,7 @@ MAX_EVIDENCE_AGE = {
     "market_making_or_hft_activity": timedelta(days=90),
     "market_making_activity": timedelta(days=90),
     "hft_activity": timedelta(days=90),
-    "buying_signals": timedelta(days=90),
+    "market_expansion_activity": timedelta(days=90),
     "institutional_or_professional_presence": timedelta(days=180),
     "operational_business": timedelta(days=180),
     "crypto_payment_product_or_infrastructure": timedelta(days=90),
@@ -73,7 +73,7 @@ METRIC_EVIDENCE_CLAIMS = {
         "liquidity_and_trading_activity": {"market_making_or_hft_activity"},
         "market_quality_need": {"market_quality_need", "market_making_or_hft_activity"},
         "professional_maturity": {"institutional_or_professional_presence"},
-        "buying_signals": {"buying_signals"},
+        "market_expansion_activity": {"market_expansion_activity"},
         "ability_to_pay": {"commercial_capacity"},
     },
     "crypto_payments": {
@@ -138,7 +138,7 @@ PIPELINE_DIMENSIONS = MappingProxyType({
         "liquidity_and_trading_activity": 0.25,
         "market_quality_need": 0.20,
         "professional_maturity": 0.15,
-        "buying_signals": 0.20,
+        "market_expansion_activity": 0.20,
         "ability_to_pay": 0.20,
     }),
     "crypto_payments": MappingProxyType({
