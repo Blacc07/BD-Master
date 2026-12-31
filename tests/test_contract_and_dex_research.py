@@ -327,7 +327,7 @@ def test_token_discovery_records_source_provenance_for_each_signal():
     assert candidate["signal_sources"]["profiles"]["observed_at"].endswith("+00:00")
 
 
-def test_promotional_token_discovery_remains_unreviewed_activity_only:
+def test_promotional_token_discovery_remains_unreviewed_activity_only():
     from bd_master.sources.contract_and_dex_research import DexScreenerTokenDiscovery
 
     address = "0x" + "f" * 40
