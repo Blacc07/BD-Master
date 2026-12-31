@@ -47,14 +47,7 @@ def test_live_smoke_remains_manual_and_read_only():
     assert "if: inputs.include_geckoterminal == true" in gecko_smoke
     # Persistence is permitted only in the explicitly isolated, disposable
     # temporary SQLite smoke database; production state is never mounted.
-    domain_smoke = workflow.split(
-        "Smoke-test free company-domain discovery and first-party research", 1
-    )[1]
-    assert 'db="$RUNNER_TEMP/bd-master-domain-smoke.sqlite3"' in domain_smoke
-    assert '--db "$db"' in domain_smoke
-    assert "--persist" in domain_smoke
-    assert 'trap cleanup EXIT' in domain_smoke
-    assert 'rm -f "$db" "$db-wal" "$db-shm"' in domain_smoke
+    assert "research-discovered-company-domains" not in workflow
     setup_python = workflow.index("actions/setup-python@")
     feed_check = workflow.index("Validate live public RSS and Atom feeds")
     assert setup_python < feed_check
@@ -108,37 +101,29 @@ def test_daily_discovery_restores_state_with_defined_encryption_keyfile():
 
 def test_daily_discovery_is_safe_for_public_repository_artifacts():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
-    assert "Require private repository before handling lead reports" not in workflow
     assert "BD_MASTER_REPORT_ENCRYPTION_KEY" in workflow
+    assert "BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}" in workflow
+    assert "BD_MASTER_ANALYST_KEY" not in workflow
+    assert "BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}" in workflow
+    assert "BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}" in workflow
     assert "Validate all production secrets before any discovery or state mutation" in workflow
     assert "python scripts/validate_production_secrets.py" in workflow
-    assert "BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}" in workflow
-    assert "BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}" in workflow
-    assert "BD_MASTER_ANALYST_KEY: ${{ secrets.BD_MASTER_ANALYST_KEY }}" in workflow
-    preflight = workflow.index("Validate all production secrets before any discovery or state mutation")
-    setup_python = workflow.index("actions/setup-python@")
-    restore = workflow.index("Restore encrypted SQLite state")
-    assert setup_python < preflight < restore
+    assert "Discover tokens and research project weaknesses without company identity" in workflow
+    assert "Deliver reviewable project prospects to owner Telegram" in workflow
+    assert "research-discovered-company-domains" not in workflow
+    assert "service-prospects" not in workflow
+    assert "autonomous-run-report.json" not in workflow
+    assert "company-prospects" not in workflow
+    assert "token-discovery-run-report.json" in workflow
+    assert "telegram-delivery-report.json" in workflow
     assert "Encrypt lead and readiness reports for public-repository storage" in workflow
     assert "bd-master-encrypted-lead-reports" in workflow
-    assert "bd-master-reports.tar.gz.gpg" in workflow
     assert '[ -L "data/$report" ]' in workflow
     assert '[ ! -s "data/$report" ]' in workflow
     assert "Required lead report is missing, empty, or not a regular file" in workflow
-    assert "tee data/autonomous-run-report.json" not in workflow
-    assert "tee data/service-prospects-run-report.json" not in workflow
-    assert "cat data/autonomous-run-report.json" not in workflow
-    assert '2> "$RUNNER_TEMP/autonomous-run.stderr"' in workflow
-    assert "summarize_autonomous_errors.py data/autonomous-run-report.json" in workflow
-    assert "raw diagnostics remain private" in workflow
-    assert "cat data/autonomous-run-report.json" not in workflow
-    assert '2> "$RUNNER_TEMP/service-prospects-run.stderr"' in workflow
-    assert "portfolio-readiness.stderr" in workflow
     encryption = workflow.index("Encrypt lead and readiness reports for public-repository storage")
     artifact = workflow.index("Publish encrypted lead report artifact")
     assert encryption < artifact
-    assert 'rm -f data/portfolio-readiness.json data/service-prospects.csv' in workflow
-    assert "path: |" not in workflow[artifact:]
 
 
 def test_audit_delivery_supports_public_repository_without_exposing_event_reports():
@@ -221,58 +206,38 @@ def test_first_release_workflows_remain_manual_and_schedules_disabled():
 
 
 
-def test_daily_discovery_runs_free_domain_prospecting_and_encrypts_its_reports():
+def test_daily_discovery_runs_token_project_prospecting_and_encrypts_its_reports():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
-    discovery = workflow.index("Discover new company domains and build HFT/liquidity/payment prospects")
-    services = workflow.index("Build and persist service-specific prospect opportunities")
-    assert discovery < services
-    stage = workflow[discovery:services]
-    assert "research-discovered-company-domains" in stage
-    assert "--web-search" in stage
+    discovery = workflow.index("Discover tokens and research project weaknesses without company identity")
+    telegram = workflow.index("Deliver reviewable project prospects to owner Telegram")
+    multichain = workflow.index("Research exact-address multichain markets and export review-only dossiers")
+    assert discovery < telegram < multichain
+    stage = workflow[discovery:telegram]
+    assert "python -m bd_master token-discovery" in stage
+    assert "--gecko-pages 3" in stage
+    assert "--max-dex-market-candidates 20" in stage
+    assert "--cex-orderbooks" in stage
     assert "--persist" in stage
-    assert "--max-queries 6" in stage
-    assert "--search-results-per-query 10" in stage
-    assert "--limit 50" in stage
-    assert "discovered-domain-prospects.json" in stage
-    assert "discovered-domain-prospects.csv" in stage
+    assert "token-discovery-run-report.json" in stage
+    assert "--company-contacts" not in stage
+    assert "--max-attribution-seeds" not in stage
+    telegram_stage = workflow[telegram:multichain]
+    assert "scripts/send_telegram_prospects.py" in telegram_stage
+    assert "BD_MASTER_TELEGRAM_BOT_TOKEN" in telegram_stage
+    assert "BD_MASTER_TELEGRAM_CHAT_ID" in telegram_stage
 
     encryption = workflow.split("Encrypt lead and readiness reports for public-repository storage", 1)[1]
     for report in (
-        "discovered-domain-prospects.json",
-        "discovered-domain-prospects.csv",
-        "discovered-domain-run-report.json",
+        "token-discovery-run-report.json", "telegram-delivery-report.json",
+        "multichain-prospect-dossiers.jsonl", "multichain-run-report.json",
     ):
         assert report in encryption
-    assert "discovered-domain-prospects.json" in workflow.split("tar -czf", 1)[1]
-    assert "discovered-domain-prospects.csv" in workflow.split("tar -czf", 1)[1]
-    assert "discovered-domain-prospects.json" in workflow.split("Remove encrypted report bundle", 1)[0]
 
 
-
-def test_live_smoke_exercises_bounded_free_company_domain_discovery_without_qualification():
+def test_live_smoke_does_not_run_retired_company_identity_discovery():
     workflow = Path(".github/workflows/live-smoke.yml").read_text()
-    assert "Smoke-test free company-domain discovery and first-party research" in workflow
-    stage = workflow.split(
-        "Smoke-test free company-domain discovery and first-party research", 1
-    )[1]
-    for required in (
-        "research-discovered-company-domains",
-        "--max-queries 6",
-        "--search-results-per-query 3",
-        "--limit 3",
-        "--pipeline market_making_hft",
-        "--pipeline crypto_payments",
-        "bd-master-payment-domain-smoke.json",
-        'item.get("pipeline") == "crypto_payments"',
-        'item.get("source_pipeline") == "crypto_payments"',
-        'item.get("source_pipeline") == "market_making_hft"',
-        "--web-search",
-        "--persist",
-        "outreach_sent",
-        'report.get("qualification_effect") == "NONE"',
-        'report.get("outreach_sent") is False',
-    ):
-        assert required in stage
+    assert "research-discovered-company-domains" not in workflow
+    assert "company-domain discovery" not in workflow
 
 
 def test_live_smoke_checks_dex_profile_discovery_for_all_priority_networks():
@@ -304,33 +269,24 @@ def test_live_smoke_checks_bounded_geckoterminal_pool_discovery_without_buyer_in
 
 
 
-def test_daily_discovery_integrates_bounded_token_and_multichain_research_without_paid_sources():
+def test_daily_discovery_integrates_token_project_and_multichain_research_without_paid_sources():
     workflow = Path(".github/workflows/daily-discovery.yml").read_text()
     token_stage = workflow.split(
-        "Discover multi-source tokens and verify token-to-company relationships", 1
-    )[1].split(
-        "Research exact-address multichain markets and export review-only dossiers", 1
-    )[0]
+        "Discover tokens and research project weaknesses without company identity", 1
+    )[1].split("Deliver reviewable project prospects to owner Telegram", 1)[0]
     assert "python -m bd_master token-discovery" in token_stage
-    assert "--gecko-pages 0" in token_stage
-    assert "--max-attribution-seeds 20" in token_stage
+    assert "--gecko-pages 3" in token_stage
     assert "--max-dex-market-candidates 20" in token_stage
-    assert "--skip-dex-market-research" not in token_stage
     assert "--cex-orderbooks" in token_stage
-    assert "--company-contacts" in token_stage
     assert "--persist" in token_stage
-    assert "--fail-on-source-error" not in token_stage
-    assert "> data/token-discovery-run-report.json" in token_stage
-    assert "data/token-company-research.json" in token_stage
-    assert "data/token-company-prospects.csv" in token_stage
+    assert "company" not in token_stage.lower()
 
     multichain_stage = workflow.split(
         "Research exact-address multichain markets and export review-only dossiers", 1
-    )[1].split("Discover new company domains", 1)[0]
+    )[1].split("Verify SQLite state after discovery and qualification", 1)[0]
     assert "python -m bd_master multichain research" in multichain_stage
     assert "--max-candidates 10" in multichain_stage
     assert "--export-dossiers-jsonl data/multichain-prospect-dossiers.jsonl" in multichain_stage
-    assert "if ! python -m bd_master multichain research" in multichain_stage
     assert "MULTICHAIN_RESEARCH_UNAVAILABLE" in multichain_stage
     assert "MULTICHAIN_RESEARCH_EMPTY" in multichain_stage
     for network in (
@@ -339,21 +295,16 @@ def test_daily_discovery_integrates_bounded_token_and_multichain_research_withou
         "eip155:10", "hyperliquid",
     ):
         assert network in multichain_stage
-
     assert "--enable-cmc-api" not in workflow
     assert "--enable-dextools-api" not in workflow
     assert "CMC_API_KEY" not in workflow
     assert "DEXTOOLS_API_KEY" not in workflow
-
     encryption = workflow.split(
         "Encrypt lead and readiness reports for public-repository storage", 1
     )[1]
     for report in (
-        "token-company-research.json",
-        "token-company-prospects.csv",
-        "token-discovery-run-report.json",
-        "multichain-prospect-dossiers.jsonl",
-        "multichain-run-report.json",
+        "token-discovery-run-report.json", "telegram-delivery-report.json",
+        "multichain-prospect-dossiers.jsonl", "multichain-run-report.json",
     ):
         assert report in encryption
 

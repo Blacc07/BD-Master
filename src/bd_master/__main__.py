@@ -25,7 +25,6 @@ from bd_master.research.first_party import inspect_first_party_page, discover_fi
 from bd_master.research.people_discovery import discover_public_people
 from bd_master.research.people_discovery import discover_company_people
 from bd_master.research.github_ecosystem import discover_github_ecosystem
-from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.company_prospect_report import build_company_prospect_report
 from bd_master.research.company_payment_prospecting import research_company_payment_opportunities
 from bd_master.research.registered_company_opportunities import (
@@ -57,16 +56,11 @@ from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import (scan_database as scan_new_company_domains, scan_web_search as discover_new_company_domains_from_web)
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 from bd_master.sources.token_discovery import PublicTokenDiscovery, DEFAULT_CMC_QUERIES
-from bd_master.token_discovery_cli import (
-    write_json_output, write_company_prospects_csv, derive_company_attribution_seeds,
-)
-from bd_master.research.token_company_attribution import (
-    attach_token_company_attributions,
-    research_first_party_token_company_attributions,
-)
-from bd_master.research.contact_discovery import discover_company_contact_channels
+from bd_master.token_discovery_cli import write_json_output
 from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events, link_token_candidate_to_company, list_token_candidate_company_links
 from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
+from bd_master.token_project_prospecting import research_token_project_prospects
+from bd_master.research.contact_discovery import discover_company_contact_channels
 
 
 
@@ -1523,8 +1517,6 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="CoinMarketCap Basic-tier DEX token-search query (requires CMC_API_KEY); repeat as needed")
     token_discovery.add_argument("--gecko-pages", type=int, default=0,
                                  help="GeckoTerminal pages to fetch (0 disables; 1–10 opt-in)")
-    token_discovery.add_argument("--max-attribution-seeds", type=int, default=20,
-                                 help="Maximum token-derived company attribution hypotheses (1–100)")
     token_discovery.add_argument("--max-dex-market-candidates", type=int, default=20,
                                  help="Maximum exact-address DEX pair lookups (1–50)")
     token_discovery.add_argument("--skip-dex-market-research", action="store_true",
@@ -1534,17 +1526,6 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="Explicitly opt in to the CMC Basic API; requires CMC_API_KEY and terms review")
     token_discovery.add_argument("--enable-dextools-api", action="store_true",
                                  help="Explicitly opt in to the DEXTools API; requires DEXTOOLS_API_KEY and terms review")
-    token_discovery.add_argument("--attribution-evidence", default=None)
-    token_discovery.add_argument("--company-seeds", default=None)
-    token_discovery.add_argument("--company-contacts", action="store_true")
-    token_discovery.add_argument("--company-payment-research", dest="company_payment_research",
-                                 action="store_true", default=True,
-                                 help="Run bounded payment-platform and crypto-capability research (default)")
-    token_discovery.add_argument("--skip-company-payment-research", dest="company_payment_research",
-                                 action="store_false",
-                                 help="Skip payment-platform and crypto-capability research for this run")
-    token_discovery.add_argument("--company-prospects-csv", default=None,
-                                 help="Optional CSV export for attributed company prospects and public contact channels")
     token_discovery.add_argument("--output", default=None,
                                  help="Optional JSON output path")
     token_discovery.add_argument("--overwrite", action="store_true",
@@ -2391,8 +2372,6 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "token-discovery":
         if not 0 <= args.gecko_pages <= 10:
             parser.error("--gecko-pages must be between 0 and 10")
-        if not 1 <= args.max_attribution_seeds <= 100:
-            parser.error("--max-attribution-seeds must be between 1 and 100")
         if not 1 <= args.max_dex_market_candidates <= 50:
             parser.error("--max-dex-market-candidates must be between 1 and 50")
         batch = PublicTokenDiscovery().discover(
@@ -2424,91 +2403,14 @@ def main(argv: list[str] | None = None) -> None:
             cex_attached = discovery.attach_cex_orderbook_research(
                 batch.candidates, cex_report, observed_at=batch.observed_at,
             )
-        attach_token_company_attributions(batch.candidates, [])
-        attribution_research_report = None
-        attribution_report = {
-            "evidence_records_received": 0,
-            "attributions_attached": 0,
-            "evidence_records_rejected": [],
-            "company_attribution_verified_count": 0,
-            "qualification_effect": "NONE",
-        }
-        attribution_seed_mode = "DISABLED"
-        company_seeds = []
-        if args.company_seeds:
-            try:
-                company_seeds = json.loads(
-                    Path(args.company_seeds).read_text(encoding="utf-8")
-                )
-            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-                parser.error(f"Cannot read --company-seeds JSON: {type(exc).__name__}")
-            if not isinstance(company_seeds, list):
-                parser.error("--company-seeds must contain a JSON array")
-            attribution_seed_mode = "USER_SUPPLIED"
-        else:
-            company_seeds = derive_company_attribution_seeds(
-                batch.candidates, max_seeds=args.max_attribution_seeds,
-            )
-            attribution_seed_mode = "AUTOMATIC_TOKEN_METADATA_HYPOTHESES"
-        if company_seeds:
-            attribution_research_report = research_first_party_token_company_attributions(
-                batch.candidates, company_seeds, max_pages_per_company=3,
-            )
-            attribution_report = attribution_research_report["attachment"]
-        if args.attribution_evidence:
-            try:
-                evidence_records = json.loads(
-                    Path(args.attribution_evidence).read_text(encoding="utf-8")
-                )
-            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-                parser.error(f"Cannot read --attribution-evidence JSON: {type(exc).__name__}")
-            if not isinstance(evidence_records, list):
-                parser.error("--attribution-evidence must contain a JSON array")
-            attribution_report = attach_token_company_attributions(
-                batch.candidates, evidence_records
-            )
-        company_contact_reports = []
-        if args.company_contacts:
-            seen_companies = set()
-            for candidate in batch.candidates:
-                attribution = candidate.get("company_attribution", {})
-                if attribution.get("attribution_status") != "VERIFIED_FIRST_PARTY_TOKEN_COMPANY_RELATIONSHIP":
-                    continue
-                company_name = attribution["company_name"]
-                official_website = attribution["official_website"]
-                key = (company_name.casefold(), official_website.casefold())
-                if key in seen_companies:
-                    continue
-                seen_companies.add(key)
-                company_contact_reports.append(
-                    discover_company_contact_channels(
-                        official_website=official_website,
-                        company_name=company_name,
-                        max_pages=3,
-                    )
-                )
+        project_prospect_report = research_token_project_prospects(
+            batch.candidates, max_candidates=min(args.max_dex_market_candidates, 20),
+        )
         persistence = None
         if args.persist:
             persistence = persist_token_candidates(
                 args.db, batch.candidates, observed_at=batch.observed_at,
             )
-        company_prospect_report = build_company_prospect_report(batch.candidates, company_contact_reports)
-        company_payment_report = research_company_payment_opportunities(
-            company_prospect_report["companies"], max_companies=50, max_pages_per_company=3,
-        ) if args.company_payment_research else None
-        if company_payment_report:
-            for payment_company in company_payment_report["companies"]:
-                company_key = (
-                    payment_company["company_name"].casefold(),
-                    payment_company["official_website"].casefold(),
-                )
-                for company in company_prospect_report["companies"]:
-                    if (company["company_name"].casefold(), company["official_website"].casefold()) == company_key:
-                        company["payment_platform_activity_candidate"] = payment_company["payment_platform_activity_candidate"]
-                        company["crypto_payment_support_observed"] = payment_company["crypto_payment_support_observed"]
-                        company["crypto_payment_integration_fit_candidate"] = payment_company["crypto_payment_integration_fit_candidate"]
-                        company["crypto_payment_research"] = payment_company
-                        break
         report = {
             "observed_at": batch.observed_at,
             "candidate_count": len(batch.candidates),
@@ -2517,26 +2419,15 @@ def main(argv: list[str] | None = None) -> None:
             "dex_market_research": dex_market_research,
             "dex_market_candidates_enriched": dex_market_candidates_enriched,
             "cex_candidates_enriched": cex_attached,
-            "token_company_attribution": attribution_report,
-            "token_company_attribution_research": attribution_research_report,
-            "company_attribution_seed_discovery": {
-                "mode": attribution_seed_mode,
-                "seed_count": len(company_seeds),
-                "seed_basis_is_company_identity": False,
-                "identity_requires_first_party_exact_address_and_role_evidence": True,
-            },
-            "company_contact_research": company_contact_reports,
-            "company_prospects": company_prospect_report,
-            "company_payment_research": company_payment_report,
+            "token_project_prospect_research": project_prospect_report,
             "candidates": batch.candidates,
             "persistence": persistence,
             "safety": {
                 "read_only_sources": True,
                 "paid_services_required": False,
+                "legal_entity_identity_required": False,
+                "token_to_company_attribution_required": False,
                 "qualification_usable": False,
-                "company_identity_verified": attribution_report.get("company_attribution_verified_count", 0) > 0,
-                "automatic_company_seed_discovery": True,
-                "company_payment_research_enabled": args.company_payment_research,
                 "geckoterminal_enabled": args.gecko_pages > 0,
                 "coinmarketcap_api_enabled": bool(args.enable_cmc_api),
                 "dextools_api_enabled": bool(args.enable_dextools_api),
@@ -2548,15 +2439,6 @@ def main(argv: list[str] | None = None) -> None:
             },
         }
         rendered = json.dumps(report, indent=2, ensure_ascii=False)
-        if args.company_prospects_csv:
-            try:
-                csv_path = write_company_prospects_csv(
-                    args.company_prospects_csv, company_prospect_report, overwrite=args.overwrite,
-                )
-            except (OSError, ValueError) as exc:
-                parser.error(str(exc))
-            report["company_prospects_csv"] = str(csv_path)
-            rendered = json.dumps(report, indent=2, ensure_ascii=False)
         if args.output:
             try:
                 destination = write_json_output(args.output, rendered, overwrite=args.overwrite)

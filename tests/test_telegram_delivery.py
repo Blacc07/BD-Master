@@ -1,0 +1,82 @@
+import json
+
+import pytest
+
+from bd_master import telegram_delivery as delivery
+
+
+def _report():
+    return {
+        "record_type": "TOKEN_PROJECT_PROSPECT_RESEARCH",
+        "prospects": [{
+            "project_name": "Example Project",
+            "token_symbol": "EXM",
+            "chain_id": "eip155:1",
+            "token_address": "0x1111111111111111111111111111111111111111",
+            "official_website": "https://example.org",
+            "service_opportunities": [{
+                "service": "CEX_DEX_LIQUIDITY_PROVISION_AND_MANAGEMENT",
+                "signal_code": "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP",
+                "evidence": "Observed liquidity is low relative to circulating market cap.",
+                "observed_value": 0.002,
+                "threshold": "less than 0.5%",
+            }],
+            "public_contacts": [{
+                "channel_type": "OFFICIAL_TELEGRAM",
+                "channel_value": "https://t.me/example",
+            }],
+            "first_party_research": {"source_url": "https://example.org/"},
+        }],
+    }
+
+
+def test_format_prospect_message_contains_weakness_service_and_public_contacts():
+    message = delivery.format_prospect_message(_report()["prospects"][0])
+    assert "Example Project" in message
+    assert "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP" in message
+    assert "CEX_DEX_LIQUIDITY_PROVISION_AND_MANAGEMENT" in message
+    assert "https://t.me/example" in message
+    assert "No prospect outreach has been sent." in message
+    assert len(message) <= 4096
+
+
+def test_no_prospects_does_not_require_telegram_credentials():
+    result = delivery.deliver_prospect_report({"record_type": "TOKEN_PROJECT_PROSPECT_RESEARCH", "prospects": []})
+    assert result == {"status": "NO_PROSPECTS", "prospects_found": 0, "messages_sent": 0}
+
+
+def test_delivery_requires_owner_telegram_credentials():
+    with pytest.raises(RuntimeError, match="BD_MASTER_TELEGRAM_BOT_TOKEN"):
+        delivery.deliver_prospect_report(_report(), bot_token="", chat_id="")
+
+
+def test_send_telegram_message_uses_documented_send_message_endpoint_and_payload(monkeypatch):
+    class Response:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, limit):
+            return json.dumps({"ok": True, "result": {"message_id": 123}}).encode()
+
+    captured = {}
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["payload"] = json.loads(request.data)
+        captured["timeout"] = timeout
+        return Response()
+
+    monkeypatch.setattr(delivery, "urlopen", fake_urlopen)
+    result = delivery.send_telegram_message("bot-token", "chat-id", "hello")
+    assert result == {"sent": True, "message_id": 123}
+    assert captured["url"] == "https://api.telegram.org/botbot-token/sendMessage"
+    assert captured["payload"] == {"chat_id": "chat-id", "text": "hello"}
+
+
+def test_telegram_errors_do_not_expose_bot_token(monkeypatch):
+    def fail(*args, **kwargs):
+        raise OSError("https://api.telegram.org/botsecret-token/sendMessage failed")
+    monkeypatch.setattr(delivery, "urlopen", fail)
+    with pytest.raises(RuntimeError) as error:
+        delivery.send_telegram_message("secret-token", "chat", "hello")
+    assert "secret-token" not in str(error.value)

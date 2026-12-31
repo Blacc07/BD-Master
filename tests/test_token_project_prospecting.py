@@ -1,0 +1,114 @@
+from bd_master import token_project_prospecting as research
+
+
+def _candidate():
+    return {
+        "token_name": "Example Project",
+        "token_symbol": "EXM",
+        "chain_id": "eip155:1",
+        "token_address": "0x1111111111111111111111111111111111111111",
+        "project_url": "https://example.org",
+        "observed_at": "2026-12-31T10:00:00+00:00",
+        "source_urls": ["https://api.example.test/token/EXM"],
+        "market_observations": {
+            "market_cap_usd": 50_000_000,
+            "cex_spread_bps_max": 250,
+            "cex_depth_1pct_usd_min": 10_000,
+            "cex_asset_mapping_verified": True,
+        },
+    }
+
+
+def test_token_project_prospect_research_does_not_require_company_identity(monkeypatch):
+    monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: {
+        "source_url": "https://example.org/",
+        "page_title": "Example Project",
+        "text": "Example Project is a blockchain protocol.",
+        "retrieved_at": "2026-12-31T10:01:00+00:00",
+    })
+    monkeypatch.setattr(research, "detect_liquidity_need_candidate", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_hft_first_party_observation", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_crypto_payment_first_party_observation", lambda *a, **k: {
+        "potential_crypto_payment_integration_fit": False, "findings": [],
+    })
+    monkeypatch.setattr(research, "discover_company_contact_channels", lambda **k: {
+        "candidate_count": 1, "pages_inspected": 2,
+        "candidates": [{"channel_type": "OFFICIAL_TELEGRAM", "channel_value": "https://t.me/example"}],
+        "errors": [],
+    })
+
+    report = research.research_token_project_prospects([_candidate()])
+
+    assert report["prospect_count"] == 1
+    prospect = report["prospects"][0]
+    assert prospect["project_name"] == "Example Project"
+    assert prospect["service_opportunities"][0]["service"] == "CEX_MARKET_MAKING_AND_LIQUIDITY_MANAGEMENT"
+    assert prospect["public_contacts"][0]["channel_type"] == "OFFICIAL_TELEGRAM"
+    assert report["safety"]["legal_entity_identity_required"] is False
+    assert report["safety"]["token_to_company_attribution_required"] is False
+    assert prospect["qualification_usable"] is False
+    assert prospect["outreach_sent"] is False
+    assert "company_id" not in prospect
+    assert "company_attribution" not in prospect
+
+
+def test_project_without_reviewable_weakness_is_not_promoted(monkeypatch):
+    monkeypatch.setattr(research, "detect_market_gap_signals", lambda *a, **k: {"signals": []})
+    monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: {
+        "source_url": "https://example.org/", "page_title": "Example",
+        "text": "A project.", "retrieved_at": "2026-12-31T10:01:00+00:00",
+    })
+    monkeypatch.setattr(research, "detect_liquidity_need_candidate", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_hft_first_party_observation", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_crypto_payment_first_party_observation", lambda *a, **k: {
+        "potential_crypto_payment_integration_fit": False, "findings": [],
+    })
+    def contacts_must_not_be_fetched(**kwargs):
+        raise AssertionError("contacts should be collected only for a reviewable prospect")
+    monkeypatch.setattr(research, "discover_company_contact_channels", contacts_must_not_be_fetched)
+
+    report = research.research_token_project_prospects([_candidate()])
+
+    assert report["prospect_count"] == 0
+    assert report["projects"][0]["prospect_status"] == "NO_SERVICE_RELEVANT_WEAKNESS_FOUND"
+
+
+def test_project_research_errors_are_privacy_safe(monkeypatch):
+    monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: (_ for _ in ()).throw(
+        RuntimeError("private URL and token must not appear")
+    ))
+    report = research.research_token_project_prospects([_candidate()])
+    assert report["errors"] == [{
+        "token_symbol": "EXM", "stage": "TOKEN_PROJECT_RESEARCH", "error_type": "RuntimeError",
+    }]
+    assert "private URL" not in str(report)
+
+
+
+def test_high_volume_to_liquidity_ratio_alone_is_not_treated_as_a_weakness():
+    opportunities = research._service_opportunities(
+        {"signals": [{
+            "code": "HIGH_VOLUME_TO_POOL_LIQUIDITY",
+            "severity": "MEDIUM",
+            "interpretation": "High volume to liquidity ratio; investigate further.",
+        }]},
+        {"findings": []},
+        {"potential_crypto_payment_integration_fit": False},
+    )
+    assert opportunities == []
+
+
+def test_official_website_link_is_preferred_over_chart_page_url():
+    candidate = {
+        "project_url": "https://dexscreener.com/ethereum/0x123",
+        "links": [
+            {"type": "twitter", "url": "https://x.com/example"},
+            {"type": "website", "url": "https://example.org"},
+        ],
+    }
+    assert research._project_url(candidate) == "https://example.org"
+
+
+def test_chart_page_is_not_accepted_as_official_project_website():
+    candidate = {"project_url": "https://dexscreener.com/ethereum/0x123"}
+    assert research._project_url(candidate) is None
