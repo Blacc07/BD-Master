@@ -1222,6 +1222,13 @@ def _run_lead_run(args) -> None:
         for source, status in token_discovery.get("source_status", {}).items():
             if isinstance(status, dict) and status.get("status") == "UNAVAILABLE":
                 errors.append(f"token discovery source unavailable: {source}")
+        for failure in token_discovery.get("dex_market_research", {}).get("source_failures", []):
+            if isinstance(failure, dict):
+                errors.append(
+                    "DEX market research unavailable for "
+                    f"{failure.get('chain_id')}:{failure.get('token_address')} "
+                    f"({failure.get('error_type', 'UnknownError')})"
+                )
     if multichain_research:
         errors.extend(multichain_research.get("source_failures", []))
         gecko_status = multichain_research.get("geckoterminal_research", {}).get("status")
