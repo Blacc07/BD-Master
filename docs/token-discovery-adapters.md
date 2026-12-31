@@ -106,8 +106,6 @@ promoting any result.
 ## Additional crypto discovery routes (free tiers only)
 
 The multi-source token discovery command now also supports:
-- **Pump.fun** — recent Solana token feed. Its launchpad-reported market cap and lifecycle fields are retained as reported observations only. The adapted provider deliberately does not invent liquidity, volume, prices or other market metrics.
-
 - **CoinMarketCap Basic API (free)** — DEX token search at
   `/v1/dex/search`. Configure `CMC_API_KEY` from the free Basic plan. This
   keeps the integration on the provider's authenticated commercial-use tier;
@@ -118,6 +116,8 @@ The multi-source token discovery command now also supports:
   hot-pair activity, not a new-listing feed. It is enabled only when
   `DEXTOOLS_API_KEY` is configured. The Free plan currently advertises
   10,000 monthly credits and 60 requests/minute, with no payment method required.
+
+Pump.fun's official Developer API is not used: its documented Developer API requires a paid subscription and focuses on read-only social data, while the older frontend token feed is undocumented and is disabled. No unofficial frontend endpoint is treated as a production source.
 
 No paid fallback is configured. Missing optional keys are reported as
 `SKIPPED_NO_KEY`, not as source failures. Keep API keys in environment
