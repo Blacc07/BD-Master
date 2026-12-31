@@ -11,7 +11,7 @@ from typing import Any
 
 _RULES = {
     "market_making_hft": {
-        "liquidity_and_trading_activity": ("market_making_or_hft_activity", 70, "explicit market-making/HFT activity"),
+        "liquidity_and_trading_activity": (("market_making_or_hft_activity", "cex_dex_liquidity_management"), 70, "explicit market-making/HFT or CEX/DEX liquidity-management activity"),
         "market_quality_need": ("market_quality_need", 70, "explicit market-quality or liquidity-need disclosure"),
         "professional_maturity": ("institutional_or_professional_presence", 65, "explicit professional/institutional presence"),
         "buying_signals": ("buying_signals", 80, "explicit partnership, hiring, or expansion signal"),
@@ -60,7 +60,8 @@ def build_automated_commercial_metrics(
     usable = [item for item in evidence if isinstance(item, dict)]
     result: dict[str, dict[str, Any]] = {}
     for metric_name, (claim, base_score, rationale) in rules.items():
-        supporting = [item for item in usable if item.get("claim") == claim]
+        accepted_claims = {claim} if isinstance(claim, str) else set(claim)
+        supporting = [item for item in usable if item.get("claim") in accepted_claims]
         if metric_name == "market_quality_need" and not supporting:
             # Legacy HFT assessments used explicit market-making activity as the
             # source for this dimension; retain that path while preferring the
