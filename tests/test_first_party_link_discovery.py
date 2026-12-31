@@ -176,3 +176,14 @@ def test_fetcher_rejects_invalid_category_limits(monkeypatch):
         fetch_discovered_research_pages(
             "https://issuer.example", category_limits={"decision_makers": 4}
         )
+
+def test_discovery_keeps_market_and_payment_pages_but_not_procurement_pages():
+    result = discover("""
+      <a href="/markets">Market making and order book activity</a>
+      <a href="/payments">Merchant payment infrastructure</a>
+      <a href="/procurement">RFP and vendor selection</a>
+    """)
+    assert "market_activity" in result["candidate_urls"]
+    assert "payment_infrastructure" in result["candidate_urls"]
+    assert "buying_mandates" not in result["candidate_urls"]
+    assert result["candidate_count"] == 2
