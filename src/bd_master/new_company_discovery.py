@@ -43,9 +43,9 @@ def _rss_reference_domains(summary: str) -> list[tuple[str, str]]:
                 or parsed.username or parsed.password or not standard_port):
             continue
         domain = _normalise_domain(parsed.hostname)
-        if not domain or reference_url in seen:
+        if not domain or domain in seen:
             continue
-        seen.add(reference_url)
+        seen.add(domain)
         found.append((domain, reference_url))
     return found
 
