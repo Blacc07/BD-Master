@@ -48,6 +48,12 @@ HFT_INDEPENDENT_EVIDENCE_CLAIMS = {
     "verified_company_trading_activity",
 }
 
+CHECK_EVIDENCE_CLAIM_ALTERNATIVES = {
+    "market_making_hft": {
+        "active_market_activity": frozenset({"market_making_or_hft_activity", "cex_dex_liquidity_management"}),
+    },
+}
+
 CHECK_EVIDENCE_CLAIMS = {
     "market_making_hft": {
         "token_or_entity_identity_verified": "company_identity_and_first_party_presence",
@@ -282,10 +288,14 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
     for check_name in required:
         raw = checks.get(check_name, "UNKNOWN")
         status = raw.get("status", "UNKNOWN") if isinstance(raw, dict) else raw
-        if status == "PASS" and expected_claims[check_name] not in claims_present:
+        accepted_claims = {
+            expected_claims[check_name],
+            *CHECK_EVIDENCE_CLAIM_ALTERNATIVES.get(pipeline, {}).get(check_name, frozenset()),
+        }
+        if status == "PASS" and not (accepted_claims & claims_present):
             raise ValueError(
                 f"hard_checks.{check_name} cannot PASS without reviewed evidence "
-                f"for claim {expected_claims[check_name]}"
+                f"for one of the accepted claims: {', '.join(sorted(accepted_claims))}"
             )
     if identity == "VERIFIED":
         website = payload.get("company_website")
