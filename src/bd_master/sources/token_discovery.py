@@ -616,6 +616,11 @@ class PublicTokenDiscovery:
             "status": "SKIPPED_LICENSE_POLICY",
             "reason": "CoinGecko Demo is non-commercial; paid commercial tiers violate the $0 policy.",
         }
+        if gecko_pages == 0:
+            batch.source_status["geckoterminal_new_pools"] = {
+                "status": "SKIPPED_NOT_OPTED_IN",
+                "reason": "GeckoTerminal API-specific commercial-use terms remain unverified.",
+            }
         for page in range(1, gecko_pages + 1):
             jobs.append((f"geckoterminal_new_pools:{page}", lambda p=page: self.geckoterminal_new_pools(p)))
 
