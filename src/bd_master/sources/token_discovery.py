@@ -1,9 +1,8 @@
 """Free, read-only multi-source token/project discovery.
 
-The Pump.fun recent-token adapter is adapted from IsobaraSAM/DexHunter (MIT);
-its fabricated liquidity and volume estimates are intentionally not carried over.
-Normalizes public discovery feeds into research candidates. This module deliberately does not resolve legal entities, infer
-beneficial ownership, score commercial need, or qualify a prospect.
+Normalizes verified public discovery feeds into research candidates. This
+module does not resolve legal entities, infer beneficial ownership, score
+commercial need, or qualify a prospect.
 """
 from __future__ import annotations
 
@@ -356,7 +355,7 @@ class PublicTokenDiscovery:
                 "boost_total_amount": _nonnegative(row.get("totalAmount")),
             },
             "qualification_usable": False,
-            "qualification_warning": "Token discovery and paid boosts are research signals, not proof of company identity, service need, or service need.",
+            "qualification_warning": "Token discovery and paid boosts are research signals, not proof of company identity or service need.",
         }
 
     @staticmethod
