@@ -7,7 +7,7 @@
 | Capability | Default | Cost and operating boundary |
 |---|---|---|
 | Source control and review | GitHub public repository, pull requests, branch rules | Use the public repository to avoid private-repository quota pressure. Never commit credentials or prospect-sensitive plaintext. |
-| CI and batch execution | GitHub Actions hosted runners | Use manual dispatch first. Public-repository standard runner availability is subject to GitHub's current terms, fair-use and abuse controls; do not assume unlimited compute or guaranteed uptime. |
+| CI and batch execution | GitHub Actions hosted runners | Daily Discovery is scheduled every two hours and can be manually dispatched; each run enriches at most 20 queued projects. Public-repository runner availability is subject to GitHub's current terms and fair-use controls. |
 | Runtime | Python 3.11 and the standard library | Pin dependencies and keep the dependency set small. |
 | Operational database | SQLite | Embedded, no database server subscription or separate hosting. |
 | State encryption | GnuPG AES-256 | Encrypt before persistence. Keep keys outside source control and separate state/report/analyst keys. |
@@ -19,17 +19,17 @@
 
 ## 2. Architecture without paid hosting
 
-The first release is a **manual, hostless batch application**, not an always-on SaaS service.
+The first release is a **scheduled, hostless batch application**, not an always-on SaaS service.
 
-1. An authorized operator manually dispatches a workflow from the protected default branch.
+1. Daily Discovery runs every two hours from the protected default branch; an authorized operator can also dispatch it manually.
 2. A GitHub-hosted runner creates a temporary working environment.
 3. The workflow validates distinct environment-scoped secrets before touching production state.
 4. SQLite state is restored only from the encrypted state branch and validated before use.
-5. Discovery, evidence capture, classification and qualification run as bounded jobs.
+5. If the persistent candidate basket is empty, discovery refills it. Each run claims and enriches up to 20 pending projects, leaving the rest for later two-hour runs.
 6. Reports and database state are verified, encrypted and handled according to the public-repository security policy.
 7. A human downloads and decrypts the report on a trusted local machine for review.
 
-No web server, always-on VPS, DNS, paid database, Entra tenant or external hosting account is required for this limited first-release mode. The reviewer API remains disabled. Manual batch operation is not equivalent to multi-user hosted service or real-time monitoring.
+No web server, always-on VPS, DNS, paid database, Entra tenant or external hosting account is required for this limited first-release mode. The reviewer API remains disabled. Two-hour batch scheduling is not equivalent to a continuously running service or real-time monitoring.
 
 ## 3. Free backup and recovery
 
