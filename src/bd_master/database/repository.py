@@ -757,6 +757,62 @@ class SQLiteRepository:
                     COMMIT;
                 """)
                 connection.execute("PRAGMA foreign_keys = ON")
+            # Upgrade the commercial-signal allowlist without dropping existing
+            # research records. Older databases used a narrower, procurement-led
+            # CHECK constraint that rejected the current activity signal types.
+            commercial_signal_schema = connection.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='commercial_signals'"
+            ).fetchone()
+            if commercial_signal_schema is not None and "'PAYMENT_PLATFORM_ACTIVITY'" not in commercial_signal_schema["sql"]:
+                connection.commit()
+                connection.execute("PRAGMA foreign_keys = OFF")
+                connection.executescript("""
+                    BEGIN IMMEDIATE;
+                    ALTER TABLE commercial_signals RENAME TO commercial_signals_legacy;
+                    CREATE TABLE commercial_signals (
+                        signal_record_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        company_id TEXT NOT NULL REFERENCES companies(company_id),
+                        service_id TEXT NOT NULL CHECK(service_id IN (
+                            'hft-market-making','cex-dex-liquidity-management',
+                            'crypto-payment-infrastructure'
+                        )),
+                        signal_type TEXT NOT NULL CHECK(signal_type IN (
+                            'PROCUREMENT','EXTERNAL_PARTNER_REQUEST','TREASURY_AUTHORIZATION',
+                            'GOVERNANCE_DISCUSSION','OPERATIONAL_PROBLEM','FUNDING','EXPANSION',
+                            'HIRING','LEADERSHIP_CHANGE','PRODUCT_LAUNCH','EXISTING_PROVIDER',
+                            'PROVIDER_TERMINATION','LISTING_ANNOUNCEMENT','INTERNAL_CAPABILITY_BUILD',
+                            'MARKET_QUALITY_OBSERVATION','MARKET_EXPANSION','HFT_ACTIVITY',
+                            'MARKET_MAKING_ACTIVITY','CEX_DEX_LIQUIDITY_ACTIVITY',
+                            'PAYMENT_PLATFORM_ACTIVITY','CRYPTO_PAYMENT_SUPPORT'
+                        )),
+                        event_time TEXT,
+                        observed_at TEXT NOT NULL,
+                        source_url TEXT NOT NULL,
+                        source_excerpt TEXT NOT NULL,
+                        entity_attribution TEXT NOT NULL DEFAULT 'UNVERIFIED',
+                        interpretation TEXT NOT NULL,
+                        review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+                            CHECK(review_status='UNREVIEWED'),
+                        qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+                            CHECK(qualification_effect='NONE'),
+                        signal_json TEXT NOT NULL,
+                        UNIQUE(company_id,service_id,signal_type,source_url,source_excerpt)
+                    );
+                    INSERT INTO commercial_signals(
+                        signal_record_id,company_id,service_id,signal_type,event_time,
+                        observed_at,source_url,source_excerpt,entity_attribution,
+                        interpretation,review_status,qualification_effect,signal_json
+                    )
+                    SELECT signal_record_id,company_id,service_id,signal_type,event_time,
+                        observed_at,source_url,source_excerpt,entity_attribution,
+                        interpretation,review_status,qualification_effect,signal_json
+                    FROM commercial_signals_legacy;
+                    DROP TABLE commercial_signals_legacy;
+                    CREATE INDEX IF NOT EXISTS idx_commercial_signals_company_service
+                        ON commercial_signals(company_id,service_id,signal_type,observed_at);
+                    COMMIT;
+                """)
+                connection.execute("PRAGMA foreign_keys = ON")
             evidence_columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(evidence)").fetchall()
             }
