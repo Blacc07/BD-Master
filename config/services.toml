@@ -1,45 +1,45 @@
-# Authoritative BD-Master commercial catalogue.
-# Exactly the three user-approved services drive service matching and pitch briefs.
+# Authoritative BD-Master service catalogue. Activity-based, not buyer-intent based.
 
 [[services]]
 id = "hft-market-making"
 name = "HFT & Market Making"
 pipeline = "market_making_hft"
-description = "High-frequency trading and market-making capabilities for cryptocurrency, Web3 and fintech companies with a verified professional trading or liquidity need."
-value_proposition = "Explore HFT and market-making support aligned with the prospect's verified trading activity, venue footprint and market-quality priorities."
-customer_problem = "Professional digital-asset venues and trading businesses may need systematic liquidity, execution and market-making capabilities; validate the specific operating requirement before pitching."
-recommended_cta = "Would a short discussion about your HFT and market-making requirements be useful?"
-required_claims = ["market_making_or_hft_activity", "institutional_or_professional_presence"]
-supporting_claims = ["buying_signals", "market_quality_need"]
+description = "High-frequency trading and market-making capabilities for crypto, Web3 and fintech companies with verified professional trading or liquidity activity."
+value_proposition = "Assess the company's verified trading activity, venue footprint and market-quality conditions to determine whether HFT or market-making support is relevant."
+customer_problem = "Professional digital-asset businesses may have execution, liquidity or market-quality conditions worth reviewing; validate the specific measured issue before proposing a service."
+recommended_cta = "Review the verified trading activity and measured market conditions with the company before discussing possible support."
+required_claims = ["market_making_or_hft_activity", "institutional_or_professional_presence", "market_quality_need"]
+supporting_claims = ["market_making_activity", "hft_activity", "market_expansion_activity", "market_quality_need", "cex_dex_liquidity_management", "commercial_capacity"]
 [services.minimum_metrics]
 liquidity_and_trading_activity = 70
+market_quality_need = 60
 professional_maturity = 65
-buying_signals = 60
 
 [[services]]
 id = "cex-dex-liquidity-management"
 name = "CEX/DEX Liquidity Management"
 pipeline = "market_making_hft"
-description = "Liquidity management for centralised and decentralised exchanges, token issuers and Web3 projects across relevant trading venues and markets."
-value_proposition = "Explore CEX/DEX liquidity management based on the prospect's verified venue, token, market-depth and liquidity-expansion needs."
-customer_problem = "A token, exchange or Web3 market may face fragmented liquidity, weak depth, unstable spreads or multi-venue liquidity-management demands; verify the exact asset, pair, venue and observation window."
-recommended_cta = "Are improving liquidity depth and managing liquidity across your CEX/DEX markets current priorities?"
-required_claims = ["market_quality_need", "buying_signals"]
-supporting_claims = ["buying_signals", "institutional_or_professional_presence"]
+description = "Liquidity management for centralized and decentralized exchanges, token issuers and Web3 projects across relevant trading venues and markets."
+value_proposition = "Review explicit CEX/DEX liquidity-management activity alongside exact venue, pool and market observations to identify a defensible service-fit hypothesis."
+customer_problem = "Liquidity may be fragmented across venues or pools, or market depth and execution conditions may require active management; verify the exact asset, pair, venue and observation window."
+recommended_cta = "Review the company's venue and liquidity-management activity and validate any measured market-quality issues."
+required_claims = ["cex_dex_liquidity_management", "institutional_or_professional_presence", "market_quality_need"]
+supporting_claims = ["market_quality_need", "market_expansion_activity", "commercial_capacity", "market_making_activity"]
 [services.minimum_metrics]
-market_quality_need = 70
-buying_signals = 60
+liquidity_and_trading_activity = 70
+market_quality_need = 60
+professional_maturity = 60
 
 [[services]]
 id = "crypto-payment-infrastructure"
-name = "Crypto Payment Infrastructure"
+name = "Crypto Payment Integration"
 pipeline = "crypto_payments"
-description = "Cryptocurrency and stablecoin payment infrastructure integrations for fintechs, platforms, merchants and businesses seeking crypto payment acceptance, settlement or payout capabilities."
-value_proposition = "Explore crypto-payment infrastructure integration aligned with the prospect's checkout, merchant acceptance, settlement, payout and cross-border payment requirements."
-customer_problem = "A platform may have a credible use case for crypto or stablecoin payment rails; validate customer demand, payment flows, target markets and integration ownership before pitching."
-recommended_cta = "Is integrating cryptocurrency or stablecoin payment capabilities into your platform on your roadmap?"
-required_claims = ["crypto_payment_integration_intent", "operational_business", "business_customer_or_merchant_focus"]
-supporting_claims = ["buying_signals", "verified_payment_activity"]
+description = "Crypto and stablecoin payment integration for operating fintechs, platforms and merchants with verified payment or checkout activity."
+value_proposition = "Review existing payment flows and product documentation to assess whether crypto or stablecoin payment integration is relevant."
+customer_problem = "A payment platform may have merchant, checkout, settlement or payout activity that makes crypto-payment support worth reviewing; do not infer a missing capability from silence."
+recommended_cta = "Review the platform's current payment methods and integration requirements before discussing crypto-payment support."
+required_claims = ["payment_platform_or_checkout_activity", "operational_business", "business_customer_or_merchant_focus"]
+supporting_claims = ["verified_payment_activity", "commercial_capacity"]
 [services.minimum_metrics]
 operational_maturity = 65
 crypto_payment_fit = 70

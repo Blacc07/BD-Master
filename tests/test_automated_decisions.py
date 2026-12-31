@@ -37,19 +37,19 @@ def valid_hft(**overrides):
             "liquidity_and_trading_activity": metric(90, "https://company.example/markets"),
             "market_quality_need": metric(80, "https://company.example/markets"),
             "professional_maturity": metric(80, "https://regulator.example/registry"),
-            "buying_signals": metric(85, "https://company.example/buying"),
+            "market_expansion_activity": metric(85, "https://company.example/markets"),
             "ability_to_pay": metric(80, "https://regulator.example/capacity"),
         },
         "evidence": [
             evidence(claim="company_identity_and_first_party_presence"),
             evidence("https://company.example/markets", claim="market_making_or_hft_activity"),
+            evidence("https://company.example/markets", claim="market_quality_need"),
             evidence("https://company.example/trading", claim="hft_activity"),
             evidence("https://regulator.example/registry", 0.95,
                      "institutional_or_professional_presence"),
             evidence("https://regulator.example/capacity", 0.95,
                      "commercial_capacity"),
-            evidence("https://company.example/buying", claim="buying_signals"),
-            evidence("https://company.example/buying", claim="external_buying_mandate"),
+            evidence("https://company.example/markets", claim="market_expansion_activity"),
             evidence("https://exchange-registry.example/accounts/company", 0.95, "company_exchange_account_control"),
             evidence("https://regulator.example/filings/trading", 0.95, "verified_company_trading_activity"),
         ],
@@ -102,9 +102,10 @@ def test_commercial_score_does_not_override_low_confidence():
     payload = valid_hft(evidence=[
         evidence(reliability=0.2, claim="company_identity_and_first_party_presence"),
         evidence("https://company.example/markets", 0.2, "market_making_or_hft_activity"),
+        evidence("https://company.example/markets", 0.2, "market_quality_need"),
         evidence("https://regulator.example/registry", 0.2, "institutional_or_professional_presence"),
         evidence("https://regulator.example/capacity", 0.2, "commercial_capacity"),
-        evidence("https://company.example/buying", 0.2, "buying_signals"),
+        evidence("https://company.example/markets", 0.2, "market_expansion_activity"),
     ])
     result = evaluate_candidate(payload)
     assert result.opportunity_score > 75
@@ -138,9 +139,7 @@ def test_payment_pipeline_uses_separate_metric_model():
         "evidence": [
             evidence(claim="company_identity_and_first_party_presence"),
             evidence("https://registry.example/company", claim="operational_business"),
-            evidence("https://registry.example/company", claim="crypto_payment_product_or_infrastructure"),
-            evidence("https://registry.example/company", claim="crypto_payment_integration_intent"),
-            evidence("https://registry.example/procurement", claim="external_buying_mandate"),
+            evidence("https://registry.example/company", claim="payment_platform_or_checkout_activity"),
             evidence("https://registry.example/company", claim="business_customer_or_merchant_focus"),
             evidence("https://registry.example/company", claim="commercial_capacity"),
             evidence("https://payments-registry.example/activity", claim="verified_payment_activity"),
@@ -151,17 +150,6 @@ def test_payment_pipeline_uses_separate_metric_model():
     )
     assert evaluate_candidate(payload).status == "QUALIFIED_MEDIUM"
 
-    without_mandate = {
-        **payload,
-        "evidence": [
-            item for item in payload["evidence"]
-            if item["claim"] != "external_buying_mandate"
-        ],
-    }
-    decision = evaluate_candidate(without_mandate)
-    assert decision.status == "MONITOR"
-    assert decision.submission_eligible is False
-    assert decision.buyer_mandate_evidence_present is False
 
 
 def test_invalid_metric_range_is_rejected():
@@ -201,19 +189,26 @@ def test_definitively_invalid_identity_is_rejected():
 
 
 def _use_metric_source(payload, source_url=None):
+    if not any(item["claim"] == "market_quality_need" for item in payload["evidence"]):
+        company_url = payload.get("company_website") or "https://company.example"
+        host = company_url.removeprefix("https://").removeprefix("http://").split("/")[0]
+        payload["evidence"].append(evidence(
+            f"https://{host}/markets", 0.95, "market_quality_need",
+        ))
     claim_sources = {
         claim: next(item["source_url"] for item in payload["evidence"] if item["claim"] == claim)
         for claim in {
             "market_making_or_hft_activity",
             "institutional_or_professional_presence",
-            "buying_signals",
+            "market_expansion_activity",
             "commercial_capacity",
         }
     }
     payload["commercial_metrics"]["liquidity_and_trading_activity"]["source_url"] = claim_sources["market_making_or_hft_activity"]
-    payload["commercial_metrics"]["market_quality_need"]["source_url"] = claim_sources["market_making_or_hft_activity"]
+    # Source-independence fixtures intentionally omit market-quality evidence.
+    payload["commercial_metrics"].pop("market_quality_need", None)
     payload["commercial_metrics"]["professional_maturity"]["source_url"] = claim_sources["institutional_or_professional_presence"]
-    payload["commercial_metrics"]["buying_signals"]["source_url"] = claim_sources["buying_signals"]
+    payload["commercial_metrics"]["market_expansion_activity"]["source_url"] = claim_sources["market_expansion_activity"]
     payload["commercial_metrics"]["ability_to_pay"]["source_url"] = claim_sources["commercial_capacity"]
     return payload
 
@@ -224,7 +219,7 @@ def test_subdomains_of_one_organisation_do_not_count_as_independent_sources():
         evidence("https://blog.company.example/news", 0.95, "market_making_or_hft_activity"),
         evidence("https://research.company.example/report", 0.95, "institutional_or_professional_presence"),
         evidence("https://www.company.example/capacity", 0.95, "commercial_capacity"),
-        evidence("https://www.company.example/buying", 0.95, "buying_signals"),
+        evidence("https://www.company.example/markets", 0.95, "market_expansion_activity"),
     ])
     payload = _use_metric_source(payload, "https://www.company.example/about")
     result = evaluate_candidate(payload)
@@ -238,7 +233,7 @@ def test_distinct_registrable_domains_count_as_independent_sources():
         evidence("https://www.company.example/activity", 0.95, "market_making_or_hft_activity"),
         evidence("https://registry.example/company", 0.95, "institutional_or_professional_presence"),
         evidence("https://registry.example/capacity", 0.95, "commercial_capacity"),
-        evidence("https://www.company.example/buying", 0.95, "buying_signals"),
+        evidence("https://www.company.example/markets", 0.95, "market_expansion_activity"),
     ])
     payload = _use_metric_source(payload, "https://www.company.example/about")
     result = evaluate_candidate(payload)
@@ -251,7 +246,7 @@ def test_compound_public_suffix_subdomains_are_grouped_together():
         evidence("https://www.example.co.uk/activity", 0.95, "market_making_or_hft_activity"),
         evidence("https://research.example.co.uk/reports", 0.95, "institutional_or_professional_presence"),
         evidence("https://www.example.co.uk/capacity", 0.95, "commercial_capacity"),
-        evidence("https://news.example.co.uk/buying", 0.95, "buying_signals"),
+        evidence("https://news.example.co.uk/markets", 0.95, "market_expansion_activity"),
     ], company_website="https://example.co.uk")
     payload = _use_metric_source(payload, "https://news.example.co.uk/about")
     result = evaluate_candidate(payload)
@@ -264,7 +259,7 @@ def test_shared_hosting_platform_tenants_do_not_count_as_independent_sources():
         evidence("https://beta.github.io/activity", 0.95, "market_making_or_hft_activity"),
         evidence("https://beta.github.io/professional", 0.95, "institutional_or_professional_presence"),
         evidence("https://alpha.github.io/capacity", 0.95, "commercial_capacity"),
-        evidence("https://alpha.github.io/buying", 0.95, "buying_signals"),
+        evidence("https://alpha.github.io/markets", 0.95, "market_expansion_activity"),
     ], company_website="https://alpha.github.io")
     payload = _use_metric_source(payload, "https://alpha.github.io/profile")
     result = evaluate_candidate(payload)
@@ -380,21 +375,23 @@ def test_metric_cannot_use_evidence_for_an_unrelated_claim():
         raise AssertionError("Ability-to-pay metric used identity-only evidence")
 
 
-def test_market_activity_without_explicit_external_buyer_mandate_is_monitor_only():
+def test_market_activity_can_qualify_without_procurement_evidence():
+    result = evaluate_candidate(valid_hft())
+    assert result.status == "QUALIFIED_HIGH"
+    assert result.submission_eligible is True
+
+def test_cex_dex_liquidity_activity_can_satisfy_market_activity_gate_without_hft_claim():
     payload = valid_hft()
     payload["evidence"] = [
-        item for item in payload["evidence"]
-        if item["claim"] != "external_buying_mandate"
+        item for item in payload["evidence"] if item["claim"] not in {
+            "market_making_or_hft_activity", "hft_activity",
+        }
     ]
+    payload["evidence"].append(
+        evidence("https://company.example/liquidity", claim="cex_dex_liquidity_management")
+    )
+    payload["commercial_metrics"]["liquidity_and_trading_activity"]["source_url"] = "https://company.example/liquidity"
+    payload["commercial_metrics"].pop("market_quality_need", None)
     result = evaluate_candidate(payload)
-    assert result.buyer_mandate_evidence_present is False
-    assert result.status == "MONITOR"
-    assert result.submission_eligible is False
-    assert any("No explicit external buying mandate" in reason for reason in result.reasons)
-
-
-def test_explicit_external_buyer_mandate_is_required_for_submission():
-    result = evaluate_candidate(valid_hft())
-    assert result.buyer_mandate_evidence_present is True
-    assert result.status == "QUALIFIED_HIGH"
+    assert result.status in {"QUALIFIED_HIGH", "QUALIFIED_MEDIUM"}
     assert result.submission_eligible is True

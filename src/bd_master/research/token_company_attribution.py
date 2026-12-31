@@ -3,7 +3,7 @@
 Only exact contract-address evidence published on the company's official domain
 can establish a verified token-to-company relationship. Names and tickers never
 establish attribution. The resulting record is attribution evidence, not proof
-of beneficial ownership, buyer intent, or a commercial mandate.
+of beneficial ownership, operational control, or service fit.
 """
 from __future__ import annotations
 
@@ -106,13 +106,12 @@ def verify_token_company_attribution(
         "company_relationship_roles": roles,
         "ticker_or_name_only_match_used": False,
         "beneficial_ownership_proven": False,
-        "purchase_intent_confirmed": False,
         "qualification_usable": False,
         "qualification_effect": "NONE",
         "interpretation": (
             "The exact token address and an explicit company relationship were found "
             "in a first-party page. This supports attribution only; it does not prove "
-            "beneficial ownership, operational control, buyer intent, or a mandate."
+            "beneficial ownership, operational control, or service fit."
         ),
     }
 
@@ -299,6 +298,5 @@ def research_first_party_token_company_attributions(
             "maximum_pages_per_company": max_pages_per_company,
             "recursive_crawling": False,
             "paid_services_required": False,
-            "purchase_intent_confirmed": False,
         },
     }

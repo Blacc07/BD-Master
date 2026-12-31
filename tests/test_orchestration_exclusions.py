@@ -100,7 +100,7 @@ def _seed_reviewed_metric(repo, company_id, pipeline, metric_name, value,
             {
                 "company_identity_and_first_party_presence": "https://example.com/about",
                 "operational_business": "https://example.com/operations",
-                "crypto_payment_integration_intent": "https://example.com/payment-intent",
+                "payment_platform_or_checkout_activity": "https://example.com/payment-platform",
                 "business_customer_or_merchant_focus": "https://example.com/merchants",
                 "commercial_capacity": "https://example.com/capacity",
                 "verified_payment_activity": "https://processor.example/activity",

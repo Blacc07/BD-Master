@@ -166,12 +166,12 @@ def test_future_observation_and_unsupported_pipeline_fail_closed():
 
 
 
-def test_extracts_hft_commercial_capacity_market_quality_and_buying_signals():
+def test_extracts_hft_commercial_capacity_market_quality_and_market_expansion_activity():
     result = verify_first_party_page(
         _company(),
         _page(
             "Example Market Makers provides market making, improves order book depth, "
-            "is seeking liquidity partners for new trading pairs, and raised $25 million."
+            "is expanding trading pairs, and raised $25 million."
         ),
         "market_making_hft",
         as_of=NOW,
@@ -180,7 +180,7 @@ def test_extracts_hft_commercial_capacity_market_quality_and_buying_signals():
     assert {
         "market_making_or_hft_activity",
         "market_quality_need",
-        "buying_signals",
+        "market_expansion_activity",
         "commercial_capacity",
     }.issubset(claims)
 
@@ -221,12 +221,9 @@ def _hft_decision_payload(*, independent=False):
         {"claim": "institutional_or_professional_presence", "source_name": "Official site",
          "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Serves institutional clients.", "source_reliability": 0.75},
-        {"claim": "buying_signals", "source_name": "Official site",
+        {"claim": "market_expansion_activity", "source_name": "Official site",
          "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
-         "excerpt": "Seeking an external market-making provider.", "source_reliability": 0.75},
-        {"claim": "external_buying_mandate", "source_name": "Official site",
-         "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
-         "excerpt": "Seeking an external market-making provider.", "source_reliability": 0.75},
+         "excerpt": "Launching new trading pairs and expanding into additional venues.", "source_reliability": 0.75},
         {"claim": "commercial_capacity", "source_name": "Official site",
          "source_url": official, "observed_at": "2026-12-23T10:00:00+00:00",
          "excerpt": "Raised $25 million.", "source_reliability": 0.75},
@@ -248,7 +245,7 @@ def _hft_decision_payload(*, independent=False):
         "liquidity_and_trading_activity": "market_making_or_hft_activity",
         "market_quality_need": "market_quality_need",
         "professional_maturity": "institutional_or_professional_presence",
-        "buying_signals": "buying_signals",
+        "market_expansion_activity": "market_expansion_activity",
         "ability_to_pay": "commercial_capacity",
     }
     payload = {
@@ -290,12 +287,11 @@ def test_hft_requires_account_control_and_trading_activity_from_distinct_externa
     assert decision.submission_eligible is True
 
 
-def test_verifies_explicit_crypto_payment_integration_intent_for_buyer_qualification():
+def test_payment_platform_activity_is_detected_without_roadmap_or_provider_request():
     result = verify_first_party_page(
         {"company_id": "co_4", "name": "Example Commerce", "website": "https://commerce.example"},
         _page(
-            "Example Commerce is an e-commerce marketplace currently serving merchants. "
-            "We plan to integrate stablecoin payments at checkout.",
+            "Example Commerce operates a merchant checkout and payment gateway for business customers.",
             url="https://commerce.example/about",
             title="Example Commerce",
         ),
@@ -303,7 +299,7 @@ def test_verifies_explicit_crypto_payment_integration_intent_for_buyer_qualifica
         as_of=NOW,
     )
     claims = {item["claim"] for item in result["verified_claims"]}
-    assert "crypto_payment_integration_intent" in claims
+    assert "payment_platform_or_checkout_activity" in claims
     assert "business_customer_or_merchant_focus" in claims
     assert "crypto_payment_product_or_infrastructure" not in claims
 
@@ -321,7 +317,7 @@ def test_verifies_explicit_hft_and_low_latency_activity_and_hiring_signals():
     )
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "market_making_or_hft_activity" in claims
-    assert "buying_signals" in claims
+    assert "market_expansion_activity" in claims
 
 
 def test_current_crypto_acceptance_is_not_misclassified_as_integration_intent():
@@ -368,18 +364,7 @@ def test_company_name_or_page_title_does_not_prove_market_making_activity():
     assert "market_making_or_hft_activity" not in claims
 
 
-def test_explicit_external_market_making_procurement_is_separate_from_generic_buying_signals():
-    result = verify_first_party_page(
-        _company(),
-        _page("Example Market Makers invites proposals from external market-making providers for a new exchange liquidity mandate."),
-        "market_making_hft",
-        as_of=NOW,
-    )
-    claims = {item["claim"] for item in result["verified_claims"]}
-    assert "external_buying_mandate" in claims
-
-
-def test_hiring_and_token_launch_are_not_external_buying_mandates():
+def test_hiring_and_token_launch_are_activity_signals():
     result = verify_first_party_page(
         _company(),
         _page("Example Market Makers is hiring low-latency engineers and preparing a token launch."),
@@ -387,60 +372,63 @@ def test_hiring_and_token_launch_are_not_external_buying_mandates():
         as_of=NOW,
     )
     claims = {item["claim"] for item in result["verified_claims"]}
-    assert "buying_signals" in claims
-    assert "external_buying_mandate" not in claims
+    assert "market_expansion_activity" in claims
 
-
-def test_explicit_crypto_payment_vendor_procurement_is_detected():
+def test_external_provider_seeking_language_is_not_a_market_activity_signal():
     result = verify_first_party_page(
-        {"company_id": "co_2", "name": "Example Merchant Group", "website": "https://merchant.example"},
+        _company(),
+        _page("Example Market Makers is seeking an external liquidity provider and market-making partners."),
+        "market_making_hft",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "market_expansion_activity" not in claims
+    assert "market_making_or_hft_activity" not in claims
+    assert "market_making_activity" not in claims
+
+
+def test_payment_platform_activity_is_detected_without_crypto_integration_intent():
+    result = verify_first_party_page(
+        _company(),
         _page(
-            "Example Merchant Group is seeking an external stablecoin payment processor for merchant checkout.",
-            url="https://merchant.example/procurement",
-            title="Example Merchant Group procurement",
+            "Example Market Makers operates a merchant checkout and payment gateway "
+            "for business customers, supporting card payments and bank transfers."
         ),
         "crypto_payments",
         as_of=NOW,
     )
     claims = {item["claim"] for item in result["verified_claims"]}
-    assert "external_buying_mandate" in claims
+    assert "payment_platform_or_checkout_activity" in claims
+    assert "business_customer_or_merchant_focus" in claims
+    assert "crypto_payment_integration_intent" not in claims
+    assert result["qualification_usable"] is False
 
-
-def test_vendor_marketing_is_not_a_buyer_mandate():
+def test_existing_crypto_payment_provider_is_not_mislabeled_as_generic_payment_platform_fit():
     result = verify_first_party_page(
-        {"company_id": "co_3", "name": "Example Payments", "website": "https://payments.example"},
+        {"company_id": "co_4", "name": "Example Pay", "website": "https://pay.example"},
         _page(
-            "Example Payments offers crypto payment gateway infrastructure to merchants.",
-            url="https://payments.example/product",
-            title="Example Payments products",
+            "Example Pay operates a crypto payment gateway and processes cryptocurrency payments.",
+            url="https://pay.example/payments",
+            title="Example Pay",
         ),
         "crypto_payments",
         as_of=NOW,
     )
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "crypto_payment_product_or_infrastructure" in claims
-    assert "external_buying_mandate" not in claims
+    assert "payment_platform_or_checkout_activity" not in claims
 
-@pytest.mark.parametrize(
-    ("company", "pipeline", "statement"),
-    [
-        (
-            _company(), "market_making_hft",
-            "Example Market Makers is seeking an external market maker for our exchange.",
-        ),
-        (
-            {"company_id": "co-pay", "name": "Example Pay", "website": "https://pay.example"},
-            "crypto_payments",
-            "Example Pay is seeking an external stablecoin payment processor for merchant checkout.",
-        ),
-    ],
-)
-def test_first_party_verification_extracts_explicit_external_buyer_mandates(company, pipeline, statement):
+def test_payment_provider_seeking_language_is_not_existing_platform_activity():
     result = verify_first_party_page(
-        company,
-        _page(statement, url=company["website"] + "/procurement"),
-        pipeline,
+        {"company_id": "co_5", "name": "Example Commerce", "website": "https://commerce.example"},
+        _page(
+            "Example Commerce is seeking a payment gateway and stablecoin processor for its checkout.",
+            url="https://commerce.example/about",
+            title="Example Commerce",
+        ),
+        "crypto_payments",
         as_of=NOW,
     )
     claims = {item["claim"] for item in result["verified_claims"]}
-    assert "external_buying_mandate" in claims
+    assert "payment_platform_or_checkout_activity" not in claims
+    assert "crypto_payment_product_or_infrastructure" not in claims

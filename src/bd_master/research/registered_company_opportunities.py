@@ -1,7 +1,7 @@
-"""Assess HFT, liquidity and crypto-payment signals on registered official company sites.
+"""Research observable HFT, market-quality and payment-platform activity on official sites.
 
-All outputs are source-linked research candidates. They do not create qualification
-evidence, infer missing capabilities, or confirm purchase intent.
+All findings are bounded, source-attributed and unreviewed. They do not
+manufacture buyer intent, infer absent capabilities, or qualify a company.
 """
 from __future__ import annotations
 
@@ -11,10 +11,11 @@ from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.company_prospect_report import build_company_prospect_report
-from bd_master.new_company_research import research_candidate as research_new_company_domain_candidate
 from bd_master.models import Pipeline
+from bd_master.new_company_research import research_candidate as research_new_company_domain_candidate
 
 _CATEGORIES = ["market_activity", "payment_infrastructure"]
+
 
 def _assessment_observation(raw: dict) -> dict:
     return {
@@ -27,10 +28,11 @@ def _assessment_observation(raw: dict) -> dict:
         "qualification_effect": "NONE",
     }
 
+
 def research_registered_company_services(
     companies: list[dict], *, max_companies: int = 50, max_pages_per_category: int = 2,
 ) -> dict:
-    """Assess bounded official-site pages for service activity and explicit buyer signals."""
+    """Assess bounded official-site pages for observable activity and measurable weakness clues."""
     if not isinstance(companies, list):
         raise ValueError("companies must be a list")
     if isinstance(max_companies, bool) or not isinstance(max_companies, int) or not 1 <= max_companies <= 100:
@@ -52,11 +54,22 @@ def research_registered_company_services(
         if len(results) >= max_companies:
             break
         item = {
-            "company_id": company_id, "company_name": name, "official_website": website,
-            "source_status": "UNAVAILABLE", "pages_attempted": 0, "pages_fetched": 0, "pages_assessed": 0,
-            "hft_activity_findings": [], "liquidity_need_findings": [],
-            "payment_provider_findings": [], "payment_buyer_findings": [],
-            "buyer_context_findings": [], "errors": [],
+            "company_id": company_id,
+            "company_name": name,
+            "official_website": website,
+            "source_status": "UNAVAILABLE",
+            "pages_attempted": 0,
+            "pages_fetched": 0,
+            "pages_assessed": 0,
+            "hft_activity_findings": [],
+            "market_making_activity_findings": [],
+            "other_trading_activity_findings": [],
+            "market_quality_findings": [],
+            "market_expansion_findings": [],
+            "payment_platform_activity_findings": [],
+            "crypto_payment_support_findings": [],
+            "integration_fit_review_candidates": [],
+            "errors": [],
         }
         try:
             batch = fetch_discovered_research_pages(
@@ -69,7 +82,10 @@ def research_registered_company_services(
             for category, records in batch.get("pages", {}).items():
                 for record in records:
                     if record.get("status") != "FETCHED_UNREVIEWED":
-                        item["errors"].append({"source_url": record.get("url"), "error_type": "FIRST_PARTY_PAGE_FETCH_FAILED"})
+                        item["errors"].append({
+                            "source_url": record.get("url"),
+                            "error_type": "FIRST_PARTY_PAGE_FETCH_FAILED",
+                        })
                         continue
                     raw = record.get("observation")
                     if not isinstance(raw, dict):
@@ -79,43 +95,71 @@ def research_registered_company_services(
                     try:
                         if category == "market_activity":
                             hft = assess_hft_first_party_observation(obs, official_website=website)
-                            if hft["findings"]:
-                                item["hft_activity_findings"].append({
-                                    "source_url": hft["source_url"], "page_title": hft["page_title"],
-                                    "retrieved_at": hft["retrieved_at"], "assessment": hft["assessment"],
-                                    "findings": hft["findings"], "qualification_usable": False,
-                                })
+                            hft_findings = [
+                                finding for finding in hft["findings"]
+                                if finding.get("activity_category") == "HIGH_FREQUENCY_TRADING"
+                            ]
+                            market_making_findings = [
+                                finding for finding in hft["findings"]
+                                if finding.get("activity_category") in {"MARKET_MAKING", "LIQUIDITY_PROVISION"}
+                            ]
+                            other_trading_findings = [
+                                finding for finding in hft["findings"]
+                                if finding.get("activity_category") in {"PROPRIETARY_TRADING", "ELECTRONIC_TRADING"}
+                            ]
+                            for key, selected in (
+                                ("hft_activity_findings", hft_findings),
+                                ("market_making_activity_findings", market_making_findings),
+                                ("other_trading_activity_findings", other_trading_findings),
+                            ):
+                                if selected:
+                                    item[key].append({
+                                        "source_url": hft["source_url"],
+                                        "page_title": hft["page_title"],
+                                        "retrieved_at": hft["retrieved_at"],
+                                        "assessment": hft["assessment"],
+                                        "findings": selected,
+                                        "qualification_usable": False,
+                                    })
                             liquidity = detect_liquidity_need_candidate(obs, official_website=website)
-                            if liquidity["findings"]:
-                                item["liquidity_need_findings"].append({
-                                    "source_url": liquidity["source_url"],
-                                    "retrieved_at": liquidity["retrieved_at"],
-                                    "status": liquidity["status"], "findings": liquidity["findings"],
-                                    "qualification_usable": False,
-                                })
-                        if category == "payment_infrastructure":
-                            payment_obs = {**obs, "qualification_effect": "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE"}
+                            for finding in liquidity["findings"]:
+                                category_name = finding.get("signal_category")
+                                if category_name == "LIQUIDITY_QUALITY_PROBLEM":
+                                    item["market_quality_findings"].append(finding)
+                                elif category_name in {"TOKEN_LAUNCH_OR_LISTING", "CEX_DEX_VENUE_EXPANSION"}:
+                                    item["market_expansion_findings"].append(finding)
+                        elif category == "payment_infrastructure":
+                            payment_obs = {
+                                **obs,
+                                "qualification_effect": "NONE_REQUIRES_HUMAN_EVIDENCE_CAPTURE",
+                            }
                             payment = assess_crypto_payment_first_party_observation(
                                 payment_obs, official_website=website,
                             )
                             finding = {
-                                "source_url": payment["source_url"], "page_title": payment["page_title"],
-                                "retrieved_at": payment["retrieved_at"], "assessment": payment["assessment"],
+                                "source_url": payment["source_url"],
+                                "page_title": payment["page_title"],
+                                "retrieved_at": payment["retrieved_at"],
+                                "assessment": payment["assessment"],
                                 "findings": payment["findings"],
-                                "buyer_fit_signals": payment["buyer_fit_signals"],
+                                "review_status": "UNREVIEWED",
                                 "qualification_usable": False,
                             }
-                            if payment["business_payment_language_found"]:
-                                item["payment_provider_findings"].append(finding)
-                            if payment["explicit_payment_integration_intent"]:
-                                item["payment_buyer_findings"].append(finding)
-                            elif payment["buyer_fit_signal_count"]:
-                                item["buyer_context_findings"].append(finding)
+                            if payment["payment_platform_activity_found"] and payment["merchant_or_b2b_activity_found"]:
+                                item["payment_platform_activity_findings"].append(finding)
+                            if payment["crypto_payment_support_found"]:
+                                item["crypto_payment_support_findings"].append(finding)
+                            if payment["potential_crypto_payment_integration_fit"]:
+                                item["integration_fit_review_candidates"].append(finding)
                     except (ValueError, TypeError, KeyError) as exc:
-                        item["errors"].append({"source_url": raw.get("source_url"), "error_type": type(exc).__name__})
+                        item["errors"].append({
+                            "source_url": raw.get("source_url"),
+                            "error_type": type(exc).__name__,
+                        })
         except (OSError, ValueError, KeyError, TypeError) as exc:
             item["source_status"] = "UNAVAILABLE"
             item["errors"].append({"error_type": type(exc).__name__})
+
         if item["source_status"] != "UNAVAILABLE":
             if item["errors"]:
                 item["source_status"] = "PARTIAL" if item["pages_assessed"] else "UNAVAILABLE"
@@ -123,81 +167,88 @@ def research_registered_company_services(
                 item["source_status"] = "NO_MATCHING_PAGES"
             else:
                 item["source_status"] = "OK"
-        explicit_hft_request = any(
-            finding.get("signal_category") == "EXPLICIT_HFT_SERVICE_REQUEST"
-            for entry in item["liquidity_need_findings"]
-            for finding in entry.get("findings", [])
+
+        item["hft_activity_observed"] = bool(item["hft_activity_findings"])
+        item["market_making_activity_observed"] = bool(item["market_making_activity_findings"])
+        item["other_trading_activity_observed"] = bool(item["other_trading_activity_findings"])
+        item["trading_activity_observed"] = bool(
+            item["hft_activity_findings"] or item["market_making_activity_findings"]
+            or item["other_trading_activity_findings"]
         )
-        explicit_liquidity_request = any(
-            finding.get("signal_category") == "EXPLICIT_LIQUIDITY_PARTNER_REQUEST"
-            for entry in item["liquidity_need_findings"]
-            for finding in entry.get("findings", [])
+        item["market_quality_concern_observed"] = bool(item["market_quality_findings"])
+        item["market_expansion_activity_observed"] = bool(item["market_expansion_findings"])
+        item["payment_platform_activity_observed"] = bool(item["payment_platform_activity_findings"])
+        item["crypto_payment_support_observed"] = bool(item["crypto_payment_support_findings"])
+        item["crypto_payment_support_not_observed_in_reviewed_pages"] = bool(
+            item["integration_fit_review_candidates"] and not item["crypto_payment_support_findings"]
         )
-        item["explicit_hft_buyer_candidate"] = explicit_hft_request
-        item["market_making_provider_candidate"] = any(
-            any(f.get("direct_market_making_language") for f in entry["findings"])
-            for entry in item["hft_activity_findings"]
+        item["activity_based_service_fit_candidate"] = bool(
+            item["hft_activity_observed"]
+            or item["market_quality_concern_observed"]
+            or bool(item["integration_fit_review_candidates"])
         )
-        item["explicit_liquidity_buyer_candidate"] = explicit_liquidity_request
-        item["crypto_payment_provider_candidate"] = bool(item["payment_provider_findings"])
-        item["explicit_crypto_payment_buyer_candidate"] = bool(item["payment_buyer_findings"])
-        item["buyer_context_candidate"] = bool(item["buyer_context_findings"])
-        item["potential_buyer_candidate"] = (
-            item["explicit_hft_buyer_candidate"]
-            or item["explicit_liquidity_buyer_candidate"]
-            or item["explicit_crypto_payment_buyer_candidate"]
+        item["service_provider_or_competitor_candidate"] = bool(
+            item["crypto_payment_support_observed"]
+            or item["market_making_activity_observed"]
         )
-        item["service_provider_or_competitor_candidate"] = (
-            item["market_making_provider_candidate"] or item["crypto_payment_provider_candidate"]
+        item["business_weaknesses"] = [
+            {
+                "signal_code": "FIRST_PARTY_LIQUIDITY_QUALITY_CONCERN",
+                "severity": "REQUIRES_MARKET_DATA_CORROBORATION",
+                "observed_value": finding.get("signal_phrase"),
+                "source_url": finding.get("source_url"),
+                "excerpt": finding.get("excerpt"),
+                "observed_at": finding.get("retrieved_at"),
+                "qualification_usable": False,
+                "interpretation": (
+                    "Company-published concern only. Corroborate against exact asset, pair, "
+                    "venue, depth, spread and observation-window metrics before qualification."
+                ),
+            }
+            for finding in item["market_quality_findings"]
+        ]
+        priority = (
+            60 if item["market_quality_concern_observed"] else
+            50 if item["hft_activity_observed"] else
+            40 if item["integration_fit_review_candidates"] else
+            25 if item["market_expansion_activity_observed"] else
+            10 if item["service_provider_or_competitor_candidate"] else 0
         )
-        liquidity_context = any(
-            entry["status"] == "POTENTIAL_LIQUIDITY_NEED_REQUIRES_REVIEW"
-            for entry in item["liquidity_need_findings"]
+        item["research_priority_score"] = priority
+        item["research_priority_band"] = "HIGH" if priority >= 50 else "MEDIUM" if priority >= 30 else "LOW" if priority else "UNRANKED"
+        item["research_priority_reason"] = (
+            "First-party market-quality concern requiring market-data corroboration" if item["market_quality_concern_observed"] else
+            "First-party HFT activity requiring independent company-account and trading verification" if item["hft_activity_observed"] else
+            "Operating B2B payment platform with crypto support not observed in bounded review; full product-documentation review required" if item["integration_fit_review_candidates"] else
+            "Market expansion activity; no market weakness inferred" if item["market_expansion_activity_observed"] else
+            "Existing market-making or crypto-payment provider activity; review as provider/competitor, not as an assumed customer" if item["service_provider_or_competitor_candidate"] else
+            "No relevant first-party activity found in pages reviewed"
         )
-        item["liquidity_need_context_candidate"] = liquidity_context
-        if item["potential_buyer_candidate"]:
-            item["research_priority_score"] = 80
-            item["research_priority_band"] = "HIGH"
-            item["research_priority_reason"] = "Explicit first-party HFT/liquidity provider request or payment integration/procurement language"
-        elif liquidity_context:
-            item["research_priority_score"] = 60
-            item["research_priority_band"] = "MEDIUM"
-            item["research_priority_reason"] = "First-party liquidity need context without explicit provider procurement"
-        elif item["buyer_context_candidate"]:
-            item["research_priority_score"] = 40
-            item["research_priority_band"] = "LOW"
-            item["research_priority_reason"] = "Business model/payment context only"
-        elif item["service_provider_or_competitor_candidate"]:
-            item["research_priority_score"] = 20
-            item["research_priority_band"] = "LOW"
-            item["research_priority_reason"] = "Existing service-provider activity; partner/competitor research, not buyer evidence"
-        else:
-            item["research_priority_score"] = 0
-            item["research_priority_band"] = "UNRANKED"
-            item["research_priority_reason"] = "No explicit service or buyer signal found"
-        item["business_weaknesses"] = []
         item["missing_capability_inferred"] = False
-        item["purchase_intent_confirmed"] = False
         item["qualification_effect"] = "NONE"
         item["qualification_usable"] = False
         results.append(item)
+
     results.sort(key=lambda x: (-x["research_priority_score"], x["company_name"].casefold()))
     return {
-        "record_type": "REGISTERED_COMPANY_SERVICE_OPPORTUNITY_RESEARCH",
-        "company_count": len(results), "companies": results,
-        "potential_buyer_count": sum(x["potential_buyer_candidate"] for x in results),
-        "service_provider_candidate_count": sum(x["service_provider_or_competitor_candidate"] for x in results),
-        "qualification_effect": "NONE", "qualification_usable": False,
-        "purchase_intent_confirmed": False, "outreach_sent": False,
-        "priority_score_meaning": "Research ordering only; not buyer probability, qualification score or purchase intent.",
+        "record_type": "REGISTERED_COMPANY_ACTIVITY_SERVICE_FIT_RESEARCH",
+        "company_count": len(results),
+        "companies": results,
+        "activity_based_service_fit_candidate_count": sum(x["activity_based_service_fit_candidate"] for x in results),
+        "service_provider_activity_count": sum(x["service_provider_or_competitor_candidate"] for x in results),
+        "qualification_effect": "NONE",
+        "qualification_usable": False,
+        "outreach_sent": False,
+        "priority_score_meaning": "Research ordering only; not a qualification score or probability of commercial need.",
         "warnings": [
-            "Official-site phrase matches are unreviewed research signals, not proof of live activity or a paid mandate.",
-            "Market-making and payment providers may be competitors or partners, not buyers.",
-            "Only explicit liquidity-provider requests or explicit crypto-payment integration/procurement language create potential-buyer candidates.",
-            "Token launch, trading venue expansion and general business context are not confirmed buying intent.",
-            "No absent feature or capability is inferred from silence or unavailable pages.",
+            "Official-site phrase matches are unreviewed activity clues, not proof of current scale, market weakness or revenue.",
+            "Market-quality phrases require exact asset, pair, venue, depth, spread and observation-window corroboration.",
+            "HFT requires independent company-account and trading-activity verification.",
+            "Not observing crypto-payment support in the pages reviewed is not proof that the capability is absent.",
+            "No outreach, trading, custody or payment execution is performed.",
         ],
     }
+
 
 def load_registered_companies(database_path: str, *, limit: int = 50) -> list[dict]:
     """Read registered company identities only; do not auto-promote domain candidates."""
@@ -215,15 +266,18 @@ def load_registered_companies(database_path: str, *, limit: int = 50) -> list[di
     finally:
         connection.close()
 
+
 def research_registered_companies_from_database(database_path: str, *, limit: int = 50) -> dict:
-    """Load already-registered company identities and research their official websites."""
+    """Load registered company identities and research their official websites."""
     return research_registered_company_services(load_registered_companies(database_path, limit=limit), max_companies=limit)
+
 
 def load_unreviewed_company_identity_candidates(
     database_path: str, *, limit: int = 50, pipeline: str | None = None,
 ) -> list[dict]:
     """Load first-party JSON-LD identity candidates without promoting them to companies."""
     import sqlite3
+    import json
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
         raise ValueError("limit must be between 1 and 100")
     selected_pipeline = Pipeline(pipeline).value if pipeline is not None else None
@@ -254,7 +308,6 @@ def load_unreviewed_company_identity_candidates(
             ORDER BY i.created_at DESC,i.identity_candidate_id DESC
             LIMIT ?
         """, (selected_pipeline, selected_pipeline, limit)).fetchall()
-        import json
         return [
             {**dict(row), "organization_types": json.loads(row["organization_types_json"])}
             for row in rows
@@ -290,8 +343,8 @@ def _assemble_company_service_prospect_report(
     unified["record_type"] = record_type
     unified["service_research"] = {
         "company_count": service_report["company_count"],
-        "potential_buyer_count": service_report["potential_buyer_count"],
-        "service_provider_candidate_count": service_report["service_provider_candidate_count"],
+        "activity_based_service_fit_candidate_count": service_report["activity_based_service_fit_candidate_count"],
+        "service_provider_activity_count": service_report["service_provider_activity_count"],
         "source_status_counts": {
             status: sum(company.get("source_status") == status for company in service_report["companies"])
             for status in ("OK", "PARTIAL", "UNAVAILABLE", "NO_MATCHING_PAGES")
@@ -310,7 +363,6 @@ def _assemble_company_service_prospect_report(
         "external_profiles_scraped": False,
         "outreach_sent": False,
     }
-    unified["purchase_intent_confirmed"] = False
     unified["qualification_effect"] = "NONE"
     unified["qualification_usable"] = False
     unified["outreach_sent"] = False
@@ -367,7 +419,6 @@ def build_discovered_domain_prospect_report(
             }
             if company["company_prospect_status"] == "COMPANY_SERVICE_RESEARCH_ONLY":
                 company["company_prospect_status"] = "UNREVIEWED_COMPANY_IDENTITY_RESEARCH_ONLY"
-    report["record_type"] = "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH"
     report["identity_research"] = {
         "identity_candidates_loaded": len(identities),
         "company_records_created": 0,
@@ -376,15 +427,15 @@ def build_discovered_domain_prospect_report(
     }
     report["qualification_effect"] = "NONE"
     report["qualification_usable"] = False
-    report["purchase_intent_confirmed"] = False
     report["outreach_sent"] = False
     return report
+
 
 def research_unreviewed_domain_candidates(
     database_path: str, *, limit: int = 50, actor: str = "domain_prospect_research",
     pipeline: str | None = None,
 ) -> dict:
-    """Fetch persisted domain candidates and save only unreviewed, non-qualifying identity observations."""
+    """Fetch unreviewed domain candidates and save non-qualifying identity observations."""
     import sqlite3
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
         raise ValueError("limit must be between 1 and 100")
@@ -398,14 +449,9 @@ def research_unreviewed_domain_candidates(
         ).fetchone()
         if not exists:
             return {
-                "candidate_count": 0,
-                "researched_count": 0,
-                "identity_candidates_found": 0,
-                "fetch_failed_count": 0,
-                "results": [],
-                "persisted": True,
-                "qualification_effect": "NONE",
-                "purchase_intent_confirmed": False,
+                "candidate_count": 0, "researched_count": 0,
+                "identity_candidates_found": 0, "fetch_failed_count": 0,
+                "results": [], "persisted": True, "qualification_effect": "NONE",
                 "outreach_sent": False,
             }
         rows = connection.execute("""
@@ -427,12 +473,17 @@ def research_unreviewed_domain_candidates(
     ]
     return {
         "candidate_count": len(candidate_ids),
-        "researched_count": sum(item.get("status") in {"FETCHED_UNREVIEWED", "SKIPPED_RECENTLY_RESEARCHED"} for item in results),
-        "identity_candidates_found": sum(item.get("identity_candidates_persisted", item.get("identity_candidates_available", 0)) for item in results),
+        "researched_count": sum(
+            item.get("status") in {"FETCHED_UNREVIEWED", "SKIPPED_RECENTLY_RESEARCHED"}
+            for item in results
+        ),
+        "identity_candidates_found": sum(
+            item.get("identity_candidates_persisted", item.get("identity_candidates_available", 0))
+            for item in results
+        ),
         "fetch_failed_count": sum(item.get("status") == "FETCH_FAILED" for item in results),
         "results": results,
         "persisted": True,
         "qualification_effect": "NONE",
-        "purchase_intent_confirmed": False,
         "outreach_sent": False,
     }

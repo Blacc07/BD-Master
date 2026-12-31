@@ -37,13 +37,13 @@ Candidate status starts as `UNREVIEWED`; operators may move it to `IN_REVIEW` or
 
 A token can be linked to an **already registered** company only while `IN_REVIEW`, after the project URL and company website pass an exact HTTPS hostname match. The link command requires an authenticated GitHub CLI session (`gh auth login`); a supplied actor label must match the authenticated account. Links are immutable and audited. The workflow never creates a company or opportunity and never adds qualification evidence. A domain match is attribution evidence for further human research, not proof that the company controls the token or operates the token project.
 
-First-party project research is available only for `IN_REVIEW` token candidates with an HTTPS project URL. It uses the bounded SSRF-resistant first-party fetcher (public-IP pinning, same-site redirects, size/time limits), extracts same-domain Schema.org organization assertions, and records literal phrase matches for HFT/market-making, CEX/DEX liquidity and crypto-payment topics. These are **unreviewed observations**, not independently verified identity, buyer intent, qualification evidence or a score. Research can be refreshed and is stored separately from companies and qualification evidence. `set-state` and `link-company` both require an authenticated GitHub CLI reviewer; actor text alone is not accepted.
+First-party project research is available only for `IN_REVIEW` token candidates with an HTTPS project URL. It uses the bounded SSRF-resistant first-party fetcher (public-IP pinning, same-site redirects, size/time limits), extracts same-domain Schema.org organization assertions, and records literal phrase matches for HFT/market-making, CEX/DEX liquidity and crypto-payment topics. These are **unreviewed observations**, not independently verified identity, service need, qualification evidence or a score. Research can be refreshed and is stored separately from companies and qualification evidence. `set-state` and `link-company` both require an authenticated GitHub CLI reviewer; actor text alone is not accepted.
 
 ## Meaning and safeguards
 
 A token, pool, boost or DEX pair is a **research lead**, not proof of a legal
 company, company ownership, HFT/market-making activity, payment infrastructure,
-buying intent or ability to pay. Boosts may reflect paid promotion. Venue
+service need or ability to pay. Boosts may reflect paid promotion. Venue
 liquidity, volume and pool reserves are observations only. Token symbols must
 not be used alone to attribute activity to a company.
 
@@ -97,7 +97,7 @@ are isolated and reported. This is a free public-web discovery route, not an
 availability guarantee.
 
 Search results are leads for analyst review, not verified companies or proof
-of purchasing intent. The search command creates no company records, adds no
+of service need. The search command creates no company records, adds no
 qualification evidence, sends no outreach, and uses no paid search API.
 Use the existing signal review and first-party company research workflow before
 promoting any result.
@@ -106,8 +106,6 @@ promoting any result.
 ## Additional crypto discovery routes (free tiers only)
 
 The multi-source token discovery command now also supports:
-- **Pump.fun** — recent Solana token feed. Its launchpad-reported market cap and lifecycle fields are retained as reported observations only. The adapted provider deliberately does not invent liquidity, volume, prices or other market metrics.
-
 - **CoinMarketCap Basic API (free)** — DEX token search at
   `/v1/dex/search`. Configure `CMC_API_KEY` from the free Basic plan. This
   keeps the integration on the provider's authenticated commercial-use tier;
@@ -119,14 +117,15 @@ The multi-source token discovery command now also supports:
   `DEXTOOLS_API_KEY` is configured. The Free plan currently advertises
   10,000 monthly credits and 60 requests/minute, with no payment method required.
 
+Pump.fun's official Developer API is not used: its documented Developer API requires a paid subscription and focuses on read-only social data, while the older frontend token feed is undocumented and is disabled. No unofficial frontend endpoint is treated as a production source.
+
 No paid fallback is configured. Missing optional keys are reported as
 `SKIPPED_NO_KEY`, not as source failures. Keep API keys in environment
 variables; never commit them to the repository. The DEXTools free-tier quota is a provider limit and may change. CoinGecko's
 Demo API is deliberately not integrated: its free Demo licence does not include
 commercial rights, while its commercial Basic tier is paid and conflicts with
 the $0 policy. CoinGecko can still be used as a manually reviewed public
-listing reference, but BD Master does not ingest Demo API data. Pump.fun's
-frontend API is an unofficial public endpoint and may change without notice.
+listing reference, but BD Master does not ingest Demo API data.
 
 Example:
 
@@ -156,7 +155,7 @@ Every discovered token candidate now receives a `market_gap_assessment`. The
 initial heuristics flag large circulating market cap with low reported 24-hour
 turnover, low DEX pool liquidity relative to circulating market cap, and high
 reported volume relative to pool liquidity. These flags suggest which BD Master
-service may be relevant; they do not establish buying intent or company-level
+service may be relevant; they do not establish service need or company-level
 need. FDV is never substituted for circulating market cap. Missing data stays
 missing. All assessments remain unreviewed and have no qualification effect.
 See [market-gap prospecting](market-gap-prospecting.md) for thresholds and

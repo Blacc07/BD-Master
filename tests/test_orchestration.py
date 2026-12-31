@@ -497,7 +497,7 @@ def test_commercial_input_readiness_reports_missing_claims_and_metrics_without_q
 
     assert readiness["status"] == "INPUTS_INCOMPLETE"
     assert readiness["data_coverage_complete"] is False
-    assert "crypto_payment_integration_intent" in readiness["missing_required_claims"]
+    assert "payment_platform_or_checkout_activity" in readiness["missing_required_claims"]
     assert "payment_activity" in readiness["missing_metric_dimensions"]
     assert readiness["not_a_qualification_decision"] is True
     assert readiness["qualification_usable"] is False
@@ -1343,16 +1343,16 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
         Pipeline.MARKET_MAKING_HFT.value: {
             "company_identity_and_first_party_presence": "identity",
             "market_making_or_hft_activity": "markets",
+            "market_quality_need": "markets",
             "institutional_or_professional_presence": "professional",
             "commercial_capacity": "capacity",
-            "external_buying_mandate": "procurement",
             "company_exchange_account_control": "https://exchange-registry.test/account",
             "verified_company_trading_activity": "https://regulator.test/trading",
         },
         Pipeline.CRYPTO_PAYMENTS.value: {
             "company_identity_and_first_party_presence": "identity",
             "operational_business": "operations",
-            "crypto_payment_integration_intent": "payment-intent",
+            "payment_platform_or_checkout_activity": "payments-platform",
             "business_customer_or_merchant_focus": "merchants",
             "verified_payment_activity": "https://payments-registry.test/activity",
             "commercial_capacity": "capacity",
@@ -1372,7 +1372,7 @@ def test_real_sqlite_cycle_submits_only_complete_reviewed_opportunities(monkeypa
     metric_sources = {
         Pipeline.MARKET_MAKING_HFT.value: {
             "liquidity_and_trading_activity": ("market_making_or_hft_activity", "markets"),
-            "market_quality_need": ("market_making_or_hft_activity", "markets"),
+            "market_quality_need": ("market_quality_need", "markets"),
             "professional_maturity": ("institutional_or_professional_presence", "professional"),
         },
         Pipeline.CRYPTO_PAYMENTS.value: {

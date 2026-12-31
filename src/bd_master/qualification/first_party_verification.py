@@ -19,8 +19,8 @@ _PATTERNS = {
     "market_making_hft": {
         "market_making_or_hft_activity": (
             r"\bmarket[ -]making\b",
-            r"\bmarket[ -]maker\b",
-            r"\bliquidity provider\b",
+            r"\bmarket[ -]makers?\b",
+            r"\bliquidity providers?\b",
             r"\bprovide(?:s|d|ing)? liquidity\b",
             r"\bliquidity provision\b",
             r"\bhigh[ -]frequency trading\b",
@@ -32,10 +32,16 @@ _PATTERNS = {
         ),
         "market_making_activity": (
             r"\bmarket[ -]making\b",
-            r"\bmarket[ -]maker\b",
-            r"\bliquidity provider\b",
+            r"\bmarket[ -]makers?\b",
+            r"\bliquidity providers?\b",
             r"\bprovide(?:s|d|ing)? liquidity\b",
             r"\bliquidity provision\b",
+        ),
+        "cex_dex_liquidity_management": (
+            r"\b(?:CEX|DEX)(?:\s*(?:/|and)\s*(?:CEX|DEX))? liquidity management\b",
+            r"\b(?:centralized|decentralized)(?:\s+and\s+(?:centralized|decentralized))? exchange liquidity management\b",
+            r"\bliquidity management (?:for|across) (?:CEX|DEX|centralized|decentralized) exchanges?\b",
+            r"\b(?:CEX|DEX) market depth management\b",
         ),
         "hft_activity": (
             r"\bhigh[ -]frequency trading\b",
@@ -62,26 +68,16 @@ _PATTERNS = {
             r"\bfragmented liquidity\b",
             r"\blow order[ -]book depth\b",
         ),
-        "buying_signals": (
-            r"\bseeking (?:market makers?|liquidity providers?|liquidity partners?)\b",
-            r"\blooking for (?:market makers?|liquidity providers?|liquidity partners?)\b",
-            r"\bmarket[ -]making partner(?:ship)?\b",
-            r"\bliquidity partner(?:ship)?\b",
+        "market_expansion_activity": (
             r"\blaunching new (?:markets|trading pairs)\b",
             r"\bexpanding (?:markets|trading pairs)\b",
             r"\b(?:hiring|recruiting) (?:quantitative researchers?|low[ -]latency engineers?|execution traders?|systematic traders?)\b",
-            r"\b(?:seeking|looking for) (?:HFT|high[ -]frequency trading|algorithmic trading) (?:technology|infrastructure|partners?)\b",
             r"\bexpanding (?:into )?(?:digital asset|crypto) trading\b",
             r"\btoken generation event\b",
             r"\bTGE\b",
             r"\btoken launch\b",
             r"\bexchange listing\b",
             r"\bnew trading pair\b",
-        ),
-        "external_buying_mandate": (
-            r"\b(?:request for proposal|RFP|request for tender|tender)\b.{0,120}\b(?:market[ -]making|market[ -]maker|liquidity|HFT|high[ -]frequency|execution)\b",
-            r"\b(?:market[ -]making|liquidity management|HFT|execution) (?:RFP|tender|request for proposal)\b",
-            r"\b(?:seeking|looking for|selecting|appointing|procuring|invites? proposals from|inviting proposals from)\b.{0,100}\b(?:(?:external|third[ -]party|independent)\s+)?(?:market[ -]makers?|market[ -]making (?:providers?|firms?)|liquidity (?:providers?|managers?|partners?)|HFT providers?|high[ -]frequency trading providers?|execution providers?)\b",
         ),
         "commercial_capacity": (
             r"\braised\s+(?:USD\s*)?\$?\s*[0-9]",
@@ -96,19 +92,22 @@ _PATTERNS = {
         ),
     },
     "crypto_payments": {
+        "payment_platform_or_checkout_activity": (
+            r"(?<!crypto )(?<!cryptocurrency )(?<!stablecoin )\bpayment (?:platform|gateway|processing|processor|infrastructure|API)\b",
+            r"\bmerchant checkout\b",
+            r"\bonline checkout\b",
+            r"\bcard payments?\b",
+            r"\bbank transfer payments?\b",
+            r"\bmerchant acquiring\b",
+            r"\bmerchant settlement\b",
+            r"\bbusiness payouts?\b",
+            r"(?<!crypto )(?<!cryptocurrency )(?<!stablecoin )\bpayment rails?\b",
+        ),
         "crypto_payment_product_or_infrastructure": (
             r"\bcrypto payment (?:gateway|processing|processor|infrastructure)\b",
             r"\bcryptocurrency payment processing\b",
             r"\bprocess(?:es|ing)? crypto payments?\b",
             r"\bstablecoin payment rails?\b",
-            r"\bmerchant settlement\b",
-            r"\bbusiness payouts?\b",
-            r"\bpayment API\b",
-        ),
-        "crypto_payment_integration_intent": (
-            r"\b(?:plan(?:s|ning)?|intend(?:s|ing)?|aim(?:s|ing)?|seek(?:s|ing)?|looking|preparing)\s+to\s+(?:integrate|add|support|accept)\s+(?:crypto|cryptocurrency|stablecoin) payments?\b",
-            r"\b(?:announced|announcing)\s+(?:plans|an intention)\s+to\s+(?:integrate|add|support|accept)\s+(?:crypto|cryptocurrency|stablecoin) payments?\b",
-            r"\b(?:crypto|stablecoin) payment integration (?:is )?(?:planned|on our roadmap|coming soon)\b",
         ),
         "business_customer_or_merchant_focus": (
             r"\bmerchants?\b",
@@ -122,11 +121,6 @@ _PATTERNS = {
             r"\btrusted by (?:businesses|merchants|enterprises)\b",
             r"\bcurrently (?:process|processing) payments?\b",
             r"\bavailable to (?:businesses|merchants)\b",
-        ),
-        "external_buying_mandate": (
-            r"\b(?:RFP|request for proposal|request for tender|tender|vendor selection)\b.{0,120}\b(?:crypto|cryptocurrency|stablecoin|digital asset) payment (?:processor|processing|gateway|infrastructure|integration)\b",
-            r"\b(?:crypto|cryptocurrency|stablecoin|digital asset) payment (?:processor|processing|gateway|infrastructure|integration) (?:RFP|tender|request for proposal)\b",
-            r"\b(?:seeking|looking for|selecting|appointing|procuring|inviting proposals from)\b.{0,100}\b(?:(?:external|third[ -]party)\s+)?(?:crypto|cryptocurrency|stablecoin|digital asset) payment (?:providers?|processors?|gateways?|infrastructure|integration partners?)\b",
         ),
         "commercial_capacity": (
             r"\braised\s+(?:USD\s*)?\$?\s*[0-9]",
@@ -146,6 +140,11 @@ _PATTERNS = {
 _NEGATION = re.compile(
     r"\b(?:not|never|does not|do not|doesn't|don't|no longer|ceased|stopped)\b"
     r"(?:\W+\w+){0,5}\W*$",
+    re.IGNORECASE,
+)
+_EXTERNAL_PROVIDER_REQUEST_CONTEXT = re.compile(
+    r"\b(?:seeking|looking for|evaluating|selecting|procuring|requesting|"
+    r"inviting proposals from)\b(?:\W+\w+){0,8}\W*$",
     re.IGNORECASE,
 )
 
@@ -182,13 +181,27 @@ def _contains_company_name(company_name: str, text: str) -> bool:
     return re.search(r"(?<![\w])" + re.escape(name) + r"(?![\w])", normalized) is not None
 
 
-def _find_claims(text: str, pipeline: str) -> list[dict]:
+def _find_claims(text: str, pipeline: str, company_name: str | None = None) -> list[dict]:
     claims = []
+    identity_spans = [
+        match.span() for match in re.finditer(re.escape(company_name), text, re.IGNORECASE)
+    ] if isinstance(company_name, str) and company_name.strip() else []
     for claim, patterns in _PATTERNS[pipeline].items():
         for pattern in patterns:
             for match in re.finditer(pattern, text, re.IGNORECASE):
-                prefix = text[max(0, match.start() - 100):match.start()]
+                if any(match.start() < end and match.end() > start for start, end in identity_spans):
+                    continue
+                prefix = text[max(0, match.start() - 140):match.start()]
                 if _NEGATION.search(prefix):
+                    continue
+                if (
+                    claim in {
+                        "market_making_or_hft_activity", "market_making_activity",
+                        "hft_activity", "cex_dex_liquidity_management",
+                        "payment_platform_or_checkout_activity",
+                    }
+                    and _EXTERNAL_PROVIDER_REQUEST_CONTEXT.search(prefix)
+                ):
                     continue
                 left, right = max(0, match.start() - 180), min(len(text), match.end() + 180)
                 excerpt = " ".join(text[left:right].split())
@@ -265,7 +278,7 @@ def verify_first_party_page(
         }
 
     # Company names/page titles are identity evidence, not proof of commercial activity.
-    claims = _find_claims(page_text, pipeline)
+    claims = _find_claims(page_text, pipeline, company_name)
     if pipeline == "market_making_hft":
         # Only accept an explicit first-party Binance symbol declaration. Random
         # uppercase tickers or mentions of Binance are not attribution evidence.

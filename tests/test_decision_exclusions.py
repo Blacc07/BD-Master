@@ -18,6 +18,7 @@ from bd_master.qualification.decision import evaluate_candidate
             [
                 ("company_identity_and_first_party_presence", "https://example.com/about"),
                 ("market_making_or_hft_activity", "https://example.com/markets"),
+                ("market_quality_need", "https://example.com/markets"),
                 ("institutional_or_professional_presence", "https://example.com/institutional"),
                 ("commercial_capacity", "https://example.com/capacity"),
                 ("company_exchange_account_control", "https://registry.example/account"),
@@ -42,7 +43,7 @@ from bd_master.qualification.decision import evaluate_candidate
                 ("company_identity_and_first_party_presence", "https://example.com/about"),
                 ("operational_business", "https://example.com/operations"),
                 ("crypto_payment_product_or_infrastructure", "https://example.com/payments"),
-                ("crypto_payment_integration_intent", "https://example.com/roadmap"),
+                ("payment_platform_or_checkout_activity", "https://example.com/payments"),
                 ("business_customer_or_merchant_focus", "https://example.com/merchants"),
                 ("commercial_capacity", "https://example.com/capacity"),
                 ("verified_payment_activity", "https://processor.example/activity"),
@@ -54,6 +55,28 @@ from bd_master.qualification.decision import evaluate_candidate
                 "expansion_and_adoption": ("https://example.com/merchants", 80),
             },
         ),
+        (
+            "crypto_payments", "crypto_payment_product_or_infrastructure",
+            {
+                "operational_business": "PASS",
+                "genuine_payment_use_case": "PASS",
+                "business_customer_or_merchant_focus": "PASS",
+                "commercial_capacity": "PASS",
+            },
+            [
+                ("company_identity_and_first_party_presence", "https://example.com/about"),
+                ("operational_business", "https://example.com/operations"),
+                ("payment_platform_or_checkout_activity", "https://example.com/payments"),
+                ("crypto_payment_product_or_infrastructure", "https://example.com/crypto-payments"),
+                ("business_customer_or_merchant_focus", "https://example.com/merchants"),
+                ("commercial_capacity", "https://example.com/capacity"),
+            ],
+            {
+                "operational_maturity": ("https://example.com/operations", 80),
+                "crypto_payment_fit": ("https://example.com/payments", 80),
+                "expansion_and_adoption": ("https://example.com/merchants", 80),
+            },
+        )
     ],
 )
 def test_explicit_exclusion_claim_overrides_positive_evidence(

@@ -125,10 +125,11 @@ def _review_first_party_verification_on_connection(
         allowed_claims = {
             "company_identity_and_first_party_presence",
             *(
-                {"market_making_or_hft_activity", "market_making_activity", "hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity", "external_buying_mandate", "company_exchange_symbol_attribution"}
+                {"market_making_or_hft_activity", "market_making_activity", "hft_activity", "cex_dex_liquidity_management", "institutional_or_professional_presence", "market_quality_need", "market_expansion_activity", "commercial_capacity", "company_exchange_symbol_attribution", "company_exchange_account_control", "verified_company_trading_activity"}
                 if pipeline == Pipeline.MARKET_MAKING_HFT.value else
-                {"crypto_payment_product_or_infrastructure", "crypto_payment_integration_intent",
-                 "business_customer_or_merchant_focus", "operational_business", "commercial_capacity", "external_buying_mandate"}
+                {"crypto_payment_product_or_infrastructure", "payment_platform_or_checkout_activity",
+                 "verified_payment_activity", "business_customer_or_merchant_focus",
+                 "operational_business", "commercial_capacity"}
             ),
         }
         source = urlparse(row["source_url"])
@@ -753,6 +754,68 @@ class SQLiteRepository:
                     BEGIN
                         SELECT RAISE(ABORT, 'review action requests cannot be deleted');
                     END;
+                    COMMIT;
+                """)
+                connection.execute("PRAGMA foreign_keys = ON")
+            # Upgrade the commercial-signal allowlist without dropping existing
+            # research records. Older databases used a narrower, procurement-led
+            # CHECK constraint that rejected the current activity signal types.
+            commercial_signal_schema = connection.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='commercial_signals'"
+            ).fetchone()
+            if commercial_signal_schema is not None and "'PAYMENT_PLATFORM_ACTIVITY'" not in commercial_signal_schema["sql"]:
+                connection.commit()
+                connection.execute("PRAGMA foreign_keys = OFF")
+                connection.executescript("""
+                    BEGIN IMMEDIATE;
+                    ALTER TABLE commercial_signals RENAME TO commercial_signals_legacy;
+                    CREATE TABLE commercial_signals (
+                        signal_record_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        company_id TEXT NOT NULL REFERENCES companies(company_id),
+                        service_id TEXT NOT NULL CHECK(service_id IN (
+                            'hft-market-making','cex-dex-liquidity-management',
+                            'crypto-payment-infrastructure'
+                        )),
+                        signal_type TEXT NOT NULL CHECK(signal_type IN (
+                            'PROCUREMENT','EXTERNAL_PARTNER_REQUEST','TREASURY_AUTHORIZATION',
+                            'GOVERNANCE_DISCUSSION','OPERATIONAL_PROBLEM','FUNDING','EXPANSION',
+                            'HIRING','LEADERSHIP_CHANGE','PRODUCT_LAUNCH','EXISTING_PROVIDER',
+                            'PROVIDER_TERMINATION','LISTING_ANNOUNCEMENT','INTERNAL_CAPABILITY_BUILD',
+                            'MARKET_QUALITY_OBSERVATION','MARKET_EXPANSION','HFT_ACTIVITY',
+                            'MARKET_MAKING_ACTIVITY','CEX_DEX_LIQUIDITY_ACTIVITY',
+                            'PAYMENT_PLATFORM_ACTIVITY','CRYPTO_PAYMENT_SUPPORT'
+                        )),
+                        event_time TEXT,
+                        observed_at TEXT NOT NULL,
+                        source_url TEXT NOT NULL,
+                        source_excerpt TEXT NOT NULL,
+                        entity_attribution TEXT NOT NULL DEFAULT 'UNVERIFIED',
+                        interpretation TEXT NOT NULL,
+                        review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+                            CHECK(review_status='UNREVIEWED'),
+                        qualification_effect TEXT NOT NULL DEFAULT 'NONE'
+                            CHECK(qualification_effect='NONE'),
+                        signal_json TEXT NOT NULL,
+                        UNIQUE(company_id,service_id,signal_type,source_url,source_excerpt)
+                    );
+                    INSERT INTO commercial_signals(
+                        signal_record_id,company_id,service_id,signal_type,event_time,
+                        observed_at,source_url,source_excerpt,entity_attribution,
+                        interpretation,review_status,qualification_effect,signal_json
+                    )
+                    SELECT signal_record_id,company_id,service_id,signal_type,event_time,
+                        observed_at,source_url,source_excerpt,entity_attribution,
+                        interpretation,review_status,qualification_effect,signal_json
+                    FROM commercial_signals_legacy;
+                    DROP TABLE commercial_signals_legacy;
+                    CREATE INDEX IF NOT EXISTS idx_commercial_signals_company_service
+                        ON commercial_signals(company_id,service_id,signal_type,observed_at);
+                    CREATE TRIGGER IF NOT EXISTS trg_commercial_signals_no_update
+                    BEFORE UPDATE ON commercial_signals
+                    BEGIN SELECT RAISE(ABORT, 'commercial signal observations are immutable'); END;
+                    CREATE TRIGGER IF NOT EXISTS trg_commercial_signals_no_delete
+                    BEFORE DELETE ON commercial_signals
+                    BEGIN SELECT RAISE(ABORT, 'commercial signal observations cannot be deleted'); END;
                     COMMIT;
                 """)
                 connection.execute("PRAGMA foreign_keys = ON")
@@ -1422,7 +1485,7 @@ class SQLiteRepository:
         allowed_claims = {
             "company_identity_and_first_party_presence",
             *(
-                {"market_making_or_hft_activity", "market_making_activity", "hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity", "company_exchange_symbol_attribution"}
+                {"market_making_or_hft_activity", "market_making_activity", "hft_activity", "cex_dex_liquidity_management", "institutional_or_professional_presence", "market_quality_need", "market_expansion_activity", "commercial_capacity", "company_exchange_symbol_attribution", "company_exchange_account_control", "verified_company_trading_activity"}
                 if pipeline == Pipeline.MARKET_MAKING_HFT.value else
                 {"crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
                  "operational_business", "commercial_capacity"}
@@ -2529,7 +2592,7 @@ class SQLiteRepository:
                         "contacts": rank_service_contacts(recommendation["service_id"], contact_refs, recommendation.get("opportunity_type")),
                         "selection_guidance": (
                             "Select the contact whose explicitly published role best matches "
-                            "the service conversation. The title is not proof of buying authority."
+                            "the service conversation. The title is not proof of decision authority."
                         ),
                     }
             result.append(item)
@@ -2538,12 +2601,10 @@ class SQLiteRepository:
     def list_service_prospect_candidates(
         self, pipeline: str | None = None, *, diagnostics: dict | None = None,
     ) -> list[dict]:
-        """Return identity-verified prospects whose reviewed evidence matches a sellable service.
+        """Return identity-verified prospects matched to observable service-relevant activity.
 
-        This queue is deliberately separate from qualified submissions: it can
-        surface a token/project liquidity need or a payment-integration buyer
-        without asserting the company itself already operates HFT or crypto
-        payment infrastructure.
+        This queue is separate from qualified submissions and retains evidence-backed
+        activity hypotheses for human review. It does not require or infer buyer intent.
         """
         selected = [Pipeline(pipeline)] if pipeline else list(Pipeline)
         catalogue = load_service_catalogue()
@@ -2584,13 +2645,16 @@ class SQLiteRepository:
                         and not isinstance(record.get("value"), bool)
                     }
                     source_evidence = payload.get("evidence", [])
-                    liquidity_buyer_claims = {
-                        "buying_signals", "market_quality_need",
+                    liquidity_activity_claims = {
                         "market_making_or_hft_activity", "market_making_activity",
-                        "hft_activity",
+                        "hft_activity", "cex_dex_liquidity_management",
+                        "market_quality_need", "market_expansion_activity",
                     }
-                    payment_buyer_claims = {"crypto_payment_integration_intent"}
-                    excluded_liquidity_dispositions = {
+                    payment_activity_claims = {
+                        "payment_platform_or_checkout_activity",
+                        "crypto_payment_product_or_infrastructure",
+                    }
+                    excluded_activity_dispositions = {
                         "partner_channel", "internal_build", "provider_activity",
                     }
                     evidence_dispositions = [
@@ -2603,45 +2667,47 @@ class SQLiteRepository:
                             "source_reliability": item.get("source_reliability"),
                             "disposition": (
                                 classify_liquidity_opportunity_signal(item.get("excerpt", ""))
-                                if item.get("claim") in liquidity_buyer_claims
+                                if item.get("claim") in liquidity_activity_claims
                                 else classify_crypto_payment_opportunity_signal(item.get("excerpt", ""))
-                                if item.get("claim") in payment_buyer_claims
+                                if item.get("claim") in payment_activity_claims
                                 else "unclassified"
                             ),
                         }
                         for item in source_evidence if isinstance(item, dict)
                     ]
-                    buyer_evidence = [
+                    review_evidence = [
                         item for item in source_evidence
-                        if (
-                            item.get("claim") not in liquidity_buyer_claims
-                            or classify_liquidity_opportunity_signal(item.get("excerpt", ""))
-                            not in excluded_liquidity_dispositions
+                        if not (
+                            item.get("claim") in liquidity_activity_claims
+                            and classify_liquidity_opportunity_signal(item.get("excerpt", ""))
+                            in excluded_activity_dispositions
                         )
                         and not (
-                            item.get("claim") in payment_buyer_claims
+                            item.get("claim") in payment_activity_claims
                             and classify_crypto_payment_opportunity_signal(item.get("excerpt", ""))
                             == "provider_activity"
                         )
                     ]
-                    # Keep rejected liquidity evidence fully inspectable. It is
-                    # excluded from paid-buyer matching, never erased from audit.
-                    excluded_evidence = [
+                    excluded_activity_evidence = [
                         item for item in source_evidence
-                        if (
-                            item.get("claim") in liquidity_buyer_claims
-                            and classify_liquidity_opportunity_signal(item.get("excerpt", ""))
-                            in excluded_liquidity_dispositions
-                        )
-                        or (
-                            item.get("claim") in payment_buyer_claims
-                            and classify_crypto_payment_opportunity_signal(item.get("excerpt", ""))
-                            == "provider_activity"
-                        )
+                        if item not in review_evidence
                     ]
-                    matches = match_services_to_prospect_evidence(
-                        pipeline_value, buyer_evidence,
-                        score_breakdown, catalogue,
+                    # A verified existing crypto-payment product is provider/competitor
+                    # activity, not an integration gap. Do not discard that evidence
+                    # and then accidentally reinterpret the remaining checkout evidence
+                    # as proof of a missing capability.
+                    existing_crypto_payment_provider = any(
+                        isinstance(item, dict)
+                        and item.get("claim") == "crypto_payment_product_or_infrastructure"
+                        for item in source_evidence
+                    )
+                    matches = (
+                        []
+                        if pipeline_value == "crypto_payments" and existing_crypto_payment_provider
+                        else match_services_to_prospect_evidence(
+                            pipeline_value, review_evidence,
+                            score_breakdown, catalogue,
+                        )
                     )
                     if not matches:
                         if diagnostics is not None:
@@ -2669,10 +2735,10 @@ class SQLiteRepository:
                                 "contacts": rank_service_contacts(recommendation["service_id"], contact_refs, recommendation.get("opportunity_type")),
                                 "selection_guidance": (
                                     "Select a contact whose published role matches this service. "
-                                    "A title alone does not establish buying authority."
+                                    "A title alone does not establish decision authority."
                                 ),
                             }
-                    evidence = buyer_evidence
+                    evidence = review_evidence
                     # Emit one durable opportunity per service, not one blended
                     # company score. The company remains deduplicated by company_id.
                     for recommendation in matches:
@@ -2715,7 +2781,7 @@ class SQLiteRepository:
                             "selection_guidance": (
                                 "Prioritise a published role aligned to this service. "
                                 "Review unreviewed candidates through the authenticated reviewer API. "
-                                "A title alone does not establish buying authority."
+                                "A title alone does not establish decision authority."
                             ),
                         }
                         opportunity_id = hashlib.sha256(
@@ -2758,7 +2824,7 @@ class SQLiteRepository:
                                 "evidence_dispositions": evidence_dispositions,
                             }],
                             "evidence_dispositions": evidence_dispositions,
-                            "excluded_evidence": excluded_evidence,
+                            "excluded_evidence": excluded_activity_evidence,
                             "contacts": service_contacts,
                             "decision_maker_count": len(service_contacts),
                             "decision_maker_candidate_count": len(pending_candidates),
@@ -2775,8 +2841,8 @@ class SQLiteRepository:
                                 "Review the source-attributed public contact and confirm current role before outreach approval."
                             ),
                             "next_action": (
-                                "Review this service opportunity, confirm timing and buyer role, "
-                                "then approve it through the protected business-development workflow."
+                                "Review the underlying activity and evidence, validate any market or product gap, "
+                                "then approve the service-fit assessment through the protected reviewer workflow."
                             ),
                         })
                 except (KeyError, ValueError, TypeError, sqlite3.Error) as exc:
@@ -2788,7 +2854,7 @@ class SQLiteRepository:
             key=lambda item: (
                 item.get("service_fit_score") or 0,
                 item["evidence_confidence"],
-                item["service_recommendation"].get("matched_metrics", {}).get("buying_signals", {}).get("value", 0),
+                item["service_recommendation"].get("matched_metrics", {}).get("market_expansion_activity", {}).get("value", 0),
                 item["name"].casefold(),
             ),
             reverse=True,
@@ -3878,7 +3944,7 @@ class SQLiteRepository:
         """Persist an immutable, unreviewed business-payment language candidate."""
         if not isinstance(actor, str) or not actor.strip():
             raise ValueError("An actor label is required")
-        if not isinstance(assessment, dict) or assessment.get("record_type") != "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE":
+        if not isinstance(assessment, dict) or assessment.get("record_type") not in {"FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE", "FIRST_PARTY_PAYMENT_PLATFORM_ACTIVITY_CANDIDATE"}:
             raise ValueError("A first-party crypto-payment candidate assessment is required")
         if assessment.get("review_status") != "UNREVIEWED" or assessment.get("qualification_usable") is not False:
             raise ValueError("Payment assessments must remain UNREVIEWED and non-qualifying")
@@ -4592,113 +4658,6 @@ class SQLiteRepository:
             result.append(item)
         return result
 
-    def save_procurement_candidate(self, candidate: dict, actor: str = "research_automation") -> int:
-        """Persist a procurement observation without satisfying qualification gates."""
-        from bd_master.research.commercial_intelligence import build_procurement_candidate
-        if not isinstance(candidate, dict) or not isinstance(actor, str) or not actor.strip():
-            raise ValueError("A procurement candidate and actor label are required")
-        opportunity_type = candidate.get("opportunity_type")
-        if opportunity_type is not None:
-            from bd_master.research.commercial_intelligence import OPPORTUNITY_TO_SERVICE
-            if OPPORTUNITY_TO_SERVICE.get(opportunity_type) != candidate.get("service_id"):
-                raise ValueError("Procurement opportunity type must belong to the selected service")
-        normalized = build_procurement_candidate(
-            company_id=candidate.get("company_id"),
-            service_id=candidate.get("service_id"),
-            title=candidate.get("title") or candidate.get("procurement_title"),
-            procurement_status=candidate.get("procurement_status"),
-            source_url=candidate.get("source_url"),
-            excerpt=candidate.get("excerpt") or candidate.get("supporting_excerpt"),
-            observed_at=candidate.get("observed_at") or candidate.get("last_verified_at"),
-            publication_date=candidate.get("publication_date"),
-            buyer_entity=candidate.get("buyer_entity"),
-            requested_deliverables=candidate.get("requested_deliverables"),
-            budget_amount=candidate.get("budget_amount"),
-            budget_currency=candidate.get("budget_currency"),
-            budget_status=candidate.get("budget_status"),
-            submission_deadline=candidate.get("submission_deadline"),
-            external_provider_required=candidate.get("external_provider_required"),
-            source_verified=candidate.get("source_verified", candidate.get("source_attribution_verified", False)),
-            company_attribution_verified=candidate.get("company_attribution_verified", candidate.get("source_attribution_verified", False)),
-            service_attribution_verified=candidate.get("service_attribution_verified", candidate.get("source_attribution_verified", False)),
-        )
-        opportunity_type = candidate.get("opportunity_type")
-        if opportunity_type is not None:
-            from bd_master.research.commercial_intelligence import OPPORTUNITY_TO_SERVICE
-            if OPPORTUNITY_TO_SERVICE.get(opportunity_type) != normalized["service_id"]:
-                raise ValueError("Procurement opportunity type must belong to the selected service")
-            normalized["opportunity_type"] = opportunity_type
-        for optional_key in ("source_domain", "source_domain_is_company_domain",
-                             "source_domain_allowlisted", "search_result_title", "search_result_snippet"):
-            if optional_key in candidate:
-                normalized[optional_key] = candidate[optional_key]
-        now = datetime.now(timezone.utc).isoformat()
-        company_id = normalized["company_id"]
-        with self._connect() as connection:
-            if connection.execute("SELECT 1 FROM companies WHERE company_id=?", (company_id,)).fetchone() is None:
-                raise KeyError(f"Unknown company: {company_id}")
-            cursor = connection.execute(
-                """INSERT OR IGNORE INTO procurement_events(
-                   company_id,service_id,procurement_title,procurement_type,procurement_status,
-                   buying_intent_class,buyer_entity,requested_deliverables,external_provider_required,
-                   budget_amount,budget_currency,budget_status,submission_deadline,source_url,
-                   supporting_excerpt,publication_date,last_verified_at,source_attribution_verified,
-                   review_status,qualification_effect,procurement_json
-                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'UNREVIEWED','NONE',?)""",
-                (company_id, normalized["service_id"], normalized["title"],
-                 candidate.get("procurement_type", "UNCLASSIFIED"), normalized["procurement_status"],
-                 normalized["buying_intent_class"], normalized["buyer_entity"],
-                 normalized["requested_deliverables"],
-                 None if normalized["external_provider_required"] is None else int(normalized["external_provider_required"]),
-                 normalized["budget_amount"], normalized["budget_currency"], normalized["budget_status"],
-                 normalized["submission_deadline"], normalized["source_url"],
-                 normalized["supporting_excerpt"], normalized["publication_date"],
-                 normalized["last_verified_at"], int(normalized["source_attribution_verified"]),
-                 json.dumps(normalized, sort_keys=True)),
-            )
-            if cursor.rowcount:
-                procurement_id = int(cursor.lastrowid)
-                connection.execute(
-                    """INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
-                       VALUES(?,?,?,?,?)""",
-                    (company_id, "procurement_candidate_saved", actor.strip(),
-                     json.dumps({"procurement_id": procurement_id,
-                                 "service_id": normalized["service_id"],
-                                 "procurement_status": normalized["procurement_status"],
-                                 "buying_intent_class": normalized["buying_intent_class"],
-                                 "source_url": normalized["source_url"],
-                                 "qualification_effect": "NONE"}), now),
-                )
-                return procurement_id
-            row = connection.execute(
-                """SELECT procurement_id FROM procurement_events
-                   WHERE company_id=? AND service_id=? AND source_url=? AND procurement_title=?""",
-                (company_id, normalized["service_id"], normalized["source_url"], normalized["title"]),
-            ).fetchone()
-            return int(row["procurement_id"])
-
-    def list_procurement_candidates(self, company_id: str, service_id: str | None = None) -> list[dict]:
-        query = """SELECT procurement_id,company_id,service_id,procurement_title,procurement_type,
-                          procurement_status,buying_intent_class,buyer_entity,requested_deliverables,
-                          external_provider_required,budget_amount,budget_currency,budget_status,
-                          submission_deadline,source_url,supporting_excerpt,publication_date,
-                          last_verified_at,source_attribution_verified,review_status,
-                          qualification_effect,procurement_json
-                   FROM procurement_events WHERE company_id=?"""
-        params: list[str] = [company_id]
-        if service_id is not None:
-            query += " AND service_id=?"
-            params.append(service_id)
-        query += " ORDER BY procurement_id"
-        with self._connect() as connection:
-            rows = connection.execute(query, params).fetchall()
-        result = []
-        for row in rows:
-            item = dict(row)
-            item["procurement"] = json.loads(item.pop("procurement_json"))
-            result.append(item)
-        return result
-
     def save_commercial_signal_candidate(self, candidate: dict, actor: str = "research_automation") -> int:
         """Persist a raw event and its interpretation separately from qualification evidence."""
         from bd_master.research.commercial_intelligence import (
@@ -4753,6 +4712,8 @@ class SQLiteRepository:
                    WHERE company_id=? AND service_id=? AND signal_type=? AND source_url=? AND source_excerpt=?""",
                 (company_id, service_id, signal_type, source_url, excerpt.strip()),
             ).fetchone()
+            if row is None:
+                raise RuntimeError("Commercial signal insert was ignored by an unrelated database constraint")
             return int(row["signal_record_id"])
 
     def list_commercial_signal_candidates(self, company_id: str) -> list[dict]:

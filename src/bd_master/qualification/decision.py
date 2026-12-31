@@ -25,13 +25,13 @@ MAX_EVIDENCE_AGE = {
     "company_identity_and_first_party_presence": timedelta(days=365),
     "market_making_or_hft_activity": timedelta(days=90),
     "market_making_activity": timedelta(days=90),
+    "cex_dex_liquidity_management": timedelta(days=90),
     "hft_activity": timedelta(days=90),
-    "buying_signals": timedelta(days=90),
-    "external_buying_mandate": timedelta(days=90),
+    "market_expansion_activity": timedelta(days=90),
     "institutional_or_professional_presence": timedelta(days=180),
     "operational_business": timedelta(days=180),
     "crypto_payment_product_or_infrastructure": timedelta(days=90),
-    "crypto_payment_integration_intent": timedelta(days=90),
+    "payment_platform_or_checkout_activity": timedelta(days=90),
     "verified_payment_activity": timedelta(days=90),
     "business_customer_or_merchant_focus": timedelta(days=180),
     "commercial_capacity": timedelta(days=180),
@@ -47,36 +47,40 @@ HFT_INDEPENDENT_EVIDENCE_CLAIMS = {
     "verified_company_trading_activity",
 }
 
+CHECK_EVIDENCE_CLAIM_ALTERNATIVES = {
+    "market_making_hft": {
+        "active_market_activity": frozenset({"market_making_or_hft_activity", "cex_dex_liquidity_management"}),
+    },
+}
+
 CHECK_EVIDENCE_CLAIMS = {
     "market_making_hft": {
         "token_or_entity_identity_verified": "company_identity_and_first_party_presence",
         "active_market_activity": "market_making_or_hft_activity",
         "professional_market_presence": "institutional_or_professional_presence",
         "commercial_capacity": "commercial_capacity",
-        "external_buying_mandate": "external_buying_mandate",
     },
     "crypto_payments": {
         "operational_business": "operational_business",
-        "genuine_payment_use_case": "crypto_payment_integration_intent",
+        "genuine_payment_use_case": "payment_platform_or_checkout_activity",
         "business_customer_or_merchant_focus": "business_customer_or_merchant_focus",
         "commercial_capacity": "commercial_capacity",
-        "external_buying_mandate": "external_buying_mandate",
     },
 }
 
 METRIC_EVIDENCE_CLAIMS = {
     "market_making_hft": {
-        "liquidity_and_trading_activity": {"market_making_or_hft_activity"},
-        "market_quality_need": {"market_quality_need", "market_making_or_hft_activity"},
+        "liquidity_and_trading_activity": {"market_making_or_hft_activity", "cex_dex_liquidity_management"},
+        "market_quality_need": {"market_quality_need"},
         "professional_maturity": {"institutional_or_professional_presence"},
-        "buying_signals": {"buying_signals"},
+        "market_expansion_activity": {"market_expansion_activity"},
         "ability_to_pay": {"commercial_capacity"},
     },
     "crypto_payments": {
         "operational_maturity": {"operational_business"},
         "payment_activity": {"verified_payment_activity"},
         "expansion_and_adoption": {"business_customer_or_merchant_focus"},
-        "crypto_payment_fit": {"crypto_payment_product_or_infrastructure", "crypto_payment_integration_intent"},
+        "crypto_payment_fit": {"payment_platform_or_checkout_activity", "business_customer_or_merchant_focus"},
         "ability_to_pay": {"commercial_capacity"},
     },
 }
@@ -134,7 +138,7 @@ PIPELINE_DIMENSIONS = MappingProxyType({
         "liquidity_and_trading_activity": 0.25,
         "market_quality_need": 0.20,
         "professional_maturity": 0.15,
-        "buying_signals": 0.20,
+        "market_expansion_activity": 0.20,
         "ability_to_pay": 0.20,
     }),
     "crypto_payments": MappingProxyType({
@@ -152,7 +156,6 @@ class AutomatedDecision:
     pipeline: str
     status: str
     submission_eligible: bool
-    buyer_mandate_evidence_present: bool
     opportunity_score: float
     evidence_confidence: float
     confidence_band: str
@@ -284,10 +287,14 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
     for check_name in required:
         raw = checks.get(check_name, "UNKNOWN")
         status = raw.get("status", "UNKNOWN") if isinstance(raw, dict) else raw
-        if status == "PASS" and expected_claims[check_name] not in claims_present:
+        accepted_claims = {
+            expected_claims[check_name],
+            *CHECK_EVIDENCE_CLAIM_ALTERNATIVES.get(pipeline, {}).get(check_name, frozenset()),
+        }
+        if status == "PASS" and not (accepted_claims & claims_present):
             raise ValueError(
                 f"hard_checks.{check_name} cannot PASS without reviewed evidence "
-                f"for claim {expected_claims[check_name]}"
+                f"for one of the accepted claims: {', '.join(sorted(accepted_claims))}"
             )
     if identity == "VERIFIED":
         website = payload.get("company_website")
@@ -451,18 +458,10 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
     elif opportunity_score < MEDIUM_OPPORTUNITY_SCORE:
         status = "MONITOR"
         reasons.append("Commercial opportunity is below the medium-priority threshold")
-    elif "external_buying_mandate" not in claims_present:
-        # Activity, capacity, or a provider's own sales activity is not evidence
-        # that this company wants to procure our services. Keep it monitor-only.
-        status = "MONITOR"
-        reasons.append(
-            "No explicit external buying mandate is recorded; market activity alone "
-            "cannot qualify a prospective buyer"
-        )
     else:
         status = "QUALIFIED_HIGH" if opportunity_score >= HIGH_OPPORTUNITY_SCORE else "QUALIFIED_MEDIUM"
         eligible = True
-        reasons.append("Identity verified; all mandatory checks passed; external buyer mandate, confidence and commercial thresholds met")
+        reasons.append("Identity verified; all mandatory checks passed; confidence and commercial thresholds met")
 
     if identity == "INVALID" and not identity_invalid_definitive and not definitive_failure:
         reasons.append("Identity invalidity was supplied without definitive corroboration; treated as unknown")
@@ -473,7 +472,6 @@ def evaluate_candidate(payload: dict[str, Any], *, as_of: datetime | None = None
         pipeline=pipeline,
         status=status,
         submission_eligible=eligible,
-        buyer_mandate_evidence_present=("external_buying_mandate" in claims_present),
         opportunity_score=opportunity_score,
         evidence_confidence=confidence,
         confidence_band=confidence_band,

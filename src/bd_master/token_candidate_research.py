@@ -1,6 +1,6 @@
 """Review-only first-party research for newly discovered token projects.
 
-This module records bounded official-site observations and literal service-interest
+This module records bounded official-site observations and literal service-activity
 phrases. It never creates companies, qualification evidence, decisions, or outreach.
 """
 from __future__ import annotations
@@ -16,9 +16,14 @@ from bd_master.new_company_research import extract_organization_identity_candida
 from bd_master.research.first_party import inspect_first_party_page
 
 
+_EXTERNAL_PROVIDER_REQUEST_CONTEXT = re.compile(
+    r"\b(?:seeking|looking for|evaluating|selecting|procuring|requesting|"
+    r"inviting proposals from)\b(?:\W+\w+){0,8}\W*$", re.IGNORECASE,
+)
+
 # Exact phrases are retained with source excerpts; matches are research prompts,
-# not evidence of buying intent or a qualification decision.
-_SERVICE_PHRASES = {
+# not evidence of service need or a qualification decision.
+_SERVICE_ACTIVITY_PHRASES = {
     "market_making_hft": (
         "market making", "market maker", "order book", "trading infrastructure",
         "algorithmic trading", "high frequency trading", "hft",
@@ -53,7 +58,7 @@ def _official_url(value: str | None) -> tuple[str, str]:
     return value.strip(), host
 
 
-def extract_service_interest_signals(text: str, *, max_per_pipeline: int = 8) -> dict[str, list[dict]]:
+def extract_service_activity_signals(text: str, *, max_per_pipeline: int = 8) -> dict[str, list[dict]]:
     """Extract bounded literal phrase matches and short context from visible page text."""
     if not isinstance(text, str):
         raise ValueError("Page text must be a string")
@@ -62,14 +67,21 @@ def extract_service_interest_signals(text: str, *, max_per_pipeline: int = 8) ->
     normalized = re.sub(r"\s+", " ", text)
     lowered = normalized.casefold()
     found: dict[str, list[dict]] = {}
-    for pipeline, phrases in _SERVICE_PHRASES.items():
+    for pipeline, phrases in _SERVICE_ACTIVITY_PHRASES.items():
         matches = []
         for phrase in phrases:
             pattern = re.compile(r"(?<![a-z0-9])" + re.escape(phrase) + r"(?![a-z0-9])", re.IGNORECASE)
             for match in pattern.finditer(lowered):
                 start, end = match.span()
+                prefix = normalized[max(0, start - 140):start]
+                if _EXTERNAL_PROVIDER_REQUEST_CONTEXT.search(prefix):
+                    continue
                 excerpt = normalized[max(0, start - 110):min(len(normalized), end + 110)].strip()
-                matches.append({"phrase": phrase, "excerpt": excerpt[:260]})
+                matches.append({
+                    "phrase": phrase,
+                    "excerpt": excerpt[:260],
+                    "context_type": "FIRST_PARTY_ACTIVITY_CANDIDATE",
+                })
                 if len(matches) >= max_per_pipeline:
                     break
             if len(matches) >= max_per_pipeline:
@@ -77,6 +89,10 @@ def extract_service_interest_signals(text: str, *, max_per_pipeline: int = 8) ->
         if matches:
             found[pipeline] = matches
     return found
+
+
+# Backwards-compatible import alias; new records use service_activity_signals.
+extract_service_interest_signals = extract_service_activity_signals
 
 
 def research_token_candidate(
@@ -118,7 +134,7 @@ def research_token_candidate(
         # blocks credentials/private addresses and restricts redirects to same-site.
         page = inspect_first_party_page(website, website, purpose="company")
         identity_candidates = extract_organization_identity_candidates(page, domain)
-        service_signals = extract_service_interest_signals(page.get("text", ""))
+        service_signals = extract_service_activity_signals(page.get("text", ""))
         observation = {
             "token_candidate_id": candidate_id,
             "chain_id": candidate["chain_id"],
@@ -130,7 +146,7 @@ def research_token_candidate(
             "page_title": page.get("page_title", ""),
             "retrieved_at": page["retrieved_at"],
             "identity_candidates": identity_candidates,
-            "service_interest_signals": service_signals,
+            "service_activity_signals": service_signals,
             "review_status": "UNREVIEWED",
             "research_mode": "AUTHENTICATED_AUTONOMOUS" if autonomous else "REVIEWER_QUEUED",
             "qualification_usable": False,
@@ -138,7 +154,7 @@ def research_token_candidate(
             "limitations": [
                 "A token listing or project website does not establish the legal operating company.",
                 "JSON-LD identity fields are first-party assertions, not independent verification.",
-                "Literal service phrases are research leads, not proof of buying intent or service need.",
+                "Literal activity phrases are research leads, not proof of service fit or a persistent market weakness.",
                 "No token, website statement or extracted phrase is qualification evidence.",
             ],
         }
@@ -190,7 +206,7 @@ def research_token_candidate(
                         "token_candidate_id": candidate_id,
                         "source_url": page["source_url"],
                         "identity_candidates": len(identity_candidates),
-                        "service_interest_pipeline_count": len(service_signals),
+                        "service_activity_pipeline_count": len(service_signals),
                         "qualification_effect": "NONE",
                     }, sort_keys=True), now,
                 ))

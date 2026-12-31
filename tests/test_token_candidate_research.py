@@ -6,7 +6,7 @@ import pytest
 
 from bd_master.token_candidate_store import persist_token_candidates, set_token_candidate_review_status
 from bd_master.token_candidate_research import (
-    extract_service_interest_signals,
+    extract_service_activity_signals,
     list_token_candidate_project_observations,
     research_token_candidate,
 )
@@ -41,7 +41,7 @@ def _db_with_candidate(tmp_path):
 
 
 def test_service_phrase_extraction_is_literal_bounded_and_pipeline_scoped():
-    result = extract_service_interest_signals(
+    result = extract_service_activity_signals(
         "We provide CEX liquidity and token launch support. Merchants can accept crypto payments."
     )
     assert "cex_dex_liquidity" in result
@@ -51,9 +51,16 @@ def test_service_phrase_extraction_is_literal_bounded_and_pipeline_scoped():
     assert "market_making_hft" not in result
 
 
+def test_provider_seeking_language_is_not_recorded_as_project_activity():
+    result = extract_service_activity_signals(
+        "Example Protocol is seeking liquidity providers and a market maker for its token."
+    )
+    assert result == {}
+
+
 def test_service_phrase_extraction_rejects_unbounded_limits():
     with pytest.raises(ValueError):
-        extract_service_interest_signals("market making", max_per_pipeline=1000)
+        extract_service_activity_signals("market making", max_per_pipeline=1000)
 
 
 def test_first_party_token_research_persists_only_unqualified_observation(tmp_path, monkeypatch):
@@ -84,7 +91,7 @@ def test_first_party_token_research_persists_only_unqualified_observation(tmp_pa
     assert result["outreach_sent"] is False
     assert result["qualification_usable"] is False
     assert len(result["identity_candidates"]) == 1
-    assert set(result["service_interest_signals"]) == {"market_making_hft", "cex_dex_liquidity", "crypto_payments"}
+    assert set(result["service_activity_signals"]) == {"market_making_hft", "cex_dex_liquidity", "crypto_payments"}
 
     saved = list_token_candidate_project_observations(db)
     assert len(saved) == 1

@@ -11,17 +11,17 @@ from typing import Any
 
 _RULES = {
     "market_making_hft": {
-        "liquidity_and_trading_activity": ("market_making_or_hft_activity", 70, "explicit market-making/HFT activity"),
-        "market_quality_need": ("market_quality_need", 70, "explicit market-quality or liquidity-need disclosure"),
+        "liquidity_and_trading_activity": (("market_making_or_hft_activity", "cex_dex_liquidity_management"), 70, "explicit market-making/HFT or CEX/DEX liquidity-management activity"),
+        "market_quality_need": ("market_quality_need", 40, "first-party market-quality concern only; a reviewed market-data metric is required for service-fit promotion"),
         "professional_maturity": ("institutional_or_professional_presence", 65, "explicit professional/institutional presence"),
-        "buying_signals": ("buying_signals", 80, "explicit partnership, hiring, or expansion signal"),
+        "market_expansion_activity": ("market_expansion_activity", 80, "explicit new markets, trading pairs, listings, launches, or relevant team expansion"),
         "ability_to_pay": ("commercial_capacity", 65, "explicit commercial-capacity disclosure"),
     },
     "crypto_payments": {
         "operational_maturity": ("operational_business", 65, "explicit operating-business disclosure"),
         "payment_activity": ("verified_payment_activity", 70, "independently corroborated company payment activity"),
         "expansion_and_adoption": ("business_customer_or_merchant_focus", 65, "explicit merchant or business-customer focus"),
-        "crypto_payment_fit": ("crypto_payment_product_or_infrastructure", 75, "explicit crypto/stablecoin payment product or infrastructure fit"),
+        "crypto_payment_fit": ("payment_platform_or_checkout_activity", 75, "explicit existing payment platform or checkout activity; crypto capability still requires separate review"),
         "ability_to_pay": ("commercial_capacity", 65, "explicit commercial-capacity disclosure"),
     },
 }
@@ -60,12 +60,8 @@ def build_automated_commercial_metrics(
     usable = [item for item in evidence if isinstance(item, dict)]
     result: dict[str, dict[str, Any]] = {}
     for metric_name, (claim, base_score, rationale) in rules.items():
-        supporting = [item for item in usable if item.get("claim") == claim]
-        if metric_name == "market_quality_need" and not supporting:
-            # Legacy HFT assessments used explicit market-making activity as the
-            # source for this dimension; retain that path while preferring the
-            # dedicated market-quality claim whenever it exists.
-            supporting = [item for item in usable if item.get("claim") == "market_making_or_hft_activity"]
+        accepted_claims = {claim} if isinstance(claim, str) else set(claim)
+        supporting = [item for item in usable if item.get("claim") in accepted_claims]
         if not supporting:
             continue
         supporting.sort(

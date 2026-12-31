@@ -160,10 +160,10 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
     evidence_urls = {
         "company_identity_and_first_party_presence": "https://maker.example/about",
         "market_making_or_hft_activity": "https://maker.example/markets",
+        "market_quality_need": "https://maker.example/markets",
         "institutional_or_professional_presence": "https://registry.example/entity",
         "commercial_capacity": "https://registry.example/capacity",
-        "buying_signals": "https://maker.example/buying",
-        "external_buying_mandate": "https://maker.example/procurement",
+        "market_expansion_activity": "https://maker.example/market-expansion",
     }
     for claim, url in evidence_urls.items():
         add_evidence(repo, company.company_id, claim, url)
@@ -172,9 +172,9 @@ def test_evaluate_ready_creates_internal_submission_from_reviewed_inputs_and_is_
 
     metric_sources = {
         "liquidity_and_trading_activity": evidence_urls["market_making_or_hft_activity"],
-        "market_quality_need": evidence_urls["market_making_or_hft_activity"],
+        "market_quality_need": evidence_urls["market_quality_need"],
         "professional_maturity": evidence_urls["institutional_or_professional_presence"],
-        "buying_signals": evidence_urls["buying_signals"],
+        "market_expansion_activity": evidence_urls["market_expansion_activity"],
         "ability_to_pay": evidence_urls["commercial_capacity"],
     }
     for metric_name, source_url in metric_sources.items():
@@ -253,12 +253,10 @@ def test_evaluate_ready_excludes_unlinked_payment_activity_without_external_revi
     evidence_sources = {
         "company_identity_and_first_party_presence": "https://paymaker.example/about",
         "operational_business": "https://paymaker.example/about",
-        "crypto_payment_product_or_infrastructure": "https://paymaker.example/payments",
-        "crypto_payment_integration_intent": "https://paymaker.example/roadmap",
+        "payment_platform_or_checkout_activity": "https://paymaker.example/payments",
         "verified_payment_activity": "https://payments-registry.example/activity",
         "business_customer_or_merchant_focus": "https://registry.example/company",
         "commercial_capacity": "https://registry.example/financials",
-        "external_buying_mandate": "https://paymaker.example/procurement",
     }
     for claim, url in evidence_sources.items():
         add_evidence(repo, company.company_id, claim, url, pipeline="crypto_payments")
@@ -267,7 +265,7 @@ def test_evaluate_ready_excludes_unlinked_payment_activity_without_external_revi
         "operational_maturity": evidence_sources["operational_business"],
         "payment_activity": evidence_sources["verified_payment_activity"],
         "expansion_and_adoption": evidence_sources["business_customer_or_merchant_focus"],
-        "crypto_payment_fit": evidence_sources["crypto_payment_product_or_infrastructure"],
+        "crypto_payment_fit": evidence_sources["payment_platform_or_checkout_activity"],
         "ability_to_pay": evidence_sources["commercial_capacity"],
     }
     for metric_name, source_url in metric_sources.items():
@@ -280,9 +278,9 @@ def test_evaluate_ready_excludes_unlinked_payment_activity_without_external_revi
     assert result["evaluated_count"] == 1
     assert result["error_count"] == 0
     assert result["results"][0]["pipeline"] == "crypto_payments"
-    # The raw activity claim and its unlinked metric are excluded. The
-    # independently reviewed integration intent and other metrics can still
-    # support a buyer qualification; payment volume is not a mandatory gate.
+    # Unlinked external payment activity is excluded. Observable first-party
+    # payment-platform activity and merchant context support service-fit review;
+    # no procurement or buyer-intent evidence is required.
     assert "payment_activity" not in result["results"][0]["fresh_metric_names"]
     assert any(
         item["reason"] == "MISSING_APPROVED_EXTERNAL_PAYMENT_CORROBORATION_REVIEW"

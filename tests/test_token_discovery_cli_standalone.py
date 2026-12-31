@@ -42,8 +42,8 @@ def test_standalone_cli_attaches_pool_metrics_without_project_volume_substitutio
     assert attached == 1
     assert candidate["market_observations"]["dex_pool_liquidity_usd"] == 100_000
     assert candidate["market_observations"]["dex_pool_volume_24h_usd"] == 800_000
-    assert candidate["market_gap_assessment"]["automated_prospect_decision"]["status"] == "AUTO_QUALIFIED_PROSPECT"
-    assert candidate["market_gap_assessment"]["automated_prospect_decision"]["human_review_required"] is False
+    assert candidate["market_gap_assessment"]["automated_prospect_decision"]["status"] == "MARKET_GAP_RESEARCH_CANDIDATE"
+    assert candidate["market_gap_assessment"]["automated_prospect_decision"]["human_review_required"] is True
     assert candidate["market_gap_assessment"]["metrics_used"]["volume_24h_usd"] is None
 
 

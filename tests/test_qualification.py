@@ -15,7 +15,7 @@ def test_missing_required_claims_require_review():
 
 def test_all_required_claims_qualify():
     item = Opportunity(Pipeline.CRYPTO_PAYMENTS, evidence=[
-        evidence("crypto_payment_integration_intent"),
+        evidence("payment_platform_or_checkout_activity"),
         evidence("business_customer_or_merchant_focus", "https://example.org/customers"),
         evidence("operational_business", "https://example.net/about"),
     ])

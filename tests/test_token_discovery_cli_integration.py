@@ -117,19 +117,17 @@ def test_main_cli_attaches_official_payment_research_to_company_prospect_export(
         "company_count": 1,
     }
     payment_report = {
-        "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_COMPANY_RESEARCH",
+        "record_type": "FIRST_PARTY_PAYMENT_PLATFORM_ACTIVITY_RESEARCH",
         "company_count": 1,
         "companies": [{
             "company_name": "Example Payments",
             "official_website": "https://example.org",
-            "payment_provider_candidate": False,
-            "potential_crypto_payment_buyer": True,
-            "buyer_context_candidate": False,
-            "purchase_intent_confirmed": False,
+            "payment_platform_activity_candidate": True,
+            "crypto_payment_support_observed": False,
+            "crypto_payment_integration_fit_candidate": True,
             "qualification_effect": "NONE",
             "qualification_usable": False,
         }],
-        "purchase_intent_confirmed": False,
         "qualification_effect": "NONE",
         "qualification_usable": False,
     }
@@ -168,8 +166,8 @@ def test_main_cli_attaches_official_payment_research_to_company_prospect_export(
     assert report["safety"]["dex_market_research_enabled"] is True
     assert report["dex_market_research"]["record_type"] == "DEX_EXACT_ADDRESS_MARKET_RESEARCH"
     exported_company = report["company_prospects"]["companies"][0]
-    assert exported_company["potential_crypto_payment_buyer"] is True
-    assert exported_company["crypto_payment_research"]["purchase_intent_confirmed"] is False
+    assert exported_company["crypto_payment_integration_fit_candidate"] is True
+    assert exported_company["crypto_payment_research"]["crypto_payment_integration_fit_candidate"] is True
 
 def test_company_payment_research_is_enabled_by_default_and_can_be_skipped():
     default_args = build_parser().parse_args(["token-discovery"])
@@ -266,8 +264,8 @@ def test_token_discovery_attaches_exact_dex_pool_metrics_before_company_qualific
     assessed = captured["candidate"]["market_gap_assessment"]
     assert captured["candidate"]["market_observations"]["dex_pool_liquidity_usd"] == 100_000
     assert captured["candidate"]["market_observations"]["dex_pool_volume_24h_usd"] == 900_000
-    assert assessed["automated_prospect_decision"]["status"] == "AUTO_QUALIFIED_PROSPECT"
-    assert assessed["automated_prospect_decision"]["human_review_required"] is False
-    assert assessed["automated_prospect_decision"]["purchase_intent_confirmed"] is False
+    assert assessed["automated_prospect_decision"]["status"] == "MARKET_GAP_RESEARCH_CANDIDATE"
+    assert assessed["automated_prospect_decision"]["human_review_required"] is True
+    assert assessed["automated_prospect_decision"]["qualification_effect"] == "NONE"
     assert report["dex_market_research"]["researched_candidate_count"] == 1
     assert report["dex_market_candidates_enriched"] == 1

@@ -1,3 +1,5 @@
+import pytest
+
 from bd_master.sources.token_discovery import PublicTokenDiscovery
 
 
@@ -121,36 +123,18 @@ def test_optional_free_key_sources_are_reported_as_skipped_not_failed():
         environ={},
     ).discover(cmc_queries=("stablecoin",), gecko_pages=0)
     assert batch.source_status["coingecko_demo_api"]["status"] == "SKIPPED_LICENSE_POLICY"
+    assert batch.source_status["pumpfun_recent_tokens"]["status"] == "SKIPPED_PAID_OR_UNDOCUMENTED"
     assert batch.source_status["dextools_hotpairs"]["status"] == "SKIPPED_NOT_OPTED_IN"
     assert batch.source_status["coinmarketcap_dex_search"]["status"] == "SKIPPED_NOT_OPTED_IN"
     assert batch.source_status["geckoterminal_new_pools"]["status"] == "SKIPPED_NOT_OPTED_IN"
 
 
-def test_pumpfun_recent_tokens_preserve_only_reported_values_without_fabricating_liquidity():
-    payload = [{
-        "mint": "PumpMintABC",
-        "name": "Acme Launch",
-        "symbol": "ACME",
-        "description": "A Solana launchpad project",
-        "website": "https://acme.example",
-        "twitter": "https://x.com/acme",
-        "telegram": "https://t.me/acme",
-        "created_timestamp": 1767000000000,
-        "usd_market_cap": 125000,
-        "reply_count": 42,
-        "is_currently_live": True,
-        "complete": False,
-        "raydium_pool": None,
-    }]
-    adapter = PublicTokenDiscovery(fetch_json=lambda url: payload)
-    row = adapter.pumpfun_latest_tokens()[0]
-    assert row["chain_id"] == "solana"
-    assert row["token_address"] == "PumpMintABC"
-    assert row["project_url"] == "https://acme.example"
-    assert row["market_observations"]["pumpfun_reported_market_cap_usd"] == 125000
-    assert "liquidity_usd" not in row["market_observations"]
-    assert "volume_24h_usd" not in row["market_observations"]
-    assert row["qualification_usable"] is False
+def test_pumpfun_undocumented_frontend_feed_is_disabled_under_zero_cost_policy():
+    from bd_master.sources.token_discovery import TokenDiscoveryUnavailable
+
+    adapter = PublicTokenDiscovery(fetch_json=lambda url: pytest.fail("must not call an undocumented endpoint"))
+    with pytest.raises(TokenDiscoveryUnavailable, match="Developer API requires a paid subscription"):
+        adapter.pumpfun_latest_tokens()
 
 
 def test_coinmarketcap_free_basic_key_uses_authenticated_endpoint_without_logging_key():

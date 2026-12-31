@@ -13,6 +13,8 @@ def _metric_bundle(source_url):
         "liquidity_and_trading_activity",
         "market_quality_need",
         "professional_maturity",
+        "market_expansion_activity",
+        "ability_to_pay",
     )
     return {
         name: {
@@ -34,7 +36,7 @@ def _add(repo, company_id, pipeline, claim, source_url="https://example.com/evid
     now = datetime.now(timezone.utc).isoformat()
     excerpt = (
         "The company plans to integrate stablecoin payments into its merchant checkout."
-        if claim == "crypto_payment_integration_intent"
+        if claim == "payment_platform_or_checkout_activity"
         else f"Reviewed excerpt supporting {claim}"
     )
     with repo._connect() as connection:
@@ -107,9 +109,10 @@ def test_hft_payload_uses_only_pipeline_scoped_reviewed_evidence(tmp_path):
     for claim in (
         "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
+        "market_quality_need",
         "institutional_or_professional_presence",
         "commercial_capacity",
-        "external_buying_mandate",
+        "market_expansion_activity",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
     _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control", "https://exchange-registry.example/account")
@@ -154,8 +157,7 @@ def test_crypto_payment_pipeline_requires_its_own_explicit_claims(tmp_path):
     for claim in (
         "company_identity_and_first_party_presence",
         "operational_business",
-        "crypto_payment_product_or_infrastructure",
-        "crypto_payment_integration_intent",
+        "payment_platform_or_checkout_activity",
         "business_customer_or_merchant_focus",
         "commercial_capacity",
     ):
@@ -224,9 +226,10 @@ def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsy
     for claim in (
         "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
+        "market_quality_need",
         "institutional_or_professional_presence",
         "commercial_capacity",
-        "external_buying_mandate",
+        "market_expansion_activity",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
     _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control", "https://exchange-registry.example/account")
@@ -244,7 +247,7 @@ def test_cli_builds_and_persists_decision_from_reviewed_evidence(tmp_path, capsy
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "QUALIFIED_HIGH"
     assert result["submission_eligible"] is True
-    assert result["evidence_records_used"] == 7
+    assert result["evidence_records_used"] == 8
     assert len(repo.list_submissions("market_making_hft")) == 1
 
 
@@ -292,7 +295,7 @@ def test_stale_commercial_metrics_are_excluded_and_do_not_qualify(tmp_path):
     )
     decision = evaluate_candidate(payload)
     assert payload["commercial_metrics"] == {}
-    assert len(payload["stale_metrics"]) == 3
+    assert len(payload["stale_metrics"]) == 5
     assert decision.status == "MONITOR"
     assert decision.submission_eligible is False
 
@@ -417,14 +420,14 @@ def test_unreviewed_crypto_payment_assessment_cannot_satisfy_reviewed_gate(tmp_p
     repo.save_company(company, actor="reviewer")
     now = datetime.now(timezone.utc)
     repo.save_crypto_payment_assessment(company.company_id, {
-        "record_type": "FIRST_PARTY_CRYPTO_PAYMENT_ACTIVITY_CANDIDATE",
+        "record_type": "FIRST_PARTY_PAYMENT_PLATFORM_ACTIVITY_CANDIDATE",
         "source_url": "https://example.com/payments",
         "page_title": "Example Pay",
         "retrieved_at": now.isoformat(),
-        "assessment": "DIRECT_PAYMENT_LANGUAGE_FOUND",
+        "assessment": "PAYMENT_PLATFORM_CRYPTO_SUPPORT_NOT_OBSERVED_REQUIRES_REVIEW",
         "review_status": "UNREVIEWED",
         "qualification_usable": False,
-        "findings": [{"claim": "crypto_payment_product_or_infrastructure"}],
+        "findings": [{"activity_category": "PAYMENT_PLATFORM_OR_CHECKOUT_ACTIVITY"}],
     })
     payload = build_reviewed_evidence_payload(
         repo, company.company_id, "crypto_payments", {}, as_of=now,
@@ -503,3 +506,40 @@ def test_metric_with_invalid_source_url_is_excluded(tmp_path):
 
     assert payload["commercial_metrics"] == {}
     assert payload["stale_metrics"][0]["reason"] == "INVALID_METRIC_SOURCE_URL"
+
+def test_cex_dex_liquidity_activity_satisfies_market_activity_check_without_hft_requirement(tmp_path):
+    repo = SQLiteRepository(tmp_path / "cex-dex-activity.sqlite3")
+    company = Company("Example Exchange", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    _add(repo, company.company_id, "market_making_hft",
+         "company_identity_and_first_party_presence")
+    _add(repo, company.company_id, "market_making_hft",
+         "cex_dex_liquidity_management", "https://example.com/liquidity")
+    _add(repo, company.company_id, "market_making_hft",
+         "institutional_or_professional_presence", "https://regulator.example/registry")
+    _add(repo, company.company_id, "market_making_hft",
+         "commercial_capacity", "https://regulator.example/capacity")
+    metrics = {
+        "liquidity_and_trading_activity": {
+            "value": 70, "source_url": "https://example.com/liquidity",
+            "observed_at": "2026-12-23T10:00:00+00:00",
+            "method": "Explicit CEX/DEX liquidity-management activity",
+        },
+        "professional_maturity": {
+            "value": 65, "source_url": "https://regulator.example/registry",
+            "observed_at": "2026-12-23T10:00:00+00:00",
+            "method": "Explicit professional-market presence",
+        },
+        "ability_to_pay": {
+            "value": 65, "source_url": "https://regulator.example/capacity",
+            "observed_at": "2026-12-23T10:00:00+00:00",
+            "method": "Explicit commercial-capacity evidence",
+        },
+    }
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", metrics,
+    )
+    assert payload["hard_checks"]["active_market_activity"] == "PASS"
+    assert any(item["claim"] == "cex_dex_liquidity_management" for item in payload["evidence"])
+    decision = evaluate_candidate(payload)
+    assert decision.status != "REJECTED"

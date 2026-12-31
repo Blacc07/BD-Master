@@ -569,9 +569,8 @@ def research_candidate(database_path: str, candidate_id: int, *, persist: bool =
                 website,
                 max_per_category=1,
                 include_categories=[
-                    "market_activity", "payment_infrastructure", "buying_mandates",
+                    "market_activity", "payment_infrastructure",
                 ],
-                category_limits={"buying_mandates": 2},
             )
             for category, records in related_page_research.get("pages", {}).items():
                 for record in records:

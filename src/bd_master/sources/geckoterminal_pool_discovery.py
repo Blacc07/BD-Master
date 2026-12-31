@@ -1,6 +1,6 @@
 """GeckoTerminal public new/trending pool discovery for the priority chains.
 
-Pool visibility is a research signal, not proof of issuer ownership or buyer intent.
+Pool visibility is a research signal, not proof of issuer ownership or service fit.
 The public API is beta and rate-limited; callers must keep requests bounded.
 """
 from __future__ import annotations
@@ -116,7 +116,6 @@ class GeckoTerminalPoolDiscovery:
                         "quote_token_price_usd": attrs.get("quote_token_price_usd"),
                         "discovery_signals": [],
                         "signal_sources": [],
-                        "commercial_buying_intent": False,
                         "qualification_status": "REVIEW_REQUIRED",
                         "interpretation": "NEW_OR_TRENDING_DEX_POOL_VISIBILITY_ONLY",
                     })

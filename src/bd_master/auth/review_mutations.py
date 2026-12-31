@@ -645,17 +645,19 @@ def create_pipeline_evidence(
 
     selected_pipeline = Pipeline(pipeline).value
     shared_claims = {
-        "buying_signals", "commercial_capacity", "external_buying_mandate", "retail_only_signal",
+        "market_expansion_activity", "commercial_capacity", "retail_only_signal",
         "consumer_only_signal", "unsupported_entity", "operational_business",
     }
     pipeline_claims = (
         shared_claims | {
-            "market_making_or_hft_activity", "institutional_or_professional_presence",
+            "market_making_or_hft_activity", "market_making_activity", "hft_activity",
+            "cex_dex_liquidity_management", "institutional_or_professional_presence",
             "market_quality_need", "company_exchange_symbol_attribution",
         }
         if selected_pipeline == Pipeline.MARKET_MAKING_HFT.value
         else shared_claims | {
-            "crypto_payment_product_or_infrastructure",
+            "crypto_payment_product_or_infrastructure", "payment_platform_or_checkout_activity",
+            "crypto_payment_integration_intent",
             "business_customer_or_merchant_focus",
         }
     )

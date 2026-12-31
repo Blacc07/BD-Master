@@ -291,8 +291,7 @@ class PriorityChainDexResearch:
                     "links": [], "discovery_signals": [],
                     "signal_sources": {},
                     "discovery_signal_interpretation": "NEW_OR_TRENDING_POOL_VISIBILITY_ONLY",
-                    "commercial_buying_intent": False,
-                    "qualification_status": "REVIEW_REQUIRED",
+                            "qualification_status": "REVIEW_REQUIRED",
                     "discovery_providers": ["geckoterminal"],
                 }
                 candidates.append(candidate)
@@ -692,7 +691,7 @@ class PriorityChainDexResearch:
                     "missing_requirements": [
                         "verified project and issuer identity",
                         "first-party evidence linking issuer to exact token contract",
-                        "independent commercial buying signal or plausible market-making need",
+                        "independent market-quality evidence or a corroborated service-fit hypothesis",
                         "commercial capacity evidence",
                         "relevant public decision-maker",
                     ],

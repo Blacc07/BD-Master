@@ -1,3 +1,5 @@
+> **Legacy research archive — not a BD Master qualification input.** This dossier was written under an external buyer-intent/procurement-led approach that has been retired. Its procurement classifications, buyer counts, mandate status and next-step recommendations must not be used as product requirements, qualification gates, lead scores or current prospect claims. Current qualification is based only on observable company, market and product activity under the activity-based service-fit rules in `docs/commercial-service-targets.md` and `docs/real-prospect-shadow-trial.md`.
+
 # BD Master — commercial target dossiers
 **Review date:** 2026-12-28  
 **Purpose:** evidence-led pursuit planning for HFT, market making, CEX/DEX liquidity management and crypto-payment integration.  

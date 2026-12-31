@@ -933,49 +933,6 @@ CREATE TABLE IF NOT EXISTS contact_channels (
 CREATE INDEX IF NOT EXISTS idx_contact_channels_company
     ON contact_channels(company_id,review_status);
 
-CREATE TABLE IF NOT EXISTS procurement_events (
-    procurement_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    company_id TEXT NOT NULL REFERENCES companies(company_id),
-    service_id TEXT NOT NULL CHECK(service_id IN (
-        'hft-market-making','cex-dex-liquidity-management',
-        'crypto-payment-infrastructure'
-    )),
-    procurement_title TEXT NOT NULL,
-    procurement_type TEXT NOT NULL,
-    procurement_status TEXT NOT NULL CHECK(procurement_status IN (
-        'OPEN_RFP','OPEN_TENDER','ACTIVE_VENDOR_SELECTION',
-        'EXPLICIT_EXTERNAL_PARTNER_SEARCH','MANDATE_AUTHORIZED_CONTINGENT',
-        'NEED_IDENTIFIED_NO_PROCUREMENT','INFERRED_NEED','EXISTING_PROVIDER',
-        'PROCUREMENT_CLOSED','PROCUREMENT_CANCELLED','HISTORICAL','UNKNOWN'
-    )),
-    buying_intent_class TEXT NOT NULL CHECK(buying_intent_class IN (
-        'ACTIVE_PROCUREMENT','EXPLICIT_NEED','MANDATE_AUTHORIZED_CONTINGENT',
-        'STRONG_TRIGGER','INFERRED_NEED','EXISTING_PROVIDER','HISTORICAL_NEED',
-        'NO_DEMONSTRATED_NEED','UNKNOWN'
-    )),
-    buyer_entity TEXT,
-    requested_deliverables TEXT,
-    external_provider_required INTEGER CHECK(external_provider_required IN (0,1)),
-    budget_amount TEXT,
-    budget_currency TEXT,
-    budget_status TEXT,
-    submission_deadline TEXT,
-    source_url TEXT NOT NULL,
-    supporting_excerpt TEXT NOT NULL,
-    publication_date TEXT,
-    last_verified_at TEXT NOT NULL,
-    source_attribution_verified INTEGER NOT NULL DEFAULT 0
-        CHECK(source_attribution_verified IN (0,1)),
-    review_status TEXT NOT NULL DEFAULT 'UNREVIEWED'
-        CHECK(review_status='UNREVIEWED'),
-    qualification_effect TEXT NOT NULL DEFAULT 'NONE'
-        CHECK(qualification_effect='NONE'),
-    procurement_json TEXT NOT NULL,
-    UNIQUE(company_id,service_id,source_url,procurement_title)
-);
-CREATE INDEX IF NOT EXISTS idx_procurement_company_service
-    ON procurement_events(company_id,service_id,procurement_status,last_verified_at);
-
 CREATE TABLE IF NOT EXISTS commercial_signals (
     signal_record_id INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id TEXT NOT NULL REFERENCES companies(company_id),
@@ -984,10 +941,11 @@ CREATE TABLE IF NOT EXISTS commercial_signals (
         'crypto-payment-infrastructure'
     )),
     signal_type TEXT NOT NULL CHECK(signal_type IN (
-        'PROCUREMENT','EXTERNAL_PARTNER_REQUEST','TREASURY_AUTHORIZATION',
-        'GOVERNANCE_DISCUSSION','OPERATIONAL_PROBLEM','FUNDING','EXPANSION',
+        'MARKET_QUALITY_OBSERVATION','MARKET_EXPANSION','HFT_ACTIVITY',
+        'MARKET_MAKING_ACTIVITY','CEX_DEX_LIQUIDITY_ACTIVITY',
+        'PAYMENT_PLATFORM_ACTIVITY','CRYPTO_PAYMENT_SUPPORT','FUNDING',
         'HIRING','LEADERSHIP_CHANGE','PRODUCT_LAUNCH','EXISTING_PROVIDER',
-        'PROVIDER_TERMINATION','LISTING_ANNOUNCEMENT','INTERNAL_CAPABILITY_BUILD'
+        'PROVIDER_TERMINATION','INTERNAL_CAPABILITY_BUILD'
     )),
     event_time TEXT,
     observed_at TEXT NOT NULL,
@@ -1043,12 +1001,6 @@ BEGIN SELECT RAISE(ABORT, 'contact channel observations are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS trg_contact_channels_no_delete
 BEFORE DELETE ON contact_channels
 BEGIN SELECT RAISE(ABORT, 'contact channel observations cannot be deleted'); END;
-CREATE TRIGGER IF NOT EXISTS trg_procurement_events_no_update
-BEFORE UPDATE ON procurement_events
-BEGIN SELECT RAISE(ABORT, 'procurement observations are immutable'); END;
-CREATE TRIGGER IF NOT EXISTS trg_procurement_events_no_delete
-BEFORE DELETE ON procurement_events
-BEGIN SELECT RAISE(ABORT, 'procurement observations cannot be deleted'); END;
 CREATE TRIGGER IF NOT EXISTS trg_commercial_signals_no_update
 BEFORE UPDATE ON commercial_signals
 BEGIN SELECT RAISE(ABORT, 'commercial signal observations are immutable'); END;

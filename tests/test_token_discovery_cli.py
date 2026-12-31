@@ -44,7 +44,7 @@ def test_json_export_refuses_symlink_even_with_overwrite(tmp_path):
     assert target.read_text(encoding="utf-8") == "keep"
 
 
-def test_cli_sorts_and_summarizes_automatically_qualified_prospects(monkeypatch, tmp_path, capsys):
+def test_cli_sorts_and_summarizes_human_review_market_gap_candidates(monkeypatch, tmp_path, capsys):
     import json
     from types import SimpleNamespace
     from bd_master import token_discovery_cli as cli
@@ -54,7 +54,7 @@ def test_cli_sorts_and_summarizes_automatically_qualified_prospects(monkeypatch,
             "token_symbol": "LOW",
             "market_gap_assessment": {
                 "automated_prospect_decision": {
-                    "status": "AUTO_QUALIFIED_PROSPECT",
+                    "status": "MARKET_GAP_RESEARCH_CANDIDATE",
                     "priority_score": 62,
                     "priority_band": "MEDIUM",
                 }
@@ -64,7 +64,7 @@ def test_cli_sorts_and_summarizes_automatically_qualified_prospects(monkeypatch,
             "token_symbol": "HIGH",
             "market_gap_assessment": {
                 "automated_prospect_decision": {
-                    "status": "AUTO_QUALIFIED_PROSPECT",
+                    "status": "MARKET_GAP_RESEARCH_CANDIDATE",
                     "priority_score": 88,
                     "priority_band": "HIGH",
                 }
@@ -88,9 +88,10 @@ def test_cli_sorts_and_summarizes_automatically_qualified_prospects(monkeypatch,
     assert [item.get("token_symbol") for item in report["candidates"]] == [
         "HIGH", "LOW", "UNASSESSED",
     ]
-    assert report["auto_qualified_prospect_count"] == 2
+    assert report["market_gap_research_candidate_count"] == 2
     assert report["priority_band_counts"] == {"HIGH": 1, "MEDIUM": 1, "LOW": 0}
-    assert report["safety"]["market_gap_prospect_qualification_automatic"] is True
+    assert report["safety"]["market_gap_prospect_qualification_automatic"] is False
+    assert report["safety"]["human_review_required"] is True
     assert report["safety"]["qualification_usable"] is False
     assert report["company_prospects"]["company_count"] == 0
 
@@ -251,29 +252,37 @@ def test_company_prospect_csv_export_preserves_nested_evidence_and_refuses_overw
     report = {"companies": [{
         "company_name": "Example Protocol",
         "official_website": "https://example.org",
-        "company_prospect_status": "AUTO_QUALIFIED_COMPANY_PROSPECT",
+        "company_prospect_status": "MARKET_GAP_RESEARCH_CANDIDATE",
         "company_identity_status": "UNREVIEWED_FIRST_PARTY_JSONLD_IDENTITY_CANDIDATE",
         "identity_candidate_id": 12,
         "domain_candidate_id": 7,
         "candidate_domain": "example.org",
         "source_pipeline": "crypto_payments",
         "identity_evidence": {"source_type": "SCHEMA_ORG_ORGANIZATION_JSON_LD"},
-        "priority_score": 88,
-        "priority_band": "HIGH",
-        "auto_qualified_token_count": 1,
-        "service_research_priority_score": 80,
-        "service_research_priority_band": "HIGH",
-        "explicit_service_buyer_candidate": True,
+        "priority_score": 73,
+        "priority_score_basis": "TOKEN_MARKET_GAP_TRIAGE_SCORE_ONLY; human review is mandatory",
+        "priority_band": "MEDIUM",
+        "market_gap_research_candidate_count": 1,
+        "human_review_required": True,
+        "service_research_priority_score": 40,
+        "service_research_priority_band": "MEDIUM",
+        "activity_based_service_fit_candidate": True,
         "service_provider_or_competitor_candidate": False,
-        "service_opportunity_research": {"explicit_crypto_payment_buyer_candidate": True},
-        "business_weaknesses": [{"signal_code": "LOW_LIQUIDITY"}],
-        "matched_service_opportunities": ["DEX_LIQUIDITY_MANAGEMENT"],
+        "hft_activity_observed": False,
+        "market_making_activity_observed": False,
+        "market_quality_concern_observed": False,
+        "payment_platform_activity_observed": True,
+        "crypto_payment_support_not_observed_in_reviewed_pages": True,
+        "service_opportunity_research": {"activity_based_service_fit_candidate": True},
+        "business_weaknesses": [{"signal_code": "FIRST_PARTY_LIQUIDITY_QUALITY_CONCERN"}],
+        "matched_service_opportunities": ["CRYPTO_PAYMENT_SUPPORT_NOT_OBSERVED_REQUIRES_REVIEW"],
         "contact_channels": [{"channel": "X", "url": "https://x.com/example"}],
         "attribution_evidence": [{"source_page_url": "https://example.org/token"}],
-        "purchase_intent_confirmed": False,
+        "crypto_payment_research": [{"activity": "merchant_checkout"}],
         "decision_maker_found": False,
         "qualification_effect": "NONE",
         "qualification_usable": False,
+        "outreach_sent": False,
     }]}
     target = tmp_path / "companies.csv"
     write_company_prospects_csv(target, report)
@@ -283,9 +292,10 @@ def test_company_prospect_csv_export_preserves_nested_evidence_and_refuses_overw
     assert row["identity_candidate_id"] == "12"
     assert row["source_pipeline"] == "crypto_payments"
     assert json.loads(row["identity_evidence"])["source_type"] == "SCHEMA_ORG_ORGANIZATION_JSON_LD"
-    assert row["service_research_priority_score"] == "80"
-    assert json.loads(row["service_opportunity_research"])["explicit_crypto_payment_buyer_candidate"] is True
-    assert json.loads(row["business_weaknesses"])[0]["signal_code"] == "LOW_LIQUIDITY"
+    assert row["service_research_priority_score"] == "40"
+    assert row["human_review_required"] == "True"
+    assert json.loads(row["service_opportunity_research"])["activity_based_service_fit_candidate"] is True
+    assert json.loads(row["business_weaknesses"])[0]["signal_code"] == "FIRST_PARTY_LIQUIDITY_QUALITY_CONCERN"
     assert json.loads(row["contact_channels"])[0]["channel"] == "X"
     with pytest.raises(FileExistsError):
         write_company_prospects_csv(target, report)
@@ -294,3 +304,14 @@ def test_company_prospect_csv_export_preserves_nested_evidence_and_refuses_overw
 def test_token_discovery_parser_exposes_company_prospect_csv_export():
     args = build_parser().parse_args(["--company-prospects-csv", "companies.csv"])
     assert args.company_prospects_csv == "companies.csv"
+
+def test_commercial_cli_does_not_expose_procurement_discovery():
+    import pytest
+    from bd_master.__main__ import build_parser
+
+    parser = build_parser()
+    with pytest.raises(SystemExit):
+        parser.parse_args([
+            "commercial-intelligence", "procurement-discover", "company-123",
+            "--opportunity-type", "crypto_payments_integration",
+        ])

@@ -407,7 +407,6 @@ class DexScreenerTokenDiscovery:
                     "discovery_signals": [],
                     "signal_sources": {},
                     "discovery_signal_interpretation": "PROMOTIONAL_OR_PROFILE_VISIBILITY_ONLY",
-                    "commercial_buying_intent": False,
                     "qualification_status": "REVIEW_REQUIRED",
                 })
                 if endpoint_name not in row["discovery_signals"]:

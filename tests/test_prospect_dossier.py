@@ -161,9 +161,9 @@ def test_dossier_preserves_first_party_claim_excerpt_as_unreviewed_evidence_obse
         "independent_corroboration": False,
         "qualification_effect": "NONE",
         "claims": [{
-            "claim": "buying_signals",
-            "matched_phrase": "seeking liquidity providers",
-            "excerpt": "Example Protocol is seeking liquidity providers for its token markets.",
+            "claim": "market_expansion_activity",
+            "matched_phrase": "market expansion activity",
+            "excerpt": "Example Protocol is expanding its trading pairs and adding new venues.",
         }],
     }]
     dossier = build_prospect_dossier(data)
@@ -171,8 +171,8 @@ def test_dossier_preserves_first_party_claim_excerpt_as_unreviewed_evidence_obse
         item for item in dossier["evidence_observations"]
         if item["category"] == "FIRST_PARTY_COMMERCIAL_DISCLOSURE"
     )
-    assert observation["metric"] == "buying_signals"
-    assert observation["value"] == "Example Protocol is seeking liquidity providers for its token markets."
+    assert observation["metric"] == "market_expansion_activity"
+    assert observation["value"] == "Example Protocol is expanding its trading pairs and adding new venues."
     assert observation["source_url"] == "https://example.org/markets"
     assert observation["review_status"] == "UNREVIEWED_FIRST_PARTY_DISCLOSURE"
     assert observation["independent_corroboration"] is False

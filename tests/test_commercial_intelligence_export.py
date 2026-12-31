@@ -6,7 +6,7 @@ from bd_master.exports.commercial_intelligence import export_commercial_intellig
 from bd_master.models import Company
 
 
-def test_export_brief_combines_procurement_people_and_contacts(tmp_path):
+def test_export_brief_combines_public_roles_contacts_and_activity(tmp_path):
     repo = SQLiteRepository(tmp_path / "brief.sqlite3")
     company = Company("Example Protocol", "https://example.org")
     repo.save_company(company)
@@ -26,30 +26,28 @@ def test_export_brief_combines_procurement_people_and_contacts(tmp_path):
         "source_excerpt": "Use this form for business partnerships.",
         "verification_status": "PUBLISHED_BY_COMPANY",
     }])
-    repo.save_procurement_candidate({
+    repo.save_commercial_signal_candidate({
         "company_id": company.company_id,
         "service_id": "crypto-payment-infrastructure",
-        "title": "Payment processor RFP",
-        "procurement_status": "OPEN_RFP",
-        "source_url": "https://example.org/rfp",
-        "excerpt": "External payment processors are invited to submit proposals.",
+        "signal_type": "PAYMENT_PLATFORM_ACTIVITY",
         "observed_at": "2026-12-30T12:00:00+00:00",
-        "source_verified": True,
-        "company_attribution_verified": True,
-        "service_attribution_verified": True,
-        "opportunity_type": "crypto_payments_integration",
+        "source_url": "https://example.org/payments",
+        "source_excerpt": "The platform operates merchant checkout.",
+        "interpretation": "First-party payment-platform activity; integration fit requires review.",
+        "entity_attribution": "COMPANY_VERIFIED",
     })
     destination = tmp_path / "exports" / "brief.csv"
     result = export_commercial_intelligence_brief(repo, company.company_id, destination)
-    assert result["rows_written"] == 1
+    assert result["rows_written"] == 3
     with destination.open(encoding="utf-8", newline="") as handle:
-        row = next(csv.DictReader(handle))
-    assert row["company_name"] == "Example Protocol"
-    assert "Ada Example" in row["decision_makers"]
-    assert "https://www.linkedin.com/in/ada-example" in row["decision_maker_profiles"]
-    assert "OFFICIAL_CONTACT_FORM" in row["public_contact_channels"]
-    assert row["procurement_status"] == "OPEN_RFP"
-    assert row["outreach_sent"] == "false"
+        rows = list(csv.DictReader(handle))
+    payment = next(row for row in rows if row["service_id"] == "crypto-payment-infrastructure")
+    assert payment["company_name"] == "Example Protocol"
+    assert "Ada Example" in payment["decision_makers"]
+    assert "https://www.linkedin.com/in/ada-example" in payment["decision_maker_profiles"]
+    assert "OFFICIAL_CONTACT_FORM" in payment["public_contact_channels"]
+    assert "PAYMENT_PLATFORM_ACTIVITY" in payment["commercial_signals"]
+    assert payment["outreach_sent"] == "false"
 
 
 def test_export_brief_refuses_to_overwrite_existing_file(tmp_path):
@@ -61,27 +59,6 @@ def test_export_brief_refuses_to_overwrite_existing_file(tmp_path):
     with pytest.raises(FileExistsError):
         export_commercial_intelligence_brief(repo, company.company_id, destination)
     assert destination.read_text(encoding="utf-8") == "preserve me"
-
-
-def test_procurement_candidate_rejects_opportunity_service_mismatch(tmp_path):
-    repo = SQLiteRepository(tmp_path / "procurement-mismatch.sqlite3")
-    company = Company("Example Protocol", "https://example.org")
-    repo.save_company(company)
-    with pytest.raises(ValueError, match="belong to the selected service"):
-        repo.save_procurement_candidate({
-            "company_id": company.company_id,
-            "service_id": "crypto-payment-infrastructure",
-            "title": "Market maker RFP",
-            "procurement_status": "OPEN_RFP",
-            "source_url": "https://example.org/rfp",
-            "excerpt": "External providers are invited to submit proposals.",
-            "observed_at": "2026-12-30T12:00:00+00:00",
-            "source_verified": True,
-            "company_attribution_verified": True,
-            "service_attribution_verified": True,
-            "opportunity_type": "hft",
-        })
-
 
 
 def test_export_brief_includes_source_backed_cross_company_role_history(tmp_path):
@@ -112,8 +89,9 @@ def test_export_brief_includes_source_backed_cross_company_role_history(tmp_path
     destination = tmp_path / "brief-history.csv"
     export_commercial_intelligence_brief(repo, company.company_id, destination)
     with destination.open(encoding="utf-8", newline="") as handle:
-        row = next(csv.DictReader(handle))
-    assert "Second Protocol" in row["decision_maker_role_history"]
-    assert "Founder and CEO" in row["decision_maker_role_history"]
-    assert "UNKNOWN" in row["decision_maker_role_history"]
-    assert "start unknown" in row["decision_maker_role_history"]
+        rows = list(csv.DictReader(handle))
+    payment = next(row for row in rows if row["service_id"] == "crypto-payment-infrastructure")
+    assert "Second Protocol" in payment["decision_maker_role_history"]
+    assert "Founder and CEO" in payment["decision_maker_role_history"]
+    assert "UNKNOWN" in payment["decision_maker_role_history"]
+    assert "start unknown" in payment["decision_maker_role_history"]

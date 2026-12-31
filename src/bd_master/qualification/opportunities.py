@@ -11,13 +11,25 @@ OPPORTUNITY_RULES = {
             "Market-making and liquidity partnership",
             "The company explicitly describes market-making, HFT, or liquidity provision.",
         ),
+        "market_making_activity": (
+            "Market-making service opportunity",
+            "The company explicitly describes market-making or liquidity provision as an activity.",
+        ),
+        "hft_activity": (
+            "High-frequency trading and execution opportunity",
+            "The company explicitly describes high-frequency or low-latency trading activity.",
+        ),
+        "cex_dex_liquidity_management": (
+            "CEX/DEX liquidity management opportunity",
+            "The company explicitly describes liquidity management for centralized or decentralized exchanges.",
+        ),
         "institutional_or_professional_presence": (
             "Institutional market-access partnership",
             "The evidence indicates professional or institutional market activity.",
         ),
-        "buying_signals": (
-            "Liquidity expansion or venue-partnership opportunity",
-            "The source contains an explicit partnership, expansion, or buying signal.",
+        "market_expansion_activity": (
+            "Market expansion and new-venue activity",
+            "The source records new markets, trading pairs, expansion, or relevant trading-team hiring.",
         ),
         "commercial_capacity": (
             "Commercial-scale partnership",
@@ -25,9 +37,9 @@ OPPORTUNITY_RULES = {
         ),
     },
     "crypto_payments": {
-        "crypto_payment_integration_intent": (
-            "Crypto payment integration buyer opportunity",
-            "The company explicitly indicates an intention to add crypto or stablecoin payment methods to its platform.",
+        "payment_platform_or_checkout_activity": (
+            "Crypto payment integration fit for an existing payment platform",
+            "The company operates payment or checkout infrastructure. Whether crypto payment support is absent must be checked separately against reviewed product documentation.",
         ),
         "crypto_payment_product_or_infrastructure": (
             "Crypto and stablecoin payment infrastructure",

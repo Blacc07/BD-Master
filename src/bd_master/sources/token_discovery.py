@@ -1,9 +1,8 @@
 """Free, read-only multi-source token/project discovery.
 
-The Pump.fun recent-token adapter is adapted from IsobaraSAM/DexHunter (MIT);
-its fabricated liquidity and volume estimates are intentionally not carried over.
-Normalizes public discovery feeds into research candidates. This module deliberately does not resolve legal entities, infer
-beneficial ownership, score commercial need, or qualify a prospect.
+Normalizes verified public discovery feeds into research candidates. This
+module does not resolve legal entities, infer beneficial ownership, score
+commercial need, or qualify a prospect.
 """
 from __future__ import annotations
 
@@ -25,7 +24,6 @@ DEXSCREENER_BASE = "https://api.dexscreener.com"
 GECKOTERMINAL_BASE = "https://api.geckoterminal.com/api/v2"
 CMC_BASE = "https://pro-api.coinmarketcap.com"
 DEXTOOLS_BASE = "https://public-api.dextools.io/v3"
-PUMPFUN_BASE = "https://frontend-api.pump.fun"
 DEFAULT_CMC_QUERIES = ("stablecoin", "payment", "exchange", "liquidity")
 DEXTOOLS_CHAINS = ("ether", "bsc", "solana", "base", "arbitrum")
 USER_AGENT = "BD-Master-PublicResearch/0.2"
@@ -64,7 +62,7 @@ def _fetch_json(url: str, *, headers: dict | None = None, max_attempts: int = 3)
         safe_port = False
     if parsed.scheme != "https" or parsed.hostname not in {
         "api.dexscreener.com", "api.geckoterminal.com",
-        "pro-api.coinmarketcap.com", "public-api.dextools.io", "frontend-api.pump.fun", "api.binance.com", "api.exchange.coinbase.com",
+        "pro-api.coinmarketcap.com", "public-api.dextools.io", "api.binance.com", "api.exchange.coinbase.com",
     } or parsed.username or parsed.password or not safe_port:
         raise ValueError("Only approved public discovery API hosts are allowed")
     request_headers = {
@@ -215,48 +213,12 @@ class PublicTokenDiscovery:
         return self._fetch_json_with_headers(url, headers)
 
     def pumpfun_latest_tokens(self) -> list[dict]:
-        """Read Pump.fun's public recent-token feed; never synthesize market metrics."""
-        url = f"{PUMPFUN_BASE}/coins?limit=40&sort=last_trade_timestamp"
-        rows = _items(self._get(url))
-        return [self._normalize_pumpfun_token(row, url) for row in rows]
-
-    @staticmethod
-    def _normalize_pumpfun_token(row: dict, source_url: str) -> dict:
-        address = _text(row.get("mint") or row.get("address"), 200)
-        links = []
-        website = _text(row.get("website"), 2_000)
-        if website and website.startswith("https://"):
-            links.append({"type": "website", "label": None, "url": website})
-        twitter = _text(row.get("twitter"), 500)
-        if twitter and twitter.startswith("https://"):
-            links.append({"type": "twitter", "label": None, "url": twitter})
-        telegram = _text(row.get("telegram"), 500)
-        if telegram and telegram.startswith("https://"):
-            links.append({"type": "telegram", "label": None, "url": telegram})
-        launchpad_url = f"https://pump.fun/coin/{address}" if address else None
-        return {
-            "chain_id": "solana",
-            "token_address": address,
-            "token_name": _text(row.get("name"), 160),
-            "token_symbol": _text(row.get("symbol"), 40),
-            "project_url": website,
-            "description": _text(row.get("description"), 2_000),
-            "links": links,
-            "signals": ["pumpfun_recent_token"],
-            "source_urls": [source_url],
-            "market_observations": {
-                "launchpad_url": launchpad_url,
-                "created_timestamp": _nonnegative(row.get("created_timestamp")),
-                "pumpfun_reported_market_cap_usd": _nonnegative(row.get("usd_market_cap")),
-                "reply_count": _nonnegative(row.get("reply_count")),
-                "is_currently_live": row.get("is_currently_live")
-                    if isinstance(row.get("is_currently_live"), bool) else None,
-                "complete": row.get("complete") if isinstance(row.get("complete"), bool) else None,
-                "raydium_pool": _text(row.get("raydium_pool"), 200),
-            },
-            "qualification_usable": False,
-            "qualification_warning": "Pump.fun launchpad presence and its reported market-cap field do not establish independent market metrics, company identity, or market-making demand.",
-        }
+        """Reject the undocumented frontend feed; the official developer API is paid."""
+        raise TokenDiscoveryUnavailable(
+            "Pump.fun has no documented free token-market discovery endpoint; "
+            "its official Developer API requires a paid subscription and is not used "
+            "under BD Master's zero-cost policy."
+        )
 
     def dexscreener_profiles(self) -> list[dict]:
         url = f"{DEXSCREENER_BASE}/token-profiles/latest/v1"
@@ -373,7 +335,7 @@ class PublicTokenDiscovery:
                 "fee": _nonnegative(row.get("fee")),
             },
             "qualification_usable": False,
-            "qualification_warning": "DEXTools hot-pair ranking is a market activity observation, not evidence of buyer intent.",
+            "qualification_warning": "DEXTools hot-pair ranking is a market activity observation, not evidence of service need.",
         }
 
     @staticmethod
@@ -393,7 +355,7 @@ class PublicTokenDiscovery:
                 "boost_total_amount": _nonnegative(row.get("totalAmount")),
             },
             "qualification_usable": False,
-            "qualification_warning": "Token discovery and paid boosts are research signals, not proof of company identity, buying intent, or service need.",
+            "qualification_warning": "Token discovery and paid boosts are research signals, not proof of company identity or service need.",
         }
 
     @staticmethod
@@ -421,7 +383,7 @@ class PublicTokenDiscovery:
                 "pair_created_at_ms": _nonnegative(row.get("pairCreatedAt")),
             },
             "qualification_usable": False,
-            "qualification_warning": "DEX pair metrics are venue observations; they do not establish company ownership, account control, or procurement intent.",
+            "qualification_warning": "DEX pair metrics are venue observations; they do not establish company ownership, account control, or service need.",
         }
         return candidate
 
@@ -598,8 +560,14 @@ class PublicTokenDiscovery:
     ) -> DiscoveryBatch:
         """Run free and optional free-tier sources; preserve partial success and deduplicate."""
         batch = DiscoveryBatch()
+        batch.source_status["pumpfun_recent_tokens"] = {
+            "status": "SKIPPED_PAID_OR_UNDOCUMENTED",
+            "reason": (
+                "The official Pump.fun Developer API is paid and its documented scope "
+                "does not provide a free token-market feed; the undocumented frontend route is disabled."
+            ),
+        }
         jobs = [
-            ("pumpfun_recent_tokens", self.pumpfun_latest_tokens),
             ("dexscreener_profiles", self.dexscreener_profiles),
             ("dexscreener_latest_boosts", self.dexscreener_latest_boosts),
             ("dexscreener_top_boosts", self.dexscreener_top_boosts),

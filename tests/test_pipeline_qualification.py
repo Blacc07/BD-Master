@@ -21,7 +21,7 @@ def test_repository_manual_qualification_actor_label_api_fails_closed(tmp_path):
         repo.qualify_opportunity(company.company_id, Pipeline.CRYPTO_PAYMENTS.value, actor="analyst")
 
 
-def test_pipeline_hard_gates_remain_available_as_pure_policy():
+def test_payment_platform_activity_is_required_instead_of_announced_crypto_integration_intent():
     partial = Opportunity(
         Pipeline.CRYPTO_PAYMENTS,
         evidence=[
@@ -32,13 +32,13 @@ def test_pipeline_hard_gates_remain_available_as_pure_policy():
     qualify(partial)
     score_opportunity(partial)
     assert partial.status.value == "REVIEW_REQUIRED"
-    assert any("business_customer_or_merchant_focus" in reason for reason in partial.reasons)
+    assert any("payment_platform_or_checkout_activity" in reason for reason in partial.reasons)
 
     complete = Opportunity(
         Pipeline.CRYPTO_PAYMENTS,
         evidence=[
             Evidence("Company website", "https://example.com/product",
-                    "crypto_payment_integration_intent", "Plans to integrate stablecoin payments."),
+                    "payment_platform_or_checkout_activity", "Operates merchant checkout and card payment processing."),
             Evidence("Company website", "https://example.com/business",
                     "business_customer_or_merchant_focus", "Serves merchants."),
             Evidence("Company website", "https://example.com/operations",
@@ -77,7 +77,6 @@ def test_old_evidence_schema_migrates_to_pipeline_scope(tmp_path):
         row = connection.execute("SELECT pipeline,claim FROM evidence").fetchone()
     assert "pipeline" in columns
     assert row == (None, "legacy_claim")
-
 
 
 def test_hard_exclusion_policy_mappings_are_immutable():

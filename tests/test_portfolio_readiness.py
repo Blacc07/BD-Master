@@ -63,6 +63,7 @@ def test_portfolio_report_counts_gate_gaps_and_metric_gaps_without_writes(tmp_pa
     for claim in (
         "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
+        "market_quality_need",
         "institutional_or_professional_presence",
         "commercial_capacity",
     ):
@@ -111,10 +112,10 @@ def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(
     for claim in (
         "company_identity_and_first_party_presence",
         "market_making_or_hft_activity",
+        "market_quality_need",
         "institutional_or_professional_presence",
         "commercial_capacity",
-        "buying_signals",
-        "external_buying_mandate",
+        "market_expansion_activity",
     ):
         add_claim(repo, company.company_id, claim)
     add_claim(repo, company.company_id, "company_exchange_account_control", "https://exchange-registry.example/account")
@@ -132,7 +133,7 @@ def test_portfolio_report_reuses_latest_submission_metrics_and_checks_freshness(
             "liquidity_and_trading_activity",
             "market_quality_need",
             "professional_maturity",
-            "buying_signals",
+            "market_expansion_activity",
             "ability_to_pay",
         )
     }

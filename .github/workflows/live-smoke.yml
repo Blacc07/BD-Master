@@ -79,7 +79,6 @@ jobs:
               for item in source_status.values()
           ), source_status
           assert report.get("qualification_effect") == "NONE", report
-          assert report.get("purchase_intent_confirmed") is False, report
           assert report.get("outreach_sent") is False, report
           assert all(
               item.get("source_pipeline") == "market_making_hft"
@@ -90,7 +89,6 @@ jobs:
               for item in report.get("web_search", {}).get("candidates", [])
           )
           assert summary.get("qualification_effect") == "NONE", summary
-          assert summary.get("purchase_intent_confirmed") is False, summary
           assert summary.get("outreach_sent") is False, summary
           assert csv_path.is_file() and csv_path.stat().st_size > 0
           print(json.dumps({
@@ -111,7 +109,6 @@ jobs:
               "domain_candidates_researched": summary.get("domain_candidates_researched", 0),
               "domain_identity_candidates_found": summary.get("domain_identity_candidates_found", 0),
               "qualification_effect": "NONE",
-              "purchase_intent_confirmed": False,
               "outreach_sent": False,
               "result": "PASS" if web_search.get("signal_count", 0) else "PASS_NO_RESULTS",
               **({"warning": "Search provider responded, but this run found no source-linked signals."} if not web_search.get("signal_count", 0) else {}),
@@ -146,10 +143,8 @@ jobs:
               for item in source_status.values()
           ), source_status
           assert report.get("qualification_effect") == "NONE", report
-          assert report.get("purchase_intent_confirmed") is False, report
           assert report.get("outreach_sent") is False, report
           assert summary.get("qualification_effect") == "NONE", summary
-          assert summary.get("purchase_intent_confirmed") is False, summary
           assert summary.get("outreach_sent") is False, summary
           assert csv_path.is_file() and csv_path.stat().st_size > 0
           assert all(
@@ -178,7 +173,6 @@ jobs:
               "web_search_candidates_discovered": summary.get("web_search_candidates_discovered", 0),
               "domain_candidates_researched": summary.get("domain_candidates_researched", 0),
               "qualification_effect": "NONE",
-              "purchase_intent_confirmed": False,
               "outreach_sent": False,
               "result": "PASS" if web_search.get("signal_count", 0) else "PASS_NO_RESULTS",
               **({"warning": "Search provider responded, but this run found no source-linked signals."} if not web_search.get("signal_count", 0) else {}),
@@ -220,7 +214,7 @@ jobs:
           lines.extend([
               "",
               "A zero count means no candidate appeared in this latest profile response; it does not prove the chain has no tokens or markets.",
-              "Promotional/profile visibility is not buyer intent. All candidates remain review-required.",
+              "Promotional/profile visibility is not proof of company identity or service fit. All candidates remain review-required.",
           ])
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
               stream.write("\\n".join(lines) + "\\n")
@@ -246,10 +240,8 @@ jobs:
           assert result.get("provider") == "geckoterminal", result
           assert len(result.get("network_ids", [])) == 3, result
           assert 1 <= result.get("source_requests", 0) <= 6, result
-          assert result.get("commercial_buying_intent") is not True, result
           assert all(
-              item.get("commercial_buying_intent") is False
-              and item.get("qualification_status") == "REVIEW_REQUIRED"
+              item.get("qualification_status") == "REVIEW_REQUIRED"
               for item in result.get("candidates", [])
           ), result
           lines = [
@@ -258,7 +250,7 @@ jobs:
               f"- Networks queried: {len(result['network_ids'])}",
               f"- Public requests: {result['source_requests']}",
               f"- Pool candidates: {result['candidate_count']}",
-              "- Pool visibility is discovery context only; it does not establish buyer intent or qualification.",
+              "- Pool visibility is discovery context only; it does not establish company identity or service fit.",
           ]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
               stream.write("\\n".join(lines) + "\\n")

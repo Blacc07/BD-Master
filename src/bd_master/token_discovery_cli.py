@@ -94,15 +94,15 @@ def write_company_prospects_csv(
     fields = [
         "company_name", "official_website", "company_prospect_status",
         "company_identity_status", "identity_candidate_id", "domain_candidate_id", "candidate_domain", "source_pipeline",
-        "identity_evidence", "priority_score", "priority_score_basis", "priority_band", "auto_qualified_token_count",
-        "service_research_priority_score", "service_research_priority_band",
-        "explicit_service_buyer_candidate", "service_provider_or_competitor_candidate",
-        "service_opportunity_research",
-        "business_weaknesses", "market_gap_evidence", "matched_service_opportunities",
-        "contact_channels", "attribution_evidence", "payment_provider_candidate",
-        "potential_crypto_payment_buyer", "buyer_context_candidate",
-        "crypto_payment_research", "purchase_intent_confirmed",
-        "decision_maker_found", "qualification_effect", "qualification_usable",
+        "identity_evidence", "priority_score", "priority_score_basis", "priority_band", "market_gap_research_candidate_count",
+        "human_review_required", "service_research_priority_score", "service_research_priority_band",
+        "activity_based_service_fit_candidate", "service_provider_or_competitor_candidate",
+        "hft_activity_observed", "market_making_activity_observed", "market_quality_concern_observed",
+        "payment_platform_activity_observed", "crypto_payment_support_not_observed_in_reviewed_pages",
+        "service_opportunity_research", "business_weaknesses", "market_gap_evidence",
+        "matched_service_opportunities", "contact_channels", "attribution_evidence",
+        "crypto_payment_research", "decision_maker_found", "qualification_effect",
+        "qualification_usable", "outreach_sent",
     ]
     output = io.StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
@@ -325,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
     candidates = sorted(
         batch.candidates,
         key=lambda item: (
-            item.get("market_gap_assessment", {}).get("automated_prospect_decision", {}).get("status") == "AUTO_QUALIFIED_PROSPECT",
+            item.get("market_gap_assessment", {}).get("automated_prospect_decision", {}).get("status") == "MARKET_GAP_RESEARCH_CANDIDATE",
             item.get("market_gap_assessment", {}).get("automated_prospect_decision", {}).get("priority_score", 0),
         ),
         reverse=True,
@@ -334,14 +334,14 @@ def main(argv: list[str] | None = None) -> int:
         item.get("market_gap_assessment", {}).get("automated_prospect_decision", {})
         for item in candidates
     ]
-    qualified = [item for item in decisions if item.get("status") == "AUTO_QUALIFIED_PROSPECT"]
+    market_gap_candidates = [item for item in decisions if item.get("status") == "MARKET_GAP_RESEARCH_CANDIDATE"]
     company_prospect_report = build_company_prospect_report(batch.candidates, company_contact_reports)
     report = {
         "observed_at": batch.observed_at,
         "candidate_count": len(candidates),
-        "auto_qualified_prospect_count": len(qualified),
+        "market_gap_research_candidate_count": len(market_gap_candidates),
         "priority_band_counts": {
-            band: sum(1 for item in qualified if item.get("priority_band") == band)
+            band: sum(1 for item in market_gap_candidates if item.get("priority_band") == band)
             for band in ("HIGH", "MEDIUM", "LOW")
         },
         "source_status": batch.source_status,
@@ -369,10 +369,11 @@ def main(argv: list[str] | None = None) -> int:
             "dextools_api_enabled": bool(args.enable_dextools_api),
             "dex_market_research_enabled": dex_market_research is not None,
             "dex_market_research_max_candidates": args.max_dex_market_candidates,
-            "market_gap_prospect_qualification_automatic": True,
+            "market_gap_prospect_qualification_automatic": False,
+            "human_review_required": True,
             "company_identity_verified": attribution_report.get("company_attribution_verified_count", 0) > 0,
             "automatic_company_seed_discovery": True,
-            "commercial_need_verified": False,
+            "service_fit_verified": False,
             "database_mutations": False,
             "outreach_sent": False,
         },

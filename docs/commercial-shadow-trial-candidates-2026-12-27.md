@@ -1,3 +1,5 @@
+> **Legacy research archive — not a BD Master qualification input.** This candidate list was created under the retired external buyer-intent/procurement approach. Its buyer classifications and procurement statuses must not be used as product requirements, qualification gates, lead scores or current prospect claims. Current qualification uses observable company, market and product activity only.
+
 # Commercial shadow-trial candidate research — 2026-12-27
 
 Status: research shortlist only. These records are not qualified leads and do not satisfy the four-prospect acceptance gate. They are a sourced starting set for an isolated shadow trial; identity, first-party evidence review, service-specific metrics, named decision-makers and contact channels still require verification.

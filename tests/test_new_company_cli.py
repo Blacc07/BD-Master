@@ -78,7 +78,7 @@ def test_registered_company_services_initializes_database_before_unified_researc
     expected = {
         "record_type": "REGISTERED_COMPANY_UNIFIED_PROSPECT_REPORT",
         "company_count": 2,
-        "service_buyer_research_candidate_count": 1,
+        "activity_based_service_fit_candidate_count": 1,
         "service_provider_or_competitor_count": 1,
         "contact_research": {"channels_found": 3},
         "service_research": {"source_status_counts": {"OK": 1}, "pages_attempted": 2, "pages_fetched": 1},
@@ -109,7 +109,7 @@ def test_discovered_domain_research_cli_initializes_db_and_keeps_identity_unappr
         "record_type": "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
         "company_count": 1,
         "identity_research": {"identity_candidates_loaded": 1, "company_records_created": 0},
-        "service_buyer_research_candidate_count": 0,
+        "activity_based_service_fit_candidate_count": 0,
         "contact_research": {"channels_found": 2},
         "service_research": {"source_status_counts": {"NO_MATCHING_PAGES": 1}, "pages_attempted": 0, "pages_fetched": 0},
     }
@@ -151,7 +151,7 @@ def test_discovered_domain_cli_runs_bulk_homepage_research_when_persist_is_expli
         "record_type": "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
         "company_count": 1,
         "identity_research": {"identity_candidates_loaded": 1, "company_records_created": 0},
-        "service_buyer_research_candidate_count": 1,
+        "activity_based_service_fit_candidate_count": 1,
         "contact_research": {"channels_found": 1},
         "service_research": {"source_status_counts": {"OK": 1}, "pages_attempted": 1, "pages_fetched": 1},
     }
@@ -188,7 +188,7 @@ def test_discovered_domain_cli_can_run_free_search_through_contact_research(monk
         "record_type": "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
         "company_count": 2,
         "identity_research": {"identity_candidates_loaded": 2, "company_records_created": 0},
-        "service_buyer_research_candidate_count": 1,
+        "activity_based_service_fit_candidate_count": 1,
         "contact_research": {"channels_found": 5},
         "service_research": {"source_status_counts": {"OK": 2}, "pages_attempted": 2, "pages_fetched": 2},
     }

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import sqlite3
 
 import pytest
 
@@ -83,42 +84,6 @@ def test_contact_channel_does_not_allow_guessed_email_without_source_excerpt(tmp
         repo.save_contact_channel_candidates(company.company_id, [channel])
 
 
-def test_procurement_candidate_persists_independent_intent_but_never_passes_hard_gate(tmp_path):
-    repo, company = make_repo(tmp_path)
-    candidate = {
-        "company_id": company.company_id,
-        "service_id": "cex-dex-liquidity-management",
-        "title": "Liquidity monitoring call for proposals",
-        "procurement_status": "OPEN_RFP",
-        "source_url": "https://forum.example.org/t/123",
-        "excerpt": "We invite external service providers to submit proposals.",
-        "observed_at": NOW,
-        "source_verified": True,
-        "company_attribution_verified": True,
-        "service_attribution_verified": True,
-        "external_provider_required": True,
-    }
-    procurement_id = repo.save_procurement_candidate(candidate)
-    rows = repo.list_procurement_candidates(company.company_id)
-    assert rows[0]["procurement_id"] == procurement_id
-    assert rows[0]["buying_intent_class"] == "ACTIVE_PROCUREMENT"
-    assert rows[0]["source_attribution_verified"] == 1
-    assert rows[0]["review_status"] == "UNREVIEWED"
-    assert rows[0]["qualification_effect"] == "NONE"
-    assert rows[0]["procurement"]["hard_gate_satisfied"] is False
-    assert repo.save_procurement_candidate(candidate) == procurement_id
-
-
-def test_procurement_candidate_requires_evidence_and_valid_company(tmp_path):
-    repo, company = make_repo(tmp_path)
-    candidate = {
-        "company_id": "missing", "service_id": "hft-market-making",
-        "title": "Market maker RFP", "procurement_status": "OPEN_RFP",
-        "source_url": "https://example.org/rfp", "excerpt": "RFP",
-        "observed_at": NOW,
-    }
-    with pytest.raises(KeyError, match="Unknown company"):
-        repo.save_procurement_candidate(candidate)
 
 
 def test_signal_and_provider_candidates_are_independent_and_immutable(tmp_path):
@@ -128,7 +93,7 @@ def test_signal_and_provider_candidates_are_independent_and_immutable(tmp_path):
         "signal_type": "INTERNAL_CAPABILITY_BUILD", "observed_at": NOW,
         "source_url": "https://example.org/careers",
         "source_excerpt": "We are hiring quantitative developers.",
-        "interpretation": "Hiring suggests internal capability build, not outsourced HFT procurement.",
+        "interpretation": "Hiring suggests internal capability build, not a proven market-quality gap.",
         "entity_attribution": "COMPANY_VERIFIED",
     }
     assert repo.save_commercial_signal_candidate(signal) == 1
@@ -156,38 +121,13 @@ def test_new_observation_tables_reject_mutation(tmp_path):
                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
                 (company.company_id, "hft-market-making", "FUNDING", NOW,
                  "https://example.org/news", "Funding round announced.",
-                 "UNVERIFIED", "Funding is not a procurement mandate.",
+                 "UNVERIFIED", "Funding is not proof of service fit.",
                  "UNREVIEWED", "NONE", "{}"),
             )
             connection.execute(
                 "UPDATE commercial_signals SET interpretation='changed' WHERE signal_record_id=1"
             )
 
-
-def test_repository_accepts_discovery_normalized_procurement_candidate(tmp_path):
-    repo, company = make_repo(tmp_path)
-    candidate = {
-        "company_id": company.company_id,
-        "service_id": "hft-market-making",
-        "title": "External market-making call",
-        "procurement_status": "OPEN_RFP",
-        "buying_intent_class": "ACTIVE_PROCUREMENT",
-        "source_url": "https://forum.example.org/t/rfp",
-        "supporting_excerpt": "External market makers are invited to submit proposals.",
-        "last_verified_at": NOW,
-        "publication_date": "2026-12-20",
-        "source_attribution_verified": True,
-        "external_provider_required": True,
-        "opportunity_type": "market_making",
-        "source_domain": "forum.example.org",
-        "source_domain_allowlisted": True,
-    }
-    procurement_id = repo.save_procurement_candidate(candidate)
-    row = repo.list_procurement_candidates(company.company_id)[0]
-    assert row["procurement_id"] == procurement_id
-    assert row["procurement"]["opportunity_type"] == "market_making"
-    assert row["procurement"]["source_domain_allowlisted"] is True
-    assert row["qualification_effect"] == "NONE"
 
 
 def test_hft_service_level_person_candidate_defaults_to_hft_opportunity(tmp_path):
@@ -416,3 +356,84 @@ def test_github_ecosystem_observation_is_persisted_unreviewed_and_immutable(tmp_
             connection.execute(
                 "UPDATE github_ecosystem_observations SET review_status='APPROVED' WHERE observation_id=1"
             )
+
+
+def test_legacy_commercial_signal_schema_migrates_without_losing_rows_or_immutability(tmp_path):
+    database = tmp_path / "legacy-commercial-signals.sqlite3"
+    repo = SQLiteRepository(database)
+    company = Company("Legacy Example", "https://legacy.example")
+    repo.save_company(company)
+    legacy_signal = {
+        "company_id": company.company_id,
+        "service_id": "crypto-payment-infrastructure",
+        "signal_type": "PRODUCT_LAUNCH",
+        "observed_at": NOW,
+        "source_url": "https://legacy.example/payments",
+        "source_excerpt": "Legacy platform launched merchant checkout.",
+        "entity_attribution": "COMPANY_VERIFIED",
+        "interpretation": "Legacy activity record remains research-only.",
+    }
+    assert repo.save_commercial_signal_candidate(legacy_signal) == 1
+
+    # Rebuild the table with the pre-activity CHECK constraint to model an
+    # already-deployed database. Preserve the row while removing new signal types.
+    with sqlite3.connect(database) as connection:
+        connection.execute("PRAGMA foreign_keys = OFF")
+        connection.execute("DROP INDEX IF EXISTS idx_commercial_signals_company_service")
+        connection.execute("ALTER TABLE commercial_signals RENAME TO commercial_signals_current")
+        connection.execute(
+            """CREATE TABLE commercial_signals (
+                signal_record_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                company_id TEXT NOT NULL REFERENCES companies(company_id),
+                service_id TEXT NOT NULL CHECK(service_id IN (
+                    'hft-market-making','cex-dex-liquidity-management',
+                    'crypto-payment-infrastructure'
+                )),
+                signal_type TEXT NOT NULL CHECK(signal_type IN (
+                    'PROCUREMENT','EXTERNAL_PARTNER_REQUEST','TREASURY_AUTHORIZATION',
+                    'GOVERNANCE_DISCUSSION','OPERATIONAL_PROBLEM','FUNDING','EXPANSION',
+                    'HIRING','LEADERSHIP_CHANGE','PRODUCT_LAUNCH','EXISTING_PROVIDER',
+                    'PROVIDER_TERMINATION','LISTING_ANNOUNCEMENT','INTERNAL_CAPABILITY_BUILD'
+                )),
+                event_time TEXT,
+                observed_at TEXT NOT NULL,
+                source_url TEXT NOT NULL,
+                source_excerpt TEXT NOT NULL,
+                entity_attribution TEXT NOT NULL DEFAULT 'UNVERIFIED',
+                interpretation TEXT NOT NULL,
+                review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
+                qualification_effect TEXT NOT NULL DEFAULT 'NONE' CHECK(qualification_effect='NONE'),
+                signal_json TEXT NOT NULL,
+                UNIQUE(company_id,service_id,signal_type,source_url,source_excerpt)
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO commercial_signals
+               SELECT * FROM commercial_signals_current"""
+        )
+        connection.execute("DROP TABLE commercial_signals_current")
+        connection.commit()
+
+    migrated = SQLiteRepository(database)
+    rows = migrated.list_commercial_signal_candidates(company.company_id)
+    assert len(rows) == 1
+    assert rows[0]["signal_type"] == "PRODUCT_LAUNCH"
+    assert rows[0]["source_url"] == "https://legacy.example/payments"
+
+    activity_signal = {
+        **legacy_signal,
+        "signal_type": "PAYMENT_PLATFORM_ACTIVITY",
+        "source_url": "https://legacy.example/checkout",
+        "source_excerpt": "The platform operates merchant checkout.",
+    }
+    assert migrated.save_commercial_signal_candidate(activity_signal) == 2
+    with migrated._connect() as connection:
+        with pytest.raises(Exception, match="immutable"):
+            connection.execute(
+                "UPDATE commercial_signals SET interpretation='changed' WHERE signal_type='PAYMENT_PLATFORM_ACTIVITY'"
+            )
+        with pytest.raises(Exception, match="cannot be deleted"):
+            connection.execute(
+                "DELETE FROM commercial_signals WHERE signal_type='PAYMENT_PLATFORM_ACTIVITY'"
+            )
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
