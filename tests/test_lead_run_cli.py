@@ -50,6 +50,13 @@ def _args(tmp_path, **overrides):
         "export_prospects_jsonl": str(tmp_path / "prospects.jsonl"),
         "export_qualified_jsonl": str(tmp_path / "qualified.jsonl"),
         "include_token_discovery": False,
+        "include_company_domain_discovery": False,
+        "company_domain_pipeline": None,
+        "company_domain_max_candidates": 50,
+        "company_domain_max_queries": 6,
+        "company_domain_search_results_per_query": 10,
+        "export_company_domain_prospects_json": None,
+        "export_company_domain_prospects_csv": None,
         "token_discovery_gecko_pages": 0,
         "token_discovery_max_attribution_seeds": 20,
         "token_discovery_max_dex_market_candidates": 20,
@@ -151,6 +158,14 @@ def test_lead_run_parser_exposes_bounded_discovery_and_both_owner_exports():
     assert args.research_contacts is True
     assert args.export_prospects_jsonl == "out/prospects.jsonl"
     assert args.export_qualified_jsonl == "out/qualified.jsonl"
+    assert args.include_company_domain_discovery is True
+    assert args.company_domain_max_candidates == 50
+    assert args.company_domain_max_queries == 6
+    assert args.company_domain_search_results_per_query == 10
+    skipped_domains = cli.build_parser().parse_args([
+        "lead-run", "--skip-company-domain-discovery",
+    ])
+    assert skipped_domains.include_company_domain_discovery is False
 
 
 def test_lead_run_returns_lead_records_in_stdout_when_no_export_paths_given(monkeypatch, tmp_path, capsys):
@@ -400,3 +415,97 @@ def test_lead_run_parser_includes_token_discovery_by_default_and_allows_skip():
     skip_cex = parser.parse_args(["lead-run", "--skip-token-discovery-cex-orderbooks"])
     assert skip_cex.skip_token_discovery_cex_orderbooks is True
     assert skipped.include_token_discovery is False
+
+
+def test_company_domain_discovery_helper_runs_bounded_free_search_across_both_pipelines(
+    monkeypatch, tmp_path,
+):
+    calls = []
+
+    def fake_main(argv):
+        calls.append(argv)
+        report_path = Path(argv[argv.index("--output") + 1])
+        report_path.write_text(json.dumps({
+            "record_type": "DISCOVERED_COMPANY_DOMAIN_PROSPECTS",
+            "company_count": 2,
+            "service_buyer_research_candidate_count": 1,
+            "service_provider_or_competitor_count": 1,
+            "identity_research": {
+                "identity_candidates_loaded": 2,
+                "company_records_created": 0,
+            },
+            "contact_research": {"channels_found": 3, "failures": []},
+            "service_research": {
+                "source_status_counts": {"FETCHED": 4},
+                "pages_attempted": 5,
+                "pages_fetched": 4,
+            },
+            "web_search": {"candidate_count": 8, "new_candidates_persisted": 6},
+            "domain_research": {
+                "researched_count": 6,
+                "identity_candidates_found": 2,
+                "fetch_failed_count": 0,
+            },
+            "qualification_effect": "NONE",
+            "purchase_intent_confirmed": False,
+            "outreach_sent": False,
+        }), encoding="utf-8")
+
+    monkeypatch.setattr(cli, "main", fake_main)
+    report = cli._run_company_domain_discovery_for_lead_run(_args(tmp_path))
+    assert calls[0][0] == "research-discovered-company-domains"
+    assert "--web-search" in calls[0]
+    assert "--persist" in calls[0]
+    assert calls[0][calls[0].index("--max-queries") + 1] == "6"
+    assert calls[0][calls[0].index("--search-results-per-query") + 1] == "10"
+    assert "--pipeline" not in calls[0]
+    assert report["company_count"] == 2
+    assert report["web_search"]["new_candidates_persisted"] == 6
+    assert report["domain_research"]["identity_candidates_found"] == 2
+    assert report["purchase_intent_confirmed"] is False
+    assert report["outreach_sent"] is False
+
+
+def test_lead_run_integrates_company_domain_discovery_and_surfaces_partial_fetches(
+    monkeypatch, tmp_path, capsys,
+):
+    repo = FakeRepository()
+    calls = []
+
+    def fake_main(argv):
+        calls.append(argv)
+        report_path = Path(argv[argv.index("--output") + 1])
+        report_path.write_text(json.dumps({
+            "record_type": "DISCOVERED_COMPANY_DOMAIN_PROSPECTS",
+            "company_count": 1,
+            "service_buyer_research_candidate_count": 1,
+            "identity_research": {"identity_candidates_loaded": 1, "company_records_created": 0},
+            "contact_research": {"channels_found": 0, "failures": []},
+            "service_research": {"source_status_counts": {"UNAVAILABLE": 1}},
+            "web_search": {"candidate_count": 2, "new_candidates_persisted": 1},
+            "domain_research": {
+                "researched_count": 1,
+                "identity_candidates_found": 1,
+                "fetch_failed_count": 1,
+            },
+        }), encoding="utf-8")
+
+    monkeypatch.setattr(cli, "_repository", lambda args: repo)
+    monkeypatch.setattr(cli, "run_cycle", lambda *a, **k: {
+        "totals": {}, "stages": {}, "errors": [],
+    })
+    monkeypatch.setattr(cli, "main", fake_main)
+    cli._run_lead_run(_args(
+        tmp_path,
+        include_company_domain_discovery=True,
+        include_token_discovery=False,
+        include_multichain=False,
+        export_prospects_jsonl=None,
+        export_qualified_jsonl=None,
+    ))
+    result = json.loads(capsys.readouterr().out)
+    assert calls and calls[0][0] == "research-discovered-company-domains"
+    assert result["company_domain_discovery"]["company_count"] == 1
+    assert result["run_status"] == "PARTIAL"
+    assert "company-domain first-party fetch failures: 1" in result["errors"]
+    assert "company-domain service research unavailable for 1 source checks" in result["errors"]
