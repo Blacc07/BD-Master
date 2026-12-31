@@ -45,6 +45,8 @@ python -m bd_master lead-run \
   --export-multichain-dossiers-jsonl exports/token-research-dossiers.jsonl \
   --export-token-research-json exports/token-company-research.json \
   --export-token-company-prospects-csv exports/token-company-prospects.csv \
+  --export-company-domain-prospects-json exports/company-domain-prospects.json \
+  --export-company-domain-prospects-csv exports/company-domain-prospects.csv \
   --export-prospects-jsonl exports/service-prospect-candidates.jsonl \
   --export-qualified-jsonl exports/qualified-submissions.jsonl \
   --fail-on-error
@@ -56,6 +58,7 @@ The default run now combines:
 - exact-chain/address DEX pool observations for up to 20 token candidates across the 13 priority networks; the highest-liquidity individual pool is used without cross-pool sums, and pool volume/liquidity remains separate from project-wide turnover;
 - bounded read-only Binance and Coinbase spot order-book context for up to 20 distinct symbols by default in `lead-run`; ticker-only matches remain `SYMBOL_ONLY_UNVERIFIED` and cannot qualify a CEX prospect;
 - optional full first-party multichain dossier research and source-attributed reports across the 13 priority networks;
+- free DuckDuckGo company-domain discovery across both HFT/liquidity and crypto-payment pipelines by default, followed by bounded first-party identity, service-fit and public contact research;
 - first-party exact-address token-to-company attribution, public company contact routes and official crypto-payment page research;
 - existing service-fit prospect candidates and previously qualified submissions.
 
