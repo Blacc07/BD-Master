@@ -4,7 +4,7 @@ from bd_master.__main__ import build_parser
 def test_main_cli_exposes_token_discovery_with_safe_defaults():
     args = build_parser().parse_args(["token-discovery"])
     assert args.command == "token-discovery"
-    assert args.gecko_pages == 1
+    assert args.gecko_pages == 0
     assert args.query == []
     assert args.output is None
     assert args.overwrite is False
