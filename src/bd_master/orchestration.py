@@ -10,7 +10,6 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
-from urllib.parse import urlparse
 from typing import Any
 
 from bd_master.discovery.config import load_feeds
@@ -45,15 +44,6 @@ from bd_master.qualification.automated_metrics import build_automated_commercial
 from bd_master.research.crypto_payment_metric_claims import extract_crypto_payment_metric_claims
 from bd_master.research.crypto_payment_external_corroboration import assess_external_payment_claims
 from bd_master.research.corroboration_graph import build_corroboration_graph
-from bd_master.new_company_discovery import (
-    scan_database as scan_new_company_domains,
-    extract_domain_candidates,
-)
-from bd_master.new_company_research import (
-    research_candidate as research_new_company_domain,
-    list_identity_candidates,
-    automatically_register_identity_candidate,
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -729,122 +719,10 @@ def run_cycle(
 
     external_corroboration_graph = build_corroboration_graph(external_article_graph_candidates)
 
-    # Discover explicit unregistered-domain mentions from stored RSS articles.
-    # In persist mode, fetch a small number of their homepages as unreviewed observations.
-    # This stage never creates company records or promotes identity.
-    new_company_scan: dict = {"candidate_count": 0, "newly_persisted": 0, "candidates": []}
-    new_company_research_results: list[dict] = []
-    new_company_identity_registrations: list[dict] = []
+    # Token/project discovery is the prospect entry point. No company identity
+    # registration or RSS-derived company-shell workflow is required.
     new_company_errors: list[str] = []
     database_path = getattr(repository, "database_path", None)
-    if database_path:
-        try:
-            new_company_scan = scan_new_company_domains(
-                database_path,
-                pipeline=pipeline,
-                persist=persist,
-                actor=actor,
-            )
-            if not persist:
-                # Include current in-memory RSS results in dry-run reporting without DB writes.
-                registered_domains = {
-                    (urlparse(item.get("website", "")).hostname or "").lower().removeprefix("www.")
-                    for item in companies
-                }
-                candidates = list(new_company_scan.get("candidates", []))
-                seen_candidates = {
-                    (item.get("signal_id"), item.get("candidate_domain")) for item in candidates
-                }
-                for signal in discovered_records:
-                    if pipeline and signal.get("pipeline") != pipeline:
-                        continue
-                    article = urlparse(signal.get("article_url", ""))
-                    if article.scheme != "https" or not article.hostname:
-                        continue
-                    excluded = set(registered_domains)
-                    excluded.add(article.hostname)
-                    text = " ".join((signal.get("title") or "", signal.get("summary") or ""))
-                    for candidate in extract_domain_candidates(text, excluded_domains=excluded):
-                        key = (signal.get("signal_id"), candidate["candidate_domain"])
-                        if key in seen_candidates:
-                            continue
-                        seen_candidates.add(key)
-                        candidates.append({
-                            **candidate,
-                            "signal_id": signal.get("signal_id"),
-                            "pipeline": signal.get("pipeline"),
-                            "source_url": signal.get("article_url"),
-                        })
-                new_company_scan["candidates"] = candidates
-                new_company_scan["candidate_count"] = len(candidates)
-            if persist:
-                with sqlite3.connect(str(database_path)) as connection:
-                    connection.row_factory = sqlite3.Row
-                    for candidate in new_company_scan.get("candidates", [])[:max_research_companies]:
-                        row = connection.execute(
-                            """SELECT candidate_id FROM new_company_candidates
-                               WHERE signal_id=? AND candidate_domain=?""",
-                            (candidate["signal_id"], candidate["candidate_domain"]),
-                        ).fetchone()
-                        if row is None:
-                            continue
-                        result = research_new_company_domain(
-                            str(database_path), int(row["candidate_id"]),
-                            persist=True, actor=actor,
-                        )
-                        new_company_research_results.append(result)
-                        if result.get("status") == "FETCH_FAILED":
-                            new_company_errors.append(
-                                f"new_company_homepage {candidate['candidate_domain']}: {result.get('error')}"
-                            )
-                        else:
-                            for identity in list_identity_candidates(
-                                str(database_path), int(row["candidate_id"]),
-                            ):
-                                try:
-                                    registration = automatically_register_identity_candidate(
-                                        str(database_path), int(identity["identity_candidate_id"]),
-                                    )
-                                    new_company_identity_registrations.append(registration)
-                                    if registration.get("status") == "COMPANY_REGISTERED_FOR_RESEARCH":
-                                        # Reuse the bounded homepage observation from the
-                                        # identity check so new domains can enter the same
-                                        # autonomous qualification cycle without a human gate.
-                                        page_observation = {
-                                            "source_url": result.get("source_url"),
-                                            "page_title": result.get("page_title"),
-                                            "text": result.get("text_excerpt", ""),
-                                            "retrieved_at": result.get("retrieved_at"),
-                                        }
-                                        company_observation = {
-                                            "company_id": registration["company_id"],
-                                            "name": registration["company_name"],
-                                            "website": registration["official_website"],
-                                        }
-                                        verification = verify_first_party_page(
-                                            company_observation, page_observation,
-                                            result.get("pipeline"),
-                                        )
-                                        if verification.get("status") == "SOURCE_AND_IDENTITY_VERIFIED":
-                                            assessment_id = repository.save_first_party_verification(
-                                                registration["company_id"], verification, actor=actor,
-                                            )
-                                            if assessment_id:
-                                                first_party_verifications_persisted += 1
-                                                promotion = repository.automatically_approve_first_party_verification(
-                                                    registration["company_id"], assessment_id,
-                                                )
-                                                if promotion.get("status") == "EVIDENCE_PROMOTED":
-                                                    first_party_evidence_promoted += promotion.get("evidence_count", 0)
-                                except Exception as exc:
-                                    new_company_errors.append(
-                                        f"new_company_identity {candidate['candidate_domain']} "
-                                        f"{identity.get('identity_candidate_id')}: {type(exc).__name__}: {exc}"
-                                    )
-        except Exception as exc:
-            new_company_errors.append(
-                f"new_company_domain_discovery: {type(exc).__name__}: {exc}"
-            )
 
     # Authenticated autonomous token-project bridge. Token observations remain
     # research-only; exact official-domain matches may link to registered companies.
@@ -1021,9 +899,7 @@ def run_cycle(
                     })
 
     submissions = repository.list_submissions(pipeline)
-    newly_registered_companies = _count_registered_companies(new_company_identity_registrations)
     return {
-        "new_company_identity_registrations": new_company_identity_registrations,
         "run_mode": "PERSIST" if persist else "DRY_RUN",
         "actor": actor,
         "pipelines": [asdict(item) for item in results],
@@ -1073,26 +949,6 @@ def run_cycle(
             "external_corroboration_quarantined": sum(item["decision"] == "QUARANTINE" for item in external_corroboration_triage + hft_external_corroboration_triage),
             "external_corroboration_graph_nodes": external_corroboration_graph["node_count"],
             "external_corroboration_graph_edges": external_corroboration_graph["edge_count"],
-            "new_company_domain_candidates": new_company_scan.get("candidate_count", 0),
-            "new_company_domain_candidates_persisted": new_company_scan.get("newly_persisted", 0),
-            "new_company_homepages_researched": sum(
-                item.get("status") == "FETCHED_UNREVIEWED" for item in new_company_research_results
-            ),
-            "new_company_homepage_refreshes_skipped": sum(
-                item.get("status") == "SKIPPED_RECENTLY_RESEARCHED" for item in new_company_research_results
-            ),
-            "new_company_identity_candidates": sum(
-                len(item.get("identity_candidates", [])) for item in new_company_research_results
-            ),
-            "new_company_identity_candidates_persisted": sum(
-                item.get("identity_candidates_persisted", 0) for item in new_company_research_results
-            ),
-            "new_company_homepage_fetch_failures": sum(
-                item.get("status") == "FETCH_FAILED" for item in new_company_research_results
-            ),
-            "new_company_identity_registrations": len(new_company_identity_registrations),
-            "new_company_records_created": newly_registered_companies,
-            "new_company_signals_linked": newly_registered_companies,
             "current_internal_submissions": len(submissions),
             "reviewed_companies_evaluated": len(qualification_results),
             "reviewed_qualification_errors": len(qualification_errors),
@@ -1131,19 +987,6 @@ def run_cycle(
                 "COMPLETED" if external_corroboration_candidates else
                 "SKIPPED_NO_UNAMBIGUOUS_PAYMENT_ARTICLE_MATCHES"
             ),
-            "new_company_domain_discovery": (
-                "COMPLETED_WITH_ERRORS" if new_company_errors else
-                "COMPLETED" if database_path else "SKIPPED_REPOSITORY_HAS_NO_DATABASE_PATH"
-            ),
-            "new_company_homepage_research": (
-                "COMPLETED_WITH_ERRORS" if new_company_errors else
-                "COMPLETED_WITH_REFRESH_COOLDOWN_SKIPS" if any(
-                    item.get("status") == "SKIPPED_RECENTLY_RESEARCHED"
-                    for item in new_company_research_results
-                ) else
-                "COMPLETED_UNREVIEWED_OBSERVATIONS" if new_company_research_results else
-                "CANDIDATES_ONLY_OR_DRY_RUN"
-            ),
             "company_specific_commercial_research": commercial_research["status"],
             "qualification": (
                 "COMPLETED_WITH_ERRORS" if qualification_errors else
@@ -1157,8 +1000,6 @@ def run_cycle(
             ),
         },
         "safety": {
-            "new_company_records_created": newly_registered_companies,
-            "signals_linked_or_promoted": newly_registered_companies,
             "candidate_records_are_qualification_evidence": False,
             "external_corroboration_candidates_are_qualification_evidence": False,
             "first_party_verification_assessments_are_qualification_evidence": False,
