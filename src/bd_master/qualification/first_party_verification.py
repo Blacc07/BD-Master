@@ -62,7 +62,7 @@ _PATTERNS = {
             r"\bfragmented liquidity\b",
             r"\blow order[ -]book depth\b",
         ),
-        "buying_signals": (
+        "market_expansion_activity": (
             r"\blaunching new (?:markets|trading pairs)\b",
             r"\bexpanding (?:markets|trading pairs)\b",
             r"\b(?:hiring|recruiting) (?:quantitative researchers?|low[ -]latency engineers?|execution traders?|systematic traders?)\b",
