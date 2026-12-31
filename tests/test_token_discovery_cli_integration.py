@@ -154,3 +154,21 @@ def test_company_payment_research_is_enabled_by_default_and_can_be_skipped():
     ])
     assert default_args.company_payment_research is True
     assert skipped_args.company_payment_research is False
+
+
+def test_token_discovery_parser_allows_gecko_opt_out_and_bounds_company_attribution():
+    args = build_parser().parse_args([
+        "token-discovery", "--gecko-pages", "0", "--max-attribution-seeds", "17",
+    ])
+    assert args.gecko_pages == 0
+    assert args.max_attribution_seeds == 17
+    assert args.enable_cmc_api is False
+    assert args.enable_dextools_api is False
+
+
+def test_token_discovery_parser_requires_explicit_optional_provider_opt_in():
+    args = build_parser().parse_args([
+        "token-discovery", "--enable-cmc-api", "--enable-dextools-api",
+    ])
+    assert args.enable_cmc_api is True
+    assert args.enable_dextools_api is True
