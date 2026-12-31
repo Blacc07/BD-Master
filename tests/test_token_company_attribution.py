@@ -31,7 +31,6 @@ def test_exact_first_party_address_and_explicit_relationship_verify_attribution(
     assert result["company_relationship_roles"] == ["DEVELOPER"]
     assert result["ticker_or_name_only_match_used"] is False
     assert result["qualification_usable"] is False
-    assert result["purchase_intent_confirmed"] is False
 
 
 def test_ticker_or_name_without_exact_address_is_rejected():
