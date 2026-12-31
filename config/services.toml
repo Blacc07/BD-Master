@@ -8,10 +8,11 @@ description = "High-frequency trading and market-making capabilities for crypto,
 value_proposition = "Assess the company's verified trading activity, venue footprint and market-quality conditions to determine whether HFT or market-making support is relevant."
 customer_problem = "Professional digital-asset businesses may have execution, liquidity or market-quality conditions worth reviewing; validate the specific measured issue before proposing a service."
 recommended_cta = "Review the verified trading activity and measured market conditions with the company before discussing possible support."
-required_claims = ["market_making_or_hft_activity", "institutional_or_professional_presence"]
+required_claims = ["market_making_or_hft_activity", "institutional_or_professional_presence", "market_quality_need"]
 supporting_claims = ["market_making_activity", "hft_activity", "market_expansion_activity", "market_quality_need", "cex_dex_liquidity_management", "commercial_capacity"]
 [services.minimum_metrics]
 liquidity_and_trading_activity = 70
+market_quality_need = 60
 professional_maturity = 65
 
 [[services]]
@@ -22,10 +23,11 @@ description = "Liquidity management for centralized and decentralized exchanges,
 value_proposition = "Review explicit CEX/DEX liquidity-management activity alongside exact venue, pool and market observations to identify a defensible service-fit hypothesis."
 customer_problem = "Liquidity may be fragmented across venues or pools, or market depth and execution conditions may require active management; verify the exact asset, pair, venue and observation window."
 recommended_cta = "Review the company's venue and liquidity-management activity and validate any measured market-quality issues."
-required_claims = ["cex_dex_liquidity_management", "institutional_or_professional_presence"]
+required_claims = ["cex_dex_liquidity_management", "institutional_or_professional_presence", "market_quality_need"]
 supporting_claims = ["market_quality_need", "market_expansion_activity", "commercial_capacity", "market_making_activity"]
 [services.minimum_metrics]
 liquidity_and_trading_activity = 70
+market_quality_need = 60
 professional_maturity = 60
 
 [[services]]
