@@ -109,6 +109,11 @@ _LIQUIDITY_PROVIDER = (
     r"\b(?:we|our company|our team) (?:are|is) (?:a|an) (?:professional )?(?:crypto )?(?:market[ -]maker|liquidity provider)\b",
     r"\b(?:market[ -]making|liquidity provision) services? (?:provider|company|firm)\b",
 )
+_OBSERVED_TRADING_ACTIVITY = (
+    r"\b(?:the company|the firm|the protocol|the exchange|it) (?:operates?|runs?|maintains?)\b.{0,100}\b(?:market[ -]making|liquidity provision|market[ -]maker)\b",
+    r"\b(?:operates?|runs?)\b.{0,100}\b(?:high[ -]frequency trading|HFT|low[ -]latency execution)\b",
+    r"\b(?:high[ -]frequency trading|HFT) (?:desk|operations|infrastructure|systems)\b",
+)
 _LIQUIDITY_INTERNAL_BUILD = (
     r"\b(?:hiring|recruiting)\b.{0,120}\b(?:quant(?:itative)? traders?|market makers?|liquidity traders?|trading engineers?|low[ -]latency(?: market[ -]making)? engineers?|market[ -]making engineers?|liquidity engineers?|HFT engineers?|trading infrastructure engineers?)\b",
     r"\b(?:hiring|recruiting)\b.{0,120}\b(?:head|lead|director|senior|staff|principal)\b.{0,80}\b(?:liquidity|market structure|market[ -]making|trading|HFT|quantitative)\b",
@@ -149,6 +154,8 @@ def classify_liquidity_opportunity_signal(excerpt: str) -> str:
         return "unclassified"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_PROVIDER):
         return "provider_activity"
+    if any(re.search(pattern, text, re.IGNORECASE) for pattern in _OBSERVED_TRADING_ACTIVITY):
+        return "observed_trading_activity"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_INTERNAL_BUILD):
         return "internal_build"
     if any(re.search(pattern, text, re.IGNORECASE) for pattern in _LIQUIDITY_PARTNER_CHANNEL):
