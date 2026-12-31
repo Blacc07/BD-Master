@@ -182,9 +182,17 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
         "source_reliability": 0.95,
         "claim": "cex_dex_liquidity_management",
     }
+    source_g = {
+        "source_name": "Official company market-quality report",
+        "source_url": "https://example.com/market-quality",
+        "observed_at": "2026-12-22T10:00:00+00:00",
+        "excerpt": "The company reports thin executable depth and wide bid-ask spreads.",
+        "source_reliability": 0.95,
+        "claim": "market_quality_need",
+    }
     metrics = {
         "liquidity_and_trading_activity": {"value": 85, "source_url": source_b["source_url"], "observed_at": source_b["observed_at"], "method": "Documented internal 30-day scoring rubric"},
-        "market_quality_need": {"value": 85, "source_url": source_b["source_url"], "observed_at": source_b["observed_at"], "method": "Documented internal 30-day scoring rubric"},
+        "market_quality_need": {"value": 85, "source_url": source_g["source_url"], "observed_at": source_g["observed_at"], "method": "Documented internal 30-day scoring rubric"},
         "professional_maturity": {"value": 85, "source_url": source_c["source_url"], "observed_at": source_c["observed_at"], "method": "Documented internal 30-day scoring rubric"},
         "market_expansion_activity": {"value": 85, "source_url": source_e["source_url"], "observed_at": source_e["observed_at"], "method": "Documented internal 30-day scoring rubric"},
         "ability_to_pay": {"value": 85, "source_url": source_d["source_url"], "observed_at": source_d["observed_at"], "method": "Documented internal 30-day scoring rubric"},
@@ -200,7 +208,7 @@ def test_automated_decision_persists_and_submits_only_qualified_latest_snapshot(
             "commercial_capacity": "PASS",
         },
         "commercial_metrics": metrics,
-        "evidence": [source_a, source_b, source_b_independent, source_c, source_d, source_e, source_f],
+        "evidence": [source_a, source_b, source_b_independent, source_c, source_d, source_e, source_f, source_g],
     }
     payload["evidence"].extend([
         {"source_name":"Exchange registry","source_url":"https://exchange-registry.example/account","observed_at":"2026-12-22T10:00:00+00:00","excerpt":"Registry links company to exchange account.","source_reliability":0.95,"claim":"company_exchange_account_control"},
