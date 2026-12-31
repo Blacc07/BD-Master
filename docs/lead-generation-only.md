@@ -31,24 +31,45 @@ Use only the configured public RSS/Atom feeds, official company websites and pub
 
 Do not add paid enrichment vendors, paid search APIs, premium datasets, paid hosting, credit-card trials or paid database services. Respect source terms, robots policies, rate limits, data minimisation and applicable privacy rules. Never scrape behind logins or guess personal contact details.
 
-## Manual lead-generation run
+## Unified manual lead-generation run
 
-For an already provisioned local environment and database, the intended sequence is:
+For an already provisioned local environment and database, use the unified runner:
+
+```bash
+python -m bd_master lead-run \
+  --db bd_master.sqlite3 \
+  --pipeline market_making_hft \
+  --research-contacts \
+  --multichain-max-candidates 10 \
+  --export-multichain-dossiers-jsonl exports/token-research-dossiers.jsonl \
+  --export-token-research-json exports/token-company-research.json \
+  --export-token-company-prospects-csv exports/token-company-prospects.csv \
+  --export-prospects-jsonl exports/service-prospect-candidates.jsonl \
+  --export-qualified-jsonl exports/qualified-submissions.jsonl \
+  --fail-on-error
+```
+
+The default run now combines:
+- configured RSS/Atom discovery and the existing evidence-first company research cycle;
+- bounded multi-source token discovery (DEX Screener and Pump.fun by default; CoinGecko Demo is deliberately skipped under the $0/commercial-use policy);
+- exact-chain/address DEX market research and source-attributed multichain dossiers across the 13 priority networks;
+- first-party exact-address token-to-company attribution, public company contact routes and official crypto-payment page research;
+- existing service-fit prospect candidates and previously qualified submissions.
+
+The token-company report, multichain dossiers and service-prospect queue are separate outputs. Token profiles, boosts, pool observations and token-derived market weaknesses do not become company leads unless the exact chain/contract-to-company relationship is verified. Research dossiers remain unqualified review artifacts; only the existing evidence-backed company qualification path can create a qualified submission. The run never sends outreach.
+
+GeckoTerminal is excluded from the unified default because its API-specific commercial-use terms remain to be confirmed. Opt in explicitly with `--token-discovery-gecko-pages 1` and/or `--multichain-include-geckoterminal` only after the operator has accepted the applicable API terms. CoinMarketCap and DEXTools API calls require explicit opt-in flags and their respective configured keys; no paid plan is permitted. Token-to-company attribution is capped at 20 hypotheses by default; raise the cap only after reviewing the resulting request volume.
+
+Use `--skip-token-discovery` or `--skip-multichain` only for a deliberate reduced-scope run. A failed or unavailable source remains visible as a partial run; do not relax qualification thresholds to increase lead counts.
+
+For the autonomous reviewed-evidence qualification cycle, the separate command remains available:
 
 ```bash
 python -m bd_master run-cycle --db bd_master.sqlite3 --autonomous --fail-on-error
 python -m bd_master submissions --db bd_master.sqlite3 --export-csv exports/qualified-leads.csv
 ```
 
-The autonomous run requires the configured analyst credential and only emits leads that pass the existing signed evidence-promotion, freshness, identity, hard-gate, metric and qualification rules. A failed or unavailable stage must remain visible in the run report; do not relax qualification thresholds to increase lead counts.
-
-To inspect the broader evidence-backed service-prospect research queue (which can include review-required candidates, not just fully qualified submissions):
-
-```bash
-python -m bd_master service-prospects --db bd_master.sqlite3 --export-csv exports/service-prospects.csv --fail-on-error
-```
-
-The service-prospect queue is not equivalent to a qualified-lead list. Keep its status and evidence dispositions visible in exports.
+The autonomous run requires the configured analyst credential and only emits leads that pass signed evidence-promotion, freshness, identity, hard-gate, metric and qualification rules.
 
 ## Output and safety
 
