@@ -1,18 +1,18 @@
 # Production owner handoff and evidence pack
 
-## Current release-candidate integration — 30 December 2026
+## Current release-candidate integration — 31 December 2026
 
-All three feature PRs are merged into `main`:
+PR [#97](https://github.com/Blacc07/BD-Master/pull/97) is now squash-merged into `main`.
 
-- [PR #88](https://github.com/Blacc07/BD-Master/pull/88) merged as `778622af5281cbe76d7099febfa08e152d4d7705` (external buyer-mandate evidence remains separate from automatic qualification).
-- [PR #89](https://github.com/Blacc07/BD-Master/pull/89) merged as `ed22b10f813eb9608c43665ccb91633f7f375fb7` (free multi-source token and pool discovery).
-- [PR #90](https://github.com/Blacc07/BD-Master/pull/90) merged as `d188b0d3cc054d6ff5361a521a635d731334c584` (founder/service-owner research, public company contact channels, procurement intelligence, company-domain discovery and encrypted report integration).
+- Integrated commit: `42957e8f60bf01d09b3f71d47c95364d2e71b4af`.
+- Exact PR-head CI run [#52905563975](https://github.com/Blacc07/BD-Master/actions/runs/52905563975) passed.
+- Post-merge main push CI run [#52905921866](https://github.com/Blacc07/BD-Master/actions/runs/52905921866) was in progress at this update. Wait for this exact-head run to finish before claiming main CI is green.
+- The integrated `lead-run` combines token discovery, exact-address DEX market research, first-party token/company attribution, public company contact and payment-integration research, read-only CEX order-book context, and optional multichain dossiers. The protected manual batch workflow includes token and multichain stages and encrypts their report outputs before artifact publication.
+- Multichain registry and GeckoTerminal support were already merged via PRs #93/#94; PR #97 wires them into the unified workflow.
+- Optional CMC and DEXTools API adapters require explicit opt-in and keys; GeckoTerminal is default-off pending API-specific commercial-use review. CoinGecko Demo is excluded. The default discovery path remains $0.
+- PR #96 was closed without merge because its documentation snapshot was superseded by the newer PR #97 integration.
 
-Integrated main head: `45aae7720ba1f0f0eaf3cea663ece76f3890ad8f`. PR [#92](https://github.com/Blacc07/BD-Master/pull/92) merged as `e329e7ba710cb1049bb43600a2a636a3522fd03a`, adding the manual read-only production-state preflight and secret-strength checks. Exact-main CI [#52888914391](https://github.com/Blacc07/BD-Master/actions/runs/52888914391) on `45aae7720ba1f0f0eaf3cea663ece76f3890ad8f` passed **1,922 tests** plus immutable action-pin checks, dependency audit, Terraform validation and GPG encryption round-trip. The isolated fixture restore/wrong-key drill [#52843219475](https://github.com/Blacc07/BD-Master/actions/runs/52843219475) passed on the preceding integrated code head; this validates the fixture recovery path, not restoration of the production-state branch.
-
-**Release status: NO-GO / NOT PRODUCTION READY.** The manual live-source smoke and production-state preflight have not been dispatched. A read-only GitHub refs check confirms `bd-master-state` is currently absent; protected environment secret metadata cannot be inspected through this connection, so owner confirmation is still required. Production state bootstrap, two consecutive controlled runs, independent offline backup/fresh-target restore and the four-opportunity real-prospect shadow trial remain outstanding. PR [#97](https://github.com/Blacc07/BD-Master/pull/97) adds the unified token/multichain lead pipeline and is not yet merged.
-
-The live-smoke, production-state-preflight, daily-discovery and restore-drill workflows are `workflow_dispatch` only. The available connected GitHub actions in this session do not provide a workflow-dispatch operation, so I cannot launch them from this connection. Do not substitute a claim of live acceptance. The production owner can dispatch it from GitHub Actions after confirming the intended source configuration. Keep schedules, reviewer API, outreach, trading, custody and payment execution disabled until all gates pass.
+**Release status remains NO-GO / NOT PRODUCTION READY.** The available GitHub connection cannot dispatch Actions workflows or inspect protected environment secret metadata. Live-source smoke, production-state preflight/bootstrap, two controlled state runs, independent offline backup/fresh-target restore and the real-prospect shadow trial remain unverified. Do not claim product-ready or enable schedules, reviewer API, outreach, trading, custody or payment execution based on code integration and CI alone.
 
 ## Release scope decision — zero-budget batch release
 
