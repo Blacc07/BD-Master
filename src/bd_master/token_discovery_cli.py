@@ -19,6 +19,8 @@ from bd_master.research.token_company_attribution import (
 )
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.company_prospect_report import build_company_prospect_report
+from bd_master.research.priority_chain_dex import PriorityChainDexResearch
+from bd_master.research.market_gap_signals import detect_market_gap_signals
 
 
 def write_json_output(path: str | Path, rendered: str, *, overwrite: bool = False) -> Path:
@@ -148,6 +150,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-attribution-seeds", type=int, default=20,
         help="Maximum token-derived company attribution hypotheses (1–100)",
     )
+    parser.add_argument("--max-dex-market-candidates", type=int, default=20,
+                        help="Maximum exact-address DEX pair lookups (1–50)")
+    parser.add_argument("--skip-dex-market-research", action="store_true",
+                        help="Skip exact-address DEX pool metric research")
     parser.add_argument("--enable-cmc-api", action="store_true",
                         help="Explicitly opt in to CMC Basic API; requires CMC_API_KEY and terms review")
     parser.add_argument("--enable-dextools-api", action="store_true",
@@ -186,6 +192,38 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def attach_dex_market_research(candidates: list[dict], market_report: dict) -> int:
+    """Attach venue-level pool metrics separately from aggregate market volume."""
+    by_identity = {
+        (row.get("chain_id"), row.get("token_address")): row
+        for row in market_report.get("candidates", [])
+        if isinstance(row, dict)
+    }
+    attached = 0
+    for candidate in candidates:
+        row = by_identity.get((candidate.get("chain_id"), candidate.get("token_address")))
+        if row is None:
+            continue
+        candidate["dex_market_research"] = row
+        pair = row.get("primary_pair")
+        if row.get("status") != "OBSERVED" or not isinstance(pair, dict):
+            continue
+        observations = candidate.setdefault("market_observations", {})
+        if not isinstance(observations, dict):
+            observations = {}
+            candidate["market_observations"] = observations
+        observations["dex_pool_liquidity_usd"] = pair.get("liquidity_usd")
+        observations["dex_pool_volume_24h_usd"] = pair.get("volume_24h_usd")
+        observations["dex_pool_source_url"] = pair.get("pair_url") or row.get("source_url")
+        observations["dex_pool_pair_address"] = pair.get("pair_address")
+        observations["dex_pool_dex_id"] = pair.get("dex_id")
+        candidate["market_gap_assessment"] = detect_market_gap_signals(
+            candidate, observed_at=row.get("observed_at"),
+        )
+        attached += 1
+    return attached
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -193,12 +231,23 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--gecko-pages must be between 0 and 10")
     if not 1 <= args.max_attribution_seeds <= 100:
         parser.error("--max-attribution-seeds must be between 1 and 100")
+    if not 1 <= args.max_dex_market_candidates <= 50:
+        parser.error("--max-dex-market-candidates must be between 1 and 50")
     batch = PublicTokenDiscovery().discover(
         search_queries=tuple(args.query),
         gecko_pages=args.gecko_pages,
         enable_cmc_api=args.enable_cmc_api,
         enable_dextools_api=args.enable_dextools_api,
     )
+    dex_market_research = None
+    dex_market_candidates_enriched = 0
+    if not args.skip_dex_market_research:
+        dex_market_research = PriorityChainDexResearch().research_candidate_market_data(
+            batch.candidates, max_candidates=args.max_dex_market_candidates,
+        )
+        dex_market_candidates_enriched = attach_dex_market_research(
+            batch.candidates, dex_market_research,
+        )
     cex_report = None
     cex_attached = 0
     if args.cex_orderbooks:
@@ -296,6 +345,8 @@ def main(argv: list[str] | None = None) -> int:
         },
         "source_status": batch.source_status,
         "cex_orderbook_research": cex_report,
+        "dex_market_research": dex_market_research,
+        "dex_market_candidates_enriched": dex_market_candidates_enriched,
         "token_company_attribution": attribution_report,
         "token_company_attribution_research": attribution_research_report,
         "company_attribution_seed_discovery": {
@@ -315,6 +366,8 @@ def main(argv: list[str] | None = None) -> int:
             "geckoterminal_enabled": args.gecko_pages > 0,
             "coinmarketcap_api_enabled": bool(args.enable_cmc_api),
             "dextools_api_enabled": bool(args.enable_dextools_api),
+            "dex_market_research_enabled": dex_market_research is not None,
+            "dex_market_research_max_candidates": args.max_dex_market_candidates,
             "market_gap_prospect_qualification_automatic": True,
             "company_identity_verified": attribution_report.get("company_attribution_verified_count", 0) > 0,
             "automatic_company_seed_discovery": True,
@@ -335,7 +388,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"output": str(destination), "candidate_count": len(batch.candidates)}))
     else:
         print(rendered)
-    failed = any(row.get("status") != "OK" for row in batch.source_status.values())
+    failed = (
+        any(row.get("status") == "UNAVAILABLE" for row in batch.source_status.values())
+        or bool(dex_market_research and dex_market_research.get("source_failures"))
+    )
     return 2 if args.fail_on_source_error and failed else 0
 
 
