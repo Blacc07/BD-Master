@@ -58,7 +58,7 @@ jobs:
           python -m bd_master research-discovered-company-domains \
             --db "$db" \
             --limit 3 \
-            --max-queries 1 \
+            --max-queries 6 \
             --search-results-per-query 3 \
             --pipeline market_making_hft \
             --web-search \
@@ -71,6 +71,14 @@ jobs:
           report_path, summary_path, csv_path = map(pathlib.Path, sys.argv[1:])
           report = json.loads(report_path.read_text(encoding="utf-8"))
           summary = json.loads(summary_path.read_text(encoding="utf-8"))
+          web_search = report.get("web_search", {})
+          source_status = web_search.get("source_status", {})
+          assert web_search.get("query_count") == 6, web_search
+          assert any(item.get("status") == "OK" for item in source_status.values()), source_status
+          assert web_search.get("signal_count", 0) > 0, {
+              "query_count": web_search.get("query_count"),
+              "source_status": source_status,
+          }
           assert report.get("qualification_effect") == "NONE", report
           assert report.get("purchase_intent_confirmed") is False, report
           assert report.get("outreach_sent") is False, report
@@ -87,6 +95,16 @@ jobs:
           assert summary.get("outreach_sent") is False, summary
           assert csv_path.is_file() and csv_path.stat().st_size > 0
           print(json.dumps({
+              "web_search_query_count": web_search.get("query_count", 0),
+              "web_search_signal_count": web_search.get("signal_count", 0),
+              "web_search_source_status": {
+                  key: {
+                      "status": value.get("status"),
+                      "records": value.get("records", 0),
+                      **({"error": value.get("error")} if value.get("error") else {}),
+                  }
+                  for key, value in source_status.items()
+              },
               "web_search_candidates_discovered": summary.get("web_search_candidates_discovered", 0),
               "domain_candidates_researched": summary.get("domain_candidates_researched", 0),
               "domain_identity_candidates_found": summary.get("domain_identity_candidates_found", 0),
@@ -104,7 +122,7 @@ jobs:
           python -m bd_master research-discovered-company-domains \
             --db "$db" \
             --limit 3 \
-            --max-queries 1 \
+            --max-queries 6 \
             --search-results-per-query 3 \
             --pipeline crypto_payments \
             --web-search \
@@ -117,6 +135,14 @@ jobs:
           report_path, summary_path, csv_path = map(pathlib.Path, sys.argv[1:])
           report = json.loads(report_path.read_text(encoding="utf-8"))
           summary = json.loads(summary_path.read_text(encoding="utf-8"))
+          web_search = report.get("web_search", {})
+          source_status = web_search.get("source_status", {})
+          assert web_search.get("query_count") == 6, web_search
+          assert any(item.get("status") == "OK" for item in source_status.values()), source_status
+          assert web_search.get("signal_count", 0) > 0, {
+              "query_count": web_search.get("query_count"),
+              "source_status": source_status,
+          }
           assert report.get("qualification_effect") == "NONE", report
           assert report.get("purchase_intent_confirmed") is False, report
           assert report.get("outreach_sent") is False, report
@@ -134,6 +160,16 @@ jobs:
           )
           print(json.dumps({
               "pipeline": "crypto_payments",
+              "web_search_query_count": web_search.get("query_count", 0),
+              "web_search_signal_count": web_search.get("signal_count", 0),
+              "web_search_source_status": {
+                  key: {
+                      "status": value.get("status"),
+                      "records": value.get("records", 0),
+                      **({"error": value.get("error")} if value.get("error") else {}),
+                  }
+                  for key, value in source_status.items()
+              },
               "web_search_candidates_discovered": summary.get("web_search_candidates_discovered", 0),
               "domain_candidates_researched": summary.get("domain_candidates_researched", 0),
               "qualification_effect": "NONE",
