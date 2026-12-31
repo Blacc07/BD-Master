@@ -125,7 +125,7 @@ def _review_first_party_verification_on_connection(
         allowed_claims = {
             "company_identity_and_first_party_presence",
             *(
-                {"market_making_or_hft_activity", "market_making_activity", "hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity", "external_buying_mandate", "company_exchange_symbol_attribution"}
+                {"market_making_or_hft_activity", "market_making_activity", "hft_activity", "cex_dex_liquidity_management", "institutional_or_professional_presence", "market_quality_need", "market_expansion_activity", "commercial_capacity", "company_exchange_symbol_attribution", "company_exchange_account_control", "verified_company_trading_activity"}
                 if pipeline == Pipeline.MARKET_MAKING_HFT.value else
                 {"crypto_payment_product_or_infrastructure", "crypto_payment_integration_intent",
                  "business_customer_or_merchant_focus", "operational_business", "commercial_capacity", "external_buying_mandate"}
@@ -1422,7 +1422,7 @@ class SQLiteRepository:
         allowed_claims = {
             "company_identity_and_first_party_presence",
             *(
-                {"market_making_or_hft_activity", "market_making_activity", "hft_activity", "institutional_or_professional_presence", "market_quality_need", "buying_signals", "commercial_capacity", "company_exchange_symbol_attribution"}
+                {"market_making_or_hft_activity", "market_making_activity", "hft_activity", "cex_dex_liquidity_management", "institutional_or_professional_presence", "market_quality_need", "market_expansion_activity", "commercial_capacity", "company_exchange_symbol_attribution", "company_exchange_account_control", "verified_company_trading_activity"}
                 if pipeline == Pipeline.MARKET_MAKING_HFT.value else
                 {"crypto_payment_product_or_infrastructure", "business_customer_or_merchant_focus",
                  "operational_business", "commercial_capacity"}
@@ -2529,7 +2529,7 @@ class SQLiteRepository:
                         "contacts": rank_service_contacts(recommendation["service_id"], contact_refs, recommendation.get("opportunity_type")),
                         "selection_guidance": (
                             "Select the contact whose explicitly published role best matches "
-                            "the service conversation. The title is not proof of buying authority."
+                            "the service conversation. The title is not proof of decision authority."
                         ),
                     }
             result.append(item)
@@ -2538,12 +2538,10 @@ class SQLiteRepository:
     def list_service_prospect_candidates(
         self, pipeline: str | None = None, *, diagnostics: dict | None = None,
     ) -> list[dict]:
-        """Return identity-verified prospects whose reviewed evidence matches a sellable service.
+        """Return identity-verified prospects matched to observable service-relevant activity.
 
-        This queue is deliberately separate from qualified submissions: it can
-        surface a token/project liquidity need or a payment-integration buyer
-        without asserting the company itself already operates HFT or crypto
-        payment infrastructure.
+        This queue is separate from qualified submissions and retains evidence-backed
+        activity hypotheses for human review. It does not require or infer buyer intent.
         """
         selected = [Pipeline(pipeline)] if pipeline else list(Pipeline)
         catalogue = load_service_catalogue()
@@ -2627,6 +2625,10 @@ class SQLiteRepository:
                             == "provider_activity"
                         )
                     ]
+                    excluded_activity_evidence = [
+                        item for item in source_evidence
+                        if item not in review_evidence
+                    ]
                     matches = match_services_to_prospect_evidence(
                         pipeline_value, review_evidence,
                         score_breakdown, catalogue,
@@ -2657,7 +2659,7 @@ class SQLiteRepository:
                                 "contacts": rank_service_contacts(recommendation["service_id"], contact_refs, recommendation.get("opportunity_type")),
                                 "selection_guidance": (
                                     "Select a contact whose published role matches this service. "
-                                    "A title alone does not establish buying authority."
+                                    "A title alone does not establish decision authority."
                                 ),
                             }
                     evidence = review_evidence
@@ -2746,7 +2748,7 @@ class SQLiteRepository:
                                 "evidence_dispositions": evidence_dispositions,
                             }],
                             "evidence_dispositions": evidence_dispositions,
-                            "excluded_evidence": excluded_evidence,
+                            "excluded_evidence": excluded_activity_evidence,
                             "contacts": service_contacts,
                             "decision_maker_count": len(service_contacts),
                             "decision_maker_candidate_count": len(pending_candidates),
@@ -2763,8 +2765,8 @@ class SQLiteRepository:
                                 "Review the source-attributed public contact and confirm current role before outreach approval."
                             ),
                             "next_action": (
-                                "Review this service opportunity, confirm timing and buyer role, "
-                                "then approve it through the protected business-development workflow."
+                                "Review the underlying activity and evidence, validate any market or product gap, "
+                                "then approve the service-fit assessment through the protected reviewer workflow."
                             ),
                         })
                 except (KeyError, ValueError, TypeError, sqlite3.Error) as exc:
@@ -2776,7 +2778,7 @@ class SQLiteRepository:
             key=lambda item: (
                 item.get("service_fit_score") or 0,
                 item["evidence_confidence"],
-                item["service_recommendation"].get("matched_metrics", {}).get("buying_signals", {}).get("value", 0),
+                item["service_recommendation"].get("matched_metrics", {}).get("market_expansion_activity", {}).get("value", 0),
                 item["name"].casefold(),
             ),
             reverse=True,
