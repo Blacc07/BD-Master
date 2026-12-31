@@ -72,3 +72,15 @@ Discovery persists signals to SQLite by default. Use `--dry-run` to preview with
 - Google News RSS format is documented by third-party feed guides, not by Google: https://feedmarkdown.com/blog/google-news-rss-feed-guide/
 
 These references describe feed availability, not guaranteed accuracy, completeness, or commercial reuse rights.
+
+
+## Publisher-linked project-domain discovery
+
+RSS/Atom parsing preserves up to five explicit credential-free HTTPS links found in entry metadata or HTML links embedded in feed descriptions. These links are untrusted discovery clues so the review-only domain scanner can find a project site when the article text omits it.
+
+- Only absolute HTTPS URLs on the standard port are retained; credentials and non-HTTPS links are ignored.
+- Article and publisher domains and already registered company domains are excluded downstream.
+- Each domain remains an unreviewed candidate with qualification_usable=false.
+- A publisher link does not establish company identity, activity, qualification, purchase intent or outreach authorization.
+- First-party identity and activity research remains mandatory before a company prospect can be attributed.
+
