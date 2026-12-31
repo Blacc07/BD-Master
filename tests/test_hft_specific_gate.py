@@ -51,7 +51,7 @@ def _payload(*, hft_activity=False):
                 "observed_at": "2026-12-30T10:00:00+00:00", "method": "Reviewed rubric",
             },
             "market_expansion_activity": {
-                "value": 85, "source_url": "https://maker.example/buying",
+                "value": 85, "source_url": "https://maker.example/markets",
                 "observed_at": "2026-12-30T10:00:00+00:00", "method": "Reviewed rubric",
             },
             "ability_to_pay": {
