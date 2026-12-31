@@ -3,6 +3,8 @@ from __future__ import annotations
 import runpy
 from pathlib import Path
 from types import SimpleNamespace
+import urllib.error
+import xml.etree.ElementTree as ET
 
 import pytest
 
@@ -60,15 +62,25 @@ def test_validate_feed_accepts_rss_and_atom_entries_with_bounded_request():
     assert response.read_limit == MAX_FEED_BYTES + 1
 
 
+def test_validate_feed_accepts_valid_feed_with_zero_entries():
+    result = validate_feed(
+        feed(),
+        opener=lambda *_args, **_kwargs: FakeResponse(b"<rss><channel /></rss>"),
+    )
+
+    assert result["result"] == "ok"
+    assert result["entries"] == 0
+    assert result["status"] == 200
+
+
 @pytest.mark.parametrize(
-    "payload,error_type",
+    "payload,error_type,error_code",
     [
-        (b"<rss><channel></channel></rss>", "ValueError"),
-        (b"<rss><channel>", "ParseError"),
-        (b"x" * (MAX_FEED_BYTES + 1), "ValueError"),
+        (b"<rss><channel>", "ParseError", "invalid_xml"),
+        (b"x" * (MAX_FEED_BYTES + 1), "ValueError", "response_too_large"),
     ],
 )
-def test_validate_feed_rejects_empty_malformed_and_oversized_responses(payload, error_type):
+def test_validate_feed_rejects_malformed_and_oversized_responses(payload, error_type, error_code):
     result = validate_feed(
         feed(),
         opener=lambda *_args, **_kwargs: FakeResponse(payload),
@@ -76,6 +88,7 @@ def test_validate_feed_rejects_empty_malformed_and_oversized_responses(payload, 
 
     assert result["result"] == "error"
     assert result["error_type"] == error_type
+    assert result["error_code"] == error_code
     assert "token=never-log-this" not in str(result)
 
 
@@ -92,9 +105,40 @@ def test_validate_feed_redacts_exception_text_that_may_contain_credentials():
         "pipeline": "crypto_payments",
         "result": "error",
         "error_type": "RuntimeError",
+        "error_code": "unexpected_error",
     }
     assert "password" not in str(result)
     assert "token=secret" not in str(result)
+
+
+def test_validate_feed_reports_safe_http_failure_category_and_status():
+    def opener(*_args, **_kwargs):
+        raise urllib.error.HTTPError(
+            "https://feeds.example.test/rss?token=secret",
+            429,
+            "rate limited",
+            hdrs=None,
+            fp=None,
+        )
+
+    result = validate_feed(feed(), opener=opener)
+
+    assert result["result"] == "error"
+    assert result["error_code"] == "http_error"
+    assert result["http_status"] == 429
+    assert "token=secret" not in str(result)
+
+
+def test_validate_feed_reports_unsafe_redirect_without_url_details():
+    def opener(*_args, **_kwargs):
+        raise ValueError(
+            "RSS feed attempted an unsafe cross-host, non-HTTPS, or non-standard-port redirect"
+        )
+
+    result = validate_feed(feed(), opener=opener)
+
+    assert result["error_code"] == "unsafe_redirect"
+    assert "token=never-log-this" not in str(result)
 
 
 def test_validate_feeds_applies_delay_between_requests_and_preserves_order():
@@ -118,3 +162,19 @@ def test_validate_feeds_applies_delay_between_requests_and_preserves_order():
     assert [item["feed"] for item in results] == ["first", "second"]
     assert all(item["result"] == "ok" for item in results)
     assert delays == [2]
+
+
+def test_enabled_live_feed_configuration_excludes_google_news():
+    from bd_master.discovery.config import load_feeds
+
+    enabled = [
+        item for item in load_feeds("config/sources.toml") if item.enabled
+    ]
+
+    assert enabled
+    assert all(not item.name.startswith("Google News") for item in enabled)
+    assert {item.name for item in enabled} >= {
+        "Finextra — Trade Execution",
+        "Finextra — Payments",
+        "Finextra — Crypto",
+    }
