@@ -87,6 +87,7 @@ def test_token_discovery_runs_project_research_without_company_identity(monkeypa
     report = json.loads(target.read_text(encoding="utf-8"))
 
     assert calls and calls[0][0] == [candidate]
+    assert calls[0][1]["max_candidates"] == 50
     assert report["token_project_prospect_research"]["prospect_count"] == 1
     assert report["candidates"][0]["market_observations"]["market_cap_usd"] == "10000000.125000000000000001"
     assert report["safety"]["legal_entity_identity_required"] is False
