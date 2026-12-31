@@ -196,13 +196,12 @@ def test_zero_budget_batch_release_defers_hosted_reviewer_api_and_paid_services(
     assert "no outreach" in owner_handoff
 
 
-def test_first_release_workflows_remain_manual_and_schedules_disabled():
-    for name in (
-        "daily-discovery.yml",
-        "restore-drill.yml",
-        "live-smoke.yml",
-        "feed-health.yml",
-    ):
+def test_daily_discovery_is_scheduled_and_other_first_release_workflows_remain_manual():
+    daily = Path(".github/workflows/daily-discovery.yml").read_text()
+    assert "workflow_dispatch:" in daily
+    assert 'cron: "0 */2 * * *"' in daily
+
+    for name in ("restore-drill.yml", "live-smoke.yml", "feed-health.yml"):
         workflow = Path(".github/workflows", name).read_text()
         assert "workflow_dispatch:" in workflow
         assert "schedule:" not in workflow
