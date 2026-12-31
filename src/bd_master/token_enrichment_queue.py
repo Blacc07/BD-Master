@@ -173,6 +173,7 @@ def claim_token_candidate_batch(
         candidates = []
         for row in rows:
             candidate = json.loads(row["candidate_json"])
+            candidate.setdefault("observed_at", row["discovered_at"])
             candidate["_enrichment_queue_id"] = int(row["queue_id"])
             candidates.append(candidate)
         return {
