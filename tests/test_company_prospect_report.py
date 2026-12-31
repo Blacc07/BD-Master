@@ -18,6 +18,14 @@ def test_company_report_aggregates_only_verified_token_attribution_and_keeps_no_
             "token_address": "0x" + "a" * 40,
             "company_relationship_roles": ["DEVELOPER"],
         },
+        "market_observations": {
+            "dex_pool_liquidity_usd": 100_000,
+            "dex_pool_volume_24h_usd": 900_000,
+            "dex_market_liquidity_usd": 120_000,
+            "dex_market_volume_24h_usd": 950_000,
+            "cmc_dex_metric_scope": "TOKEN_DEX_SEARCH_AGGREGATE",
+        },
+        "source_urls": ["https://api.dexscreener.com/test"],
         "dex_market_research": {
             "status": "OBSERVED",
             "observed_at": "2026-12-31T01:00:00+00:00",
@@ -75,6 +83,13 @@ def test_company_report_aggregates_only_verified_token_attribution_and_keeps_no_
     assert company["market_gap_evidence"][0]["aggregation_policy"].startswith(
         "Highest-liquidity individual pool"
     )
+    assert company["market_gap_evidence"][0]["market_observations"]["dex_pool_volume_24h_usd"] == 900_000
+    assert company["market_gap_evidence"][0]["market_observations"]["cmc_dex_metric_scope"] == (
+        "TOKEN_DEX_SEARCH_AGGREGATE"
+    )
+    assert company["market_gap_evidence"][0]["source_urls"] == [
+        "https://api.dexscreener.com/test"
+    ]
 
 
 def test_unverified_ticker_match_does_not_create_company_prospect():
