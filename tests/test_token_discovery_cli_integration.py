@@ -270,3 +270,4 @@ def test_token_discovery_attaches_exact_dex_pool_metrics_before_company_qualific
     assert assessed["automated_prospect_decision"]["human_review_required"] is False
     assert assessed["automated_prospect_decision"]["purchase_intent_confirmed"] is False
     assert report["dex_market_research"]["researched_candidate_count"] == 1
+    assert report["dex_market_candidates_enriched"] == 1
