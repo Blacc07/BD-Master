@@ -67,7 +67,7 @@ def test_payment_platform_activity_does_not_create_payment_activity_metric():
         _evidence("business_customer_or_merchant_focus", "Supports merchants across several countries."),
     ]
     metrics = build_automated_commercial_metrics("crypto_payments", evidence)
-    assert "crypto_payment_fit" in metrics
+    assert "crypto_payment_fit" not in metrics
     assert "payment_activity" not in metrics
 
 
