@@ -40,6 +40,7 @@ python -m bd_master lead-run \
   --db bd_master.sqlite3 \
   --pipeline market_making_hft \
   --research-contacts \
+  --token-discovery-max-dex-market-candidates 20 \
   --multichain-max-candidates 10 \
   --export-multichain-dossiers-jsonl exports/token-research-dossiers.jsonl \
   --export-token-research-json exports/token-company-research.json \
