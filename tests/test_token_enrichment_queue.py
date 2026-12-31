@@ -40,13 +40,16 @@ def test_queue_persists_full_candidate_metadata_and_claims_fifo_batches_of_twent
     )
 
     assert first["claimed_count"] == 20
+    complete_token_candidate_batch(db, first["queue_ids"])
     assert second["claimed_count"] == 20
+    complete_token_candidate_batch(db, second["queue_ids"])
     assert third["claimed_count"] == 5
+    complete_token_candidate_batch(db, third["queue_ids"])
     assert first["candidates"][0]["token_name"] == "Project 0"
     assert first["candidates"][0]["links"][0]["url"] == "https://t.me/project0"
     assert len(set(first["queue_ids"] + second["queue_ids"] + third["queue_ids"])) == 45
     assert token_enrichment_queue_status(db) == {
-        "pending": 0, "processing": 45, "enriched": 0, "total": 45,
+        "pending": 0, "processing": 0, "enriched": 45, "total": 45,
     }
 
 
