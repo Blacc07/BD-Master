@@ -375,3 +375,57 @@ def test_automated_identity_registration_fails_closed_without_service_credential
     connection = sqlite3.connect(db)
     assert connection.execute("SELECT COUNT(*) FROM companies").fetchone()[0] == 0
     connection.close()
+
+def test_research_candidate_fetches_bounded_market_and_payment_pages_only(tmp_path, monkeypatch):
+    db = tmp_path / "activity-pages.sqlite3"
+    _database(db)
+    homepage = _identity_page("https://newfirm.io", "https://newfirm.io", "company")
+    homepage["links"] = [
+        {"href": "/markets", "label": "Market activity"},
+        {"href": "/payments", "label": "Payment infrastructure"},
+    ]
+    related = {
+        category: {
+            "source_url": f"https://newfirm.io/{category.replace('_', '-')}",
+            "page_title": category,
+            "text": "New Firm Holdings operates an active business platform.",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "structured_data": [],
+        }
+        for category in ("market_activity", "payment_infrastructure")
+    }
+    monkeypatch.setattr(
+        new_company_research, "inspect_first_party_page",
+        lambda *args, **kwargs: homepage,
+    )
+    calls = []
+    def fetch_related(website, **kwargs):
+        calls.append(kwargs)
+        return {
+            "record_type": "FIRST_PARTY_RESEARCH_PAGE_BATCH",
+            "pages": {
+                category: [{
+                    "status": "FETCHED_UNREVIEWED",
+                    "observation": observation,
+                }]
+                for category, observation in related.items()
+            },
+            "candidate_pages_attempted": 2,
+            "candidate_pages_fetched": 2,
+            "qualification_effect": "NONE",
+        }
+    monkeypatch.setattr(
+        new_company_research, "fetch_discovered_research_pages", fetch_related,
+    )
+
+    result = new_company_research.research_candidate(
+        str(db), 1, persist=True, actor="research",
+    )
+
+    assert calls[0]["include_categories"] == [
+        "market_activity", "payment_infrastructure",
+    ]
+    assert result["related_pages_researched"] == 2
+    assert result["related_pages_persisted"] == 2
+    assert result["qualification_effect"] == "NONE"
+    assert result["qualification_usable"] is False
