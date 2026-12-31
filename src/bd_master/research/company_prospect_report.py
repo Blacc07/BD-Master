@@ -38,6 +38,7 @@ def build_company_prospect_report(
             "attribution_evidence": [],
             "token_candidates": [],
             "business_weaknesses": [],
+            "market_gap_evidence": [],
             "matched_service_opportunities": set(),
             "priority_score": 0.0,
             "priority_band": "LOW",
@@ -87,6 +88,21 @@ def build_company_prospect_report(
                 group["matched_service_opportunities"].add(
                     signal["service_opportunity"]
                 )
+        dex_evidence = candidate.get("dex_market_research")
+        if isinstance(dex_evidence, dict):
+            evidence_row = {
+                "chain_id": candidate.get("chain_id"),
+                "token_address": candidate.get("token_address"),
+                "status": dex_evidence.get("status"),
+                "observed_at": dex_evidence.get("observed_at"),
+                "source_url": dex_evidence.get("source_url"),
+                "pair_count": dex_evidence.get("pair_count"),
+                "primary_pair": dex_evidence.get("primary_pair"),
+                "aggregation_policy": dex_evidence.get("aggregation_policy"),
+                "market_gap_metrics": assessment.get("metrics_used", {}),
+            }
+            if evidence_row not in group["market_gap_evidence"]:
+                group["market_gap_evidence"].append(evidence_row)
         group["token_candidates"].append({
             "token_symbol": candidate.get("token_symbol"),
             "chain_id": candidate.get("chain_id"),
