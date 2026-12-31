@@ -70,14 +70,14 @@ def test_opportunity_builder_rejects_unknown_pipeline_and_bad_evidence():
         build_business_opportunities({"pipeline": "crypto_payments", "evidence": {}})
 
 
-def test_crypto_payment_integration_intent_creates_buyer_opportunity():
+def test_payment_platform_activity_creates_reviewable_service_opportunity():
     opportunities = build_business_opportunities({
         "pipeline": "crypto_payments",
         "evidence": [{
             "claim": "payment_platform_or_checkout_activity",
             "source_url": "https://commerce.example/payments",
-            "excerpt": "Plans to integrate stablecoin payments at checkout.",
+            "excerpt": "The company operates merchant checkout for business customers.",
         }],
     })
-    assert opportunities[0]["opportunity"] == "Announced crypto payment roadmap activity"
+    assert opportunities[0]["opportunity"] == "Crypto payment integration fit for an existing payment platform"
     assert opportunities[0]["evidence_source"] == "https://commerce.example/payments"
