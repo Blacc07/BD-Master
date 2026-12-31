@@ -20,11 +20,79 @@ def _project_name(candidate: dict) -> str:
 
 
 def _project_url(candidate: dict) -> str | None:
-    for key in ("project_url", "official_website", "website", "url"):
+    # Prefer an explicit website link from the discovery provider. A DEX chart
+    # URL in a generic "project_url" field is not an issuer/project homepage.
+    links = candidate.get("links")
+    if isinstance(links, list):
+        for item in links:
+            if not isinstance(item, dict):
+                continue
+            kind = str(item.get("type") or "").casefold()
+            value = item.get("url")
+            if kind in {"website", "official_website", "homepage"} and isinstance(value, str):
+                if value.strip().startswith("https://"):
+                    return value.strip()
+    for key in ("official_website", "website"):
         value = candidate.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
+    value = candidate.get("project_url")
+    if isinstance(value, str) and value.strip():
+        from urllib.parse import urlparse
+        host = (urlparse(value.strip()).hostname or "").lower().removeprefix("www.")
+        provider_hosts = {
+            "dexscreener.com", "geckoterminal.com", "dextools.io",
+            "coinmarketcap.com", "coingecko.com",
+        }
+        if host and not any(host == item or host.endswith("." + item) for item in provider_hosts):
+            return value.strip()
     return None
+
+
+def _discovery_contact_candidates(candidate: dict) -> list[dict]:
+    links = candidate.get("links")
+    if not isinstance(links, list):
+        return []
+    accepted = {
+        "telegram": "DISCOVERY_SOURCE_TELEGRAM",
+        "discord": "DISCOVERY_SOURCE_DISCORD",
+        "twitter": "DISCOVERY_SOURCE_X",
+        "x": "DISCOVERY_SOURCE_X",
+        "linkedin": "DISCOVERY_SOURCE_LINKEDIN",
+    }
+    results, seen = [], set()
+    for item in links[:30]:
+        if not isinstance(item, dict):
+            continue
+        kind = str(item.get("type") or "").casefold()
+        value = item.get("url") or item.get("handle")
+        if kind not in accepted or not isinstance(value, str) or not value.strip():
+            continue
+        value = value.strip()
+        if item.get("url"):
+            from urllib.parse import urlparse
+            parsed = urlparse(value)
+            host = (parsed.hostname or "").lower().removeprefix("www.")
+            allowed = {
+                "telegram": {"t.me", "telegram.me"},
+                "discord": {"discord.gg", "discord.com"},
+                "twitter": {"x.com", "twitter.com"},
+                "x": {"x.com", "twitter.com"},
+                "linkedin": {"linkedin.com"},
+            }[kind]
+            if parsed.scheme != "https" or host not in allowed or parsed.username or parsed.password:
+                continue
+        key = (accepted[kind], value.casefold())
+        if key in seen:
+            continue
+        seen.add(key)
+        results.append({
+            "channel_type": accepted[kind], "channel_value": value,
+            "source_urls": candidate.get("source_urls", []),
+            "verification_status": "DISCOVERY_SOURCE_LINK_NOT_YET_VERIFIED_ON_OFFICIAL_SITE",
+            "review_status": "UNREVIEWED", "qualification_effect": "NONE",
+        })
+    return results
 
 
 def _service_opportunities(market_gap: dict, payment: dict) -> list[dict]:
@@ -106,6 +174,14 @@ def research_token_project_prospects(
             contacts = discover_company_contact_channels(
                 official_website=website, company_name=name, max_pages=max_contact_pages,
             ) if opportunities else {"candidate_count": 0, "candidates": [], "pages_inspected": 0, "errors": []}
+            public_contacts = contacts.get("candidates", []) + _discovery_contact_candidates(candidate)
+            deduplicated_contacts = []
+            seen_contacts = set()
+            for contact in public_contacts:
+                key = (contact.get("channel_type"), str(contact.get("channel_value", "")).casefold())
+                if key not in seen_contacts:
+                    seen_contacts.add(key)
+                    deduplicated_contacts.append(contact)
             projects.append({
                 "project_name": name, "token_symbol": candidate.get("token_symbol"),
                 "chain_id": candidate.get("chain_id"), "token_address": candidate.get("token_address"),
@@ -118,9 +194,9 @@ def research_token_project_prospects(
                     "hft_activity": hft, "crypto_payment_activity": payment,
                 },
                 "market_gap_assessment": market_gap, "service_opportunities": opportunities,
-                "public_contacts": contacts.get("candidates", []),
+                "public_contacts": deduplicated_contacts,
                 "contact_research": {
-                    "candidate_count": contacts.get("candidate_count", 0),
+                    "candidate_count": len(deduplicated_contacts),
                     "pages_inspected": contacts.get("pages_inspected", 0),
                     "errors": contacts.get("errors", []),
                 },
