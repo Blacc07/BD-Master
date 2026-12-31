@@ -147,6 +147,8 @@ def test_hft_requires_distinct_independent_account_and_trading_evidence():
                   "The company operates high-frequency trading systems."),
         _evidence("institutional_or_professional_presence", "https://research.example/firm",
                   "The firm serves institutional trading clients."),
+        _evidence("market_quality_need", "https://firm.example/markets",
+                  "The firm reports thin liquidity and wide bid-ask spreads."),
         _evidence("hft_activity", "https://firm.example/technology",
                   "The firm operates high-frequency trading infrastructure."),
         _evidence("company_exchange_account_control", "https://exchange-proof.example/accounts",
