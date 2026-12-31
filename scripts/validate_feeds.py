@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable
@@ -17,6 +18,31 @@ REQUEST_TIMEOUT_SECONDS = 20
 REQUEST_PAUSE_SECONDS = 2
 
 
+def _safe_error_code(exc: Exception) -> str:
+    """Return a stable diagnostic category without exposing URLs or exception text."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return "http_error"
+    if isinstance(exc, urllib.error.URLError):
+        return "network_error"
+    if isinstance(exc, (TimeoutError,)):
+        return "timeout"
+    if isinstance(exc, ET.ParseError):
+        return "invalid_xml"
+    if isinstance(exc, ValueError):
+        # The redirect handler raises this exact safe condition. Never print
+        # the exception message because URL libraries may include credentials.
+        if str(exc).startswith(
+            "RSS feed attempted an unsafe cross-host, non-HTTPS, or non-standard-port redirect"
+        ):
+            return "unsafe_redirect"
+        if str(exc) == "response exceeds configured size limit":
+            return "response_too_large"
+        return "invalid_response"
+    if isinstance(exc, OSError):
+        return "network_error"
+    return "unexpected_error"
+
+
 def validate_feed(
     feed: Any,
     *,
@@ -25,6 +51,7 @@ def validate_feed(
     """Fetch and validate one bounded RSS/Atom feed without leaking URL details."""
     safe_opener = urllib.request.build_opener(_SameHostHTTPSRedirectHandler()).open
     open_url = opener or safe_opener
+    status = None
     try:
         request = urllib.request.Request(
             feed.url,
@@ -49,8 +76,8 @@ def validate_feed(
             for node in root.iter()
             if node.tag.rsplit("}", 1)[-1].lower() in {"item", "entry"}
         )
-        if entries == 0:
-            raise ValueError("valid XML contains no RSS items or Atom entries")
+        # A syntactically valid, reachable search feed may legitimately return
+        # zero entries for a narrow query. That is healthy transport, not outage.
         return {
             "feed": feed.name,
             "pipeline": feed.pipeline.value,
@@ -61,16 +88,19 @@ def validate_feed(
         }
     except Exception as exc:
         # Exception strings from URL libraries can contain full URLs and query
-        # parameters. Keep public Actions output diagnostic without echoing them.
+        # parameters. Emit only a stable category and safe HTTP status.
         failure = {
             "feed": feed.name,
             "pipeline": feed.pipeline.value,
             "result": "error",
             "error_type": type(exc).__name__,
+            "error_code": _safe_error_code(exc),
         }
-        status = getattr(exc, "code", None)
         if isinstance(status, int):
             failure["http_status"] = status
+        http_status = getattr(exc, "code", None)
+        if isinstance(http_status, int):
+            failure["http_status"] = http_status
         return failure
 
 
@@ -99,7 +129,11 @@ def main() -> int:
     results = validate_feeds(feeds)
     print(json.dumps(results, indent=2))
     failed = sum(item["result"] != "ok" for item in results)
-    print(f"Validated {len(results)} enabled feeds; failures: {failed}")
+    empty = sum(item.get("entries") == 0 for item in results)
+    print(
+        f"Validated {len(results)} enabled feeds; failures: {failed}; "
+        f"valid feeds with zero entries: {empty}"
+    )
     return 1 if failed else 0
 
 
