@@ -150,6 +150,18 @@ def test_payment_pipeline_uses_separate_metric_model():
     )
     assert evaluate_candidate(payload).status == "QUALIFIED_MEDIUM"
 
+    without_mandate = {
+        **payload,
+        "evidence": [
+            item for item in payload["evidence"]
+            if item["claim"] != "external_buying_mandate"
+        ],
+    }
+    decision = evaluate_candidate(without_mandate)
+    assert decision.status == "MONITOR"
+    assert decision.submission_eligible is False
+    assert decision.buyer_mandate_evidence_present is False
+
 
 def test_invalid_metric_range_is_rejected():
     payload = valid_hft()
