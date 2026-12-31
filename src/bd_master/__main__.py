@@ -1652,7 +1652,7 @@ def build_parser() -> argparse.ArgumentParser:
     lead_run.add_argument("--export-token-company-prospects-csv",
                           help="Optional CSV export for first-party attributed company prospects")
     lead_run.add_argument("--skip-multichain", dest="include_multichain", action="store_false", default=True,
-                          help="Skip bounded DEX Screener multi-chain token research")
+                          help="Skip the optional full multichain dossier stage; exact-address market observations remain in token-discovery")
     lead_run.add_argument(
         "--multichain-network-ids", nargs="+",
         choices=[
