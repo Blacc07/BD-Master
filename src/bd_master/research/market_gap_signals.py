@@ -72,7 +72,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
                 "severity": "HIGH",
                 "observed_value": turnover,
                 "threshold": "24h reported volume / circulating market cap < 1%",
-                "service_opportunity": "MARKET_MAKING_AND_LIQUIDITY",
+                "service_opportunity": "MARKET_ACTIVITY_CONTEXT_ONLY",
                 "interpretation": "Large reported market capitalisation with low reported 24-hour turnover; investigate market depth, venue coverage and sustained activity.",
             })
         elif turnover < 0.03:
@@ -81,7 +81,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
                 "severity": "MEDIUM",
                 "observed_value": turnover,
                 "threshold": "24h reported volume / circulating market cap < 3%",
-                "service_opportunity": "MARKET_MAKING_AND_LIQUIDITY",
+                "service_opportunity": "MARKET_ACTIVITY_CONTEXT_ONLY",
                 "interpretation": "Reported turnover is modest relative to circulating market capitalisation.",
             })
 
@@ -93,7 +93,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
                 "observed_value": liquidity_ratio,
                 "threshold": "reported liquidity / circulating market cap < 0.5%",
                 "evidence_scope": liquidity_cap_scope,
-                "service_opportunity": "DEX_LIQUIDITY_MANAGEMENT",
+                "service_opportunity": "DEX_LIQUIDITY_COVERAGE_REQUIRES_REVIEW",
                 "interpretation": "Reported liquidity is small relative to circulating market capitalisation; verify source scope, pool coverage and executable depth.",
             })
         elif liquidity_ratio < 0.01:
@@ -103,7 +103,7 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
                 "observed_value": liquidity_ratio,
                 "threshold": "reported liquidity / circulating market cap < 1%",
                 "evidence_scope": liquidity_cap_scope,
-                "service_opportunity": "DEX_LIQUIDITY_MANAGEMENT",
+                "service_opportunity": "DEX_LIQUIDITY_COVERAGE_REQUIRES_REVIEW",
                 "interpretation": "Reported pool liquidity is limited relative to circulating market capitalisation.",
             })
 
@@ -124,22 +124,22 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
         if liquidity_scope == "TOKEN_DEX_SEARCH_AGGREGATE":
             volume_liquidity_code = "HIGH_DEX_VOLUME_TO_LIQUIDITY"
             volume_liquidity_threshold = "reported token-level DEX volume / DEX liquidity >= 5x"
-            volume_liquidity_interpretation = "Reported token-level DEX volume is high relative to reported DEX liquidity; investigate venue coverage, slippage and inventory management."
+            volume_liquidity_interpretation = "Reported token-level DEX turnover is high relative to reported DEX liquidity. This is an activity ratio, not proof of weak executable depth; compare venue coverage, price impact and slippage before drawing a service-fit conclusion."
         elif liquidity_scope == "INDIVIDUAL_DEX_POOL":
             volume_liquidity_code = "HIGH_VOLUME_TO_POOL_LIQUIDITY"
             volume_liquidity_threshold = "reported 24h volume / reported individual-pool liquidity >= 5x"
-            volume_liquidity_interpretation = "Reported daily turnover is high relative to the observed individual pool; assess slippage, concentration and whether the volume is organic."
+            volume_liquidity_interpretation = "Reported daily turnover is high relative to the observed individual pool. This can occur in healthy markets; assess executable depth, price impact, slippage and concentration before drawing a service-fit conclusion."
         else:
             volume_liquidity_code = "HIGH_VOLUME_TO_POOL_LIQUIDITY"
             volume_liquidity_threshold = "reported provider volume / reported provider liquidity >= 5x; underlying scope unknown"
-            volume_liquidity_interpretation = "Reported volume is high relative to reported liquidity, but the provider aggregation scope is unknown; verify the underlying venue data before prioritizing."
+            volume_liquidity_interpretation = "Reported volume is high relative to reported liquidity, but provider scope is unknown. Treat as activity context only until underlying venue data, executable depth and slippage are verified."
         signals.append({
             "code": volume_liquidity_code,
             "severity": "MEDIUM",
             "observed_value": pool_volume / pool_liquidity,
             "threshold": volume_liquidity_threshold,
             "evidence_scope": liquidity_scope,
-            "service_opportunity": "LIQUIDITY_DEPTH_AND_RISK_MANAGEMENT",
+            "service_opportunity": "LIQUIDITY_TURNOVER_CONTEXT_REQUIRES_REVIEW",
             "interpretation": volume_liquidity_interpretation,
         })
 
