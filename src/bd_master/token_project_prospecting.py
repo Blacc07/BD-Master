@@ -148,13 +148,13 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
 
 
 def research_token_project_prospects(
-    candidates: list[dict], *, max_candidates: int = 20, max_contact_pages: int = 3,
+    candidates: list[dict], *, max_candidates: int = 150, max_contact_pages: int = 3,
 ) -> dict:
     """Research market activity first; a missing website never suppresses market evidence."""
     if not isinstance(candidates, list):
         raise ValueError("candidates must be a list")
-    if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 100:
-        raise ValueError("max_candidates must be between 1 and 100")
+    if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 200:
+        raise ValueError("max_candidates must be between 1 and 200")
     if isinstance(max_contact_pages, bool) or not isinstance(max_contact_pages, int) or not 1 <= max_contact_pages <= 5:
         raise ValueError("max_contact_pages must be between 1 and 5")
 
