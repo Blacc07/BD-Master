@@ -12,7 +12,7 @@ def test_daily_discovery_is_bound_to_protected_main_environment():
     assert "secrets.BD_MASTER_STATE_KEY" not in workflow
     assert "github.ref_name" not in workflow
     assert "workflow_dispatch:" in workflow
-    assert "schedule:" not in workflow
+    assert 'cron: "0 */2 * * *"' in workflow
     assert "cron: '17 6 * * *'" not in workflow
 
 
