@@ -1,6 +1,8 @@
 name: daily-discovery
 
 on:
+  schedule:
+    - cron: "0 */2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -104,7 +106,8 @@ jobs:
             --db data/bd_master.sqlite3 \
             --gecko-pages 3 \
             --max-dex-market-candidates 20 \
-            --max-project-research-candidates 150 \
+            --max-project-research-candidates 20 \
+            --basket \
             --cex-orderbooks \
             --persist \
             --output data/token-discovery-run-report.json
