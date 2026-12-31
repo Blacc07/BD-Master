@@ -503,3 +503,40 @@ def test_metric_with_invalid_source_url_is_excluded(tmp_path):
 
     assert payload["commercial_metrics"] == {}
     assert payload["stale_metrics"][0]["reason"] == "INVALID_METRIC_SOURCE_URL"
+
+def test_cex_dex_liquidity_activity_satisfies_market_activity_check_without_hft_requirement(tmp_path):
+    repo = SQLiteRepository(tmp_path / "cex-dex-activity.sqlite3")
+    company = Company("Example Exchange", "https://example.com")
+    repo.save_company(company, actor="reviewer")
+    _add(repo, company.company_id, "market_making_hft",
+         "company_identity_and_first_party_presence")
+    _add(repo, company.company_id, "market_making_hft",
+         "cex_dex_liquidity_management", "https://example.com/liquidity")
+    _add(repo, company.company_id, "market_making_hft",
+         "institutional_or_professional_presence", "https://regulator.example/registry")
+    _add(repo, company.company_id, "market_making_hft",
+         "commercial_capacity", "https://regulator.example/capacity")
+    metrics = {
+        "liquidity_and_trading_activity": {
+            "value": 70, "source_url": "https://example.com/liquidity",
+            "observed_at": "2026-12-23T10:00:00+00:00",
+            "method": "Explicit CEX/DEX liquidity-management activity",
+        },
+        "professional_maturity": {
+            "value": 65, "source_url": "https://regulator.example/registry",
+            "observed_at": "2026-12-23T10:00:00+00:00",
+            "method": "Explicit professional-market presence",
+        },
+        "ability_to_pay": {
+            "value": 65, "source_url": "https://regulator.example/capacity",
+            "observed_at": "2026-12-23T10:00:00+00:00",
+            "method": "Explicit commercial-capacity evidence",
+        },
+    }
+    payload = build_reviewed_evidence_payload(
+        repo, company.company_id, "market_making_hft", metrics,
+    )
+    assert payload["hard_checks"]["active_market_activity"] == "PASS"
+    assert any(item["claim"] == "cex_dex_liquidity_management" for item in payload["evidence"])
+    decision = evaluate_candidate(payload)
+    assert decision.status != "REJECTED"
