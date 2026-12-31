@@ -418,3 +418,18 @@ def test_existing_crypto_payment_provider_is_not_mislabeled_as_generic_payment_p
     claims = {item["claim"] for item in result["verified_claims"]}
     assert "crypto_payment_product_or_infrastructure" in claims
     assert "payment_platform_or_checkout_activity" not in claims
+
+def test_payment_provider_seeking_language_is_not_existing_platform_activity():
+    result = verify_first_party_page(
+        {"company_id": "co_5", "name": "Example Commerce", "website": "https://commerce.example"},
+        _page(
+            "Example Commerce is seeking a payment gateway and stablecoin processor for its checkout.",
+            url="https://commerce.example/about",
+            title="Example Commerce",
+        ),
+        "crypto_payments",
+        as_of=NOW,
+    )
+    claims = {item["claim"] for item in result["verified_claims"]}
+    assert "payment_platform_or_checkout_activity" not in claims
+    assert "crypto_payment_product_or_infrastructure" not in claims
