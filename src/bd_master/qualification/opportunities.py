@@ -37,9 +37,13 @@ OPPORTUNITY_RULES = {
         ),
     },
     "crypto_payments": {
+        "payment_platform_or_checkout_activity": (
+            "Crypto payment integration fit for an existing payment platform",
+            "The company operates payment or checkout infrastructure. Whether crypto payment support is absent must be checked separately against reviewed product documentation.",
+        ),
         "crypto_payment_integration_intent": (
-            "Crypto payment integration buyer opportunity",
-            "The company explicitly indicates an intention to add crypto or stablecoin payment methods to its platform.",
+            "Announced crypto payment roadmap activity",
+            "The company has publicly described a plan to add crypto or stablecoin payments; this is an optional activity signal, not a qualification requirement or buyer mandate.",
         ),
         "crypto_payment_product_or_infrastructure": (
             "Crypto and stablecoin payment infrastructure",
