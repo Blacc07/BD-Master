@@ -36,7 +36,7 @@ def _error_text(item: object) -> tuple[str, str]:
         if prefix in _STAGE_NAMES:
             stage = prefix
     detail = raw.split(":", 1)[1].lstrip() if stage != "orchestration" and ":" in raw else raw
-    match = re.match(r"^([A-Za-z][A-Za-z0-9_.]*)\\s*:", detail)
+    match = re.match(r"^([A-Za-z][A-Za-z0-9_.]*)\s*:", detail)
     error_type = match.group(1) if match else "UnclassifiedError"
     if error_type not in {
         "TimeoutError", "ConnectTimeout", "ReadTimeout", "ConnectionError",
@@ -52,7 +52,7 @@ def _category(raw: str) -> str:
     value = raw.casefold()
     if "429" in value or "rate limit" in value or "too many requests" in value:
         return "RATE_LIMIT"
-    if re.search(r"\\b(401|403)\\b", value) or "unauthorized" in value or "forbidden" in value:
+    if re.search(r"\b(401|403)\b", value) or "unauthorized" in value or "forbidden" in value:
         return "AUTH_OR_ACCESS"
     if "timeout" in value or "timed out" in value:
         return "TIMEOUT"
