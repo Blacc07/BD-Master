@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 
 import pytest
 
@@ -95,3 +96,13 @@ def test_queue_rejects_unbounded_or_invalid_batch_size(tmp_path):
         claim_token_candidate_batch(db, limit=0)
     with pytest.raises(ValueError, match="1 to 100"):
         claim_token_candidate_batch(db, limit=101)
+
+
+def test_queue_preserves_decimal_market_metrics_as_exact_strings(tmp_path):
+    db = tmp_path / "state.sqlite3"
+    candidate = _candidate(7)
+    candidate["market_observations"]["volume_24h_usd"] = Decimal("123456.7890123456789")
+    now = datetime.now(timezone.utc).isoformat()
+    enqueue_token_candidates(db, [candidate], discovered_at=now)
+    claimed = claim_token_candidate_batch(db, limit=20)
+    assert claimed["candidates"][0]["market_observations"]["volume_24h_usd"] == "123456.7890123456789"
