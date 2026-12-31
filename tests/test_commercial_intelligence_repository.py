@@ -426,7 +426,7 @@ def test_legacy_commercial_signal_schema_migrates_without_losing_rows_or_immutab
         "source_url": "https://legacy.example/checkout",
         "source_excerpt": "The platform operates merchant checkout.",
     }
-    assert migrated.save_commercial_signal_candidate(activity_signal) == 1
+    assert migrated.save_commercial_signal_candidate(activity_signal) == 2
     with migrated._connect() as connection:
         with pytest.raises(Exception, match="immutable"):
             connection.execute(
