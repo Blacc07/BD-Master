@@ -26,6 +26,7 @@ that DEX pair metrics represent the entire token market.
 - The token contract and project/company are not assumed to be the same legal entity. Verify token-to-project/company attribution using an official source before making a company-specific claim.
 - A detected market gap is sufficient for BD Master's automated prospect qualification and service-fit routing. It is not proof of a buyer's budget, procurement process, or willingness to appoint an external provider; label it as a potential commercial opportunity.
 - DEX volume and liquidity can be venue-specific, stale, manipulated, or incomplete. Corroborate across venues and time windows before prioritizing.
+- The integrated token-discovery path performs exact chain + contract DEX pair lookups for up to 20 candidates by default (`--max-dex-market-candidates`, cap 50). It selects the highest-liquidity individual pool and records `dex_pool_liquidity_usd` / `dex_pool_volume_24h_usd` separately. It never sums pools and never treats one pool's volume as project-wide `volume_24h_usd`; this keeps the pool-turnover signal distinct from project-wide market turnover. `--skip-dex-market-research` is an explicit reduced-scope option.
 - A high market cap with low volume is a lead hypothesis, not a diagnosis: low turnover may be normal for the asset, and reported market cap may be unreliable.
 
 
