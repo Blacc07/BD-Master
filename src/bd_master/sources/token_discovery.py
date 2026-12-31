@@ -590,7 +590,7 @@ class PublicTokenDiscovery:
         return attached
 
     def discover(
-        self, *, search_queries: tuple[str, ...] = (), gecko_pages: int = 1,
+        self, *, search_queries: tuple[str, ...] = (), gecko_pages: int = 0,
         cmc_queries: tuple[str, ...] = DEFAULT_CMC_QUERIES,
         enable_cmc_api: bool = False, enable_dextools_api: bool = False,
     ) -> DiscoveryBatch:
