@@ -111,6 +111,29 @@ jobs:
             --max-research-companies 10 \
             --max-corroboration-articles 5 \
             > data/autonomous-run-report.json 2> "$RUNNER_TEMP/autonomous-run.stderr"
+      - name: Discover multi-source tokens and verify token-to-company relationships
+        run: |
+          set -euo pipefail
+          python -m bd_master token-discovery \
+            --db data/bd_master.sqlite3 \
+            --gecko-pages 0 \
+            --max-attribution-seeds 20 \
+            --cex-orderbooks \
+            --company-contacts \
+            --persist \
+            --output data/token-company-research.json \
+            --company-prospects-csv data/token-company-prospects.csv \
+            --fail-on-source-error \
+            > data/token-discovery-run-report.json
+      - name: Research exact-address multichain markets and export review-only dossiers
+        run: |
+          set -euo pipefail
+          python -m bd_master multichain research \
+            --network-ids eip155:1 solana eip155:56 eip155:8453 eip155:42161 \
+              eip155:137 tron eip155:43114 ton sui aptos eip155:10 hyperliquid \
+            --max-candidates 10 \
+            --export-dossiers-jsonl data/multichain-prospect-dossiers.jsonl \
+            > data/multichain-run-report.json
       - name: Discover new company domains and build HFT/liquidity/payment prospects
         run: |
           set -euo pipefail
@@ -224,7 +247,9 @@ jobs:
           for report in portfolio-readiness.json service-prospects.csv \
             service-prospects-run-report.json discovered-domain-prospects.json \
             discovered-domain-prospects.csv discovered-domain-run-report.json \
-            autonomous-run-report.json report-manifest.json; do
+            token-company-research.json token-company-prospects.csv \
+            token-discovery-run-report.json multichain-prospect-dossiers.jsonl \
+            multichain-run-report.json autonomous-run-report.json report-manifest.json; do
             if [ ! -f "data/$report" ] || [ -L "data/$report" ] || [ ! -s "data/$report" ]; then
               echo "::error::Required lead report is missing, empty, or not a regular file: $report"
               exit 1
@@ -237,6 +262,11 @@ jobs:
             discovered-domain-prospects.json \
             discovered-domain-prospects.csv \
             discovered-domain-run-report.json \
+            token-company-research.json \
+            token-company-prospects.csv \
+            token-discovery-run-report.json \
+            multichain-prospect-dossiers.jsonl \
+            multichain-run-report.json \
             autonomous-run-report.json \
             report-manifest.json
           gpg --batch --yes --pinentry-mode loopback \
@@ -249,7 +279,10 @@ jobs:
           rm -f data/portfolio-readiness.json data/service-prospects.csv \
             data/service-prospects-run-report.json data/discovered-domain-prospects.json \
             data/discovered-domain-prospects.csv data/discovered-domain-run-report.json \
-            data/autonomous-run-report.json data/report-manifest.json
+            data/token-company-research.json data/token-company-prospects.csv \
+            data/token-discovery-run-report.json data/multichain-prospect-dossiers.jsonl \
+            data/multichain-run-report.json data/autonomous-run-report.json \
+            data/report-manifest.json
 
       - name: Publish encrypted lead report artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
