@@ -13,6 +13,8 @@ def _metric_bundle(source_url):
         "liquidity_and_trading_activity",
         "market_quality_need",
         "professional_maturity",
+        "market_expansion_activity",
+        "ability_to_pay",
     )
     return {
         name: {
@@ -110,6 +112,7 @@ def test_hft_payload_uses_only_pipeline_scoped_reviewed_evidence(tmp_path):
         "market_quality_need",
         "institutional_or_professional_presence",
         "commercial_capacity",
+        "market_expansion_activity",
     ):
         _add(repo, company.company_id, "market_making_hft", claim)
     _add(repo, company.company_id, "market_making_hft", "company_exchange_account_control", "https://exchange-registry.example/account")
