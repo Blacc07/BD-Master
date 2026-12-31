@@ -341,7 +341,7 @@ def test_all_free_search_routes_report_safe_endpoint_diagnostics():
         DuckDuckGoSearchProvider(fetch_html=fail_html, fetch_rss=fail_rss).search(
             "private search phrase",
         )
-    assert caught.value.code == "http_error"
+    assert caught.value.code == "all_free_search_routes_failed"
     assert caught.value.endpoint_errors["html"]["http_status"] == 403
     assert caught.value.endpoint_errors["lite"]["http_status"] == 403
     assert caught.value.endpoint_errors["google_news_rss"]["error_code"] == "network_error"
