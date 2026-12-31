@@ -25,7 +25,6 @@ from bd_master.research.first_party import inspect_first_party_page, discover_fi
 from bd_master.research.people_discovery import discover_public_people
 from bd_master.research.people_discovery import discover_company_people
 from bd_master.research.github_ecosystem import discover_github_ecosystem
-from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.company_prospect_report import build_company_prospect_report
 from bd_master.research.company_payment_prospecting import research_company_payment_opportunities
 from bd_master.research.registered_company_opportunities import (
@@ -58,11 +57,6 @@ from bd_master.new_company_discovery import (scan_database as scan_new_company_d
 from bd_master.new_company_research import research_candidate as research_new_company_domain
 from bd_master.sources.token_discovery import PublicTokenDiscovery, DEFAULT_CMC_QUERIES
 from bd_master.token_discovery_cli import (
-    write_json_output, write_company_prospects_csv, derive_company_attribution_seeds,
-)
-from bd_master.research.token_company_attribution import (
-    attach_token_company_attributions,
-    research_first_party_token_company_attributions,
 )
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.token_candidate_store import persist_token_candidates, list_token_candidates, set_token_candidate_review_status, list_token_candidate_review_events, link_token_candidate_to_company, list_token_candidate_company_links
@@ -1524,8 +1518,6 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="CoinMarketCap Basic-tier DEX token-search query (requires CMC_API_KEY); repeat as needed")
     token_discovery.add_argument("--gecko-pages", type=int, default=0,
                                  help="GeckoTerminal pages to fetch (0 disables; 1–10 opt-in)")
-    token_discovery.add_argument("--max-attribution-seeds", type=int, default=20,
-                                 help="Maximum token-derived company attribution hypotheses (1–100)")
     token_discovery.add_argument("--max-dex-market-candidates", type=int, default=20,
                                  help="Maximum exact-address DEX pair lookups (1–50)")
     token_discovery.add_argument("--skip-dex-market-research", action="store_true",
@@ -1535,17 +1527,6 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="Explicitly opt in to the CMC Basic API; requires CMC_API_KEY and terms review")
     token_discovery.add_argument("--enable-dextools-api", action="store_true",
                                  help="Explicitly opt in to the DEXTools API; requires DEXTOOLS_API_KEY and terms review")
-    token_discovery.add_argument("--attribution-evidence", default=None)
-    token_discovery.add_argument("--company-seeds", default=None)
-    token_discovery.add_argument("--company-contacts", action="store_true")
-    token_discovery.add_argument("--company-payment-research", dest="company_payment_research",
-                                 action="store_true", default=True,
-                                 help="Run bounded payment-platform and crypto-capability research (default)")
-    token_discovery.add_argument("--skip-company-payment-research", dest="company_payment_research",
-                                 action="store_false",
-                                 help="Skip payment-platform and crypto-capability research for this run")
-    token_discovery.add_argument("--company-prospects-csv", default=None,
-                                 help="Optional CSV export for attributed company prospects and public contact channels")
     token_discovery.add_argument("--output", default=None,
                                  help="Optional JSON output path")
     token_discovery.add_argument("--overwrite", action="store_true",
