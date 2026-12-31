@@ -48,6 +48,11 @@ def _args(tmp_path, **overrides):
         "max_contact_companies": 5,
         "export_prospects_jsonl": str(tmp_path / "prospects.jsonl"),
         "export_qualified_jsonl": str(tmp_path / "qualified.jsonl"),
+        "include_multichain": False,
+        "multichain_network_ids": ["eip155:1", "solana"],
+        "multichain_max_candidates": 10,
+        "multichain_include_geckoterminal": False,
+        "export_multichain_dossiers_jsonl": None,
         "fail_on_error": False,
     }
     values.update(overrides)
@@ -201,3 +206,99 @@ def test_lead_run_parser_accepts_each_distinct_opportunity_type():
             "lead-run", "--opportunity-type", opportunity_type,
         ])
         assert args.opportunity_type == opportunity_type
+
+
+def test_lead_run_integrates_bounded_multichain_research_as_separate_review_queue(
+    monkeypatch, tmp_path, capsys,
+):
+    repo = FakeRepository()
+    calls = []
+    exported = []
+
+    class FakeMultichainResearch:
+        def research_discovered_candidates(self, network_ids, **kwargs):
+            calls.append((network_ids, kwargs))
+            return {
+                "record_type": "MULTICHAIN_TOKEN_RESEARCH_REVIEW_QUEUE",
+                "network_ids": network_ids,
+                "researched_candidate_count": 1,
+                "source_failures": [],
+                "geckoterminal_research": {
+                    "status": "NOT_REQUESTED",
+                    "qualification_effect": "NONE",
+                },
+                "candidates": [{
+                    "commercial_qualification": {
+                        "status": "NOT_QUALIFIED",
+                        "qualification_usable": False,
+                    },
+                    "prospect_dossier": {
+                        "record_type": "BD_MASTER_PROSPECT_RESEARCH_DOSSIER",
+                        "qualification_usable": False,
+                    },
+                }],
+            }
+
+    def fake_export(result, destination):
+        exported.append((result, destination))
+        return tmp_path / "multichain.jsonl"
+
+    monkeypatch.setattr(cli, "_repository", lambda args: repo)
+    monkeypatch.setattr(cli, "run_cycle", lambda *a, **k: {
+        "totals": {}, "stages": {}, "errors": [],
+    })
+    monkeypatch.setattr(cli, "PriorityChainDexResearch", FakeMultichainResearch)
+    monkeypatch.setattr(cli, "export_prospect_dossiers", fake_export)
+
+    cli._run_lead_run(_args(
+        tmp_path,
+        include_multichain=True,
+        multichain_network_ids=["eip155:1", "solana"],
+        multichain_max_candidates=7,
+        export_multichain_dossiers_jsonl=str(tmp_path / "multichain.jsonl"),
+        export_prospects_jsonl=None,
+        export_qualified_jsonl=None,
+    ))
+    result = json.loads(capsys.readouterr().out)
+
+    assert calls == [(["eip155:1", "solana"], {"max_candidates": 7})]
+    assert len(exported) == 1
+    assert result["multichain_research"]["record_type"] == "MULTICHAIN_TOKEN_RESEARCH_REVIEW_QUEUE"
+    assert result["multichain_research"]["researched_candidate_count"] == 1
+    assert result["multichain_research"]["dossier_export"] == str(tmp_path / "multichain.jsonl")
+    assert "candidates" not in result["multichain_research"]
+    assert result["qualification_note"].find("research-only queue") >= 0
+    assert result["outreach_sent"] is False
+
+
+def test_lead_run_marks_partial_when_multichain_source_fails(monkeypatch, tmp_path, capsys):
+    class FailedMultichainResearch:
+        def research_discovered_candidates(self, network_ids, **kwargs):
+            raise RuntimeError("public DEX source unavailable")
+
+    monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
+    monkeypatch.setattr(cli, "run_cycle", lambda *a, **k: {
+        "totals": {}, "stages": {}, "errors": [],
+    })
+    monkeypatch.setattr(cli, "PriorityChainDexResearch", FailedMultichainResearch)
+
+    cli._run_lead_run(_args(
+        tmp_path,
+        include_multichain=True,
+        export_prospects_jsonl=None,
+        export_qualified_jsonl=None,
+    ))
+    result = json.loads(capsys.readouterr().out)
+    assert result["run_status"] == "PARTIAL"
+    assert result["multichain_research"]["status"] == "UNAVAILABLE"
+    assert "multichain token research failed: RuntimeError" in result["errors"]
+
+
+def test_lead_run_parser_includes_multichain_by_default_and_allows_explicit_skip():
+    parser = cli.build_parser()
+    args = parser.parse_args(["lead-run"])
+    assert args.include_multichain is True
+    assert args.multichain_max_candidates == 10
+    assert len(args.multichain_network_ids) == 13
+    skipped = parser.parse_args(["lead-run", "--skip-multichain"])
+    assert skipped.include_multichain is False
