@@ -137,6 +137,11 @@ def test_default_queries_cover_exchange_and_fintech_company_segments():
 
     assert "digital asset exchange" in market_making
     assert "perpetual futures" in market_making
-    assert "cross-border payouts" in payments
+    payment_queries = DEFAULT_QUERIES[Pipeline.CRYPTO_PAYMENTS]
+    assert len(payment_queries) == 6
+    assert all('"' not in query for query in payment_queries)
+    assert "stablecoin payments api" in payments
+    assert "crypto payment processing api" in payments
+    assert "cross border payments" in payments
     assert "merchant acquiring" in payments
-    assert "stablecoin settlement" in payments
+    assert "payment orchestration" in payments
