@@ -148,9 +148,11 @@ def test_exact_dex_pool_liquidity_uses_circulating_market_cap_but_fdv_is_not_sub
         dex_pool_liquidity_usd=100_000,
         dex_pool_volume_24h_usd=20_000,
     ))
-    assert "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP" in {
-        row["code"] for row in result["signals"]
-    }
+    liquidity_signal = next(
+        row for row in result["signals"]
+        if row["code"] == "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP"
+    )
+    assert liquidity_signal["evidence_scope"] == "INDIVIDUAL_DEX_POOL"
     assert result["metrics_used"]["liquidity_to_market_cap_ratio"] == 0.0025
     assert result["metrics_used"]["volume_to_market_cap_ratio"] is None
 
@@ -169,3 +171,17 @@ def test_cmc_dex_search_aggregate_is_not_mislabeled_as_project_wide_volume_or_si
     assert result["metrics_used"]["volume_24h_usd"] is None
     assert result["metrics_used"]["pool_volume_to_liquidity_ratio"] is None
     assert result["metrics_used"]["dex_market_volume_to_liquidity_ratio"] == 6
+
+
+def test_cmc_dex_aggregate_liquidity_scope_is_reported_separately():
+    result = detect_market_gap_signals(_candidate(
+        market_cap_usd=40_000_000,
+        dex_market_liquidity_usd=100_000,
+        dex_market_volume_24h_usd=20_000,
+    ))
+    signal = next(
+        row for row in result["signals"]
+        if row["code"] == "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP"
+    )
+    assert signal["evidence_scope"] == "TOKEN_DEX_SEARCH_AGGREGATE"
+    assert result["metrics_used"]["liquidity_to_market_cap_scope"] == "TOKEN_DEX_SEARCH_AGGREGATE"
