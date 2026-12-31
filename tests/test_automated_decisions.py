@@ -138,8 +138,7 @@ def test_payment_pipeline_uses_separate_metric_model():
             evidence(claim="company_identity_and_first_party_presence"),
             evidence("https://registry.example/company", claim="operational_business"),
             evidence("https://registry.example/company", claim="crypto_payment_product_or_infrastructure"),
-            evidence("https://registry.example/company", claim="crypto_payment_integration_intent"),
-            evidence("https://registry.example/procurement", claim="external_buying_mandate"),
+            evidence("https://registry.example/company", claim="payment_platform_or_checkout_activity"),
             evidence("https://registry.example/company", claim="business_customer_or_merchant_focus"),
             evidence("https://registry.example/company", claim="commercial_capacity"),
             evidence("https://payments-registry.example/activity", claim="verified_payment_activity"),
@@ -368,13 +367,8 @@ def test_metric_cannot_use_evidence_for_an_unrelated_claim():
         raise AssertionError("Ability-to-pay metric used identity-only evidence")
 
 
-def test_market_activity_can_qualify_without_external_procurement_evidence():
-    payload = valid_hft()
-    payload["evidence"] = [
-        item for item in payload["evidence"]
-        if item["claim"] != "external_buying_mandate"
-    ]
-    result = evaluate_candidate(payload)
+def test_market_activity_can_qualify_without_procurement_evidence():
+    result = evaluate_candidate(valid_hft())
     assert result.status == "QUALIFIED_HIGH"
     assert result.submission_eligible is True
 
