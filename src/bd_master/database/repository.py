@@ -810,6 +810,12 @@ class SQLiteRepository:
                     DROP TABLE commercial_signals_legacy;
                     CREATE INDEX IF NOT EXISTS idx_commercial_signals_company_service
                         ON commercial_signals(company_id,service_id,signal_type,observed_at);
+                    CREATE TRIGGER IF NOT EXISTS trg_commercial_signals_no_update
+                    BEFORE UPDATE ON commercial_signals
+                    BEGIN SELECT RAISE(ABORT, 'commercial signal observations are immutable'); END;
+                    CREATE TRIGGER IF NOT EXISTS trg_commercial_signals_no_delete
+                    BEFORE DELETE ON commercial_signals
+                    BEGIN SELECT RAISE(ABORT, 'commercial signal observations cannot be deleted'); END;
                     COMMIT;
                 """)
                 connection.execute("PRAGMA foreign_keys = ON")
