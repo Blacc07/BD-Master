@@ -74,10 +74,10 @@ def test_crypto_payment_integration_intent_creates_buyer_opportunity():
     opportunities = build_business_opportunities({
         "pipeline": "crypto_payments",
         "evidence": [{
-            "claim": "crypto_payment_integration_intent",
+            "claim": "payment_platform_or_checkout_activity",
             "source_url": "https://commerce.example/payments",
             "excerpt": "Plans to integrate stablecoin payments at checkout.",
         }],
     })
-    assert opportunities[0]["opportunity"] == "Crypto payment integration buyer opportunity"
+    assert opportunities[0]["opportunity"] == "Announced crypto payment roadmap activity"
     assert opportunities[0]["evidence_source"] == "https://commerce.example/payments"
