@@ -121,7 +121,7 @@ def _run_multichain(args) -> None:
         result = research.discover_candidates(
             args.network_ids, include_boosts=not args.profiles_only,
         )
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=_token_discovery_json_default))
         return
     if args.multichain_command == "research":
         research = PriorityChainDexResearch()
@@ -143,7 +143,7 @@ def _run_multichain(args) -> None:
             dossier_export = str(export_prospect_dossiers(result, export_path))
         if dossier_export:
             result["dossier_export"] = dossier_export
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=_token_discovery_json_default))
         return
     if args.multichain_command == "pool-discover":
         research = PriorityChainDexResearch()
@@ -152,7 +152,7 @@ def _run_multichain(args) -> None:
             include_trending=args.include_trending,
             max_networks=args.max_networks,
         )
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=_token_discovery_json_default))
         return
     if args.multichain_command == "snapshot":
         provider = DexScreenerMarketDataProvider()
