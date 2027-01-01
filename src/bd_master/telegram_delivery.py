@@ -91,12 +91,31 @@ def deliver_prospect_report(report: dict, *, bot_token: str | None = None,
     prospects = report.get("prospects", [])
     if not isinstance(prospects, list):
         raise ValueError("Prospects field must be a list")
-    if not prospects:
-        return {"status": "NO_PROSPECTS", "prospects_found": 0, "messages_sent": 0}
     if not token or not destination:
         raise RuntimeError("Telegram delivery requires BD_MASTER_TELEGRAM_BOT_TOKEN and BD_MASTER_TELEGRAM_CHAT_ID")
     if isinstance(pause_seconds, bool) or not isinstance(pause_seconds, (int, float)) or not 0 <= pause_seconds <= 5:
         raise ValueError("pause_seconds must be between 0 and 5 seconds")
+
+    if not prospects:
+        message = "\\n".join([
+            "BD MASTER — DAILY DISCOVERY UPDATE",
+            "Status: NO REVIEWABLE PROSPECTS THIS RUN",
+            f"Projects researched: {report.get('projects_researched', 0)}",
+            f"Official websites found: {report.get('official_website_count', 0)}",
+            f"First-party pages fetched: {report.get('first_party_pages_fetched', 0)}",
+            f"Contact channels found: {report.get('contact_channels_found', 0)}",
+            f"Research errors: {len(report.get('errors', [])) if isinstance(report.get('errors'), list) else 0}",
+            "",
+            "No service-relevant weakness met the current evidence thresholds.",
+            "No prospect outreach has been sent.",
+        ])
+        result = send_telegram_message(token, destination, message)
+        return {
+            "status": "NO_PROSPECTS", "prospects_found": 0, "messages_sent": 1,
+            "status_message_sent": True,
+            "deliveries": [{"message_type": "RUN_STATUS", "message_id": result.get("message_id")}],
+            "prospect_outreach_sent": False,
+        }
 
     sent = []
     for index, prospect in enumerate(prospects[:50]):
