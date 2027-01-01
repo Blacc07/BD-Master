@@ -40,9 +40,30 @@ def test_format_prospect_message_contains_weakness_service_and_public_contacts()
     assert len(message) <= 4096
 
 
-def test_no_prospects_does_not_require_telegram_credentials():
-    result = delivery.deliver_prospect_report({"record_type": "TOKEN_PROJECT_PROSPECT_RESEARCH", "prospects": []})
-    assert result == {"status": "NO_PROSPECTS", "prospects_found": 0, "messages_sent": 0}
+def test_no_prospects_sends_owner_run_status_without_claiming_a_prospect(monkeypatch):
+    sent = []
+    monkeypatch.setattr(delivery, "send_telegram_message", lambda token, chat, message: (
+        sent.append((token, chat, message)) or {"sent": True, "message_id": 456}
+    ))
+    report = {
+        "record_type": "TOKEN_PROJECT_PROSPECT_RESEARCH",
+        "projects_researched": 20, "official_website_count": 2,
+        "first_party_pages_fetched": 2, "contact_channels_found": 18,
+        "errors": [], "prospects": [],
+    }
+    result = delivery.deliver_prospect_report(report, bot_token="bot", chat_id="owner")
+    assert result["status"] == "NO_PROSPECTS"
+    assert result["prospects_found"] == 0
+    assert result["messages_sent"] == 1
+    assert result["status_message_sent"] is True
+    assert "NO REVIEWABLE PROSPECTS THIS RUN" in sent[0][2]
+    assert "Projects researched: 20" in sent[0][2]
+    assert "No prospect outreach has been sent." in sent[0][2]
+
+
+def test_no_prospects_still_requires_telegram_credentials():
+    with pytest.raises(RuntimeError, match="BD_MASTER_TELEGRAM_BOT_TOKEN"):
+        delivery.deliver_prospect_report({"record_type": "TOKEN_PROJECT_PROSPECT_RESEARCH", "prospects": []})
 
 
 def test_delivery_requires_owner_telegram_credentials():
