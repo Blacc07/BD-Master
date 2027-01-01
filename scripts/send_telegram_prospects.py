@@ -21,7 +21,10 @@ def main() -> int:
         Path(args.output).write_text(json.dumps(result, sort_keys=True) + "\\n", encoding="utf-8")
     except Exception as exc:
         # Never print exception text; Telegram request URLs contain the bot token.
-        print(json.dumps({"status": "FAILED", "error_type": type(exc).__name__}))
+        failure = {"status": "FAILED", "error_type": type(exc).__name__}
+        if isinstance(exc, RuntimeError):
+            failure["error"] = str(exc)
+        print(json.dumps(failure, sort_keys=True))
         return 1
     print(json.dumps({
         "status": result["status"],

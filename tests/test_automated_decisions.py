@@ -306,7 +306,7 @@ def test_naive_evidence_timestamp_is_rejected():
 
 def test_future_evidence_timestamp_is_rejected():
     payload = valid_hft()
-    payload["evidence"][0]["observed_at"] = "2027-01-01T10:00:00+00:00"
+    payload["evidence"][0]["observed_at"] = "2099-01-01T10:00:00+00:00"
     try:
         evaluate_candidate(payload)
     except ValueError as exc:
@@ -343,7 +343,7 @@ def test_stale_commercial_metric_is_rejected_by_decision_engine():
 
 def test_future_commercial_metric_is_rejected_by_decision_engine():
     payload = valid_hft()
-    payload["commercial_metrics"]["ability_to_pay"]["observed_at"] = "2027-01-01T10:00:00+00:00"
+    payload["commercial_metrics"]["ability_to_pay"]["observed_at"] = "2099-01-01T10:00:00+00:00"
     try:
         evaluate_candidate(payload)
     except ValueError as exc:

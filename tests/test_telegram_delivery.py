@@ -101,3 +101,23 @@ def test_telegram_errors_do_not_expose_bot_token(monkeypatch):
     with pytest.raises(RuntimeError) as error:
         delivery.send_telegram_message("secret-token", "chat", "hello")
     assert "secret-token" not in str(error.value)
+
+
+def test_telegram_api_rejection_reports_safe_description_without_credentials(monkeypatch):
+    class Response:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, limit):
+            return json.dumps({
+                "ok": False,
+                "error_code": 403,
+                "description": "Forbidden: bot was blocked by the user",
+            }).encode()
+
+    monkeypatch.setattr(delivery, "urlopen", lambda request, timeout: Response())
+    with pytest.raises(RuntimeError, match="Telegram API error 403: Forbidden: bot was blocked by the user") as error:
+        delivery.send_telegram_message("secret-token", "secret-chat", "hello")
+    assert "secret-token" not in str(error.value)
+    assert "secret-chat" not in str(error.value)
