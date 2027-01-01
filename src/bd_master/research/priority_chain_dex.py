@@ -447,6 +447,23 @@ class PriorityChainDexResearch:
                 ),
                 default=None,
             )
+            project_links = []
+            seen_project_links = set()
+            for pair in pairs:
+                for link in pair.get("project_links", []) if isinstance(pair.get("project_links"), list) else []:
+                    if not isinstance(link, dict):
+                        continue
+                    link_key = (
+                        str(link.get("type") or "").casefold(),
+                        str(link.get("url") or link.get("handle") or "").casefold(),
+                    )
+                    if link_key[1] and link_key not in seen_project_links:
+                        seen_project_links.add(link_key)
+                        project_links.append(dict(link))
+                        if len(project_links) >= 30:
+                            break
+                if len(project_links) >= 30:
+                    break
             primary_summary = None
             if isinstance(primary, dict):
                 primary_summary = {
@@ -472,6 +489,7 @@ class PriorityChainDexResearch:
                 "source_url": market.get("source_url") if isinstance(market, dict) else None,
                 "pair_count": len(pairs),
                 "primary_pair": primary_summary,
+                "project_links": project_links,
                 "source_failure": failure,
                 "qualification_effect": "NONE",
                 "aggregation_policy": "Highest-liquidity individual pool only; no cross-pool sums.",
