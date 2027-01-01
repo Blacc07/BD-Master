@@ -1047,3 +1047,30 @@ def test_candidate_market_research_round_robins_networks_under_lookup_cap():
         "solana", "ethereum", "bsc",
     }
     assert result["selection_policy"].startswith("Round-robin")
+
+
+def test_candidate_market_research_preserves_project_links_from_all_exact_token_pools():
+    class MetadataDex:
+        def fetch_pairs(self, slug, token):
+            return {
+                "observed_at": "2027-01-01T00:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/" + slug + "/" + token,
+                "pairs": [
+                    {"liquidity_usd": 10_000, "project_links": [
+                        {"type": "web", "url": "https://project.example"},
+                        {"type": "telegram", "handle": "projectchat"},
+                    ]},
+                    {"liquidity_usd": 5_000, "project_links": [
+                        {"type": "x", "handle": "projectx"},
+                        {"type": "web", "url": "https://project.example"},
+                    ]},
+                ],
+            }
+
+    token = {"chain_id": "ethereum", "token_address": "0x" + "a" * 40}
+    result = PriorityChainDexResearch(MetadataDex()).research_candidate_market_data([token])
+    assert result["candidates"][0]["project_links"] == [
+        {"type": "web", "url": "https://project.example"},
+        {"type": "telegram", "handle": "projectchat"},
+        {"type": "x", "handle": "projectx"},
+    ]

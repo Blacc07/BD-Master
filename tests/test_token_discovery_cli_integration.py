@@ -223,3 +223,36 @@ def test_basket_mode_requires_persistence(tmp_path):
     with pytest.raises(SystemExit) as error:
         cli.main(["token-discovery", "--basket", "--db", str(tmp_path / "basket.sqlite3")])
     assert error.value.code == 2
+
+
+def test_dex_market_research_join_is_case_insensitive_for_evm_addresses_and_merges_links():
+    candidate = {
+        "chain_id": "ethereum",
+        "token_address": "0xAbCd000000000000000000000000000000000000",
+        "links": [{"type": "telegram", "url": "https://t.me/existing"}],
+        "market_observations": {},
+    }
+    market_report = {
+        "candidates": [{
+            "chain_id": "ethereum",
+            "token_address": "0xabcd000000000000000000000000000000000000",
+            "status": "OBSERVED",
+            "observed_at": "2027-01-01T00:00:00+00:00",
+            "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/token",
+            "pair_count": 1,
+            "primary_pair": {
+                "liquidity_usd": 1000, "volume_24h_usd": 5000,
+                "pair_url": "https://dexscreener.com/ethereum/pair",
+                "pair_address": "0x" + "b" * 40, "dex_id": "uniswap",
+            },
+            "project_links": [
+                {"type": "web", "url": "https://project.example"},
+                {"type": "telegram", "handle": "projectchat"},
+            ],
+        }],
+    }
+    assert cli._attach_dex_market_research_to_token_candidates([candidate], market_report) == 1
+    assert candidate["dex_market_research"]["status"] == "OBSERVED"
+    assert {"type": "web", "url": "https://project.example"} in candidate["links"]
+    assert {"type": "telegram", "handle": "projectchat"} in candidate["links"]
+    assert candidate["market_observations"]["dex_pool_liquidity_usd"] == 1000

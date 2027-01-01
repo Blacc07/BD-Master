@@ -251,6 +251,24 @@ class DexScreenerTokenPairs:
             dex_id = item.get("dexId")
             pair_address = item.get("pairAddress")
             created_at = item.get("pairCreatedAt")
+            info = item.get("info") if isinstance(item.get("info"), dict) else {}
+            project_links = []
+            for website in info.get("websites") or []:
+                if not isinstance(website, dict):
+                    continue
+                website_url = _safe_public_https_url(website.get("url"))
+                if website_url:
+                    project_links.append({"type": "web", "url": website_url})
+            for social in info.get("socials") or []:
+                if not isinstance(social, dict):
+                    continue
+                platform = social.get("platform")
+                handle = social.get("handle")
+                if isinstance(platform, str) and isinstance(handle, str) and platform.strip() and handle.strip():
+                    project_links.append({
+                        "type": platform.strip().casefold()[:40],
+                        "handle": handle.strip()[:200],
+                    })
             pairs.append({
                 "chain_id": item.get("chainId"),
                 "dex_id": dex_id[:80] if isinstance(dex_id, str) else None,
@@ -285,6 +303,7 @@ class DexScreenerTokenPairs:
                     if h24_txns.get("sells") is not None else None
                 ),
                 "pair_created_at_ms": (created_at if isinstance(created_at, int) and not isinstance(created_at, bool) and created_at > 0 else None),
+                "project_links": project_links[:30],
             })
         pairs.sort(
             key=lambda pair: pair["liquidity_usd"] if pair["liquidity_usd"] is not None else -1,

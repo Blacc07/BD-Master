@@ -513,3 +513,31 @@ def test_public_json_reader_caps_retry_after_and_stops_after_bounded_attempts(mo
         module._read_json("https://api.example.test/data")
     assert len(calls) == 3
     assert sleeps == [2.0, 2.0]
+
+
+def test_dexscreener_exact_token_pair_preserves_safe_project_websites_and_social_handles():
+    payload = [{
+        "chainId": "ethereum",
+        "pairAddress": "0x" + "b" * 40,
+        "baseToken": {"address": ADDRESS},
+        "quoteToken": {"address": "0x" + "c" * 40},
+        "info": {
+            "websites": [
+                {"url": "https://project.example"},
+                {"url": "http://insecure.example"},
+                {"url": "https://user:pass@unsafe.example"},
+            ],
+            "socials": [
+                {"platform": "telegram", "handle": "projectchat"},
+                {"platform": "twitter", "handle": "@project"},
+            ],
+        },
+    }]
+    pair = DexScreenerTokenPairs(lambda url: payload).fetch_pairs(
+        "ethereum", ADDRESS,
+    )["pairs"][0]
+    assert pair["project_links"] == [
+        {"type": "web", "url": "https://project.example"},
+        {"type": "telegram", "handle": "projectchat"},
+        {"type": "twitter", "handle": "@project"},
+    ]
