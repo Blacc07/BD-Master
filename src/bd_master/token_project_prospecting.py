@@ -29,7 +29,7 @@ def _project_url(candidate: dict) -> str | None:
                 continue
             kind = str(item.get("type") or "").casefold()
             value = item.get("url")
-            if kind in {"website", "official_website", "homepage"} and isinstance(value, str):
+            if kind in {"website", "official_website", "homepage", "web"} and isinstance(value, str):
                 if value.strip().startswith("https://"):
                     return value.strip()
     for key in ("official_website", "website"):
