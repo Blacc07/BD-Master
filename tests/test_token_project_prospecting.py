@@ -164,3 +164,14 @@ def test_project_research_candidate_limit_is_bounded_to_twenty():
     import pytest
     with pytest.raises(ValueError, match="between 1 and 20"):
         research.research_token_project_prospects([], max_candidates=21)
+
+
+def test_web_link_type_is_recognized_as_official_project_website():
+    candidate = {
+        "project_url": "https://dexscreener.com/ethereum/0x123",
+        "links": [
+            {"type": "telegram", "url": "https://t.me/example"},
+            {"type": "web", "url": "https://example.org"},
+        ],
+    }
+    assert research._project_url(candidate) == "https://example.org"
