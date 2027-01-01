@@ -74,11 +74,26 @@ def send_telegram_message(bot_token: str, chat_id: str, message: str, *, timeout
     try:
         with urlopen(request, timeout=timeout) as response:
             result = json.loads(response.read(256_000).decode("utf-8"))
-    except (HTTPError, URLError, TimeoutError, OSError, UnicodeError, json.JSONDecodeError) as exc:
-        # Do not include the exception text: the request URL contains the bot token.
-        raise RuntimeError(f"Telegram delivery failed ({type(exc).__name__})") from None
+    except HTTPError as exc:
+        try:
+            error_result = json.loads(exc.read(256_000).decode("utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            error_result = None
+        code = error_result.get("error_code") if isinstance(error_result, dict) else exc.code
+        description = error_result.get("description") if isinstance(error_result, dict) else None
+        if not isinstance(description, str):
+            description = "Telegram returned an unreadable error response"
+        description = " ".join(description.replace(bot_token.strip(), "[redacted]").replace(chat_id.strip(), "[redacted]").split())[:240]
+        raise RuntimeError(f"Telegram API error {code}: {description}") from None
+    except (URLError, TimeoutError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Telegram transport failed ({type(exc).__name__})") from None
     if not isinstance(result, dict) or result.get("ok") is not True:
-        raise RuntimeError("Telegram API rejected the delivery")
+        code = result.get("error_code") if isinstance(result, dict) else "unknown"
+        description = result.get("description") if isinstance(result, dict) else None
+        if not isinstance(description, str):
+            description = "Telegram API rejected the delivery"
+        description = " ".join(description.replace(bot_token.strip(), "[redacted]").replace(chat_id.strip(), "[redacted]").split())[:240]
+        raise RuntimeError(f"Telegram API error {code}: {description}")
     return {"sent": True, "message_id": (result.get("result") or {}).get("message_id")}
 
 
