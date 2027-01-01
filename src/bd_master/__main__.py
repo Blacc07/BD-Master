@@ -1014,14 +1014,29 @@ def _run_service_prospects(args) -> None:
 
 
 
+def _market_candidate_identity(chain_id, token_address):
+    """Normalize EVM address casing only; preserve case-sensitive non-EVM identifiers."""
+    if not isinstance(chain_id, str) or not isinstance(token_address, str):
+        return None
+    chain = chain_id.strip().casefold()
+    address = token_address.strip()
+    if chain in {
+        "ethereum", "eth", "eip155:1", "bsc", "eip155:56", "base", "eip155:8453",
+        "arbitrum", "eip155:42161", "polygon", "eip155:137", "avalanche",
+        "eip155:43114", "optimism", "eip155:10",
+    }:
+        address = address.lower()
+    return chain, address
+
+
 def _attach_dex_market_research_to_token_candidates(
     candidates: list[dict], market_report: dict,
 ) -> int:
-    """Attach exact-address pool metrics without mixing them with project-wide volume."""
+    """Attach exact-address pool metrics and project links without mixing market scopes."""
     from bd_master.research.market_gap_signals import detect_market_gap_signals
 
     by_identity = {
-        (row.get("chain_id"), row.get("token_address")): row
+        _market_candidate_identity(row.get("chain_id"), row.get("token_address")): row
         for row in market_report.get("candidates", [])
         if isinstance(row, dict)
     }
@@ -1029,7 +1044,9 @@ def _attach_dex_market_research_to_token_candidates(
     for candidate in candidates:
         if not isinstance(candidate, dict):
             continue
-        row = by_identity.get((candidate.get("chain_id"), candidate.get("token_address")))
+        row = by_identity.get(_market_candidate_identity(
+            candidate.get("chain_id"), candidate.get("token_address"),
+        ))
         if row is None:
             continue
         candidate["dex_market_research"] = {
@@ -1051,6 +1068,25 @@ def _attach_dex_market_research_to_token_candidates(
         observations["dex_pool_source_url"] = pair.get("pair_url") or row.get("source_url")
         observations["dex_pool_pair_address"] = pair.get("pair_address")
         observations["dex_pool_dex_id"] = pair.get("dex_id")
+        existing_links = candidate.get("links")
+        if not isinstance(existing_links, list):
+            existing_links = []
+        seen_links = {
+            (str(item.get("type") or "").casefold(),
+             str(item.get("url") or item.get("handle") or "").casefold())
+            for item in existing_links if isinstance(item, dict)
+        }
+        for link in row.get("project_links", []) if isinstance(row.get("project_links"), list) else []:
+            if not isinstance(link, dict):
+                continue
+            key = (
+                str(link.get("type") or "").casefold(),
+                str(link.get("url") or link.get("handle") or "").casefold(),
+            )
+            if key[1] and key not in seen_links:
+                existing_links.append(dict(link))
+                seen_links.add(key)
+        candidate["links"] = existing_links[:60]
         candidate["market_gap_assessment"] = detect_market_gap_signals(
             candidate, observed_at=row.get("observed_at"),
         )
