@@ -116,9 +116,15 @@ def _public_buying_intent_candidates(page: dict | None, *, source_type: str) -> 
     patterns = re.compile(
         r"\b(?:RFQ|RFP|request for (?:proposal|quotation|quote)|tender|seeking|looking for|"
         r"inviting proposals|evaluating providers|selecting a provider|replace|replacing|"
-        r"replacement|switch(?:ing)? provider|underperforming|dissatisfied|need a market maker|"
-        r"liquidity provider|payment gateway|payment processor|crypto payment integration|"
-        r"TGE|token generation event|exchange listing|token unlock|funding round)\b",
+        r"replacement|switch(?:ing)? provider|underperforming|dissatisfied|"
+        r"market[ -]?making|market maker|liquidity provider|high[- ]frequency trading|HFT|"
+        r"low[- ]latency execution|execution infrastructure|algorithmic trading infrastructure|"
+        r"CEX/DEX liquidity|CEX liquidity|DEX liquidity|liquidity pool|order[- ]book liquidity|"
+        r"liquidity depth|liquidity distribution|liquidity management|crypto payments?|"
+        r"stablecoin payments?|payment gateway|payment processor|merchant settlement|"
+        r"payment infrastructure|crypto payment integration|thin|weak|shallow|low|limited|"
+        r"poor|wide|widening|fragmented|insufficient|inconsistent|TGE|token generation event|"
+        r"exchange listing|listing date|token unlock|vesting unlock|funding round|raised)\b",
         re.IGNORECASE,
     )
     results, seen = [], set()
