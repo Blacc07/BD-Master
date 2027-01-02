@@ -218,3 +218,8 @@ def test_old_closed_request_does_not_override_a_new_request_in_a_later_sentence(
         "Our previous market-making RFQ is closed. We are seeking a new market maker."
     )
     assert result["classification"] == "ACTIVE_PROCUREMENT"
+
+
+def test_closed_beta_is_not_misclassified_as_a_historical_buying_request():
+    result = observe("Our closed beta uses a market maker and liquidity provider.")
+    assert result["classification"] == "NO_DEMONSTRATED_NEED"
