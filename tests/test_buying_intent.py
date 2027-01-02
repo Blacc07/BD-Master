@@ -132,8 +132,7 @@ def test_public_discovery_signal_on_http_source_is_rejected_not_classified():
 
 
 
-def test_ambiguous_liquidity_provider_request_is_not_assigned_to_one_service():
+def test_liquidity_provider_request_is_classified_as_market_making_procurement():
     result = observe("We are seeking a liquidity provider.")
-    assert result["classification"] == "NO_DEMONSTRATED_NEED"
-    assert result["service"] is None
-    assert set(result["detected_services"]) == {"market_making", "cex_dex_liquidity"}
+    assert result["classification"] == "ACTIVE_PROCUREMENT"
+    assert result["service"] == "market_making"
