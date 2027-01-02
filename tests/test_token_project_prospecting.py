@@ -175,3 +175,89 @@ def test_web_link_type_is_recognized_as_official_project_website():
         ],
     }
     assert research._project_url(candidate) == "https://example.org"
+
+
+def test_active_low_liquidity_dex_pool_maps_to_liquidity_service_review():
+    opportunities = research._service_opportunities(
+        {"signals": [{
+            "code": "ACTIVE_LOW_LIQUIDITY_DEX_POOL",
+            "severity": "MEDIUM",
+            "evidence_scope": "INDIVIDUAL_DEX_POOL",
+            "interpretation": "Observed active pool with low reported liquidity.",
+            "observed_value": {"pool_liquidity_usd": 80_000, "volume_24h_usd": 500_000},
+        }]},
+        {"findings": []},
+        {"potential_crypto_payment_integration_fit": False},
+    )
+    assert len(opportunities) == 1
+    assert opportunities[0]["service"] == "CEX_DEX_LIQUIDITY_PROVISION_AND_MANAGEMENT"
+    assert opportunities[0]["qualification_usable"] is False
+    assert opportunities[0]["human_review_required"] is True
+
+
+def test_payment_activity_is_combined_across_bounded_first_party_pages(monkeypatch):
+    candidate = _candidate()
+    candidate["market_observations"] = {}
+    monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: {
+        "source_url": "https://example.org/",
+        "page_title": "Example homepage",
+        "text": "Example runs payment infrastructure.",
+        "retrieved_at": "2027-01-02T10:00:00+00:00",
+    })
+    monkeypatch.setattr(research, "detect_liquidity_need_candidate", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_hft_first_party_observation", lambda *a, **k: {"findings": []})
+
+    def payment_assessment(observation, **kwargs):
+        if observation["source_url"].endswith("/payments"):
+            findings = [{
+                "activity_category": "MERCHANT_OR_B2B_ACTIVITY",
+                "activity_phrase": "merchants",
+                "excerpt": "Our merchants use the platform.",
+            }]
+        else:
+            findings = [{
+                "activity_category": "PAYMENT_PLATFORM_OR_CHECKOUT_ACTIVITY",
+                "activity_phrase": "payment infrastructure",
+                "excerpt": "We run payment infrastructure.",
+            }]
+        return {
+            "source_url": observation["source_url"],
+            "page_title": observation["page_title"],
+            "retrieved_at": observation["retrieved_at"],
+            "findings": findings,
+            "potential_crypto_payment_integration_fit": False,
+        }
+
+    monkeypatch.setattr(research, "assess_crypto_payment_first_party_observation", payment_assessment)
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda *a, **k: {
+        "pages": {
+            "payment_infrastructure": [{
+                "status": "FETCHED_UNREVIEWED",
+                "observation": {
+                    "purpose": "payment_infrastructure",
+                    "source_url": "https://example.org/payments",
+                    "page_title": "Payments",
+                    "text": "Our merchants use the platform.",
+                    "retrieved_at": "2027-01-02T10:01:00+00:00",
+                },
+            }],
+            "market_activity": [],
+        },
+    })
+    monkeypatch.setattr(research, "discover_company_contact_channels", lambda **k: {
+        "candidates": [{
+            "channel_type": "OFFICIAL_EMAIL",
+            "channel_value": "partnerships@example.org",
+        }],
+        "pages_inspected": 1,
+        "errors": [],
+    })
+
+    report = research.research_token_project_prospects([candidate])
+    assert report["prospect_count"] == 1
+    prospect = report["prospects"][0]
+    assert prospect["service_opportunities"][0]["service"] == "CRYPTO_PAYMENT_INTEGRATION"
+    assert prospect["service_opportunities"][0]["source_url"] == "https://example.org/"
+    assert prospect["first_party_research"]["related_pages"][0]["source_url"] == "https://example.org/payments"
+    assert report["first_party_pages_fetched"] == 2
+    assert prospect["qualification_usable"] is False

@@ -2572,6 +2572,8 @@ def main(argv: list[str] | None = None) -> None:
                 "contact_channels_found": project_prospect_report.get("contact_channels_found", 0),
                 "research_errors": len(project_prospect_report.get("errors", [])),
                 "service_opportunity_counts": project_prospect_report.get("service_opportunity_counts", {}),
+                "market_signal_counts": project_prospect_report.get("market_signal_counts", {}),
+                "no_opportunity_reason_counts": project_prospect_report.get("no_opportunity_reason_counts", {}),
             }, sort_keys=True))
         else:
             print(rendered)

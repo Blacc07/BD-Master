@@ -143,6 +143,52 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
             "interpretation": volume_liquidity_interpretation,
         })
 
+    # A single DEX pool with both material daily activity and a small
+    # reported liquidity reserve is a conservative review prompt. The values
+    # below are screening thresholds, not industry standards or proof of
+    # executable depth; the exact pool and provider scope remain attached.
+    if (
+        liquidity_scope == "INDIVIDUAL_DEX_POOL"
+        and pool_liquidity is not None
+        and pool_volume is not None
+        and 0 < pool_liquidity <= 100_000
+        and pool_volume >= 100_000
+        and pool_volume / pool_liquidity >= 5
+    ):
+        signals.append({
+            "code": "ACTIVE_LOW_LIQUIDITY_DEX_POOL",
+            "severity": "MEDIUM",
+            "observed_value": {
+                "pool_liquidity_usd": pool_liquidity,
+                "volume_24h_usd": pool_volume,
+                "volume_to_liquidity_ratio": pool_volume / pool_liquidity,
+            },
+            "threshold": (
+                "individual DEX pool reported liquidity <= $100,000, "
+                "24h volume >= $100,000, and volume/liquidity >= 5x"
+            ),
+            "evidence_scope": "INDIVIDUAL_DEX_POOL",
+            "source_url": (
+                metrics.get("dex_pool_source_url")
+                if isinstance(metrics.get("dex_pool_source_url"), str)
+                else (candidate.get("source_urls", [None])[0]
+                      if isinstance(candidate.get("source_urls"), list)
+                      and candidate.get("source_urls") else None)
+            ),
+            "pair_address": metrics.get("dex_pool_pair_address") or metrics.get("pair_address"),
+            "dex_id": metrics.get("dex_pool_dex_id") or metrics.get("dex"),
+            "service_opportunity": "DEX_LIQUIDITY_COVERAGE_REQUIRES_REVIEW",
+            "interpretation": (
+                "The exact observed DEX pool combines at most $100,000 in reported "
+                "liquidity with at least $100,000 in 24-hour volume and turnover "
+                "of at least 5x reported liquidity. This is a screening hypothesis "
+                "for possible liquidity coverage or depth pressure, not proof of "
+                "poor executable depth, persistent weakness, or issuer need. "
+                "Verify pool importance, slippage, price impact, concentration, "
+                "and persistence before making a commercial conclusion."
+            ),
+        })
+
     if market_cap is None and fdv is not None:
         cap_limitation = "Only FDV is available; no market-cap-relative gap is inferred."
     elif market_cap is None:

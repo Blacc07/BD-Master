@@ -182,3 +182,38 @@ def test_cmc_dex_aggregate_liquidity_scope_is_reported_separately():
     signal = next(row for row in result["signals"] if row["code"] == "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP")
     assert signal["evidence_scope"] == "TOKEN_DEX_SEARCH_AGGREGATE"
     assert result["metrics_used"]["liquidity_to_market_cap_scope"] == "TOKEN_DEX_SEARCH_AGGREGATE"
+
+
+def test_active_low_liquidity_pool_with_material_volume_is_a_review_signal():
+    result = detect_market_gap_signals(_candidate(
+        dex_pool_liquidity_usd=80_000,
+        dex_pool_volume_24h_usd=500_000,
+    ))
+    signal = next(
+        row for row in result["signals"]
+        if row["code"] == "ACTIVE_LOW_LIQUIDITY_DEX_POOL"
+    )
+    assert signal["evidence_scope"] == "INDIVIDUAL_DEX_POOL"
+    assert signal["observed_value"] == {
+        "pool_liquidity_usd": 80_000,
+        "volume_24h_usd": 500_000,
+        "volume_to_liquidity_ratio": 6.25,
+    }
+    assert signal["service_opportunity"] == "DEX_LIQUIDITY_COVERAGE_REQUIRES_REVIEW"
+    assert "not proof" in signal["interpretation"]
+    assert result["qualification_usable"] is False
+    assert result["qualification_effect"] == "NONE"
+
+
+@pytest.mark.parametrize(
+    "liquidity,volume",
+    [(100_001, 1_000_000), (50_000, 99_999), (0, 500_000)],
+)
+def test_active_low_liquidity_pool_signal_requires_all_combined_thresholds(liquidity, volume):
+    result = detect_market_gap_signals(_candidate(
+        dex_pool_liquidity_usd=liquidity,
+        dex_pool_volume_24h_usd=volume,
+    ))
+    assert "ACTIVE_LOW_LIQUIDITY_DEX_POOL" not in {
+        row["code"] for row in result["signals"]
+    }
