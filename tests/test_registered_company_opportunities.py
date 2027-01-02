@@ -322,3 +322,54 @@ def test_registered_company_research_extracts_unreviewed_decision_maker_proof(mo
     assert person["first_observed_at"] == "2027-01-02T10:00:00+00:00"
     assert person["source_url"] == website + "/team"
     assert "Jane Example" in person["source_excerpt"]
+
+
+def test_domain_research_queue_does_not_starve_older_unresearched_candidates(monkeypatch, tmp_path):
+    import sqlite3
+    from datetime import datetime, timedelta, timezone
+    from bd_master.database.repository import SQLiteRepository
+
+    db = tmp_path / "domain-queue.sqlite3"
+    SQLiteRepository(db)
+    now = datetime.now(timezone.utc)
+    connection = sqlite3.connect(db)
+    connection.executescript("""
+        CREATE TABLE new_company_candidates (
+            candidate_id INTEGER PRIMARY KEY, signal_id TEXT, pipeline TEXT,
+            status TEXT, review_status TEXT, qualification_usable INTEGER
+        );
+        CREATE TABLE new_company_domain_observations (
+            observation_id INTEGER PRIMARY KEY, candidate_id INTEGER, retrieved_at TEXT
+        );
+    """)
+    for candidate_id in range(1, 26):
+        connection.execute(
+            "INSERT INTO new_company_candidates VALUES(?,?,?,?,?,?)",
+            (candidate_id, f"signal-{candidate_id}", "market_making_hft",
+             "DOMAIN_MENTION_CANDIDATE", "UNREVIEWED", 0),
+        )
+    recent = (now - timedelta(days=1)).isoformat()
+    for candidate_id in range(6, 26):
+        connection.execute(
+            "INSERT INTO new_company_domain_observations(candidate_id,retrieved_at) VALUES(?,?)",
+            (candidate_id, recent),
+        )
+    connection.commit()
+    connection.close()
+
+    selected = []
+    monkeypatch.setattr(
+        research, "research_new_company_domain_candidate",
+        lambda _db, candidate_id, **kwargs: (
+            selected.append(candidate_id) or {
+                "candidate_id": candidate_id, "status": "FETCHED_UNREVIEWED",
+                "identity_candidates_persisted": 0,
+            }
+        ),
+    )
+    result = research.research_unreviewed_domain_candidates(
+        str(db), limit=20, refresh_after_days=7,
+    )
+    assert selected == [1, 2, 3, 4, 5]
+    assert result["candidate_count"] == 5
+    assert result["researched_count"] == 5
