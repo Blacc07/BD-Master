@@ -206,3 +206,15 @@ def test_unrelated_funding_or_listing_trigger_is_not_attributed_to_service():
         "Our TGE is next month. We have a market maker under contract."
     )
     assert result["classification"] == "NO_DEMONSTRATED_NEED"
+
+
+def test_generic_fiat_payment_gateway_is_not_crypto_payment_service_intent():
+    result = observe("We are seeking a payment gateway provider.")
+    assert result["classification"] == "NO_DEMONSTRATED_NEED"
+
+
+def test_old_closed_request_does_not_override_a_new_request_in_a_later_sentence():
+    result = observe(
+        "Our previous market-making RFQ is closed. We are seeking a new market maker."
+    )
+    assert result["classification"] == "ACTIVE_PROCUREMENT"
