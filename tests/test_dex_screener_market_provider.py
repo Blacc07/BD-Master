@@ -356,3 +356,17 @@ def test_provider_accepts_aptos_fungible_asset_metadata_object_address():
         "aptos", metadata_address
     ) == []
     assert source.calls == [("aptos", metadata_address)]
+
+
+
+def test_discovery_chain_slugs_normalize_to_repository_network_ids():
+    from bd_master.sources.dex_screener_market_provider import canonical_network_id
+
+    assert canonical_network_id("ethereum") == "eip155:1"
+    assert canonical_network_id("bsc") == "eip155:56"
+    assert canonical_network_id("base") == "eip155:8453"
+    assert canonical_network_id("arbitrum") == "eip155:42161"
+    assert canonical_network_id("polygon") == "eip155:137"
+    assert canonical_network_id("avalanche") == "eip155:43114"
+    assert canonical_network_id("optimism") == "eip155:10"
+    assert canonical_network_id("solana") == "solana"
