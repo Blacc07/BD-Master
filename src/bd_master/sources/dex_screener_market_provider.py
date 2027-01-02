@@ -218,10 +218,14 @@ class DexScreenerMarketDataProvider:
                 continue
             venue_id = f"dex:{dex_id}:{pair_address}"
             base_token = pair.get("base_token") or {}
+            base_address = base_token.get("address") if isinstance(base_token, dict) else None
             base_matches_exact_asset = (
-                isinstance(base_token, dict)
-                and isinstance(base_token.get("address"), str)
-                and base_token["address"].casefold() == asset_identifier.casefold()
+                isinstance(base_address, str)
+                and (
+                    base_address.casefold() == asset_identifier.casefold()
+                    if network_id.startswith("eip155:")
+                    else base_address == asset_identifier
+                )
             )
             links = _pair_project_links(pair) if base_matches_exact_asset else []
             if links:
