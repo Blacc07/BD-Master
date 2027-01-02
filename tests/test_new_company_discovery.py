@@ -296,6 +296,10 @@ def test_public_x_and_telegram_posts_are_classified_as_unreviewed_buyer_intent_e
         "ACTIVE_PROCUREMENT",
     }
     assert {item["source_type"] for item in result["buying_intent_signals"]} == {
+        "PUBLIC_X_POST_OR_PROFILE",
+        "PUBLIC_TELEGRAM_CHANNEL_OR_PROFILE",
+    }
+    assert {item["search_provider"] for item in result["buying_intent_signals"]} == {
         "DuckDuckGo HTML",
     }
     assert all(item["company_attribution_status"] == "UNVERIFIED"
