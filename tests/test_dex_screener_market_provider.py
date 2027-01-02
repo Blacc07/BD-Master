@@ -56,6 +56,12 @@ def test_provider_normalizes_pair_metrics_and_preserves_provenance():
     assert rows[0].provider_id == "dexscreener"
     assert rows[0].source_url.startswith("https://")
     assert rows[0].verification_status == "UNVERIFIED"
+    price = next(row for row in rows if row.metric_name == "dex_price_usd")
+    volume = next(row for row in rows if row.metric_name == "dex_volume_24h_usd")
+    volume_start = datetime.fromisoformat(volume.period_start)
+    volume_end = datetime.fromisoformat(volume.period_end)
+    assert price.period_start == price.period_end
+    assert volume_end - volume_start == __import__("datetime").timedelta(hours=24)
 
 
 def test_provider_marks_missing_metrics_unavailable_not_zero():
