@@ -112,11 +112,11 @@ def _public_buying_intent_candidates(page: dict | None, *, source_type: str) -> 
     if not isinstance(retrieved_at, str):
         return []
     patterns = re.compile(
-        r"\\b(?:RFQ|RFP|request for (?:proposal|quotation|quote)|tender|seeking|looking for|"
+        r"\b(?:RFQ|RFP|request for (?:proposal|quotation|quote)|tender|seeking|looking for|"
         r"inviting proposals|evaluating providers|selecting a provider|replace|replacing|"
         r"replacement|switch(?:ing)? provider|underperforming|dissatisfied|need a market maker|"
         r"liquidity provider|payment gateway|payment processor|crypto payment integration|"
-        r"TGE|token generation event|token launch|exchange listing|token unlock|funding round)\\b",
+        r"TGE|token generation event|token launch|exchange listing|token unlock|funding round)\b",
         re.IGNORECASE,
     )
     results, seen = [], set()
