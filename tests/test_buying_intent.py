@@ -230,3 +230,13 @@ def test_market_weakness_in_an_unrelated_sentence_is_not_inferred_service_need()
         "Our market maker is contracted. Order-book depth is thin."
     )
     assert result["classification"] == "NO_DEMONSTRATED_NEED"
+
+
+def test_tight_spreads_and_low_slippage_are_not_market_weakness():
+    result = observe("Our market maker provides low spreads and low slippage.")
+    assert result["classification"] == "NO_DEMONSTRATED_NEED"
+
+
+def test_wide_spreads_are_inferred_market_weakness_not_procurement():
+    result = observe("Our market maker has wide spreads across venues.")
+    assert result["classification"] == "INFERRED_NEED"
