@@ -121,3 +121,26 @@ def test_telegram_api_rejection_reports_safe_description_without_credentials(mon
         delivery.send_telegram_message("secret-token", "secret-chat", "hello")
     assert "secret-token" not in str(error.value)
     assert "secret-chat" not in str(error.value)
+
+
+def test_prospect_message_distinguishes_activity_fit_from_weakness():
+    from bd_master.telegram_delivery import format_prospect_message
+
+    message = format_prospect_message({
+        "project_name": "Example",
+        "token_symbol": "EXM",
+        "service_opportunities": [{
+            "service": "HFT_EXECUTION_INFRASTRUCTURE_REVIEW",
+            "finding_class": "FIRST_PARTY_ACTIVITY_FIT_ONLY",
+            "signal_code": "FIRST_PARTY_HFT_ACTIVITY",
+            "evidence": "We operate high-frequency trading infrastructure.",
+            "interpretation": (
+                "This establishes service relevance only; it does not establish a weakness."
+            ),
+            "source_url": "https://example.org/markets",
+        }],
+        "public_contacts": [],
+    })
+    assert "Finding class: FIRST_PARTY_ACTIVITY_FIT_ONLY" in message
+    assert "does not establish a weakness" in message
+    assert "Evidence page: https://example.org/markets" in message
