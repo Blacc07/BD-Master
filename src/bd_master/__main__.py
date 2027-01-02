@@ -129,6 +129,7 @@ def _load_token_market_history(args, candidates):
         "collected_count": 0,
         "saved_count": 0,
         "failed_requests": [],
+        "link_candidates_enriched": 0,
     }
     try:
         if getattr(args, "persist", False):
@@ -150,10 +151,48 @@ def _load_token_market_history(args, candidates):
                 requests.append(SnapshotRequest("dexscreener", network_id, asset_identifier))
             collection["requested_count"] = len(requests)
             if requests:
+                market_provider = DexScreenerMarketDataProvider()
                 result = collect_market_snapshots(
-                    repository, [DexScreenerMarketDataProvider()], requests,
+                    repository, [market_provider], requests,
                     max_requests=len(requests),
                 )
+                link_metadata = getattr(market_provider, "link_metadata_by_asset", {})
+                for candidate in candidates:
+                    if not isinstance(candidate, dict):
+                        continue
+                    network_id = resolve_network_id(
+                        candidate.get("network_id") or candidate.get("chain_id")
+                    )
+                    asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
+                    if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
+                        continue
+                    metadata = link_metadata.get((canonical_network_id(network_id), asset_identifier))
+                    if not isinstance(metadata, dict) or not metadata.get("links"):
+                        continue
+                    existing_links = candidate.get("links")
+                    if not isinstance(existing_links, list):
+                        existing_links = []
+                    seen_links = {
+                        (str(item.get("type") or "").casefold(),
+                         str(item.get("url") or item.get("handle") or "").casefold())
+                        for item in existing_links if isinstance(item, dict)
+                    }
+                    for link in metadata["links"]:
+                        key = (
+                            str(link.get("type") or "").casefold(),
+                            str(link.get("url") or link.get("handle") or "").casefold(),
+                        )
+                        if key[1] and key not in seen_links:
+                            existing_links.append(dict(link))
+                            seen_links.add(key)
+                    candidate["links"] = existing_links[:60]
+                    source_urls = candidate.get("source_urls")
+                    if not isinstance(source_urls, list):
+                        source_urls = []
+                    if metadata.get("source_url") and metadata["source_url"] not in source_urls:
+                        source_urls.append(metadata["source_url"])
+                    candidate["source_urls"] = source_urls[:60]
+                    collection["link_candidates_enriched"] += 1
                 failed_requests = list(result.failed_requests)
                 collection.update({
                     "status": (
