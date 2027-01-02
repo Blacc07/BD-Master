@@ -84,12 +84,13 @@ def format_prospect_message(prospect: dict) -> str:
             lines.append(f"  Latest: {group.get('latest_value', 'Unknown')} {group.get('unit', '')}; range: {group.get('minimum_value', 'Unknown')}–{group.get('maximum_value', 'Unknown')}")
             if group.get("change_pct_first_to_last") is not None:
                 lines.append(f"  First-to-last change: {group['change_pct_first_to_last']:.2f}%")
-            if "volume" in metric_name.casefold():
+            if any(term in metric_name.casefold() for term in ("volume", "liquidity", "depth", "spread")):
                 cv = group.get("coefficient_of_variation_pct")
+                label = "Volume variability" if "volume" in metric_name.casefold() else "Observed variability"
                 if cv is None:
-                    lines.append("  Volume variability: insufficient observations")
+                    lines.append(f"  {label}: insufficient observations")
                 else:
-                    lines.append(f"  Volume variability (coefficient of variation): {cv:.2f}%")
+                    lines.append(f"  {label} (coefficient of variation): {cv:.2f}%")
             observations = group.get("observations", [])
             if observations:
                 latest = observations[-1]
