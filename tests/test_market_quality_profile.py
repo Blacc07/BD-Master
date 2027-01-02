@@ -88,3 +88,16 @@ def test_historical_samples_remain_usable_even_when_not_currently_fresh():
     assert group["sample_count"] == 1
     assert group["freshness_statuses"] == ["STALE"]
     assert group["observations"][0]["freshness_status"] == "STALE"
+
+
+def test_same_dex_venue_different_pool_sources_are_not_combined():
+    first = row("dex_pool_tvl_usd", "uniswap-v3", 2_000_000, 31)
+    second = {
+        **row("dex_pool_tvl_usd", "uniswap-v3", 500_000, 31),
+        "source_url": "https://data.example.org/uniswap-v3/another-pool",
+    }
+    profile = build_market_quality_profile(
+        [first, second], network_id=NETWORK, asset_identifier=ASSET, as_of=AS_OF,
+    )
+    assert profile["metric_group_count"] == 2
+    assert len({item["source_url"] for item in profile["metric_groups"]}) == 2
