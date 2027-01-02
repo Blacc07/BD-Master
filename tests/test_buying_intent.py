@@ -126,5 +126,6 @@ def test_public_discovery_signal_on_http_source_is_rejected_not_classified():
         "published_at": None,
         "observed_at": "2027-01-02T10:00:00+00:00",
     }, as_of=NOW)
-    assert result["classification"] == "SOURCE_REJECTED"
+    assert result["classification"] is None
+    assert result["source_status"] == "REJECTED"
     assert result["qualification_effect"] == "NONE"
