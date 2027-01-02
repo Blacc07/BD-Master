@@ -20,18 +20,17 @@ algorithms or claim that competitors disclose numerical buyer-intent weights.
 | HISTORICAL_NEED | Closed, past-tense or stale request |
 | NO_DEMONSTRATED_NEED | No relevant need/request/trigger signal in the supplied excerpt |
 
-The initial recency window is 90 days and is a BD Master operating heuristic,
-not a competitor-published cutoff. Keep published_at distinct from retrieved_at.
-Old posts must not be promoted to current demand merely because they were
-discovered recently.
+Keep published_at distinct from retrieved_at. No recency window or age cutoff
+is applied because the handoff does not specify one. A source date is retained
+for human review and is not replaced by the retrieval date.
 
 The Python function bd_master.research.buying_intent.classify_buying_intent
 accepts a source observation with credential-free HTTPS URL, source name/type,
 exact excerpt, retrieval timestamp, and an optional publication timestamp and
-service. When publication time is unknown, explicit requests are classified as
-UNDATED_NEEDS_REVIEW rather than current procurement. Invalid supplied dates are
-rejected, not silently repaired. Every output is UNREVIEWED,
-qualification_effect=NONE, and outreach_authorized=false.
+service. When publication time is unknown, the date remains UNKNOWN; no synthetic
+classification is added. Invalid supplied dates are rejected, not silently
+repaired. Every output is UNREVIEWED, qualification_effect=NONE, and
+outreach_authorized=false.
 
 The classifier is integrated into token-project first-party homepage and bounded
 same-site research-page inspection. It extracts short public excerpts for
@@ -70,8 +69,8 @@ each project dossier:
 
 - **Buying intent:** short excerpts from the official homepage and bounded
   same-site research pages. Unknown publication dates remain unknown and
-  explicit undated requests are marked UNDATED_NEEDS_REVIEW; they are not
-  treated as current procurement.
+  unknown publication dates remain UNKNOWN and are shown separately from the
+  signal classification.
 - **Buyer readiness:** seven independent public dimensions (investors/raise,
   tokenomics, FDV, compliance/team, market-maker readiness, budget, and
   community/usage). Each dimension is OBSERVED_UNREVIEWED or UNKNOWN. No
