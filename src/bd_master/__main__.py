@@ -1969,7 +1969,7 @@ def build_parser() -> argparse.ArgumentParser:
                           help="Optionally restrict company-domain research; default searches both service pipelines")
     lead_run.add_argument("--company-domain-max-candidates", type=int, default=50,
                           help="Maximum unreviewed company domains to research (1–50)")
-    lead_run.add_argument("--company-domain-max-queries", type=int, default=12,
+    lead_run.add_argument("--company-domain-max-queries", type=int, default=6,
                           help="Bounded free web-search query count (1–12)")
     lead_run.add_argument("--company-domain-search-results-per-query", type=int, default=10,
                           help="Maximum DuckDuckGo results per query (1–20)")
