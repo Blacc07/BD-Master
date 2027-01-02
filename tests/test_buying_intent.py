@@ -1,0 +1,60 @@
+from datetime import datetime, timezone
+import pytest
+from bd_master.research.buying_intent import classify_buying_intent
+
+NOW = datetime(2027, 1, 2, 12, tzinfo=timezone.utc)
+
+def observe(excerpt, *, published="2027-01-01T10:00:00+00:00", service=None):
+    item = {"source_url": "https://project.example/news", "source_name": "Project announcement",
+            "source_type": "PUBLIC_PROJECT_POST", "excerpt": excerpt,
+            "published_at": published, "retrieved_at": "2027-01-02T10:00:00+00:00"}
+    if service:
+        item["service"] = service
+    return classify_buying_intent(item, as_of=NOW)
+
+def test_active_rfq_is_distinguished_from_market_weakness():
+    result = observe("We are issuing an RFQ for a market-making partner.", service="market_making")
+    assert result["classification"] == "ACTIVE_PROCUREMENT"
+    assert result["qualification_effect"] == "NONE"
+
+def test_provider_replacement_is_distinct():
+    assert observe("We are replacing our underperforming liquidity provider.")["classification"] == "PROVIDER_REPLACEMENT"
+
+def test_explicit_need_is_distinct():
+    assert observe("We need a market maker ahead of our launch.")["classification"] == "EXPLICIT_NEED"
+
+def test_upcoming_tge_is_only_a_trigger():
+    assert observe("Our TGE and exchange listing are planned for next month.")["classification"] == "STRONG_TRIGGER"
+
+def test_weak_liquidity_is_inferred_need_not_procurement():
+    assert observe("The token has thin order-book liquidity across exchanges.")["classification"] == "INFERRED_NEED"
+
+def test_stale_request_is_historical():
+    result = observe("We are seeking a market-making partner.", published="2026-09-01T10:00:00+00:00", service="market_making")
+    assert result["classification"] == "HISTORICAL_NEED"
+
+def test_closed_request_is_historical():
+    assert observe("Our RFQ for a market maker is now closed.", service="market_making")["classification"] == "HISTORICAL_NEED"
+
+def test_generic_activity_is_not_buying_intent():
+    assert observe("We announced a new community campaign.")["classification"] == "NO_DEMONSTRATED_NEED"
+
+def test_provenance_and_safety_fields_are_preserved():
+    result = observe("We are looking for a stablecoin payment gateway.", service="crypto_payment_integration")
+    assert result["published_at"] == "2027-01-01T10:00:00+00:00"
+    assert result["retrieved_at"] == "2027-01-02T10:00:00+00:00"
+    assert result["review_status"] == "UNREVIEWED"
+    assert result["outreach_authorized"] is False
+
+@pytest.mark.parametrize("field,value", [
+    ("published_at", "2027-01-01T10:00:00"),
+    ("retrieved_at", "2027-01-02T10:00:00"),
+])
+def test_timestamps_must_be_timezone_aware(field, value):
+    item = {"source_url": "https://project.example/news", "source_name": "Project",
+            "source_type": "PUBLIC_PROJECT_POST", "excerpt": "We need a market maker.",
+            "published_at": "2027-01-01T10:00:00+00:00",
+            "retrieved_at": "2027-01-02T10:00:00+00:00"}
+    item[field] = value
+    with pytest.raises(ValueError):
+        classify_buying_intent(item, as_of=NOW)
