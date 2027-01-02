@@ -150,11 +150,16 @@ def _load_token_market_history(args, candidates):
                     repository, [DexScreenerMarketDataProvider()], requests,
                     max_requests=len(requests),
                 )
+                failed_requests = list(result.failed_requests)
                 collection.update({
-                    "status": "COMPLETED",
+                    "status": (
+                        "COMPLETED" if not failed_requests else
+                        "PARTIAL" if result.collected_count or result.saved_observation_ids
+                        else "UNAVAILABLE"
+                    ),
                     "collected_count": result.collected_count,
                     "saved_count": len(result.saved_observation_ids),
-                    "failed_requests": list(result.failed_requests),
+                    "failed_requests": failed_requests,
                 })
             else:
                 collection["status"] = "NO_EXACT_ASSET_CANDIDATES"
@@ -165,6 +170,7 @@ def _load_token_market_history(args, candidates):
             return {}, "DATABASE_NOT_AVAILABLE", collection
 
         history = {}
+        seen_history = set()
         for candidate in candidates:
             if not isinstance(candidate, dict):
                 continue
@@ -173,10 +179,13 @@ def _load_token_market_history(args, candidates):
             if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
                 continue
             history_key = f"{network_id}|{asset_identifier}"
+            if history_key in seen_history:
+                continue
+            seen_history.add(history_key)
             history[history_key] = repository.list_market_observations(
                 network_id=network_id, asset_identifier=asset_identifier, limit=5000,
             )
-        return history, "AVAILABLE", collection
+        return history, "AVAILABLE" if any(history.values()) else "NO_HISTORY", collection
     except Exception as exc:
         collection["status"] = "FAILED"
         collection["error_type"] = type(exc).__name__
