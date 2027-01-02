@@ -28,7 +28,6 @@ def build_market_quality_profile(
     network_id: str,
     asset_identifier: str,
     as_of: datetime | None = None,
-    window_days: int = 30,
 ) -> dict:
     """Summarize exact-asset, venue-specific observations inside a rolling window."""
     if not isinstance(observations, list):
@@ -37,12 +36,11 @@ def build_market_quality_profile(
         raise ValueError("network_id is required")
     if not isinstance(asset_identifier, str) or not asset_identifier.strip():
         raise ValueError("asset_identifier is required")
-    if isinstance(window_days, bool) or not isinstance(window_days, int) or not 1 <= window_days <= 90:
-        raise ValueError("window_days must be between 1 and 90")
     now = as_of or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("as_of must be timezone-aware")
     now = now.astimezone(timezone.utc)
+    window_days = 30
     start = now - timedelta(days=window_days)
 
     grouped: dict[tuple[str, str, str], list[dict]] = {}
@@ -61,7 +59,8 @@ def build_market_quality_profile(
         if observed_at < start or observed_at > now + timedelta(minutes=5):
             excluded["outside_window"] += 1
             continue
-        if row.get("freshness_status") in {"STALE", "UNAVAILABLE"}:
+        verification_status = row.get("verification_status", "UNKNOWN")
+        if verification_status == "UNAVAILABLE":
             excluded["unavailable_or_stale"] += 1
             continue
         if row.get("metric_value") is None:
@@ -85,7 +84,8 @@ def build_market_quality_profile(
             "observed_at": observed_at,
             "value": value,
             "source_url": row.get("source_url"),
-            "verification_status": row.get("verification_status", "UNKNOWN"),
+            "verification_status": verification_status,
+            "freshness_status": row.get("freshness_status", "UNKNOWN"),
             "period_start": row.get("period_start"),
             "period_end": row.get("period_end"),
             "methodology": row.get("methodology", ""),
@@ -114,12 +114,14 @@ def build_market_quality_profile(
             "median_value": str(median(values)),
             "change_pct_first_to_last": change_pct,
             "verification_statuses": sorted({item["verification_status"] for item in rows}),
+            "freshness_statuses": sorted({item["freshness_status"] for item in rows}),
             "observations": [
                 {
                     "observed_at": item["observed_at"].isoformat(),
                     "value": str(item["value"]),
                     "source_url": item["source_url"],
                     "verification_status": item["verification_status"],
+                    "freshness_status": item["freshness_status"],
                     "period_start": item["period_start"],
                     "period_end": item["period_end"],
                     "methodology": item["methodology"],
@@ -127,11 +129,6 @@ def build_market_quality_profile(
                 for item in rows
             ],
         }
-        if "volume" in metric.casefold():
-            group["volume_consistency_status"] = (
-                "MEASURABLE" if len(rows) >= 3 and span_days >= 7
-                else "INSUFFICIENT_HISTORY"
-            )
             mean_value = sum(values) / Decimal(len(values))
             group["coefficient_of_variation_pct"] = (
                 float((((sum((value - mean_value) ** 2 for value in values) / Decimal(len(values))).sqrt())
@@ -154,8 +151,8 @@ def build_market_quality_profile(
         "venue_metrics_are_not_aggregated": True,
         "dex_amm_tvl_is_separate_from_cex_orderbook_depth": True,
         "interpretation": (
-            "Descriptive, source-attributed market history only. One sample or "
-            "short coverage is insufficient to infer 30-day consistency. Missing "
+            "Descriptive, source-attributed market history only. Sample count and "
+            "observed coverage are reported without an invented consistency cutoff. Missing "
             "data remains unknown; venue-specific metrics are never combined."
         ),
         "qualification_effect": "NONE",
