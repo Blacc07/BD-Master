@@ -60,7 +60,8 @@ def build_market_quality_profile(
             excluded["outside_window"] += 1
             continue
         verification_status = row.get("verification_status", "UNKNOWN")
-        if verification_status in {"UNAVAILABLE", "STALE"}:
+        freshness_status = row.get("freshness_status", "UNKNOWN")
+        if verification_status in {"UNAVAILABLE", "STALE"} or freshness_status in {"UNAVAILABLE", "STALE"}:
             excluded["unavailable_or_stale"] += 1
             continue
         if row.get("metric_value") is None:
@@ -100,7 +101,7 @@ def build_market_quality_profile(
             "value": value,
             "source_url": row.get("source_url"),
             "verification_status": verification_status,
-            "freshness_status": row.get("freshness_status", "UNKNOWN"),
+            "freshness_status": freshness_status,
             "period_start": row.get("period_start"),
             "period_end": row.get("period_end"),
             "methodology": row.get("methodology", ""),
