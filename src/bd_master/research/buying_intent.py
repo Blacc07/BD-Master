@@ -48,13 +48,15 @@ def classify_buying_intent(observation, *, as_of=None, active_window=ACTIVE_WIND
         standard_port = False
     if url.scheme != "https" or not url.hostname or url.username or url.password or not standard_port:
         raise ValueError("source_url must be a credential-free standard-port HTTPS URL")
-    published = _timestamp(observation.get("published_at"), "published_at")
+    published_raw = observation.get("published_at")
+    published = _timestamp(published_raw, "published_at") if published_raw is not None else None
     retrieved = _timestamp(observation.get("retrieved_at"), "retrieved_at")
     now = as_of or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("as_of must be timezone-aware")
     now = now.astimezone(timezone.utc)
-    if published > retrieved + timedelta(minutes=5) or retrieved > now + timedelta(minutes=5):
+    if ((published is not None and published > retrieved + timedelta(minutes=5))
+            or retrieved > now + timedelta(minutes=5)):
         raise ValueError("observation timestamps are inconsistent or in the future")
     if not isinstance(active_window, timedelta) or active_window <= timedelta(0):
         raise ValueError("active_window must be a positive timedelta")
@@ -68,17 +70,19 @@ def classify_buying_intent(observation, *, as_of=None, active_window=ACTIVE_WIND
         if supplied not in detected:
             detected.append(supplied)
     service = supplied if supplied in detected else (detected[0] if len(detected) == 1 else None)
-    age = now - published
+    age = now - published if published is not None else None
     procurement, replacement, need, trigger = (
         bool(PROCUREMENT.search(excerpt)), bool(REPLACEMENT.search(excerpt)),
         bool(NEED.search(excerpt)), bool(TRIGGER.search(excerpt)),
     )
-    stale = age > active_window
+    stale = age > active_window if age is not None else False
     closed = bool(CLOSED.search(excerpt))
     if (stale or closed) and (procurement or replacement or need):
         classification = "HISTORICAL_NEED"
     elif stale or closed:
         classification = "NO_DEMONSTRATED_NEED"
+    elif published is None and (procurement or replacement or need):
+        classification = "UNDATED_NEEDS_REVIEW"
     elif service and replacement:
         classification = "PROVIDER_REPLACEMENT"
     elif service and procurement:
@@ -97,9 +101,10 @@ def classify_buying_intent(observation, *, as_of=None, active_window=ACTIVE_WIND
         "classification": classification,
         "service": service,
         "detected_services": detected,
-        "published_at": published.isoformat(),
+        "published_at": published.isoformat() if published is not None else None,
+        "publication_date_status": "KNOWN" if published is not None else "UNKNOWN",
         "retrieved_at": retrieved.isoformat(),
-        "age_days": round(max(0.0, age.total_seconds()) / 86400, 2),
+        "age_days": round(max(0.0, age.total_seconds()) / 86400, 2) if age is not None else None,
         "source_name": observation["source_name"].strip(),
         "source_url": observation["source_url"],
         "source_type": observation["source_type"].strip(),
