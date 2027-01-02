@@ -44,6 +44,8 @@ def test_30_day_volume_consistency_is_descriptive_and_venue_specific():
     assert dex["latest_value"] == "90000"
     assert len(dex["observations"]) == 3
     assert profile["venue_metrics_are_not_aggregated"] is True
+    assert profile["venue_concentration"]["status"] == "UNKNOWN"
+    assert profile["slippage_estimates"]["status"] == "UNKNOWN"
 
 
 def test_dex_tvl_and_cex_orderbook_depth_are_never_combined():
