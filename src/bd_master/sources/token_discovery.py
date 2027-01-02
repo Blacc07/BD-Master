@@ -450,7 +450,7 @@ class PublicTokenDiscovery:
 
         bid_depth = notional_within(bid_levels, mid * 0.99, mid)
         ask_depth = notional_within(ask_levels, mid, mid * 1.01)
-        return {
+        result = {
             "best_bid": best_bid,
             "best_ask": best_ask,
             "mid_price": mid,
@@ -460,6 +460,15 @@ class PublicTokenDiscovery:
             "total_notional_within_1pct_usd": bid_depth + ask_depth,
             "depth_band": "THIN" if bid_depth + ask_depth < 25_000 else "MODERATE" if bid_depth + ask_depth < 250_000 else "DEEP",
         }
+        for band_bps in (50, 100, 200):
+            lower = mid * (1 - band_bps / 10_000)
+            upper = mid * (1 + band_bps / 10_000)
+            bid_band = notional_within(bid_levels, lower, mid)
+            ask_band = notional_within(ask_levels, mid, upper)
+            result[f"bid_quote_notional_within_{band_bps}bps"] = bid_band
+            result[f"ask_quote_notional_within_{band_bps}bps"] = ask_band
+            result[f"total_quote_notional_within_{band_bps}bps"] = bid_band + ask_band
+        return result
 
     def cex_orderbook_snapshot(self, exchange: str, symbol: str) -> dict:
         """Read public spot order books; no keys, trading, or account access."""
@@ -545,6 +554,12 @@ class PublicTokenDiscovery:
             observations["cex_orderbook_snapshots"] = rows
             observations["cex_spread_bps_max"] = max(row["spread_bps"] for row in rows)
             observations["cex_depth_1pct_usd_min"] = min(row["total_notional_within_1pct_usd"] for row in rows)
+            for band_bps in (50, 100, 200):
+                for side in ("bid", "ask", "total"):
+                    key = f"{side}_quote_notional_within_{band_bps}bps"
+                    observations[f"cex_{side}_depth_{band_bps}bps_quote_notional_min"] = min(
+                        row[key] for row in rows if isinstance(row.get(key), (int, float))
+                    ) if any(isinstance(row.get(key), (int, float)) for row in rows) else None
             observations["cex_asset_mapping_verified"] = False
             observations["cex_asset_mapping_status"] = "SYMBOL_ONLY_UNVERIFIED"
             candidate["market_gap_assessment"] = detect_market_gap_signals(
