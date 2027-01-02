@@ -26,6 +26,15 @@ def test_explicit_need_is_distinct():
 def test_upcoming_tge_is_only_a_trigger():
     assert observe("Our TGE and exchange listing are planned for next month.")["classification"] == "STRONG_TRIGGER"
 
+def test_undated_procurement_is_not_misrepresented_as_current():
+    item = {"source_url": "https://project.example/news", "source_name": "Project",
+            "source_type": "PUBLIC_PROJECT_POST", "excerpt": "We are seeking a market-making partner.",
+            "published_at": None, "retrieved_at": "2027-01-02T10:00:00+00:00"}
+    result = classify_buying_intent(item, as_of=NOW)
+    assert result["classification"] == "UNDATED_NEEDS_REVIEW"
+    assert result["publication_date_status"] == "UNKNOWN"
+    assert result["published_at"] is None
+
 def test_weak_liquidity_is_inferred_need_not_procurement():
     assert observe("The token has thin order-book liquidity across exchanges.")["classification"] == "INFERRED_NEED"
 
