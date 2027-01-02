@@ -12,6 +12,7 @@ from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.market_gap_signals import detect_market_gap_signals
 from bd_master.research.buying_intent import classify_buying_intent
 from bd_master.research.buyer_readiness import assess_buyer_readiness
+from bd_master.research.market_quality_profile import build_market_quality_profile
 from bd_master.research.people_discovery import extract_company_people_candidates
 
 
@@ -259,6 +260,7 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
 
 def research_token_project_prospects(
     candidates: list[dict], *, max_candidates: int = 20, max_contact_pages: int = 3,
+    market_history_by_asset: dict[str, list[dict]] | None = None,
 ) -> dict:
     """Research market activity first; a missing website never suppresses market evidence."""
     if not isinstance(candidates, list):
@@ -268,6 +270,9 @@ def research_token_project_prospects(
     if isinstance(max_contact_pages, bool) or not isinstance(max_contact_pages, int) or not 1 <= max_contact_pages <= 5:
         raise ValueError("max_contact_pages must be between 1 and 5")
 
+    if market_history_by_asset is not None and not isinstance(market_history_by_asset, dict):
+        raise ValueError("market_history_by_asset must be a mapping")
+    market_history_by_asset = market_history_by_asset or {}
     selected = [item for item in candidates[:max_candidates] if isinstance(item, dict)]
     projects, errors = [], []
     website_count = 0
@@ -276,6 +281,19 @@ def research_token_project_prospects(
 
     for candidate in selected:
         name, website = _project_name(candidate), _project_url(candidate)
+        network_id = candidate.get("chain_id") or candidate.get("network_id")
+        asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
+        history_key = f"{network_id}|{asset_identifier}" if network_id and asset_identifier else ""
+        market_quality_profile = build_market_quality_profile(
+            market_history_by_asset.get(history_key, []),
+            network_id=str(network_id or "UNKNOWN"),
+            asset_identifier=str(asset_identifier or "UNKNOWN"),
+        ) if network_id and asset_identifier else {
+            "record_type": "THIRTY_DAY_MARKET_QUALITY_PROFILE",
+            "history_available": False, "metric_group_count": 0, "metric_groups": [],
+            "qualification_effect": "NONE", "outreach_authorized": False,
+            "interpretation": "Exact network and asset identity unavailable; market history remains unknown.",
+        }
         if website:
             website_count += 1
 
@@ -535,6 +553,7 @@ def research_token_project_prospects(
             "buying_intent_signals": buying_intent_signals,
             "buying_intent_signal_count": len(buying_intent_signals),
             "buyer_readiness": assess_buyer_readiness(readiness_pages),
+            "market_quality_profile": market_quality_profile,
             "decision_maker_candidates": decision_maker_candidates[:30],
             "decision_maker_candidate_count": len(decision_maker_candidates),
             "decision_maker_verification_status": "UNREVIEWED_ROLE_AND_IDENTITY_CANDIDATES",
@@ -622,6 +641,8 @@ def research_token_project_prospects(
         "service_opportunity_counts": opportunity_counts,
         "buying_intent_signal_count": sum(len(item.get("buying_intent_signals", [])) for item in projects),
         "buyer_readiness_profiles_built": len(projects),
+        "market_quality_profiles_built": len(projects),
+        "projects_with_market_history": sum(bool(item.get("market_quality_profile", {}).get("history_available")) for item in projects),
         "decision_maker_candidate_count": sum(item.get("decision_maker_candidate_count", 0) for item in projects),
         "buying_intent_classification_counts": {
             classification: sum(
