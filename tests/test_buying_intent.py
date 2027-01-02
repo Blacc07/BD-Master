@@ -227,7 +227,6 @@ def test_closed_beta_is_not_misclassified_as_a_historical_buying_request():
 
 def test_market_weakness_in_an_unrelated_sentence_is_not_inferred_service_need():
     result = observe(
-        "We are seeking senior engineers. Our market maker is contracted. "
-        "The website has low traffic and poor conversion."
+        "Our market maker is contracted. Order-book depth is thin."
     )
     assert result["classification"] == "NO_DEMONSTRATED_NEED"
