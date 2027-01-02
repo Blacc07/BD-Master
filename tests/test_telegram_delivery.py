@@ -568,3 +568,34 @@ def test_company_report_delivers_public_intent_separately_without_company_attrib
     assert "UNATTRIBUTED PUBLIC BUYING-INTENT SIGNAL" in sent[1]
     assert "Company/project attribution is UNVERIFIED" in sent[1]
     assert "No outreach has been sent." in sent[1]
+
+
+def test_owner_report_displays_slippage_only_for_explicit_trade_notional():
+    message = delivery.format_prospect_message({
+        "project_name": "Example",
+        "market_observations": {
+            "cex_orderbook_snapshots": [{
+                "exchange": "binance",
+                "symbol": "EXAMPLEUSDT",
+                "spread_bps": 20,
+                "total_quote_notional_within_50bps": 1000,
+                "total_quote_notional_within_100bps": 2000,
+                "total_quote_notional_within_200bps": 3000,
+                "slippage_estimates": {
+                    "status": "ESTIMATED",
+                    "trade_notional_quote": 1000,
+                    "quote_asset": "USDT",
+                    "buy": {"slippage_bps_vs_mid": 10},
+                    "sell": {"slippage_bps_vs_mid": 12},
+                },
+                "observed_at": "2027-01-02T10:00:00+00:00",
+                "source_url": "https://api.binance.com/api/v3/depth",
+            }],
+        },
+        "market_quality_profile": {
+            "venue_concentration": {"status": "UNKNOWN", "reason": "No comparable venues."},
+            "slippage_estimates": {"status": "UNKNOWN", "reason": "No trade notional."},
+        },
+    })
+    assert "Slippage at 1000 USDT: buy 10 bps; sell 12 bps (ESTIMATED)" in message
+    assert "Slippage estimates: available for explicitly supplied quote notionals" in message
