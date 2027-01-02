@@ -217,7 +217,13 @@ class DexScreenerMarketDataProvider:
             if not isinstance(dex_id, str) or not dex_id.strip():
                 continue
             venue_id = f"dex:{dex_id}:{pair_address}"
-            links = _pair_project_links(pair)
+            base_token = pair.get("base_token") or {}
+            base_matches_exact_asset = (
+                isinstance(base_token, dict)
+                and isinstance(base_token.get("address"), str)
+                and base_token["address"].casefold() == asset_identifier.casefold()
+            )
+            links = _pair_project_links(pair) if base_matches_exact_asset else []
             if links:
                 metadata_key = (network_id, asset_identifier)
                 existing_metadata = self.link_metadata_by_asset.setdefault(
