@@ -44,6 +44,7 @@ class FakePairs:
                 "volume_24h_usd": None,
                 "buys_24h": None,
                 "sells_24h": None,
+                "info": {"websites": [{"url": "https://wrong-token.example"}]},
             }],
         }
 
@@ -65,6 +66,7 @@ def test_provider_normalizes_pair_metrics_and_preserves_provenance():
     links = provider.link_metadata_by_asset[("eip155:1", TOKEN)]
     assert links["source_url"] == "https://api.dexscreener.com/token-pairs/v1/ethereum/" + TOKEN
     assert {item["type"] for item in links["links"]} >= {"website", "twitter"}
+    assert "https://wrong-token.example" not in {item.get("url") for item in links["links"]}
     assert all(item["review_status"] == "UNREVIEWED" for item in links["links"])
     price = next(row for row in rows if row.metric_name == "dex_price_usd")
     volume = next(row for row in rows if row.metric_name == "dex_volume_24h_usd")
