@@ -33,6 +33,10 @@ def test_stale_request_is_historical():
     result = observe("We are seeking a market-making partner.", published="2026-09-01T10:00:00+00:00", service="market_making")
     assert result["classification"] == "HISTORICAL_NEED"
 
+def test_stale_trigger_is_not_current_opportunity():
+    result = observe("Our TGE and exchange listing were announced.", published="2026-09-01T10:00:00+00:00")
+    assert result["classification"] == "NO_DEMONSTRATED_NEED"
+
 def test_closed_request_is_historical():
     assert observe("Our RFQ for a market maker is now closed.", service="market_making")["classification"] == "HISTORICAL_NEED"
 
