@@ -38,7 +38,6 @@ def test_30_day_volume_consistency_is_descriptive_and_venue_specific():
     assert profile["history_available"] is True
     assert profile["metric_group_count"] == 2
     dex = next(item for item in profile["metric_groups"] if item["venue_id"] == "dexscreener")
-    assert dex["volume_consistency_status"] == "MEASURABLE"
     assert dex["sample_count"] == 3
     assert dex["latest_value"] == "90000"
     assert len(dex["observations"]) == 3
@@ -70,9 +69,21 @@ def test_missing_history_and_missing_values_remain_unknown_not_zero():
     assert profile["excluded_observation_counts"]["wrong_identity"] == 1
 
 
-def test_single_volume_snapshot_is_not_called_consistent():
+def test_single_volume_snapshot_reports_observed_coverage_without_a_consistency_label():
     profile = build_market_quality_profile([
         row("volume_24h_usd", "dexscreener", 100_000, 31),
     ], network_id=NETWORK, asset_identifier=ASSET, as_of=AS_OF)
-    assert profile["metric_groups"][0]["volume_consistency_status"] == "INSUFFICIENT_HISTORY"
+    assert profile["metric_groups"][0]["sample_count"] == 1
+    assert profile["metric_groups"][0]["coverage_days"] == 0
+    assert "volume_consistency_status" not in profile["metric_groups"][0]
     assert profile["metric_groups"][0]["change_pct_first_to_last"] is None
+
+
+def test_historical_samples_remain_usable_even_when_not_currently_fresh():
+    profile = build_market_quality_profile([
+        row("volume_24h_usd", "dexscreener", 100_000, 10, freshness_status="STALE"),
+    ], network_id=NETWORK, asset_identifier=ASSET, as_of=AS_OF)
+    group = profile["metric_groups"][0]
+    assert group["sample_count"] == 1
+    assert group["freshness_statuses"] == ["STALE"]
+    assert group["observations"][0]["freshness_status"] == "STALE"
