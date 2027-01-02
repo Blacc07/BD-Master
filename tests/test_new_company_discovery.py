@@ -329,3 +329,39 @@ def test_public_x_and_telegram_posts_are_classified_as_unreviewed_buyer_intent_e
         "https://x.com/project/status/123",
         "https://t.me/s/public_bd_channel/123",
     }
+
+def test_web_search_dry_run_does_not_persist_signals_or_domain_candidates(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.new_company_discovery import scan_web_search
+
+    db = tmp_path / "web-company-dry-run.sqlite3"
+    SQLiteRepository(db)
+
+    class Provider:
+        def search(self, query, limit):
+            return [{
+                "title": "Acme Exchange seeks liquidity",
+                "url": "https://acmeexchange.example/markets",
+                "snippet": "Acme Exchange seeks a market maker.",
+                "source": "DuckDuckGo HTML",
+            }]
+
+    result = scan_web_search(
+        db, pipeline="market_making_hft", persist=False,
+        max_queries=1, provider=Provider(),
+    )
+    assert result["candidate_count"] == 1
+    assert result["new_candidates_persisted"] == 0
+    assert result["new_signals_persisted"] == 0
+
+    connection = sqlite3.connect(db)
+    tables = {
+        row[0] for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        )
+    }
+    signal_count = connection.execute("SELECT COUNT(*) FROM discovery_signals").fetchone()[0]
+    connection.close()
+    assert "new_company_candidates" not in tables
+    assert signal_count == 0
+
