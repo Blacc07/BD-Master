@@ -405,3 +405,61 @@ def test_market_history_report_prioritizes_volume_and_shows_descriptive_variabil
     assert volume_position < tvl_position
     assert "Volume variability (coefficient of variation): 18.50%" in message
     assert "consistency grade" not in message.casefold()
+
+
+def test_company_prospect_message_keeps_identity_and_decision_makers_unverified():
+    message = delivery.format_company_prospect_message({
+        "company_name": "Example Payments",
+        "official_website": "https://example.org",
+        "company_identity_status": "UNREVIEWED_FIRST_PARTY_JSONLD_IDENTITY_CANDIDATE",
+        "identity_evidence": {"source_url": "https://example.org/about"},
+        "company_prospect_status": "ACTIVITY_BASED_SERVICE_FIT_RESEARCH_CANDIDATE",
+        "service_research_context": ["FIRST_PARTY_PAYMENT_PLATFORM_ACTIVITY"],
+        "service_opportunity_research": {
+            "integration_fit_review_candidates": [{
+                "source_url": "https://example.org/payments",
+                "retrieved_at": "2027-01-02T10:00:00+00:00",
+                "excerpt": "Merchant settlement and payment orchestration are active.",
+            }],
+        },
+        "decision_maker_candidates": [{
+            "full_name": "Jane Example", "observed_title": "Head of Markets",
+            "role_status": "UNKNOWN", "source_url": "https://example.org/team",
+            "source_excerpt": "Jane Example — Head of Markets",
+        }],
+        "contact_channels": [{"channel_type": "EMAIL", "channel_value": "bd@example.org"}],
+    })
+    assert "Example Payments" in message
+    assert "UNREVIEWED_FIRST_PARTY_JSONLD_IDENTITY_CANDIDATE" in message
+    assert "NOT BUYING INTENT" in message
+    assert "Jane Example" in message
+    assert "Role status: UNKNOWN" in message
+    assert "https://example.org/team" in message
+    assert "No qualification or outreach was performed." in message
+
+
+def test_company_prospect_delivery_excludes_competitors_and_sends_status_when_empty(monkeypatch):
+    sent = []
+    monkeypatch.setattr(delivery, "send_telegram_message", lambda token, chat, message: (
+        sent.append((token, chat, message)) or {"sent": True, "message_id": 789}
+    ))
+    report = {
+        "record_type": "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
+        "company_count": 1,
+        "identity_research": {"identity_candidates_loaded": 1},
+        "service_research": {"pages_fetched": 2},
+        "contact_research": {"channels_found": 0},
+        "companies": [{
+            "company_name": "Existing Provider",
+            "official_website": "https://provider.example",
+            "company_identity_status": "UNREVIEWED_FIRST_PARTY_JSONLD_IDENTITY_CANDIDATE",
+            "company_prospect_status": "ACTIVITY_BASED_SERVICE_FIT_RESEARCH_CANDIDATE",
+            "service_provider_or_competitor_candidate": True,
+        }],
+    }
+    result = delivery.deliver_company_prospect_report(report, bot_token="bot", chat_id="owner")
+    assert result["status"] == "NO_COMPANY_PROSPECTS"
+    assert result["prospects_found"] == 0
+    assert result["messages_sent"] == 1
+    assert "Missing or unavailable evidence remains UNKNOWN" in sent[0][2]
+    assert "No outreach has been sent." in sent[0][2]
