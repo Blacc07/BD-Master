@@ -132,6 +132,12 @@ def build_market_quality_profile(
                 "MEASURABLE" if len(rows) >= 3 and span_days >= 7
                 else "INSUFFICIENT_HISTORY"
             )
+            mean_value = sum(values) / Decimal(len(values))
+            group["coefficient_of_variation_pct"] = (
+                float((((sum((value - mean_value) ** 2 for value in values) / Decimal(len(values))).sqrt())
+                       / abs(mean_value)) * Decimal(100))
+                if len(values) >= 2 and mean_value != 0 else None
+            )
         metric_groups.append(group)
 
     return {
