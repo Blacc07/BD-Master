@@ -185,3 +185,24 @@ def test_discovery_signal_dataclass_is_supported():
     assert result["classification"] == "ACTIVE_PROCUREMENT"
     assert result["source_url"] == signal.article_url
     assert result["retrieved_at"] == NOW.isoformat()
+
+
+def test_unrelated_hiring_language_does_not_become_service_procurement():
+    result = observe(
+        "We are seeking senior engineers to build our market-making platform."
+    )
+    assert result["classification"] == "NO_DEMONSTRATED_NEED"
+
+
+def test_unrelated_need_language_does_not_become_service_need():
+    result = observe(
+        "We need community managers. Our market maker remains in place."
+    )
+    assert result["classification"] == "NO_DEMONSTRATED_NEED"
+
+
+def test_unrelated_funding_or_listing_trigger_is_not_attributed_to_service():
+    result = observe(
+        "Our TGE is next month. We have a market maker under contract."
+    )
+    assert result["classification"] == "NO_DEMONSTRATED_NEED"
