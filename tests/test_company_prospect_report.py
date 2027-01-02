@@ -168,7 +168,7 @@ def test_activity_based_service_fit_and_contact_are_aggregated_without_procureme
     assert company["priority_score"] == 0
     assert company["priority_score_basis"].startswith("TOKEN_MARKET_GAP_TRIAGE_SCORE_ONLY")
     assert company["contact_channel_count"] == 1
-    assert company["decision_maker_required"] is False
+    assert company["decision_maker_required"] is True
     assert company["qualification_usable"] is False
 
 
