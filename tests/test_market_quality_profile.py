@@ -115,3 +115,16 @@ def test_market_profile_keeps_providers_separate_for_same_venue_metric_and_unit(
     assert {group["provider_id"] for group in profile["metric_groups"]} == {
         "provider-a", "provider-b",
     }
+
+
+def test_stale_freshness_observations_are_excluded_even_if_verification_is_unverified():
+    stale = {
+        **row("volume_24h_usd", "dexscreener", 100_000, 31),
+        "freshness_status": "STALE",
+        "verification_status": "UNVERIFIED",
+    }
+    profile = build_market_quality_profile(
+        [stale], network_id=NETWORK, asset_identifier=ASSET, as_of=AS_OF,
+    )
+    assert profile["history_available"] is False
+    assert profile["excluded_observation_counts"]["unavailable_or_stale"] == 1
