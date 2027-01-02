@@ -47,6 +47,13 @@ def format_prospect_message(prospect: dict) -> str:
             lines.append(f"  Evidence: {signal.get('evidence_excerpt', 'See encrypted run report')}")
             lines.append(f"  Source: {signal.get('source_url', 'Not available')}")
         lines.append("Buying-intent signals are separate from market readiness and do not qualify a lead.")
+    decision_makers = prospect.get("decision_maker_candidates", [])
+    if decision_makers:
+        lines.extend(["", "PUBLIC DECISION-MAKER CANDIDATES — UNVERIFIED"])
+        for person in decision_makers[:5]:
+            lines.append(f"- {person.get('full_name', 'Unknown person')} — {person.get('observed_title', 'Title unknown')}")
+            lines.append(f"  Role status: {person.get('role_status', 'UNKNOWN')}; authority: {person.get('decision_authority_status', 'UNKNOWN')}")
+            lines.append(f"  Source: {person.get('source_url', 'Not available')}")
     lines.extend(["", "PUBLIC CONTACT CHANNELS"])
     contacts = prospect.get("public_contacts", [])
     if contacts:
@@ -135,6 +142,7 @@ def deliver_prospect_report(report: dict, *, bot_token: str | None = None,
             f"First-party pages fetched: {report.get('first_party_pages_fetched', 0)}",
             f"Contact channels found: {report.get('contact_channels_found', 0)}",
             f"Public buying-intent signals found: {report.get('buying_intent_signal_count', 0)}",
+            f"Decision-maker candidates found: {report.get('decision_maker_candidate_count', 0)}",
             f"Research errors: {len(report.get('errors', [])) if isinstance(report.get('errors'), list) else 0}",
             "",
             "No service-relevant weakness met the current evidence thresholds.",
