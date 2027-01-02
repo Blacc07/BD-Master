@@ -240,3 +240,8 @@ def test_tight_spreads_and_low_slippage_are_not_market_weakness():
 def test_wide_spreads_are_inferred_market_weakness_not_procurement():
     result = observe("Our market maker has wide spreads across venues.")
     assert result["classification"] == "INFERRED_NEED"
+
+
+def test_supplied_service_label_cannot_create_service_evidence():
+    with pytest.raises(ValueError, match="service must be supported by the source excerpt"):
+        observe("We are seeking senior engineers.", service="market_making")
