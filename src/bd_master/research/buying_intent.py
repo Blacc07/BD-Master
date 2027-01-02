@@ -97,7 +97,7 @@ def classify_buying_intent(observation, *, as_of=None):
         if supplied not in SERVICE_TERMS:
             raise ValueError("unsupported service identifier")
         if supplied not in detected:
-            detected.append(supplied)
+            raise ValueError("service must be supported by the source excerpt")
     if supplied in detected:
         service = supplied
     elif "market_making" in detected and re.search(
