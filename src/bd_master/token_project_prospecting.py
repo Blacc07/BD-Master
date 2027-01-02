@@ -14,6 +14,7 @@ from bd_master.research.buying_intent import classify_buying_intent
 from bd_master.research.buyer_readiness import assess_buyer_readiness
 from bd_master.research.market_quality_profile import build_market_quality_profile
 from bd_master.research.people_discovery import extract_company_people_candidates
+from bd_master.sources.dex_screener_market_provider import canonical_network_id
 
 
 def _project_name(candidate: dict) -> str:
@@ -288,8 +289,9 @@ def research_token_project_prospects(
     for candidate in selected:
         name, website = _project_name(candidate), _project_url(candidate)
         network_id = candidate.get("chain_id") or candidate.get("network_id")
+        network_id = canonical_network_id(str(network_id or "UNKNOWN"))
         asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
-        history_key = f"{network_id}|{asset_identifier}" if network_id and asset_identifier else ""
+        history_key = f"{network_id}|{asset_identifier}" if asset_identifier else ""
         market_quality_profile = build_market_quality_profile(
             market_history_by_asset.get(history_key, []),
             network_id=str(network_id or "UNKNOWN"),
