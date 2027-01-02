@@ -17,6 +17,25 @@ from bd_master.sources.contract_and_dex_research import DexScreenerTokenPairs
 
 # Explicit allowlist for the 13 initial networks. Slugs are provider identifiers,
 # not assertions that every chain has equivalent data coverage.
+NETWORK_ID_ALIASES = {
+    "eth": "eip155:1", "ether": "eip155:1", "ethereum": "eip155:1",
+    "bnb": "eip155:56", "binance-smart-chain": "eip155:56", "bsc": "eip155:56",
+    "base": "eip155:8453",
+    "arb": "eip155:42161", "arbitrum": "eip155:42161",
+    "matic": "eip155:137", "polygon-pos": "eip155:137", "polygon": "eip155:137",
+    "avax": "eip155:43114", "avalanche": "eip155:43114",
+    "optimism": "eip155:10",
+}
+
+
+def canonical_network_id(network_id: str) -> str:
+    """Map discovery-provider chain slugs to the repository's canonical network IDs."""
+    if not isinstance(network_id, str) or not network_id.strip():
+        raise ValueError("network_id is required")
+    normalized = network_id.strip().casefold()
+    return NETWORK_ID_ALIASES.get(normalized, network_id.strip())
+
+
 CHAIN_SLUGS = {
     "eip155:1": "ethereum",
     "solana": "solana",
