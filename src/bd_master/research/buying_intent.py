@@ -115,23 +115,30 @@ def classify_buying_intent(observation, *, as_of=None):
         match.span() for match in re.finditer(service_pattern, excerpt, re.I)
     ] if service_pattern else []
 
-    def related_to_service(pattern):
+    def related_to_service(pattern, *, max_gap=24):
         if not service_spans:
             return False
         for match in pattern.finditer(excerpt):
             if any(
-                max(0, max(match.start(), start) - min(match.end(), end)) <= 160
+                max(0, max(match.start(), start) - min(match.end(), end)) <= max_gap
                 for start, end in service_spans
             ):
                 return True
         return False
 
-    # Intent language must refer to this service, not unrelated page content.
-    procurement = related_to_service(PROCUREMENT)
+    # Procurement verbs (RFQ/RFP/tender/provider selection) may frame a full
+    # sentence; generic seeking/need/replacement language must directly name
+    # the service to avoid treating unrelated hiring as procurement.
+    strong_procurement = re.compile(
+        r"\\b(?:RFQ|RFP|request for (?:proposal|quotation|quote)|tender|"
+        r"inviting proposals|evaluating providers|selecting a provider)\\b", re.I,
+    )
+    generic_procurement = re.compile(r"\\b(?:seeking|looking for)\\b", re.I)
+    procurement = related_to_service(strong_procurement, max_gap=160) or related_to_service(generic_procurement)
     replacement = related_to_service(REPLACEMENT)
     need = related_to_service(NEED)
-    trigger = related_to_service(TRIGGER)
-    closed = bool(CLOSED.search(excerpt))
+    trigger = related_to_service(TRIGGER, max_gap=40)
+    closed = related_to_service(CLOSED, max_gap=40)
     market_weakness = bool(MARKET_WEAKNESS.search(excerpt))
 
     if service and closed and (procurement or replacement or need):
