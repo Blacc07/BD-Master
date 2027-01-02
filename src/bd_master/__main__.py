@@ -72,6 +72,7 @@ from bd_master.token_candidate_research import research_token_candidate, list_to
 from bd_master.token_project_prospecting import research_token_project_prospects
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.buying_intent import classify_discovery_signal
+from bd_master.research.chain_registry import resolve_network_id
 
 
 
@@ -137,7 +138,7 @@ def _load_token_market_history(args, candidates):
             for candidate in candidates:
                 if not isinstance(candidate, dict):
                     continue
-                network_id = candidate.get("network_id") or candidate.get("chain_id")
+                network_id = resolve_network_id(candidate.get("network_id") or candidate.get("chain_id"))
                 asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
                 if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
                     continue
