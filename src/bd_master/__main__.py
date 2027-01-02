@@ -2519,9 +2519,28 @@ def main(argv: list[str] | None = None) -> None:
             cex_attached = discovery.attach_cex_orderbook_research(
                 batch.candidates, cex_report, observed_at=batch.observed_at,
             )
+        market_history_by_asset = {}
+        market_history_lookup_status = "DATABASE_NOT_AVAILABLE"
+        if Path(args.db).is_file():
+            try:
+                history_repo = _repository(args)
+                for candidate in batch.candidates[:args.max_project_research_candidates]:
+                    network_id = candidate.get("chain_id") or candidate.get("network_id")
+                    asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
+                    if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
+                        continue
+                    history_key = f"{network_id}|{asset_identifier}"
+                    market_history_by_asset[history_key] = history_repo.list_market_observations(
+                        network_id=network_id, asset_identifier=asset_identifier, limit=5000,
+                    )
+                market_history_lookup_status = "AVAILABLE"
+            except Exception as exc:
+                market_history_lookup_status = f"UNAVAILABLE:{type(exc).__name__}"
         project_prospect_report = research_token_project_prospects(
             batch.candidates, max_candidates=args.max_project_research_candidates,
+            market_history_by_asset=market_history_by_asset,
         )
+        project_prospect_report["market_history_lookup_status"] = market_history_lookup_status
         persistence = initial_persistence
         if args.persist and batch.candidates:
             updated_persistence = persist_token_candidates(
