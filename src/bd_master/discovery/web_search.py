@@ -29,19 +29,23 @@ USER_AGENT = "BD-Master/0.1 (public prospect research; no automated outreach)"
 DEFAULT_QUERIES = {
     Pipeline.MARKET_MAKING_HFT: (
         '"crypto project" "market maker" seeking OR looking for',
+        'site:x.com ("market maker" OR "market making" OR "liquidity provider" OR "CEX liquidity" OR "DEX liquidity" OR "order book" OR "perpetual futures" OR "digital asset exchange" OR "low latency" OR "HFT") (seeking OR "looking for" OR RFQ OR replacing OR dissatisfied) crypto',
+        'site:t.me ("market maker" OR "market making" OR "liquidity provider" OR "CEX liquidity" OR "DEX liquidity" OR "order book" OR "perpetual futures" OR "digital asset exchange" OR "low latency" OR "HFT") (seeking OR "looking for" OR RFQ OR replacing OR dissatisfied) crypto',
         '"market making partner" crypto exchange OR token',
         '"liquidity provider" crypto project partnership',
         '"CEX liquidity" OR "DEX liquidity" crypto project partner',
-        'site:x.com ("market maker" OR "market making" OR "liquidity provider" OR "CEX liquidity" OR "DEX liquidity" OR "order book" OR "perpetual futures" OR "digital asset exchange" OR "low latency" OR "HFT") (seeking OR "looking for" OR RFQ OR replacing OR dissatisfied) crypto',
-        'site:t.me ("market maker" OR "market making" OR "liquidity provider" OR "CEX liquidity" OR "DEX liquidity" OR "order book" OR "perpetual futures" OR "digital asset exchange" OR "low latency" OR "HFT") (seeking OR "looking for" OR RFQ OR replacing OR dissatisfied) crypto',
+        '"crypto exchange" ("order book" OR "spot markets" OR "perpetual futures") liquidity expansion',
+        '"digital asset exchange" ("low latency" OR "execution infrastructure" OR "market making")',
     ),
     Pipeline.CRYPTO_PAYMENTS: (
         "stablecoin payments API fintech platform merchant integration",
+        'site:x.com ("stablecoin payments" OR "crypto payment gateway" OR "payment processor" OR "merchant settlement" OR "merchant acquiring" OR "payment orchestration") (integration OR seeking OR partnership OR RFQ) fintech',
+        'site:t.me ("stablecoin payments" OR "crypto payment gateway" OR "payment processor" OR "merchant settlement" OR "merchant acquiring" OR "payment orchestration") (integration OR seeking OR partnership OR RFQ) fintech',
         "crypto payment processing API ecommerce marketplace",
         "payment service provider add crypto payments merchant checkout",
         "cross border payments stablecoin payout fintech platform",
-        'site:x.com ("stablecoin payments" OR "crypto payment gateway" OR "payment processor" OR "merchant settlement" OR "merchant acquiring" OR "payment orchestration") (integration OR seeking OR partnership OR RFQ) fintech',
-        'site:t.me ("stablecoin payments" OR "crypto payment gateway" OR "payment processor" OR "merchant settlement" OR "merchant acquiring" OR "payment orchestration") (integration OR seeking OR partnership OR RFQ) fintech',
+        "merchant acquiring crypto payments integration payment gateway",
+        "stablecoin settlement payment orchestration platform fintech",
     ),
 }
 
@@ -467,7 +471,19 @@ def discover_web_signals(
 
     searcher = provider or DuckDuckGoSearchProvider()
     selected = [pipeline] if pipeline else list(DEFAULT_QUERIES)
-    jobs = [(item, query) for item in selected for query in DEFAULT_QUERIES[item]][:max_queries]
+    # When both service pipelines are selected, interleave their query sets so
+    # the bounded default searches each service instead of exhausting the first
+    # pipeline before the second is reached.
+    jobs = []
+    for query_index in range(max(len(DEFAULT_QUERIES[item]) for item in selected)):
+        for item in selected:
+            queries = DEFAULT_QUERIES[item]
+            if query_index < len(queries):
+                jobs.append((item, queries[query_index]))
+                if len(jobs) >= max_queries:
+                    break
+        if len(jobs) >= max_queries:
+            break
     now = datetime.now(timezone.utc)
     merged: dict[tuple[str, str], DiscoverySignal] = {}
     status: dict[str, dict] = {}
