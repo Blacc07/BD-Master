@@ -168,6 +168,15 @@ def detect_market_gap_signals(candidate: dict, *, observed_at: str | None = None
                 "24h volume >= $100,000, and volume/liquidity >= 5x"
             ),
             "evidence_scope": "INDIVIDUAL_DEX_POOL",
+            "source_url": (
+                metrics.get("dex_pool_source_url")
+                if isinstance(metrics.get("dex_pool_source_url"), str)
+                else (candidate.get("source_urls", [None])[0]
+                      if isinstance(candidate.get("source_urls"), list)
+                      and candidate.get("source_urls") else None)
+            ),
+            "pair_address": metrics.get("dex_pool_pair_address") or metrics.get("pair_address"),
+            "dex_id": metrics.get("dex_pool_dex_id") or metrics.get("dex"),
             "service_opportunity": "DEX_LIQUIDITY_COVERAGE_REQUIRES_REVIEW",
             "interpretation": (
                 "The exact observed DEX pool combines at most $100,000 in reported "
