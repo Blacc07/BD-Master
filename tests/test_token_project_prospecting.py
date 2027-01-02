@@ -438,3 +438,29 @@ def test_market_history_uses_canonical_network_for_discovery_chain_slug(monkeypa
     profile = report["projects"][0]["market_quality_profile"]
     assert profile["network_id"] == "eip155:1"
     assert profile["history_available"] is True
+
+
+def test_no_demonstrated_need_observations_do_not_inflate_buying_intent_signal_count(monkeypatch):
+    monkeypatch.setattr(research, "detect_market_gap_signals", lambda *a, **k: {"signals": []})
+    monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: {
+        "source_url": "https://example.org/",
+        "page_title": "Project",
+        "text": "Our project has a market maker and a liquidity pool.",
+        "retrieved_at": "2027-01-02T10:01:00+00:00",
+        "structured_data": [],
+    })
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda *a, **k: {
+        "pages": {}, "candidate_pages_attempted": 0, "candidate_pages_fetched": 0, "errors": [],
+    })
+    monkeypatch.setattr(research, "detect_liquidity_need_candidate", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_hft_first_party_observation", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_crypto_payment_first_party_observation", lambda *a, **k: {
+        "potential_crypto_payment_integration_fit": False, "findings": [],
+    })
+
+    report = research.research_token_project_prospects([_candidate()])
+    project = report["projects"][0]
+    assert project["buying_intent_assessment_count"] >= 1
+    assert project["buying_intent_signal_count"] == 0
+    assert report["buying_intent_signal_count"] == 0
+    assert report["buying_intent_assessment_count"] >= 1
