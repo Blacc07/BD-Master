@@ -18,7 +18,7 @@ def main() -> int:
         if isinstance(report, dict) and report.get("record_type") != "TOKEN_PROJECT_PROSPECT_RESEARCH":
             report = report.get("token_project_prospect_research")
         result = deliver_prospect_report(report)
-        Path(args.output).write_text(json.dumps(result, sort_keys=True) + "\\n", encoding="utf-8")
+        Path(args.output).write_text(json.dumps(result, sort_keys=True) + "\n", encoding="utf-8")
     except Exception as exc:
         # Never print exception text; Telegram request URLs contain the bot token.
         failure = {"status": "FAILED", "error_type": type(exc).__name__}
