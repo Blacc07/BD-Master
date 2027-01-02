@@ -1,0 +1,78 @@
+from datetime import datetime, timezone
+
+from bd_master.research.market_quality_profile import build_market_quality_profile
+
+AS_OF = datetime(2027, 1, 2, 12, tzinfo=timezone.utc)
+NETWORK = "eip155:1"
+ASSET = "0x1111111111111111111111111111111111111111"
+
+
+def row(metric, venue, value, day, unit="USD", **extra):
+    return {
+        "network_id": NETWORK,
+        "asset_identifier": ASSET,
+        "venue_id": venue,
+        "metric_name": metric,
+        "metric_value": str(value),
+        "unit": unit,
+        "retrieved_at": f"2026-12-{day:02d}T10:00:00+00:00",
+        "source_url": f"https://data.example.org/{venue}/{metric}/{day}",
+        "freshness_status": "FRESH",
+        "verification_status": "UNVERIFIED",
+        "period_start": None,
+        "period_end": None,
+        **extra,
+    }
+
+
+def test_30_day_volume_consistency_is_descriptive_and_venue_specific():
+    profile = build_market_quality_profile([
+        row("volume_24h_usd", "dexscreener", 100_000, 20),
+        row("volume_24h_usd", "dexscreener", 110_000, 25),
+        row("volume_24h_usd", "dexscreener", 90_000, 31),
+        row("volume_24h_usd", "binance", 500_000, 20),
+        row("volume_24h_usd", "binance", 510_000, 25),
+        row("volume_24h_usd", "binance", 490_000, 31),
+    ], network_id=NETWORK, asset_identifier=ASSET, as_of=AS_OF)
+
+    assert profile["history_available"] is True
+    assert profile["metric_group_count"] == 2
+    dex = next(item for item in profile["metric_groups"] if item["venue_id"] == "dexscreener")
+    assert dex["volume_consistency_status"] == "MEASURABLE"
+    assert dex["sample_count"] == 3
+    assert dex["latest_value"] == "90000"
+    assert len(dex["observations"]) == 3
+    assert profile["venue_metrics_are_not_aggregated"] is True
+
+
+def test_dex_tvl_and_cex_orderbook_depth_are_never_combined():
+    profile = build_market_quality_profile([
+        row("dex_pool_tvl_usd", "uniswap-v3", 2_000_000, 31),
+        row("cex_depth_100bps_quote_notional", "binance", 50_000, 31, unit="USDT"),
+    ], network_id=NETWORK, asset_identifier=ASSET, as_of=AS_OF)
+    assert profile["metric_group_count"] == 2
+    assert {item["metric_name"] for item in profile["metric_groups"]} == {
+        "dex_pool_tvl_usd", "cex_depth_100bps_quote_notional",
+    }
+    assert profile["dex_amm_tvl_is_separate_from_cex_orderbook_depth"] is True
+
+
+def test_missing_history_and_missing_values_remain_unknown_not_zero():
+    profile = build_market_quality_profile([
+        row("volume_24h_usd", "dexscreener", None, 31),
+        {**row("volume_24h_usd", "dexscreener", 0, 1), "retrieved_at": "not-a-date"},
+        {**row("volume_24h_usd", "dexscreener", 1, 31), "asset_identifier": "0x222"},
+    ], network_id=NETWORK, asset_identifier=ASSET, as_of=AS_OF)
+    assert profile["history_available"] is False
+    assert profile["metric_groups"] == []
+    assert profile["excluded_observation_counts"]["missing_value"] == 1
+    assert profile["excluded_observation_counts"]["invalid_timestamp"] == 1
+    assert profile["excluded_observation_counts"]["wrong_identity"] == 1
+
+
+def test_single_volume_snapshot_is_not_called_consistent():
+    profile = build_market_quality_profile([
+        row("volume_24h_usd", "dexscreener", 100_000, 31),
+    ], network_id=NETWORK, asset_identifier=ASSET, as_of=AS_OF)
+    assert profile["metric_groups"][0]["volume_consistency_status"] == "INSUFFICIENT_HISTORY"
+    assert profile["metric_groups"][0]["change_pct_first_to_last"] is None
