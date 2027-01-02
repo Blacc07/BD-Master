@@ -61,3 +61,33 @@ Preserve the existing 75 evidence-confidence threshold and 55/75 commercial
 opportunity bands; this module does not alter either. Use existing free/public
 discovery routes only. No paid competitor APIs, login-gated scraping, private
 Telegram messages, or outreach integration are introduced.
+
+
+## Integrated prospect dossier outputs
+
+The token-led prospect researcher now adds three separate research sections to
+each project dossier:
+
+- **Buying intent:** short excerpts from the official homepage and bounded
+  same-site research pages. Unknown publication dates remain unknown and
+  explicit undated requests are marked UNDated_NEEDS_REVIEW; they are not
+  treated as current procurement.
+- **Buyer readiness:** seven independent public dimensions (investors/raise,
+  tokenomics, FDV, compliance/team, market-maker readiness, budget, and
+  community/usage). Each dimension is OBSERVED_UNREVIEWED or UNKNOWN. No
+  composite score, competitor weights, or cutoff is invented.
+- **Decision-maker candidates:** explicit names and titles extracted from
+  official-page structured data or visible text. Current role and authority
+  remain UNKNOWN until separately verified. External social profiles are not
+  scraped and contact details are not generated.
+
+The public CEX order-book research also retains two-sided quote-notional depth
+within 50, 100, and 200 basis points of midpoint, alongside spread and the
+existing 1% depth observation. Raw venue, pair, observation time and source URL
+are retained. Symbol-only matching is explicitly UNVERIFIED and must not be
+used as proof of issuer trading activity.
+
+The owner Telegram message now presents service-relevant market findings,
+CEX spread/depth context, buying-intent evidence, decision-maker candidates,
+and public contact channels as separate sections. It explicitly labels
+unverified evidence and continues to state that no outreach is sent.
