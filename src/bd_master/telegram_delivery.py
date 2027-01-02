@@ -63,6 +63,9 @@ def format_prospect_message(prospect: dict) -> str:
                 lines.append(f"  First-to-last change: {group['change_pct_first_to_last']:.2f}%")
             if group.get("volume_consistency_status"):
                 lines.append(f"  Volume history: {group['volume_consistency_status']}")
+                cv = group.get("coefficient_of_variation_pct")
+                if cv is not None:
+                    lines.append(f"  Volume variability (coefficient of variation): {cv:.2f}%")
             observations = group.get("observations", [])
             if observations:
                 lines.append(f"  Latest source: {observations[-1].get('source_url', 'Not available')}")
