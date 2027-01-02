@@ -49,6 +49,7 @@ def test_no_prospects_sends_owner_run_status_without_claiming_a_prospect(monkeyp
         "record_type": "TOKEN_PROJECT_PROSPECT_RESEARCH",
         "projects_researched": 20, "official_website_count": 2,
         "first_party_pages_fetched": 2, "contact_channels_found": 18,
+        "buying_intent_signal_count": 2, "buying_intent_assessment_count": 9,
         "errors": [], "prospects": [],
     }
     result = delivery.deliver_prospect_report(report, bot_token="bot", chat_id="owner")
@@ -58,6 +59,8 @@ def test_no_prospects_sends_owner_run_status_without_claiming_a_prospect(monkeyp
     assert result["status_message_sent"] is True
     assert "NO REVIEWABLE PROSPECTS THIS RUN" in sent[0][2]
     assert "Projects researched: 20" in sent[0][2]
+    assert "Public buying-intent signals found: 2" in sent[0][2]
+    assert "Public buying-intent observations assessed: 9" in sent[0][2]
     assert "Missing first-party data remains UNKNOWN" in sent[0][2]
     assert "No prospect outreach has been sent." in sent[0][2]
     assert "\\n" not in sent[0][2]
