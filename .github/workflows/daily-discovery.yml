@@ -131,7 +131,7 @@ jobs:
           python -m bd_master research-discovered-company-domains \
             --db data/bd_master.sqlite3 \
             --web-search --research-domains --persist \
-            --limit 20 --max-queries 6 --search-results-per-query 10 \
+            --limit 20 --max-queries 12 --search-results-per-query 10 \
             --output data/company-domain-prospect-report.json
       - name: Deliver company service-research candidates to owner Telegram
         env:
