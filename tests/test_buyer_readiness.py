@@ -33,3 +33,12 @@ def test_readiness_requires_list_input():
     import pytest
     with pytest.raises(ValueError, match="pages must be a list"):
         assess_buyer_readiness({})
+
+
+def test_exchange_listing_alone_does_not_establish_market_maker_readiness():
+    profile = assess_buyer_readiness([{
+        "source_url": "https://project.example/announcements",
+        "text": "We have secured an exchange listing and a listing partner.",
+        "retrieved_at": "2027-01-02T10:00:00+00:00",
+    }])
+    assert profile["dimensions"]["market_maker_readiness"]["status"] == "UNKNOWN"
