@@ -137,9 +137,9 @@ def classify_buying_intent(observation, *, as_of=None):
         r"inviting proposals|evaluating providers|selecting a provider)\\b", re.I,
     )
     generic_procurement = re.compile(r"\\b(?:seeking|looking for)\\b", re.I)
-    procurement = related_to_service(strong_procurement, max_gap=200, same_sentence=True) or related_to_service(generic_procurement)
-    replacement = related_to_service(REPLACEMENT)
-    need = related_to_service(NEED)
+    procurement = related_to_service(strong_procurement, max_gap=200, same_sentence=True) or related_to_service(generic_procurement, same_sentence=True)
+    replacement = related_to_service(REPLACEMENT, same_sentence=True)
+    need = related_to_service(NEED, same_sentence=True)
     trigger = related_to_service(TRIGGER, max_gap=200, same_sentence=True)
     closed = related_to_service(CLOSED, max_gap=40)
     market_weakness = bool(MARKET_WEAKNESS.search(excerpt))
