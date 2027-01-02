@@ -14,7 +14,7 @@ import re
 SERVICE_TERMS = {
     "market_making": r"\b(?:market[ -]?making|market maker|liquidity provider)\b",
     "hft": r"\b(?:high[- ]frequency trading|HFT|low[- ]latency execution|execution infrastructure|algorithmic trading infrastructure)\b",
-    "cex_dex_liquidity": r"\b(?:CEX/DEX liquidity|CEX liquidity|DEX liquidity|liquidity provider|liquidity pool|order[- ]book liquidity|liquidity depth|liquidity distribution|liquidity management)\b",
+    "cex_dex_liquidity": r"\b(?:CEX/DEX liquidity|CEX liquidity|DEX liquidity|liquidity pool|order[- ]book liquidity|liquidity depth|liquidity distribution|liquidity management)\b",
     "crypto_payment_integration": r"\b(?:crypto payments?|stablecoin payments?|payment gateway|payment processor|merchant settlement|payment infrastructure)\b",
 }
 PROCUREMENT = re.compile(
