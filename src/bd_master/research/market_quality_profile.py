@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from statistics import median
+from urllib.parse import urlparse
 
 
 def _aware(value: object) -> datetime | None:
@@ -45,7 +46,7 @@ def build_market_quality_profile(
 
     grouped: dict[tuple[str, str, str, str, str], list[dict]] = {}
     excluded = {"wrong_identity": 0, "invalid_timestamp": 0, "outside_window": 0,
-                "unavailable_or_stale": 0, "missing_value": 0}
+                "unavailable": 0, "missing_value": 0}
     for row in observations:
         if not isinstance(row, dict):
             continue
@@ -61,8 +62,8 @@ def build_market_quality_profile(
             continue
         verification_status = row.get("verification_status", "UNKNOWN")
         freshness_status = row.get("freshness_status", "UNKNOWN")
-        if verification_status in {"UNAVAILABLE", "STALE"} or freshness_status in {"UNAVAILABLE", "STALE"}:
-            excluded["unavailable_or_stale"] += 1
+        if verification_status == "UNAVAILABLE" or freshness_status == "UNAVAILABLE":
+            excluded["unavailable"] += 1
             continue
         if row.get("metric_value") is None:
             excluded["missing_value"] += 1
@@ -84,7 +85,7 @@ def build_market_quality_profile(
             excluded["missing_value"] += 1
             continue
         try:
-            parsed_source = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(source_url)
+            parsed_source = urlparse(source_url)
             source_port = parsed_source.port
         except (TypeError, ValueError):
             parsed_source, source_port = None, None
@@ -92,7 +93,6 @@ def build_market_quality_profile(
                 or parsed_source.username or parsed_source.password or source_port not in (None, 443)):
             excluded["missing_value"] += 1
             continue
-        provider_id = provider_id or parsed_source.hostname
         if (not all(isinstance(item, str) and item.strip() for item in (venue, metric, unit, provider_id))):
             excluded["missing_value"] += 1
             continue
@@ -148,10 +148,6 @@ def build_market_quality_profile(
             ],
         }
         if "volume" in metric.casefold():
-            group["volume_consistency_status"] = (
-                "MEASURABLE" if len(rows) >= 3 and span_days >= 7
-                else "INSUFFICIENT_HISTORY"
-            )
             mean_value = sum(values) / Decimal(len(values))
             group["coefficient_of_variation_pct"] = (
                 float((((sum((value - mean_value) ** 2 for value in values) / Decimal(len(values))).sqrt())
