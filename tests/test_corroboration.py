@@ -27,7 +27,9 @@ def test_external_rss_domain_and_activity_phrase_create_support_candidate():
     assert result["domain_relationship"] == "EXTERNAL_PUBLISHER_DOMAIN"
     assert result["matched_claims"][0]["claim_category"] == "DIRECT_MARKET_MAKING"
     assert result["qualification_usable"] is False
-    assert result["buying_intent"]["classification"] == "INFERRED_NEED"
+    # A publisher saying a firm provides market making is activity evidence,
+    # not evidence that the firm is procuring market-making services.
+    assert result["buying_intent"]["classification"] == "NO_DEMONSTRATED_NEED"
     assert result["buying_intent"]["qualification_effect"] == "NONE"
 
 
