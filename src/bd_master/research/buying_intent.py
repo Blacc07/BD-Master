@@ -12,7 +12,7 @@ ACTIVE_WINDOW = timedelta(days=90)
 SERVICE_TERMS = {
     "market_making": r"\b(?:market[ -]?making|market maker|liquidity provider|liquidity management)\b",
     "hft": r"\b(?:high[- ]frequency|low[- ]latency|execution infrastructure|algorithmic trading infrastructure)\b",
-    "cex_dex_liquidity": r"\b(?:CEX|DEX|exchange|pool|liquidity)\b",
+    "cex_dex_liquidity": r"\b(?:CEX|DEX|exchange|pool|order[- ]book|liquidity (?:pool|depth|distribution))\b",
     "crypto_payment_integration": r"\b(?:crypto payments?|stablecoin payments?|payment gateway|payment processor|merchant settlement|payment infrastructure)\b",
 }
 PROCUREMENT = re.compile(r"\b(?:RFQ|RFP|request for (?:proposal|quotation|quote)|tender|seeking|looking for|inviting proposals|evaluating providers|selecting a provider|procurement)\b", re.I)
