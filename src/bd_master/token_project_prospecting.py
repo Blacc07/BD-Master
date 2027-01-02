@@ -115,6 +115,7 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
             continue
         opportunities.append({
             "service": service, "signal_code": code,
+            "finding_class": "MARKET_CONDITION_REVIEW",
             "severity": signal.get("severity"),
             "evidence": signal.get("interpretation"),
             "observed_value": signal.get("observed_value"),
@@ -132,6 +133,7 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
         opportunities.append({
             "service": "CEX_DEX_LIQUIDITY_PROVISION_AND_MANAGEMENT",
             "signal_code": "FIRST_PARTY_LIQUIDITY_QUALITY_CONCERN",
+            "finding_class": "FIRST_PARTY_WEAKNESS_CLAIM_REVIEW",
             "severity": "REVIEW",
             "evidence": finding.get("excerpt"),
             "source_url": finding.get("source_url"),
@@ -163,6 +165,7 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
         opportunities.append({
             "service": service,
             "signal_code": code,
+            "finding_class": "FIRST_PARTY_ACTIVITY_FIT_ONLY",
             "severity": "ACTIVITY_FIT_REVIEW",
             "evidence": finding.get("excerpt"),
             "activity_phrase": finding.get("activity_phrase"),
@@ -189,6 +192,7 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
         opportunities.append({
             "service": "CRYPTO_PAYMENT_INTEGRATION",
             "signal_code": "PAYMENT_PLATFORM_WITH_MERCHANT_ACTIVITY_CRYPTO_SUPPORT_NOT_OBSERVED",
+            "finding_class": "POTENTIAL_INTEGRATION_FIT_REQUIRES_PRODUCT_REVIEW",
             "severity": "REVIEW",
             "evidence": evidence_finding.get("excerpt") if evidence_finding else (
                 "First-party pages describe payment-platform/checkout and merchant/B2B activity, "
