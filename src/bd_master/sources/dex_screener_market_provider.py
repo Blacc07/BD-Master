@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 import re
 from decimal import Decimal
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
 from bd_master.research.market_data import MarketObservation
@@ -149,6 +149,11 @@ class DexScreenerMarketDataProvider:
                         raise ValueError(f"DEX Screener returned an invalid non-negative metric: {field}")
                     if field in {"buys_24h", "sells_24h"} and not isinstance(value, int):
                         raise ValueError(f"DEX Screener transaction count must be an integer: {field}")
+                measurement_end = timestamp.isoformat()
+                measurement_start = (
+                    (timestamp - timedelta(hours=24)).isoformat()
+                    if unit.endswith("/24h") else measurement_end
+                )
                 observations.append(MarketObservation(
                     network_id=network_id,
                     asset_identifier=asset_identifier,
@@ -156,8 +161,8 @@ class DexScreenerMarketDataProvider:
                     metric_name=metric,
                     value=value,
                     unit=unit,
-                    period_start=None,
-                    period_end=observed_at,
+                    period_start=measurement_start,
+                    period_end=measurement_end,
                     provider_id=self.provider_id,
                     source_url=source_url,
                     retrieved_at=observed_at,
