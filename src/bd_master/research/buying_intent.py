@@ -32,9 +32,9 @@ TRIGGER = re.compile(
 )
 MARKET_WEAKNESS = re.compile(
     r"\b(?:thin|weak|shallow|low|limited|poor|wide|widening|fragmented|"
-    r"insufficient|inconsistent)\b.{0,70}\b(?:liquidity|order[- ]book|depth|spread|"
+    r"insufficient|inconsistent)\b[^.!?]{0,70}\b(?:liquidity|order[- ]book|depth|spread|"
     r"slippage|execution)\b|"
-    r"\b(?:liquidity|order[- ]book|depth|spread|slippage|execution)\b.{0,70}"
+    r"\b(?:liquidity|order[- ]book|depth|spread|slippage|execution)\b[^.!?]{0,70}"
     r"\b(?:thin|weak|shallow|low|limited|poor|wide|widening|fragmented|"
     r"insufficient|inconsistent)\b", re.I,
 )
