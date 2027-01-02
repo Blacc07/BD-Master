@@ -282,10 +282,13 @@ def test_cex_orderbook_snapshots_attach_to_token_and_recompute_prospect_assessme
     )
 
 
-def test_token_discovery_cli_accepts_optional_cex_orderbooks():
+def test_token_discovery_cli_accepts_optional_cex_orderbooks_and_slippage_notional():
     from bd_master.token_discovery_cli import build_parser
-    args = build_parser().parse_args(["--cex-orderbooks"])
+    args = build_parser().parse_args([
+        "--cex-orderbooks", "--cex-slippage-trade-notional-quote", "1000",
+    ])
     assert args.cex_orderbooks is True
+    assert args.cex_slippage_trade_notional_quote == 1000
 
 
 def test_cex_ticker_collision_prevents_ambiguous_candidate_attachment():
@@ -377,3 +380,14 @@ def test_orderbook_slippage_does_not_extrapolate_beyond_visible_depth():
     assert result["status"] == "INSUFFICIENT_VISIBLE_DEPTH"
     assert result["buy"]["slippage_bps_vs_mid"] is None
     assert result["sell"]["slippage_bps_vs_mid"] is None
+
+
+
+def test_orderbook_research_rejects_invalid_slippage_notional_before_network_calls():
+    calls = []
+    adapter = PublicTokenDiscovery(fetch_json=lambda url: calls.append(url) or {
+        "bids": [["10", "1"]], "asks": [["10.1", "1"]],
+    })
+    with pytest.raises(ValueError, match="positive finite quote amount"):
+        adapter.cex_orderbook_research(["ACME"], slippage_trade_notional_quote=0)
+    assert calls == []
