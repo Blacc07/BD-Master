@@ -108,8 +108,9 @@ the token discovery dossier now includes a rolling 30-day market-quality
 profile. It summarizes each venue/metric/unit independently, preserving sample
 timestamps, source URLs, verification states, min/max/median/latest values,
 first-to-last change, and (for volume series) coefficient of variation.
-Three samples spanning at least seven days are required before the volume
-history is labelled MEASURABLE; otherwise it remains INSUFFICIENT_HISTORY.
+The profile reports sample count, observed coverage, first-to-last change and
+coefficient of variation where at least two samples exist. It does not assign a
+consistency grade or imply that a short history proves stable volume.
 
 No venue metrics are combined. DEX AMM TVL is not added to CEX order-book
 depth, quote currencies remain explicit, unavailable observations are excluded, and
