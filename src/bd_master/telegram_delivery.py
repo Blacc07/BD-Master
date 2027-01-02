@@ -37,6 +37,16 @@ def format_prospect_message(prospect: dict) -> str:
             lines.append(f"  Observed: {item['observed_value']}")
         if item.get("threshold"):
             lines.append(f"  Threshold: {item['threshold']}")
+    intent_signals = prospect.get("buying_intent_signals", [])
+    if intent_signals:
+        lines.extend(["", "PUBLIC BUYING-INTENT EVIDENCE — REVIEW ONLY"])
+        for signal in intent_signals[:4]:
+            lines.append(f"- Classification: {signal.get('classification', 'UNREVIEWED')}")
+            lines.append(f"  Service: {signal.get('service') or 'Not resolved'}")
+            lines.append(f"  Published: {signal.get('published_at') or 'Unknown — recency cannot be confirmed'}")
+            lines.append(f"  Evidence: {signal.get('evidence_excerpt', 'See encrypted run report')}")
+            lines.append(f"  Source: {signal.get('source_url', 'Not available')}")
+        lines.append("Buying-intent signals are separate from market readiness and do not qualify a lead.")
     lines.extend(["", "PUBLIC CONTACT CHANNELS"])
     contacts = prospect.get("public_contacts", [])
     if contacts:
@@ -124,9 +134,11 @@ def deliver_prospect_report(report: dict, *, bot_token: str | None = None,
             f"Official websites found: {report.get('official_website_count', 0)}",
             f"First-party pages fetched: {report.get('first_party_pages_fetched', 0)}",
             f"Contact channels found: {report.get('contact_channels_found', 0)}",
+            f"Public buying-intent signals found: {report.get('buying_intent_signal_count', 0)}",
             f"Research errors: {len(report.get('errors', [])) if isinstance(report.get('errors'), list) else 0}",
             "",
             "No service-relevant weakness met the current evidence thresholds.",
+            "Buying-intent signals, if any, remain separate research evidence and do not qualify a lead.",
             "No prospect outreach has been sent.",
         ])
         result = send_telegram_message(token, destination, message)
