@@ -98,6 +98,11 @@ def build_company_prospect_report(
             "cmc_dex_metric_scope", "dex_pool_source_url", "dex_pool_pair_address",
             "dex_pool_dex_id", "cex_spread_bps_max", "cex_depth_1pct_usd_min",
             "cex_asset_mapping_status", "cex_asset_mapping_verified",
+            "cex_bid_depth_50bps_quote_notional_min", "cex_ask_depth_50bps_quote_notional_min",
+            "cex_total_depth_50bps_quote_notional_min", "cex_bid_depth_100bps_quote_notional_min",
+            "cex_ask_depth_100bps_quote_notional_min", "cex_total_depth_100bps_quote_notional_min",
+            "cex_bid_depth_200bps_quote_notional_min", "cex_ask_depth_200bps_quote_notional_min",
+            "cex_total_depth_200bps_quote_notional_min",
         )
         observed_metrics = {
             key: market_observations[key]
