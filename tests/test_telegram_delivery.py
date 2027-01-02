@@ -296,6 +296,7 @@ def test_prospect_message_summarizes_30_day_market_history_without_cross_venue_a
                 "change_pct_first_to_last": -10.0,
                 "unit": "USD",
                 "volume_consistency_status": "MEASURABLE",
+                "coefficient_of_variation_pct": 8.25,
                 "observations": [{"source_url": "https://data.example.org/volume"}],
             }],
         },
@@ -303,6 +304,7 @@ def test_prospect_message_summarizes_30_day_market_history_without_cross_venue_a
     assert "30-DAY MARKET HISTORY — EXACT ASSET, VENUE-SEPARATED" in message
     assert "Samples: 3 across 11.0 days" in message
     assert "Volume history: MEASURABLE" in message
+    assert "Volume variability (coefficient of variation): 8.25%" in message
     assert "https://data.example.org/volume" in message
 
 
