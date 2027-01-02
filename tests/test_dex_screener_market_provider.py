@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -61,7 +61,7 @@ def test_provider_normalizes_pair_metrics_and_preserves_provenance():
     volume_start = datetime.fromisoformat(volume.period_start)
     volume_end = datetime.fromisoformat(volume.period_end)
     assert price.period_start == price.period_end
-    assert volume_end - volume_start == __import__("datetime").timedelta(hours=24)
+    assert volume_end - volume_start == timedelta(hours=24)
 
 
 def test_provider_marks_missing_metrics_unavailable_not_zero():
