@@ -334,16 +334,23 @@ def research_token_project_prospects(
                 )
                 payment_assessments = [payment]
 
-                # The homepage alone often omits product, liquidity and payment
-                # details. Inspect at most one linked page in each relevant
-                # first-party category; the helper enforces same-site HTTPS,
+                # The homepage alone often omits team, fundraising, tokenomics,
+                # liquidity and payment detail. Inspect a small, category-bounded
+                # set of linked official pages; the helper enforces same-site HTTPS,
                 # public-address, size and timeout restrictions.
                 try:
                     related = fetch_discovered_research_pages(
                         website, max_per_category=1,
-                        include_categories=["market_activity", "payment_infrastructure"],
+                        include_categories=[
+                            "market_activity", "payment_infrastructure",
+                            "decision_makers", "fundraising", "tokenomics",
+                        ],
+                        category_limits={"decision_makers": 2},
                     )
-                    for category in ("market_activity", "payment_infrastructure"):
+                    for category in (
+                        "market_activity", "payment_infrastructure",
+                        "decision_makers", "fundraising", "tokenomics",
+                    ):
                         for record in related.get("pages", {}).get(category, []):
                             if not isinstance(record, dict) or record.get("status") != "FETCHED_UNREVIEWED":
                                 continue
@@ -392,11 +399,19 @@ def research_token_project_prospects(
                                     for finding in market_hft.get("findings", [])
                                     if isinstance(finding, dict)
                                 ])
-                            else:
+                            elif category == "payment_infrastructure":
                                 payment_assessments.append(
                                     assess_crypto_payment_first_party_observation(
                                         related_observation, official_website=website,
                                     )
+                                )
+                            elif category == "decision_makers":
+                                people_result = extract_company_people_candidates(
+                                    official_website=website, company_name=name,
+                                    page=related_observation,
+                                )
+                                decision_maker_candidates.extend(
+                                    people_result.get("candidates", [])
                                 )
                 except Exception as exc:
                     errors.append({
