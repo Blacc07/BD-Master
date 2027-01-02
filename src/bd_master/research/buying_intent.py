@@ -215,10 +215,17 @@ def classify_discovery_signal(signal: dict, *, as_of: datetime | None = None) ->
             "qualification_effect": "NONE",
             "outreach_authorized": False,
         }
+    source_host = parsed_source.hostname.lower().removeprefix("www.")
+    if source_host in {"x.com", "twitter.com"} or source_host.endswith(".x.com"):
+        source_type = "PUBLIC_X_POST_OR_PROFILE"
+    elif source_host in {"t.me", "telegram.me"} or source_host.endswith(".t.me"):
+        source_type = "PUBLIC_TELEGRAM_CHANNEL_OR_PROFILE"
+    else:
+        source_type = "PUBLIC_RSS_OR_WEB_DISCOVERY"
     return classify_buying_intent({
         "source_url": source_url,
         "source_name": source_name,
-        "source_type": "PUBLIC_RSS_OR_WEB_DISCOVERY",
+        "source_type": source_type,
         "excerpt": (title.strip() + " " + summary.strip())[:4000],
         "published_at": published,
         "retrieved_at": retrieved,

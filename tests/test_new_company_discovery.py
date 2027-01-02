@@ -227,3 +227,35 @@ def test_rss_reference_extraction_ignores_unmarked_and_unsafe_urls():
         "https://safe.example/duplicate"
     )
     assert [domain for domain, _ in result] == ["safe.example"]
+
+
+def test_public_x_and_telegram_results_are_not_company_domains(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.new_company_discovery import scan_web_search
+
+    db = tmp_path / "social-source-discovery.sqlite3"
+    SQLiteRepository(db)
+
+    class Provider:
+        def search(self, query, limit):
+            return [
+                {
+                    "title": "Project seeks market-making support",
+                    "url": "https://x.com/project/status/123",
+                    "snippet": "Public post asking for a market maker.",
+                    "source": "DuckDuckGo",
+                },
+                {
+                    "title": "Public crypto BD channel",
+                    "url": "https://t.me/s/public_bd_channel/123",
+                    "snippet": "Public channel post seeking a liquidity provider.",
+                    "source": "DuckDuckGo",
+                },
+            ]
+
+    result = scan_web_search(
+        db, pipeline="market_making_hft", persist=True,
+        max_queries=1, provider=Provider(),
+    )
+    assert result["signal_count"] == 2
+    assert result["candidate_count"] == 0

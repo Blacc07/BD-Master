@@ -136,3 +136,29 @@ def test_liquidity_provider_request_is_classified_as_market_making_procurement()
     result = observe("We are seeking a liquidity provider.")
     assert result["classification"] == "ACTIVE_PROCUREMENT"
     assert result["service"] == "market_making"
+
+
+def test_public_x_result_retains_public_social_source_type():
+    result = classify_discovery_signal({
+        "article_url": "https://x.com/project/status/123",
+        "source_name": "x.com",
+        "title": "Project seeks market-making partner",
+        "summary": "We are looking for a market maker.",
+        "published_at": None,
+        "observed_at": "2027-01-02T10:00:00+00:00",
+    }, as_of=NOW)
+    assert result["source_type"] == "PUBLIC_X_POST_OR_PROFILE"
+    assert result["classification"] == "ACTIVE_PROCUREMENT"
+
+
+def test_public_telegram_result_retains_public_channel_source_type():
+    result = classify_discovery_signal({
+        "article_url": "https://t.me/s/public_bd_channel/123",
+        "source_name": "t.me",
+        "title": "Project seeks liquidity provider",
+        "summary": "Public channel post: we are looking for a liquidity provider.",
+        "published_at": None,
+        "observed_at": "2027-01-02T10:00:00+00:00",
+    }, as_of=NOW)
+    assert result["source_type"] == "PUBLIC_TELEGRAM_CHANNEL_OR_PROFILE"
+    assert result["classification"] == "ACTIVE_PROCUREMENT"

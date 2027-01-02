@@ -109,7 +109,7 @@ def extract_domain_candidates(text: str, *, excluded_domains: set[str] | None = 
 
 
 def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
-                    persist: bool = False, max_queries: int = 6,
+                    persist: bool = False, max_queries: int = 12,
                     max_results_per_query: int = 10, provider=None,
                     actor: str = "new_company_web_discovery") -> dict:
     """Turn free web-search result domains into bounded, non-qualifying company research candidates.
@@ -139,7 +139,7 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
     excluded_hosts = {
         "duckduckgo.com", "google.com", "google.co.uk", "bing.com",
         "youtube.com", "linkedin.com", "facebook.com", "instagram.com",
-        "x.com", "twitter.com", "reddit.com", "medium.com", "substack.com",
+        "x.com", "twitter.com", "t.me", "telegram.me", "reddit.com", "medium.com", "substack.com",
         "cointelegraph.com", "coindesk.com", "theblock.co", "decrypt.co",
         "cryptoslate.com", "finextra.com", "techcrunch.com", "bloomberg.com",
         "reuters.com", "forbes.com", "businesswire.com", "globenewswire.com",

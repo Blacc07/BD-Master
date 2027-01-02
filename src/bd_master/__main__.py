@@ -1930,7 +1930,7 @@ def build_parser() -> argparse.ArgumentParser:
                           help="Optionally restrict company-domain research; default searches both service pipelines")
     lead_run.add_argument("--company-domain-max-candidates", type=int, default=50,
                           help="Maximum unreviewed company domains to research (1–50)")
-    lead_run.add_argument("--company-domain-max-queries", type=int, default=6,
+    lead_run.add_argument("--company-domain-max-queries", type=int, default=12,
                           help="Bounded free web-search query count (1–12)")
     lead_run.add_argument("--company-domain-search-results-per-query", type=int, default=10,
                           help="Maximum DuckDuckGo results per query (1–20)")
@@ -1992,7 +1992,7 @@ def build_parser() -> argparse.ArgumentParser:
     new_domains.add_argument("--persist", action="store_true",
                              help="Save review-only candidates (scan only)")
     new_domains.add_argument("--actor", default="new_company_discovery")
-    new_domains.add_argument("--max-queries", type=int, default=6, help="Bounded web-search query count (web-search only)")
+    new_domains.add_argument("--max-queries", type=int, default=12, help="Bounded web-search query count (web-search only)")
     new_domains.add_argument("--limit", type=int, default=10, help="Maximum results per web-search query (1–20)")
 
     new_domain_research = subparsers.add_parser(
@@ -2025,7 +2025,7 @@ def build_parser() -> argparse.ArgumentParser:
     discovered_domain_research.add_argument("--research-domains", action="store_true", help="Fetch all bounded unreviewed domain candidates before building the report")
     discovered_domain_research.add_argument("--web-search", action="store_true", help="Run free DuckDuckGo domain discovery before first-party research")
     discovered_domain_research.add_argument("--pipeline", choices=[p.value for p in Pipeline])
-    discovered_domain_research.add_argument("--max-queries", type=int, default=6, help="Bounded DuckDuckGo query count (1–12)")
+    discovered_domain_research.add_argument("--max-queries", type=int, default=12, help="Bounded DuckDuckGo query count (1–12)")
     discovered_domain_research.add_argument("--search-results-per-query", type=int, default=10, help="DuckDuckGo result bound per query (1–20)")
     discovered_domain_research.add_argument("--persist", action="store_true", help="Persist homepage observations and identity candidates; required with --research-domains")
 

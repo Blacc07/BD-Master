@@ -32,16 +32,16 @@ DEFAULT_QUERIES = {
         '"market making partner" crypto exchange OR token',
         '"liquidity provider" crypto project partnership',
         '"CEX liquidity" OR "DEX liquidity" crypto project partner',
-        '"crypto exchange" ("order book" OR "spot markets" OR "perpetual futures") liquidity expansion',
-        '"digital asset exchange" ("low latency" OR "execution infrastructure" OR "market making")',
+        'site:x.com ("market maker" OR "market making" OR "liquidity provider" OR "CEX liquidity" OR "DEX liquidity" OR "order book" OR "perpetual futures" OR "digital asset exchange" OR "low latency" OR "HFT") (seeking OR "looking for" OR RFQ OR replacing OR dissatisfied) crypto',
+        'site:t.me ("market maker" OR "market making" OR "liquidity provider" OR "CEX liquidity" OR "DEX liquidity" OR "order book" OR "perpetual futures" OR "digital asset exchange" OR "low latency" OR "HFT") (seeking OR "looking for" OR RFQ OR replacing OR dissatisfied) crypto',
     ),
     Pipeline.CRYPTO_PAYMENTS: (
         "stablecoin payments API fintech platform merchant integration",
         "crypto payment processing API ecommerce marketplace",
         "payment service provider add crypto payments merchant checkout",
         "cross border payments stablecoin payout fintech platform",
-        "merchant acquiring crypto payments integration payment gateway",
-        "stablecoin settlement payment orchestration platform fintech",
+        'site:x.com ("stablecoin payments" OR "crypto payment gateway" OR "payment processor" OR "merchant settlement" OR "merchant acquiring" OR "payment orchestration") (integration OR seeking OR partnership OR RFQ) fintech',
+        'site:t.me ("stablecoin payments" OR "crypto payment gateway" OR "payment processor" OR "merchant settlement" OR "merchant acquiring" OR "payment orchestration") (integration OR seeking OR partnership OR RFQ) fintech',
     ),
 }
 
