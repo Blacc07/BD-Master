@@ -55,12 +55,28 @@ def format_prospect_message(prospect: dict) -> str:
     market_profile = prospect.get("market_quality_profile", {})
     if isinstance(market_profile, dict) and market_profile.get("metric_groups"):
         lines.extend(["", "30-DAY MARKET HISTORY — EXACT ASSET, VENUE-SEPARATED"])
-        for group in market_profile.get("metric_groups", [])[:4]:
-            lines.append(f"- {group.get('venue_id', 'Unknown venue')} / {group.get('metric_name', 'Unknown metric')} ({group.get('provider_id', 'Unknown provider')})")
+        metric_groups = sorted(
+            market_profile.get("metric_groups", []),
+            key=lambda group: (
+                0 if "volume" in str(group.get("metric_name", "")).casefold() else 1,
+                str(group.get("venue_id", "")),
+                str(group.get("metric_name", "")),
+                str(group.get("provider_id", "")),
+            ),
+        )
+        for group in metric_groups[:4]:
+            metric_name = str(group.get("metric_name", "Unknown metric"))
+            lines.append(f"- {group.get('venue_id', 'Unknown venue')} / {metric_name} ({group.get('provider_id', 'Unknown provider')})")
             lines.append(f"  Samples: {group.get('sample_count', 0)} across {group.get('coverage_days', 0)} days")
             lines.append(f"  Latest: {group.get('latest_value', 'Unknown')} {group.get('unit', '')}; range: {group.get('minimum_value', 'Unknown')}–{group.get('maximum_value', 'Unknown')}")
             if group.get("change_pct_first_to_last") is not None:
                 lines.append(f"  First-to-last change: {group['change_pct_first_to_last']:.2f}%")
+            if "volume" in metric_name.casefold():
+                cv = group.get("coefficient_of_variation_pct")
+                if cv is None:
+                    lines.append("  Volume variability: insufficient observations")
+                else:
+                    lines.append(f"  Volume variability (coefficient of variation): {cv:.2f}%")
             observations = group.get("observations", [])
             if observations:
                 latest = observations[-1]
@@ -80,7 +96,8 @@ def format_prospect_message(prospect: dict) -> str:
         for signal in intent_signals[:4]:
             lines.append(f"- Classification: {signal.get('classification', 'UNREVIEWED')}")
             lines.append(f"  Service: {signal.get('service') or 'Not resolved'}")
-            lines.append(f"  Published: {signal.get('published_at') or 'Unknown — recency cannot be confirmed'}")
+            lines.append(f"  Published: {signal.get('published_at') or 'Unknown'}")
+            lines.append(f"  Retrieved: {signal.get('retrieved_at') or 'Not recorded'}")
             lines.append(f"  Evidence: {signal.get('evidence_excerpt', 'See encrypted run report')}")
             lines.append(f"  Source: {signal.get('source_url', 'Not available')}")
         lines.append("Buying-intent signals are separate from market readiness and do not qualify a lead.")

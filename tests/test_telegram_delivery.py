@@ -358,3 +358,48 @@ def test_prospect_message_includes_decision_maker_proof_excerpt():
         }],
     })
     assert "Proof excerpt: Jane Example — Head of Markets" in message
+
+
+def test_market_history_report_prioritizes_volume_and_shows_descriptive_variability():
+    message = delivery.format_prospect_message({
+        "project_name": "Example",
+        "market_quality_profile": {
+            "history_available": True,
+            "metric_groups": [
+                {
+                    "venue_id": "dex:uniswap",
+                    "metric_name": "dex_pool_tvl_usd",
+                    "provider_id": "dexscreener",
+                    "sample_count": 4,
+                    "coverage_days": 20,
+                    "latest_value": "1000",
+                    "minimum_value": "800",
+                    "maximum_value": "1200",
+                    "median_value": "1000",
+                    "unit": "USD",
+                    "observations": [],
+                    "freshness_statuses": ["FRESH"],
+                },
+                {
+                    "venue_id": "dex:uniswap",
+                    "metric_name": "volume_24h_usd",
+                    "provider_id": "dexscreener",
+                    "sample_count": 4,
+                    "coverage_days": 20,
+                    "latest_value": "1000",
+                    "minimum_value": "800",
+                    "maximum_value": "1200",
+                    "median_value": "1000",
+                    "unit": "USD",
+                    "coefficient_of_variation_pct": 18.5,
+                    "observations": [],
+                    "freshness_statuses": ["FRESH"],
+                },
+            ],
+        },
+    })
+    volume_position = message.index("volume_24h_usd")
+    tvl_position = message.index("dex_pool_tvl_usd")
+    assert volume_position < tvl_position
+    assert "Volume variability (coefficient of variation): 18.50%" in message
+    assert "consistency grade" not in message.casefold()

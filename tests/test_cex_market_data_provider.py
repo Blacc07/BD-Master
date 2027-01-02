@@ -258,3 +258,17 @@ def test_cex_provider_rejects_fractional_trade_count_and_inconsistent_spread(mut
     )
     with pytest.raises(ValueError, match=message):
         provider.fetch_observations("eip155:1", "0xasset")
+
+
+def test_cex_24h_metrics_retain_measurement_window_and_exact_pair_provenance():
+    provider = CEXMarketDataProvider(
+        provider_id="coinbase-exchange-public", venue_id="cex:coinbase",
+        adapter=FakeExchange(), pair_field="product_id", exact_pair="ETH-USD",
+    )
+    rows = provider.fetch_observations("eip155:1", "0xasset")
+    volume = next(row for row in rows if row.metric_name == "cex_volume_24h")
+    price = next(row for row in rows if row.metric_name == "cex_last_price")
+    assert volume.period_start == "2026-12-28T12:00:00+00:00"
+    assert volume.period_end == "2026-12-29T12:00:00+00:00"
+    assert price.period_start == price.period_end == "2026-12-29T12:00:00+00:00"
+    assert "ETH-USD" in volume.methodology

@@ -77,8 +77,9 @@ each project dossier:
   composite score, competitor weights, or cutoff is invented.
 - **Decision-maker candidates:** explicit names and titles extracted from
   official-page structured data or visible text. Current role and authority
-  remain UNKNOWN until separately verified. External social profiles are not
-  scraped and contact details are not generated.
+  remain UNKNOWN until separately verified. Public X and Telegram sources are
+  discovered through free search results; profile pages are not scraped, no
+  private messages or groups are accessed, and contact details are not generated.
 
 The public CEX order-book research also retains two-sided quote-notional depth
 within 50, 100, and 200 basis points of midpoint, alongside spread and the
@@ -145,3 +146,12 @@ OBSERVED_UNREVIEWED or UNKNOWN evidence, with excerpts and source links. It
 shows decision-maker proof excerpts and leaves current role and authority
 unverified until reviewed. No buyer-readiness score or buying-intent score is
 created.
+
+
+## Public social discovery
+
+The free public-web search includes public X posts/profiles and public Telegram
+channel/profile pages for the service-specific procurement, provider-replacement
+and payment-integration terms above. Social platform URLs are retained as
+evidence sources and are not treated as company domains. No private Telegram
+messages or groups are accessed, and no paid social API is used.
