@@ -12,6 +12,7 @@ def row(metric, venue, value, day, unit="USD", **extra):
         "network_id": NETWORK,
         "asset_identifier": ASSET,
         "venue_id": venue,
+        "provider_id": "provider-default",
         "metric_name": metric,
         "metric_value": str(value),
         "unit": unit,
