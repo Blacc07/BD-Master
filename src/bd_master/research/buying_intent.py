@@ -172,6 +172,26 @@ def classify_discovery_signal(signal: dict, *, as_of: datetime | None = None) ->
     else:
         raise ValueError("discovery signal requires its actual retrieval timestamp")
     source_name = signal.get("source_name") or signal.get("publisher") or "Public discovery source"
+    if not isinstance(source_name, str) or not source_name.strip():
+        source_name = "Public discovery source"
+    source_name = source_name.strip()[:200]
+    try:
+        parsed_source = urlparse(source_url)
+        source_port = parsed_source.port
+    except (TypeError, ValueError):
+        parsed_source, source_port = None, None
+    if (parsed_source is None or parsed_source.scheme != "https"
+            or not parsed_source.hostname or parsed_source.username
+            or parsed_source.password or source_port not in (None, 443)):
+        return {
+            "classification": "SOURCE_REJECTED",
+            "source_url": source_url,
+            "source_type": "PUBLIC_RSS_OR_WEB_DISCOVERY",
+            "reason": "Buying-intent assessment requires a credential-free standard-port HTTPS source.",
+            "review_status": "UNREVIEWED",
+            "qualification_effect": "NONE",
+            "outreach_authorized": False,
+        }
     return classify_buying_intent({
         "source_url": source_url,
         "source_name": source_name,
