@@ -103,7 +103,19 @@ def _merge_candidate_metadata(existing: dict, incoming: dict) -> tuple[dict, boo
     for key in ("signals", "source_urls"):
         old_values = merged.get(key) if isinstance(merged.get(key), list) else []
         new_values = incoming.get(key) if isinstance(incoming.get(key), list) else []
-        merged[key] = list(dict.fromkeys([*old_values, *new_values]))
+        values, seen_values = [], set()
+        for value in [*old_values, *new_values]:
+            try:
+                marker = json.dumps(
+                    value, ensure_ascii=False, sort_keys=True,
+                    allow_nan=False, default=_json_default,
+                )
+            except (TypeError, ValueError):
+                continue
+            if marker not in seen_values:
+                seen_values.add(marker)
+                values.append(value)
+        merged[key] = values
 
     old_metrics = merged.get("market_observations")
     new_metrics = incoming.get("market_observations")
