@@ -20,3 +20,7 @@ def test_company_domain_reports_are_included_in_encrypted_run_artifact():
         "company-telegram-delivery-report.json",
     ):
         assert filename in workflow
+
+    assert workflow.index("Deliver company service-research candidates to owner Telegram") < workflow.index(
+        "Research exact-address multichain markets"
+    )
