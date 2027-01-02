@@ -322,3 +322,42 @@ def test_market_history_collection_does_not_persist_in_dry_run(monkeypatch, tmp_
     assert status == "DATABASE_NOT_AVAILABLE"
     assert collection["status"] == "NOT_REQUESTED"
     assert calls == []
+
+
+
+def test_market_history_collection_normalizes_discovery_chain_slugs(monkeypatch, tmp_path):
+    candidate = {
+        "chain_id": "ethereum",
+        "token_address": "0x" + "e" * 40,
+    }
+    requested = []
+
+    class FakeRepository:
+        def list_market_observations(self, *, network_id, asset_identifier, limit):
+            requested.append(("read", network_id, asset_identifier))
+            return [{"network_id": network_id, "asset_identifier": asset_identifier}]
+
+    repository = FakeRepository()
+
+    class CollectionResult:
+        collected_count = 0
+        saved_observation_ids = ()
+        failed_requests = ()
+
+    def fake_collect(repo, providers, requests, *, max_requests):
+        requested.append(("collect", requests[0].network_id, requests[0].asset_identifier))
+        return CollectionResult()
+
+    monkeypatch.setattr(cli, "_repository", lambda args: repository)
+    monkeypatch.setattr(cli, "DexScreenerMarketDataProvider", lambda: object())
+    monkeypatch.setattr(cli, "collect_market_snapshots", fake_collect)
+    args = SimpleNamespace(db=str(tmp_path / "state.sqlite3"), persist=True)
+
+    history, status, collection = cli._load_token_market_history(args, [candidate])
+
+    assert status == "AVAILABLE"
+    assert list(history) == [f"eip155:1|{candidate['token_address']}"]
+    assert requested == [
+        ("collect", "eip155:1", candidate["token_address"]),
+        ("read", "eip155:1", candidate["token_address"]),
+    ]
