@@ -147,6 +147,10 @@ def build_market_quality_profile(
             ],
         }
         if "volume" in metric.casefold():
+            group["volume_consistency_status"] = (
+                "MEASURABLE" if len(rows) >= 3 and span_days >= 7
+                else "INSUFFICIENT_HISTORY"
+            )
             mean_value = sum(values) / Decimal(len(values))
             group["coefficient_of_variation_pct"] = (
                 float((((sum((value - mean_value) ** 2 for value in values) / Decimal(len(values))).sqrt())
