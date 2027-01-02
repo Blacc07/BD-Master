@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import re
 
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
@@ -9,6 +10,7 @@ from bd_master.research.first_party import inspect_first_party_page, fetch_disco
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.market_gap_signals import detect_market_gap_signals
+from bd_master.research.buying_intent import classify_buying_intent
 
 
 def _project_name(candidate: dict) -> str:
@@ -92,6 +94,53 @@ def _discovery_contact_candidates(candidate: dict) -> list[dict]:
             "verification_status": "DISCOVERY_SOURCE_LINK_NOT_YET_VERIFIED_ON_OFFICIAL_SITE",
             "review_status": "UNREVIEWED", "qualification_effect": "NONE",
         })
+    return results
+
+
+
+def _public_buying_intent_candidates(page: dict | None, *, source_type: str) -> list[dict]:
+    """Extract bounded public request/trigger excerpts; keep unknown dates unknown."""
+    if not isinstance(page, dict):
+        return []
+    text = page.get("text") or page.get("extracted_text")
+    source_url = page.get("source_url")
+    if not isinstance(text, str) or not text.strip() or not isinstance(source_url, str):
+        return []
+    title = page.get("page_title") or page.get("page_title") or "Official project page"
+    retrieved_at = page.get("retrieved_at")
+    if not isinstance(retrieved_at, str):
+        return []
+    patterns = re.compile(
+        r"\\b(?:RFQ|RFP|request for (?:proposal|quotation|quote)|tender|seeking|looking for|"
+        r"inviting proposals|evaluating providers|selecting a provider|replace|replacing|"
+        r"replacement|switch(?:ing)? provider|underperforming|dissatisfied|need a market maker|"
+        r"liquidity provider|payment gateway|payment processor|crypto payment integration|"
+        r"TGE|token generation event|token launch|exchange listing|token unlock|funding round)\\b",
+        re.IGNORECASE,
+    )
+    results, seen = [], set()
+    for match in patterns.finditer(text[:1_000_000]):
+        excerpt = " ".join(text[max(0, match.start() - 180):min(len(text), match.end() + 220)].split())
+        if len(excerpt) > 700:
+            excerpt = excerpt[:700]
+        if excerpt.casefold() in seen:
+            continue
+        seen.add(excerpt.casefold())
+        observation = {
+            "source_url": source_url,
+            "source_name": str(title)[:200],
+            "source_type": source_type,
+            "excerpt": excerpt,
+            "published_at": page.get("published_at"),
+            "retrieved_at": retrieved_at,
+        }
+        try:
+            results.append(classify_buying_intent(observation))
+        except (TypeError, ValueError):
+            # Malformed dates or source metadata are not silently repaired.
+            continue
+        if len(results) >= 12:
+            break
     return results
 
 
@@ -248,12 +297,16 @@ def research_token_project_prospects(
         payment = {"findings": [], "potential_crypto_payment_integration_fit": False,
                    "status": "NOT_RUN"}
         related_page_summaries = []
+        buying_intent_signals = []
         first_party_status = "NO_OFFICIAL_WEBSITE_IN_DISCOVERY_METADATA"
 
         if website:
             try:
                 page = inspect_first_party_page(website, website, purpose="company")
                 first_party_pages_fetched += 1
+                buying_intent_signals.extend(_public_buying_intent_candidates(
+                    page, source_type="FIRST_PARTY_PROJECT_HOMEPAGE",
+                ))
                 observation = {
                     "purpose": "company", "source_url": page["source_url"],
                     "page_title": page.get("page_title") or name,
@@ -289,6 +342,9 @@ def research_token_project_prospects(
                             if not isinstance(related_observation, dict):
                                 continue
                             first_party_pages_fetched += 1
+                            buying_intent_signals.extend(_public_buying_intent_candidates(
+                                related_observation, source_type="FIRST_PARTY_PROJECT_RESEARCH_PAGE",
+                            ))
                             related_page_summaries.append({
                                 "purpose": category,
                                 "source_url": related_observation.get("source_url"),
@@ -451,6 +507,8 @@ def research_token_project_prospects(
             },
             "market_gap_assessment": market_gap,
             "service_opportunities": opportunities,
+            "buying_intent_signals": buying_intent_signals,
+            "buying_intent_signal_count": len(buying_intent_signals),
             "public_contacts": deduplicated_contacts,
             "contact_research": {
                 "candidate_count": len(deduplicated_contacts),
@@ -533,6 +591,18 @@ def research_token_project_prospects(
         "contact_channels_found": contact_channels_found,
         "prospect_count": len(prospects),
         "service_opportunity_counts": opportunity_counts,
+        "buying_intent_signal_count": sum(len(item.get("buying_intent_signals", [])) for item in projects),
+        "buying_intent_classification_counts": {
+            classification: sum(
+                1 for project in projects for signal in project.get("buying_intent_signals", [])
+                if signal.get("classification") == classification
+            )
+            for classification in sorted({
+                signal.get("classification") for project in projects
+                for signal in project.get("buying_intent_signals", [])
+                if isinstance(signal, dict) and isinstance(signal.get("classification"), str)
+            })
+        },
         "market_signal_counts": market_signal_counts,
         "no_opportunity_reason_counts": no_opportunity_reason_counts,
         "research_coverage_counts": {
