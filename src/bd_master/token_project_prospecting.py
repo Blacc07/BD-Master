@@ -607,6 +607,7 @@ def research_token_project_prospects(
         "service_opportunity_counts": opportunity_counts,
         "buying_intent_signal_count": sum(len(item.get("buying_intent_signals", [])) for item in projects),
         "buyer_readiness_profiles_built": len(projects),
+        "decision_maker_candidate_count": sum(item.get("decision_maker_candidate_count", 0) for item in projects),
         "buying_intent_classification_counts": {
             classification: sum(
                 1 for project in projects for signal in project.get("buying_intent_signals", [])
