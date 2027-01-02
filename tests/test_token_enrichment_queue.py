@@ -28,7 +28,7 @@ def test_queue_persists_full_candidate_metadata_and_claims_fifo_batches_of_twent
     db = tmp_path / "state.sqlite3"
     now = datetime(2026, 12, 31, 10, tzinfo=timezone.utc).isoformat()
     added = enqueue_token_candidates(db, [_candidate(i) for i in range(45)], discovered_at=now)
-    assert added == {"inserted": 45, "refreshed_pending": 0, "skipped": 0}
+    assert added == {"inserted": 45, "refreshed_pending": 0, "requeued_enriched": 0, "skipped": 0}
     assert pending_token_candidate_count(db) == 45
 
     first = claim_token_candidate_batch(db, limit=20, now=now)
@@ -67,7 +67,7 @@ def test_enriched_projects_are_not_requeued_when_discovery_finds_them_again(tmp_
     assert result["enriched"] == 1
 
     again = enqueue_token_candidates(db, [candidate], discovered_at=now)
-    assert again["inserted"] == 0
+    assert again == {"inserted": 0, "refreshed_pending": 0, "requeued_enriched": 0, "skipped": 0}
     assert pending_token_candidate_count(db) == 0
     assert token_enrichment_queue_status(db)["enriched"] == 1
 
@@ -110,3 +110,50 @@ def test_queue_preserves_decimal_market_metrics_as_exact_strings(tmp_path):
     enqueue_token_candidates(db, [candidate], discovered_at=now)
     claimed = claim_token_candidate_batch(db, limit=20)
     assert claimed["candidates"][0]["market_observations"]["volume_24h_usd"] == "123456.7890123456789"
+
+def test_enriched_candidate_is_requeued_when_official_website_arrives_later(tmp_path):
+    db = tmp_path / "state.sqlite3"
+    now = datetime.now(timezone.utc)
+    first = _candidate(2)
+    enqueue_token_candidates(db, [first], discovered_at=now.isoformat())
+    claimed = claim_token_candidate_batch(db, limit=20, now=now.isoformat())
+    key = "eip155:1:0x" + f"{2:040x}"
+    complete_token_candidate_batch(
+        db, claimed["queue_ids"],
+        result_by_identity={key: {"official_website": None, "public_contacts": []}},
+    )
+
+    richer = _candidate(2)
+    richer["links"].append({"type": "website", "url": "https://project.example"})
+    updated = enqueue_token_candidates(
+        db, [richer], discovered_at=(now + timedelta(hours=2)).isoformat(),
+    )
+    assert updated == {"inserted": 0, "refreshed_pending": 0, "requeued_enriched": 1, "skipped": 0}
+    assert pending_token_candidate_count(db) == 1
+    retry = claim_token_candidate_batch(
+        db, limit=20, now=(now + timedelta(hours=2)).isoformat(),
+    )
+    assert retry["claimed_count"] == 1
+    assert {"type": "website", "url": "https://project.example"} in retry["candidates"][0]["links"]
+
+
+def test_enriched_candidate_is_requeued_when_new_public_contact_link_arrives(tmp_path):
+    db = tmp_path / "state.sqlite3"
+    now = datetime.now(timezone.utc)
+    first = _candidate(3)
+    first["links"] = []
+    enqueue_token_candidates(db, [first], discovered_at=now.isoformat())
+    claimed = claim_token_candidate_batch(db, limit=20, now=now.isoformat())
+    key = "eip155:1:0x" + f"{3:040x}"
+    complete_token_candidate_batch(
+        db, claimed["queue_ids"],
+        result_by_identity={key: {"official_website": None, "public_contacts": []}},
+    )
+
+    richer = _candidate(3)
+    updated = enqueue_token_candidates(
+        db, [richer], discovered_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    assert updated["requeued_enriched"] == 1
+    assert pending_token_candidate_count(db) == 1
+
