@@ -59,6 +59,8 @@ def test_no_prospects_sends_owner_run_status_without_claiming_a_prospect(monkeyp
     assert "NO REVIEWABLE PROSPECTS THIS RUN" in sent[0][2]
     assert "Projects researched: 20" in sent[0][2]
     assert "No prospect outreach has been sent." in sent[0][2]
+    assert "\\n" not in sent[0][2]
+    assert "\n" in sent[0][2]
 
 
 def test_no_prospects_still_requires_telegram_credentials():
@@ -219,3 +221,20 @@ def test_telegram_preflight_rejects_admin_without_post_permission(monkeypatch):
     monkeypatch.setattr(delivery, "urlopen", lambda request, timeout: Response(responses.pop(0)))
     with pytest.raises(RuntimeError, match="can_post_messages"):
         delivery.validate_telegram_destination(bot_token="secret-token", chat_id="-100123")
+
+
+def test_prospect_message_separates_buying_intent_from_market_weakness():
+    message = delivery.format_prospect_message({
+        "project_name": "Example",
+        "buying_intent_signals": [{
+            "classification": "UNDATED_NEEDS_REVIEW",
+            "service": "market_making",
+            "published_at": None,
+            "evidence_excerpt": "We are seeking a market-making partner.",
+            "source_url": "https://example.org/market-making",
+        }],
+    })
+    assert "PUBLIC BUYING-INTENT EVIDENCE" in message
+    assert "UNDATED_NEEDS_REVIEW" in message
+    assert "Unknown — recency cannot be confirmed" in message
+    assert "do not qualify a lead" in message
