@@ -227,7 +227,7 @@ def test_prospect_message_separates_buying_intent_from_market_weakness():
     message = delivery.format_prospect_message({
         "project_name": "Example",
         "buying_intent_signals": [{
-            "classification": "UNDATED_NEEDS_REVIEW",
+            "classification": "ACTIVE_PROCUREMENT",
             "service": "market_making",
             "published_at": None,
             "evidence_excerpt": "We are seeking a market-making partner.",
@@ -235,7 +235,7 @@ def test_prospect_message_separates_buying_intent_from_market_weakness():
         }],
     })
     assert "PUBLIC BUYING-INTENT EVIDENCE" in message
-    assert "UNDATED_NEEDS_REVIEW" in message
+    assert "ACTIVE_PROCUREMENT" in message
     assert "Unknown — recency cannot be confirmed" in message
     assert "do not qualify a lead" in message
 
