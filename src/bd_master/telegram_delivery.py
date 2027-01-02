@@ -104,6 +104,19 @@ def format_prospect_message(prospect: dict) -> str:
                 lines.append(f"  Stored freshness: {', '.join(freshness)}")
     else:
         lines.extend(["", "30-DAY MARKET HISTORY", "No stored exact-asset history found; this is UNKNOWN, not zero."])
+    venue_context = market_profile.get("venue_concentration", {}) if isinstance(market_profile, dict) else {}
+    slippage_context = market_profile.get("slippage_estimates", {}) if isinstance(market_profile, dict) else {}
+    lines.extend(["", "VENUE CONCENTRATION AND SLIPPAGE"])
+    lines.append(
+        "Venue concentration: "
+        f"{venue_context.get('status', 'UNKNOWN')} — "
+        f"{venue_context.get('reason', 'Comparable verified cross-venue data not available.')}"
+    )
+    lines.append(
+        "Slippage estimates: "
+        f"{slippage_context.get('status', 'UNKNOWN')} — "
+        f"{slippage_context.get('reason', 'Trade notional and verified executable order book not supplied.')}"
+    )
 
     readiness = prospect.get("buyer_readiness", {})
     dimensions = readiness.get("dimensions", {}) if isinstance(readiness, dict) else {}
