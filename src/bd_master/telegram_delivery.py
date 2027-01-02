@@ -117,11 +117,11 @@ def format_prospect_message(prospect: dict) -> str:
         lines.extend(["", "30-DAY MARKET HISTORY", "No stored exact-asset history found; this is UNKNOWN, not zero."])
     venue_context = market_profile.get("venue_concentration", {}) if isinstance(market_profile, dict) else {}
     slippage_context = market_profile.get("slippage_estimates", {}) if isinstance(market_profile, dict) else {}
-    snapshot_slippage_available = any(
+    snapshot_slippage_available = isinstance(snapshots, list) and any(
         isinstance(item, dict)
         and isinstance(item.get("slippage_estimates"), dict)
         and item["slippage_estimates"].get("status") in {"ESTIMATED", "PARTIAL"}
-        for item in snapshots if isinstance(snapshots, list)
+        for item in snapshots
     )
     lines.extend(["", "VENUE CONCENTRATION AND SLIPPAGE"])
     lines.append(
