@@ -52,6 +52,22 @@ def format_prospect_message(prospect: dict) -> str:
             lines.append(f"  Observed: {snapshot.get('observed_at', 'Unknown')}")
             lines.append(f"  Source: {snapshot.get('source_url', 'Not available')}")
         lines.append("These symbol-based snapshots are unverified context, not issuer-owned trading activity or qualification evidence.")
+    market_profile = prospect.get("market_quality_profile", {})
+    if isinstance(market_profile, dict) and market_profile.get("metric_groups"):
+        lines.extend(["", "30-DAY MARKET HISTORY — EXACT ASSET, VENUE-SEPARATED"])
+        for group in market_profile.get("metric_groups", [])[:4]:
+            lines.append(f"- {group.get('venue_id', 'Unknown venue')} / {group.get('metric_name', 'Unknown metric')}")
+            lines.append(f"  Samples: {group.get('sample_count', 0)} across {group.get('coverage_days', 0)} days")
+            lines.append(f"  Latest: {group.get('latest_value', 'Unknown')} {group.get('unit', '')}; range: {group.get('minimum_value', 'Unknown')}–{group.get('maximum_value', 'Unknown')}")
+            if group.get("change_pct_first_to_last") is not None:
+                lines.append(f"  First-to-last change: {group['change_pct_first_to_last']:.2f}%")
+            if group.get("volume_consistency_status"):
+                lines.append(f"  Volume history: {group['volume_consistency_status']}")
+            observations = group.get("observations", [])
+            if observations:
+                lines.append(f"  Latest source: {observations[-1].get('source_url', 'Not available')}")
+    else:
+        lines.extend(["", "30-DAY MARKET HISTORY", "No stored exact-asset history found; this is UNKNOWN, not zero."])
     intent_signals = prospect.get("buying_intent_signals", [])
     if intent_signals:
         lines.extend(["", "PUBLIC BUYING-INTENT EVIDENCE — REVIEW ONLY"])
@@ -158,6 +174,7 @@ def deliver_prospect_report(report: dict, *, bot_token: str | None = None,
             f"Contact channels found: {report.get('contact_channels_found', 0)}",
             f"Public buying-intent signals found: {report.get('buying_intent_signal_count', 0)}",
             f"Decision-maker candidates found: {report.get('decision_maker_candidate_count', 0)}",
+            f"Projects with stored 30-day market history: {report.get('projects_with_market_history', 0)}",
             f"Research errors: {len(report.get('errors', [])) if isinstance(report.get('errors'), list) else 0}",
             "",
             "No service-relevant weakness met the current evidence thresholds.",
