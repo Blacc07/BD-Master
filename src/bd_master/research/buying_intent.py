@@ -31,12 +31,16 @@ TRIGGER = re.compile(
     r"vesting unlock|funding round|raised (?:\$|USD|\d))\b", re.I,
 )
 MARKET_WEAKNESS = re.compile(
-    r"\b(?:thin|weak|shallow|low|limited|poor|wide|widening|fragmented|"
-    r"insufficient|inconsistent)\b[^.!?]{0,70}\b(?:liquidity|order[- ]book|depth|spread|"
-    r"slippage|execution)\b|"
-    r"\b(?:liquidity|order[- ]book|depth|spread|slippage|execution)\b[^.!?]{0,70}"
-    r"\b(?:thin|weak|shallow|low|limited|poor|wide|widening|fragmented|"
-    r"insufficient|inconsistent)\b", re.I,
+    r"\b(?:thin|weak|shallow|low|limited|poor|fragmented|insufficient|inconsistent)\b"
+    r"[^.!?]{0,70}\b(?:liquidity|order[- ]book|depth)\b|"
+    r"\b(?:liquidity|order[- ]book|depth)\b[^.!?]{0,70}"
+    r"\b(?:thin|weak|shallow|low|limited|poor|fragmented|insufficient|inconsistent)\b|"
+    r"\b(?:wide|widening|poor|excessive|high|elevated)\b[^.!?]{0,70}\b(?:spreads?|slippage)\b|"
+    r"\b(?:spreads?|slippage)\b[^.!?]{0,70}"
+    r"\b(?:wide|widening|poor|excessive|high|elevated)\b|"
+    r"\b(?:poor|weak|slow|high[- ]latency|excessive latency)\b[^.!?]{0,70}\b(?:execution|latency)\b|"
+    r"\b(?:execution|latency)\b[^.!?]{0,70}\b(?:poor|weak|slow|high[- ]latency|excessive)\b",
+    re.I,
 )
 CLOSED = re.compile(
     r"\b(?:closed|expired|cancelled|canceled|withdrawn|no longer seeking|"
