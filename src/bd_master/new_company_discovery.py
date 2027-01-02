@@ -193,10 +193,21 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
             })
     inserted_signals = 0
     inserted_candidates = 0
-    if persist and report.signals:
+    signal_ids = [signal.signal_id for signal in report.signals]
+    if persist and signal_ids:
+        placeholders = ",".join("?" for _ in signal_ids)
+        existing_signal_ids = {
+            row[0] for row in connection.execute(
+                f"SELECT signal_id FROM discovery_signals WHERE signal_id IN ({placeholders})",
+                tuple(signal_ids),
+            ).fetchall()
+        }
+        new_signal_ids = set(signal_ids) - existing_signal_ids
         inserted_signals = SQLiteRepository(str(database_path)).save_signals(
             report.signals, actor="duckduckgo_company_domain_discovery",
         )
+    else:
+        new_signal_ids = set(signal_ids)
         connection.executescript("""
             CREATE TABLE IF NOT EXISTS new_company_candidates (
                 candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -244,6 +255,16 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
             for item in buying_intent_signals
         ),
         "buying_intent_signals": buying_intent_signals,
+        "new_buying_intent_signal_count": sum(
+            item.get("classification") not in (None, "NO_DEMONSTRATED_NEED")
+            and item.get("signal_id") in new_signal_ids
+            for item in buying_intent_signals
+        ),
+        "new_buying_intent_signals": [
+            item for item in buying_intent_signals
+            if item.get("signal_id") in new_signal_ids
+            and item.get("classification") not in (None, "NO_DEMONSTRATED_NEED")
+        ],
         "source_status": report.source_status, "candidates": candidates,
         "safety": {
             "company_records_created": 0, "first_party_pages_fetched": 0,
