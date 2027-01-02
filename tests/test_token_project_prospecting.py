@@ -408,7 +408,10 @@ def test_first_party_weak_orderbook_excerpt_is_extracted_as_inferred_need():
 
 
 
-def test_market_history_uses_canonical_network_for_discovery_chain_slug():
+def test_market_history_uses_canonical_network_for_discovery_chain_slug(monkeypatch):
+    def offline_page(*args, **kwargs):
+        raise RuntimeError("offline")
+    monkeypatch.setattr(research, "inspect_first_party_page", offline_page)
     candidate = _candidate()
     candidate["chain_id"] = "ethereum"
     history_key = f"eip155:1|{candidate['token_address']}"
