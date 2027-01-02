@@ -259,3 +259,52 @@ def test_public_x_and_telegram_results_are_not_company_domains(tmp_path):
     )
     assert result["signal_count"] == 2
     assert result["candidate_count"] == 0
+
+
+
+def test_public_x_and_telegram_posts_are_classified_as_unreviewed_buyer_intent_evidence(tmp_path):
+    from bd_master.database.repository import SQLiteRepository
+    from bd_master.new_company_discovery import scan_web_search
+
+    db = tmp_path / "public-social-buying-intent.sqlite3"
+    SQLiteRepository(db)
+
+    class Provider:
+        def search(self, query, limit):
+            return [
+                {
+                    "title": "Project seeks a market-making partner",
+                    "url": "https://x.com/project/status/123",
+                    "snippet": "We are seeking a market maker for our token markets.",
+                    "source": "DuckDuckGo HTML",
+                },
+                {
+                    "title": "Public BD channel request",
+                    "url": "https://t.me/s/public_bd_channel/123",
+                    "snippet": "We are looking for a liquidity provider for our exchange listing.",
+                    "source": "DuckDuckGo HTML",
+                },
+            ]
+
+    result = scan_web_search(
+        db, pipeline="market_making_hft", persist=True,
+        max_queries=1, provider=Provider(),
+    )
+    assert result["candidate_count"] == 0
+    assert result["buying_intent_signal_count"] == 2
+    assert {item["classification"] for item in result["buying_intent_signals"]} == {
+        "ACTIVE_PROCUREMENT",
+    }
+    assert {item["source_type"] for item in result["buying_intent_signals"]} == {
+        "DuckDuckGo HTML",
+    }
+    assert all(item["company_attribution_status"] == "UNVERIFIED"
+               for item in result["buying_intent_signals"])
+    assert all(item["verification_state"] == "UNREVIEWED"
+               for item in result["buying_intent_signals"])
+    assert all(item["qualification_effect"] == "NONE"
+               for item in result["buying_intent_signals"])
+    assert {item["source_url"] for item in result["buying_intent_signals"]} == {
+        "https://x.com/project/status/123",
+        "https://t.me/s/public_bd_channel/123",
+    }
