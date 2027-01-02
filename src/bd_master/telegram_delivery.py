@@ -22,8 +22,21 @@ def format_prospect_message(prospect: dict) -> str:
         f"Contract: {prospect.get('token_address') or 'Not available'}",
         f"Website: {prospect.get('official_website') or 'Not available'}",
         "",
-        "SERVICE-FIT / MARKET-CONDITION FINDINGS",
+        "PUBLIC BUYING-INTENT EVIDENCE — SEPARATE FROM MARKET CONDITION",
     ]
+    intent_signals = prospect.get("buying_intent_signals", [])
+    if intent_signals:
+        for signal in intent_signals[:4]:
+            lines.append(f"- Classification: {signal.get('classification', 'UNREVIEWED')}")
+            lines.append(f"  Service: {signal.get('service') or 'Not resolved'}")
+            lines.append(f"  Published: {signal.get('published_at') or 'Unknown — recency cannot be confirmed'}")
+            lines.append(f"  Retrieved: {signal.get('retrieved_at') or 'Not recorded'}")
+            lines.append(f"  Evidence: {signal.get('evidence_excerpt', 'See encrypted run report')}")
+            lines.append(f"  Source: {signal.get('source_url', 'Not available')}")
+        lines.append("These signals are unreviewed; they do not qualify a lead or prove procurement remains open.")
+    else:
+        lines.append("No public buying-intent evidence was captured in inspected sources; this does not prove no need exists.")
+    lines.extend(["", "SERVICE-FIT / MARKET-CONDITION FINDINGS — NOT BUYING INTENT"])
     for item in prospect.get("service_opportunities", [])[:6]:
         lines.append(f"- Service: {item.get('service', 'Review required')}")
         lines.append(f"  Finding class: {item.get('finding_class', 'REVIEW_REQUIRED')}")
@@ -90,17 +103,7 @@ def format_prospect_message(prospect: dict) -> str:
                 lines.append(f"  Stored freshness: {', '.join(freshness)}")
     else:
         lines.extend(["", "30-DAY MARKET HISTORY", "No stored exact-asset history found; this is UNKNOWN, not zero."])
-    intent_signals = prospect.get("buying_intent_signals", [])
-    if intent_signals:
-        lines.extend(["", "PUBLIC BUYING-INTENT EVIDENCE — REVIEW ONLY"])
-        for signal in intent_signals[:4]:
-            lines.append(f"- Classification: {signal.get('classification', 'UNREVIEWED')}")
-            lines.append(f"  Service: {signal.get('service') or 'Not resolved'}")
-            lines.append(f"  Published: {signal.get('published_at') or 'Unknown — recency cannot be confirmed'}")
-            lines.append(f"  Retrieved: {signal.get('retrieved_at') or 'Not recorded'}")
-            lines.append(f"  Evidence: {signal.get('evidence_excerpt', 'See encrypted run report')}")
-            lines.append(f"  Source: {signal.get('source_url', 'Not available')}")
-        lines.append("Buying-intent signals are separate from market readiness and do not qualify a lead.")
+
     readiness = prospect.get("buyer_readiness", {})
     dimensions = readiness.get("dimensions", {}) if isinstance(readiness, dict) else {}
     lines.extend(["", "PUBLIC BUYER-READINESS EVIDENCE — NOT A SCORE"])
