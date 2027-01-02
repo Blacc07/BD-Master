@@ -85,6 +85,63 @@ def _validate_asset_identifier(network_id: str, asset_identifier: str) -> None:
         raise ValueError(f"asset_identifier is malformed for network {network_id}")
 
 
+def _safe_public_link(value: object) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    value = value.strip()
+    parsed = urlparse(value)
+    try:
+        safe_port = parsed.port in (None, 443)
+    except ValueError:
+        return None
+    if (
+        parsed.scheme != "https" or not parsed.hostname
+        or parsed.username or parsed.password or not safe_port
+    ):
+        return None
+    return value[:2_000]
+
+
+def _pair_project_links(pair: dict) -> list[dict]:
+    """Extract public website/social links from the exact token pair's metadata."""
+    result, seen = [], set()
+
+    def add(kind: object, *, url: object = None, handle: object = None) -> None:
+        link_type = kind.strip().casefold() if isinstance(kind, str) else ""
+        safe_url = _safe_public_link(url)
+        safe_handle = handle.strip()[:150] if isinstance(handle, str) and handle.strip() else None
+        if not link_type or (safe_url is None and safe_handle is None):
+            return
+        key = (link_type, safe_url or safe_handle)
+        if key in seen:
+            return
+        seen.add(key)
+        result.append({
+            "type": link_type,
+            "url": safe_url,
+            "handle": safe_handle,
+            "source_type": "DEXSCREENER_TOKEN_PAIR_METADATA",
+            "review_status": "UNREVIEWED",
+        })
+
+    for item in pair.get("links") or []:
+        if isinstance(item, dict):
+            add(item.get("type") or item.get("label"), url=item.get("url"), handle=item.get("handle"))
+    info = pair.get("info")
+    if isinstance(info, dict):
+        for website in info.get("websites") or []:
+            if isinstance(website, dict):
+                add("website", url=website.get("url"))
+        for social in info.get("socials") or []:
+            if isinstance(social, dict):
+                add(
+                    social.get("platform") or social.get("type"),
+                    url=social.get("url"),
+                    handle=social.get("handle"),
+                )
+    return result[:30]
+
+
 class DexScreenerMarketDataProvider:
     """Implement MarketDataProvider for exact-token DEX pair snapshots."""
 
@@ -92,6 +149,7 @@ class DexScreenerMarketDataProvider:
 
     def __init__(self, pair_source: DexScreenerTokenPairs | None = None):
         self._pair_source = pair_source or DexScreenerTokenPairs()
+        self.link_metadata_by_asset: dict[tuple[str, str], dict] = {}
 
     def fetch_observations(self, network_id: str,
                            asset_identifier: str) -> list[MarketObservation]:
@@ -159,6 +217,23 @@ class DexScreenerMarketDataProvider:
             if not isinstance(dex_id, str) or not dex_id.strip():
                 continue
             venue_id = f"dex:{dex_id}:{pair_address}"
+            links = _pair_project_links(pair)
+            if links:
+                metadata_key = (network_id, asset_identifier)
+                existing_metadata = self.link_metadata_by_asset.setdefault(
+                    metadata_key, {"source_url": source_url, "links": []},
+                )
+                known_links = {
+                    (item.get("type"), item.get("url") or item.get("handle"))
+                    for item in existing_metadata["links"]
+                }
+                for link in links:
+                    key = (link.get("type"), link.get("url") or link.get("handle"))
+                    if key not in known_links:
+                        existing_metadata["links"].append({
+                            **link, "source_url": source_url,
+                        })
+                        known_links.add(key)
             for field, metric, unit in metrics:
                 value = pair.get(field)
                 if value is not None:
