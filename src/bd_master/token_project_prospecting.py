@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
-from bd_master.research.first_party import inspect_first_party_page
+from bd_master.research.first_party import inspect_first_party_page, fetch_discovered_research_pages
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.market_gap_signals import detect_market_gap_signals
@@ -106,9 +106,12 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
         elif code in {
             "LOW_LIQUIDITY_RELATIVE_TO_MARKET_CAP",
             "LIMITED_LIQUIDITY_RELATIVE_TO_MARKET_CAP",
+            "ACTIVE_LOW_LIQUIDITY_DEX_POOL",
         }:
             service = "CEX_DEX_LIQUIDITY_PROVISION_AND_MANAGEMENT"
         else:
+            # Turnover and volume/liquidity ratios without an additional
+            # measured depth/liquidity condition remain context, not weakness.
             continue
         opportunities.append({
             "service": service, "signal_code": code,
@@ -117,7 +120,11 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
             "observed_value": signal.get("observed_value"),
             "threshold": signal.get("threshold"),
             "evidence_scope": signal.get("evidence_scope"),
+            "source_url": signal.get("source_url"),
+            "pair_address": signal.get("pair_address"),
+            "dex_id": signal.get("dex_id"),
             "source_type": "MARKET_DATA", "human_review_required": True,
+            "qualification_usable": False, "qualification_effect": "NONE",
         })
     for finding in liquidity_activity.get("findings", []):
         if not isinstance(finding, dict) or finding.get("signal_category") != "LIQUIDITY_QUALITY_PROBLEM":
@@ -130,19 +137,27 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
             "source_url": finding.get("source_url"),
             "source_type": "FIRST_PARTY_MARKET_QUALITY_STATEMENT",
             "human_review_required": True,
+            "qualification_usable": False, "qualification_effect": "NONE",
         })
     if payment.get("potential_crypto_payment_integration_fit") is True:
+        payment_findings = payment.get("findings", [])
+        evidence_finding = next(
+            (item for item in payment_findings if isinstance(item, dict)
+             and item.get("activity_category") == "PAYMENT_PLATFORM_OR_CHECKOUT_ACTIVITY"),
+            None,
+        )
         opportunities.append({
             "service": "CRYPTO_PAYMENT_INTEGRATION",
             "signal_code": "PAYMENT_PLATFORM_WITH_MERCHANT_ACTIVITY_CRYPTO_SUPPORT_NOT_OBSERVED",
             "severity": "REVIEW",
-            "evidence": (
-                "The reviewed first-party page describes payment-platform/checkout and "
-                "merchant/B2B activity, but crypto-payment support was not observed on that "
-                "page. This is a research hypothesis, not proof that support is absent."
+            "evidence": evidence_finding.get("excerpt") if evidence_finding else (
+                "First-party pages describe payment-platform/checkout and merchant/B2B activity, "
+                "but crypto-payment support was not observed in the pages reviewed."
             ),
+            "source_url": evidence_finding.get("source_url") if evidence_finding else payment.get("source_url"),
             "source_type": "FIRST_PARTY_PRODUCT_ACTIVITY",
             "human_review_required": True,
+            "qualification_usable": False, "qualification_effect": "NONE",
         })
     return opportunities
 
@@ -188,6 +203,7 @@ def research_token_project_prospects(
         hft = {"findings": [], "status": "NOT_RUN"}
         payment = {"findings": [], "potential_crypto_payment_integration_fit": False,
                    "status": "NOT_RUN"}
+        related_page_summaries = []
         first_party_status = "NO_OFFICIAL_WEBSITE_IN_DISCOVERY_METADATA"
 
         if website:
@@ -210,6 +226,93 @@ def research_token_project_prospects(
                 payment = assess_crypto_payment_first_party_observation(
                     observation, official_website=website,
                 )
+                payment_assessments = [payment]
+
+                # The homepage alone often omits product, liquidity and payment
+                # details. Inspect at most one linked page in each relevant
+                # first-party category; the helper enforces same-site HTTPS,
+                # public-address, size and timeout restrictions.
+                try:
+                    related = fetch_discovered_research_pages(
+                        website, max_per_category=1,
+                        include_categories=["market_activity", "payment_infrastructure"],
+                    )
+                    for category in ("market_activity", "payment_infrastructure"):
+                        for record in related.get("pages", {}).get(category, []):
+                            if not isinstance(record, dict) or record.get("status") != "FETCHED_UNREVIEWED":
+                                continue
+                            related_observation = record.get("observation")
+                            if not isinstance(related_observation, dict):
+                                continue
+                            first_party_pages_fetched += 1
+                            related_page_summaries.append({
+                                "purpose": category,
+                                "source_url": related_observation.get("source_url"),
+                                "page_title": related_observation.get("page_title", ""),
+                                "retrieved_at": related_observation.get("retrieved_at"),
+                            })
+                            related_observation.update({
+                                "status": "UNREVIEWED",
+                                "qualification_effect": "NONE",
+                            })
+                            if category == "market_activity":
+                                market_liquidity = detect_liquidity_need_candidate(
+                                    related_observation, official_website=website,
+                                )
+                                liquidity["findings"].extend(market_liquidity.get("findings", []))
+                                market_hft = assess_hft_first_party_observation(
+                                    related_observation, official_website=website,
+                                )
+                                hft["findings"].extend(market_hft.get("findings", []))
+                            else:
+                                payment_assessments.append(
+                                    assess_crypto_payment_first_party_observation(
+                                        related_observation, official_website=website,
+                                    )
+                                )
+                except Exception as exc:
+                    errors.append({
+                        "token_symbol": candidate.get("token_symbol"),
+                        "stage": "RELATED_FIRST_PARTY_PAGE_RESEARCH",
+                        "error_type": type(exc).__name__,
+                    })
+
+                # Combine findings across the bounded set of official pages so
+                # a payment platform and its merchant context can be evidenced
+                # on different pages without treating unobserved support as absent.
+                payment_findings = []
+                for assessment in payment_assessments:
+                    for finding in assessment.get("findings", []):
+                        if isinstance(finding, dict):
+                            payment_findings.append({
+                                **finding,
+                                "source_url": assessment.get("source_url"),
+                                "page_title": assessment.get("page_title"),
+                                "retrieved_at": assessment.get("retrieved_at"),
+                            })
+                payment_categories = {
+                    item.get("activity_category") for item in payment_findings
+                }
+                platform_activity = "PAYMENT_PLATFORM_OR_CHECKOUT_ACTIVITY" in payment_categories
+                merchant_activity = "MERCHANT_OR_B2B_ACTIVITY" in payment_categories
+                crypto_support = "CRYPTO_PAYMENT_SUPPORT" in payment_categories
+                payment = {
+                    "record_type": "FIRST_PARTY_PAYMENT_PLATFORM_ACTIVITY_CANDIDATE",
+                    "findings": payment_findings,
+                    "finding_count": len(payment_findings),
+                    "payment_platform_activity_found": platform_activity,
+                    "merchant_or_b2b_activity_found": merchant_activity,
+                    "crypto_payment_support_found": crypto_support,
+                    "potential_crypto_payment_integration_fit": (
+                        platform_activity and merchant_activity and not crypto_support
+                    ),
+                    "status": "REVIEWABLE_INTEGRATION_FIT" if (
+                        platform_activity and merchant_activity and not crypto_support
+                    ) else "ACTIVITY_OBSERVED_REQUIRES_REVIEW",
+                    "review_status": "UNREVIEWED",
+                    "qualification_usable": False,
+                    "qualification_effect": "NONE",
+                }
                 first_party_status = "FETCHED"
             except Exception as exc:
                 first_party_status = "FETCH_FAILED"
@@ -282,6 +385,7 @@ def research_token_project_prospects(
                 "liquidity_activity": liquidity,
                 "hft_activity": hft,
                 "crypto_payment_activity": payment,
+                "related_pages": related_page_summaries,
             },
             "market_gap_assessment": market_gap,
             "service_opportunities": opportunities,
@@ -292,6 +396,10 @@ def research_token_project_prospects(
                 "pages_inspected": contact_research["pages_inspected"],
                 "errors": contact_research["errors"],
             },
+            "market_signal_codes": [
+                item.get("code") for item in market_gap.get("signals", [])
+                if isinstance(item, dict) and isinstance(item.get("code"), str)
+            ],
             "prospect_status": prospect_status,
             "review_status": "UNREVIEWED", "qualification_usable": False,
             "qualification_effect": "NONE", "outreach_sent": False,
@@ -307,6 +415,18 @@ def research_token_project_prospects(
 
     prospects = [item for item in projects if item["prospect_status"] == "REVIEWABLE_PROSPECT"]
     opportunity_counts = {}
+    market_signal_counts = {}
+    no_opportunity_reason_counts = {}
+    for project in projects:
+        for code in project.get("market_signal_codes", []):
+            market_signal_counts[code] = market_signal_counts.get(code, 0) + 1
+        if project["prospect_status"] != "REVIEWABLE_PROSPECT":
+            reason = (
+                "NO_MARKET_GAP_SIGNAL"
+                if not project.get("market_signal_codes")
+                else "MARKET_SIGNALS_DID_NOT_MEET_SERVICE_MAPPING"
+            )
+            no_opportunity_reason_counts[reason] = no_opportunity_reason_counts.get(reason, 0) + 1
     for prospect in prospects:
         for opportunity in prospect["service_opportunities"]:
             service = opportunity.get("service", "UNSPECIFIED")
@@ -325,6 +445,8 @@ def research_token_project_prospects(
         "contact_channels_found": contact_channels_found,
         "prospect_count": len(prospects),
         "service_opportunity_counts": opportunity_counts,
+        "market_signal_counts": market_signal_counts,
+        "no_opportunity_reason_counts": no_opportunity_reason_counts,
         "projects": projects,
         "prospects": prospects,
         "errors": errors,
