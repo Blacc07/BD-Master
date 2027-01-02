@@ -15,14 +15,14 @@ def format_prospect_message(prospect: dict) -> str:
     if not isinstance(prospect, dict):
         raise ValueError("prospect must be an object")
     lines = [
-        "BD MASTER — NEW PROJECT PROSPECT",
+        "BD MASTER — PROJECT RESEARCH CANDIDATE",
         f"Project: {prospect.get('project_name') or 'Unknown'}",
         f"Token: {prospect.get('token_symbol') or 'Unknown'}",
         f"Chain: {prospect.get('chain_id') or 'Unknown'}",
         f"Contract: {prospect.get('token_address') or 'Not available'}",
         f"Website: {prospect.get('official_website') or 'Not available'}",
         "",
-        "SERVICE-RELEVANT FINDINGS",
+        "SERVICE-FIT / MARKET-CONDITION FINDINGS",
     ]
     for item in prospect.get("service_opportunities", [])[:6]:
         lines.append(f"- Service: {item.get('service', 'Review required')}")
@@ -61,14 +61,17 @@ def format_prospect_message(prospect: dict) -> str:
             lines.append(f"  Latest: {group.get('latest_value', 'Unknown')} {group.get('unit', '')}; range: {group.get('minimum_value', 'Unknown')}–{group.get('maximum_value', 'Unknown')}")
             if group.get("change_pct_first_to_last") is not None:
                 lines.append(f"  First-to-last change: {group['change_pct_first_to_last']:.2f}%")
-            if group.get("volume_consistency_status"):
-                lines.append(f"  Volume history: {group['volume_consistency_status']}")
-                cv = group.get("coefficient_of_variation_pct")
-                if cv is not None:
-                    lines.append(f"  Volume variability (coefficient of variation): {cv:.2f}%")
             observations = group.get("observations", [])
             if observations:
-                lines.append(f"  Latest source: {observations[-1].get('source_url', 'Not available')}")
+                latest = observations[-1]
+                period_start = latest.get("period_start")
+                period_end = latest.get("period_end")
+                if period_start or period_end:
+                    lines.append(f"  Latest measurement window: {period_start or 'Unknown'} to {period_end or 'Unknown'}")
+                lines.append(f"  Latest source: {latest.get('source_url', 'Not available')}")
+            freshness = group.get("freshness_statuses", [])
+            if freshness:
+                lines.append(f"  Stored freshness: {', '.join(freshness)}")
     else:
         lines.extend(["", "30-DAY MARKET HISTORY", "No stored exact-asset history found; this is UNKNOWN, not zero."])
     intent_signals = prospect.get("buying_intent_signals", [])
@@ -81,13 +84,36 @@ def format_prospect_message(prospect: dict) -> str:
             lines.append(f"  Evidence: {signal.get('evidence_excerpt', 'See encrypted run report')}")
             lines.append(f"  Source: {signal.get('source_url', 'Not available')}")
         lines.append("Buying-intent signals are separate from market readiness and do not qualify a lead.")
+    readiness = prospect.get("buyer_readiness", {})
+    dimensions = readiness.get("dimensions", {}) if isinstance(readiness, dict) else {}
+    lines.extend(["", "PUBLIC BUYER-READINESS EVIDENCE — NOT A SCORE"])
+    if dimensions:
+        for dimension, detail in dimensions.items():
+            if not isinstance(detail, dict):
+                continue
+            lines.append(f"- {dimension}: {detail.get('status', 'UNKNOWN')}")
+            evidence_rows = detail.get("evidence", [])
+            if evidence_rows and isinstance(evidence_rows[0], dict):
+                evidence = evidence_rows[0]
+                excerpt = " ".join(str(evidence.get("excerpt", "")).split())
+                if excerpt:
+                    lines.append(f"  Evidence: {excerpt[:180]}")
+                lines.append(f"  Source: {evidence.get('source_url', 'Not available')}")
+    else:
+        lines.append("Readiness dimensions were not observed in the inspected public pages.")
+    lines.append("Dimensions are independent evidence observations; no readiness score or buyer-intent inference is applied.")
     decision_makers = prospect.get("decision_maker_candidates", [])
     if decision_makers:
         lines.extend(["", "PUBLIC DECISION-MAKER CANDIDATES — UNVERIFIED"])
-        for person in decision_makers[:5]:
+        for person in decision_makers[:3]:
             lines.append(f"- {person.get('full_name', 'Unknown person')} — {person.get('observed_title', 'Title unknown')}")
             lines.append(f"  Role status: {person.get('role_status', 'UNKNOWN')}; authority: {person.get('decision_authority_status', 'UNKNOWN')}")
+            excerpt = " ".join(str(person.get("source_excerpt", "")).split())
+            if excerpt:
+                lines.append(f"  Proof excerpt: {excerpt[:180]}")
             lines.append(f"  Source: {person.get('source_url', 'Not available')}")
+    else:
+        lines.extend(["", "PUBLIC DECISION-MAKER CANDIDATES", "No candidate was identified in the inspected pages; this does not establish that none exists."])
     lines.extend(["", "PUBLIC CONTACT CHANNELS"])
     contacts = prospect.get("public_contacts", [])
     if contacts:
