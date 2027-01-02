@@ -603,7 +603,7 @@ def research_token_project_prospects(
             "review_status": "UNREVIEWED", "qualification_usable": False,
             "qualification_effect": "NONE", "outreach_sent": False,
             "limitations": [
-                "Legal-entity identity and token-to-company attribution are not required.",
+                "This research record does not establish legal-entity identity or token-to-company attribution; both remain mandatory eligibility checks before qualification.",
                 "Market metrics are source-attributed observations, not proof of executable depth or persistent weakness.",
                 "A market signal is a review candidate, not a confirmed diagnosis; human review is required.",
                 "Crypto payment fit is assessed only from reviewed first-party product activity; unobserved support is not proof of absence.",
