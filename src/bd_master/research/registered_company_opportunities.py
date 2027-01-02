@@ -5,6 +5,8 @@ manufacture buyer intent, infer absent capabilities, or qualify a company.
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from bd_master.research.first_party import fetch_discovered_research_pages
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.liquidity_need import detect_liquidity_need_candidate
@@ -458,15 +460,18 @@ def build_discovered_domain_prospect_report(
 
 def research_unreviewed_domain_candidates(
     database_path: str, *, limit: int = 50, actor: str = "domain_prospect_research",
-    pipeline: str | None = None,
+    pipeline: str | None = None, refresh_after_days: int = 7,
 ) -> dict:
-    """Fetch unreviewed domain candidates and save non-qualifying identity observations."""
+    """Research oldest unreviewed candidates first, skipping those inside the refresh window."""
     import sqlite3
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
         raise ValueError("limit must be between 1 and 100")
+    if isinstance(refresh_after_days, bool) or not isinstance(refresh_after_days, int) or not 1 <= refresh_after_days <= 90:
+        raise ValueError("refresh_after_days must be between 1 and 90")
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("actor must be a non-empty string")
     selected_pipeline = Pipeline(pipeline).value if pipeline is not None else None
+    now = datetime.now(timezone.utc)
     connection = sqlite3.connect(database_path)
     try:
         exists = connection.execute(
@@ -485,14 +490,41 @@ def research_unreviewed_domain_candidates(
               AND review_status='UNREVIEWED'
               AND qualification_usable=0
               AND (? IS NULL OR pipeline=?)
-            ORDER BY candidate_id DESC LIMIT ?
-        """, (selected_pipeline, selected_pipeline, limit)).fetchall()
-        candidate_ids = [row[0] for row in rows]
+            ORDER BY candidate_id ASC
+        """, (selected_pipeline, selected_pipeline)).fetchall()
+        try:
+            latest_observations = {
+                row[0]: row[1]
+                for row in connection.execute("""
+                    SELECT candidate_id,MAX(retrieved_at)
+                    FROM new_company_domain_observations
+                    GROUP BY candidate_id
+                """).fetchall()
+            }
+        except sqlite3.OperationalError:
+            latest_observations = {}
+        candidate_ids = []
+        for row in rows:
+            candidate_id = row[0]
+            retrieved_at = latest_observations.get(candidate_id)
+            if retrieved_at:
+                try:
+                    observed = datetime.fromisoformat(retrieved_at.replace("Z", "+00:00"))
+                    if observed.tzinfo is not None and observed.utcoffset() is not None:
+                        age = now - observed.astimezone(timezone.utc)
+                        if age < timedelta(days=refresh_after_days) and age >= timedelta(minutes=-5):
+                            continue
+                except (ValueError, TypeError):
+                    pass
+            candidate_ids.append(candidate_id)
+            if len(candidate_ids) >= limit:
+                break
     finally:
         connection.close()
     results = [
         research_new_company_domain_candidate(
             database_path, candidate_id, persist=True, actor=actor,
+            refresh_after_days=refresh_after_days,
         )
         for candidate_id in candidate_ids
     ]
