@@ -343,3 +343,5 @@ def test_public_procurement_signal_is_reported_separately_from_market_readiness(
     assert signal["qualification_effect"] == "NONE"
     assert project["prospect_status"] == "NO_SERVICE_RELEVANT_WEAKNESS_FOUND"
     assert report["buying_intent_signal_count"] == 1
+    assert project["buyer_readiness"]["record_type"] == "PUBLIC_BUYER_READINESS_EVIDENCE_PROFILE"
+    assert project["buyer_readiness"]["dimensions"]["budget"]["status"] == "UNKNOWN"
