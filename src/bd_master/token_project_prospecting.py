@@ -95,7 +95,7 @@ def _discovery_contact_candidates(candidate: dict) -> list[dict]:
     return results
 
 
-def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: dict) -> list[dict]:
+def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: dict, hft_activity: dict | None = None) -> list[dict]:
     opportunities = []
     for signal in market_gap.get("signals", []):
         if not isinstance(signal, dict):
@@ -138,6 +138,44 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
             "source_type": "FIRST_PARTY_MARKET_QUALITY_STATEMENT",
             "human_review_required": True,
             "qualification_usable": False, "qualification_effect": "NONE",
+        })
+    # Explicit first-party descriptions are surfaced as service-fit research
+    # candidates. They are not interpreted as evidence of a weakness or demand.
+    for finding in (hft_activity or {}).get("findings", []):
+        if not isinstance(finding, dict):
+            continue
+        category = finding.get("activity_category")
+        if category == "MARKET_MAKING":
+            service = "MARKET_MAKING_AND_LIQUIDITY_MANAGEMENT"
+            code = "FIRST_PARTY_MARKET_MAKING_ACTIVITY"
+        elif category == "LIQUIDITY_PROVISION":
+            service = "CEX_DEX_LIQUIDITY_PROVISION_AND_MANAGEMENT"
+            code = "FIRST_PARTY_LIQUIDITY_PROVISION_ACTIVITY"
+        elif category == "HIGH_FREQUENCY_TRADING":
+            service = "HFT_EXECUTION_INFRASTRUCTURE_REVIEW"
+            code = "FIRST_PARTY_HFT_ACTIVITY"
+        else:
+            # Generic electronic/proprietary trading is not enough to infer
+            # HFT capability gaps or market-making demand.
+            continue
+        opportunities.append({
+            "service": service,
+            "signal_code": code,
+            "severity": "ACTIVITY_FIT_REVIEW",
+            "evidence": finding.get("excerpt"),
+            "activity_phrase": finding.get("activity_phrase"),
+            "source_url": hft_activity.get("source_url"),
+            "page_title": hft_activity.get("page_title"),
+            "retrieved_at": hft_activity.get("retrieved_at"),
+            "source_type": "FIRST_PARTY_ACTIVITY",
+            "interpretation": (
+                "The official page explicitly describes related trading/liquidity activity. "
+                "This establishes service relevance only; it does not establish a weakness, "
+                "outsourcing requirement, or intent to purchase. Human review is required."
+            ),
+            "human_review_required": True,
+            "qualification_usable": False,
+            "qualification_effect": "NONE",
         })
     if payment.get("potential_crypto_payment_integration_fit") is True:
         payment_findings = payment.get("findings", [])
@@ -321,7 +359,7 @@ def research_token_project_prospects(
                     "stage": "FIRST_PARTY_RESEARCH", "error_type": type(exc).__name__,
                 })
 
-        opportunities = _service_opportunities(market_gap, liquidity, payment)
+        opportunities = _service_opportunities(market_gap, liquidity, payment, hft)
 
         # Public social/contact links supplied by discovery are retained even
         # when no website exists. They remain explicitly unverified candidates.
@@ -400,6 +438,28 @@ def research_token_project_prospects(
                 item.get("code") for item in market_gap.get("signals", [])
                 if isinstance(item, dict) and isinstance(item.get("code"), str)
             ],
+            "research_coverage": {
+                "market_data_available": bool(candidate.get("market_observations")),
+                "market_data_fields": sorted(
+                    key for key, value in (candidate.get("market_observations") or {}).items()
+                    if value is not None
+                ) if isinstance(candidate.get("market_observations"), dict) else [],
+                "first_party_page_fetched": first_party_status == "FETCHED",
+                "first_party_activity_findings": (
+                    len(liquidity.get("findings", []))
+                    + len(hft.get("findings", []))
+                    + len(payment.get("findings", []))
+                ),
+                "cex_orderbook_unverified": (
+                    (candidate.get("market_observations") or {}).get("cex_asset_mapping_status")
+                    == "SYMBOL_ONLY_UNVERIFIED"
+                ) if isinstance(candidate.get("market_observations"), dict) else False,
+                "cex_orderbook_review_context": (
+                    (candidate.get("market_observations") or {}).get("cex_orderbook_snapshots", [])
+                    if isinstance(candidate.get("market_observations"), dict) else []
+                ),
+                "contact_channels_found": len(deduplicated_contacts),
+            },
             "prospect_status": prospect_status,
             "review_status": "UNREVIEWED", "qualification_usable": False,
             "qualification_effect": "NONE", "outreach_sent": False,
@@ -421,11 +481,15 @@ def research_token_project_prospects(
         for code in project.get("market_signal_codes", []):
             market_signal_counts[code] = market_signal_counts.get(code, 0) + 1
         if project["prospect_status"] != "REVIEWABLE_PROSPECT":
-            reason = (
-                "NO_MARKET_GAP_SIGNAL"
-                if not project.get("market_signal_codes")
-                else "MARKET_SIGNALS_DID_NOT_MEET_SERVICE_MAPPING"
-            )
+            coverage = project.get("research_coverage", {})
+            if coverage.get("market_data_available") is False and coverage.get("first_party_page_fetched") is False:
+                reason = "INSUFFICIENT_MARKET_AND_FIRST_PARTY_DATA"
+            elif not project.get("market_signal_codes") and not coverage.get("first_party_activity_findings"):
+                reason = "NO_RELEVANT_SIGNAL_OBSERVED_IN_AVAILABLE_EVIDENCE"
+            elif project.get("market_signal_codes"):
+                reason = "MARKET_SIGNAL_DID_NOT_MEET_SERVICE_REVIEW_RULE"
+            else:
+                reason = "ACTIVITY_FOUND_BUT_NOT_ENOUGH_FOR_SERVICE_FIT"
             no_opportunity_reason_counts[reason] = no_opportunity_reason_counts.get(reason, 0) + 1
     for prospect in prospects:
         for opportunity in prospect["service_opportunities"]:
@@ -447,6 +511,13 @@ def research_token_project_prospects(
         "service_opportunity_counts": opportunity_counts,
         "market_signal_counts": market_signal_counts,
         "no_opportunity_reason_counts": no_opportunity_reason_counts,
+        "research_coverage_counts": {
+            "with_market_data": sum(bool(item.get("research_coverage", {}).get("market_data_available")) for item in projects),
+            "with_first_party_page": sum(bool(item.get("research_coverage", {}).get("first_party_page_fetched")) for item in projects),
+            "with_first_party_activity_findings": sum(bool(item.get("research_coverage", {}).get("first_party_activity_findings")) for item in projects),
+            "with_unverified_cex_orderbook_context": sum(bool(item.get("research_coverage", {}).get("cex_orderbook_unverified")) for item in projects),
+            "with_public_contact_candidates": sum(bool(item.get("public_contacts")) for item in projects),
+        },
         "projects": projects,
         "prospects": prospects,
         "errors": errors,
