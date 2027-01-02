@@ -382,6 +382,7 @@ def test_market_history_report_prioritizes_volume_and_shows_descriptive_variabil
                     "maximum_value": "1200",
                     "median_value": "1000",
                     "unit": "USD",
+                    "coefficient_of_variation_pct": 12.0,
                     "observations": [],
                     "freshness_statuses": ["FRESH"],
                 },
@@ -407,6 +408,7 @@ def test_market_history_report_prioritizes_volume_and_shows_descriptive_variabil
     tvl_position = message.index("dex_pool_tvl_usd")
     assert volume_position < tvl_position
     assert "Volume variability (coefficient of variation): 18.50%" in message
+    assert "Observed variability (coefficient of variation): 12.00%" in message
     assert "consistency grade" not in message.casefold()
 
 
