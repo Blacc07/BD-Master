@@ -14,7 +14,7 @@ DIMENSION_PATTERNS = {
     "tokenomics": r"\b(?:tokenomics|token allocation|total supply|circulating supply|vesting schedule|token distribution)\b",
     "fdv": r"\b(?:FDV|fully diluted valuation)\b",
     "compliance_team": r"\b(?:compliance|regulatory|AML|KYC|legal counsel|security audit|audited by|founder|team|leadership|advisor)\b",
-    "market_maker_readiness": r"\b(?:market maker|market making|liquidity provider|exchange listing|listing partner)\b",
+    "market_maker_readiness": r"\b(?:market maker|market making|liquidity provider)\b",
     "budget": r"\b(?:budget of|budget:|allocated \$|market making budget|liquidity budget|procurement budget)\b",
     "community_usage": r"\b(?:active users|monthly active users|daily active users|transactions per day|monthly transactions|community members)\b",
 }
