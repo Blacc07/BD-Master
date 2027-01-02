@@ -209,43 +209,45 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
     else:
         new_signal_ids = set(signal_ids)
 
-    connection.executescript("""
-        CREATE TABLE IF NOT EXISTS new_company_candidates (
-            candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            signal_id TEXT NOT NULL REFERENCES discovery_signals(signal_id),
-            pipeline TEXT NOT NULL, source_url TEXT NOT NULL,
-            candidate_domain TEXT NOT NULL, matched_text TEXT NOT NULL,
-            match_method TEXT NOT NULL CHECK(match_method='EXPLICIT_DOMAIN_TEXT_MENTION'),
-            status TEXT NOT NULL CHECK(status='DOMAIN_MENTION_CANDIDATE'),
-            review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
-            qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable=0),
-            created_at TEXT NOT NULL, UNIQUE(signal_id,candidate_domain)
-        );
-        CREATE INDEX IF NOT EXISTS idx_new_company_candidates_domain
-        ON new_company_candidates(candidate_domain,pipeline,candidate_id);
-    """)
-    now = datetime.now(timezone.utc).isoformat()
-    with connection:
-        for item in candidates:
-            cursor = connection.execute("""
-                INSERT OR IGNORE INTO new_company_candidates(
-                    signal_id,pipeline,source_url,candidate_domain,matched_text,
-                    match_method,status,review_status,qualification_usable,created_at
-                ) VALUES(?,?,?,?,?,'EXPLICIT_DOMAIN_TEXT_MENTION',
-                         'DOMAIN_MENTION_CANDIDATE','UNREVIEWED',0,?)
-            """, (item["signal_id"], item["pipeline"], item["source_url"],
-                  item["candidate_domain"], item["matched_text"], now))
-            if cursor.rowcount:
-                inserted_candidates += 1
-                if persist:
-                    connection.execute("""
-                        INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
-                        VALUES(?,?,?,?,?)
-                    """, (item["signal_id"], "new_company_search_domain_candidate_saved", actor,
-                          json.dumps({"candidate_domain": item["candidate_domain"],
-                                      "source_url": item["source_url"],
-                                      "pipeline": item["pipeline"],
-                                      "qualification_usable": False}, sort_keys=True), now))
+    if persist:
+        connection.executescript("""
+            CREATE TABLE IF NOT EXISTS new_company_candidates (
+                candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                signal_id TEXT NOT NULL REFERENCES discovery_signals(signal_id),
+                pipeline TEXT NOT NULL, source_url TEXT NOT NULL,
+                candidate_domain TEXT NOT NULL, matched_text TEXT NOT NULL,
+                match_method TEXT NOT NULL CHECK(match_method='EXPLICIT_DOMAIN_TEXT_MENTION'),
+                status TEXT NOT NULL CHECK(status='DOMAIN_MENTION_CANDIDATE'),
+                review_status TEXT NOT NULL DEFAULT 'UNREVIEWED' CHECK(review_status='UNREVIEWED'),
+                qualification_usable INTEGER NOT NULL DEFAULT 0 CHECK(qualification_usable=0),
+                created_at TEXT NOT NULL, UNIQUE(signal_id,candidate_domain)
+            );
+            CREATE INDEX IF NOT EXISTS idx_new_company_candidates_domain
+            ON new_company_candidates(candidate_domain,pipeline,candidate_id);
+        """)
+        now = datetime.now(timezone.utc).isoformat()
+        with connection:
+            for item in candidates:
+                cursor = connection.execute("""
+                    INSERT OR IGNORE INTO new_company_candidates(
+                        signal_id,pipeline,source_url,candidate_domain,matched_text,
+                        match_method,status,review_status,qualification_usable,created_at
+                    ) VALUES(?,?,?,?,?,'EXPLICIT_DOMAIN_TEXT_MENTION',
+                             'DOMAIN_MENTION_CANDIDATE','UNREVIEWED',0,?)
+                """, (item["signal_id"], item["pipeline"], item["source_url"],
+                      item["candidate_domain"], item["matched_text"], now))
+                if cursor.rowcount:
+                    inserted_candidates += 1
+                    if persist:
+                        connection.execute("""
+                            INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                            VALUES(?,?,?,?,?)
+                        """, (item["signal_id"], "new_company_search_domain_candidate_saved", actor,
+                              json.dumps({"candidate_domain": item["candidate_domain"],
+                                          "source_url": item["source_url"],
+                                          "pipeline": item["pipeline"],
+                                          "qualification_usable": False}, sort_keys=True), now))
+
     connection.close()
     return {
         "run_mode": "PERSIST" if persist else "DRY_RUN",
