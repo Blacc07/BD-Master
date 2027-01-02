@@ -179,7 +179,13 @@ def _call_telegram_api(method: str, bot_token: str, payload: dict | None = None,
         description = error_result.get("description") if isinstance(error_result, dict) else None
         if not isinstance(description, str):
             description = "Telegram returned an unreadable error response"
-        description = " ".join(description.replace(bot_token.strip(), "[redacted]").split())[:200]
+        redactions = [bot_token.strip()]
+        if isinstance(payload, dict):
+            redactions.extend(str(value) for value in payload.values() if isinstance(value, (str, int)))
+        for secret_value in redactions:
+            if secret_value:
+                description = description.replace(secret_value, "[redacted]")
+        description = " ".join(description.split())[:200]
         raise RuntimeError(f"Telegram {method} failed ({code}): {description}") from None
     except (URLError, TimeoutError, OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"Telegram {method} transport failed ({type(exc).__name__})") from None
@@ -188,7 +194,13 @@ def _call_telegram_api(method: str, bot_token: str, payload: dict | None = None,
         description = result.get("description") if isinstance(result, dict) else None
         if not isinstance(description, str):
             description = "Telegram returned an invalid response"
-        description = " ".join(description.replace(bot_token.strip(), "[redacted]").split())[:200]
+        redactions = [bot_token.strip()]
+        if isinstance(payload, dict):
+            redactions.extend(str(value) for value in payload.values() if isinstance(value, (str, int)))
+        for secret_value in redactions:
+            if secret_value:
+                description = description.replace(secret_value, "[redacted]")
+        description = " ".join(description.split())[:200]
         raise RuntimeError(f"Telegram {method} failed ({code}): {description}")
     return result.get("result") if isinstance(result.get("result"), dict) else {}
 
