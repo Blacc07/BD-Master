@@ -347,3 +347,45 @@ def test_optional_key_providers_run_only_after_explicit_opt_in_and_key_presence(
     )
     assert batch.source_status["coinmarketcap_dex_search:ACM"]["status"] == "OK"
     assert batch.source_status["dextools_hotpairs:ether"]["status"] == "OK"
+
+def test_discover_enriches_exact_token_address_with_official_website_and_public_social_links():
+    address = "0x" + "a" * 40
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if "token-profiles" in url:
+            return [{
+                "chainId": "base", "tokenAddress": address, "name": "Acme", "symbol": "ACM",
+                "url": "https://dexscreener.com/base/pair",
+            }]
+        if "/tokens/v1/base/" in url:
+            return [{
+                "chainId": "base",
+                "baseToken": {"address": address, "name": "Acme", "symbol": "ACM"},
+                "info": {
+                    "websites": [{"url": "https://acme.example"}],
+                    "socials": [
+                        {"platform": "twitter", "handle": "acme"},
+                        {"platform": "telegram", "handle": "acmecommunity"},
+                    ],
+                },
+            }]
+        if "token-boosts" in url:
+            return []
+        return []
+
+    batch = PublicTokenDiscovery(fetch_json=fetch).discover()
+    candidate = batch.candidates[0]
+    assert {"type": "website", "label": None, "url": "https://acme.example"} in candidate["links"]
+    assert {"type": "twitter", "label": None, "url": None, "handle": "acme"} in candidate["links"]
+    assert any("/tokens/v1/base/" in url for url in calls)
+    assert batch.source_status["dexscreener_token_metadata:base"]["status"] == "OK"
+    assert batch.source_status["dexscreener_token_metadata_summary"]["candidates_enriched"] == 1
+
+
+def test_dexscreener_token_metadata_rejects_invalid_address_before_fetch():
+    adapter = PublicTokenDiscovery(fetch_json=lambda url: pytest.fail("invalid address must not trigger a request"))
+    with pytest.raises(ValueError, match="unsupported format"):
+        adapter.dexscreener_token_pairs("base", ["../../unsafe"])
+
