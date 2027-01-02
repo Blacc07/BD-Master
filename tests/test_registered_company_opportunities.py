@@ -318,5 +318,7 @@ def test_registered_company_research_extracts_unreviewed_decision_maker_proof(mo
     assert person["full_name"] == "Jane Example"
     assert person["observed_title"] == "Head of Markets"
     assert person["role_status"] == "UNKNOWN"
+    assert "last_verified_at" not in person
+    assert person["first_observed_at"] == "2027-01-02T10:00:00+00:00"
     assert person["source_url"] == website + "/team"
     assert "Jane Example" in person["source_excerpt"]
