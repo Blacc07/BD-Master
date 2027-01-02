@@ -17,7 +17,7 @@ algorithms or claim that competitors disclose numerical buyer-intent weights.
 | EXPLICIT_NEED | Public need/request language tied to a service |
 | STRONG_TRIGGER | TGE, listing, unlock or funding trigger with relevant commercial context; not a purchase request |
 | INFERRED_NEED | Measured or explicitly described market weakness relevant to a service, without a demonstrated request |
-| HISTORICAL_NEED | Closed, past-tense or stale request |
+| HISTORICAL_NEED | Explicitly closed or past-tense request |
 | NO_DEMONSTRATED_NEED | No relevant need/request/trigger signal in the supplied excerpt |
 
 Keep published_at distinct from retrieved_at. No recency window or age cutoff
@@ -96,7 +96,7 @@ Public RSS and free public-web discovery signals are also classified when
 returned by the discovery CLI and when a company-linked RSS signal is assessed
 for corroboration. RSS publication dates are parsed only when an explicit
 timezone-bearing date is available; web-search results without publication
-metadata retain an UNKNOWN publication date; the signal class is not changed. The
+metadata retain an UNKNOWN publication date; the signal class is not changed.
 title/summary excerpt remains a discovery lead and is not a substitute for
 opening and verifying the underlying publisher article.
 

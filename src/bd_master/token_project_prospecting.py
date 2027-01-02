@@ -109,7 +109,7 @@ def _public_buying_intent_candidates(page: dict | None, *, source_type: str) -> 
     source_url = page.get("source_url")
     if not isinstance(text, str) or not text.strip() or not isinstance(source_url, str):
         return []
-    title = page.get("page_title") or page.get("page_title") or "Official project page"
+    title = page.get("page_title") or page.get("title") or "Official project page"
     retrieved_at = page.get("retrieved_at")
     if not isinstance(retrieved_at, str):
         return []
@@ -118,7 +118,7 @@ def _public_buying_intent_candidates(page: dict | None, *, source_type: str) -> 
         r"inviting proposals|evaluating providers|selecting a provider|replace|replacing|"
         r"replacement|switch(?:ing)? provider|underperforming|dissatisfied|need a market maker|"
         r"liquidity provider|payment gateway|payment processor|crypto payment integration|"
-        r"TGE|token generation event|token launch|exchange listing|token unlock|funding round)\b",
+        r"TGE|token generation event|exchange listing|token unlock|funding round)\b",
         re.IGNORECASE,
     )
     results, seen = [], set()

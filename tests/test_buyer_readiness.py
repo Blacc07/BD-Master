@@ -42,3 +42,12 @@ def test_exchange_listing_alone_does_not_establish_market_maker_readiness():
         "retrieved_at": "2027-01-02T10:00:00+00:00",
     }])
     assert profile["dimensions"]["market_maker_readiness"]["status"] == "UNKNOWN"
+
+
+def test_exchange_listing_alone_is_not_market_maker_readiness():
+    profile = assess_buyer_readiness([{
+        "source_url": "https://project.example/roadmap",
+        "text": "We plan to list on a major exchange.",
+        "retrieved_at": "2027-01-02T10:00:00+00:00",
+    }])
+    assert profile["dimensions"]["market_maker_readiness"]["status"] == "UNKNOWN"

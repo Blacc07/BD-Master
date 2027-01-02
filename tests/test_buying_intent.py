@@ -26,7 +26,7 @@ def test_explicit_need_is_distinct():
 def test_upcoming_tge_is_only_a_trigger():
     assert observe("Our TGE and exchange listing are planned for next month; we are preparing market-making operations.")["classification"] == "STRONG_TRIGGER"
 
-def test_undated_procurement_is_not_misrepresented_as_current():
+def test_undated_procurement_retains_unknown_publication_date():
     item = {"source_url": "https://project.example/news", "source_name": "Project",
             "source_type": "PUBLIC_PROJECT_POST", "excerpt": "We are seeking a market-making partner.",
             "published_at": None, "retrieved_at": "2027-01-02T10:00:00+00:00"}
@@ -43,7 +43,7 @@ def test_old_timestamp_does_not_apply_an_undocumented_recency_cutoff():
     assert result["classification"] == "ACTIVE_PROCUREMENT"
     assert result["publication_date_status"] == "KNOWN"
 
-def test_stale_trigger_is_not_current_opportunity():
+def test_trigger_without_service_context_is_not_current_opportunity():
     result = observe("Our TGE and exchange listing were announced.", published="2026-09-01T10:00:00+00:00")
     assert result["classification"] == "NO_DEMONSTRATED_NEED"
 
@@ -103,7 +103,7 @@ def test_public_rss_signal_with_parseable_publication_date_is_classified():
     assert result["source_type"] == "PUBLIC_RSS_OR_WEB_DISCOVERY"
 
 
-def test_public_web_signal_without_publication_date_stays_undated():
+def test_public_web_signal_without_publication_date_keeps_date_unknown():
     result = classify_discovery_signal({
         "article_url": "https://news.example.org/provider-search",
         "source_name": "Public web search",

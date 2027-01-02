@@ -5,7 +5,7 @@ does not verify the speaker, project attribution, open procurement, or authority
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 import re
@@ -79,8 +79,8 @@ def classify_buying_intent(observation, *, as_of=None):
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("as_of must be timezone-aware")
     now = now.astimezone(timezone.utc)
-    if ((published is not None and published > retrieved + timedelta(minutes=5))
-            or retrieved > now + timedelta(minutes=5)):
+    if ((published is not None and published > retrieved)
+            or retrieved > now):
         raise ValueError("observation timestamps are inconsistent or in the future")
 
     excerpt = " ".join(observation["excerpt"].split())
@@ -152,16 +152,19 @@ def classify_discovery_signal(signal: dict, *, as_of: datetime | None = None) ->
         raise ValueError("discovery signal requires a title and text summary")
     published_raw = signal.get("published_at")
     published = None
-    if isinstance(published_raw, str) and published_raw.strip():
+    if published_raw is not None:
+        if not isinstance(published_raw, str) or not published_raw.strip():
+            raise ValueError("Discovery publication date must be a parseable timezone-aware date")
         try:
             parsed_published = datetime.fromisoformat(published_raw.replace("Z", "+00:00"))
         except ValueError:
             try:
                 parsed_published = parsedate_to_datetime(published_raw)
             except (TypeError, ValueError, OverflowError):
-                parsed_published = None
-        if parsed_published is not None and parsed_published.tzinfo is not None and parsed_published.utcoffset() is not None:
-            published = parsed_published.astimezone(timezone.utc).isoformat()
+                raise ValueError("Discovery publication date is not parseable") from None
+        if parsed_published.tzinfo is None or parsed_published.utcoffset() is None:
+            raise ValueError("Discovery publication date must include a timezone")
+        published = parsed_published.astimezone(timezone.utc).isoformat()
     retrieved_raw = signal.get("observed_at") or signal.get("retrieved_at")
     if isinstance(retrieved_raw, datetime):
         if retrieved_raw.tzinfo is None or retrieved_raw.utcoffset() is None:
@@ -171,9 +174,14 @@ def classify_discovery_signal(signal: dict, *, as_of: datetime | None = None) ->
         retrieved = retrieved_raw
     else:
         raise ValueError("discovery signal requires its actual retrieval timestamp")
-    source_name = signal.get("source_name") or signal.get("publisher") or "Public discovery source"
+    source_name = signal.get("source_name") or signal.get("publisher")
     if not isinstance(source_name, str) or not source_name.strip():
-        source_name = "Public discovery source"
+        try:
+            source_name = urlparse(source_url).hostname
+        except (TypeError, ValueError):
+            source_name = None
+    if not isinstance(source_name, str) or not source_name.strip():
+        raise ValueError("Discovery signal requires a source name or source hostname")
     source_name = source_name.strip()[:200]
     try:
         parsed_source = urlparse(source_url)
