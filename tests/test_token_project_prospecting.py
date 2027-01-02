@@ -261,3 +261,60 @@ def test_payment_activity_is_combined_across_bounded_first_party_pages(monkeypat
     assert prospect["first_party_research"]["related_pages"][0]["source_url"] == "https://example.org/payments"
     assert report["first_party_pages_fetched"] == 2
     assert prospect["qualification_usable"] is False
+
+
+def test_first_party_hft_activity_is_mapped_to_review_only_service_fit():
+    opportunities = research._service_opportunities(
+        {"signals": []},
+        {"findings": []},
+        {"potential_crypto_payment_integration_fit": False},
+        {"source_url": "https://example.org/markets", "page_title": "Markets",
+         "retrieved_at": "2027-01-02T10:00:00+00:00", "findings": [
+            {"activity_category": "HIGH_FREQUENCY_TRADING",
+             "activity_phrase": "high-frequency trading",
+             "excerpt": "We operate high-frequency trading infrastructure."},
+            {"activity_category": "MARKET_MAKING",
+             "activity_phrase": "market making",
+             "excerpt": "We provide market making."},
+            {"activity_category": "PROPRIETARY_TRADING",
+             "activity_phrase": "proprietary trading",
+             "excerpt": "We run proprietary trading strategies."},
+         ]},
+    )
+    assert [item["service"] for item in opportunities] == [
+        "HFT_EXECUTION_INFRASTRUCTURE_REVIEW",
+        "MARKET_MAKING_AND_LIQUIDITY_MANAGEMENT",
+    ]
+    assert all(item["severity"] == "ACTIVITY_FIT_REVIEW" for item in opportunities)
+    assert all(item["qualification_usable"] is False for item in opportunities)
+    assert all(item["qualification_effect"] == "NONE" for item in opportunities)
+    assert all(item["human_review_required"] is True for item in opportunities)
+    assert opportunities[0]["source_url"] == "https://example.org/markets"
+    assert "does not establish a weakness" in opportunities[0]["interpretation"]
+
+
+def test_project_report_explains_insufficient_evidence_and_coverage(monkeypatch):
+    candidate = _candidate()
+    candidate["market_observations"] = {}
+    monkeypatch.setattr(research, "detect_market_gap_signals", lambda *a, **k: {"signals": []})
+    monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: {
+        "source_url": "https://example.org/", "page_title": "Example",
+        "text": "A protocol.", "retrieved_at": "2027-01-02T10:00:00+00:00",
+    })
+    monkeypatch.setattr(research, "detect_liquidity_need_candidate", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_hft_first_party_observation", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_crypto_payment_first_party_observation", lambda *a, **k: {
+        "potential_crypto_payment_integration_fit": False, "findings": [],
+    })
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda *a, **k: {
+        "pages": {"market_activity": [], "payment_infrastructure": []}
+    })
+    report = research.research_token_project_prospects([candidate])
+    project = report["projects"][0]
+    assert report["prospect_count"] == 0
+    assert report["no_opportunity_reason_counts"] == {
+        "NO_RELEVANT_SIGNAL_OBSERVED_IN_AVAILABLE_EVIDENCE": 1
+    }
+    assert report["research_coverage_counts"]["with_first_party_page"] == 1
+    assert project["research_coverage"]["first_party_page_fetched"] is True
+    assert project["research_coverage"]["market_data_available"] is False

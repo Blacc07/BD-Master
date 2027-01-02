@@ -26,8 +26,13 @@ def format_prospect_message(prospect: dict) -> str:
     ]
     for item in prospect.get("service_opportunities", [])[:6]:
         lines.append(f"- Service: {item.get('service', 'Review required')}")
+        lines.append(f"  Finding class: {item.get('finding_class', 'REVIEW_REQUIRED')}")
         lines.append(f"  Signal: {item.get('signal_code', 'Not specified')}")
         lines.append(f"  Evidence: {item.get('evidence', 'See source report')}")
+        if item.get("interpretation"):
+            lines.append(f"  Interpretation: {item['interpretation']}")
+        if item.get("source_url"):
+            lines.append(f"  Evidence page: {item['source_url']}")
         if item.get("observed_value") is not None:
             lines.append(f"  Observed: {item['observed_value']}")
         if item.get("threshold"):
