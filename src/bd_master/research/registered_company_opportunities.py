@@ -377,7 +377,6 @@ def _assemble_company_service_prospect_report(
         },
         "pages_attempted": sum(company.get("pages_attempted", 0) for company in service_report["companies"]),
         "pages_fetched": sum(company.get("pages_fetched", 0) for company in service_report["companies"]),
-        "priority_score_meaning": service_report["priority_score_meaning"],
         "qualification_effect": "NONE",
     }
     unified["contact_research"] = {
