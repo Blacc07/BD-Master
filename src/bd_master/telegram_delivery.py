@@ -62,6 +62,17 @@ def format_prospect_message(prospect: dict) -> str:
             for band in (50, 100, 200):
                 value = snapshot.get(f"total_quote_notional_within_{band}bps")
                 lines.append(f"  Two-sided depth within {band} bps: {value if value is not None else 'Unknown'} quote units")
+            estimate = snapshot.get("slippage_estimates", {})
+            if isinstance(estimate, dict) and estimate.get("status") in {"ESTIMATED", "PARTIAL"}:
+                buy = estimate.get("buy", {})
+                sell = estimate.get("sell", {})
+                lines.append(
+                    f"  Slippage at {estimate.get('trade_notional_quote')} {estimate.get('quote_asset', 'quote units')}: "
+                    f"buy {buy.get('slippage_bps_vs_mid', 'Unknown')} bps; "
+                    f"sell {sell.get('slippage_bps_vs_mid', 'Unknown')} bps ({estimate.get('status')})"
+                )
+            else:
+                lines.append("  Slippage estimate: UNKNOWN — no explicit trade notional supplied.")
             lines.append(f"  Observed: {snapshot.get('observed_at', 'Unknown')}")
             lines.append(f"  Source: {snapshot.get('source_url', 'Not available')}")
         lines.append("These symbol-based snapshots are unverified context, not issuer-owned trading activity or qualification evidence.")
@@ -106,17 +117,26 @@ def format_prospect_message(prospect: dict) -> str:
         lines.extend(["", "30-DAY MARKET HISTORY", "No stored exact-asset history found; this is UNKNOWN, not zero."])
     venue_context = market_profile.get("venue_concentration", {}) if isinstance(market_profile, dict) else {}
     slippage_context = market_profile.get("slippage_estimates", {}) if isinstance(market_profile, dict) else {}
+    snapshot_slippage_available = any(
+        isinstance(item, dict)
+        and isinstance(item.get("slippage_estimates"), dict)
+        and item["slippage_estimates"].get("status") in {"ESTIMATED", "PARTIAL"}
+        for item in snapshots if isinstance(snapshots, list)
+    )
     lines.extend(["", "VENUE CONCENTRATION AND SLIPPAGE"])
     lines.append(
         "Venue concentration: "
         f"{venue_context.get('status', 'UNKNOWN')} — "
         f"{venue_context.get('reason', 'Comparable verified cross-venue data not available.')}"
     )
-    lines.append(
-        "Slippage estimates: "
-        f"{slippage_context.get('status', 'UNKNOWN')} — "
-        f"{slippage_context.get('reason', 'Trade notional and verified executable order book not supplied.')}"
-    )
+    if snapshot_slippage_available:
+        lines.append("Slippage estimates: available for explicitly supplied quote notionals; CEX symbol attribution remains unverified.")
+    else:
+        lines.append(
+            "Slippage estimates: "
+            f"{slippage_context.get('status', 'UNKNOWN')} — "
+            f"{slippage_context.get('reason', 'Trade notional and verified executable order book not supplied.')}"
+        )
 
     readiness = prospect.get("buyer_readiness", {})
     dimensions = readiness.get("dimensions", {}) if isinstance(readiness, dict) else {}
