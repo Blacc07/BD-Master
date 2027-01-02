@@ -379,3 +379,28 @@ def test_token_project_dossier_includes_exact_asset_market_history():
     assert profile["metric_groups"][0]["sample_count"] == 1
     assert profile["metric_groups"][0]["coefficient_of_variation_pct"] is None
     assert profile["qualification_effect"] == "NONE"
+
+
+
+def test_first_party_hft_need_is_extracted_and_classified_separately():
+    signals = research._public_buying_intent_candidates({
+        "source_url": "https://example.org/markets",
+        "page_title": "Markets",
+        "text": "We need low-latency execution infrastructure for high-frequency trading.",
+        "retrieved_at": "2027-01-02T10:00:00+00:00",
+    }, source_type="FIRST_PARTY_PROJECT_RESEARCH_PAGE")
+    assert signals
+    assert signals[0]["classification"] == "EXPLICIT_NEED"
+    assert signals[0]["service"] == "hft"
+
+
+def test_first_party_weak_orderbook_excerpt_is_extracted_as_inferred_need():
+    signals = research._public_buying_intent_candidates({
+        "source_url": "https://example.org/markets",
+        "page_title": "Markets",
+        "text": "The token has thin order-book liquidity across venues.",
+        "retrieved_at": "2027-01-02T10:00:00+00:00",
+    }, source_type="FIRST_PARTY_PROJECT_RESEARCH_PAGE")
+    assert signals
+    assert signals[0]["classification"] == "INFERRED_NEED"
+    assert signals[0]["service"] == "cex_dex_liquidity"
