@@ -37,6 +37,21 @@ def format_prospect_message(prospect: dict) -> str:
             lines.append(f"  Observed: {item['observed_value']}")
         if item.get("threshold"):
             lines.append(f"  Threshold: {item['threshold']}")
+    market_observations = prospect.get("market_observations", {})
+    snapshots = market_observations.get("cex_orderbook_snapshots", []) if isinstance(market_observations, dict) else []
+    if snapshots:
+        lines.extend(["", "PUBLIC CEX ORDER-BOOK SNAPSHOTS — SYMBOL MAPPING UNVERIFIED"])
+        for snapshot in snapshots[:3]:
+            if not isinstance(snapshot, dict):
+                continue
+            lines.append(f"- Venue/pair: {snapshot.get('exchange', 'Unknown')} / {snapshot.get('symbol', 'Unknown')}")
+            lines.append(f"  Spread: {snapshot.get('spread_bps', 'Unknown')} bps")
+            for band in (50, 100, 200):
+                value = snapshot.get(f"total_quote_notional_within_{band}bps")
+                lines.append(f"  Two-sided depth within {band} bps: {value if value is not None else 'Unknown'} quote units")
+            lines.append(f"  Observed: {snapshot.get('observed_at', 'Unknown')}")
+            lines.append(f"  Source: {snapshot.get('source_url', 'Not available')}")
+        lines.append("These symbol-based snapshots are unverified context, not issuer-owned trading activity or qualification evidence.")
     intent_signals = prospect.get("buying_intent_signals", [])
     if intent_signals:
         lines.extend(["", "PUBLIC BUYING-INTENT EVIDENCE — REVIEW ONLY"])
