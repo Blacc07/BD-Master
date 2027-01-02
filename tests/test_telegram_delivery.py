@@ -238,3 +238,19 @@ def test_prospect_message_separates_buying_intent_from_market_weakness():
     assert "UNDATED_NEEDS_REVIEW" in message
     assert "Unknown — recency cannot be confirmed" in message
     assert "do not qualify a lead" in message
+
+
+def test_prospect_message_marks_decision_maker_candidates_unverified():
+    message = delivery.format_prospect_message({
+        "project_name": "Example",
+        "decision_maker_candidates": [{
+            "full_name": "Jane Example",
+            "observed_title": "Head of Markets",
+            "role_status": "UNKNOWN",
+            "decision_authority_status": "UNKNOWN",
+            "source_url": "https://example.org/team",
+        }],
+    })
+    assert "PUBLIC DECISION-MAKER CANDIDATES — UNVERIFIED" in message
+    assert "Jane Example — Head of Markets" in message
+    assert "Role status: UNKNOWN; authority: UNKNOWN" in message
