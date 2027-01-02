@@ -288,7 +288,7 @@ def research_token_project_prospects(
 
     for candidate in selected:
         name, website = _project_name(candidate), _project_url(candidate)
-        network_id = candidate.get("chain_id") or candidate.get("network_id")
+        network_id = candidate.get("network_id") or candidate.get("chain_id")
         network_id = canonical_network_id(str(network_id or "UNKNOWN"))
         asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
         history_key = f"{network_id}|{asset_identifier}" if asset_identifier else ""
