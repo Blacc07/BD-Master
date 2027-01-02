@@ -155,7 +155,7 @@ def classify_buying_intent(observation, *, as_of=None):
         r"no longer seeking|position filled|selected a provider)\b", re.I,
     )
     historical_request = closed and (
-        related_to_service(strong_procurement, max_gap=200, same_sentence=True)
+        related_to_service(strong_procurement, same_sentence=True)
         or related_to_service(generic_procurement, same_sentence=True)
         or related_to_service(REPLACEMENT, same_sentence=True)
         or related_to_service(NEED, same_sentence=True)
