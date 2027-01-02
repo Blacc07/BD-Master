@@ -97,9 +97,13 @@ def test_web_search_domains_enter_first_party_research_queue_without_qualificati
     class Provider:
         def search(self, query, limit):
             return [
-                {"title": "Acme Exchange expands perpetual futures markets",
+                {"title": "Acme Exchange seeks a market maker",
                  "url": "https://acmeexchange.example/markets",
-                 "snippet": "Digital asset exchange order book and execution expansion.",
+                 "snippet": "Acme Exchange is seeking a market maker for its spot order book.",
+                 "source": "DuckDuckGo HTML"},
+                {"title": "Public project request",
+                 "url": "https://x.com/acme/status/123",
+                 "snippet": "We are seeking a market maker for the Acme Exchange listing.",
                  "source": "DuckDuckGo HTML"},
                 {"title": "Industry coverage",
                  "url": "https://coindesk.com/story",
@@ -113,6 +117,9 @@ def test_web_search_domains_enter_first_party_research_queue_without_qualificati
     )
     assert result["candidate_count"] == 1
     assert result["new_candidates_persisted"] == 1
+    assert result["buying_intent_signal_count"] == 2
+    assert result["new_buying_intent_signal_count"] == 2
+    assert len(result["new_buying_intent_signals"]) == 2
     candidate = result["candidates"][0]
     assert candidate["candidate_domain"] == "acmeexchange.example"
     assert candidate["qualification_usable"] is False
@@ -129,7 +136,17 @@ def test_web_search_domains_enter_first_party_research_queue_without_qualificati
     assert row == (
         "acmeexchange.example", "https://acmeexchange.example/markets", "UNREVIEWED", 0,
     )
-    assert signal_count == 2
+    assert signal_count == 3
+
+    repeated = scan_web_search(
+        db, pipeline="market_making_hft", persist=True,
+        max_queries=1, provider=Provider(),
+    )
+    assert repeated["new_signals_persisted"] == 0
+    assert repeated["new_candidates_persisted"] == 0
+    assert repeated["new_buying_intent_signal_count"] == 0
+    assert repeated["new_buying_intent_signals"] == []
+    assert repeated["buying_intent_signal_count"] == 2
 
 
 
