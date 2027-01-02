@@ -10,12 +10,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping
 
-# Exact review outputs produced by the scheduled discovery workflow.
+# Exact review outputs produced by the identity-free daily-discovery workflow.
 REPORT_FILES = (
     "token-discovery-run-report.json",
     "telegram-delivery-report.json",
-    "company-domain-prospect-report.json",
-    "company-telegram-delivery-report.json",
     "multichain-prospect-dossiers.jsonl",
     "multichain-run-report.json",
 )
