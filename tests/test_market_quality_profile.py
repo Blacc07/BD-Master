@@ -129,3 +129,17 @@ def test_stale_freshness_is_preserved_for_in_window_historical_observations():
     assert profile["history_available"] is True
     assert profile["metric_groups"][0]["freshness_statuses"] == ["STALE"]
     assert profile["metric_groups"][0]["sample_count"] == 1
+
+
+def test_liquidity_depth_and_spread_metrics_also_report_descriptive_variability():
+    profile = build_market_quality_profile([
+        row("cex_depth_100bps_quote_notional", "binance", 100_000, 20, unit="USDT"),
+        row("cex_depth_100bps_quote_notional", "binance", 120_000, 25, unit="USDT"),
+        row("cex_depth_100bps_quote_notional", "binance", 80_000, 31, unit="USDT"),
+        row("cex_spread_bps", "binance", 12, 20, unit="bps"),
+        row("cex_spread_bps", "binance", 18, 25, unit="bps"),
+    ], network_id=NETWORK, asset_identifier=ASSET, as_of=AS_OF)
+    depth = next(item for item in profile["metric_groups"] if item["metric_name"] == "cex_depth_100bps_quote_notional")
+    spread = next(item for item in profile["metric_groups"] if item["metric_name"] == "cex_spread_bps")
+    assert depth["coefficient_of_variation_pct"] > 0
+    assert spread["coefficient_of_variation_pct"] > 0
