@@ -81,7 +81,7 @@ def test_company_report_aggregates_only_verified_token_attribution_and_requires_
     assert company["company_prospect_status"] == "MARKET_GAP_RESEARCH_CANDIDATE"
     assert company["matched_service_opportunities"] == ["LIQUIDITY_TURNOVER_CONTEXT_REQUIRES_REVIEW"]
     assert company["contact_channel_count"] == 1
-    assert company["decision_maker_required"] is False
+    assert company["decision_maker_required"] is True
     assert company["decision_maker_found"] is False
     assert company["market_gap_research_candidate_count"] == 1
     assert company["market_gap_evidence"][0]["primary_pair"]["pair_url"] == (
@@ -140,9 +140,6 @@ def test_activity_based_service_fit_and_contact_are_aggregated_without_procureme
             "payment_platform_activity_observed": True,
             "crypto_payment_support_not_observed_in_reviewed_pages": True,
             "service_provider_or_competitor_candidate": False,
-            "research_priority_score": 40,
-            "research_priority_band": "MEDIUM",
-            "research_priority_reason": "B2B payment platform with support not observed in reviewed pages.",
             "qualification_usable": False,
             "qualification_effect": "NONE",
         }],
@@ -167,7 +164,7 @@ def test_activity_based_service_fit_and_contact_are_aggregated_without_procureme
     assert company["matched_service_opportunities"] == [
         "CRYPTO_PAYMENT_SUPPORT_NOT_OBSERVED_REQUIRES_REVIEW", "PAYMENT_PLATFORM_ACTIVITY",
     ]
-    assert company["service_research_priority_score"] == 40
+    assert "service_research_priority_score" not in company
     assert company["priority_score"] == 0
     assert company["priority_score_basis"].startswith("TOKEN_MARKET_GAP_TRIAGE_SCORE_ONLY")
     assert company["contact_channel_count"] == 1
@@ -190,8 +187,6 @@ def test_unified_report_surfaces_first_party_liquidity_quality_weakness_as_unrev
                 "retrieved_at": "2026-12-30T12:00:00+00:00",
             }],
             "service_provider_or_competitor_candidate": False,
-            "research_priority_score": 60,
-            "research_priority_band": "HIGH",
         }],
     }]
     report = build_company_prospect_report([], service_opportunity_reports=service_reports)
@@ -211,11 +206,40 @@ def test_existing_service_provider_is_not_promoted_as_a_payment_integration_cand
             "payment_platform_activity_observed": True,
             "crypto_payment_support_observed": True,
             "service_provider_or_competitor_candidate": True,
-            "research_priority_score": 10,
-            "research_priority_band": "LOW",
         }],
     }]
     report = build_company_prospect_report([], service_opportunity_reports=service_reports)
     company = report["companies"][0]
     assert company["company_prospect_status"] == "SERVICE_PROVIDER_OR_COMPETITOR_RESEARCH"
     assert "EXISTING_CRYPTO_PAYMENT_PROVIDER" in company["matched_service_opportunities"]
+
+
+
+def test_company_prospect_report_retains_unverified_decision_maker_candidates():
+    service_reports = [{
+        "companies": [{
+            "company_name": "Example Protocol",
+            "official_website": "https://example.org",
+            "decision_maker_required": True,
+            "decision_maker_found": False,
+            "decision_maker_candidates": [{
+                "full_name": "Jane Example",
+                "observed_title": "Head of Markets",
+                "role_status": "UNKNOWN",
+                "decision_authority_status": "UNKNOWN",
+                "source_excerpt": "Jane Example — Head of Markets",
+                "source_url": "https://example.org/team",
+            }],
+            "decision_maker_candidate_count": 1,
+            "activity_based_service_fit_candidate": True,
+            "service_provider_or_competitor_candidate": False,
+            "qualification_usable": False,
+            "qualification_effect": "NONE",
+        }],
+    }]
+    report = build_company_prospect_report([], service_opportunity_reports=service_reports)
+    company = report["companies"][0]
+    assert company["decision_maker_required"] is True
+    assert company["decision_maker_found"] is False
+    assert company["decision_maker_candidate_count"] == 1
+    assert company["decision_maker_candidates"][0]["source_url"] == "https://example.org/team"
