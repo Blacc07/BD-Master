@@ -141,7 +141,7 @@ def classify_buying_intent(observation, *, as_of=None):
     replacement = related_to_service(REPLACEMENT, same_sentence=True)
     need = related_to_service(NEED, same_sentence=True)
     trigger = related_to_service(TRIGGER, max_gap=200, same_sentence=True)
-    closed = related_to_service(CLOSED, max_gap=40)
+    closed = related_to_service(CLOSED, max_gap=40, same_sentence=True)
     market_weakness = bool(MARKET_WEAKNESS.search(excerpt))
 
     if service and closed and (procurement or replacement or need):
