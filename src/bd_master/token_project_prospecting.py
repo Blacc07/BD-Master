@@ -135,6 +135,8 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
             "severity": "REVIEW",
             "evidence": finding.get("excerpt"),
             "source_url": finding.get("source_url"),
+            "page_title": finding.get("page_title"),
+            "retrieved_at": finding.get("retrieved_at"),
             "source_type": "FIRST_PARTY_MARKET_QUALITY_STATEMENT",
             "human_review_required": True,
             "qualification_usable": False, "qualification_effect": "NONE",
@@ -164,9 +166,9 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
             "severity": "ACTIVITY_FIT_REVIEW",
             "evidence": finding.get("excerpt"),
             "activity_phrase": finding.get("activity_phrase"),
-            "source_url": hft_activity.get("source_url"),
-            "page_title": hft_activity.get("page_title"),
-            "retrieved_at": hft_activity.get("retrieved_at"),
+            "source_url": finding.get("source_url") or hft_activity.get("source_url"),
+            "page_title": finding.get("page_title") or hft_activity.get("page_title"),
+            "retrieved_at": finding.get("retrieved_at") or hft_activity.get("retrieved_at"),
             "source_type": "FIRST_PARTY_ACTIVITY",
             "interpretation": (
                 "The official page explicitly describes related trading/liquidity activity. "
@@ -297,11 +299,29 @@ def research_token_project_prospects(
                                 market_liquidity = detect_liquidity_need_candidate(
                                     related_observation, official_website=website,
                                 )
-                                liquidity["findings"].extend(market_liquidity.get("findings", []))
+                                liquidity["findings"].extend([
+                                    {
+                                        **finding,
+                                        "source_url": related_observation.get("source_url"),
+                                        "page_title": related_observation.get("page_title"),
+                                        "retrieved_at": related_observation.get("retrieved_at"),
+                                    }
+                                    for finding in market_liquidity.get("findings", [])
+                                    if isinstance(finding, dict)
+                                ])
                                 market_hft = assess_hft_first_party_observation(
                                     related_observation, official_website=website,
                                 )
-                                hft["findings"].extend(market_hft.get("findings", []))
+                                hft["findings"].extend([
+                                    {
+                                        **finding,
+                                        "source_url": related_observation.get("source_url"),
+                                        "page_title": related_observation.get("page_title"),
+                                        "retrieved_at": related_observation.get("retrieved_at"),
+                                    }
+                                    for finding in market_hft.get("findings", [])
+                                    if isinstance(finding, dict)
+                                ])
                             else:
                                 payment_assessments.append(
                                     assess_crypto_payment_first_party_observation(
