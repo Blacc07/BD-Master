@@ -147,9 +147,20 @@ def classify_buying_intent(observation, *, as_of=None):
     need = related_to_service(NEED, same_sentence=True, exclude_closed=True)
     trigger = related_to_service(TRIGGER, max_gap=200, same_sentence=True)
     closed = related_to_service(CLOSED, max_gap=40, same_sentence=True)
+    historical_action = re.compile(
+        r"\\b(?:previously sought|had requested|were seeking|was seeking|"
+        r"no longer seeking|position filled|selected a provider)\\b", re.I,
+    )
+    historical_request = closed and (
+        related_to_service(strong_procurement, max_gap=200, same_sentence=True)
+        or related_to_service(generic_procurement, same_sentence=True)
+        or related_to_service(REPLACEMENT, same_sentence=True)
+        or related_to_service(NEED, same_sentence=True)
+        or related_to_service(historical_action, max_gap=40, same_sentence=True)
+    )
     market_weakness = bool(MARKET_WEAKNESS.search(excerpt))
 
-    if service and closed and not (procurement or replacement or need):
+    if service and historical_request and not (procurement or replacement or need):
         classification = "HISTORICAL_NEED"
     elif service and replacement:
         classification = "PROVIDER_REPLACEMENT"
