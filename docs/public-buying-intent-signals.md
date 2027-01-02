@@ -112,8 +112,9 @@ Three samples spanning at least seven days are required before the volume
 history is labelled MEASURABLE; otherwise it remains INSUFFICIENT_HISTORY.
 
 No venue metrics are combined. DEX AMM TVL is not added to CEX order-book
-depth, quote currencies remain explicit, and missing or stale observations
-remain unknown/excluded rather than zero. This profile is descriptive and has
+depth, quote currencies remain explicit, unavailable observations are excluded, and
+missing values remain unknown rather than zero. Historical samples with a STALE
+freshness flag remain in-window observations and retain that flag. This profile is descriptive and has
 no qualification effect. If the local database is absent or has no exact-asset
 history, the dossier states that the history is unavailable rather than
 pretending a zero-volume result.
