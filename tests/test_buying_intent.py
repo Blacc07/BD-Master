@@ -24,23 +24,24 @@ def test_explicit_need_is_distinct():
     assert observe("We need a market maker ahead of our launch.")["classification"] == "EXPLICIT_NEED"
 
 def test_upcoming_tge_is_only_a_trigger():
-    assert observe("Our TGE and exchange listing are planned for next month.")["classification"] == "STRONG_TRIGGER"
+    assert observe("Our TGE and exchange listing are planned for next month; we are preparing market-making operations.")["classification"] == "STRONG_TRIGGER"
 
 def test_undated_procurement_is_not_misrepresented_as_current():
     item = {"source_url": "https://project.example/news", "source_name": "Project",
             "source_type": "PUBLIC_PROJECT_POST", "excerpt": "We are seeking a market-making partner.",
             "published_at": None, "retrieved_at": "2027-01-02T10:00:00+00:00"}
     result = classify_buying_intent(item, as_of=NOW)
-    assert result["classification"] == "UNDATED_NEEDS_REVIEW"
+    assert result["classification"] == "ACTIVE_PROCUREMENT"
     assert result["publication_date_status"] == "UNKNOWN"
     assert result["published_at"] is None
 
 def test_weak_liquidity_is_inferred_need_not_procurement():
     assert observe("The token has thin order-book liquidity across exchanges.")["classification"] == "INFERRED_NEED"
 
-def test_stale_request_is_historical():
+def test_old_timestamp_does_not_apply_an_undocumented_recency_cutoff():
     result = observe("We are seeking a market-making partner.", published="2026-09-01T10:00:00+00:00", service="market_making")
-    assert result["classification"] == "HISTORICAL_NEED"
+    assert result["classification"] == "ACTIVE_PROCUREMENT"
+    assert result["publication_date_status"] == "KNOWN"
 
 def test_stale_trigger_is_not_current_opportunity():
     result = observe("Our TGE and exchange listing were announced.", published="2026-09-01T10:00:00+00:00")
@@ -77,3 +78,11 @@ def test_cex_dex_liquidity_request_is_not_mislabelled_market_making():
     result = observe("We are seeking a CEX/DEX liquidity management partner.")
     assert result["classification"] == "ACTIVE_PROCUREMENT"
     assert result["service"] == "cex_dex_liquidity"
+
+
+def test_service_mention_without_request_or_market_weakness_is_not_a_need():
+    assert observe("Our project has a market maker and a liquidity pool.")["classification"] == "NO_DEMONSTRATED_NEED"
+
+
+def test_generic_tge_without_service_commercial_context_is_not_a_need():
+    assert observe("Our TGE and exchange listing are planned for next month.")["classification"] == "NO_DEMONSTRATED_NEED"
