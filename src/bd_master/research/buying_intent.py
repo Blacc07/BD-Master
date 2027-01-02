@@ -6,6 +6,7 @@ does not verify the speaker, project attribution, open procurement, or authority
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 import re
 
@@ -138,3 +139,44 @@ def classify_buying_intent(observation, *, as_of=None):
         "qualification_effect": "NONE",
         "outreach_authorized": False,
     }
+
+
+def classify_discovery_signal(signal: dict, *, as_of: datetime | None = None) -> dict:
+    """Classify an RSS/public-web discovery item without treating snippets as verified truth."""
+    if not isinstance(signal, dict):
+        raise ValueError("discovery signal must be an object")
+    source_url = signal.get("article_url") or signal.get("source_url")
+    title = signal.get("title")
+    summary = signal.get("summary") or signal.get("snippet") or ""
+    if not isinstance(title, str) or not title.strip() or not isinstance(summary, str):
+        raise ValueError("discovery signal requires a title and text summary")
+    published_raw = signal.get("published_at")
+    published = None
+    if isinstance(published_raw, str) and published_raw.strip():
+        try:
+            parsed_published = datetime.fromisoformat(published_raw.replace("Z", "+00:00"))
+        except ValueError:
+            try:
+                parsed_published = parsedate_to_datetime(published_raw)
+            except (TypeError, ValueError, OverflowError):
+                parsed_published = None
+        if parsed_published is not None and parsed_published.tzinfo is not None and parsed_published.utcoffset() is not None:
+            published = parsed_published.astimezone(timezone.utc).isoformat()
+    retrieved_raw = signal.get("observed_at") or signal.get("retrieved_at")
+    if isinstance(retrieved_raw, datetime):
+        if retrieved_raw.tzinfo is None or retrieved_raw.utcoffset() is None:
+            raise ValueError("discovery retrieval timestamp must include a timezone")
+        retrieved = retrieved_raw.isoformat()
+    elif isinstance(retrieved_raw, str):
+        retrieved = retrieved_raw
+    else:
+        raise ValueError("discovery signal requires its actual retrieval timestamp")
+    source_name = signal.get("source_name") or signal.get("publisher") or "Public discovery source"
+    return classify_buying_intent({
+        "source_url": source_url,
+        "source_name": source_name,
+        "source_type": "PUBLIC_RSS_OR_WEB_DISCOVERY",
+        "excerpt": (title.strip() + "\\n" + summary.strip())[:4000],
+        "published_at": published,
+        "retrieved_at": retrieved,
+    }, as_of=as_of)
