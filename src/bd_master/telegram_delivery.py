@@ -330,10 +330,35 @@ def format_company_prospect_message(company: dict) -> str:
     return message
 
 
+def format_unattributed_buying_intent_message(signal: dict) -> str:
+    """Format a public intent observation without attaching it to an unverified company."""
+    if not isinstance(signal, dict):
+        raise ValueError("signal must be an object")
+    lines = [
+        "BD MASTER — UNATTRIBUTED PUBLIC BUYING-INTENT SIGNAL",
+        f"Classification: {signal.get('classification') or 'UNREVIEWED'}",
+        f"Service: {signal.get('service') or 'Not resolved'}",
+        f"Pipeline: {signal.get('pipeline') or 'Not resolved'}",
+        f"Source type: {signal.get('source_type') or 'PUBLIC_WEB_DISCOVERY'}",
+        f"Source: {signal.get('source_name') or signal.get('discovery_source_name') or 'Not available'}",
+        f"Published: {signal.get('published_at') or 'Unknown'}",
+        f"Retrieved: {signal.get('retrieved_at') or 'Not recorded'}",
+        f"Evidence: {' '.join(str(signal.get('evidence_excerpt') or '').split())[:900]}",
+        f"Source URL: {signal.get('source_url') or 'Not available'}",
+        "",
+        "Company/project attribution is UNVERIFIED. This is not a qualified lead; verify the source owner, project identity and whether any procurement remains open.",
+        "No outreach has been sent.",
+    ]
+    message = "\n".join(lines)
+    if len(message) > _MAX_MESSAGE_LENGTH:
+        message = message[:_MAX_MESSAGE_LENGTH - 40].rstrip() + "\n[Signal truncated; see encrypted run report.]"
+    return message
+
+
 def deliver_company_prospect_report(report: dict, *, bot_token: str | None = None,
                                     chat_id: str | None = None,
                                     pause_seconds: float = 1.0) -> dict:
-    """Deliver only first-party service-fit research candidates to the owner channel."""
+    """Deliver first-party company research and separately attributed public intent signals."""
     if not isinstance(report, dict) or report.get("record_type") != "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH":
         raise ValueError("Expected an unreviewed domain identity prospect research report")
     token = bot_token if bot_token is not None else os.environ.get("BD_MASTER_TELEGRAM_BOT_TOKEN")
@@ -357,6 +382,22 @@ def deliver_company_prospect_report(report: dict, *, bot_token: str | None = Non
         and item.get("company_identity_status")
         and item.get("official_website")
     ]
+    web_search = report.get("web_search") if isinstance(report.get("web_search"), dict) else {}
+    raw_signals = web_search.get("buying_intent_signals", [])
+    if not isinstance(raw_signals, list):
+        raw_signals = []
+    signals = [
+        item for item in raw_signals
+        if isinstance(item, dict)
+        and item.get("classification") in {
+            "ACTIVE_PROCUREMENT", "PROVIDER_REPLACEMENT", "EXPLICIT_NEED",
+            "STRONG_TRIGGER", "INFERRED_NEED", "HISTORICAL_NEED",
+        }
+        and isinstance(item.get("source_url"), str)
+        and item.get("source_url", "").startswith("https://")
+    ][:10]
+
+    sent = []
     if not prospects:
         message = "\n".join([
             "BD MASTER — COMPANY DISCOVERY UPDATE",
@@ -365,32 +406,40 @@ def deliver_company_prospect_report(report: dict, *, bot_token: str | None = Non
             f"Companies researched: {report.get('company_count', len(companies))}",
             f"First-party service pages fetched: {(report.get('service_research') or {}).get('pages_fetched', 0)}",
             f"Public contact channels found: {(report.get('contact_research') or {}).get('channels_found', 0)}",
+            f"Unattributed public intent signals: {len(signals)}",
             "",
             "No reviewable service-fit candidate was identified from the company pages inspected.",
             "Missing or unavailable evidence remains UNKNOWN; no buying intent or qualification is inferred.",
             "No outreach has been sent.",
         ])
         result = send_telegram_message(token, destination, message)
-        return {
-            "status": "NO_COMPANY_PROSPECTS",
-            "prospects_found": 0,
-            "messages_sent": 1,
-            "deliveries": [{"message_type": "RUN_STATUS", "message_id": result.get("message_id")}],
-            "outreach_sent": False,
-        }
+        sent.append({"message_type": "RUN_STATUS", "message_id": result.get("message_id")})
 
-    sent = []
     for index, company in enumerate(prospects[:30]):
         result = send_telegram_message(token, destination, format_company_prospect_message(company))
         sent.append({
+            "message_type": "COMPANY_RESEARCH_CANDIDATE",
             "company_name": company.get("company_name"),
             "message_id": result.get("message_id"),
         })
         if pause_seconds and index + 1 < min(len(prospects), 30):
             time.sleep(pause_seconds)
+
+    for index, signal in enumerate(signals):
+        result = send_telegram_message(token, destination, format_unattributed_buying_intent_message(signal))
+        sent.append({
+            "message_type": "UNATTRIBUTED_BUYING_INTENT_SIGNAL",
+            "classification": signal.get("classification"),
+            "source_url": signal.get("source_url"),
+            "message_id": result.get("message_id"),
+        })
+        if pause_seconds and index + 1 < len(signals):
+            time.sleep(pause_seconds)
+
     return {
-        "status": "SENT",
+        "status": "SENT" if prospects or signals else "NO_COMPANY_PROSPECTS",
         "prospects_found": len(prospects),
+        "signals_found": len(signals),
         "messages_sent": len(sent),
         "deliveries": sent,
         "outreach_sent": False,
