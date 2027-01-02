@@ -363,6 +363,7 @@ def test_token_project_dossier_includes_exact_asset_market_history():
         "metric_name": "volume_24h_usd",
         "metric_value": "100000",
         "unit": "USD",
+        "provider_id": "dexscreener",
         "retrieved_at": "2027-01-01T10:00:00+00:00",
         "source_url": "https://data.example.org/volume",
         "freshness_status": "FRESH",
