@@ -6,6 +6,8 @@ qualification decision. No competitor weights or undisclosed cutoffs are copied.
 from __future__ import annotations
 
 import re
+from datetime import datetime
+from urllib.parse import urlparse
 
 DIMENSION_PATTERNS = {
     "investors_raise": r"\b(?:investor|backed by|funding round|raised \$|series [a-f]|seed round|strategic investment)\b",
@@ -33,6 +35,16 @@ def assess_buyer_readiness(pages: list[dict] | None = None) -> dict:
         source_url = page.get("source_url")
         retrieved_at = page.get("retrieved_at")
         if not isinstance(text, str) or not isinstance(source_url, str) or not isinstance(retrieved_at, str):
+            continue
+        parsed_url = urlparse(source_url)
+        try:
+            valid_port = parsed_url.port in (None, 443)
+            timestamp = datetime.fromisoformat(retrieved_at.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if (parsed_url.scheme != "https" or not parsed_url.hostname
+                or parsed_url.username or parsed_url.password or not valid_port
+                or timestamp.tzinfo is None or timestamp.utcoffset() is None):
             continue
         for dimension, pattern in DIMENSION_PATTERNS.items():
             for match in re.finditer(pattern, text[:1_000_000], re.IGNORECASE):
