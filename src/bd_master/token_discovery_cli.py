@@ -164,6 +164,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Collect public Binance and Coinbase spot order-book snapshots for discovered token symbols",
     )
     parser.add_argument(
+        "--cex-slippage-trade-notional-quote",
+        type=float,
+        help="Optional explicit quote-currency trade notional for visible-book slippage estimates",
+    )
+    parser.add_argument(
         "--attribution-evidence",
         help="Optional JSON array of first-party token/company attribution evidence records",
     )
@@ -254,7 +259,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.cex_orderbooks:
         symbols = [item.get("token_symbol") for item in batch.candidates if isinstance(item.get("token_symbol"), str)]
         discovery = PublicTokenDiscovery()
-        cex_report = discovery.cex_orderbook_research(symbols, max_symbols=20)
+        cex_report = discovery.cex_orderbook_research(
+            symbols,
+            max_symbols=20,
+            slippage_trade_notional_quote=args.cex_slippage_trade_notional_quote,
+        )
         cex_attached = discovery.attach_cex_orderbook_research(
             batch.candidates, cex_report, observed_at=batch.observed_at
         )
