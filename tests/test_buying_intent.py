@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 import pytest
-from bd_master.research.buying_intent import classify_buying_intent
+from bd_master.research.buying_intent import classify_buying_intent, classify_discovery_signal
 
 NOW = datetime(2027, 1, 2, 12, tzinfo=timezone.utc)
 
