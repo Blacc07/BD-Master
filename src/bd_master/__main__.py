@@ -53,7 +53,9 @@ from bd_master.research.identity_activity import assess_identity_activity_candid
 from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
 from bd_master.research.priority_chain_dex import PriorityChainDexResearch
 from bd_master.research.market_snapshot_collector import SnapshotRequest, collect_market_snapshots
-from bd_master.sources.dex_screener_market_provider import DexScreenerMarketDataProvider
+from bd_master.sources.dex_screener_market_provider import (
+    DexScreenerMarketDataProvider, canonical_network_id,
+)
 from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import (scan_database as scan_new_company_domains, scan_web_search as discover_new_company_domains_from_web)
@@ -139,6 +141,7 @@ def _load_token_market_history(args, candidates):
                 asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
                 if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
                     continue
+                network_id = canonical_network_id(network_id)
                 key = (network_id, asset_identifier)
                 if key in seen:
                     continue
@@ -178,6 +181,7 @@ def _load_token_market_history(args, candidates):
             asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
             if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
                 continue
+            network_id = canonical_network_id(network_id)
             history_key = f"{network_id}|{asset_identifier}"
             if history_key in seen_history:
                 continue
