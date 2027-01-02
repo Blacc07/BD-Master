@@ -2721,6 +2721,44 @@ def main(argv: list[str] | None = None) -> None:
                 "market_signal_counts": project_prospect_report.get("market_signal_counts", {}),
                 "no_opportunity_reason_counts": project_prospect_report.get("no_opportunity_reason_counts", {}),
                 "research_coverage_counts": project_prospect_report.get("research_coverage_counts", {}),
+                "discovery_source_status": batch.source_status,
+                "dex_market_research_summary": {
+                    "candidate_count": dex_market_research.get("candidate_count", 0),
+                    "supported_candidate_count": dex_market_research.get("supported_candidate_count", 0),
+                    "researched_candidate_count": dex_market_research.get("researched_candidate_count", 0),
+                    "source_failure_count": len(dex_market_research.get("source_failures", [])),
+                    "candidates_with_project_links": sum(
+                        bool(item.get("project_links"))
+                        for item in dex_market_research.get("candidates", [])
+                        if isinstance(item, dict)
+                    ),
+                } if isinstance(dex_market_research, dict) else None,
+                "project_metadata_link_counts": {
+                    "candidates_with_links": sum(
+                        bool(item.get("links"))
+                        for item in batch.candidates if isinstance(item, dict)
+                    ),
+                    "official_website_links": sum(
+                        1 for item in batch.candidates if isinstance(item, dict)
+                        for link in (item.get("links") if isinstance(item.get("links"), list) else [])
+                        if isinstance(link, dict)
+                        and str(link.get("type") or "").casefold()
+                        in {"website", "official_website", "homepage", "web"}
+                    ),
+                    "public_social_links": sum(
+                        1 for item in batch.candidates if isinstance(item, dict)
+                        for link in (item.get("links") if isinstance(item.get("links"), list) else [])
+                        if isinstance(link, dict)
+                        and str(link.get("type") or "").casefold()
+                        in {"telegram", "discord", "twitter", "x", "linkedin"}
+                    ),
+                },
+                "market_history_lookup_status": market_history_lookup_status,
+                "enrichment_queue": {
+                    "enabled": bool(args.basket),
+                    "claimed_count": queue_claim["claimed_count"] if queue_claim else 0,
+                    "pending_remaining": queue_claim["pending_remaining"] if queue_claim else None,
+                },
             }, sort_keys=True))
         else:
             print(rendered)
