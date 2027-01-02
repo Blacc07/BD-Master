@@ -11,36 +11,36 @@ import re
 
 
 SERVICE_TERMS = {
-    "market_making": r"\\b(?:market[ -]?making|market maker|liquidity provider|liquidity management)\\b",
-    "hft": r"\\b(?:high[- ]frequency trading|HFT|low[- ]latency execution|execution infrastructure|algorithmic trading infrastructure)\\b",
-    "cex_dex_liquidity": r"\\b(?:CEX/DEX liquidity|CEX liquidity|DEX liquidity|liquidity pool|order[- ]book liquidity|liquidity depth|liquidity distribution|liquidity management)\\b",
-    "crypto_payment_integration": r"\\b(?:crypto payments?|stablecoin payments?|payment gateway|payment processor|merchant settlement|payment infrastructure)\\b",
+    "market_making": r"\b(?:market[ -]?making|market maker|liquidity provider|liquidity management)\b",
+    "hft": r"\b(?:high[- ]frequency trading|HFT|low[- ]latency execution|execution infrastructure|algorithmic trading infrastructure)\b",
+    "cex_dex_liquidity": r"\b(?:CEX/DEX liquidity|CEX liquidity|DEX liquidity|liquidity pool|order[- ]book liquidity|liquidity depth|liquidity distribution|liquidity management)\b",
+    "crypto_payment_integration": r"\b(?:crypto payments?|stablecoin payments?|payment gateway|payment processor|merchant settlement|payment infrastructure)\b",
 }
 PROCUREMENT = re.compile(
-    r"\\b(?:RFQ|RFP|request for (?:proposal|quotation|quote)|tender|inviting proposals|"
-    r"evaluating providers|selecting a provider|procurement|seeking|looking for)\\b", re.I,
+    r"\b(?:RFQ|RFP|request for (?:proposal|quotation|quote)|tender|inviting proposals|"
+    r"evaluating providers|selecting a provider|procurement|seeking|looking for)\b", re.I,
 )
 REPLACEMENT = re.compile(
-    r"\\b(?:replace|replacing|replacement|switch(?:ing)? provider|dissatisfied|"
-    r"underperform(?:ing|ance)|terminate(?:d|s)? (?:our )?(?:market maker|provider))\\b", re.I,
+    r"\b(?:replace|replacing|replacement|switch(?:ing)? provider|dissatisfied|"
+    r"underperform(?:ing|ance)|terminate(?:d|s)? (?:our )?(?:market maker|provider))\b", re.I,
 )
-NEED = re.compile(r"\\b(?:need|needs|require|requires|want|wants|request(?:ing|ed)?)\\b", re.I)
+NEED = re.compile(r"\b(?:need|needs|require|requires|want|wants|request(?:ing|ed)?)\b", re.I)
 TRIGGER = re.compile(
-    r"\\b(?:TGE|token generation event|exchange listing|listing date|token unlock|"
-    r"vesting unlock|funding round|raised (?:\\$|USD|\\d))\\b", re.I,
+    r"\b(?:TGE|token generation event|exchange listing|listing date|token unlock|"
+    r"vesting unlock|funding round|raised (?:\$|USD|\d))\b", re.I,
 )
 MARKET_WEAKNESS = re.compile(
-    r"\\b(?:thin|weak|shallow|low|limited|poor|wide|widening|fragmented|"
-    r"insufficient|inconsistent)\\b.{0,70}\\b(?:liquidity|order[- ]book|depth|spread|"
-    r"slippage|execution)\\b|"
-    r"\\b(?:liquidity|order[- ]book|depth|spread|slippage|execution)\\b.{0,70}"
-    r"\\b(?:thin|weak|shallow|low|limited|poor|wide|widening|fragmented|"
-    r"insufficient|inconsistent)\\b", re.I,
+    r"\b(?:thin|weak|shallow|low|limited|poor|wide|widening|fragmented|"
+    r"insufficient|inconsistent)\b.{0,70}\b(?:liquidity|order[- ]book|depth|spread|"
+    r"slippage|execution)\b|"
+    r"\b(?:liquidity|order[- ]book|depth|spread|slippage|execution)\b.{0,70}"
+    r"\b(?:thin|weak|shallow|low|limited|poor|wide|widening|fragmented|"
+    r"insufficient|inconsistent)\b", re.I,
 )
 CLOSED = re.compile(
-    r"\\b(?:closed|expired|completed|cancelled|canceled|withdrawn|no longer seeking|"
+    r"\b(?:closed|expired|completed|cancelled|canceled|withdrawn|no longer seeking|"
     r"position filled|selected a provider|engagement ended|were seeking|was seeking|"
-    r"previously sought|had requested)\\b", re.I,
+    r"previously sought|had requested)\b", re.I,
 )
 
 
