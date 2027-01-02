@@ -11,6 +11,7 @@ from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.market_gap_signals import detect_market_gap_signals
 from bd_master.research.buying_intent import classify_buying_intent
+from bd_master.research.buyer_readiness import assess_buyer_readiness
 
 
 def _project_name(candidate: dict) -> str:
@@ -298,6 +299,7 @@ def research_token_project_prospects(
                    "status": "NOT_RUN"}
         related_page_summaries = []
         buying_intent_signals = []
+        readiness_pages = []
         first_party_status = "NO_OFFICIAL_WEBSITE_IN_DISCOVERY_METADATA"
 
         if website:
@@ -307,6 +309,7 @@ def research_token_project_prospects(
                 buying_intent_signals.extend(_public_buying_intent_candidates(
                     page, source_type="FIRST_PARTY_PROJECT_HOMEPAGE",
                 ))
+                readiness_pages.append(page)
                 observation = {
                     "purpose": "company", "source_url": page["source_url"],
                     "page_title": page.get("page_title") or name,
@@ -345,6 +348,7 @@ def research_token_project_prospects(
                             buying_intent_signals.extend(_public_buying_intent_candidates(
                                 related_observation, source_type="FIRST_PARTY_PROJECT_RESEARCH_PAGE",
                             ))
+                            readiness_pages.append(related_observation)
                             related_page_summaries.append({
                                 "purpose": category,
                                 "source_url": related_observation.get("source_url"),
@@ -509,6 +513,7 @@ def research_token_project_prospects(
             "service_opportunities": opportunities,
             "buying_intent_signals": buying_intent_signals,
             "buying_intent_signal_count": len(buying_intent_signals),
+            "buyer_readiness": assess_buyer_readiness(readiness_pages),
             "public_contacts": deduplicated_contacts,
             "contact_research": {
                 "candidate_count": len(deduplicated_contacts),
@@ -592,6 +597,7 @@ def research_token_project_prospects(
         "prospect_count": len(prospects),
         "service_opportunity_counts": opportunity_counts,
         "buying_intent_signal_count": sum(len(item.get("buying_intent_signals", [])) for item in projects),
+        "buyer_readiness_profiles_built": len(projects),
         "buying_intent_classification_counts": {
             classification: sum(
                 1 for project in projects for signal in project.get("buying_intent_signals", [])
