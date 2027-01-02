@@ -86,3 +86,31 @@ def test_service_mention_without_request_or_market_weakness_is_not_a_need():
 
 def test_generic_tge_without_service_commercial_context_is_not_a_need():
     assert observe("Our TGE and exchange listing are planned for next month.")["classification"] == "NO_DEMONSTRATED_NEED"
+
+
+def test_public_rss_signal_with_parseable_publication_date_is_classified():
+    result = classify_discovery_signal({
+        "article_url": "https://news.example.org/project-request",
+        "source_name": "Industry News",
+        "title": "Project seeks market-making partner",
+        "summary": "The project is seeking a market-making partner before its listing.",
+        "published_at": "Fri, 01 Jan 2027 10:00:00 GMT",
+        "observed_at": "2027-01-02T10:00:00+00:00",
+    }, as_of=NOW)
+    assert result["classification"] == "ACTIVE_PROCUREMENT"
+    assert result["publication_date_status"] == "KNOWN"
+    assert result["service"] == "market_making"
+    assert result["source_type"] == "PUBLIC_RSS_OR_WEB_DISCOVERY"
+
+
+def test_public_web_signal_without_publication_date_stays_undated():
+    result = classify_discovery_signal({
+        "article_url": "https://news.example.org/provider-search",
+        "source_name": "Public web search",
+        "title": "Project needs a liquidity provider",
+        "snippet": "The team is looking for a liquidity provider.",
+        "published_at": None,
+        "observed_at": "2027-01-02T10:00:00+00:00",
+    }, as_of=NOW)
+    assert result["classification"] == "UNDATED_NEEDS_REVIEW"
+    assert result["published_at"] is None
