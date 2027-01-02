@@ -148,8 +148,8 @@ def classify_buying_intent(observation, *, as_of=None):
     trigger = related_to_service(TRIGGER, max_gap=200, same_sentence=True)
     closed = related_to_service(CLOSED, max_gap=40, same_sentence=True)
     historical_action = re.compile(
-        r"\\b(?:previously sought|had requested|were seeking|was seeking|"
-        r"no longer seeking|position filled|selected a provider)\\b", re.I,
+        r"\b(?:previously sought|had requested|were seeking|was seeking|"
+        r"no longer seeking|position filled|selected a provider)\b", re.I,
     )
     historical_request = closed and (
         related_to_service(strong_procurement, max_gap=200, same_sentence=True)
