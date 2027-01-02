@@ -2,6 +2,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+TOKEN = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
 from bd_master.sources.dex_screener_market_provider import (
     CHAIN_SLUGS, DexScreenerMarketDataProvider,
 )
@@ -27,6 +29,10 @@ class FakePairs:
                 "volume_24h_usd": 4000.0,
                 "buys_24h": 40,
                 "sells_24h": 35,
+                "info": {
+                    "websites": [{"url": "https://project.example"}],
+                    "socials": [{"platform": "twitter", "handle": "@project"}],
+                },
             }, {
                 "chain_id": "ethereum",
                 "base_token": {"address": "0xquote"},
