@@ -352,7 +352,8 @@ def test_public_procurement_signal_is_reported_separately_from_market_readiness(
 def test_token_project_dossier_includes_exact_asset_market_history():
     candidate = _candidate()
     candidate.pop("project_url")
-    network_id = candidate["chain_id"]
+    candidate["network_id"] = "eip155:1"
+    network_id = candidate["network_id"]
     asset_identifier = candidate["token_address"]
     history = [{
         "network_id": network_id,
