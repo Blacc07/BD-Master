@@ -254,6 +254,148 @@ def deliver_prospect_report(report: dict, *, bot_token: str | None = None,
     }
 
 
+
+
+def format_company_prospect_message(company: dict) -> str:
+    """Format one unreviewed company research candidate without implying buyer status."""
+    if not isinstance(company, dict):
+        raise ValueError("company must be an object")
+    identity = company.get("identity_evidence") or {}
+    research = company.get("service_opportunity_research") or {}
+    lines = [
+        "BD MASTER — COMPANY SERVICE-RESEARCH CANDIDATE",
+        f"Company: {company.get('company_name') or 'Unknown'}",
+        f"Website: {company.get('official_website') or 'Not available'}",
+        f"Identity status: {company.get('company_identity_status') or 'NOT ESTABLISHED'}",
+        f"Identity source: {identity.get('source_url') or 'Not available'}",
+        f"Research status: {company.get('company_prospect_status') or 'UNREVIEWED'}",
+        "",
+        "SERVICE ACTIVITY EVIDENCE — NOT BUYING INTENT",
+    ]
+    contexts = company.get("service_research_context") or []
+    if contexts:
+        lines.extend(f"- {item}" for item in contexts[:8])
+    else:
+        lines.append("- No service-relevant first-party activity was observed.")
+    findings = []
+    for key in (
+        "market_quality_findings",
+        "hft_activity_findings",
+        "market_making_activity_findings",
+        "payment_platform_activity_findings",
+        "integration_fit_review_candidates",
+        "crypto_payment_support_findings",
+    ):
+        values = research.get(key, [])
+        if isinstance(values, list):
+            findings.extend((key, item) for item in values if isinstance(item, dict))
+    for key, item in findings[:6]:
+        lines.append(f"- Evidence category: {key}")
+        excerpt = item.get("excerpt") or item.get("signal_phrase")
+        if not excerpt and isinstance(item.get("findings"), list) and item["findings"]:
+            excerpt = item["findings"][0].get("excerpt") or item["findings"][0].get("signal_phrase")
+        if excerpt:
+            lines.append(f"  Evidence: {' '.join(str(excerpt).split())[:220]}")
+        lines.append(f"  Retrieved: {item.get('retrieved_at') or 'Unknown'}")
+        lines.append(f"  Source: {item.get('source_url') or 'Not available'}")
+    people = company.get("decision_maker_candidates", [])
+    lines.extend(["", "PUBLIC DECISION-MAKER CANDIDATES — UNVERIFIED"])
+    if people:
+        for person in people[:4]:
+            lines.append(f"- {person.get('full_name') or 'Unknown'} — {person.get('observed_title') or 'Title unknown'}")
+            lines.append(f"  Role status: {person.get('role_status') or 'UNKNOWN'}")
+            if person.get("source_excerpt"):
+                lines.append(f"  Proof: {' '.join(str(person['source_excerpt']).split())[:180]}")
+            lines.append(f"  Source: {person.get('source_url') or 'Not available'}")
+    else:
+        lines.append("- No decision-maker candidate was identified in inspected pages.")
+    contacts = company.get("contact_channels", [])
+    lines.extend(["", "PUBLIC CONTACT CHANNELS"])
+    if contacts:
+        for contact in contacts[:8]:
+            lines.append(f"- {contact.get('channel_type') or 'CONTACT'}: {contact.get('channel_value') or 'Not available'}")
+            if contact.get("source_url"):
+                lines.append(f"  Source: {contact['source_url']}")
+    else:
+        lines.append("- No public contact channel was found.")
+    lines.extend([
+        "",
+        "Identity and service evidence remain unreviewed. Buying intent and commercial capacity are not established.",
+        "Mandatory eligibility checks and human review remain outstanding. No qualification or outreach was performed.",
+    ])
+    message = "\n".join(lines)
+    if len(message) > _MAX_MESSAGE_LENGTH:
+        message = message[:_MAX_MESSAGE_LENGTH - 40].rstrip() + "\n[Report truncated; see encrypted run report.]"
+    return message
+
+
+def deliver_company_prospect_report(report: dict, *, bot_token: str | None = None,
+                                    chat_id: str | None = None,
+                                    pause_seconds: float = 1.0) -> dict:
+    """Deliver only first-party service-fit research candidates to the owner channel."""
+    if not isinstance(report, dict) or report.get("record_type") != "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH":
+        raise ValueError("Expected an unreviewed domain identity prospect research report")
+    token = bot_token if bot_token is not None else os.environ.get("BD_MASTER_TELEGRAM_BOT_TOKEN")
+    destination = chat_id if chat_id is not None else os.environ.get("BD_MASTER_TELEGRAM_CHAT_ID")
+    companies = report.get("companies", [])
+    if not isinstance(companies, list):
+        raise ValueError("Companies field must be a list")
+    if not token or not destination:
+        raise RuntimeError("Telegram delivery requires BD_MASTER_TELEGRAM_BOT_TOKEN and BD_MASTER_TELEGRAM_CHAT_ID")
+    if isinstance(pause_seconds, bool) or not isinstance(pause_seconds, (int, float)) or not 0 <= pause_seconds <= 5:
+        raise ValueError("pause_seconds must be between 0 and 5 seconds")
+
+    prospects = [
+        item for item in companies
+        if isinstance(item, dict)
+        and item.get("company_prospect_status") in {
+            "ACTIVITY_BASED_SERVICE_FIT_RESEARCH_CANDIDATE",
+            "MARKET_GAP_RESEARCH_CANDIDATE",
+        }
+        and not item.get("service_provider_or_competitor_candidate")
+        and item.get("company_identity_status")
+        and item.get("official_website")
+    ]
+    if not prospects:
+        message = "\n".join([
+            "BD MASTER — COMPANY DISCOVERY UPDATE",
+            "Status: NO FIRST-PARTY SERVICE-FIT CANDIDATES THIS RUN",
+            f"Company identity candidates: {(report.get('identity_research') or {}).get('identity_candidates_loaded', 0)}",
+            f"Companies researched: {report.get('company_count', len(companies))}",
+            f"First-party service pages fetched: {(report.get('service_research') or {}).get('pages_fetched', 0)}",
+            f"Public contact channels found: {(report.get('contact_research') or {}).get('channels_found', 0)}",
+            "",
+            "No reviewable service-fit candidate was identified from the company pages inspected.",
+            "Missing or unavailable evidence remains UNKNOWN; no buying intent or qualification is inferred.",
+            "No outreach has been sent.",
+        ])
+        result = send_telegram_message(token, destination, message)
+        return {
+            "status": "NO_COMPANY_PROSPECTS",
+            "prospects_found": 0,
+            "messages_sent": 1,
+            "deliveries": [{"message_type": "RUN_STATUS", "message_id": result.get("message_id")}],
+            "outreach_sent": False,
+        }
+
+    sent = []
+    for index, company in enumerate(prospects[:30]):
+        result = send_telegram_message(token, destination, format_company_prospect_message(company))
+        sent.append({
+            "company_name": company.get("company_name"),
+            "message_id": result.get("message_id"),
+        })
+        if pause_seconds and index + 1 < min(len(prospects), 30):
+            time.sleep(pause_seconds)
+    return {
+        "status": "SENT",
+        "prospects_found": len(prospects),
+        "messages_sent": len(sent),
+        "deliveries": sent,
+        "outreach_sent": False,
+    }
+
+
 def _call_telegram_api(method: str, bot_token: str, payload: dict | None = None,
                        *, timeout: int = 15) -> dict:
     """Call a Telegram Bot API method without leaking credentials in errors."""
