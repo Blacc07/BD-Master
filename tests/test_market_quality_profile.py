@@ -101,3 +101,16 @@ def test_same_dex_venue_different_pool_sources_are_not_combined():
     )
     assert profile["metric_group_count"] == 2
     assert len({item["source_url"] for item in profile["metric_groups"]}) == 2
+
+
+
+def test_market_profile_keeps_providers_separate_for_same_venue_metric_and_unit():
+    first = row("volume_24h_usd", "shared-venue", 100_000, 31, provider_id="provider-a")
+    second = row("volume_24h_usd", "shared-venue", 200_000, 31, provider_id="provider-b")
+    profile = build_market_quality_profile(
+        [first, second], network_id=NETWORK, asset_identifier=ASSET, as_of=AS_OF,
+    )
+    assert profile["metric_group_count"] == 2
+    assert {group["provider_id"] for group in profile["metric_groups"]} == {
+        "provider-a", "provider-b",
+    }
