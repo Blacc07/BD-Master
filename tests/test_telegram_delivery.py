@@ -278,3 +278,37 @@ def test_prospect_message_shows_depth_bands_as_unverified_symbol_context():
     assert "Two-sided depth within 100 bps: 2500 quote units" in message
     assert "Two-sided depth within 200 bps: 6000 quote units" in message
     assert "not issuer-owned trading activity" in message
+
+
+def test_prospect_message_summarizes_30_day_market_history_without_cross_venue_aggregation():
+    message = delivery.format_prospect_message({
+        "project_name": "Example",
+        "market_quality_profile": {
+            "metric_groups": [{
+                "venue_id": "dexscreener",
+                "metric_name": "volume_24h_usd",
+                "sample_count": 3,
+                "coverage_days": 11.0,
+                "latest_value": "90000",
+                "minimum_value": "90000",
+                "maximum_value": "110000",
+                "median_value": "100000",
+                "change_pct_first_to_last": -10.0,
+                "unit": "USD",
+                "volume_consistency_status": "MEASURABLE",
+                "observations": [{"source_url": "https://data.example.org/volume"}],
+            }],
+        },
+    })
+    assert "30-DAY MARKET HISTORY — EXACT ASSET, VENUE-SEPARATED" in message
+    assert "Samples: 3 across 11.0 days" in message
+    assert "Volume history: MEASURABLE" in message
+    assert "https://data.example.org/volume" in message
+
+
+def test_prospect_message_marks_absent_market_history_unknown_not_zero():
+    message = delivery.format_prospect_message({
+        "project_name": "Example",
+        "market_quality_profile": {"metric_groups": [], "history_available": False},
+    })
+    assert "No stored exact-asset history found; this is UNKNOWN, not zero." in message
