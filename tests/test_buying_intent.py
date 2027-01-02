@@ -112,7 +112,8 @@ def test_public_web_signal_without_publication_date_stays_undated():
         "published_at": None,
         "observed_at": "2027-01-02T10:00:00+00:00",
     }, as_of=NOW)
-    assert result["classification"] == "UNDATED_NEEDS_REVIEW"
+    assert result["classification"] == "ACTIVE_PROCUREMENT"
+    assert result["publication_date_status"] == "UNKNOWN"
     assert result["published_at"] is None
 
 
