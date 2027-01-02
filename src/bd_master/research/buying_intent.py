@@ -69,7 +69,18 @@ def classify_buying_intent(observation, *, as_of=None, active_window=ACTIVE_WIND
             raise ValueError("unsupported service identifier")
         if supplied not in detected:
             detected.append(supplied)
-    service = supplied if supplied in detected else (detected[0] if len(detected) == 1 else None)
+    if supplied in detected:
+        service = supplied
+    elif "market_making" in detected and re.search(
+        r"\b(?:market[ -]?maker|market[ -]?making|liquidity provider)\b", excerpt, re.I,
+    ):
+        service = "market_making"
+    elif "cex_dex_liquidity" in detected:
+        service = "cex_dex_liquidity"
+    elif "market_making" in detected:
+        service = "market_making"
+    else:
+        service = detected[0] if len(detected) == 1 else None
     age = now - published if published is not None else None
     procurement, replacement, need, trigger = (
         bool(PROCUREMENT.search(excerpt)), bool(REPLACEMENT.search(excerpt)),
