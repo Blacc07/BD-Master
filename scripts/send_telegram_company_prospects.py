@@ -29,6 +29,7 @@ def main() -> int:
     print(json.dumps({
         "status": result["status"],
         "prospects_found": result["prospects_found"],
+        "signals_found": result.get("signals_found", 0),
         "messages_sent": result["messages_sent"],
         "outreach_sent": False,
     }, sort_keys=True))
