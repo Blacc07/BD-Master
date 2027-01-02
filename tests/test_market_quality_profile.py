@@ -39,6 +39,7 @@ def test_30_day_volume_consistency_is_descriptive_and_venue_specific():
     assert profile["metric_group_count"] == 2
     dex = next(item for item in profile["metric_groups"] if item["venue_id"] == "dexscreener")
     assert dex["sample_count"] == 3
+    assert dex["coefficient_of_variation_pct"] > 0
     assert dex["latest_value"] == "90000"
     assert len(dex["observations"]) == 3
     assert profile["venue_metrics_are_not_aggregated"] is True
