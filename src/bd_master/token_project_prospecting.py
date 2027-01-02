@@ -12,6 +12,7 @@ from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.market_gap_signals import detect_market_gap_signals
 from bd_master.research.buying_intent import classify_buying_intent
 from bd_master.research.buyer_readiness import assess_buyer_readiness
+from bd_master.research.people_discovery import extract_company_people_candidates
 
 
 def _project_name(candidate: dict) -> str:
@@ -300,6 +301,7 @@ def research_token_project_prospects(
         related_page_summaries = []
         buying_intent_signals = []
         readiness_pages = []
+        decision_maker_candidates = []
         first_party_status = "NO_OFFICIAL_WEBSITE_IN_DISCOVERY_METADATA"
 
         if website:
@@ -310,6 +312,10 @@ def research_token_project_prospects(
                     page, source_type="FIRST_PARTY_PROJECT_HOMEPAGE",
                 ))
                 readiness_pages.append(page)
+                people_result = extract_company_people_candidates(
+                    official_website=website, company_name=name, page=page,
+                )
+                decision_maker_candidates.extend(people_result.get("candidates", []))
                 observation = {
                     "purpose": "company", "source_url": page["source_url"],
                     "page_title": page.get("page_title") or name,
@@ -514,6 +520,9 @@ def research_token_project_prospects(
             "buying_intent_signals": buying_intent_signals,
             "buying_intent_signal_count": len(buying_intent_signals),
             "buyer_readiness": assess_buyer_readiness(readiness_pages),
+            "decision_maker_candidates": decision_maker_candidates[:30],
+            "decision_maker_candidate_count": len(decision_maker_candidates),
+            "decision_maker_verification_status": "UNREVIEWED_ROLE_AND_IDENTITY_CANDIDATES",
             "public_contacts": deduplicated_contacts,
             "contact_research": {
                 "candidate_count": len(deduplicated_contacts),
