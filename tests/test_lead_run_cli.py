@@ -161,7 +161,7 @@ def test_lead_run_parser_exposes_bounded_discovery_and_both_owner_exports():
     assert args.include_company_domain_discovery is True
     assert args.company_domain_pipeline is None
     assert args.company_domain_max_candidates == 50
-    assert args.company_domain_max_queries == 12
+    assert args.company_domain_max_queries == 6
     assert args.company_domain_search_results_per_query == 10
     skipped_domains = cli.build_parser().parse_args([
         "lead-run", "--skip-company-domain-discovery",
