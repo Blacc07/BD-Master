@@ -461,13 +461,28 @@ def deliver_company_prospect_report(report: dict, *, bot_token: str | None = Non
         else:
             status_line = "Status: NO NEW FIRST-PARTY SERVICE-FIT CANDIDATES OR PUBLIC INTENT SIGNALS THIS RUN"
             outcome_line = "No newly persisted reviewable service-fit candidate or public intent signal was found in this run."
+        web_search = report.get("web_search") if isinstance(report.get("web_search"), dict) else {}
+        domain_research = report.get("domain_research") if isinstance(report.get("domain_research"), dict) else {}
+        identity_research = report.get("identity_research") if isinstance(report.get("identity_research"), dict) else {}
+        service_research = report.get("service_research") if isinstance(report.get("service_research"), dict) else {}
+        contact_research = report.get("contact_research") if isinstance(report.get("contact_research"), dict) else {}
+
+        def observed_count(container: dict, key: str) -> str:
+            value = container.get(key)
+            return str(value) if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else "Unknown"
+
         message = "\n".join([
             "BD MASTER — COMPANY DISCOVERY UPDATE",
             status_line,
-            f"Company identity candidates: {(report.get('identity_research') or {}).get('identity_candidates_loaded', 0)}",
-            f"Companies researched: {report.get('company_count', len(companies))}",
-            f"First-party service pages fetched: {(report.get('service_research') or {}).get('pages_fetched', 0)}",
-            f"Public contact channels found: {(report.get('contact_research') or {}).get('channels_found', 0)}",
+            f"Public search queries completed: {observed_count(web_search, 'query_count')}",
+            f"Domain candidates discovered: {observed_count(web_search, 'candidate_count')}",
+            f"New domain candidates persisted: {observed_count(web_search, 'new_candidates_persisted')}",
+            f"First-party domains researched: {observed_count(domain_research, 'researched_count')}",
+            f"First-party homepage fetch failures: {observed_count(domain_research, 'fetch_failed_count')}",
+            f"Company identity candidates: {observed_count(identity_research, 'identity_candidates_loaded')}",
+            f"Companies researched: {observed_count(report, 'company_count')}",
+            f"First-party service pages fetched: {observed_count(service_research, 'pages_fetched')}",
+            f"Public contact channels found: {observed_count(contact_research, 'channels_found')}",
             f"Unattributed public intent signals: {len(signals)}",
             "",
             outcome_line,
