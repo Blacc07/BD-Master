@@ -19,7 +19,7 @@ SERVICE_TERMS = {
 }
 PROCUREMENT = re.compile(
     r"\b(?:RFQ|RFP|request for (?:proposal|quotation|quote)|tender|inviting proposals|"
-    r"evaluating providers|selecting a provider|procurement|seeking|looking for)\b", re.I,
+    r"evaluating providers|selecting a provider|seeking|looking for)\b", re.I,
 )
 REPLACEMENT = re.compile(
     r"\b(?:replace|replacing|replacement|switch(?:ing)? provider|dissatisfied|"
@@ -39,7 +39,7 @@ MARKET_WEAKNESS = re.compile(
     r"insufficient|inconsistent)\b", re.I,
 )
 CLOSED = re.compile(
-    r"\b(?:closed|expired|completed|cancelled|canceled|withdrawn|no longer seeking|"
+    r"\b(?:closed|expired|cancelled|canceled|withdrawn|no longer seeking|"
     r"position filled|selected a provider|engagement ended|were seeking|was seeking|"
     r"previously sought|had requested)\b", re.I,
 )
@@ -103,7 +103,7 @@ def classify_buying_intent(observation, *, as_of=None):
     closed = bool(CLOSED.search(excerpt))
     market_weakness = bool(MARKET_WEAKNESS.search(excerpt))
 
-    if closed and (procurement or replacement or need):
+    if service and closed and (procurement or replacement or need):
         classification = "HISTORICAL_NEED"
     elif service and replacement:
         classification = "PROVIDER_REPLACEMENT"
@@ -113,7 +113,7 @@ def classify_buying_intent(observation, *, as_of=None):
         classification = "EXPLICIT_NEED"
     elif service and trigger:
         classification = "STRONG_TRIGGER"
-    elif market_weakness:
+    elif service and market_weakness:
         classification = "INFERRED_NEED"
     else:
         classification = "NO_DEMONSTRATED_NEED"
