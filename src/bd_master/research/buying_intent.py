@@ -158,7 +158,7 @@ def classify_buying_intent(observation, *, as_of=None):
         or related_to_service(NEED, same_sentence=True)
         or related_to_service(historical_action, max_gap=40, same_sentence=True)
     )
-    market_weakness = bool(MARKET_WEAKNESS.search(excerpt))
+    market_weakness = related_to_service(MARKET_WEAKNESS, max_gap=200, same_sentence=True)
 
     if service and historical_request and not (procurement or replacement or need):
         classification = "HISTORICAL_NEED"
