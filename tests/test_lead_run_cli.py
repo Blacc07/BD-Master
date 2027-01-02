@@ -61,6 +61,7 @@ def _args(tmp_path, **overrides):
         "token_discovery_max_attribution_seeds": 20,
         "token_discovery_max_dex_market_candidates": 20,
         "skip_token_discovery_cex_orderbooks": False,
+        "token_discovery_cex_slippage_trade_notional_quote": None,
         "token_discovery_enable_cmc_api": False,
         "token_discovery_enable_dextools_api": False,
         "export_token_research_json": None,
@@ -150,12 +151,14 @@ def test_lead_run_parser_exposes_bounded_discovery_and_both_owner_exports():
         "--pipeline", "crypto_payments",
         "--max-research-companies", "7",
         "--research-contacts",
+        "--token-discovery-cex-slippage-trade-notional-quote", "1000",
         "--export-prospects-jsonl", "out/prospects.jsonl",
         "--export-qualified-jsonl", "out/qualified.jsonl",
     ])
     assert args.pipeline == "crypto_payments"
     assert args.max_research_companies == 7
     assert args.research_contacts is True
+    assert args.token_discovery_cex_slippage_trade_notional_quote == 1000
     assert args.export_prospects_jsonl == "out/prospects.jsonl"
     assert args.export_qualified_jsonl == "out/qualified.jsonl"
     assert args.include_company_domain_discovery is True
