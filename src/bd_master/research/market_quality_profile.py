@@ -147,7 +147,7 @@ def build_market_quality_profile(
                 for item in rows
             ],
         }
-        if "volume" in metric.casefold():
+        if any(term in metric.casefold() for term in ("volume", "liquidity", "depth", "spread")):
             mean_value = sum(values) / Decimal(len(values))
             group["coefficient_of_variation_pct"] = (
                 float((((sum((value - mean_value) ** 2 for value in values) / Decimal(len(values))).sqrt())
