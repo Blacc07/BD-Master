@@ -555,6 +555,13 @@ class PublicTokenDiscovery:
         slippage_trade_notional_quote: float | None = None,
     ) -> dict:
         """Read public spot order books; no keys, trading, or account access."""
+        if slippage_trade_notional_quote is not None and (
+            isinstance(slippage_trade_notional_quote, bool)
+            or not isinstance(slippage_trade_notional_quote, (int, float))
+            or not math.isfinite(slippage_trade_notional_quote)
+            or slippage_trade_notional_quote <= 0
+        ):
+            raise ValueError("slippage trade notional must be a positive finite quote amount")
         if not isinstance(symbol, str) or not symbol or len(symbol) > 24:
             raise ValueError("symbol must contain 1–24 characters")
         if exchange == "binance":
@@ -601,6 +608,13 @@ class PublicTokenDiscovery:
         """Collect bounded public books for common USD/USDT spot pairs."""
         if not isinstance(symbols, list) or isinstance(max_symbols, bool) or not isinstance(max_symbols, int) or not 1 <= max_symbols <= 20:
             raise ValueError("symbols must be a list and max_symbols must be 1–20")
+        if slippage_trade_notional_quote is not None and (
+            isinstance(slippage_trade_notional_quote, bool)
+            or not isinstance(slippage_trade_notional_quote, (int, float))
+            or not math.isfinite(slippage_trade_notional_quote)
+            or slippage_trade_notional_quote <= 0
+        ):
+            raise ValueError("slippage trade notional must be a positive finite quote amount")
         rows, errors = [], []
         seen = set()
         for raw in symbols[:max_symbols]:
