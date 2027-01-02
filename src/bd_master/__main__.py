@@ -117,6 +117,72 @@ def _repository(args) -> SQLiteRepository:
     return SQLiteRepository(args.db)
 
 
+def _load_token_market_history(args, candidates):
+    """Collect one free exact-address DEX snapshot per candidate, then load its history."""
+    repository = None
+    collection = {
+        "status": "NOT_REQUESTED",
+        "requested_count": 0,
+        "collected_count": 0,
+        "saved_count": 0,
+        "failed_requests": [],
+    }
+    try:
+        if getattr(args, "persist", False):
+            repository = _repository(args)
+            requests = []
+            seen = set()
+            for candidate in candidates:
+                if not isinstance(candidate, dict):
+                    continue
+                network_id = candidate.get("chain_id") or candidate.get("network_id")
+                asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
+                if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
+                    continue
+                key = (network_id, asset_identifier)
+                if key in seen:
+                    continue
+                seen.add(key)
+                requests.append(SnapshotRequest("dexscreener", network_id, asset_identifier))
+            collection["requested_count"] = len(requests)
+            if requests:
+                result = collect_market_snapshots(
+                    repository, [DexScreenerMarketDataProvider()], requests,
+                    max_requests=len(requests),
+                )
+                collection.update({
+                    "status": "COMPLETED",
+                    "collected_count": result.collected_count,
+                    "saved_count": len(result.saved_observation_ids),
+                    "failed_requests": list(result.failed_requests),
+                })
+            else:
+                collection["status"] = "NO_EXACT_ASSET_CANDIDATES"
+        elif Path(args.db).is_file():
+            repository = _repository(args)
+
+        if repository is None:
+            return {}, "DATABASE_NOT_AVAILABLE", collection
+
+        history = {}
+        for candidate in candidates:
+            if not isinstance(candidate, dict):
+                continue
+            network_id = candidate.get("chain_id") or candidate.get("network_id")
+            asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
+            if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
+                continue
+            history_key = f"{network_id}|{asset_identifier}"
+            history[history_key] = repository.list_market_observations(
+                network_id=network_id, asset_identifier=asset_identifier, limit=5000,
+            )
+        return history, "AVAILABLE", collection
+    except Exception as exc:
+        collection["status"] = "FAILED"
+        collection["error_type"] = type(exc).__name__
+        return {}, f"UNAVAILABLE:{type(exc).__name__}", collection
+
+
 def _signed_automated_decision(decision: dict) -> dict:
     """Attribute persisted decisions to the authenticated software analyst."""
     return sign_automated_decision(decision)
@@ -2519,23 +2585,11 @@ def main(argv: list[str] | None = None) -> None:
             cex_attached = discovery.attach_cex_orderbook_research(
                 batch.candidates, cex_report, observed_at=batch.observed_at,
             )
-        market_history_by_asset = {}
-        market_history_lookup_status = "DATABASE_NOT_AVAILABLE"
-        if Path(args.db).is_file():
-            try:
-                history_repo = _repository(args)
-                for candidate in batch.candidates[:args.max_project_research_candidates]:
-                    network_id = candidate.get("chain_id") or candidate.get("network_id")
-                    asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
-                    if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
-                        continue
-                    history_key = f"{network_id}|{asset_identifier}"
-                    market_history_by_asset[history_key] = history_repo.list_market_observations(
-                        network_id=network_id, asset_identifier=asset_identifier, limit=5000,
-                    )
-                market_history_lookup_status = "AVAILABLE"
-            except Exception as exc:
-                market_history_lookup_status = f"UNAVAILABLE:{type(exc).__name__}"
+        market_history_by_asset, market_history_lookup_status, market_history_collection = (
+            _load_token_market_history(
+                args, batch.candidates[:args.max_project_research_candidates],
+            )
+        )
         project_prospect_report = research_token_project_prospects(
             batch.candidates, max_candidates=args.max_project_research_candidates,
             market_history_by_asset=market_history_by_asset,
@@ -2559,6 +2613,7 @@ def main(argv: list[str] | None = None) -> None:
             "dex_market_candidates_enriched": dex_market_candidates_enriched,
             "cex_candidates_enriched": cex_attached,
             "token_project_prospect_research": project_prospect_report,
+            "market_history_collection": market_history_collection,
             "candidates": batch.candidates,
             "persistence": persistence,
             "enrichment_queue": {
