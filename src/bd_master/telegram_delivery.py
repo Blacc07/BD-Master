@@ -405,8 +405,26 @@ def deliver_company_prospect_report(report: dict, *, bot_token: str | None = Non
     if isinstance(pause_seconds, bool) or not isinstance(pause_seconds, (int, float)) or not 0 <= pause_seconds <= 5:
         raise ValueError("pause_seconds must be between 0 and 5 seconds")
 
+    domain_research = report.get("domain_research")
+    if isinstance(domain_research, dict) and isinstance(domain_research.get("results"), list):
+        newly_identified_domain_ids = {
+            item.get("candidate_id")
+            for item in domain_research["results"]
+            if isinstance(item, dict)
+            and isinstance(item.get("candidate_id"), int)
+            and not isinstance(item.get("candidate_id"), bool)
+            and item.get("identity_candidates_persisted", 0)
+        }
+        candidate_companies = [
+            item for item in companies
+            if isinstance(item, dict)
+            and item.get("domain_candidate_id") in newly_identified_domain_ids
+        ]
+    else:
+        # Compatibility for reports created before the persisted delivery-dedupe fields.
+        candidate_companies = companies
     prospects = [
-        item for item in companies
+        item for item in candidate_companies
         if isinstance(item, dict)
         and item.get("company_prospect_status") in {
             "ACTIVITY_BASED_SERVICE_FIT_RESEARCH_CANDIDATE",
@@ -417,7 +435,11 @@ def deliver_company_prospect_report(report: dict, *, bot_token: str | None = Non
         and item.get("official_website")
     ]
     web_search = report.get("web_search") if isinstance(report.get("web_search"), dict) else {}
-    raw_signals = web_search.get("buying_intent_signals", [])
+    raw_signals = (
+        web_search.get("new_buying_intent_signals", [])
+        if "new_buying_intent_signals" in web_search
+        else web_search.get("buying_intent_signals", [])
+    )
     if not isinstance(raw_signals, list):
         raw_signals = []
     signals = [
@@ -435,14 +457,14 @@ def deliver_company_prospect_report(report: dict, *, bot_token: str | None = Non
     if not prospects:
         message = "\n".join([
             "BD MASTER — COMPANY DISCOVERY UPDATE",
-            "Status: NO FIRST-PARTY SERVICE-FIT CANDIDATES THIS RUN",
+            "Status: NO NEW FIRST-PARTY SERVICE-FIT CANDIDATES OR PUBLIC INTENT SIGNALS THIS RUN",
             f"Company identity candidates: {(report.get('identity_research') or {}).get('identity_candidates_loaded', 0)}",
             f"Companies researched: {report.get('company_count', len(companies))}",
             f"First-party service pages fetched: {(report.get('service_research') or {}).get('pages_fetched', 0)}",
             f"Public contact channels found: {(report.get('contact_research') or {}).get('channels_found', 0)}",
             f"Unattributed public intent signals: {len(signals)}",
             "",
-            "No reviewable service-fit candidate was identified from the company pages inspected.",
+            "No newly persisted reviewable service-fit candidate or public intent signal was found in this run.",
             "Missing or unavailable evidence remains UNKNOWN; no buying intent is inferred from missing data. Any listed public signals remain unverified and unattributed.",
             "No outreach has been sent.",
         ])
