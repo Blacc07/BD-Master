@@ -120,6 +120,7 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
     from bd_master.database.repository import SQLiteRepository
     from bd_master.discovery.web_search import discover_web_signals
     from bd_master.models import Pipeline
+    from bd_master.research.buying_intent import classify_discovery_signal
 
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("An actor label is required")
@@ -145,8 +146,22 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
         "reuters.com", "forbes.com", "businesswire.com", "globenewswire.com",
     }
     candidates = []
+    buying_intent_signals = []
     seen = set()
     for signal in report.signals:
+        intent = classify_discovery_signal(signal)
+        pipeline_value = getattr(signal.pipeline, "value", signal.pipeline)
+        intent.update({
+            "signal_id": signal.signal_id,
+            "source_type": getattr(signal, "source_name", None) or "PUBLIC_WEB_SEARCH",
+            "publisher": getattr(signal, "publisher", None),
+            "pipeline": pipeline_value,
+            "canonical_project_id": None,
+            "company_attribution_status": "UNVERIFIED",
+            "verification_state": "UNREVIEWED",
+            "qualification_effect": "NONE",
+        })
+        buying_intent_signals.append(intent)
         parsed = urlparse(signal.article_url)
         article_host = _normalise_domain(parsed.hostname or "")
         discovered: list[tuple[str, str]] = []
@@ -224,6 +239,11 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
         "query_count": report.query_count, "signal_count": len(report.signals),
         "new_signals_persisted": inserted_signals,
         "candidate_count": len(candidates), "new_candidates_persisted": inserted_candidates,
+        "buying_intent_signal_count": sum(
+            item.get("classification") not in (None, "NO_DEMONSTRATED_NEED")
+            for item in buying_intent_signals
+        ),
+        "buying_intent_signals": buying_intent_signals,
         "source_status": report.source_status, "candidates": candidates,
         "safety": {
             "company_records_created": 0, "first_party_pages_fetched": 0,
