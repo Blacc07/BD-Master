@@ -69,6 +69,7 @@ from bd_master.token_enrichment_queue import (
 from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
 from bd_master.token_project_prospecting import research_token_project_prospects
 from bd_master.research.contact_discovery import discover_company_contact_channels
+from bd_master.research.buying_intent import classify_discovery_signal
 
 
 
@@ -244,6 +245,15 @@ def _run_discovery(args) -> None:
                 "observed_at": signal.observed_at.isoformat(),
                 "review_state": "NEW",
                 "qualification": "NOT_QUALIFIED_REQUIRES_COMPANY_RESEARCH",
+                "buying_intent": classify_discovery_signal({
+                    "article_url": signal.article_url,
+                    "source_name": signal.source_name,
+                    "publisher": signal.publisher,
+                    "title": signal.title,
+                    "summary": signal.summary,
+                    "published_at": signal.published_at,
+                    "observed_at": signal.observed_at,
+                }),
             } for signal in signals
         ],
     }, indent=2, ensure_ascii=False))
@@ -288,6 +298,15 @@ def _run_web_search_discovery(args) -> None:
                 "observed_at": signal.observed_at.isoformat(),
                 "review_state": "NEW",
                 "qualification": "NOT_QUALIFIED_REQUIRES_COMPANY_RESEARCH",
+                "buying_intent": classify_discovery_signal({
+                    "article_url": signal.article_url,
+                    "source_name": signal.source_name,
+                    "publisher": signal.publisher,
+                    "title": signal.title,
+                    "summary": signal.summary,
+                    "published_at": signal.published_at,
+                    "observed_at": signal.observed_at,
+                }),
             } for signal in signals
         ],
         "safety": {
