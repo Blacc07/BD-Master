@@ -347,3 +347,33 @@ def test_optional_key_providers_run_only_after_explicit_opt_in_and_key_presence(
     )
     assert batch.source_status["coinmarketcap_dex_search:ACM"]["status"] == "OK"
     assert batch.source_status["dextools_hotpairs:ether"]["status"] == "OK"
+
+
+def test_orderbook_slippage_requires_explicit_quote_notional_and_uses_visible_vwap():
+    payload = {
+        "bids": [["99", "100"], ["98.5", "50"], ["97", "1000"]],
+        "asks": [["101", "80"], ["101.5", "40"], ["103", "900"]],
+    }
+    adapter = PublicTokenDiscovery(fetch_json=lambda _url: payload)
+    unknown = adapter.cex_orderbook_snapshot("binance", "ACMEUSDT")
+    assert unknown["slippage_estimates"]["status"] == "UNKNOWN_TRADE_NOTIONAL_NOT_SUPPLIED"
+
+    estimated = adapter.cex_orderbook_snapshot(
+        "binance", "ACMEUSDT", slippage_trade_notional_quote=1000,
+    )["slippage_estimates"]
+    assert estimated["status"] == "ESTIMATED"
+    assert estimated["quote_asset"] == "USDT"
+    assert estimated["buy"]["status"] == "ESTIMATED"
+    assert estimated["sell"]["status"] == "ESTIMATED"
+    assert estimated["buy"]["slippage_bps_vs_mid"] == 100
+    assert estimated["sell"]["slippage_bps_vs_mid"] == 100
+
+
+def test_orderbook_slippage_does_not_extrapolate_beyond_visible_depth():
+    payload = {"bids": [["99", "1"]], "asks": [["101", "1"]]}
+    result = PublicTokenDiscovery(fetch_json=lambda _url: payload).cex_orderbook_snapshot(
+        "binance", "ACMEUSDT", slippage_trade_notional_quote=1_000_000,
+    )["slippage_estimates"]
+    assert result["status"] == "INSUFFICIENT_VISIBLE_DEPTH"
+    assert result["buy"]["slippage_bps_vs_mid"] is None
+    assert result["sell"]["slippage_bps_vs_mid"] is None
