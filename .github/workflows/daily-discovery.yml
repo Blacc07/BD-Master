@@ -125,6 +125,23 @@ jobs:
           python scripts/send_telegram_prospects.py \
             --report data/token-discovery-run-report.json \
             --output data/telegram-delivery-report.json
+      - name: Discover company domains and research first-party service evidence
+        run: |
+          set -euo pipefail
+          python -m bd_master research-discovered-company-domains \
+            --db data/bd_master.sqlite3 \
+            --limit 20 --max-queries 12 --search-results-per-query 10 \
+            --web-search --research-domains --persist \
+            --output data/company-domain-prospect-report.json
+      - name: Deliver company service-research candidates to owner Telegram
+        env:
+          BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}
+          BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          python scripts/send_telegram_company_prospects.py \
+            --report data/company-domain-prospect-report.json \
+            --output data/company-telegram-delivery-report.json
       - name: Research exact-address multichain markets and export review-only dossiers
         run: |
           set -euo pipefail
@@ -175,6 +192,7 @@ jobs:
           printf '%s' "$BD_MASTER_REPORT_ENCRYPTION_KEY" > "$keyfile"
           chmod 600 "$keyfile"
           for report in token-discovery-run-report.json telegram-delivery-report.json \
+            company-domain-prospect-report.json company-telegram-delivery-report.json \
             multichain-prospect-dossiers.jsonl multichain-run-report.json report-manifest.json; do
             if [ ! -f "data/$report" ] || [ -L "data/$report" ] || [ ! -s "data/$report" ]; then
               echo "::error::Required lead report is missing, empty, or not a regular file: $report"
@@ -184,6 +202,8 @@ jobs:
           tar -czf "$archive" -C data \
             token-discovery-run-report.json \
             telegram-delivery-report.json \
+            company-domain-prospect-report.json \
+            company-telegram-delivery-report.json \
             multichain-prospect-dossiers.jsonl \
             multichain-run-report.json \
             report-manifest.json
@@ -195,6 +215,7 @@ jobs:
           cmp "$archive" "$verified"
           test -s "$encrypted"
           rm -f data/token-discovery-run-report.json data/telegram-delivery-report.json \
+            data/company-domain-prospect-report.json data/company-telegram-delivery-report.json \
             data/multichain-prospect-dossiers.jsonl data/multichain-run-report.json \
             data/report-manifest.json
 
