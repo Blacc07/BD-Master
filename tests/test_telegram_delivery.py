@@ -254,3 +254,27 @@ def test_prospect_message_marks_decision_maker_candidates_unverified():
     assert "PUBLIC DECISION-MAKER CANDIDATES — UNVERIFIED" in message
     assert "Jane Example — Head of Markets" in message
     assert "Role status: UNKNOWN; authority: UNKNOWN" in message
+
+
+def test_prospect_message_shows_depth_bands_as_unverified_symbol_context():
+    message = delivery.format_prospect_message({
+        "project_name": "Example",
+        "market_observations": {
+            "cex_asset_mapping_status": "SYMBOL_ONLY_UNVERIFIED",
+            "cex_orderbook_snapshots": [{
+                "exchange": "binance",
+                "symbol": "EXAMPLEUSDT",
+                "spread_bps": 120,
+                "total_quote_notional_within_50bps": 1000,
+                "total_quote_notional_within_100bps": 2500,
+                "total_quote_notional_within_200bps": 6000,
+                "observed_at": "2027-01-02T10:00:00+00:00",
+                "source_url": "https://api.binance.com/api/v3/depth?symbol=EXAMPLEUSDT",
+            }],
+        },
+    })
+    assert "SYMBOL MAPPING UNVERIFIED" in message
+    assert "Two-sided depth within 50 bps: 1000 quote units" in message
+    assert "Two-sided depth within 100 bps: 2500 quote units" in message
+    assert "Two-sided depth within 200 bps: 6000 quote units" in message
+    assert "not issuer-owned trading activity" in message
