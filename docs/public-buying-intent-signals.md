@@ -12,11 +12,11 @@ algorithms or claim that competitors disclose numerical buyer-intent weights.
 
 | Classification | Meaning |
 | --- | --- |
-| ACTIVE_PROCUREMENT | Recent explicit RFQ/RFP/tender/provider-selection language tied to a service |
-| PROVIDER_REPLACEMENT | Recent explicit provider replacement or dissatisfaction tied to a service |
-| EXPLICIT_NEED | Recent need/request language tied to a service |
-| STRONG_TRIGGER | TGE, listing, unlock, funding or launch event; not a purchase request |
-| INFERRED_NEED | Relevant service/market issue language without a demonstrated request |
+| ACTIVE_PROCUREMENT | Explicit RFQ/RFP/tender/provider-selection language tied to a service |
+| PROVIDER_REPLACEMENT | Explicit provider replacement or dissatisfaction tied to a service |
+| EXPLICIT_NEED | Public need/request language tied to a service |
+| STRONG_TRIGGER | TGE, listing, unlock or funding trigger with relevant commercial context; not a purchase request |
+| INFERRED_NEED | Measured or explicitly described market weakness relevant to a service, without a demonstrated request |
 | HISTORICAL_NEED | Closed, past-tense or stale request |
 | NO_DEMONSTRATED_NEED | No relevant need/request/trigger signal in the supplied excerpt |
 
@@ -53,8 +53,9 @@ Before a signal is treated as verified buyer intent, a reviewer must establish:
 
 Buying intent is independent from identity, service fit, evidence confidence and
 commercial capacity. Weak liquidity without a request remains INFERRED_NEED;
-an upcoming TGE is STRONG_TRIGGER; neither is active procurement. A recent RFQ
-may be ACTIVE_PROCUREMENT, but remains a candidate until verified.
+an upcoming TGE with relevant service context is STRONG_TRIGGER; neither is
+active procurement. An RFQ may be ACTIVE_PROCUREMENT, but remains a candidate
+until the source, project attribution and open status are verified.
 
 Preserve the existing 75 evidence-confidence threshold and 55/75 commercial
 opportunity bands; this module does not alter either. Use existing free/public
@@ -68,8 +69,7 @@ The token-led prospect researcher now adds three separate research sections to
 each project dossier:
 
 - **Buying intent:** short excerpts from the official homepage and bounded
-  same-site research pages. Unknown publication dates remain unknown and
-  unknown publication dates remain UNKNOWN and are shown separately from the
+  same-site research pages. Unknown publication dates remain UNKNOWN and are shown separately from the
   signal classification.
 - **Buyer readiness:** seven independent public dimensions (investors/raise,
   tokenomics, FDV, compliance/team, market-maker readiness, budget, and
@@ -96,6 +96,6 @@ Public RSS and free public-web discovery signals are also classified when
 returned by the discovery CLI and when a company-linked RSS signal is assessed
 for corroboration. RSS publication dates are parsed only when an explicit
 timezone-bearing date is available; web-search results without publication
-metadata remain UNDATED_NEEDS_REVIEW when they contain request language. The
+metadata retain an UNKNOWN publication date; the signal class is not changed. The
 title/summary excerpt remains a discovery lead and is not a substitute for
 opening and verifying the underlying publisher article.
