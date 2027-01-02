@@ -248,7 +248,7 @@ def classify_discovery_signal(signal: dict, *, as_of: datetime | None = None) ->
         retrieved = retrieved_raw
     else:
         raise ValueError("discovery signal requires its actual retrieval timestamp")
-    source_name = signal.get("source_name") or signal.get("publisher")
+    source_name = signal.get("publisher") or signal.get("source_name")
     if not isinstance(source_name, str) or not source_name.strip():
         try:
             source_name = urlparse(source_url).hostname
