@@ -14,7 +14,7 @@ import math
 import re
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode, urlparse
+from urllib.parse import urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from bd_master.research.market_gap_signals import detect_market_gap_signals
@@ -242,104 +242,6 @@ class PublicTokenDiscovery:
         payload = self._get(url)
         rows = _items(payload)
         return [self._normalize_pair(row, "dexscreener_pair_search", url) for row in rows]
-
-    def dexscreener_token_pairs(self, chain: str, addresses: list[str]) -> list[dict]:
-        """Fetch pair metadata for exact token addresses from the public DEX Screener API."""
-        if not isinstance(chain, str) or not re.fullmatch(r"[a-z0-9-]{1,40}", chain):
-            raise ValueError("chain must be a normalized public chain identifier")
-        if not isinstance(addresses, list) or not 1 <= len(addresses) <= 30:
-            raise ValueError("addresses must contain between 1 and 30 token addresses")
-        clean = []
-        for address in addresses:
-            if not isinstance(address, str) or not re.fullmatch(r"(?:0x[a-fA-F0-9]{40}|[A-Za-z0-9]{20,100})", address):
-                raise ValueError("token address has an unsupported format")
-            if address not in clean:
-                clean.append(address)
-        path_addresses = quote(",".join(clean), safe=",")
-        url = f"{DEXSCREENER_BASE}/tokens/v1/{quote(chain, safe='')}/{path_addresses}"
-        return _items(self._get(url))
-
-    def enrich_candidate_project_links(self, candidates: list[dict]) -> dict:
-        """Recover official website/social metadata by exact chain and token address."""
-        supported_chains = {
-            "ethereum", "solana", "bsc", "base", "arbitrum",
-            "polygon", "avalanche", "optimism",
-        }
-        grouped: dict[str, list[dict]] = {}
-        for candidate in candidates:
-            if not isinstance(candidate, dict):
-                continue
-            chain, address = candidate.get("chain_id"), candidate.get("token_address")
-            if isinstance(chain, str) and chain in supported_chains and isinstance(address, str):
-                if re.fullmatch(r"(?:0x[a-fA-F0-9]{40}|[A-Za-z0-9]{20,100})", address):
-                    grouped.setdefault(chain, []).append(candidate)
-
-        requests = successful = candidates_enriched = links_added = 0
-        source_results = {}
-        for chain, rows in grouped.items():
-            by_address = {}
-            for candidate in rows:
-                address = candidate["token_address"]
-                key = address.lower() if address.startswith("0x") else address
-                by_address[key] = candidate
-            addresses = list(dict.fromkeys(candidate["token_address"] for candidate in rows))
-            for offset in range(0, len(addresses), 30):
-                batch_addresses = addresses[offset:offset + 30]
-                requests += 1
-                try:
-                    pairs = self.dexscreener_token_pairs(chain, batch_addresses)
-                except Exception as exc:
-                    source_results[f"dexscreener_token_metadata:{chain}"] = {
-                        "status": "UNAVAILABLE", "error": type(exc).__name__,
-                    }
-                    continue
-                successful += len(pairs)
-                for pair in pairs:
-                    if not isinstance(pair, dict):
-                        continue
-                    base = pair.get("baseToken") if isinstance(pair.get("baseToken"), dict) else {}
-                    base_address = base.get("address")
-                    if not isinstance(base_address, str):
-                        continue
-                    key = base_address.lower() if base_address.startswith("0x") else base_address
-                    candidate = by_address.get(key)
-                    if candidate is None:
-                        continue
-                    discovered_links = _links(pair)
-                    existing = candidate.get("links") if isinstance(candidate.get("links"), list) else []
-                    seen = {
-                        (str(item.get("type") or "").casefold(), str(item.get("url") or "").casefold(),
-                         str(item.get("handle") or "").casefold())
-                        for item in existing if isinstance(item, dict)
-                    }
-                    additions = []
-                    for item in discovered_links:
-                        item_key = (
-                            str(item.get("type") or "").casefold(),
-                            str(item.get("url") or "").casefold(),
-                            str(item.get("handle") or "").casefold(),
-                        )
-                        if item_key not in seen:
-                            seen.add(item_key)
-                            additions.append(item)
-                    if additions:
-                        candidate["links"] = (existing + additions)[:30]
-                        links_added += len(additions)
-                        candidates_enriched += 1
-                    candidate.setdefault("project_metadata_source_urls", [])
-                    metadata_url = f"{DEXSCREENER_BASE}/tokens/v1/{chain}/" + ",".join(batch_addresses)
-                    if metadata_url not in candidate["project_metadata_source_urls"]:
-                        candidate["project_metadata_source_urls"].append(metadata_url)
-            if f"dexscreener_token_metadata:{chain}" not in source_results:
-                source_results[f"dexscreener_token_metadata:{chain}"] = {
-                    "status": "OK", "pair_records": successful,
-                    "candidates_enriched": candidates_enriched, "links_added": links_added,
-                }
-        return {
-            "requests": requests, "pair_records": successful,
-            "candidates_enriched": candidates_enriched, "links_added": links_added,
-            "source_status": source_results,
-        }
 
     def geckoterminal_new_pools(self, page: int = 1) -> list[dict]:
         if isinstance(page, bool) or not isinstance(page, int) or not 1 <= page <= MAX_GECKOTERMINAL_PAGE:
@@ -748,12 +650,6 @@ class PublicTokenDiscovery:
                             existing["market_observations"][name] = value
                     existing["links"] = (existing.get("links", []) + row.get("links", []))[:30]
         batch.candidates = list(merged.values())
-        if batch.candidates:
-            metadata_research = self.enrich_candidate_project_links(batch.candidates)
-            batch.source_status.update(metadata_research.get("source_status", {}))
-            batch.source_status["dexscreener_token_metadata_summary"] = {
-                key: value for key, value in metadata_research.items() if key != "source_status"
-            }
         for candidate in batch.candidates:
             candidate["market_gap_assessment"] = detect_market_gap_signals(
                 candidate, observed_at=batch.observed_at
