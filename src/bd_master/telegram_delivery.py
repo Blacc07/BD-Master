@@ -150,3 +150,100 @@ def deliver_prospect_report(report: dict, *, bot_token: str | None = None,
         "deliveries": sent,
         "prospect_outreach_sent": False,
     }
+
+
+def _call_telegram_api(method: str, bot_token: str, payload: dict | None = None,
+                       *, timeout: int = 15) -> dict:
+    """Call a Telegram Bot API method without leaking credentials in errors."""
+    from urllib.parse import urlencode
+
+    if not isinstance(bot_token, str) or not bot_token.strip():
+        raise ValueError("Telegram bot token is required")
+    base = f"https://api.telegram.org/bot{bot_token.strip()}/{method}"
+    data = None
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        request = Request(base, data=data, headers={"Content-Type": "application/json"}, method="POST")
+    else:
+        query = urlencode(payload or {})
+        request = Request(f"{base}?{query}" if query else base, method="GET")
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            result = json.loads(response.read(256_000).decode("utf-8"))
+    except HTTPError as exc:
+        try:
+            error_result = json.loads(exc.read(256_000).decode("utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            error_result = None
+        code = error_result.get("error_code") if isinstance(error_result, dict) else exc.code
+        description = error_result.get("description") if isinstance(error_result, dict) else None
+        if not isinstance(description, str):
+            description = "Telegram returned an unreadable error response"
+        redactions = [bot_token.strip()]
+        if isinstance(payload, dict):
+            redactions.extend(str(value) for value in payload.values() if isinstance(value, (str, int)))
+        for secret_value in redactions:
+            if secret_value:
+                description = description.replace(secret_value, "[redacted]")
+        description = " ".join(description.split())[:200]
+        raise RuntimeError(f"Telegram {method} failed ({code}): {description}") from None
+    except (URLError, TimeoutError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Telegram {method} transport failed ({type(exc).__name__})") from None
+    if not isinstance(result, dict) or result.get("ok") is not True:
+        code = result.get("error_code") if isinstance(result, dict) else "unknown"
+        description = result.get("description") if isinstance(result, dict) else None
+        if not isinstance(description, str):
+            description = "Telegram returned an invalid response"
+        redactions = [bot_token.strip()]
+        if isinstance(payload, dict):
+            redactions.extend(str(value) for value in payload.values() if isinstance(value, (str, int)))
+        for secret_value in redactions:
+            if secret_value:
+                description = description.replace(secret_value, "[redacted]")
+        description = " ".join(description.split())[:200]
+        raise RuntimeError(f"Telegram {method} failed ({code}): {description}")
+    return result.get("result") if isinstance(result.get("result"), dict) else {}
+
+
+def validate_telegram_destination(*, bot_token: str | None = None,
+                                   chat_id: str | None = None,
+                                   timeout: int = 15) -> dict:
+    """Verify bot identity, destination resolution and channel posting rights.
+
+    This performs read-only getMe/getChat/getChatMember checks; it does not send
+    a message or modify Telegram state.
+    """
+    token = bot_token if bot_token is not None else os.environ.get("BD_MASTER_TELEGRAM_BOT_TOKEN")
+    destination = chat_id if chat_id is not None else os.environ.get("BD_MASTER_TELEGRAM_CHAT_ID")
+    if not token or not destination:
+        raise RuntimeError("Telegram preflight requires BD_MASTER_TELEGRAM_BOT_TOKEN and BD_MASTER_TELEGRAM_CHAT_ID")
+    if destination != destination.strip() or any(ch.isspace() for ch in destination):
+        raise ValueError("Telegram chat ID must be a single non-empty value")
+
+    bot = _call_telegram_api("getMe", token, timeout=timeout)
+    bot_id = bot.get("id")
+    if isinstance(bot_id, bool) or not isinstance(bot_id, int):
+        raise RuntimeError("Telegram getMe returned no valid bot ID")
+    chat = _call_telegram_api("getChat", token, {"chat_id": destination}, timeout=timeout)
+    chat_type = chat.get("type")
+    if chat_type != "channel":
+        raise RuntimeError(f"Telegram destination resolved, but is type {chat_type or 'unknown'}, not a channel")
+    member = _call_telegram_api(
+        "getChatMember", token, {"chat_id": destination, "user_id": bot_id}, timeout=timeout,
+    )
+    status = member.get("status")
+    if status not in {"administrator", "creator"}:
+        raise RuntimeError(
+            f"Telegram bot @{bot.get('username', 'unknown')} is not an administrator of the configured channel (status: {status or 'unknown'})"
+        )
+    if status == "administrator" and member.get("can_post_messages") is not True:
+        raise RuntimeError("Telegram bot is an administrator but does not have can_post_messages permission")
+    return {
+        "status": "PASSED",
+        "bot_username": bot.get("username"),
+        "bot_id": bot_id,
+        "chat_type": chat_type,
+        "bot_chat_status": status,
+        "can_post_messages": True,
+        "message_sent": False,
+    }
