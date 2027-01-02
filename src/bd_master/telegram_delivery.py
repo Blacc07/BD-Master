@@ -127,7 +127,7 @@ def deliver_prospect_report(report: dict, *, bot_token: str | None = None,
         raise ValueError("pause_seconds must be between 0 and 5 seconds")
 
     if not prospects:
-        message = "\\n".join([
+        message = "\n".join([
             "BD MASTER — DAILY DISCOVERY UPDATE",
             "Status: NO REVIEWABLE PROSPECTS THIS RUN",
             f"Projects researched: {report.get('projects_researched', 0)}",
