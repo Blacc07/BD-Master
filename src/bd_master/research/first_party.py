@@ -369,7 +369,8 @@ def inspect_first_party_page(official_website: str, page_url: str, purpose: str)
     allowed_purposes = {
         "company", "product", "institutional", "team", "leadership",
         "issuer_asset_registry", "reserve_transparency", "redemption",
-        "decision_makers", "market_activity", "payment_infrastructure",
+        "decision_makers", "fundraising", "tokenomics",
+        "market_activity", "payment_infrastructure",
         "public_contact_channels", "contact",
     }
     if purpose not in allowed_purposes:
@@ -506,6 +507,15 @@ _PAGE_KEYWORDS = {
         "leadership", "executive team", "executives", "management team",
         "team", "our team", "our people", "founder", "founders",
         "board of directors", "directors", "management",
+    ),
+    "fundraising": (
+        "funding", "investors", "backers", "fundraising", "investment",
+        "venture", "funding round", "seed round", "series a", "series b",
+        "grants", "capital raise",
+    ),
+    "tokenomics": (
+        "tokenomics", "token allocation", "token distribution", "vesting",
+        "token supply", "unlock schedule", "token unlock", "fully diluted",
     ),
     "market_activity": (
         "market making", "market-maker", "market maker", "liquidity provision",
