@@ -599,3 +599,57 @@ def test_owner_report_displays_slippage_only_for_explicit_trade_notional():
     })
     assert "Slippage at 1000 USDT: buy 10 bps; sell 12 bps (ESTIMATED)" in message
     assert "Slippage estimates: available for explicitly supplied quote notionals" in message
+
+
+def test_company_delivery_sends_only_newly_persisted_identity_candidates_and_signals(monkeypatch):
+    sent = []
+    monkeypatch.setattr(delivery, "send_telegram_message", lambda token, chat, message: (
+        sent.append(message) or {"sent": True, "message_id": len(sent)},
+    ))
+    company = lambda name, domain_id: {
+        "company_name": name,
+        "official_website": f"https://{name.lower().replace(' ', '')}.example",
+        "company_identity_status": "UNREVIEWED_FIRST_PARTY_JSONLD_IDENTITY_CANDIDATE",
+        "company_prospect_status": "ACTIVITY_BASED_SERVICE_FIT_RESEARCH_CANDIDATE",
+        "domain_candidate_id": domain_id,
+        "identity_evidence": {"source_url": "https://example.org/about"},
+        "service_opportunity_research": {},
+        "service_research_context": [],
+        "decision_maker_candidates": [],
+        "contact_channels": [],
+    }
+    old_signal = {
+        "classification": "ACTIVE_PROCUREMENT",
+        "service": "market_making",
+        "source_url": "https://x.com/old/status/1",
+        "evidence_excerpt": "Old procurement request.",
+    }
+    new_signal = {
+        "classification": "EXPLICIT_NEED",
+        "service": "crypto_payment_integration",
+        "source_url": "https://t.me/newchannel/2",
+        "evidence_excerpt": "We need crypto payment integration.",
+    }
+    report = {
+        "record_type": "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
+        "companies": [company("New Company", 1), company("Previously Sent Company", 2)],
+        "company_count": 2,
+        "domain_research": {"results": [
+            {"candidate_id": 1, "identity_candidates_persisted": 1},
+            {"candidate_id": 2, "identity_candidates_persisted": 0},
+        ]},
+        "web_search": {
+            "buying_intent_signals": [old_signal, new_signal],
+            "new_buying_intent_signals": [new_signal],
+        },
+    }
+    result = delivery.deliver_company_prospect_report(
+        report, bot_token="bot", chat_id="owner", pause_seconds=0,
+    )
+    assert result["prospects_found"] == 1
+    assert result["signals_found"] == 1
+    assert result["messages_sent"] == 2
+    assert "New Company" in sent[0]
+    assert "Previously Sent Company" not in sent[0]
+    assert "We need crypto payment integration." in sent[1]
+    assert "Old procurement request." not in sent[1]
