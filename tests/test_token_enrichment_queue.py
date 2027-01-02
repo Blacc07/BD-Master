@@ -157,3 +157,30 @@ def test_enriched_candidate_is_requeued_when_new_public_contact_link_arrives(tmp
     assert updated["requeued_enriched"] == 1
     assert pending_token_candidate_count(db) == 1
 
+
+
+def test_requeue_merges_structured_signal_records_without_hashability_assumptions(tmp_path):
+    db = tmp_path / "state.sqlite3"
+    now = datetime.now(timezone.utc)
+    first = _candidate(4)
+    first["signals"] = [{"signal_id": "signal-a", "matched_terms": ["market maker"]}]
+    enqueue_token_candidates(db, [first], discovered_at=now.isoformat())
+    claimed = claim_token_candidate_batch(db, limit=20, now=now.isoformat())
+    key = "eip155:1:0x" + f"{4:040x}"
+    complete_token_candidate_batch(
+        db, claimed["queue_ids"],
+        result_by_identity={key: {"official_website": None, "public_contacts": []}},
+    )
+
+    richer = _candidate(4)
+    richer["signals"] = [{"signal_id": "signal-b", "matched_terms": ["liquidity"]}]
+    richer["links"].append({"type": "website", "url": "https://project.example"})
+    enqueue_token_candidates(
+        db, [richer], discovered_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    retry = claim_token_candidate_batch(
+        db, limit=20, now=(now + timedelta(hours=1)).isoformat(),
+    )
+    assert {item["signal_id"] for item in retry["candidates"][0]["signals"]} == {
+        "signal-a", "signal-b",
+    }
