@@ -409,6 +409,8 @@ def test_market_history_report_prioritizes_volume_and_shows_descriptive_variabil
     assert volume_position < tvl_position
     assert "Volume variability (coefficient of variation): 18.50%" in message
     assert "Observed variability (coefficient of variation): 12.00%" in message
+    assert "Venue concentration: UNKNOWN" in message
+    assert "Slippage estimates: UNKNOWN" in message
     assert "consistency grade" not in message.casefold()
 
 
