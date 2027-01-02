@@ -184,7 +184,8 @@ def classify_discovery_signal(signal: dict, *, as_of: datetime | None = None) ->
             or not parsed_source.hostname or parsed_source.username
             or parsed_source.password or source_port not in (None, 443)):
         return {
-            "classification": "SOURCE_REJECTED",
+            "classification": None,
+            "source_status": "REJECTED",
             "source_url": source_url,
             "source_type": "PUBLIC_RSS_OR_WEB_DISCOVERY",
             "reason": "Buying-intent assessment requires a credential-free standard-port HTTPS source.",
