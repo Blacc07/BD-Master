@@ -144,3 +144,80 @@ def test_prospect_message_distinguishes_activity_fit_from_weakness():
     assert "Finding class: FIRST_PARTY_ACTIVITY_FIT_ONLY" in message
     assert "does not establish a weakness" in message
     assert "Evidence page: https://example.org/markets" in message
+
+
+def test_telegram_preflight_verifies_bot_channel_and_post_permission(monkeypatch):
+    responses = [
+        {"ok": True, "result": {"id": 123, "is_bot": True, "username": "bd_test_bot"}},
+        {"ok": True, "result": {"id": -100123, "type": "channel", "title": "Private Leads"}},
+        {"ok": True, "result": {"status": "administrator", "can_post_messages": True}},
+    ]
+    calls = []
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, limit):
+            return json.dumps(self.payload).encode()
+
+    def fake_urlopen(request, timeout):
+        calls.append(request.full_url.split("/")[-1].split("?")[0])
+        return Response(responses.pop(0))
+
+    monkeypatch.setattr(delivery, "urlopen", fake_urlopen)
+    result = delivery.validate_telegram_destination(bot_token="secret-token", chat_id="-100123")
+    assert calls == ["getMe", "getChat", "getChatMember"]
+    assert result["status"] == "PASSED"
+    assert result["bot_username"] == "bd_test_bot"
+    assert result["chat_type"] == "channel"
+    assert result["can_post_messages"] is True
+    assert result["message_sent"] is False
+
+
+def test_telegram_preflight_fails_safely_when_channel_cannot_be_resolved(monkeypatch):
+    class Response:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, limit):
+            return json.dumps({
+                "ok": False, "error_code": 400,
+                "description": "Bad Request: chat not found",
+            }).encode()
+
+    monkeypatch.setattr(delivery, "urlopen", lambda request, timeout: Response())
+    with pytest.raises(RuntimeError, match="getMe"):
+        delivery.validate_telegram_destination(bot_token="secret-token", chat_id="-100-secret")
+    # Error must never contain the token or configured destination.
+    try:
+        delivery.validate_telegram_destination(bot_token="secret-token", chat_id="-100-secret")
+    except RuntimeError as exc:
+        assert "secret-token" not in str(exc)
+        assert "-100-secret" not in str(exc)
+
+
+def test_telegram_preflight_rejects_admin_without_post_permission(monkeypatch):
+    responses = [
+        {"ok": True, "result": {"id": 123, "is_bot": True, "username": "bd_test_bot"}},
+        {"ok": True, "result": {"id": -100123, "type": "channel"}},
+        {"ok": True, "result": {"status": "administrator", "can_post_messages": False}},
+    ]
+
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, limit):
+            return json.dumps(self.payload).encode()
+
+    monkeypatch.setattr(delivery, "urlopen", lambda request, timeout: Response(responses.pop(0)))
+    with pytest.raises(RuntimeError, match="can_post_messages"):
+        delivery.validate_telegram_destination(bot_token="secret-token", chat_id="-100123")
