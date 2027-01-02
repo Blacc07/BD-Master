@@ -318,3 +318,28 @@ def test_project_report_explains_insufficient_evidence_and_coverage(monkeypatch)
     assert report["research_coverage_counts"]["with_first_party_page"] == 1
     assert project["research_coverage"]["first_party_page_fetched"] is True
     assert project["research_coverage"]["market_data_available"] is False
+
+
+def test_public_procurement_signal_is_reported_separately_from_market_readiness(monkeypatch):
+    monkeypatch.setattr(research, "detect_market_gap_signals", lambda *a, **k: {"signals": []})
+    monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: {
+        "source_url": "https://example.org/market-making",
+        "page_title": "Market making",
+        "text": "We are seeking a market-making partner for our upcoming token launch.",
+        "retrieved_at": "2027-01-02T10:01:00+00:00",
+    })
+    monkeypatch.setattr(research, "detect_liquidity_need_candidate", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_hft_first_party_observation", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_crypto_payment_first_party_observation", lambda *a, **k: {
+        "potential_crypto_payment_integration_fit": False, "findings": [],
+    })
+
+    report = research.research_token_project_prospects([_candidate()])
+    project = report["projects"][0]
+    assert project["buying_intent_signal_count"] == 1
+    signal = project["buying_intent_signals"][0]
+    assert signal["classification"] == "UNDATED_NEEDS_REVIEW"
+    assert signal["published_at"] is None
+    assert signal["qualification_effect"] == "NONE"
+    assert project["prospect_status"] == "NO_SERVICE_RELEVANT_WEAKNESS_FOUND"
+    assert report["buying_intent_signal_count"] == 1
