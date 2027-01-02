@@ -16,7 +16,7 @@ def row(metric, venue, value, day, unit="USD", **extra):
         "metric_value": str(value),
         "unit": unit,
         "retrieved_at": f"2026-12-{day:02d}T10:00:00+00:00",
-        "source_url": f"https://data.example.org/{venue}/{metric}/{day}",
+        "source_url": f"https://data.example.org/{venue}/{metric}",
         "freshness_status": "FRESH",
         "verification_status": "UNVERIFIED",
         "period_start": None,
