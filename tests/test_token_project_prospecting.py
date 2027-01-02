@@ -44,6 +44,8 @@ def test_token_project_prospect_research_does_not_require_company_identity(monke
     assert prospect["project_name"] == "Example Project"
     assert prospect["service_opportunities"][0]["service"] == "CEX_MARKET_MAKING_AND_LIQUIDITY_MANAGEMENT"
     assert prospect["public_contacts"][0]["channel_type"] == "OFFICIAL_TELEGRAM"
+    assert prospect["decision_maker_verification_status"] == "UNREVIEWED_ROLE_AND_IDENTITY_CANDIDATES"
+    assert prospect["decision_maker_candidate_count"] == 0
     assert report["safety"]["legal_entity_identity_required"] is False
     assert report["safety"]["token_to_company_attribution_required"] is False
     assert prospect["qualification_usable"] is False
