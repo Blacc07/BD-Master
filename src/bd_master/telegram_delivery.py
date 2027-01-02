@@ -455,16 +455,22 @@ def deliver_company_prospect_report(report: dict, *, bot_token: str | None = Non
 
     sent = []
     if not prospects:
+        if signals:
+            status_line = "Status: NO NEW FIRST-PARTY SERVICE-FIT CANDIDATES; PUBLIC INTENT SIGNALS FOLLOW SEPARATELY"
+            outcome_line = f"{len(signals)} newly persisted public intent signal(s) will be sent as separate, unattributed messages."
+        else:
+            status_line = "Status: NO NEW FIRST-PARTY SERVICE-FIT CANDIDATES OR PUBLIC INTENT SIGNALS THIS RUN"
+            outcome_line = "No newly persisted reviewable service-fit candidate or public intent signal was found in this run."
         message = "\n".join([
             "BD MASTER — COMPANY DISCOVERY UPDATE",
-            "Status: NO NEW FIRST-PARTY SERVICE-FIT CANDIDATES OR PUBLIC INTENT SIGNALS THIS RUN",
+            status_line,
             f"Company identity candidates: {(report.get('identity_research') or {}).get('identity_candidates_loaded', 0)}",
             f"Companies researched: {report.get('company_count', len(companies))}",
             f"First-party service pages fetched: {(report.get('service_research') or {}).get('pages_fetched', 0)}",
             f"Public contact channels found: {(report.get('contact_research') or {}).get('channels_found', 0)}",
             f"Unattributed public intent signals: {len(signals)}",
             "",
-            "No newly persisted reviewable service-fit candidate or public intent signal was found in this run.",
+            outcome_line,
             "Missing or unavailable evidence remains UNKNOWN; no buying intent is inferred from missing data. Any listed public signals remain unverified and unattributed.",
             "No outreach has been sent.",
         ])
