@@ -564,7 +564,9 @@ def test_company_report_delivers_public_intent_separately_without_company_attrib
     assert result["prospects_found"] == 0
     assert result["signals_found"] == 1
     assert result["messages_sent"] == 2
-    assert "NO FIRST-PARTY SERVICE-FIT CANDIDATES" in sent[0]
+    assert "NO NEW FIRST-PARTY SERVICE-FIT CANDIDATES" in sent[0]
+    assert "1 newly persisted public intent signal" in sent[0]
+    assert "NO NEW FIRST-PARTY SERVICE-FIT CANDIDATES OR PUBLIC INTENT SIGNALS" not in sent[0]
     assert "UNATTRIBUTED PUBLIC BUYING-INTENT SIGNAL" in sent[1]
     assert "Company/project attribution is UNVERIFIED" in sent[1]
     assert "No outreach has been sent." in sent[1]
