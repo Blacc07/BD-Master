@@ -117,7 +117,7 @@ def test_market_profile_keeps_providers_separate_for_same_venue_metric_and_unit(
     }
 
 
-def test_stale_freshness_observations_are_excluded_even_if_verification_is_unverified():
+def test_stale_freshness_is_preserved_for_in_window_historical_observations():
     stale = {
         **row("volume_24h_usd", "dexscreener", 100_000, 31),
         "freshness_status": "STALE",
