@@ -524,13 +524,22 @@ class PublicTokenDiscovery:
                 })
                 return result_side
 
+            buy_result = execute(ask_levels, buy=True)
+            sell_result = execute(bid_levels, buy=False)
+            estimated_sides = sum(
+                side.get("status") == "ESTIMATED" for side in (buy_result, sell_result)
+            )
             result["slippage_estimates"] = {
-                "status": "ESTIMATED",
+                "status": (
+                    "ESTIMATED" if estimated_sides == 2
+                    else "PARTIAL" if estimated_sides == 1
+                    else "INSUFFICIENT_VISIBLE_DEPTH"
+                ),
                 "trade_notional_quote": float(slippage_trade_notional_quote),
                 "quote_asset": quote_asset,
                 "reference_mid_price": mid,
-                "buy": execute(ask_levels, buy=True),
-                "sell": execute(bid_levels, buy=False),
+                "buy": buy_result,
+                "sell": sell_result,
                 "methodology": (
                     "VWAP relative to mid-price; includes spread and visible-book impact. "
                     "No extrapolation beyond returned order-book levels."
