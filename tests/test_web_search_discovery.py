@@ -177,6 +177,32 @@ def test_discovery_marks_valid_empty_searches_separately_from_provider_errors():
 
 
 
+def test_bounded_default_search_covers_both_pipelines_and_both_public_social_sources():
+    from bd_master.discovery.web_search import discover_web_signals
+
+    class Provider:
+        def __init__(self):
+            self.queries = []
+
+        def search(self, query, limit):
+            self.queries.append(query)
+            return []
+
+    provider = Provider()
+    report = discover_web_signals(
+        max_queries=6, provider=provider, sleeper=lambda _: None,
+    )
+    assert report.query_count == 6
+    assert len(provider.queries) == 6
+    assert sum(key.startswith("market_making_hft:") for key in report.source_status) == 3
+    assert sum(key.startswith("crypto_payments:") for key in report.source_status) == 3
+    for host in ("site:x.com", "site:t.me"):
+        assert any(host in query for query in provider.queries)
+    assert any("site:x.com" in query and "market maker" in query for query in provider.queries)
+    assert any("site:t.me" in query and "market maker" in query for query in provider.queries)
+    assert any("site:x.com" in query and "stablecoin payments" in query for query in provider.queries)
+    assert any("site:t.me" in query and "stablecoin payments" in query for query in provider.queries)
+
 def test_default_queries_cover_exchange_and_fintech_company_segments():
     from bd_master.discovery.web_search import DEFAULT_QUERIES
 
