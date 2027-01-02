@@ -99,3 +99,21 @@ timezone-bearing date is available; web-search results without publication
 metadata retain an UNKNOWN publication date; the signal class is not changed. The
 title/summary excerpt remains a discovery lead and is not a substitute for
 opening and verifying the underlying publisher article.
+
+
+## Historical market quality profile
+
+When the local BD Master database contains exact network + asset observations,
+the token discovery dossier now includes a rolling 30-day market-quality
+profile. It summarizes each venue/metric/unit independently, preserving sample
+timestamps, source URLs, verification states, min/max/median/latest values,
+first-to-last change, and (for volume series) coefficient of variation.
+Three samples spanning at least seven days are required before the volume
+history is labelled MEASURABLE; otherwise it remains INSUFFICIENT_HISTORY.
+
+No venue metrics are combined. DEX AMM TVL is not added to CEX order-book
+depth, quote currencies remain explicit, and missing or stale observations
+remain unknown/excluded rather than zero. This profile is descriptive and has
+no qualification effect. If the local database is absent or has no exact-asset
+history, the dossier states that the history is unavailable rather than
+pretending a zero-volume result.
