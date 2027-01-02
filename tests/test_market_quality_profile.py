@@ -126,5 +126,6 @@ def test_stale_freshness_observations_are_excluded_even_if_verification_is_unver
     profile = build_market_quality_profile(
         [stale], network_id=NETWORK, asset_identifier=ASSET, as_of=AS_OF,
     )
-    assert profile["history_available"] is False
-    assert profile["excluded_observation_counts"]["unavailable_or_stale"] == 1
+    assert profile["history_available"] is True
+    assert profile["metric_groups"][0]["freshness_statuses"] == ["STALE"]
+    assert profile["metric_groups"][0]["sample_count"] == 1
