@@ -238,6 +238,7 @@ def test_prospect_message_separates_buying_intent_from_market_weakness():
     assert "ACTIVE_PROCUREMENT" in message
     assert "Unknown — recency cannot be confirmed" in message
     assert "do not qualify a lead" in message
+    assert message.index("PUBLIC BUYING-INTENT EVIDENCE") < message.index("SERVICE-FIT / MARKET-CONDITION")
 
 
 def test_prospect_message_marks_decision_maker_candidates_unverified():
