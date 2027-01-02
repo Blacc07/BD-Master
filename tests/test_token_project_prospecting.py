@@ -358,6 +358,7 @@ def test_token_project_dossier_includes_exact_asset_market_history():
         "network_id": network_id,
         "asset_identifier": asset_identifier,
         "venue_id": "dexscreener",
+        "provider_id": "dexscreener",
         "metric_name": "volume_24h_usd",
         "metric_value": "100000",
         "unit": "USD",
