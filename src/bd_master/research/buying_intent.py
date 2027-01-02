@@ -176,7 +176,7 @@ def classify_discovery_signal(signal: dict, *, as_of: datetime | None = None) ->
         "source_url": source_url,
         "source_name": source_name,
         "source_type": "PUBLIC_RSS_OR_WEB_DISCOVERY",
-        "excerpt": (title.strip() + "\\n" + summary.strip())[:4000],
+        "excerpt": (title.strip() + " " + summary.strip())[:4000],
         "published_at": published,
         "retrieved_at": retrieved,
     }, as_of=as_of)
