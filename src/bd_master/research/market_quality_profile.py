@@ -169,6 +169,20 @@ def build_market_quality_profile(
         "excluded_observation_counts": excluded,
         "venue_metrics_are_not_aggregated": True,
         "dex_amm_tvl_is_separate_from_cex_orderbook_depth": True,
+        "venue_concentration": {
+            "status": "UNKNOWN",
+            "reason": (
+                "A complete, comparable and verified cross-venue volume/depth set "
+                "is not available; venue-specific observations remain separate."
+            ),
+        },
+        "slippage_estimates": {
+            "status": "UNKNOWN",
+            "reason": (
+                "A trade notional and verified executable order book are required; "
+                "no trade notional was supplied."
+            ),
+        },
         "interpretation": (
             "Descriptive, source-attributed market history only. Sample count and "
             "observed coverage are reported without an invented consistency cutoff. Missing "
