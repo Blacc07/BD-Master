@@ -58,6 +58,7 @@ def test_no_prospects_sends_owner_run_status_without_claiming_a_prospect(monkeyp
     assert result["status_message_sent"] is True
     assert "NO REVIEWABLE PROSPECTS THIS RUN" in sent[0][2]
     assert "Projects researched: 20" in sent[0][2]
+    assert "Missing first-party data remains UNKNOWN" in sent[0][2]
     assert "No prospect outreach has been sent." in sent[0][2]
     assert "\\n" not in sent[0][2]
     assert "\n" in sent[0][2]
