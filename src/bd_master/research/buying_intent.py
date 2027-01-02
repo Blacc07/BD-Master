@@ -110,10 +110,27 @@ def classify_buying_intent(observation, *, as_of=None):
     else:
         service = detected[0] if len(detected) == 1 else None
 
-    procurement = bool(PROCUREMENT.search(excerpt))
-    replacement = bool(REPLACEMENT.search(excerpt))
-    need = bool(NEED.search(excerpt))
-    trigger = bool(TRIGGER.search(excerpt))
+    service_pattern = SERVICE_TERMS.get(service) if service else None
+    service_spans = [
+        match.span() for match in re.finditer(service_pattern, excerpt, re.I)
+    ] if service_pattern else []
+
+    def related_to_service(pattern):
+        if not service_spans:
+            return False
+        for match in pattern.finditer(excerpt):
+            if any(
+                max(0, max(match.start(), start) - min(match.end(), end)) <= 160
+                for start, end in service_spans
+            ):
+                return True
+        return False
+
+    # Intent language must refer to this service, not unrelated page content.
+    procurement = related_to_service(PROCUREMENT)
+    replacement = related_to_service(REPLACEMENT)
+    need = related_to_service(NEED)
+    trigger = related_to_service(TRIGGER)
     closed = bool(CLOSED.search(excerpt))
     market_weakness = bool(MARKET_WEAKNESS.search(excerpt))
 
