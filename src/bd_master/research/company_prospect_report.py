@@ -255,7 +255,6 @@ def build_company_prospect_report(
         key=lambda item: (
             item["company_prospect_status"] == "MARKET_GAP_RESEARCH_CANDIDATE",
             item["priority_score"],
-            item.get("service_research_priority_score", 0),
             item["company_name"].casefold(),
         ),
         reverse=True,
