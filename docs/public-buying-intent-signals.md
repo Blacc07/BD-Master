@@ -27,10 +27,25 @@ discovered recently.
 
 The Python function bd_master.research.buying_intent.classify_buying_intent
 accepts a source observation with credential-free HTTPS URL, source name/type,
-exact excerpt, publication timestamp, retrieval timestamp, and optional service.
-It returns classification, service matches, dates, excerpt and verification
-tasks. Every output is UNREVIEWED, qualification_effect=NONE, and
-outreach_authorized=false.
+exact excerpt, retrieval timestamp, and an optional publication timestamp and
+service. When publication time is unknown, explicit requests are classified as
+UNDATED_NEEDS_REVIEW rather than current procurement. Invalid supplied dates are
+rejected, not silently repaired. Every output is UNREVIEWED,
+qualification_effect=NONE, and outreach_authorized=false.
+
+The classifier is integrated into token-project first-party homepage and bounded
+same-site research-page inspection. It extracts short public excerpts for
+request/trigger review and attaches them to each project dossier and the owner
+Telegram prospect message. Buying-intent evidence does not create a prospect or
+change market-gap qualification status.
+
+A separate seven-dimension public readiness profile is attached to researched
+projects: investors/raise, tokenomics, FDV, compliance/team, market-maker
+readiness, budget, and community/usage. It records exact excerpts and provenance
+as OBSERVED_UNREVIEWED or UNKNOWN. It deliberately publishes no overall score,
+weights, or cutoff because the referenced competitor does not disclose them.
+Unknown means not observed in reviewed public pages, not that the project lacks
+funding, budget, capability, or activity.
 
 Before a signal is treated as verified buyer intent, a reviewer must establish:
 1. The source author is the project/company or an attributable representative.
