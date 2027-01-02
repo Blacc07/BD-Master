@@ -114,3 +114,16 @@ def test_public_web_signal_without_publication_date_stays_undated():
     }, as_of=NOW)
     assert result["classification"] == "UNDATED_NEEDS_REVIEW"
     assert result["published_at"] is None
+
+
+def test_public_discovery_signal_on_http_source_is_rejected_not_classified():
+    result = classify_discovery_signal({
+        "article_url": "http://news.example.org/provider-search",
+        "source_name": "Public RSS",
+        "title": "Project seeks market-making partner",
+        "summary": "Seeking market-making support.",
+        "published_at": None,
+        "observed_at": "2027-01-02T10:00:00+00:00",
+    }, as_of=NOW)
+    assert result["classification"] == "SOURCE_REJECTED"
+    assert result["qualification_effect"] == "NONE"
