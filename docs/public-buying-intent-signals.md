@@ -117,3 +117,5 @@ remain unknown/excluded rather than zero. This profile is descriptive and has
 no qualification effect. If the local database is absent or has no exact-asset
 history, the dossier states that the history is unavailable rather than
 pretending a zero-volume result.
+
+Market-history samples are also kept separate by source URL and provider ID, so multiple pools or provider feeds on one venue are not silently combined.
