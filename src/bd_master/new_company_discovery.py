@@ -109,7 +109,7 @@ def extract_domain_candidates(text: str, *, excluded_domains: set[str] | None = 
 
 
 def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
-                    persist: bool = False, max_queries: int = 12,
+                    persist: bool = False, max_queries: int = 6,
                     max_results_per_query: int = 10, provider=None,
                     actor: str = "new_company_web_discovery") -> dict:
     """Turn free web-search result domains into bounded, non-qualifying company research candidates.
