@@ -162,3 +162,26 @@ def test_public_telegram_result_retains_public_channel_source_type():
     }, as_of=NOW)
     assert result["source_type"] == "PUBLIC_TELEGRAM_CHANNEL_OR_PROFILE"
     assert result["classification"] == "ACTIVE_PROCUREMENT"
+
+
+
+def test_discovery_signal_dataclass_is_supported():
+    from bd_master.discovery.signals import DiscoverySignal
+    from bd_master.models import Pipeline
+
+    signal = DiscoverySignal(
+        pipeline=Pipeline.MARKET_MAKING_HFT,
+        source_name="Public web search",
+        feed_url="https://example.com/feed",
+        article_url="https://project.example/news",
+        title="Project announces an RFQ",
+        summary="We are issuing an RFQ for a market-making partner.",
+        publisher="Project",
+        published_at="2027-01-01T10:00:00+00:00",
+        matched_terms=("RFQ", "market making"),
+        observed_at=NOW,
+    )
+    result = classify_discovery_signal(signal, as_of=NOW)
+    assert result["classification"] == "ACTIVE_PROCUREMENT"
+    assert result["source_url"] == signal.article_url
+    assert result["retrieved_at"] == NOW.isoformat()
