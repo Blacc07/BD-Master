@@ -1,7 +1,7 @@
 from bd_master.research import registered_company_opportunities as research
 
 
-def _page(url, purpose, text):
+def _page(url, purpose, text, retrieved_at="2026-12-31T09:00:00+00:00"):
     return {
         "status": "FETCHED_UNREVIEWED",
         "observation": {
@@ -9,7 +9,7 @@ def _page(url, purpose, text):
             "source_url": url,
             "page_title": "Company activity",
             "text": text,
-            "retrieved_at": "2026-12-31T09:00:00+00:00",
+            "retrieved_at": retrieved_at,
         },
     }
 
@@ -303,7 +303,7 @@ def test_registered_company_research_extracts_unreviewed_decision_maker_proof(mo
         return {
             "candidate_pages_attempted": 1,
             "candidate_pages_fetched": 1,
-            "pages": {"decision_makers": [_page(website + "/team", "decision_makers", page["text"])]},
+            "pages": {"decision_makers": [_page(website + "/team", "decision_makers", page["text"], retrieved_at=page["retrieved_at"])]},
             "errors": [],
         }
 
