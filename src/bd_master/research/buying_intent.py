@@ -73,9 +73,12 @@ def classify_buying_intent(observation, *, as_of=None, active_window=ACTIVE_WIND
         bool(PROCUREMENT.search(excerpt)), bool(REPLACEMENT.search(excerpt)),
         bool(NEED.search(excerpt)), bool(TRIGGER.search(excerpt)),
     )
-    if CLOSED.search(excerpt) or age > active_window:
-        classification = "HISTORICAL_NEED" if (procurement or replacement or need or CLOSED.search(excerpt)) else (
-            "STRONG_TRIGGER" if trigger else "NO_DEMONSTRATED_NEED")
+    stale = age > active_window
+    closed = bool(CLOSED.search(excerpt))
+    if (stale or closed) and (procurement or replacement or need):
+        classification = "HISTORICAL_NEED"
+    elif stale or closed:
+        classification = "NO_DEMONSTRATED_NEED"
     elif service and replacement:
         classification = "PROVIDER_REPLACEMENT"
     elif service and procurement:
