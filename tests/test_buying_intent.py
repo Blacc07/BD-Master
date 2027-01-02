@@ -223,3 +223,11 @@ def test_old_closed_request_does_not_override_a_new_request_in_a_later_sentence(
 def test_closed_beta_is_not_misclassified_as_a_historical_buying_request():
     result = observe("Our closed beta uses a market maker and liquidity provider.")
     assert result["classification"] == "NO_DEMONSTRATED_NEED"
+
+
+def test_market_weakness_in_an_unrelated_sentence_is_not_inferred_service_need():
+    result = observe(
+        "We are seeking senior engineers. Our market maker is contracted. "
+        "The website has low traffic and poor conversion."
+    )
+    assert result["classification"] == "NO_DEMONSTRATED_NEED"
