@@ -48,6 +48,11 @@ jobs:
         run: python scripts/validate_production_secrets.py
       - name: Install BD Master
         run: python -m pip install -e .
+      - name: Verify Telegram bot, destination channel and posting permission before discovery
+        env:
+          BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}
+          BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}
+        run: python scripts/telegram_preflight.py
       - name: Verify installed report manifest module
         run: |
           python -c "import bd_master.exports.report_manifest as manifest; print(manifest.__file__)"
