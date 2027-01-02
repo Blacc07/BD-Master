@@ -56,11 +56,11 @@ def build_market_quality_profile(
         if observed_at is None:
             excluded["invalid_timestamp"] += 1
             continue
-        if observed_at < start or observed_at > now + timedelta(minutes=5):
+        if observed_at < start or observed_at > now:
             excluded["outside_window"] += 1
             continue
         verification_status = row.get("verification_status", "UNKNOWN")
-        if verification_status == "UNAVAILABLE":
+        if verification_status in {"UNAVAILABLE", "STALE"}:
             excluded["unavailable_or_stale"] += 1
             continue
         if row.get("metric_value") is None:
@@ -78,10 +78,21 @@ def build_market_quality_profile(
         metric = row.get("metric_name")
         unit = row.get("unit")
         source_url = row.get("source_url")
-        provider_id = row.get("provider_id") or "UNKNOWN_PROVIDER"
-        if (not all(isinstance(item, str) and item.strip() for item in (venue, metric, unit))
-                or not isinstance(source_url, str) or not source_url.strip()
-                or not isinstance(provider_id, str) or not provider_id.strip()):
+        provider_id = row.get("provider_id")
+        if not isinstance(source_url, str) or not source_url.strip():
+            excluded["missing_value"] += 1
+            continue
+        try:
+            parsed_source = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(source_url)
+            source_port = parsed_source.port
+        except (TypeError, ValueError):
+            parsed_source, source_port = None, None
+        if (parsed_source is None or parsed_source.scheme != "https" or not parsed_source.hostname
+                or parsed_source.username or parsed_source.password or source_port not in (None, 443)):
+            excluded["missing_value"] += 1
+            continue
+        provider_id = provider_id or parsed_source.hostname
+        if (not all(isinstance(item, str) and item.strip() for item in (venue, metric, unit, provider_id))):
             excluded["missing_value"] += 1
             continue
         grouped.setdefault((venue, metric, unit, source_url, provider_id), []).append({
@@ -135,6 +146,7 @@ def build_market_quality_profile(
                 for item in rows
             ],
         }
+        if "volume" in metric.casefold():
             mean_value = sum(values) / Decimal(len(values))
             group["coefficient_of_variation_pct"] = (
                 float((((sum((value - mean_value) ** 2 for value in values) / Decimal(len(values))).sqrt())
