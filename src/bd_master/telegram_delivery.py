@@ -56,7 +56,7 @@ def format_prospect_message(prospect: dict) -> str:
     if isinstance(market_profile, dict) and market_profile.get("metric_groups"):
         lines.extend(["", "30-DAY MARKET HISTORY — EXACT ASSET, VENUE-SEPARATED"])
         for group in market_profile.get("metric_groups", [])[:4]:
-            lines.append(f"- {group.get('venue_id', 'Unknown venue')} / {group.get('metric_name', 'Unknown metric')}")
+            lines.append(f"- {group.get('venue_id', 'Unknown venue')} / {group.get('metric_name', 'Unknown metric')} ({group.get('provider_id', 'Unknown provider')})")
             lines.append(f"  Samples: {group.get('sample_count', 0)} across {group.get('coverage_days', 0)} days")
             lines.append(f"  Latest: {group.get('latest_value', 'Unknown')} {group.get('unit', '')}; range: {group.get('minimum_value', 'Unknown')}–{group.get('maximum_value', 'Unknown')}")
             if group.get("change_pct_first_to_last") is not None:
