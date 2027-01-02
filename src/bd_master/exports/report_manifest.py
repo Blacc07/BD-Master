@@ -14,6 +14,8 @@ from typing import Mapping
 REPORT_FILES = (
     "token-discovery-run-report.json",
     "telegram-delivery-report.json",
+    "company-domain-prospect-report.json",
+    "company-telegram-delivery-report.json",
     "multichain-prospect-dossiers.jsonl",
     "multichain-run-report.json",
 )
