@@ -115,10 +115,15 @@ def classify_buying_intent(observation, *, as_of=None):
         match.span() for match in re.finditer(service_pattern, excerpt, re.I)
     ] if service_pattern else []
 
-    def related_to_service(pattern, *, max_gap=24, same_sentence=False):
+    def related_to_service(pattern, *, max_gap=24, same_sentence=False, exclude_closed=False):
         if not service_spans:
             return False
         for match in pattern.finditer(excerpt):
+            sentence_start = max(excerpt.rfind(".", 0, match.start()), excerpt.rfind("!", 0, match.start()), excerpt.rfind("?", 0, match.start())) + 1
+            sentence_ends = [position for position in (excerpt.find(".", match.end()), excerpt.find("!", match.end()), excerpt.find("?", match.end())) if position >= 0]
+            sentence_end = min(sentence_ends) if sentence_ends else len(excerpt)
+            if exclude_closed and CLOSED.search(excerpt[sentence_start:sentence_end]):
+                continue
             if any(
                 max(0, max(match.start(), start) - min(match.end(), end)) <= max_gap
                 and not (same_sentence and re.search(
@@ -137,14 +142,14 @@ def classify_buying_intent(observation, *, as_of=None):
         r"inviting proposals|evaluating providers|selecting a provider)\b", re.I,
     )
     generic_procurement = re.compile(r"\b(?:seeking|looking for)\b", re.I)
-    procurement = related_to_service(strong_procurement, max_gap=200, same_sentence=True) or related_to_service(generic_procurement, same_sentence=True)
-    replacement = related_to_service(REPLACEMENT, same_sentence=True)
-    need = related_to_service(NEED, same_sentence=True)
+    procurement = related_to_service(strong_procurement, max_gap=200, same_sentence=True, exclude_closed=True) or related_to_service(generic_procurement, same_sentence=True, exclude_closed=True)
+    replacement = related_to_service(REPLACEMENT, same_sentence=True, exclude_closed=True)
+    need = related_to_service(NEED, same_sentence=True, exclude_closed=True)
     trigger = related_to_service(TRIGGER, max_gap=200, same_sentence=True)
     closed = related_to_service(CLOSED, max_gap=40, same_sentence=True)
     market_weakness = bool(MARKET_WEAKNESS.search(excerpt))
 
-    if service and closed and (procurement or replacement or need):
+    if service and closed and not (procurement or replacement or need):
         classification = "HISTORICAL_NEED"
     elif service and replacement:
         classification = "PROVIDER_REPLACEMENT"
