@@ -56,6 +56,10 @@ def test_provider_normalizes_pair_metrics_and_preserves_provenance():
     assert rows[0].provider_id == "dexscreener"
     assert rows[0].source_url.startswith("https://")
     assert rows[0].verification_status == "UNVERIFIED"
+    links = provider.link_metadata_by_asset[("eip155:1", TOKEN)]
+    assert links["source_url"] == "https://api.dexscreener.com/token-pairs/v1/ethereum/" + TOKEN
+    assert {item["type"] for item in links["links"]} >= {"website", "twitter"}
+    assert all(item["review_status"] == "UNREVIEWED" for item in links["links"])
     price = next(row for row in rows if row.metric_name == "dex_price_usd")
     volume = next(row for row in rows if row.metric_name == "dex_volume_24h_usd")
     volume_start = datetime.fromisoformat(volume.period_start)
