@@ -527,7 +527,7 @@ def test_unattributed_buying_intent_message_keeps_project_attribution_unverified
 def test_company_report_delivers_public_intent_separately_without_company_attribution(monkeypatch):
     sent = []
     monkeypatch.setattr(delivery, "send_telegram_message", lambda token, chat, message: (
-        sent.append(message) or {"sent": True, "message_id": len(sent)},
+        sent.append(message) or {"sent": True, "message_id": len(sent)}
     ))
     report = {
         "record_type": "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
