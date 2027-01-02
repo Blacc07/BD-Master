@@ -70,7 +70,7 @@ each project dossier:
 
 - **Buying intent:** short excerpts from the official homepage and bounded
   same-site research pages. Unknown publication dates remain unknown and
-  explicit undated requests are marked UNDated_NEEDS_REVIEW; they are not
+  explicit undated requests are marked UNDATED_NEEDS_REVIEW; they are not
   treated as current procurement.
 - **Buyer readiness:** seven independent public dimensions (investors/raise,
   tokenomics, FDV, compliance/team, market-maker readiness, budget, and
