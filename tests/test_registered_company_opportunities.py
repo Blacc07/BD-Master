@@ -1,7 +1,7 @@
 from bd_master.research import registered_company_opportunities as research
 
 
-def _page(url, purpose, text):
+def _page(url, purpose, text, retrieved_at="2026-12-31T09:00:00+00:00"):
     return {
         "status": "FETCHED_UNREVIEWED",
         "observation": {
@@ -9,14 +9,14 @@ def _page(url, purpose, text):
             "source_url": url,
             "page_title": "Company activity",
             "text": text,
-            "retrieved_at": "2026-12-31T09:00:00+00:00",
+            "retrieved_at": retrieved_at,
         },
     }
 
 
-def test_registered_company_research_prioritizes_observable_market_quality_concerns(monkeypatch):
+def test_registered_company_research_preserves_market_quality_context_without_scoring(monkeypatch):
     def fake_fetch(website, **kwargs):
-        assert kwargs["include_categories"] == ["market_activity", "payment_infrastructure"]
+        assert kwargs["include_categories"] == ["market_activity", "payment_infrastructure", "decision_makers"]
         return {
             "candidate_pages_attempted": 1,
             "candidate_pages_fetched": 1,
@@ -34,8 +34,9 @@ def test_registered_company_research_prioritizes_observable_market_quality_conce
     company = report["companies"][0]
     assert company["market_quality_concern_observed"] is True
     assert company["activity_based_service_fit_candidate"] is True
-    assert company["research_priority_band"] == "HIGH"
-    assert company["research_priority_score"] == 60
+    assert "FIRST_PARTY_MARKET_QUALITY_CONCERN" in company["research_context"]
+    assert "research_priority_band" not in company
+    assert "research_priority_score" not in company
     assert company["business_weaknesses"]
     assert company["missing_capability_inferred"] is False
     assert company["qualification_usable"] is False
@@ -283,4 +284,92 @@ def test_market_making_activity_is_not_mislabeled_as_hft_or_a_customer_gap(monke
     assert company["hft_activity_observed"] is False
     assert company["activity_based_service_fit_candidate"] is False
     assert company["service_provider_or_competitor_candidate"] is True
-    assert company["research_priority_band"] == "LOW"
+    assert "research_priority_band" not in company
+    assert "research_priority_score" not in company
+
+
+
+def test_registered_company_research_extracts_unreviewed_decision_maker_proof(monkeypatch):
+    website = "https://example.org"
+    page = {
+        "source_url": website + "/team",
+        "retrieved_at": "2027-01-02T10:00:00+00:00",
+        "page_title": "Team",
+        "text": "Jane Example — Head of Markets. Contact our partnerships team.",
+        "structured_data": [],
+    }
+
+    def fake_fetch(*args, **kwargs):
+        return {
+            "candidate_pages_attempted": 1,
+            "candidate_pages_fetched": 1,
+            "pages": {"decision_makers": [_page(website + "/team", "decision_makers", page["text"], retrieved_at=page["retrieved_at"])]},
+            "errors": [],
+        }
+
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", fake_fetch)
+    result = research.research_registered_company_services([{
+        "name": "Example Protocol", "website": website,
+    }])["companies"][0]
+    assert result["decision_maker_required"] is True
+    assert result["decision_maker_found"] is False
+    assert result["decision_maker_candidate_count"] >= 1
+    person = result["decision_maker_candidates"][0]
+    assert person["full_name"] == "Jane Example"
+    assert person["observed_title"] == "Head of Markets"
+    assert person["role_status"] == "UNKNOWN"
+    assert "last_verified_at" not in person
+    assert person["first_observed_at"] == "2027-01-02T10:00:00+00:00"
+    assert person["source_url"] == website + "/team"
+    assert "Jane Example" in person["source_excerpt"]
+
+
+def test_domain_research_queue_does_not_starve_older_unresearched_candidates(monkeypatch, tmp_path):
+    import sqlite3
+    from datetime import datetime, timedelta, timezone
+    from bd_master.database.repository import SQLiteRepository
+
+    db = tmp_path / "domain-queue.sqlite3"
+    SQLiteRepository(db)
+    now = datetime.now(timezone.utc)
+    connection = sqlite3.connect(db)
+    connection.executescript("""
+        CREATE TABLE new_company_candidates (
+            candidate_id INTEGER PRIMARY KEY, signal_id TEXT, pipeline TEXT,
+            status TEXT, review_status TEXT, qualification_usable INTEGER
+        );
+        CREATE TABLE new_company_domain_observations (
+            observation_id INTEGER PRIMARY KEY, candidate_id INTEGER, retrieved_at TEXT
+        );
+    """)
+    for candidate_id in range(1, 26):
+        connection.execute(
+            "INSERT INTO new_company_candidates VALUES(?,?,?,?,?,?)",
+            (candidate_id, f"signal-{candidate_id}", "market_making_hft",
+             "DOMAIN_MENTION_CANDIDATE", "UNREVIEWED", 0),
+        )
+    recent = (now - timedelta(days=1)).isoformat()
+    for candidate_id in range(6, 26):
+        connection.execute(
+            "INSERT INTO new_company_domain_observations(candidate_id,retrieved_at) VALUES(?,?)",
+            (candidate_id, recent),
+        )
+    connection.commit()
+    connection.close()
+
+    selected = []
+    monkeypatch.setattr(
+        research, "research_new_company_domain_candidate",
+        lambda _db, candidate_id, **kwargs: (
+            selected.append(candidate_id) or {
+                "candidate_id": candidate_id, "status": "FETCHED_UNREVIEWED",
+                "identity_candidates_persisted": 0,
+            }
+        ),
+    )
+    result = research.research_unreviewed_domain_candidates(
+        str(db), limit=20, refresh_after_days=7,
+    )
+    assert selected == [1, 2, 3, 4, 5]
+    assert result["candidate_count"] == 5
+    assert result["researched_count"] == 5

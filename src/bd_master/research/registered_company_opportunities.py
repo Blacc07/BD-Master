@@ -5,16 +5,19 @@ manufacture buyer intent, infer absent capabilities, or qualify a company.
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from bd_master.research.first_party import fetch_discovered_research_pages
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
 from bd_master.research.contact_discovery import discover_company_contact_channels
+from bd_master.research.people_discovery import extract_company_people_candidates
 from bd_master.research.company_prospect_report import build_company_prospect_report
 from bd_master.models import Pipeline
 from bd_master.new_company_research import research_candidate as research_new_company_domain_candidate
 
-_CATEGORIES = ["market_activity", "payment_infrastructure"]
+_CATEGORIES = ["market_activity", "payment_infrastructure", "decision_makers"]
 
 
 def _assessment_observation(raw: dict) -> dict:
@@ -69,6 +72,10 @@ def research_registered_company_services(
             "payment_platform_activity_findings": [],
             "crypto_payment_support_findings": [],
             "integration_fit_review_candidates": [],
+            "decision_maker_required": True,
+            "decision_maker_found": False,
+            "decision_maker_candidates": [],
+            "decision_maker_errors": [],
             "errors": [],
         }
         try:
@@ -89,6 +96,22 @@ def research_registered_company_services(
                         continue
                     raw = record.get("observation")
                     if not isinstance(raw, dict):
+                        continue
+                    if category == "decision_makers":
+                        try:
+                            people = extract_company_people_candidates(
+                                official_website=website,
+                                company_name=name,
+                                page=raw,
+                            )
+                            item["decision_maker_candidates"].extend(
+                                people.get("candidates") or []
+                            )
+                        except (TypeError, ValueError) as exc:
+                            item["decision_maker_errors"].append({
+                                "source_url": raw.get("source_url"),
+                                "error_type": type(exc).__name__,
+                            })
                         continue
                     obs = _assessment_observation(raw)
                     item["pages_assessed"] += 1
@@ -168,6 +191,17 @@ def research_registered_company_services(
             else:
                 item["source_status"] = "OK"
 
+        unique_people = {}
+        for person in item["decision_maker_candidates"]:
+            if not isinstance(person, dict):
+                continue
+            person_key = person.get("person_key") or (
+                str(person.get("full_name") or "").casefold(),
+                str(person.get("observed_title") or "").casefold(),
+            )
+            unique_people.setdefault(person_key, person)
+        item["decision_maker_candidates"] = list(unique_people.values())[:20]
+        item["decision_maker_candidate_count"] = len(item["decision_maker_candidates"])
         item["hft_activity_observed"] = bool(item["hft_activity_findings"])
         item["market_making_activity_observed"] = bool(item["market_making_activity_findings"])
         item["other_trading_activity_observed"] = bool(item["other_trading_activity_findings"])
@@ -207,29 +241,24 @@ def research_registered_company_services(
             }
             for finding in item["market_quality_findings"]
         ]
-        priority = (
-            60 if item["market_quality_concern_observed"] else
-            50 if item["hft_activity_observed"] else
-            40 if item["integration_fit_review_candidates"] else
-            25 if item["market_expansion_activity_observed"] else
-            10 if item["service_provider_or_competitor_candidate"] else 0
-        )
-        item["research_priority_score"] = priority
-        item["research_priority_band"] = "HIGH" if priority >= 50 else "MEDIUM" if priority >= 30 else "LOW" if priority else "UNRANKED"
-        item["research_priority_reason"] = (
-            "First-party market-quality concern requiring market-data corroboration" if item["market_quality_concern_observed"] else
-            "First-party HFT activity requiring independent company-account and trading verification" if item["hft_activity_observed"] else
-            "Operating B2B payment platform with crypto support not observed in bounded review; full product-documentation review required" if item["integration_fit_review_candidates"] else
-            "Market expansion activity; no market weakness inferred" if item["market_expansion_activity_observed"] else
-            "Existing market-making or crypto-payment provider activity; review as provider/competitor, not as an assumed customer" if item["service_provider_or_competitor_candidate"] else
-            "No relevant first-party activity found in pages reviewed"
-        )
+        item["research_context"] = [
+            label for condition, label in (
+                (item["market_quality_concern_observed"], "FIRST_PARTY_MARKET_QUALITY_CONCERN"),
+                (item["hft_activity_observed"], "FIRST_PARTY_HFT_ACTIVITY"),
+                (item["market_making_activity_observed"], "FIRST_PARTY_MARKET_MAKING_ACTIVITY"),
+                (item["integration_fit_review_candidates"], "FIRST_PARTY_PAYMENT_PLATFORM_ACTIVITY"),
+                (item["market_expansion_activity_observed"], "FIRST_PARTY_MARKET_EXPANSION_ACTIVITY"),
+                (item["service_provider_or_competitor_candidate"], "EXISTING_SERVICE_PROVIDER_OR_COMPETITOR_ACTIVITY"),
+            ) if condition
+        ]
+        if not item["research_context"]:
+            item["research_context"] = ["NO_RELEVANT_FIRST_PARTY_SERVICE_ACTIVITY"]
         item["missing_capability_inferred"] = False
         item["qualification_effect"] = "NONE"
         item["qualification_usable"] = False
         results.append(item)
 
-    results.sort(key=lambda x: (-x["research_priority_score"], x["company_name"].casefold()))
+    results.sort(key=lambda x: x["company_name"].casefold())
     return {
         "record_type": "REGISTERED_COMPANY_ACTIVITY_SERVICE_FIT_RESEARCH",
         "company_count": len(results),
@@ -239,7 +268,6 @@ def research_registered_company_services(
         "qualification_effect": "NONE",
         "qualification_usable": False,
         "outreach_sent": False,
-        "priority_score_meaning": "Research ordering only; not a qualification score or probability of commercial need.",
         "warnings": [
             "Official-site phrase matches are unreviewed activity clues, not proof of current scale, market weakness or revenue.",
             "Market-quality phrases require exact asset, pair, venue, depth, spread and observation-window corroboration.",
@@ -351,7 +379,6 @@ def _assemble_company_service_prospect_report(
         },
         "pages_attempted": sum(company.get("pages_attempted", 0) for company in service_report["companies"]),
         "pages_fetched": sum(company.get("pages_fetched", 0) for company in service_report["companies"]),
-        "priority_score_meaning": service_report["priority_score_meaning"],
         "qualification_effect": "NONE",
     }
     unified["contact_research"] = {
@@ -433,15 +460,18 @@ def build_discovered_domain_prospect_report(
 
 def research_unreviewed_domain_candidates(
     database_path: str, *, limit: int = 50, actor: str = "domain_prospect_research",
-    pipeline: str | None = None,
+    pipeline: str | None = None, refresh_after_days: int = 7,
 ) -> dict:
-    """Fetch unreviewed domain candidates and save non-qualifying identity observations."""
+    """Research oldest unreviewed candidates first, skipping those inside the refresh window."""
     import sqlite3
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
         raise ValueError("limit must be between 1 and 100")
+    if isinstance(refresh_after_days, bool) or not isinstance(refresh_after_days, int) or not 1 <= refresh_after_days <= 90:
+        raise ValueError("refresh_after_days must be between 1 and 90")
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("actor must be a non-empty string")
     selected_pipeline = Pipeline(pipeline).value if pipeline is not None else None
+    now = datetime.now(timezone.utc)
     connection = sqlite3.connect(database_path)
     try:
         exists = connection.execute(
@@ -460,14 +490,41 @@ def research_unreviewed_domain_candidates(
               AND review_status='UNREVIEWED'
               AND qualification_usable=0
               AND (? IS NULL OR pipeline=?)
-            ORDER BY candidate_id DESC LIMIT ?
-        """, (selected_pipeline, selected_pipeline, limit)).fetchall()
-        candidate_ids = [row[0] for row in rows]
+            ORDER BY candidate_id ASC
+        """, (selected_pipeline, selected_pipeline)).fetchall()
+        try:
+            latest_observations = {
+                row[0]: row[1]
+                for row in connection.execute("""
+                    SELECT candidate_id,MAX(retrieved_at)
+                    FROM new_company_domain_observations
+                    GROUP BY candidate_id
+                """).fetchall()
+            }
+        except sqlite3.OperationalError:
+            latest_observations = {}
+        candidate_ids = []
+        for row in rows:
+            candidate_id = row[0]
+            retrieved_at = latest_observations.get(candidate_id)
+            if retrieved_at:
+                try:
+                    observed = datetime.fromisoformat(retrieved_at.replace("Z", "+00:00"))
+                    if observed.tzinfo is not None and observed.utcoffset() is not None:
+                        age = now - observed.astimezone(timezone.utc)
+                        if age < timedelta(days=refresh_after_days) and age >= timedelta(minutes=-5):
+                            continue
+                except (ValueError, TypeError):
+                    pass
+            candidate_ids.append(candidate_id)
+            if len(candidate_ids) >= limit:
+                break
     finally:
         connection.close()
     results = [
         research_new_company_domain_candidate(
             database_path, candidate_id, persist=True, actor=actor,
+            refresh_after_days=refresh_after_days,
         )
         for candidate_id in candidate_ids
     ]

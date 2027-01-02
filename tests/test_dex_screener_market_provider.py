@@ -1,6 +1,8 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
+
+TOKEN = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 from bd_master.sources.dex_screener_market_provider import (
     CHAIN_SLUGS, DexScreenerMarketDataProvider,
@@ -27,6 +29,10 @@ class FakePairs:
                 "volume_24h_usd": 4000.0,
                 "buys_24h": 40,
                 "sells_24h": 35,
+                "info": {
+                    "websites": [{"url": "https://project.example"}],
+                    "socials": [{"platform": "twitter", "handle": "@project"}],
+                },
             }, {
                 "chain_id": "ethereum",
                 "base_token": {"address": "0xquote"},
@@ -38,6 +44,7 @@ class FakePairs:
                 "volume_24h_usd": None,
                 "buys_24h": None,
                 "sells_24h": None,
+                "info": {"websites": [{"url": "https://wrong-token.example"}]},
             }],
         }
 
@@ -56,6 +63,17 @@ def test_provider_normalizes_pair_metrics_and_preserves_provenance():
     assert rows[0].provider_id == "dexscreener"
     assert rows[0].source_url.startswith("https://")
     assert rows[0].verification_status == "UNVERIFIED"
+    links = provider.link_metadata_by_asset[("eip155:1", TOKEN)]
+    assert links["source_url"] == "https://api.dexscreener.com/token-pairs/v1/ethereum/" + TOKEN
+    assert {item["type"] for item in links["links"]} >= {"website", "twitter"}
+    assert "https://wrong-token.example" not in {item.get("url") for item in links["links"]}
+    assert all(item["review_status"] == "UNREVIEWED" for item in links["links"])
+    price = next(row for row in rows if row.metric_name == "dex_price_usd")
+    volume = next(row for row in rows if row.metric_name == "dex_volume_24h_usd")
+    volume_start = datetime.fromisoformat(volume.period_start)
+    volume_end = datetime.fromisoformat(volume.period_end)
+    assert price.period_start == price.period_end
+    assert volume_end - volume_start == timedelta(hours=24)
 
 
 def test_provider_marks_missing_metrics_unavailable_not_zero():
@@ -350,3 +368,41 @@ def test_provider_accepts_aptos_fungible_asset_metadata_object_address():
         "aptos", metadata_address
     ) == []
     assert source.calls == [("aptos", metadata_address)]
+
+
+
+def test_discovery_chain_slugs_normalize_to_repository_network_ids():
+    from bd_master.sources.dex_screener_market_provider import canonical_network_id
+
+    assert canonical_network_id("ethereum") == "eip155:1"
+    assert canonical_network_id("bsc") == "eip155:56"
+    assert canonical_network_id("base") == "eip155:8453"
+    assert canonical_network_id("arbitrum") == "eip155:42161"
+    assert canonical_network_id("polygon") == "eip155:137"
+    assert canonical_network_id("avalanche") == "eip155:43114"
+    assert canonical_network_id("optimism") == "eip155:10"
+    assert canonical_network_id("solana") == "solana"
+
+
+def test_provider_does_not_attach_links_from_case_variant_solana_base_token():
+    class CaseVariantBasePairs:
+        def fetch_pairs(self, chain_id, token_address):
+            return {
+                "observed_at": "2026-12-29T12:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/solana/example",
+                "pairs": [{
+                    "chain_id": "solana",
+                    "base_token": {"address": token_address.swapcase()},
+                    "quote_token": {"address": token_address},
+                    "pair_address": "wrong-base",
+                    "dex_id": "test",
+                    "price_usd": 1,
+                    "info": {"websites": [{"url": "https://wrong-project.example"}]},
+                }],
+            }
+
+    mint = "So11111111111111111111111111111111111111112"
+    provider = DexScreenerMarketDataProvider(CaseVariantBasePairs())
+    rows = provider.fetch_observations("solana", mint)
+    assert rows
+    assert provider.link_metadata_by_asset.get(("solana", mint)) is None

@@ -53,7 +53,9 @@ from bd_master.research.identity_activity import assess_identity_activity_candid
 from bd_master.research.hft_market_snapshot import collect_attributed_hft_snapshot
 from bd_master.research.priority_chain_dex import PriorityChainDexResearch
 from bd_master.research.market_snapshot_collector import SnapshotRequest, collect_market_snapshots
-from bd_master.sources.dex_screener_market_provider import DexScreenerMarketDataProvider
+from bd_master.sources.dex_screener_market_provider import (
+    DexScreenerMarketDataProvider, canonical_network_id,
+)
 from bd_master.research.hft_market_trend import assess_hft_market_context_trend
 from bd_master.orchestration import run_cycle
 from bd_master.new_company_discovery import (scan_database as scan_new_company_domains, scan_web_search as discover_new_company_domains_from_web)
@@ -69,6 +71,8 @@ from bd_master.token_enrichment_queue import (
 from bd_master.token_candidate_research import research_token_candidate, list_token_candidate_project_observations
 from bd_master.token_project_prospecting import research_token_project_prospects
 from bd_master.research.contact_discovery import discover_company_contact_channels
+from bd_master.research.buying_intent import classify_discovery_signal
+from bd_master.research.chain_registry import resolve_network_id
 
 
 
@@ -114,6 +118,122 @@ def _require_protected_reviewer_api(operation: str) -> None:
 
 def _repository(args) -> SQLiteRepository:
     return SQLiteRepository(args.db)
+
+
+def _load_token_market_history(args, candidates):
+    """Collect one free exact-address DEX snapshot per candidate, then load its history."""
+    repository = None
+    collection = {
+        "status": "NOT_REQUESTED",
+        "requested_count": 0,
+        "collected_count": 0,
+        "saved_count": 0,
+        "failed_requests": [],
+        "link_candidates_enriched": 0,
+    }
+    try:
+        if getattr(args, "persist", False):
+            repository = _repository(args)
+            requests = []
+            seen = set()
+            for candidate in candidates:
+                if not isinstance(candidate, dict):
+                    continue
+                network_id = resolve_network_id(candidate.get("network_id") or candidate.get("chain_id"))
+                asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
+                if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
+                    continue
+                network_id = canonical_network_id(network_id)
+                key = (network_id, asset_identifier)
+                if key in seen:
+                    continue
+                seen.add(key)
+                requests.append(SnapshotRequest("dexscreener", network_id, asset_identifier))
+            collection["requested_count"] = len(requests)
+            if requests:
+                market_provider = DexScreenerMarketDataProvider()
+                result = collect_market_snapshots(
+                    repository, [market_provider], requests,
+                    max_requests=len(requests),
+                )
+                link_metadata = getattr(market_provider, "link_metadata_by_asset", {})
+                for candidate in candidates:
+                    if not isinstance(candidate, dict):
+                        continue
+                    network_id = resolve_network_id(
+                        candidate.get("network_id") or candidate.get("chain_id")
+                    )
+                    asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
+                    if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
+                        continue
+                    metadata = link_metadata.get((canonical_network_id(network_id), asset_identifier))
+                    if not isinstance(metadata, dict) or not metadata.get("links"):
+                        continue
+                    existing_links = candidate.get("links")
+                    if not isinstance(existing_links, list):
+                        existing_links = []
+                    seen_links = {
+                        (str(item.get("type") or "").casefold(),
+                         str(item.get("url") or item.get("handle") or "").casefold())
+                        for item in existing_links if isinstance(item, dict)
+                    }
+                    for link in metadata["links"]:
+                        key = (
+                            str(link.get("type") or "").casefold(),
+                            str(link.get("url") or link.get("handle") or "").casefold(),
+                        )
+                        if key[1] and key not in seen_links:
+                            existing_links.append(dict(link))
+                            seen_links.add(key)
+                    candidate["links"] = existing_links[:60]
+                    source_urls = candidate.get("source_urls")
+                    if not isinstance(source_urls, list):
+                        source_urls = []
+                    if metadata.get("source_url") and metadata["source_url"] not in source_urls:
+                        source_urls.append(metadata["source_url"])
+                    candidate["source_urls"] = source_urls[:60]
+                    collection["link_candidates_enriched"] += 1
+                failed_requests = list(result.failed_requests)
+                collection.update({
+                    "status": (
+                        "COMPLETED" if not failed_requests else
+                        "PARTIAL" if result.collected_count or result.saved_observation_ids
+                        else "UNAVAILABLE"
+                    ),
+                    "collected_count": result.collected_count,
+                    "saved_count": len(result.saved_observation_ids),
+                    "failed_requests": failed_requests,
+                })
+            else:
+                collection["status"] = "NO_EXACT_ASSET_CANDIDATES"
+        elif Path(args.db).is_file():
+            repository = _repository(args)
+
+        if repository is None:
+            return {}, "DATABASE_NOT_AVAILABLE", collection
+
+        history = {}
+        seen_history = set()
+        for candidate in candidates:
+            if not isinstance(candidate, dict):
+                continue
+            network_id = candidate.get("chain_id") or candidate.get("network_id")
+            asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
+            if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
+                continue
+            network_id = canonical_network_id(network_id)
+            history_key = f"{network_id}|{asset_identifier}"
+            if history_key in seen_history:
+                continue
+            seen_history.add(history_key)
+            history[history_key] = repository.list_market_observations(
+                network_id=network_id, asset_identifier=asset_identifier, limit=5000,
+            )
+        return history, "AVAILABLE" if any(history.values()) else "NO_HISTORY", collection
+    except Exception as exc:
+        collection["status"] = "FAILED"
+        collection["error_type"] = type(exc).__name__
+        return {}, f"UNAVAILABLE:{type(exc).__name__}", collection
 
 
 def _signed_automated_decision(decision: dict) -> dict:
@@ -244,6 +364,15 @@ def _run_discovery(args) -> None:
                 "observed_at": signal.observed_at.isoformat(),
                 "review_state": "NEW",
                 "qualification": "NOT_QUALIFIED_REQUIRES_COMPANY_RESEARCH",
+                "buying_intent": classify_discovery_signal({
+                    "article_url": signal.article_url,
+                    "source_name": signal.source_name,
+                    "publisher": signal.publisher,
+                    "title": signal.title,
+                    "summary": signal.summary,
+                    "published_at": signal.published_at,
+                    "observed_at": signal.observed_at,
+                }),
             } for signal in signals
         ],
     }, indent=2, ensure_ascii=False))
@@ -288,6 +417,15 @@ def _run_web_search_discovery(args) -> None:
                 "observed_at": signal.observed_at.isoformat(),
                 "review_state": "NEW",
                 "qualification": "NOT_QUALIFIED_REQUIRES_COMPANY_RESEARCH",
+                "buying_intent": classify_discovery_signal({
+                    "article_url": signal.article_url,
+                    "source_name": signal.source_name,
+                    "publisher": signal.publisher,
+                    "title": signal.title,
+                    "summary": signal.summary,
+                    "published_at": signal.published_at,
+                    "observed_at": signal.observed_at,
+                }),
             } for signal in signals
         ],
         "safety": {
@@ -1124,6 +1262,9 @@ def _run_token_discovery_for_lead_run(args) -> dict:
             command.extend(["--company-prospects-csv", str(requested_csv)])
         if not getattr(args, "skip_token_discovery_cex_orderbooks", False):
             command.append("--cex-orderbooks")
+        slippage_notional = getattr(args, "token_discovery_cex_slippage_trade_notional_quote", None)
+        if slippage_notional is not None:
+            command.extend(["--cex-slippage-trade-notional-quote", str(slippage_notional)])
         if getattr(args, "token_discovery_enable_cmc_api", False):
             command.append("--enable-cmc-api")
         if getattr(args, "token_discovery_enable_dextools_api", False):
@@ -1575,6 +1716,11 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--skip-dex-market-research", action="store_true",
                                  help="Skip exact-address DEX pool metric research")
     token_discovery.add_argument("--cex-orderbooks", action="store_true")
+    token_discovery.add_argument(
+        "--cex-slippage-trade-notional-quote",
+        type=float,
+        help="Optional explicit quote-currency trade notional for visible-book slippage estimates",
+    )
     token_discovery.add_argument("--enable-cmc-api", action="store_true",
                                  help="Explicitly opt in to the CMC Basic API; requires CMC_API_KEY and terms review")
     token_discovery.add_argument("--enable-dextools-api", action="store_true",
@@ -1849,6 +1995,11 @@ def build_parser() -> argparse.ArgumentParser:
                           help="Maximum exact-address DEX pair lookups (1–50)")
     lead_run.add_argument("--skip-token-discovery-cex-orderbooks", action="store_true",
                           help="Skip bounded public CEX order-book context (included by default; ticker-only mappings cannot qualify)")
+    lead_run.add_argument(
+        "--token-discovery-cex-slippage-trade-notional-quote",
+        type=float,
+        help="Optional explicit quote-currency trade notional for visible-book slippage estimates",
+    )
     lead_run.add_argument("--token-discovery-enable-cmc-api", action="store_true",
                           help="Explicitly enable CMC Basic API when a free-tier key is configured and terms are accepted")
     lead_run.add_argument("--token-discovery-enable-dextools-api", action="store_true",
@@ -2496,13 +2647,24 @@ def main(argv: list[str] | None = None) -> None:
                 if isinstance(item.get("token_symbol"), str)
             ]
             discovery = PublicTokenDiscovery()
-            cex_report = discovery.cex_orderbook_research(symbols, max_symbols=20)
+            cex_report = discovery.cex_orderbook_research(
+                symbols,
+                max_symbols=20,
+                slippage_trade_notional_quote=args.cex_slippage_trade_notional_quote,
+            )
             cex_attached = discovery.attach_cex_orderbook_research(
                 batch.candidates, cex_report, observed_at=batch.observed_at,
             )
+        market_history_by_asset, market_history_lookup_status, market_history_collection = (
+            _load_token_market_history(
+                args, batch.candidates[:args.max_project_research_candidates],
+            )
+        )
         project_prospect_report = research_token_project_prospects(
             batch.candidates, max_candidates=args.max_project_research_candidates,
+            market_history_by_asset=market_history_by_asset,
         )
+        project_prospect_report["market_history_lookup_status"] = market_history_lookup_status
         persistence = initial_persistence
         if args.persist and batch.candidates:
             updated_persistence = persist_token_candidates(
@@ -2521,6 +2683,7 @@ def main(argv: list[str] | None = None) -> None:
             "dex_market_candidates_enriched": dex_market_candidates_enriched,
             "cex_candidates_enriched": cex_attached,
             "token_project_prospect_research": project_prospect_report,
+            "market_history_collection": market_history_collection,
             "candidates": batch.candidates,
             "persistence": persistence,
             "enrichment_queue": {
@@ -2575,6 +2738,44 @@ def main(argv: list[str] | None = None) -> None:
                 "market_signal_counts": project_prospect_report.get("market_signal_counts", {}),
                 "no_opportunity_reason_counts": project_prospect_report.get("no_opportunity_reason_counts", {}),
                 "research_coverage_counts": project_prospect_report.get("research_coverage_counts", {}),
+                "discovery_source_status": batch.source_status,
+                "dex_market_research_summary": {
+                    "candidate_count": dex_market_research.get("candidate_count", 0),
+                    "supported_candidate_count": dex_market_research.get("supported_candidate_count", 0),
+                    "researched_candidate_count": dex_market_research.get("researched_candidate_count", 0),
+                    "source_failure_count": len(dex_market_research.get("source_failures", [])),
+                    "candidates_with_project_links": sum(
+                        bool(item.get("project_links"))
+                        for item in dex_market_research.get("candidates", [])
+                        if isinstance(item, dict)
+                    ),
+                } if isinstance(dex_market_research, dict) else None,
+                "project_metadata_link_counts": {
+                    "candidates_with_links": sum(
+                        bool(item.get("links"))
+                        for item in batch.candidates if isinstance(item, dict)
+                    ),
+                    "official_website_links": sum(
+                        1 for item in batch.candidates if isinstance(item, dict)
+                        for link in (item.get("links") if isinstance(item.get("links"), list) else [])
+                        if isinstance(link, dict)
+                        and str(link.get("type") or "").casefold()
+                        in {"website", "official_website", "homepage", "web"}
+                    ),
+                    "public_social_links": sum(
+                        1 for item in batch.candidates if isinstance(item, dict)
+                        for link in (item.get("links") if isinstance(item.get("links"), list) else [])
+                        if isinstance(link, dict)
+                        and str(link.get("type") or "").casefold()
+                        in {"telegram", "discord", "twitter", "x", "linkedin"}
+                    ),
+                },
+                "market_history_lookup_status": market_history_lookup_status,
+                "enrichment_queue": {
+                    "enabled": bool(args.basket),
+                    "claimed_count": queue_claim["claimed_count"] if queue_claim else 0,
+                    "pending_remaining": queue_claim["pending_remaining"] if queue_claim else None,
+                },
             }, sort_keys=True))
         else:
             print(rendered)

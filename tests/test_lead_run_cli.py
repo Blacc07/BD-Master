@@ -61,6 +61,7 @@ def _args(tmp_path, **overrides):
         "token_discovery_max_attribution_seeds": 20,
         "token_discovery_max_dex_market_candidates": 20,
         "skip_token_discovery_cex_orderbooks": False,
+        "token_discovery_cex_slippage_trade_notional_quote": None,
         "token_discovery_enable_cmc_api": False,
         "token_discovery_enable_dextools_api": False,
         "export_token_research_json": None,
@@ -150,12 +151,14 @@ def test_lead_run_parser_exposes_bounded_discovery_and_both_owner_exports():
         "--pipeline", "crypto_payments",
         "--max-research-companies", "7",
         "--research-contacts",
+        "--token-discovery-cex-slippage-trade-notional-quote", "1000",
         "--export-prospects-jsonl", "out/prospects.jsonl",
         "--export-qualified-jsonl", "out/qualified.jsonl",
     ])
     assert args.pipeline == "crypto_payments"
     assert args.max_research_companies == 7
     assert args.research_contacts is True
+    assert args.token_discovery_cex_slippage_trade_notional_quote == 1000
     assert args.export_prospects_jsonl == "out/prospects.jsonl"
     assert args.export_qualified_jsonl == "out/qualified.jsonl"
     assert args.include_company_domain_discovery is True
@@ -508,3 +511,23 @@ def test_lead_run_integrates_company_domain_discovery_and_surfaces_partial_fetch
     assert result["run_status"] == "PARTIAL"
     assert "company-domain first-party fetch failures: 1" in result["errors"]
     assert "company-domain service research unavailable for 1 source checks" in result["errors"]
+
+
+def test_lead_run_passes_only_explicit_slippage_notional_to_token_discovery(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_main(argv):
+        calls.append(argv)
+        report_path = Path(argv[argv.index("--output") + 1])
+        report_path.write_text(json.dumps({
+            "candidate_count": 0,
+            "source_status": {},
+            "safety": {"outreach_sent": False, "paid_services_required": False, "qualification_usable": False},
+        }), encoding="utf-8")
+
+    monkeypatch.setattr(cli, "main", fake_main)
+    cli._run_token_discovery_for_lead_run(_args(
+        tmp_path, token_discovery_cex_slippage_trade_notional_quote=2500,
+    ))
+    assert "--cex-slippage-trade-notional-quote" in calls[0]
+    assert calls[0][calls[0].index("--cex-slippage-trade-notional-quote") + 1] == "2500"

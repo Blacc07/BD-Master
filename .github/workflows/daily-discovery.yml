@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bd-master-daily-discovery
+  group: bd-master-production-state
   cancel-in-progress: false
 
 jobs:

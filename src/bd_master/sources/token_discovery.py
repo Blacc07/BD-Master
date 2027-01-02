@@ -424,7 +424,13 @@ class PublicTokenDiscovery:
 
 
     @staticmethod
-    def _orderbook_metrics(bids: list, asks: list) -> dict:
+    def _orderbook_metrics(
+        bids: list,
+        asks: list,
+        *,
+        slippage_trade_notional_quote: float | None = None,
+        quote_asset: str = "UNKNOWN",
+    ) -> dict:
         def levels(rows):
             parsed = []
             for row in rows[:500]:
@@ -450,7 +456,7 @@ class PublicTokenDiscovery:
 
         bid_depth = notional_within(bid_levels, mid * 0.99, mid)
         ask_depth = notional_within(ask_levels, mid, mid * 1.01)
-        return {
+        result = {
             "best_bid": best_bid,
             "best_ask": best_ask,
             "mid_price": mid,
@@ -460,9 +466,102 @@ class PublicTokenDiscovery:
             "total_notional_within_1pct_usd": bid_depth + ask_depth,
             "depth_band": "THIN" if bid_depth + ask_depth < 25_000 else "MODERATE" if bid_depth + ask_depth < 250_000 else "DEEP",
         }
+        for band_bps in (50, 100, 200):
+            lower = mid * (1 - band_bps / 10_000)
+            upper = mid * (1 + band_bps / 10_000)
+            bid_band = notional_within(bid_levels, lower, mid)
+            ask_band = notional_within(ask_levels, mid, upper)
+            result[f"bid_quote_notional_within_{band_bps}bps"] = bid_band
+            result[f"ask_quote_notional_within_{band_bps}bps"] = ask_band
+            result[f"total_quote_notional_within_{band_bps}bps"] = bid_band + ask_band
 
-    def cex_orderbook_snapshot(self, exchange: str, symbol: str) -> dict:
+        if slippage_trade_notional_quote is None:
+            result["slippage_estimates"] = {
+                "status": "UNKNOWN_TRADE_NOTIONAL_NOT_SUPPLIED",
+                "trade_notional_quote": None,
+                "quote_asset": quote_asset,
+            }
+        else:
+            if (isinstance(slippage_trade_notional_quote, bool)
+                    or not isinstance(slippage_trade_notional_quote, (int, float))
+                    or not math.isfinite(slippage_trade_notional_quote)
+                    or slippage_trade_notional_quote <= 0):
+                raise ValueError("slippage trade notional must be a positive finite quote amount")
+
+            def execute(levels_, *, buy):
+                remaining = float(slippage_trade_notional_quote)
+                filled_quote = 0.0
+                filled_base = 0.0
+                ordered = sorted(levels_, key=lambda item: item[0], reverse=not buy)
+                for price, quantity in ordered:
+                    available_quote = price * quantity
+                    consumed_quote = min(remaining, available_quote)
+                    if consumed_quote <= 0:
+                        continue
+                    filled_quote += consumed_quote
+                    filled_base += consumed_quote / price
+                    remaining -= consumed_quote
+                    if remaining <= max(1e-9, slippage_trade_notional_quote * 1e-12):
+                        remaining = 0.0
+                        break
+                result_side = {
+                    "filled_quote_notional": filled_quote,
+                    "unfilled_quote_notional": max(0.0, remaining),
+                    "quote_asset": quote_asset,
+                }
+                if remaining > 0 or filled_base <= 0:
+                    result_side["status"] = "INSUFFICIENT_VISIBLE_DEPTH"
+                    result_side["vwap_price"] = None
+                    result_side["slippage_bps_vs_mid"] = None
+                    return result_side
+                vwap = filled_quote / filled_base
+                result_side.update({
+                    "status": "ESTIMATED",
+                    "vwap_price": vwap,
+                    "slippage_bps_vs_mid": (
+                        ((vwap - mid) if buy else (mid - vwap)) / mid * 10_000
+                    ),
+                })
+                return result_side
+
+            buy_result = execute(ask_levels, buy=True)
+            sell_result = execute(bid_levels, buy=False)
+            estimated_sides = sum(
+                side.get("status") == "ESTIMATED" for side in (buy_result, sell_result)
+            )
+            result["slippage_estimates"] = {
+                "status": (
+                    "ESTIMATED" if estimated_sides == 2
+                    else "PARTIAL" if estimated_sides == 1
+                    else "INSUFFICIENT_VISIBLE_DEPTH"
+                ),
+                "trade_notional_quote": float(slippage_trade_notional_quote),
+                "quote_asset": quote_asset,
+                "reference_mid_price": mid,
+                "buy": buy_result,
+                "sell": sell_result,
+                "methodology": (
+                    "VWAP relative to mid-price; includes spread and visible-book impact. "
+                    "No extrapolation beyond returned order-book levels."
+                ),
+            }
+        return result
+
+    def cex_orderbook_snapshot(
+        self,
+        exchange: str,
+        symbol: str,
+        *,
+        slippage_trade_notional_quote: float | None = None,
+    ) -> dict:
         """Read public spot order books; no keys, trading, or account access."""
+        if slippage_trade_notional_quote is not None and (
+            isinstance(slippage_trade_notional_quote, bool)
+            or not isinstance(slippage_trade_notional_quote, (int, float))
+            or not math.isfinite(slippage_trade_notional_quote)
+            or slippage_trade_notional_quote <= 0
+        ):
+            raise ValueError("slippage trade notional must be a positive finite quote amount")
         if not isinstance(symbol, str) or not symbol or len(symbol) > 24:
             raise ValueError("symbol must contain 1–24 characters")
         if exchange == "binance":
@@ -479,7 +578,16 @@ class PublicTokenDiscovery:
             bids, asks = (payload.get("bids", []), payload.get("asks", [])) if isinstance(payload, dict) else ([], [])
         else:
             raise ValueError("exchange must be binance or coinbase")
-        metrics = self._orderbook_metrics(bids, asks)
+        quote_asset = (
+            symbol.rsplit("-", 1)[1] if exchange == "coinbase" and "-" in symbol
+            else "USDT" if exchange == "binance" and symbol.endswith("USDT")
+            else "UNKNOWN"
+        )
+        metrics = self._orderbook_metrics(
+            bids, asks,
+            slippage_trade_notional_quote=slippage_trade_notional_quote,
+            quote_asset=quote_asset,
+        )
         return {
             "exchange": exchange,
             "symbol": symbol,
@@ -490,10 +598,23 @@ class PublicTokenDiscovery:
             "interpretation": "A single public spot-book snapshot; depth and spread can change rapidly and do not prove issuer control or demand.",
         }
 
-    def cex_orderbook_research(self, symbols: list[str], *, max_symbols: int = 20) -> dict:
+    def cex_orderbook_research(
+        self,
+        symbols: list[str],
+        *,
+        max_symbols: int = 20,
+        slippage_trade_notional_quote: float | None = None,
+    ) -> dict:
         """Collect bounded public books for common USD/USDT spot pairs."""
         if not isinstance(symbols, list) or isinstance(max_symbols, bool) or not isinstance(max_symbols, int) or not 1 <= max_symbols <= 20:
             raise ValueError("symbols must be a list and max_symbols must be 1–20")
+        if slippage_trade_notional_quote is not None and (
+            isinstance(slippage_trade_notional_quote, bool)
+            or not isinstance(slippage_trade_notional_quote, (int, float))
+            or not math.isfinite(slippage_trade_notional_quote)
+            or slippage_trade_notional_quote <= 0
+        ):
+            raise ValueError("slippage trade notional must be a positive finite quote amount")
         rows, errors = [], []
         seen = set()
         for raw in symbols[:max_symbols]:
@@ -505,7 +626,10 @@ class PublicTokenDiscovery:
             seen.add(base)
             for exchange, pair in (("binance", f"{base}USDT"), ("coinbase", f"{base}-USD")):
                 try:
-                    rows.append(self.cex_orderbook_snapshot(exchange, pair))
+                    rows.append(self.cex_orderbook_snapshot(
+                        exchange, pair,
+                        slippage_trade_notional_quote=slippage_trade_notional_quote,
+                    ))
                 except Exception as exc:
                     errors.append({"exchange": exchange, "symbol": pair, "error": type(exc).__name__})
         return {
@@ -545,6 +669,12 @@ class PublicTokenDiscovery:
             observations["cex_orderbook_snapshots"] = rows
             observations["cex_spread_bps_max"] = max(row["spread_bps"] for row in rows)
             observations["cex_depth_1pct_usd_min"] = min(row["total_notional_within_1pct_usd"] for row in rows)
+            for band_bps in (50, 100, 200):
+                for side in ("bid", "ask", "total"):
+                    key = f"{side}_quote_notional_within_{band_bps}bps"
+                    observations[f"cex_{side}_depth_{band_bps}bps_quote_notional_min"] = min(
+                        row[key] for row in rows if isinstance(row.get(key), (int, float))
+                    ) if any(isinstance(row.get(key), (int, float)) for row in rows) else None
             observations["cex_asset_mapping_verified"] = False
             observations["cex_asset_mapping_status"] = "SYMBOL_ONLY_UNVERIFIED"
             candidate["market_gap_assessment"] = detect_market_gap_signals(

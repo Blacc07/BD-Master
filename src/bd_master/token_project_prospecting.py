@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import re
 
 from bd_master.research.contact_discovery import discover_company_contact_channels
 from bd_master.research.crypto_payment_activity import assess_crypto_payment_first_party_observation
@@ -9,6 +10,12 @@ from bd_master.research.first_party import inspect_first_party_page, fetch_disco
 from bd_master.research.hft_activity import assess_hft_first_party_observation
 from bd_master.research.liquidity_need import detect_liquidity_need_candidate
 from bd_master.research.market_gap_signals import detect_market_gap_signals
+from bd_master.research.buying_intent import classify_buying_intent
+from bd_master.research.buyer_readiness import assess_buyer_readiness
+from bd_master.research.market_quality_profile import build_market_quality_profile
+from bd_master.research.chain_registry import resolve_network_id
+from bd_master.research.people_discovery import extract_company_people_candidates
+from bd_master.sources.dex_screener_market_provider import canonical_network_id
 
 
 def _project_name(candidate: dict) -> str:
@@ -92,6 +99,59 @@ def _discovery_contact_candidates(candidate: dict) -> list[dict]:
             "verification_status": "DISCOVERY_SOURCE_LINK_NOT_YET_VERIFIED_ON_OFFICIAL_SITE",
             "review_status": "UNREVIEWED", "qualification_effect": "NONE",
         })
+    return results
+
+
+
+def _public_buying_intent_candidates(page: dict | None, *, source_type: str) -> list[dict]:
+    """Extract bounded public request/trigger excerpts; keep unknown dates unknown."""
+    if not isinstance(page, dict):
+        return []
+    text = page.get("text") or page.get("extracted_text")
+    source_url = page.get("source_url")
+    if not isinstance(text, str) or not text.strip() or not isinstance(source_url, str):
+        return []
+    title = page.get("page_title") or page.get("title") or "Official project page"
+    retrieved_at = page.get("retrieved_at")
+    if not isinstance(retrieved_at, str):
+        return []
+    patterns = re.compile(
+        r"\b(?:RFQ|RFP|request for (?:proposal|quotation|quote)|tender|seeking|looking for|"
+        r"inviting proposals|evaluating providers|selecting a provider|replace|replacing|"
+        r"replacement|switch(?:ing)? provider|underperforming|dissatisfied|"
+        r"market[ -]?making|market maker|liquidity provider|high[- ]frequency trading|HFT|"
+        r"low[- ]latency execution|execution infrastructure|algorithmic trading infrastructure|"
+        r"CEX/DEX liquidity|CEX liquidity|DEX liquidity|liquidity pool|order[- ]book liquidity|"
+        r"liquidity depth|liquidity distribution|liquidity management|crypto payments?|"
+        r"stablecoin payments?|payment gateway|payment processor|merchant settlement|"
+        r"payment infrastructure|crypto payment integration|thin|weak|shallow|low|limited|"
+        r"poor|wide|widening|fragmented|insufficient|inconsistent|TGE|token generation event|"
+        r"exchange listing|listing date|token unlock|vesting unlock|funding round|raised)\b",
+        re.IGNORECASE,
+    )
+    results, seen = [], set()
+    for match in patterns.finditer(text[:1_000_000]):
+        excerpt = " ".join(text[max(0, match.start() - 180):min(len(text), match.end() + 220)].split())
+        if len(excerpt) > 700:
+            excerpt = excerpt[:700]
+        if excerpt.casefold() in seen:
+            continue
+        seen.add(excerpt.casefold())
+        observation = {
+            "source_url": source_url,
+            "source_name": str(title)[:200],
+            "source_type": source_type,
+            "excerpt": excerpt,
+            "published_at": page.get("published_at"),
+            "retrieved_at": retrieved_at,
+        }
+        try:
+            results.append(classify_buying_intent(observation))
+        except (TypeError, ValueError):
+            # Malformed dates or source metadata are not silently repaired.
+            continue
+        if len(results) >= 12:
+            break
     return results
 
 
@@ -208,6 +268,7 @@ def _service_opportunities(market_gap: dict, liquidity_activity: dict, payment: 
 
 def research_token_project_prospects(
     candidates: list[dict], *, max_candidates: int = 20, max_contact_pages: int = 3,
+    market_history_by_asset: dict[str, list[dict]] | None = None,
 ) -> dict:
     """Research market activity first; a missing website never suppresses market evidence."""
     if not isinstance(candidates, list):
@@ -217,6 +278,9 @@ def research_token_project_prospects(
     if isinstance(max_contact_pages, bool) or not isinstance(max_contact_pages, int) or not 1 <= max_contact_pages <= 5:
         raise ValueError("max_contact_pages must be between 1 and 5")
 
+    if market_history_by_asset is not None and not isinstance(market_history_by_asset, dict):
+        raise ValueError("market_history_by_asset must be a mapping")
+    market_history_by_asset = market_history_by_asset or {}
     selected = [item for item in candidates[:max_candidates] if isinstance(item, dict)]
     projects, errors = [], []
     website_count = 0
@@ -225,6 +289,20 @@ def research_token_project_prospects(
 
     for candidate in selected:
         name, website = _project_name(candidate), _project_url(candidate)
+        network_id = resolve_network_id(candidate.get("network_id") or candidate.get("chain_id"))
+        network_id = canonical_network_id(str(network_id or "UNKNOWN"))
+        asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
+        history_key = f"{network_id}|{asset_identifier}" if asset_identifier else ""
+        market_quality_profile = build_market_quality_profile(
+            market_history_by_asset.get(history_key, []),
+            network_id=str(network_id or "UNKNOWN"),
+            asset_identifier=str(asset_identifier or "UNKNOWN"),
+        ) if network_id and asset_identifier else {
+            "record_type": "THIRTY_DAY_MARKET_QUALITY_PROFILE",
+            "history_available": False, "metric_group_count": 0, "metric_groups": [],
+            "qualification_effect": "NONE", "outreach_authorized": False,
+            "interpretation": "Exact network and asset identity unavailable; market history remains unknown.",
+        }
         if website:
             website_count += 1
 
@@ -248,12 +326,23 @@ def research_token_project_prospects(
         payment = {"findings": [], "potential_crypto_payment_integration_fit": False,
                    "status": "NOT_RUN"}
         related_page_summaries = []
+        buying_intent_signals = []
+        readiness_pages = []
+        decision_maker_candidates = []
         first_party_status = "NO_OFFICIAL_WEBSITE_IN_DISCOVERY_METADATA"
 
         if website:
             try:
                 page = inspect_first_party_page(website, website, purpose="company")
                 first_party_pages_fetched += 1
+                buying_intent_signals.extend(_public_buying_intent_candidates(
+                    page, source_type="FIRST_PARTY_PROJECT_HOMEPAGE",
+                ))
+                readiness_pages.append(page)
+                people_result = extract_company_people_candidates(
+                    official_website=website, company_name=name, page=page,
+                )
+                decision_maker_candidates.extend(people_result.get("candidates", []))
                 observation = {
                     "purpose": "company", "source_url": page["source_url"],
                     "page_title": page.get("page_title") or name,
@@ -272,16 +361,23 @@ def research_token_project_prospects(
                 )
                 payment_assessments = [payment]
 
-                # The homepage alone often omits product, liquidity and payment
-                # details. Inspect at most one linked page in each relevant
-                # first-party category; the helper enforces same-site HTTPS,
+                # The homepage alone often omits team, fundraising, tokenomics,
+                # liquidity and payment detail. Inspect a small, category-bounded
+                # set of linked official pages; the helper enforces same-site HTTPS,
                 # public-address, size and timeout restrictions.
                 try:
                     related = fetch_discovered_research_pages(
                         website, max_per_category=1,
-                        include_categories=["market_activity", "payment_infrastructure"],
+                        include_categories=[
+                            "market_activity", "payment_infrastructure",
+                            "decision_makers", "fundraising", "tokenomics",
+                        ],
+                        category_limits={"decision_makers": 2},
                     )
-                    for category in ("market_activity", "payment_infrastructure"):
+                    for category in (
+                        "market_activity", "payment_infrastructure",
+                        "decision_makers", "fundraising", "tokenomics",
+                    ):
                         for record in related.get("pages", {}).get(category, []):
                             if not isinstance(record, dict) or record.get("status") != "FETCHED_UNREVIEWED":
                                 continue
@@ -289,6 +385,10 @@ def research_token_project_prospects(
                             if not isinstance(related_observation, dict):
                                 continue
                             first_party_pages_fetched += 1
+                            buying_intent_signals.extend(_public_buying_intent_candidates(
+                                related_observation, source_type="FIRST_PARTY_PROJECT_RESEARCH_PAGE",
+                            ))
+                            readiness_pages.append(related_observation)
                             related_page_summaries.append({
                                 "purpose": category,
                                 "source_url": related_observation.get("source_url"),
@@ -326,11 +426,19 @@ def research_token_project_prospects(
                                     for finding in market_hft.get("findings", [])
                                     if isinstance(finding, dict)
                                 ])
-                            else:
+                            elif category == "payment_infrastructure":
                                 payment_assessments.append(
                                     assess_crypto_payment_first_party_observation(
                                         related_observation, official_website=website,
                                     )
+                                )
+                            elif category == "decision_makers":
+                                people_result = extract_company_people_candidates(
+                                    official_website=website, company_name=name,
+                                    page=related_observation,
+                                )
+                                decision_maker_candidates.extend(
+                                    people_result.get("candidates", [])
                                 )
                 except Exception as exc:
                     errors.append({
@@ -451,6 +559,17 @@ def research_token_project_prospects(
             },
             "market_gap_assessment": market_gap,
             "service_opportunities": opportunities,
+            "buying_intent_signals": buying_intent_signals,
+            "buying_intent_assessment_count": len(buying_intent_signals),
+            "buying_intent_signal_count": sum(
+                signal.get("classification") not in (None, "NO_DEMONSTRATED_NEED")
+                for signal in buying_intent_signals if isinstance(signal, dict)
+            ),
+            "buyer_readiness": assess_buyer_readiness(readiness_pages),
+            "market_quality_profile": market_quality_profile,
+            "decision_maker_candidates": decision_maker_candidates[:30],
+            "decision_maker_candidate_count": len(decision_maker_candidates),
+            "decision_maker_verification_status": "UNREVIEWED_ROLE_AND_IDENTITY_CANDIDATES",
             "public_contacts": deduplicated_contacts,
             "contact_research": {
                 "candidate_count": len(deduplicated_contacts),
@@ -488,7 +607,7 @@ def research_token_project_prospects(
             "review_status": "UNREVIEWED", "qualification_usable": False,
             "qualification_effect": "NONE", "outreach_sent": False,
             "limitations": [
-                "Legal-entity identity and token-to-company attribution are not required.",
+                "This research record does not establish legal-entity identity or token-to-company attribution; both remain mandatory eligibility checks before qualification.",
                 "Market metrics are source-attributed observations, not proof of executable depth or persistent weakness.",
                 "A market signal is a review candidate, not a confirmed diagnosis; human review is required.",
                 "Crypto payment fit is assessed only from reviewed first-party product activity; unobserved support is not proof of absence.",
@@ -533,6 +652,27 @@ def research_token_project_prospects(
         "contact_channels_found": contact_channels_found,
         "prospect_count": len(prospects),
         "service_opportunity_counts": opportunity_counts,
+        "buying_intent_assessment_count": sum(
+            item.get("buying_intent_assessment_count", 0) for item in projects
+        ),
+        "buying_intent_signal_count": sum(
+            item.get("buying_intent_signal_count", 0) for item in projects
+        ),
+        "buyer_readiness_profiles_built": len(projects),
+        "market_quality_profiles_built": len(projects),
+        "projects_with_market_history": sum(bool(item.get("market_quality_profile", {}).get("history_available")) for item in projects),
+        "decision_maker_candidate_count": sum(item.get("decision_maker_candidate_count", 0) for item in projects),
+        "buying_intent_classification_counts": {
+            classification: sum(
+                1 for project in projects for signal in project.get("buying_intent_signals", [])
+                if signal.get("classification") == classification
+            )
+            for classification in sorted({
+                signal.get("classification") for project in projects
+                for signal in project.get("buying_intent_signals", [])
+                if isinstance(signal, dict) and isinstance(signal.get("classification"), str)
+            })
+        },
         "market_signal_counts": market_signal_counts,
         "no_opportunity_reason_counts": no_opportunity_reason_counts,
         "research_coverage_counts": {

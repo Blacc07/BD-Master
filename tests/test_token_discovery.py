@@ -209,6 +209,10 @@ def test_binance_public_orderbook_calculates_spread_and_one_percent_depth():
     assert result["bid_notional_within_1pct_usd"] == 9900
     assert result["ask_notional_within_1pct_usd"] == 8080
     assert result["total_notional_within_1pct_usd"] == 17980
+    assert result["bid_quote_notional_within_50bps"] == 0
+    assert result["ask_quote_notional_within_50bps"] == 0
+    assert result["total_quote_notional_within_100bps"] == 17980
+    assert result["total_quote_notional_within_200bps"] == 26965
     assert result["depth_band"] == "THIN"
     assert result["qualification_effect"] == "NONE"
 
@@ -278,10 +282,13 @@ def test_cex_orderbook_snapshots_attach_to_token_and_recompute_prospect_assessme
     )
 
 
-def test_token_discovery_cli_accepts_optional_cex_orderbooks():
+def test_token_discovery_cli_accepts_optional_cex_orderbooks_and_slippage_notional():
     from bd_master.token_discovery_cli import build_parser
-    args = build_parser().parse_args(["--cex-orderbooks"])
+    args = build_parser().parse_args([
+        "--cex-orderbooks", "--cex-slippage-trade-notional-quote", "1000",
+    ])
     assert args.cex_orderbooks is True
+    assert args.cex_slippage_trade_notional_quote == 1000
 
 
 def test_cex_ticker_collision_prevents_ambiguous_candidate_attachment():
@@ -343,3 +350,44 @@ def test_optional_key_providers_run_only_after_explicit_opt_in_and_key_presence(
     )
     assert batch.source_status["coinmarketcap_dex_search:ACM"]["status"] == "OK"
     assert batch.source_status["dextools_hotpairs:ether"]["status"] == "OK"
+
+
+def test_orderbook_slippage_requires_explicit_quote_notional_and_uses_visible_vwap():
+    payload = {
+        "bids": [["99", "100"], ["98.5", "50"], ["97", "1000"]],
+        "asks": [["101", "80"], ["101.5", "40"], ["103", "900"]],
+    }
+    adapter = PublicTokenDiscovery(fetch_json=lambda _url: payload)
+    unknown = adapter.cex_orderbook_snapshot("binance", "ACMEUSDT")
+    assert unknown["slippage_estimates"]["status"] == "UNKNOWN_TRADE_NOTIONAL_NOT_SUPPLIED"
+
+    estimated = adapter.cex_orderbook_snapshot(
+        "binance", "ACMEUSDT", slippage_trade_notional_quote=1000,
+    )["slippage_estimates"]
+    assert estimated["status"] == "ESTIMATED"
+    assert estimated["quote_asset"] == "USDT"
+    assert estimated["buy"]["status"] == "ESTIMATED"
+    assert estimated["sell"]["status"] == "ESTIMATED"
+    assert estimated["buy"]["slippage_bps_vs_mid"] == 100
+    assert estimated["sell"]["slippage_bps_vs_mid"] == 100
+
+
+def test_orderbook_slippage_does_not_extrapolate_beyond_visible_depth():
+    payload = {"bids": [["99", "1"]], "asks": [["101", "1"]]}
+    result = PublicTokenDiscovery(fetch_json=lambda _url: payload).cex_orderbook_snapshot(
+        "binance", "ACMEUSDT", slippage_trade_notional_quote=1_000_000,
+    )["slippage_estimates"]
+    assert result["status"] == "INSUFFICIENT_VISIBLE_DEPTH"
+    assert result["buy"]["slippage_bps_vs_mid"] is None
+    assert result["sell"]["slippage_bps_vs_mid"] is None
+
+
+
+def test_orderbook_research_rejects_invalid_slippage_notional_before_network_calls():
+    calls = []
+    adapter = PublicTokenDiscovery(fetch_json=lambda url: calls.append(url) or {
+        "bids": [["10", "1"]], "asks": [["10.1", "1"]],
+    })
+    with pytest.raises(ValueError, match="positive finite quote amount"):
+        adapter.cex_orderbook_research(["ACME"], slippage_trade_notional_quote=0)
+    assert calls == []

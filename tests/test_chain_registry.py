@@ -131,3 +131,12 @@ def test_registry_reflects_tron_trc20_and_ton_jetton_read_only_metadata():
     assert "jetton_total_supply_raw" in ton.supported_metrics
     assert "jetton_mintable_flag" in ton.supported_metrics
     assert "decimals" in ton.limitations
+
+
+def test_provider_chain_slug_resolves_to_canonical_network_id():
+    from bd_master.research.chain_registry import resolve_network_id
+
+    assert resolve_network_id("ethereum") == "eip155:1"
+    assert resolve_network_id("Ethereum") == "eip155:1"
+    assert resolve_network_id("eip155:1") == "eip155:1"
+    assert resolve_network_id("not-a-chain") is None

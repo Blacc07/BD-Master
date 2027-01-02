@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 import re
 from decimal import Decimal
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
 from bd_master.research.market_data import MarketObservation
@@ -17,6 +17,25 @@ from bd_master.sources.contract_and_dex_research import DexScreenerTokenPairs
 
 # Explicit allowlist for the 13 initial networks. Slugs are provider identifiers,
 # not assertions that every chain has equivalent data coverage.
+NETWORK_ID_ALIASES = {
+    "eth": "eip155:1", "ether": "eip155:1", "ethereum": "eip155:1",
+    "bnb": "eip155:56", "binance-smart-chain": "eip155:56", "bsc": "eip155:56",
+    "base": "eip155:8453",
+    "arb": "eip155:42161", "arbitrum": "eip155:42161",
+    "matic": "eip155:137", "polygon-pos": "eip155:137", "polygon": "eip155:137",
+    "avax": "eip155:43114", "avalanche": "eip155:43114",
+    "optimism": "eip155:10",
+}
+
+
+def canonical_network_id(network_id: str) -> str:
+    """Map discovery-provider chain slugs to the repository's canonical network IDs."""
+    if not isinstance(network_id, str) or not network_id.strip():
+        raise ValueError("network_id is required")
+    normalized = network_id.strip().casefold()
+    return NETWORK_ID_ALIASES.get(normalized, network_id.strip())
+
+
 CHAIN_SLUGS = {
     "eip155:1": "ethereum",
     "solana": "solana",
@@ -66,6 +85,63 @@ def _validate_asset_identifier(network_id: str, asset_identifier: str) -> None:
         raise ValueError(f"asset_identifier is malformed for network {network_id}")
 
 
+def _safe_public_link(value: object) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    value = value.strip()
+    parsed = urlparse(value)
+    try:
+        safe_port = parsed.port in (None, 443)
+    except ValueError:
+        return None
+    if (
+        parsed.scheme != "https" or not parsed.hostname
+        or parsed.username or parsed.password or not safe_port
+    ):
+        return None
+    return value[:2_000]
+
+
+def _pair_project_links(pair: dict) -> list[dict]:
+    """Extract public website/social links from the exact token pair's metadata."""
+    result, seen = [], set()
+
+    def add(kind: object, *, url: object = None, handle: object = None) -> None:
+        link_type = kind.strip().casefold() if isinstance(kind, str) else ""
+        safe_url = _safe_public_link(url)
+        safe_handle = handle.strip()[:150] if isinstance(handle, str) and handle.strip() else None
+        if not link_type or (safe_url is None and safe_handle is None):
+            return
+        key = (link_type, safe_url or safe_handle)
+        if key in seen:
+            return
+        seen.add(key)
+        result.append({
+            "type": link_type,
+            "url": safe_url,
+            "handle": safe_handle,
+            "source_type": "DEXSCREENER_TOKEN_PAIR_METADATA",
+            "review_status": "UNREVIEWED",
+        })
+
+    for item in pair.get("links") or []:
+        if isinstance(item, dict):
+            add(item.get("type") or item.get("label"), url=item.get("url"), handle=item.get("handle"))
+    info = pair.get("info")
+    if isinstance(info, dict):
+        for website in info.get("websites") or []:
+            if isinstance(website, dict):
+                add("website", url=website.get("url"))
+        for social in info.get("socials") or []:
+            if isinstance(social, dict):
+                add(
+                    social.get("platform") or social.get("type"),
+                    url=social.get("url"),
+                    handle=social.get("handle"),
+                )
+    return result[:30]
+
+
 class DexScreenerMarketDataProvider:
     """Implement MarketDataProvider for exact-token DEX pair snapshots."""
 
@@ -73,6 +149,7 @@ class DexScreenerMarketDataProvider:
 
     def __init__(self, pair_source: DexScreenerTokenPairs | None = None):
         self._pair_source = pair_source or DexScreenerTokenPairs()
+        self.link_metadata_by_asset: dict[tuple[str, str], dict] = {}
 
     def fetch_observations(self, network_id: str,
                            asset_identifier: str) -> list[MarketObservation]:
@@ -140,6 +217,33 @@ class DexScreenerMarketDataProvider:
             if not isinstance(dex_id, str) or not dex_id.strip():
                 continue
             venue_id = f"dex:{dex_id}:{pair_address}"
+            base_token = pair.get("base_token") or {}
+            base_address = base_token.get("address") if isinstance(base_token, dict) else None
+            base_matches_exact_asset = (
+                isinstance(base_address, str)
+                and (
+                    base_address.casefold() == asset_identifier.casefold()
+                    if network_id.startswith("eip155:")
+                    else base_address == asset_identifier
+                )
+            )
+            links = _pair_project_links(pair) if base_matches_exact_asset else []
+            if links:
+                metadata_key = (network_id, asset_identifier)
+                existing_metadata = self.link_metadata_by_asset.setdefault(
+                    metadata_key, {"source_url": source_url, "links": []},
+                )
+                known_links = {
+                    (item.get("type"), item.get("url") or item.get("handle"))
+                    for item in existing_metadata["links"]
+                }
+                for link in links:
+                    key = (link.get("type"), link.get("url") or link.get("handle"))
+                    if key not in known_links:
+                        existing_metadata["links"].append({
+                            **link, "source_url": source_url,
+                        })
+                        known_links.add(key)
             for field, metric, unit in metrics:
                 value = pair.get(field)
                 if value is not None:
@@ -149,6 +253,11 @@ class DexScreenerMarketDataProvider:
                         raise ValueError(f"DEX Screener returned an invalid non-negative metric: {field}")
                     if field in {"buys_24h", "sells_24h"} and not isinstance(value, int):
                         raise ValueError(f"DEX Screener transaction count must be an integer: {field}")
+                measurement_end = timestamp.isoformat()
+                measurement_start = (
+                    (timestamp - timedelta(hours=24)).isoformat()
+                    if unit.endswith("/24h") else measurement_end
+                )
                 observations.append(MarketObservation(
                     network_id=network_id,
                     asset_identifier=asset_identifier,
@@ -156,8 +265,8 @@ class DexScreenerMarketDataProvider:
                     metric_name=metric,
                     value=value,
                     unit=unit,
-                    period_start=None,
-                    period_end=observed_at,
+                    period_start=measurement_start,
+                    period_end=measurement_end,
                     provider_id=self.provider_id,
                     source_url=source_url,
                     retrieved_at=observed_at,

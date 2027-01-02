@@ -44,6 +44,8 @@ def test_token_project_prospect_research_does_not_require_company_identity(monke
     assert prospect["project_name"] == "Example Project"
     assert prospect["service_opportunities"][0]["service"] == "CEX_MARKET_MAKING_AND_LIQUIDITY_MANAGEMENT"
     assert prospect["public_contacts"][0]["channel_type"] == "OFFICIAL_TELEGRAM"
+    assert prospect["decision_maker_verification_status"] == "UNREVIEWED_ROLE_AND_IDENTITY_CANDIDATES"
+    assert prospect["decision_maker_candidate_count"] == 0
     assert report["safety"]["legal_entity_identity_required"] is False
     assert report["safety"]["token_to_company_attribution_required"] is False
     assert prospect["qualification_usable"] is False
@@ -318,3 +320,147 @@ def test_project_report_explains_insufficient_evidence_and_coverage(monkeypatch)
     assert report["research_coverage_counts"]["with_first_party_page"] == 1
     assert project["research_coverage"]["first_party_page_fetched"] is True
     assert project["research_coverage"]["market_data_available"] is False
+
+
+def test_public_procurement_signal_is_reported_separately_from_market_readiness(monkeypatch):
+    monkeypatch.setattr(research, "detect_market_gap_signals", lambda *a, **k: {"signals": []})
+    monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: {
+        "source_url": "https://example.org/market-making",
+        "page_title": "Market making",
+        "text": "We are seeking a market-making partner for our upcoming token launch.",
+        "retrieved_at": "2027-01-02T10:01:00+00:00",
+    })
+    monkeypatch.setattr(research, "detect_liquidity_need_candidate", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_hft_first_party_observation", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_crypto_payment_first_party_observation", lambda *a, **k: {
+        "potential_crypto_payment_integration_fit": False, "findings": [],
+    })
+
+    report = research.research_token_project_prospects([_candidate()])
+    project = report["projects"][0]
+    assert project["buying_intent_signal_count"] == 1
+    signal = project["buying_intent_signals"][0]
+    assert signal["classification"] == "ACTIVE_PROCUREMENT"
+    assert signal["published_at"] is None
+    assert signal["qualification_effect"] == "NONE"
+    assert project["prospect_status"] == "NO_SERVICE_RELEVANT_WEAKNESS_FOUND"
+    assert report["buying_intent_signal_count"] == 1
+    assert project["buyer_readiness"]["record_type"] == "PUBLIC_BUYER_READINESS_EVIDENCE_PROFILE"
+    assert project["buyer_readiness"]["dimensions"]["budget"]["status"] == "UNKNOWN"
+
+
+def test_token_project_dossier_includes_exact_asset_market_history():
+    candidate = _candidate()
+    candidate.pop("project_url")
+    candidate["network_id"] = "eip155:1"
+    network_id = candidate["network_id"]
+    asset_identifier = candidate["token_address"]
+    history = [{
+        "network_id": network_id,
+        "asset_identifier": asset_identifier,
+        "venue_id": "dexscreener",
+        "provider_id": "dexscreener",
+        "metric_name": "volume_24h_usd",
+        "metric_value": "100000",
+        "unit": "USD",
+        "provider_id": "dexscreener",
+        "retrieved_at": "2027-01-01T10:00:00+00:00",
+        "source_url": "https://data.example.org/volume",
+        "freshness_status": "FRESH",
+        "verification_status": "UNVERIFIED",
+        "period_start": None,
+        "period_end": None,
+    }]
+    report = research.research_token_project_prospects(
+        [candidate],
+        market_history_by_asset={f"{network_id}|{asset_identifier}": history},
+    )
+    profile = report["projects"][0]["market_quality_profile"]
+    assert profile["history_available"] is True
+    assert profile["network_id"] == network_id
+    assert profile["asset_identifier"] == asset_identifier
+    assert profile["metric_groups"][0]["sample_count"] == 1
+    assert profile["metric_groups"][0]["coefficient_of_variation_pct"] is None
+    assert profile["qualification_effect"] == "NONE"
+
+
+
+def test_first_party_hft_need_is_extracted_and_classified_separately():
+    signals = research._public_buying_intent_candidates({
+        "source_url": "https://example.org/markets",
+        "page_title": "Markets",
+        "text": "We need low-latency execution infrastructure for high-frequency trading.",
+        "retrieved_at": "2027-01-02T10:00:00+00:00",
+    }, source_type="FIRST_PARTY_PROJECT_RESEARCH_PAGE")
+    assert signals
+    assert signals[0]["classification"] == "EXPLICIT_NEED"
+    assert signals[0]["service"] == "hft"
+
+
+def test_first_party_weak_orderbook_excerpt_is_extracted_as_inferred_need():
+    signals = research._public_buying_intent_candidates({
+        "source_url": "https://example.org/markets",
+        "page_title": "Markets",
+        "text": "The token has thin order-book liquidity across venues.",
+        "retrieved_at": "2027-01-02T10:00:00+00:00",
+    }, source_type="FIRST_PARTY_PROJECT_RESEARCH_PAGE")
+    assert signals
+    assert signals[0]["classification"] == "INFERRED_NEED"
+    assert signals[0]["service"] == "cex_dex_liquidity"
+
+
+
+def test_market_history_uses_canonical_network_for_discovery_chain_slug(monkeypatch):
+    def offline_page(*args, **kwargs):
+        raise RuntimeError("offline")
+    monkeypatch.setattr(research, "inspect_first_party_page", offline_page)
+    candidate = _candidate()
+    candidate["chain_id"] = "ethereum"
+    history_key = f"eip155:1|{candidate['token_address']}"
+    report = research.research_token_project_prospects(
+        [candidate],
+        market_history_by_asset={history_key: [{
+            "network_id": "eip155:1",
+            "asset_identifier": candidate["token_address"],
+            "venue_id": "dex:uniswap:pool",
+            "metric_name": "dex_volume_24h_usd",
+            "metric_value": "100000",
+            "unit": "USD/24h",
+            "provider_id": "dexscreener",
+            "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/token",
+            "retrieved_at": "2027-01-02T10:00:00+00:00",
+            "freshness_status": "FRESH",
+            "verification_status": "UNVERIFIED",
+            "period_start": "2027-01-01T10:00:00+00:00",
+            "period_end": "2027-01-02T10:00:00+00:00",
+        }]},
+    )
+    profile = report["projects"][0]["market_quality_profile"]
+    assert profile["network_id"] == "eip155:1"
+    assert profile["history_available"] is True
+
+
+def test_no_demonstrated_need_observations_do_not_inflate_buying_intent_signal_count(monkeypatch):
+    monkeypatch.setattr(research, "detect_market_gap_signals", lambda *a, **k: {"signals": []})
+    monkeypatch.setattr(research, "inspect_first_party_page", lambda *a, **k: {
+        "source_url": "https://example.org/",
+        "page_title": "Project",
+        "text": "Our project has a market maker and a liquidity pool.",
+        "retrieved_at": "2027-01-02T10:01:00+00:00",
+        "structured_data": [],
+    })
+    monkeypatch.setattr(research, "fetch_discovered_research_pages", lambda *a, **k: {
+        "pages": {}, "candidate_pages_attempted": 0, "candidate_pages_fetched": 0, "errors": [],
+    })
+    monkeypatch.setattr(research, "detect_liquidity_need_candidate", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_hft_first_party_observation", lambda *a, **k: {"findings": []})
+    monkeypatch.setattr(research, "assess_crypto_payment_first_party_observation", lambda *a, **k: {
+        "potential_crypto_payment_integration_fit": False, "findings": [],
+    })
+
+    report = research.research_token_project_prospects([_candidate()])
+    project = report["projects"][0]
+    assert project["buying_intent_assessment_count"] >= 1
+    assert project["buying_intent_signal_count"] == 0
+    assert report["buying_intent_signal_count"] == 0
+    assert report["buying_intent_assessment_count"] >= 1

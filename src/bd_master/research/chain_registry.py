@@ -109,6 +109,35 @@ def list_chains(*, group: str | None = None, status: str | None = None) -> list[
     ]
 
 
+_NETWORK_ALIASES = {
+    "ethereum": "eip155:1", "eth-mainnet": "eip155:1", "ethereum-mainnet": "eip155:1",
+    "bsc": "eip155:56", "bnb-smart-chain": "eip155:56", "binance-smart-chain": "eip155:56",
+    "polygon": "eip155:137", "polygon-pos": "eip155:137",
+    "optimism": "eip155:10", "op-mainnet": "eip155:10",
+    "arbitrum": "eip155:42161", "arbitrum-one": "eip155:42161",
+    "base": "eip155:8453",
+    "avalanche": "eip155:43114", "avalanche-c-chain": "eip155:43114",
+    "solana": "solana", "tron": "tron", "sui": "sui", "aptos": "aptos",
+    "hyperliquid": "hyperliquid", "bitcoin": "bitcoin",
+}
+
+
+def resolve_network_id(value: str | None) -> str | None:
+    """Resolve a provider chain slug or canonical ID to the registry network ID."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    normalized = value.strip().casefold().replace("_", "-")
+    if normalized in CHAIN_BY_ID:
+        return CHAIN_BY_ID[normalized].network_id
+    if normalized in _NETWORK_ALIASES:
+        resolved = _NETWORK_ALIASES[normalized]
+        return resolved if resolved in CHAIN_BY_ID else None
+    for chain in CHAIN_REGISTRY:
+        if normalized == chain.canonical_name.casefold():
+            return chain.network_id
+    return None
+
+
 def get_chain(network_id: str) -> Chain | None:
     """Resolve by canonical network ID; ticker symbols are never identifiers."""
     return CHAIN_BY_ID.get(network_id)

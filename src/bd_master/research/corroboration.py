@@ -9,6 +9,7 @@ import re
 from urllib.parse import urlparse
 
 from bd_master.research.source_independence import assess_source_independence
+from bd_master.research.buying_intent import classify_discovery_signal
 
 
 _PATTERNS = {
@@ -69,6 +70,7 @@ def assess_discovery_signal(
     if not isinstance(title, str) or not title.strip() or not isinstance(summary, str):
         raise ValueError("Discovery signal requires a title and text summary")
     haystack = f"{title} {summary}"
+    buying_intent = classify_discovery_signal(signal)
     matches = []
     for category, patterns in _PATTERNS[pipeline].items():
         found = sorted({m.group(0) for pattern in patterns for m in re.finditer(pattern, haystack, re.IGNORECASE)})
@@ -108,6 +110,7 @@ def assess_discovery_signal(
         "published_at": signal.get("published_at"),
         "observed_at": signal.get("observed_at"),
         "matched_claims": matches,
+        "buying_intent": buying_intent,
         "status": status,
         "review_status": "UNREVIEWED",
         "qualification_usable": False,

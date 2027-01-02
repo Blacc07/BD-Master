@@ -1,0 +1,230 @@
+name: company-discovery
+
+on:
+  schedule:
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bd-master-production-state
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    # This environment must be pre-created and restricted to the main branch.
+    # Keep the matching secret environment-scoped; never create a repository secret with this name.
+    environment:
+      name: production-state
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Require default branch before accessing production state
+        env:
+          GITHUB_REF: ${{ github.ref }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Production state access is restricted to refs/heads/main."
+            exit 1
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Validate all production secrets before any discovery or state mutation
+        env:
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
+          BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}
+          BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}
+          BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}
+        run: python scripts/validate_production_secrets.py
+      - name: Install BD Master
+        run: python -m pip install -e .
+      - name: Verify Telegram bot, destination channel and posting permission before discovery
+        env:
+          BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}
+          BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}
+        run: python scripts/telegram_preflight.py
+      - name: Verify installed report manifest module
+        run: |
+          python -c "import bd_master.exports.report_manifest as manifest; print(manifest.__file__)"
+          python -m bd_master.exports.report_manifest --help
+      - name: Restore encrypted SQLite state
+        env:
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
+        run: |
+          set -euo pipefail
+          keyfile="$RUNNER_TEMP/bd-master-state.key"
+          encrypted="$RUNNER_TEMP/bd-master-state.gpg"
+          cleanup() {
+            rm -f "$keyfile" "$encrypted"
+          }
+          trap cleanup EXIT
+          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
+            echo "::error::Environment secret BD_MASTER_PRODUCTION_STATE_KEY is required; refusing to run without encryption."
+            exit 1
+          fi
+          printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"
+          chmod 600 "$keyfile"
+          mkdir -p data
+          if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
+            git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
+            state_paths="$(git ls-tree -r --name-only origin/bd-master-state)"
+            state_metadata="$(git ls-tree origin/bd-master-state -- bd_master.sqlite3.gpg | cut -d' ' -f1,2)"
+            if [ "$state_paths" != "bd_master.sqlite3.gpg" ] ||
+               [ "$state_metadata" != "100644 blob" ]; then
+              echo "::error::Encrypted state branch must contain exactly one regular file: bd_master.sqlite3.gpg."
+              exit 1
+            fi
+            git show origin/bd-master-state:bd_master.sqlite3.gpg > "$encrypted"
+            gpg --batch --yes --pinentry-mode loopback \
+              --passphrase-file "$keyfile" \
+              --decrypt --output data/bd_master.sqlite3 \
+              "$encrypted"
+          else
+            lookup_status=$?
+            if [ "$lookup_status" -ne 2 ]; then
+              echo "Unable to determine whether the encrypted state branch exists; refusing fresh-state initialization."
+              exit "$lookup_status"
+            fi
+            echo "No encrypted state branch exists; initializing the first SQLite database."
+          fi
+      - name: Verify restored SQLite state before use
+        run: |
+          if [ -f data/bd_master.sqlite3 ]; then
+            python scripts/verify_sqlite_state.py data/bd_master.sqlite3
+          else
+            echo "No prior state exists; the first run will initialize a new database."
+          fi
+      - name: Discover company domains and research first-party service evidence
+        run: |
+          set -euo pipefail
+          python -m bd_master research-discovered-company-domains \
+            --db data/bd_master.sqlite3 \
+            --limit 20 --max-queries 12 --search-results-per-query 10 \
+            --web-search --research-domains --persist \
+            --output data/company-domain-prospect-report.json
+      - name: Deliver company service-research candidates to owner Telegram
+        env:
+          BD_MASTER_TELEGRAM_BOT_TOKEN: ${{ secrets.BD_MASTER_TELEGRAM_BOT_TOKEN }}
+          BD_MASTER_TELEGRAM_CHAT_ID: ${{ secrets.BD_MASTER_TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          python scripts/send_telegram_company_prospects.py \
+            --report data/company-domain-prospect-report.json \
+            --output data/company-telegram-delivery-report.json
+      - name: Verify SQLite state after discovery and qualification
+        run: python scripts/verify_sqlite_state.py data/bd_master.sqlite3
+      - name: Encrypt company research reports for public-repository storage
+        env:
+          BD_MASTER_REPORT_ENCRYPTION_KEY: ${{ secrets.BD_MASTER_REPORT_ENCRYPTION_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          keyfile="$RUNNER_TEMP/bd-master-company-report.key"
+          archive="$RUNNER_TEMP/bd-master-company-reports.tar.gz"
+          encrypted="$RUNNER_TEMP/bd-master-company-reports.tar.gz.gpg"
+          verified="$RUNNER_TEMP/bd-master-company-reports.verify.tar.gz"
+          cleanup() {
+            rm -f "$keyfile" "$archive" "$verified"
+          }
+          trap cleanup EXIT
+          if [ -z "${BD_MASTER_REPORT_ENCRYPTION_KEY:-}" ]; then
+            echo "::error::BD_MASTER_REPORT_ENCRYPTION_KEY is required; refusing to publish plaintext company research."
+            exit 1
+          fi
+          printf '%s' "$BD_MASTER_REPORT_ENCRYPTION_KEY" > "$keyfile"
+          chmod 600 "$keyfile"
+          for report in company-domain-prospect-report.json company-telegram-delivery-report.json; do
+            if [ ! -f "data/$report" ] || [ -L "data/$report" ] || [ ! -s "data/$report" ]; then
+              echo "::error::Required company report is missing, empty, or not a regular file: $report"
+              exit 1
+            fi
+          done
+          (cd data && sha256sum company-domain-prospect-report.json company-telegram-delivery-report.json > company-report-sha256.txt)
+          (cd data && sha256sum --check company-report-sha256.txt)
+          tar -czf "$archive" -C data \
+            company-domain-prospect-report.json \
+            company-telegram-delivery-report.json \
+            company-report-sha256.txt
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$keyfile" --symmetric --cipher-algo AES256 \
+            --output "$encrypted" "$archive"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$keyfile" --decrypt --output "$verified" "$encrypted"
+          cmp "$archive" "$verified"
+          test -s "$encrypted"
+          rm -f data/company-domain-prospect-report.json \
+            data/company-telegram-delivery-report.json data/company-report-sha256.txt
+
+      - name: Encrypt and persist SQLite state on encrypted state branch
+        env:
+          BD_MASTER_PRODUCTION_STATE_KEY: ${{ secrets.BD_MASTER_PRODUCTION_STATE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          plaintext="$RUNNER_TEMP/bd_master.sqlite3"
+          verified="$RUNNER_TEMP/bd_master.sqlite3.verify"
+          encrypted="$RUNNER_TEMP/bd_master.sqlite3.gpg"
+          keyfile="$RUNNER_TEMP/bd-master-state.key"
+          cleanup() {
+            rm -f "$plaintext" "$verified" "$encrypted" "$keyfile"
+          }
+          trap cleanup EXIT
+          if [ -z "${BD_MASTER_PRODUCTION_STATE_KEY:-}" ]; then
+            echo "::error::BD_MASTER_PRODUCTION_STATE_KEY is required; refusing to publish state."
+            exit 1
+          fi
+          cp data/bd_master.sqlite3 "$plaintext"
+          printf '%s' "$BD_MASTER_PRODUCTION_STATE_KEY" > "$keyfile"
+          chmod 600 "$keyfile"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
+            --symmetric --cipher-algo AES256 \
+            --output "$encrypted" \
+            "$plaintext"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase-file "$RUNNER_TEMP/bd-master-state.key" \
+            --decrypt --output "$verified" \
+            "$encrypted"
+          cmp "$RUNNER_TEMP/bd_master.sqlite3" "$verified"
+          python scripts/verify_sqlite_state.py "$verified"
+          if git ls-remote --exit-code --heads origin bd-master-state >/dev/null 2>&1; then
+            git fetch origin +refs/heads/bd-master-state:refs/remotes/origin/bd-master-state
+            git checkout -B bd-master-state origin/bd-master-state
+            git rm -rf . >/dev/null 2>&1 || true
+          else
+            lookup_status=$?
+            if [ "$lookup_status" -ne 2 ]; then
+              echo "Unable to determine whether the encrypted state branch exists; refusing to initialize a new state branch."
+              exit "$lookup_status"
+            fi
+            git checkout --orphan bd-master-state
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          cp "$encrypted" bd_master.sqlite3.gpg
+          git add bd_master.sqlite3.gpg
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "chore(state): update encrypted BD Master database"
+          git push origin HEAD:refs/heads/bd-master-state
+
+      - name: Publish encrypted lead report artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: bd-master-encrypted-company-reports
+          path: ${{ runner.temp }}/bd-master-company-reports.tar.gz.gpg
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+      - name: Remove encrypted report bundle from runner workspace
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bd-master-company-reports.tar.gz.gpg"

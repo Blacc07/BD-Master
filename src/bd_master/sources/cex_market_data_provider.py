@@ -6,7 +6,7 @@ Venue-reported trading activity is never attributed to a project or company.
 from __future__ import annotations
 
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
 from bd_master.research.market_data import MarketObservation
@@ -104,14 +104,20 @@ class CEXMarketDataProvider:
                 if metric == "cex_trade_count_24h" and not float(value).is_integer():
                     raise ValueError("exchange trade count must be an integer")
                 numeric_values[metric] = float(value)
+            period_end = timestamp.isoformat()
+            period_start = (
+                (timestamp - timedelta(hours=24)).isoformat()
+                if metric in {"cex_volume_24h", "cex_quote_volume_24h", "cex_trade_count_24h"}
+                else period_end
+            )
             rows.append(MarketObservation(
                 network_id=network_id, asset_identifier=asset_identifier,
                 venue_id=self.venue_id, metric_name=metric, value=value,
-                unit=unit, period_start=None, period_end=observed_at,
+                unit=unit, period_start=period_start, period_end=period_end,
                 provider_id=self.provider_id, source_url=url,
                 retrieved_at=observed_at,
                 verification_status="UNVERIFIED" if value is not None else "UNAVAILABLE",
-                methodology="Read-only exchange-reported exact-pair snapshot; "
+                methodology=f"Read-only exchange-reported exact-pair snapshot for {exact_pair}; "
                             "network and asset identity supplied by caller; "
                             "venue activity does not establish project/company ownership.",
             ))

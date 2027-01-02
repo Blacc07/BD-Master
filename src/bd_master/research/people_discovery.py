@@ -204,7 +204,6 @@ def extract_company_people_candidates(*, official_website: str, company_name: st
                 **role,
                 "role_status": "UNKNOWN",
                 "first_observed_at": observed.isoformat(),
-                "last_verified_at": observed.isoformat(),
                 "review_status": "UNREVIEWED",
                 "qualification_effect": "NONE",
             })

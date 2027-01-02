@@ -120,6 +120,7 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
     from bd_master.database.repository import SQLiteRepository
     from bd_master.discovery.web_search import discover_web_signals
     from bd_master.models import Pipeline
+    from bd_master.research.buying_intent import classify_discovery_signal
 
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("An actor label is required")
@@ -139,14 +140,28 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
     excluded_hosts = {
         "duckduckgo.com", "google.com", "google.co.uk", "bing.com",
         "youtube.com", "linkedin.com", "facebook.com", "instagram.com",
-        "x.com", "twitter.com", "reddit.com", "medium.com", "substack.com",
+        "x.com", "twitter.com", "t.me", "telegram.me", "reddit.com", "medium.com", "substack.com",
         "cointelegraph.com", "coindesk.com", "theblock.co", "decrypt.co",
         "cryptoslate.com", "finextra.com", "techcrunch.com", "bloomberg.com",
         "reuters.com", "forbes.com", "businesswire.com", "globenewswire.com",
     }
     candidates = []
+    buying_intent_signals = []
     seen = set()
     for signal in report.signals:
+        intent = classify_discovery_signal(signal)
+        pipeline_value = getattr(signal.pipeline, "value", signal.pipeline)
+        intent.update({
+            "signal_id": signal.signal_id,
+            "search_provider": getattr(signal, "source_name", None) or "PUBLIC_WEB_SEARCH",
+            "publisher": getattr(signal, "publisher", None),
+            "pipeline": pipeline_value,
+            "canonical_project_id": None,
+            "company_attribution_status": "UNVERIFIED",
+            "verification_state": "UNREVIEWED",
+            "qualification_effect": "NONE",
+        })
+        buying_intent_signals.append(intent)
         parsed = urlparse(signal.article_url)
         article_host = _normalise_domain(parsed.hostname or "")
         discovered: list[tuple[str, str]] = []
@@ -178,10 +193,23 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
             })
     inserted_signals = 0
     inserted_candidates = 0
-    if persist and report.signals:
+    signal_ids = [signal.signal_id for signal in report.signals]
+    if persist and signal_ids:
+        placeholders = ",".join("?" for _ in signal_ids)
+        existing_signal_ids = {
+            row[0] for row in connection.execute(
+                f"SELECT signal_id FROM discovery_signals WHERE signal_id IN ({placeholders})",
+                tuple(signal_ids),
+            ).fetchall()
+        }
+        new_signal_ids = set(signal_ids) - existing_signal_ids
         inserted_signals = SQLiteRepository(str(database_path)).save_signals(
             report.signals, actor="duckduckgo_company_domain_discovery",
         )
+    else:
+        new_signal_ids = set(signal_ids)
+
+    if persist:
         connection.executescript("""
             CREATE TABLE IF NOT EXISTS new_company_candidates (
                 candidate_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -210,20 +238,37 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
                       item["candidate_domain"], item["matched_text"], now))
                 if cursor.rowcount:
                     inserted_candidates += 1
-                    connection.execute("""
-                        INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
-                        VALUES(?,?,?,?,?)
-                    """, (item["signal_id"], "new_company_search_domain_candidate_saved", actor,
-                          json.dumps({"candidate_domain": item["candidate_domain"],
-                                      "source_url": item["source_url"],
-                                      "pipeline": item["pipeline"],
-                                      "qualification_usable": False}, sort_keys=True), now))
+                    if persist:
+                        connection.execute("""
+                            INSERT INTO audit_events(entity_id,action,actor,details_json,occurred_at)
+                            VALUES(?,?,?,?,?)
+                        """, (item["signal_id"], "new_company_search_domain_candidate_saved", actor,
+                              json.dumps({"candidate_domain": item["candidate_domain"],
+                                          "source_url": item["source_url"],
+                                          "pipeline": item["pipeline"],
+                                          "qualification_usable": False}, sort_keys=True), now))
+
     connection.close()
     return {
         "run_mode": "PERSIST" if persist else "DRY_RUN",
         "query_count": report.query_count, "signal_count": len(report.signals),
         "new_signals_persisted": inserted_signals,
         "candidate_count": len(candidates), "new_candidates_persisted": inserted_candidates,
+        "buying_intent_signal_count": sum(
+            item.get("classification") not in (None, "NO_DEMONSTRATED_NEED")
+            for item in buying_intent_signals
+        ),
+        "buying_intent_signals": buying_intent_signals,
+        "new_buying_intent_signal_count": sum(
+            item.get("classification") not in (None, "NO_DEMONSTRATED_NEED")
+            and item.get("signal_id") in new_signal_ids
+            for item in buying_intent_signals
+        ),
+        "new_buying_intent_signals": [
+            item for item in buying_intent_signals
+            if item.get("signal_id") in new_signal_ids
+            and item.get("classification") not in (None, "NO_DEMONSTRATED_NEED")
+        ],
         "source_status": report.source_status, "candidates": candidates,
         "safety": {
             "company_records_created": 0, "first_party_pages_fetched": 0,

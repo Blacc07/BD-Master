@@ -98,6 +98,11 @@ def build_company_prospect_report(
             "cmc_dex_metric_scope", "dex_pool_source_url", "dex_pool_pair_address",
             "dex_pool_dex_id", "cex_spread_bps_max", "cex_depth_1pct_usd_min",
             "cex_asset_mapping_status", "cex_asset_mapping_verified",
+            "cex_bid_depth_50bps_quote_notional_min", "cex_ask_depth_50bps_quote_notional_min",
+            "cex_total_depth_50bps_quote_notional_min", "cex_bid_depth_100bps_quote_notional_min",
+            "cex_ask_depth_100bps_quote_notional_min", "cex_total_depth_100bps_quote_notional_min",
+            "cex_bid_depth_200bps_quote_notional_min", "cex_ask_depth_200bps_quote_notional_min",
+            "cex_total_depth_200bps_quote_notional_min",
         )
         observed_metrics = {
             key: market_observations[key]
@@ -150,6 +155,9 @@ def build_company_prospect_report(
                 "priority_band": "LOW",
                 "market_gap_research_candidate_count": 0,
                 "contact_channels": [],
+                "decision_maker_candidates": [],
+                "decision_maker_candidate_count": 0,
+                "service_research_context": [],
             })
             group["service_opportunity_research"] = company
             if company.get("company_identity_status"):
@@ -178,8 +186,12 @@ def build_company_prospect_report(
                 }
                 if weakness not in group["business_weaknesses"]:
                     group["business_weaknesses"].append(weakness)
-            group["service_research_priority_score"] = company.get("research_priority_score", 0)
-            group["service_research_priority_band"] = company.get("research_priority_band", "UNRANKED")
+            group["service_research_context"] = sorted(set(
+                group.get("service_research_context", []) + (company.get("research_context") or [])
+            ))
+            for person in company.get("decision_maker_candidates", []):
+                if isinstance(person, dict) and person not in group["decision_maker_candidates"]:
+                    group["decision_maker_candidates"].append(person)
             group["activity_based_service_fit_candidate"] = bool(company.get("activity_based_service_fit_candidate"))
             group["service_provider_or_competitor_candidate"] = bool(company.get("service_provider_or_competitor_candidate"))
             if company.get("hft_activity_observed"):
@@ -234,8 +246,20 @@ def build_company_prospect_report(
             else "ATTRIBUTED_COMPANY_RESEARCH_ONLY"
         )
         group["human_review_required"] = True
-        group["decision_maker_required"] = False
+        group["decision_maker_required"] = True
         group["decision_maker_found"] = False
+        unique_people = {}
+        for person in group.get("decision_maker_candidates", []):
+            if not isinstance(person, dict):
+                continue
+            person_key = person.get("person_key") or (
+                str(person.get("full_name") or "").casefold(),
+                str(person.get("observed_title") or "").casefold(),
+                str(person.get("source_url") or "").casefold(),
+            )
+            unique_people.setdefault(person_key, person)
+        group["decision_maker_candidates"] = list(unique_people.values())
+        group["decision_maker_candidate_count"] = len(group["decision_maker_candidates"])
         group["contact_channel_count"] = len(group["contact_channels"])
         group["qualification_effect"] = "NONE"
         group["qualification_usable"] = False
@@ -250,7 +274,6 @@ def build_company_prospect_report(
         key=lambda item: (
             item["company_prospect_status"] == "MARKET_GAP_RESEARCH_CANDIDATE",
             item["priority_score"],
-            item.get("service_research_priority_score", 0),
             item["company_name"].casefold(),
         ),
         reverse=True,
@@ -270,7 +293,7 @@ def build_company_prospect_report(
             item["company_prospect_status"] == "MARKET_GAP_RESEARCH_CANDIDATE"
             for item in prospects
         ),
-        "companies_without_decision_makers_retained": True,
+        "companies_without_verified_decision_makers_retained": True,
         "companies": prospects,
         "qualification_effect": "NONE",
         "outreach_sent": False,

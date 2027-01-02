@@ -256,3 +256,151 @@ def test_dex_market_research_join_is_case_insensitive_for_evm_addresses_and_merg
     assert {"type": "web", "url": "https://project.example"} in candidate["links"]
     assert {"type": "telegram", "handle": "projectchat"} in candidate["links"]
     assert candidate["market_observations"]["dex_pool_liquidity_usd"] == 1000
+
+
+
+def test_market_history_collection_persists_exact_asset_snapshots_before_loading(monkeypatch, tmp_path):
+    candidate = {
+        "chain_id": "eip155:1",
+        "token_address": "0x" + "c" * 40,
+    }
+    history_rows = [{"metric_name": "dex_volume_24h_usd", "metric_value": "100"}]
+
+    class FakeRepository:
+        def __init__(self):
+            self.reads = []
+
+        def list_market_observations(self, *, network_id, asset_identifier, limit):
+            self.reads.append((network_id, asset_identifier, limit))
+            return history_rows
+
+    repository = FakeRepository()
+    provider = object()
+    collected = []
+
+    class CollectionResult:
+        collected_count = 3
+        saved_observation_ids = (1, 2, 3)
+        failed_requests = ()
+
+    monkeypatch.setattr(cli, "_repository", lambda args: repository)
+    monkeypatch.setattr(cli, "DexScreenerMarketDataProvider", lambda: provider)
+
+    def fake_collect(repo, providers, requests, *, max_requests):
+        collected.append((repo, providers, requests, max_requests))
+        return CollectionResult()
+
+    monkeypatch.setattr(cli, "collect_market_snapshots", fake_collect)
+    args = SimpleNamespace(db=str(tmp_path / "state.sqlite3"), persist=True)
+
+    history, status, collection = cli._load_token_market_history(args, [candidate, candidate])
+
+    assert status == "AVAILABLE"
+    assert history == {f"eip155:1|{candidate['token_address']}": history_rows}
+    assert repository.reads == [("eip155:1", candidate["token_address"], 5000)]
+    assert len(collected) == 1
+    assert collected[0][0] is repository
+    assert collected[0][1] == [provider]
+    assert len(collected[0][2]) == 1
+    assert collected[0][3] == 1
+    assert collection["status"] == "COMPLETED"
+    assert collection["requested_count"] == 1
+    assert collection["collected_count"] == 3
+    assert collection["saved_count"] == 3
+
+
+def test_market_history_collection_does_not_persist_in_dry_run(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(cli, "collect_market_snapshots", lambda *args, **kwargs: calls.append(args))
+    args = SimpleNamespace(db=str(tmp_path / "missing.sqlite3"), persist=False)
+
+    history, status, collection = cli._load_token_market_history(args, [{
+        "chain_id": "eip155:1", "token_address": "0x" + "d" * 40,
+    }])
+
+    assert history == {}
+    assert status == "DATABASE_NOT_AVAILABLE"
+    assert collection["status"] == "NOT_REQUESTED"
+    assert calls == []
+
+
+
+def test_market_history_collection_normalizes_discovery_chain_slugs(monkeypatch, tmp_path):
+    candidate = {
+        "chain_id": "ethereum",
+        "token_address": "0x" + "e" * 40,
+    }
+    requested = []
+
+    class FakeRepository:
+        def list_market_observations(self, *, network_id, asset_identifier, limit):
+            requested.append(("read", network_id, asset_identifier))
+            return [{"network_id": network_id, "asset_identifier": asset_identifier}]
+
+    repository = FakeRepository()
+
+    class CollectionResult:
+        collected_count = 0
+        saved_observation_ids = ()
+        failed_requests = ()
+
+    def fake_collect(repo, providers, requests, *, max_requests):
+        requested.append(("collect", requests[0].network_id, requests[0].asset_identifier))
+        return CollectionResult()
+
+    monkeypatch.setattr(cli, "_repository", lambda args: repository)
+    monkeypatch.setattr(cli, "DexScreenerMarketDataProvider", lambda: object())
+    monkeypatch.setattr(cli, "collect_market_snapshots", fake_collect)
+    args = SimpleNamespace(db=str(tmp_path / "state.sqlite3"), persist=True)
+
+    history, status, collection = cli._load_token_market_history(args, [candidate])
+
+    assert status == "AVAILABLE"
+    assert list(history) == [f"eip155:1|{candidate['token_address']}"]
+    assert requested == [
+        ("collect", "eip155:1", candidate["token_address"]),
+        ("read", "eip155:1", candidate["token_address"]),
+    ]
+
+
+
+def test_market_history_collection_enriches_candidate_links_from_exact_pair_metadata(monkeypatch, tmp_path):
+    candidate = {"chain_id": "eip155:1", "token_address": "0x" + "f" * 40}
+    source_url = "https://api.dexscreener.com/token-pairs/v1/ethereum/" + candidate["token_address"]
+
+    class FakeRepository:
+        def list_market_observations(self, *, network_id, asset_identifier, limit):
+            return [{"network_id": network_id, "asset_identifier": asset_identifier}]
+
+    class FakeProvider:
+        def __init__(self):
+            self.link_metadata_by_asset = {
+                ("eip155:1", candidate["token_address"]): {
+                    "source_url": source_url,
+                    "links": [{
+                        "type": "website", "url": "https://project.example",
+                        "source_url": source_url, "source_type": "DEXSCREENER_TOKEN_PAIR_METADATA",
+                    }, {
+                        "type": "telegram", "handle": "projectchat",
+                        "source_url": source_url, "source_type": "DEXSCREENER_TOKEN_PAIR_METADATA",
+                    }],
+                },
+            }
+
+    class CollectionResult:
+        collected_count = 1
+        saved_observation_ids = (1,)
+        failed_requests = ()
+
+    monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
+    monkeypatch.setattr(cli, "DexScreenerMarketDataProvider", FakeProvider)
+    monkeypatch.setattr(cli, "collect_market_snapshots", lambda *args, **kwargs: CollectionResult())
+    args = SimpleNamespace(db=str(tmp_path / "state.sqlite3"), persist=True)
+
+    history, status, collection = cli._load_token_market_history(args, [candidate])
+
+    assert status == "AVAILABLE"
+    assert len(history) == 1
+    assert {item["type"] for item in candidate["links"]} == {"website", "telegram"}
+    assert candidate["source_urls"] == [source_url]
+    assert collection["link_candidates_enriched"] == 1
