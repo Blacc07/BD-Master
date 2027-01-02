@@ -347,3 +347,34 @@ def test_public_procurement_signal_is_reported_separately_from_market_readiness(
     assert report["buying_intent_signal_count"] == 1
     assert project["buyer_readiness"]["record_type"] == "PUBLIC_BUYER_READINESS_EVIDENCE_PROFILE"
     assert project["buyer_readiness"]["dimensions"]["budget"]["status"] == "UNKNOWN"
+
+
+def test_token_project_dossier_includes_exact_asset_market_history():
+    candidate = _candidate()
+    candidate.pop("project_url")
+    network_id = candidate["chain_id"]
+    asset_identifier = candidate["token_address"]
+    history = [{
+        "network_id": network_id,
+        "asset_identifier": asset_identifier,
+        "venue_id": "dexscreener",
+        "metric_name": "volume_24h_usd",
+        "metric_value": "100000",
+        "unit": "USD",
+        "retrieved_at": "2027-01-01T10:00:00+00:00",
+        "source_url": "https://data.example.org/volume",
+        "freshness_status": "FRESH",
+        "verification_status": "UNVERIFIED",
+        "period_start": None,
+        "period_end": None,
+    }]
+    report = research.research_token_project_prospects(
+        [candidate],
+        market_history_by_asset={f"{network_id}|{asset_identifier}": history},
+    )
+    profile = report["projects"][0]["market_quality_profile"]
+    assert profile["history_available"] is True
+    assert profile["network_id"] == network_id
+    assert profile["asset_identifier"] == asset_identifier
+    assert profile["metric_groups"][0]["volume_consistency_status"] == "INSUFFICIENT_HISTORY"
+    assert profile["qualification_effect"] == "NONE"
