@@ -4,7 +4,7 @@ BD Master builds a descriptive rolling 30-day market profile for an exact networ
 
 ## Reported measurements
 
-The profile preserves observations separately by venue, metric, unit, source URL, and provider. For each group it reports sample count, observed coverage, first and last observation times, latest/minimum/maximum/median values, and first-to-last change when calculable. Volume metrics also include a descriptive coefficient of variation when at least two valid samples are available. No consistency threshold or buyer score is applied.
+The profile preserves observations separately by venue, metric, unit, source URL, and provider. For each group it reports sample count, observed coverage, first and last observation times, latest/minimum/maximum/median values, and first-to-last change when calculable. Volume, liquidity, depth and spread metrics also include a descriptive coefficient of variation when at least two valid samples are available. No consistency threshold or buyer score is applied.
 
 Each observation retains its retrieval timestamp, source URL, verification and freshness statuses, measurement window, and methodology. Historical observations remain visible with their freshness status; stale does not mean the value is current.
 
