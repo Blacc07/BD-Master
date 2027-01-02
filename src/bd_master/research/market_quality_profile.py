@@ -43,7 +43,7 @@ def build_market_quality_profile(
     window_days = 30
     start = now - timedelta(days=window_days)
 
-    grouped: dict[tuple[str, str, str], list[dict]] = {}
+    grouped: dict[tuple[str, str, str, str, str], list[dict]] = {}
     excluded = {"wrong_identity": 0, "invalid_timestamp": 0, "outside_window": 0,
                 "unavailable_or_stale": 0, "missing_value": 0}
     for row in observations:
@@ -77,10 +77,14 @@ def build_market_quality_profile(
         venue = row.get("venue_id")
         metric = row.get("metric_name")
         unit = row.get("unit")
-        if not all(isinstance(item, str) and item.strip() for item in (venue, metric, unit)):
+        source_url = row.get("source_url")
+        provider_id = row.get("provider_id") or "UNKNOWN_PROVIDER"
+        if (not all(isinstance(item, str) and item.strip() for item in (venue, metric, unit))
+                or not isinstance(source_url, str) or not source_url.strip()
+                or not isinstance(provider_id, str) or not provider_id.strip()):
             excluded["missing_value"] += 1
             continue
-        grouped.setdefault((venue, metric, unit), []).append({
+        grouped.setdefault((venue, metric, unit, source_url, provider_id), []).append({
             "observed_at": observed_at,
             "value": value,
             "source_url": row.get("source_url"),
@@ -92,7 +96,7 @@ def build_market_quality_profile(
         })
 
     metric_groups = []
-    for (venue, metric, unit), rows in sorted(grouped.items()):
+    for (venue, metric, unit, source_url, provider_id), rows in sorted(grouped.items()):
         rows.sort(key=lambda item: item["observed_at"])
         values = [item["value"] for item in rows]
         first, last = rows[0]["observed_at"], rows[-1]["observed_at"]
@@ -104,6 +108,8 @@ def build_market_quality_profile(
             "venue_id": venue,
             "metric_name": metric,
             "unit": unit,
+            "source_url": source_url,
+            "provider_id": provider_id,
             "sample_count": len(rows),
             "first_observed_at": first.isoformat(),
             "last_observed_at": last.isoformat(),
