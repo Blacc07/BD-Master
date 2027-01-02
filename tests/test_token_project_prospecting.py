@@ -405,3 +405,31 @@ def test_first_party_weak_orderbook_excerpt_is_extracted_as_inferred_need():
     assert signals
     assert signals[0]["classification"] == "INFERRED_NEED"
     assert signals[0]["service"] == "cex_dex_liquidity"
+
+
+
+def test_market_history_uses_canonical_network_for_discovery_chain_slug():
+    candidate = _candidate()
+    candidate["chain_id"] = "ethereum"
+    history_key = f"eip155:1|{candidate['token_address']}"
+    report = research.research_token_project_prospects(
+        [candidate],
+        market_history_by_asset={history_key: [{
+            "network_id": "eip155:1",
+            "asset_identifier": candidate["token_address"],
+            "venue_id": "dex:uniswap:pool",
+            "metric_name": "dex_volume_24h_usd",
+            "metric_value": "100000",
+            "unit": "USD/24h",
+            "provider_id": "dexscreener",
+            "source_url": "https://api.dexscreener.com/token-pairs/v1/ethereum/token",
+            "retrieved_at": "2027-01-02T10:00:00+00:00",
+            "freshness_status": "FRESH",
+            "verification_status": "UNVERIFIED",
+            "period_start": "2027-01-01T10:00:00+00:00",
+            "period_end": "2027-01-02T10:00:00+00:00",
+        }]},
+    )
+    profile = report["projects"][0]["market_quality_profile"]
+    assert profile["network_id"] == "eip155:1"
+    assert profile["history_available"] is True
