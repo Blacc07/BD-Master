@@ -96,7 +96,7 @@ def format_prospect_message(prospect: dict) -> str:
         for signal in intent_signals[:4]:
             lines.append(f"- Classification: {signal.get('classification', 'UNREVIEWED')}")
             lines.append(f"  Service: {signal.get('service') or 'Not resolved'}")
-            lines.append(f"  Published: {signal.get('published_at') or 'Unknown'}")
+            lines.append(f"  Published: {signal.get('published_at') or 'Unknown — recency cannot be confirmed'}")
             lines.append(f"  Retrieved: {signal.get('retrieved_at') or 'Not recorded'}")
             lines.append(f"  Evidence: {signal.get('evidence_excerpt', 'See encrypted run report')}")
             lines.append(f"  Source: {signal.get('source_url', 'Not available')}")
