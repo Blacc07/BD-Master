@@ -409,7 +409,7 @@ def deliver_company_prospect_report(report: dict, *, bot_token: str | None = Non
             f"Unattributed public intent signals: {len(signals)}",
             "",
             "No reviewable service-fit candidate was identified from the company pages inspected.",
-            "Missing or unavailable evidence remains UNKNOWN; no buying intent or qualification is inferred.",
+            "Missing or unavailable evidence remains UNKNOWN; no buying intent is inferred from missing data. Any listed public signals remain unverified and unattributed.",
             "No outreach has been sent.",
         ])
         result = send_telegram_message(token, destination, message)
