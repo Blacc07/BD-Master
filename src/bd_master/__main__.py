@@ -1262,6 +1262,9 @@ def _run_token_discovery_for_lead_run(args) -> dict:
             command.extend(["--company-prospects-csv", str(requested_csv)])
         if not getattr(args, "skip_token_discovery_cex_orderbooks", False):
             command.append("--cex-orderbooks")
+        slippage_notional = getattr(args, "token_discovery_cex_slippage_trade_notional_quote", None)
+        if slippage_notional is not None:
+            command.extend(["--cex-slippage-trade-notional-quote", str(slippage_notional)])
         if getattr(args, "token_discovery_enable_cmc_api", False):
             command.append("--enable-cmc-api")
         if getattr(args, "token_discovery_enable_dextools_api", False):
@@ -1713,6 +1716,11 @@ def build_parser() -> argparse.ArgumentParser:
     token_discovery.add_argument("--skip-dex-market-research", action="store_true",
                                  help="Skip exact-address DEX pool metric research")
     token_discovery.add_argument("--cex-orderbooks", action="store_true")
+    token_discovery.add_argument(
+        "--cex-slippage-trade-notional-quote",
+        type=float,
+        help="Optional explicit quote-currency trade notional for visible-book slippage estimates",
+    )
     token_discovery.add_argument("--enable-cmc-api", action="store_true",
                                  help="Explicitly opt in to the CMC Basic API; requires CMC_API_KEY and terms review")
     token_discovery.add_argument("--enable-dextools-api", action="store_true",
@@ -1987,6 +1995,11 @@ def build_parser() -> argparse.ArgumentParser:
                           help="Maximum exact-address DEX pair lookups (1–50)")
     lead_run.add_argument("--skip-token-discovery-cex-orderbooks", action="store_true",
                           help="Skip bounded public CEX order-book context (included by default; ticker-only mappings cannot qualify)")
+    lead_run.add_argument(
+        "--token-discovery-cex-slippage-trade-notional-quote",
+        type=float,
+        help="Optional explicit quote-currency trade notional for visible-book slippage estimates",
+    )
     lead_run.add_argument("--token-discovery-enable-cmc-api", action="store_true",
                           help="Explicitly enable CMC Basic API when a free-tier key is configured and terms are accepted")
     lead_run.add_argument("--token-discovery-enable-dextools-api", action="store_true",
@@ -2634,7 +2647,11 @@ def main(argv: list[str] | None = None) -> None:
                 if isinstance(item.get("token_symbol"), str)
             ]
             discovery = PublicTokenDiscovery()
-            cex_report = discovery.cex_orderbook_research(symbols, max_symbols=20)
+            cex_report = discovery.cex_orderbook_research(
+                symbols,
+                max_symbols=20,
+                slippage_trade_notional_quote=args.cex_slippage_trade_notional_quote,
+            )
             cex_attached = discovery.attach_cex_orderbook_research(
                 batch.candidates, cex_report, observed_at=batch.observed_at,
             )
