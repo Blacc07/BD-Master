@@ -466,3 +466,40 @@ def test_company_prospect_delivery_excludes_competitors_and_sends_status_when_em
     assert result["messages_sent"] == 1
     assert "Missing or unavailable evidence remains UNKNOWN" in sent[0][2]
     assert "No outreach has been sent." in sent[0][2]
+
+
+def test_unattributed_public_buying_intent_is_delivered_separately_from_company_candidates(monkeypatch):
+    sent = []
+    monkeypatch.setattr(delivery, "send_telegram_message", lambda token, chat, message: (
+        sent.append((token, chat, message)) or {"sent": True, "message_id": len(sent)}
+    ))
+    report = {
+        "record_type": "UNREVIEWED_DOMAIN_IDENTITY_PROSPECT_RESEARCH",
+        "company_count": 0,
+        "companies": [],
+        "web_search": {"buying_intent_signals": [{
+            "classification": "ACTIVE_PROCUREMENT",
+            "service": "market_making",
+            "pipeline": "market_making_hft",
+            "source_type": "PUBLIC_X_POST_OR_PROFILE",
+            "source_name": "X public search",
+            "published_at": None,
+            "retrieved_at": "2027-01-02T10:00:00+00:00",
+            "evidence_excerpt": "We are seeking a market-making partner.",
+            "source_url": "https://x.com/project/status/123",
+            "company_attribution_status": "UNVERIFIED",
+        }, {
+            "classification": "NO_DEMONSTRATED_NEED",
+            "source_url": "https://example.org/no-need",
+        }]},
+    }
+    result = delivery.deliver_company_prospect_report(report, bot_token="bot", chat_id="owner", pause_seconds=0)
+    assert result["status"] == "SENT"
+    assert result["prospects_found"] == 0
+    assert result["signals_found"] == 1
+    assert result["messages_sent"] == 2
+    assert "UNATTRIBUTED PUBLIC BUYING-INTENT SIGNAL" in sent[1][2]
+    assert "ACTIVE_PROCUREMENT" in sent[1][2]
+    assert "Company/project attribution is UNVERIFIED" in sent[1][2]
+    assert "https://x.com/project/status/123" in sent[1][2]
+    assert "No outreach has been sent." in sent[1][2]
