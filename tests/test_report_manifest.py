@@ -14,6 +14,7 @@ def _reports(directory):
 
 
 def test_report_manifest_binds_every_report_hash_size_and_run_identity(tmp_path):
+    assert {"company-domain-prospect-report.json", "company-telegram-delivery-report.json"} <= set(REPORT_FILES)
     _reports(tmp_path)
     environment = {
         "GITHUB_REPOSITORY": "Blacc07/BD-Master",
