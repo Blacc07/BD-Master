@@ -179,26 +179,24 @@ def test_telegram_preflight_verifies_bot_channel_and_post_permission(monkeypatch
 
 
 def test_telegram_preflight_fails_safely_when_channel_cannot_be_resolved(monkeypatch):
+    responses = [
+        {"ok": True, "result": {"id": 123, "is_bot": True, "username": "bd_test_bot"}},
+        {"ok": False, "error_code": 400, "description": "Bad Request: chat not found"},
+    ]
+
     class Response:
         def __enter__(self):
             return self
         def __exit__(self, *args):
             return False
         def read(self, limit):
-            return json.dumps({
-                "ok": False, "error_code": 400,
-                "description": "Bad Request: chat not found",
-            }).encode()
+            return json.dumps(responses.pop(0)).encode()
 
     monkeypatch.setattr(delivery, "urlopen", lambda request, timeout: Response())
-    with pytest.raises(RuntimeError, match="getMe"):
+    with pytest.raises(RuntimeError, match="getChat") as error:
         delivery.validate_telegram_destination(bot_token="secret-token", chat_id="-100-secret")
-    # Error must never contain the token or configured destination.
-    try:
-        delivery.validate_telegram_destination(bot_token="secret-token", chat_id="-100-secret")
-    except RuntimeError as exc:
-        assert "secret-token" not in str(exc)
-        assert "-100-secret" not in str(exc)
+    assert "secret-token" not in str(error.value)
+    assert "-100-secret" not in str(error.value)
 
 
 def test_telegram_preflight_rejects_admin_without_post_permission(monkeypatch):
