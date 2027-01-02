@@ -361,3 +361,46 @@ def test_market_history_collection_normalizes_discovery_chain_slugs(monkeypatch,
         ("collect", "eip155:1", candidate["token_address"]),
         ("read", "eip155:1", candidate["token_address"]),
     ]
+
+
+
+def test_market_history_collection_enriches_candidate_links_from_exact_pair_metadata(monkeypatch, tmp_path):
+    candidate = {"chain_id": "eip155:1", "token_address": "0x" + "f" * 40}
+    source_url = "https://api.dexscreener.com/token-pairs/v1/ethereum/" + candidate["token_address"]
+
+    class FakeRepository:
+        def list_market_observations(self, *, network_id, asset_identifier, limit):
+            return [{"network_id": network_id, "asset_identifier": asset_identifier}]
+
+    class FakeProvider:
+        def __init__(self):
+            self.link_metadata_by_asset = {
+                ("eip155:1", candidate["token_address"]): {
+                    "source_url": source_url,
+                    "links": [{
+                        "type": "website", "url": "https://project.example",
+                        "source_url": source_url, "source_type": "DEXSCREENER_TOKEN_PAIR_METADATA",
+                    }, {
+                        "type": "telegram", "handle": "projectchat",
+                        "source_url": source_url, "source_type": "DEXSCREENER_TOKEN_PAIR_METADATA",
+                    }],
+                },
+            }
+
+    class CollectionResult:
+        collected_count = 1
+        saved_observation_ids = (1,)
+        failed_requests = ()
+
+    monkeypatch.setattr(cli, "_repository", lambda args: FakeRepository())
+    monkeypatch.setattr(cli, "DexScreenerMarketDataProvider", FakeProvider)
+    monkeypatch.setattr(cli, "collect_market_snapshots", lambda *args, **kwargs: CollectionResult())
+    args = SimpleNamespace(db=str(tmp_path / "state.sqlite3"), persist=True)
+
+    history, status, collection = cli._load_token_market_history(args, [candidate])
+
+    assert status == "AVAILABLE"
+    assert len(history) == 1
+    assert {item["type"] for item in candidate["links"]} == {"website", "telegram"}
+    assert candidate["source_urls"] == [source_url]
+    assert collection["link_candidates_enriched"] == 1
