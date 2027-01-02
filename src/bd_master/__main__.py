@@ -137,7 +137,7 @@ def _load_token_market_history(args, candidates):
             for candidate in candidates:
                 if not isinstance(candidate, dict):
                     continue
-                network_id = candidate.get("chain_id") or candidate.get("network_id")
+                network_id = candidate.get("network_id") or candidate.get("chain_id")
                 asset_identifier = candidate.get("token_address") or candidate.get("asset_identifier")
                 if not isinstance(network_id, str) or not isinstance(asset_identifier, str):
                     continue
