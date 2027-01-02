@@ -158,7 +158,20 @@ def classify_buying_intent(observation, *, as_of=None):
 def classify_discovery_signal(signal: dict, *, as_of: datetime | None = None) -> dict:
     """Classify an RSS/public-web discovery item without treating snippets as verified truth."""
     if not isinstance(signal, dict):
-        raise ValueError("discovery signal must be an object")
+        # The existing public-web discovery pipeline emits a typed DiscoverySignal.
+        # Normalize its documented fields without changing the source record.
+        required = ("article_url", "title", "summary", "source_name", "published_at", "observed_at")
+        if not all(hasattr(signal, name) for name in required):
+            raise ValueError("discovery signal must be an object or a supported discovery record")
+        signal = {
+            "article_url": signal.article_url,
+            "title": signal.title,
+            "summary": signal.summary,
+            "source_name": signal.source_name,
+            "publisher": signal.publisher,
+            "published_at": signal.published_at,
+            "observed_at": signal.observed_at,
+        }
     source_url = signal.get("article_url") or signal.get("source_url")
     title = signal.get("title")
     summary = signal.get("summary") or signal.get("snippet") or ""
