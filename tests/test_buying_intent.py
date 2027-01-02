@@ -71,3 +71,9 @@ def test_timestamps_must_be_timezone_aware(field, value):
     item[field] = value
     with pytest.raises(ValueError):
         classify_buying_intent(item, as_of=NOW)
+
+
+def test_cex_dex_liquidity_request_is_not_mislabelled_market_making():
+    result = observe("We are seeking a CEX/DEX liquidity management partner.")
+    assert result["classification"] == "ACTIVE_PROCUREMENT"
+    assert result["service"] == "cex_dex_liquidity"
