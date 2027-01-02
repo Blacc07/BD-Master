@@ -24,6 +24,8 @@ Keep published_at distinct from retrieved_at. No recency window or age cutoff
 is applied because the handoff does not specify one. A source date is retained
 for human review and is not replaced by the retrieval date.
 
+Generic seeking, need and replacement language must directly refer to the service; unrelated hiring or other page content is not enough. Procurement and trigger language must occur in the same sentence as the service context. Payment-service intent requires explicit crypto, stablecoin or digital-asset context; a generic fiat payment-gateway request is not classified as crypto-payment demand.
+
 The Python function bd_master.research.buying_intent.classify_buying_intent
 accepts a source observation with credential-free HTTPS URL, source name/type,
 exact excerpt, retrieval timestamp, and an optional publication timestamp and
