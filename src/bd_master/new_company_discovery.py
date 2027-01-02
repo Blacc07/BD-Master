@@ -153,7 +153,7 @@ def scan_web_search(database_path: str | Path, *, pipeline: str | None = None,
         pipeline_value = getattr(signal.pipeline, "value", signal.pipeline)
         intent.update({
             "signal_id": signal.signal_id,
-            "source_type": getattr(signal, "source_name", None) or "PUBLIC_WEB_SEARCH",
+            "search_provider": getattr(signal, "source_name", None) or "PUBLIC_WEB_SEARCH",
             "publisher": getattr(signal, "publisher", None),
             "pipeline": pipeline_value,
             "canonical_project_id": None,
