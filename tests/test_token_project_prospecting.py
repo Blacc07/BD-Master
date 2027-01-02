@@ -376,5 +376,6 @@ def test_token_project_dossier_includes_exact_asset_market_history():
     assert profile["history_available"] is True
     assert profile["network_id"] == network_id
     assert profile["asset_identifier"] == asset_identifier
-    assert profile["metric_groups"][0]["volume_consistency_status"] == "INSUFFICIENT_HISTORY"
+    assert profile["metric_groups"][0]["sample_count"] == 1
+    assert profile["metric_groups"][0]["coefficient_of_variation_pct"] is None
     assert profile["qualification_effect"] == "NONE"
