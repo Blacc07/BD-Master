@@ -140,8 +140,7 @@ def resolve_network_id(value: str | None) -> str | None:
 
 def get_chain(network_id: str) -> Chain | None:
     """Resolve by canonical network ID; ticker symbols are never identifiers."""
-    resolved = resolve_network_id(network_id)
-    return CHAIN_BY_ID.get(resolved) if resolved else None
+    return CHAIN_BY_ID.get(network_id)
 
 
 def registry_summary() -> dict:
