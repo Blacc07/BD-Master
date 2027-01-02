@@ -560,7 +560,11 @@ def research_token_project_prospects(
             "market_gap_assessment": market_gap,
             "service_opportunities": opportunities,
             "buying_intent_signals": buying_intent_signals,
-            "buying_intent_signal_count": len(buying_intent_signals),
+            "buying_intent_assessment_count": len(buying_intent_signals),
+            "buying_intent_signal_count": sum(
+                signal.get("classification") not in (None, "NO_DEMONSTRATED_NEED")
+                for signal in buying_intent_signals if isinstance(signal, dict)
+            ),
             "buyer_readiness": assess_buyer_readiness(readiness_pages),
             "market_quality_profile": market_quality_profile,
             "decision_maker_candidates": decision_maker_candidates[:30],
@@ -648,7 +652,12 @@ def research_token_project_prospects(
         "contact_channels_found": contact_channels_found,
         "prospect_count": len(prospects),
         "service_opportunity_counts": opportunity_counts,
-        "buying_intent_signal_count": sum(len(item.get("buying_intent_signals", [])) for item in projects),
+        "buying_intent_assessment_count": sum(
+            item.get("buying_intent_assessment_count", 0) for item in projects
+        ),
+        "buying_intent_signal_count": sum(
+            item.get("buying_intent_signal_count", 0) for item in projects
+        ),
         "buyer_readiness_profiles_built": len(projects),
         "market_quality_profiles_built": len(projects),
         "projects_with_market_history": sum(bool(item.get("market_quality_profile", {}).get("history_available")) for item in projects),
