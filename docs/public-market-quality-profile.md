@@ -12,7 +12,7 @@ Each observation retains its retrieval timestamp, source URL, verification and f
 
 Public spot order-book snapshots calculate spread and bid-side, ask-side, and two-sided quote notional within 50, 100, and 200 basis points of the mid-price. The measurement is an instantaneous snapshot, not a 24-hour statistic.
 
-Where a candidate is associated with a CEX pair by ticker symbol only, the report explicitly marks the mapping `SYMBOL_ONLY_UNVERIFIED`. Such a snapshot is context for review, not verified issuer-owned trading activity, and must not be represented as a verified project metric.
+Where a candidate is associated with a CEX pair by ticker symbol only, the report explicitly marks the mapping `SYMBOL_ONLY_UNVERIFIED`. Such a snapshot is context for review, not verified issuer-owned trading activity, and must not be represented as a verified project metric. If a caller explicitly supplies a quote-currency trade notional, the order-book reader estimates buy/sell VWAP slippage versus mid-price from visible levels only; it does not extrapolate beyond available depth. Without that notional, slippage remains `UNKNOWN`.
 
 ## DEX and CEX measurements stay separate
 
