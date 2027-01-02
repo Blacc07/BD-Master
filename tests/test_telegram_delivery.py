@@ -605,9 +605,9 @@ def test_owner_report_displays_slippage_only_for_explicit_trade_notional():
 
 def test_company_delivery_sends_only_newly_persisted_identity_candidates_and_signals(monkeypatch):
     sent = []
-    monkeypatch.setattr(delivery, "send_telegram_message", lambda token, chat, message: (
-        sent.append(message) or {"sent": True, "message_id": len(sent)},
-    ))
+    monkeypatch.setattr(delivery, "send_telegram_message", lambda token, chat, message:
+        sent.append(message) or {"sent": True, "message_id": len(sent)}
+    )
     company = lambda name, domain_id: {
         "company_name": name,
         "official_website": f"https://{name.lower().replace(' ', '')}.example",
