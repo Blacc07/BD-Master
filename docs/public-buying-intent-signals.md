@@ -90,3 +90,12 @@ The owner Telegram message now presents service-relevant market findings,
 CEX spread/depth context, buying-intent evidence, decision-maker candidates,
 and public contact channels as separate sections. It explicitly labels
 unverified evidence and continues to state that no outreach is sent.
+
+
+Public RSS and free public-web discovery signals are also classified when
+returned by the discovery CLI and when a company-linked RSS signal is assessed
+for corroboration. RSS publication dates are parsed only when an explicit
+timezone-bearing date is available; web-search results without publication
+metadata remain UNDATED_NEEDS_REVIEW when they contain request language. The
+title/summary excerpt remains a discovery lead and is not a substitute for
+opening and verifying the underlying publisher article.
