@@ -295,16 +295,21 @@ def test_prospect_message_summarizes_30_day_market_history_without_cross_venue_a
                 "median_value": "100000",
                 "change_pct_first_to_last": -10.0,
                 "unit": "USD",
-                "volume_consistency_status": "MEASURABLE",
-                "coefficient_of_variation_pct": 8.25,
-                "observations": [{"source_url": "https://data.example.org/volume"}],
+                "provider_id": "dexscreener",
+                "freshness_statuses": ["FRESH", "STALE"],
+                "observations": [{
+                    "source_url": "https://data.example.org/volume",
+                    "period_start": "2027-01-01T10:00:00+00:00",
+                    "period_end": "2027-01-02T10:00:00+00:00",
+                }],
             }],
         },
     })
     assert "30-DAY MARKET HISTORY — EXACT ASSET, VENUE-SEPARATED" in message
     assert "Samples: 3 across 11.0 days" in message
-    assert "Volume history: MEASURABLE" in message
-    assert "Volume variability (coefficient of variation): 8.25%" in message
+    assert "dexscreener" in message
+    assert "Stored freshness: FRESH, STALE" in message
+    assert "Latest measurement window:" in message
     assert "https://data.example.org/volume" in message
 
 
@@ -314,3 +319,42 @@ def test_prospect_message_marks_absent_market_history_unknown_not_zero():
         "market_quality_profile": {"metric_groups": [], "history_available": False},
     })
     assert "No stored exact-asset history found; this is UNKNOWN, not zero." in message
+
+
+
+def test_prospect_message_includes_readiness_evidence_and_explicit_unknowns():
+    message = delivery.format_prospect_message({
+        "project_name": "Example",
+        "buyer_readiness": {
+            "dimensions": {
+                "investors_raise": {
+                    "status": "OBSERVED_UNREVIEWED",
+                    "evidence": [{
+                        "excerpt": "The project raised a seed round from Example Ventures.",
+                        "source_url": "https://example.org/funding",
+                    }],
+                },
+                "budget": {"status": "UNKNOWN", "evidence": []},
+            },
+        },
+    })
+    assert "PUBLIC BUYER-READINESS EVIDENCE — NOT A SCORE" in message
+    assert "investors_raise: OBSERVED_UNREVIEWED" in message
+    assert "The project raised a seed round" in message
+    assert "budget: UNKNOWN" in message
+    assert "no readiness score" in message
+
+
+def test_prospect_message_includes_decision_maker_proof_excerpt():
+    message = delivery.format_prospect_message({
+        "project_name": "Example",
+        "decision_maker_candidates": [{
+            "full_name": "Jane Example",
+            "observed_title": "Head of Markets",
+            "source_excerpt": "Jane Example — Head of Markets at Example Protocol.",
+            "role_status": "UNKNOWN",
+            "decision_authority_status": "UNKNOWN",
+            "source_url": "https://example.org/team",
+        }],
+    })
+    assert "Proof excerpt: Jane Example — Head of Markets" in message
