@@ -129,3 +129,11 @@ def test_public_discovery_signal_on_http_source_is_rejected_not_classified():
     assert result["classification"] is None
     assert result["source_status"] == "REJECTED"
     assert result["qualification_effect"] == "NONE"
+
+
+
+def test_ambiguous_liquidity_provider_request_is_not_assigned_to_one_service():
+    result = observe("We are seeking a liquidity provider.")
+    assert result["classification"] == "NO_DEMONSTRATED_NEED"
+    assert result["service"] is None
+    assert set(result["detected_services"]) == {"market_making", "cex_dex_liquidity"}
