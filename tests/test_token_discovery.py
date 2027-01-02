@@ -209,6 +209,10 @@ def test_binance_public_orderbook_calculates_spread_and_one_percent_depth():
     assert result["bid_notional_within_1pct_usd"] == 9900
     assert result["ask_notional_within_1pct_usd"] == 8080
     assert result["total_notional_within_1pct_usd"] == 17980
+    assert result["bid_quote_notional_within_50bps"] == 0
+    assert result["ask_quote_notional_within_50bps"] == 0
+    assert result["total_quote_notional_within_100bps"] == 17980
+    assert result["total_quote_notional_within_200bps"] == 26965
     assert result["depth_band"] == "THIN"
     assert result["qualification_effect"] == "NONE"
 
