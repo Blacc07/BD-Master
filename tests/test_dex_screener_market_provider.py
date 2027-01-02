@@ -382,3 +382,27 @@ def test_discovery_chain_slugs_normalize_to_repository_network_ids():
     assert canonical_network_id("avalanche") == "eip155:43114"
     assert canonical_network_id("optimism") == "eip155:10"
     assert canonical_network_id("solana") == "solana"
+
+
+def test_provider_does_not_attach_links_from_case_variant_solana_base_token():
+    class CaseVariantBasePairs:
+        def fetch_pairs(self, chain_id, token_address):
+            return {
+                "observed_at": "2026-12-29T12:00:00+00:00",
+                "source_url": "https://api.dexscreener.com/token-pairs/v1/solana/example",
+                "pairs": [{
+                    "chain_id": "solana",
+                    "base_token": {"address": token_address.swapcase()},
+                    "quote_token": {"address": token_address},
+                    "pair_address": "wrong-base",
+                    "dex_id": "test",
+                    "price_usd": 1,
+                    "info": {"websites": [{"url": "https://wrong-project.example"}]},
+                }],
+            }
+
+    mint = "So11111111111111111111111111111111111111112"
+    provider = DexScreenerMarketDataProvider(CaseVariantBasePairs())
+    rows = provider.fetch_observations("solana", mint)
+    assert rows
+    assert provider.link_metadata_by_asset.get(("solana", mint)) is None
