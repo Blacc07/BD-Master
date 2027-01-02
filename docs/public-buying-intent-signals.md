@@ -119,3 +119,27 @@ history, the dossier states that the history is unavailable rather than
 pretending a zero-volume result.
 
 Market-history samples are also kept separate by source URL and provider ID, so multiple pools or provider feeds on one venue are not silently combined.
+
+
+## Market history and owner report
+
+Persisted token discovery records a free, public DEX Screener snapshot for each
+exact network-and-token-address candidate before loading its history. The
+provider's observations retain venue, provider, source URL, retrieval time,
+unit, verification state and measurement period. Twenty-four-hour volume and
+transaction metrics carry their 24-hour measurement window; point-in-time
+metrics carry a point-in-time window.
+
+The market-history profile reports the last 30 days separately by provider,
+venue, metric and unit. It displays the actual sample count, coverage, latest,
+minimum, maximum, median and first-to-last change. It does not assign a
+consistency grade or impose a minimum-sample threshold. A stored STALE flag
+does not erase a valid historical sample; freshness remains visible alongside
+the historical observation. DEX pool liquidity/TVL is never combined with CEX
+order-book depth.
+
+The owner Telegram summary shows the seven readiness dimensions as independent
+OBSERVED_UNREVIEWED or UNKNOWN evidence, with excerpts and source links. It
+shows decision-maker proof excerpts and leaves current role and authority
+unverified until reviewed. No buyer-readiness score or buying-intent score is
+created.
