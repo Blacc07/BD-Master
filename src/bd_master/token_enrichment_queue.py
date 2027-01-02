@@ -65,6 +65,57 @@ def _identity(candidate: dict[str, Any]) -> tuple[str, str] | None:
     return chain, address
 
 
+def _merge_candidate_metadata(existing: dict, incoming: dict) -> tuple[dict, bool]:
+    """Merge newly observed token metadata and detect new first-party/contact routes."""
+    merged = dict(existing)
+    materially_enriched = False
+    for key in ("token_name", "token_symbol", "description", "project_url", "official_website", "website"):
+        old, new = merged.get(key), incoming.get(key)
+        if (not isinstance(old, str) or not old.strip()) and isinstance(new, str) and new.strip():
+            merged[key] = new.strip()
+            if key in {"project_url", "official_website", "website"}:
+                materially_enriched = True
+
+    old_links = merged.get("links") if isinstance(merged.get("links"), list) else []
+    new_links = incoming.get("links") if isinstance(incoming.get("links"), list) else []
+    seen = {
+        (str(item.get("type") or "").casefold(), str(item.get("url") or "").casefold(),
+         str(item.get("handle") or "").casefold())
+        for item in old_links if isinstance(item, dict)
+    }
+    links = list(old_links)
+    for item in new_links:
+        if not isinstance(item, dict):
+            continue
+        key = (str(item.get("type") or "").casefold(), str(item.get("url") or "").casefold(),
+               str(item.get("handle") or "").casefold())
+        if key in seen:
+            continue
+        seen.add(key)
+        links.append(item)
+        kind = key[0]
+        if kind in {"website", "web", "official_website", "homepage", "telegram", "discord",
+                    "twitter", "x", "linkedin"}:
+            materially_enriched = True
+    if links:
+        merged["links"] = links[:30]
+
+    for key in ("signals", "source_urls"):
+        old_values = merged.get(key) if isinstance(merged.get(key), list) else []
+        new_values = incoming.get(key) if isinstance(incoming.get(key), list) else []
+        merged[key] = list(dict.fromkeys([*old_values, *new_values]))
+
+    old_metrics = merged.get("market_observations")
+    new_metrics = incoming.get("market_observations")
+    if isinstance(old_metrics, dict) or isinstance(new_metrics, dict):
+        metrics = dict(old_metrics) if isinstance(old_metrics, dict) else {}
+        for key, value in (new_metrics.items() if isinstance(new_metrics, dict) else []):
+            if metrics.get(key) is None and value is not None:
+                metrics[key] = value
+        merged["market_observations"] = metrics
+    return merged, materially_enriched
+
+
 def enqueue_token_candidates(
     database_path: str | Path,
     candidates: list[dict],
@@ -75,7 +126,7 @@ def enqueue_token_candidates(
     if not isinstance(candidates, list):
         raise ValueError("candidates must be a list")
     observed = _timestamp(discovered_at)
-    inserted = refreshed = skipped = 0
+    inserted = refreshed = requeued = skipped = 0
     connection = _connect(database_path)
     try:
         connection.execute("BEGIN IMMEDIATE")
@@ -102,16 +153,41 @@ def enqueue_token_candidates(
             if cursor.rowcount:
                 inserted += 1
             else:
-                # Keep completed records completed. Refresh metadata only for work
-                # that is still pending, so a new observation cannot reset the FIFO.
-                cursor = connection.execute("""
-                    UPDATE token_project_enrichment_queue
-                    SET candidate_json=?,last_seen_at=?
-                    WHERE chain_id=? AND token_address=? AND status='PENDING'
-                """, (encoded, observed, chain, address))
-                refreshed += cursor.rowcount
+                existing_row = connection.execute("""
+                    SELECT candidate_json,status
+                    FROM token_project_enrichment_queue
+                    WHERE chain_id=? AND token_address=?
+                """, (chain, address)).fetchone()
+                if existing_row is None:
+                    continue
+                try:
+                    existing_candidate = json.loads(existing_row["candidate_json"])
+                except (TypeError, json.JSONDecodeError):
+                    existing_candidate = {}
+                merged_candidate, materially_enriched = _merge_candidate_metadata(
+                    existing_candidate, candidate,
+                )
+                merged_encoded = json.dumps(
+                    merged_candidate, ensure_ascii=False, sort_keys=True,
+                    allow_nan=False, default=_json_default,
+                )
+                if existing_row["status"] == "PENDING":
+                    cursor = connection.execute("""
+                        UPDATE token_project_enrichment_queue
+                        SET candidate_json=?,last_seen_at=?
+                        WHERE chain_id=? AND token_address=? AND status='PENDING'
+                    """, (merged_encoded, observed, chain, address))
+                    refreshed += cursor.rowcount
+                elif existing_row["status"] == "ENRICHED" and materially_enriched:
+                    cursor = connection.execute("""
+                        UPDATE token_project_enrichment_queue
+                        SET candidate_json=?,last_seen_at=?,discovered_at=?,
+                            status='PENDING',claimed_at=NULL
+                        WHERE chain_id=? AND token_address=? AND status='ENRICHED'
+                    """, (merged_encoded, observed, observed, chain, address))
+                    requeued += cursor.rowcount
         connection.commit()
-        return {"inserted": inserted, "refreshed_pending": refreshed, "skipped": skipped}
+        return {"inserted": inserted, "refreshed_pending": refreshed, "requeued_enriched": requeued, "skipped": skipped}
     except BaseException:
         connection.rollback()
         raise
