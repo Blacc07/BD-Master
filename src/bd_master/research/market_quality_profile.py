@@ -1,0 +1,157 @@
+"""Thirty-day, venue-separated market history summaries.
+
+This module reports observed market-data coverage and descriptive statistics only.
+It does not score a buyer, infer procurement, or merge DEX TVL with CEX depth.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
+from statistics import median
+
+
+def _aware(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
+def build_market_quality_profile(
+    observations: list[dict] | None,
+    *,
+    network_id: str,
+    asset_identifier: str,
+    as_of: datetime | None = None,
+    window_days: int = 30,
+) -> dict:
+    """Summarize exact-asset, venue-specific observations inside a rolling window."""
+    if not isinstance(observations, list):
+        raise ValueError("observations must be a list")
+    if not isinstance(network_id, str) or not network_id.strip():
+        raise ValueError("network_id is required")
+    if not isinstance(asset_identifier, str) or not asset_identifier.strip():
+        raise ValueError("asset_identifier is required")
+    if isinstance(window_days, bool) or not isinstance(window_days, int) or not 1 <= window_days <= 90:
+        raise ValueError("window_days must be between 1 and 90")
+    now = as_of or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("as_of must be timezone-aware")
+    now = now.astimezone(timezone.utc)
+    start = now - timedelta(days=window_days)
+
+    grouped: dict[tuple[str, str, str], list[dict]] = {}
+    excluded = {"wrong_identity": 0, "invalid_timestamp": 0, "outside_window": 0,
+                "unavailable_or_stale": 0, "missing_value": 0}
+    for row in observations:
+        if not isinstance(row, dict):
+            continue
+        if row.get("network_id") != network_id or row.get("asset_identifier") != asset_identifier:
+            excluded["wrong_identity"] += 1
+            continue
+        observed_at = _aware(row.get("retrieved_at"))
+        if observed_at is None:
+            excluded["invalid_timestamp"] += 1
+            continue
+        if observed_at < start or observed_at > now + timedelta(minutes=5):
+            excluded["outside_window"] += 1
+            continue
+        if row.get("freshness_status") in {"STALE", "UNAVAILABLE"}:
+            excluded["unavailable_or_stale"] += 1
+            continue
+        if row.get("metric_value") is None:
+            excluded["missing_value"] += 1
+            continue
+        try:
+            value = Decimal(str(row["metric_value"]))
+        except (InvalidOperation, TypeError, ValueError):
+            excluded["missing_value"] += 1
+            continue
+        if not value.is_finite():
+            excluded["missing_value"] += 1
+            continue
+        venue = row.get("venue_id")
+        metric = row.get("metric_name")
+        unit = row.get("unit")
+        if not all(isinstance(item, str) and item.strip() for item in (venue, metric, unit)):
+            excluded["missing_value"] += 1
+            continue
+        grouped.setdefault((venue, metric, unit), []).append({
+            "observed_at": observed_at,
+            "value": value,
+            "source_url": row.get("source_url"),
+            "verification_status": row.get("verification_status", "UNKNOWN"),
+            "period_start": row.get("period_start"),
+            "period_end": row.get("period_end"),
+            "methodology": row.get("methodology", ""),
+        })
+
+    metric_groups = []
+    for (venue, metric, unit), rows in sorted(grouped.items()):
+        rows.sort(key=lambda item: item["observed_at"])
+        values = [item["value"] for item in rows]
+        first, last = rows[0]["observed_at"], rows[-1]["observed_at"]
+        span_days = (last - first).total_seconds() / 86400
+        change_pct = None
+        if len(values) >= 2 and values[0] != 0:
+            change_pct = float((values[-1] - values[0]) / abs(values[0]) * Decimal(100))
+        group = {
+            "venue_id": venue,
+            "metric_name": metric,
+            "unit": unit,
+            "sample_count": len(rows),
+            "first_observed_at": first.isoformat(),
+            "last_observed_at": last.isoformat(),
+            "coverage_days": round(span_days, 2),
+            "latest_value": str(values[-1]),
+            "minimum_value": str(min(values)),
+            "maximum_value": str(max(values)),
+            "median_value": str(median(values)),
+            "change_pct_first_to_last": change_pct,
+            "verification_statuses": sorted({item["verification_status"] for item in rows}),
+            "observations": [
+                {
+                    "observed_at": item["observed_at"].isoformat(),
+                    "value": str(item["value"]),
+                    "source_url": item["source_url"],
+                    "verification_status": item["verification_status"],
+                    "period_start": item["period_start"],
+                    "period_end": item["period_end"],
+                    "methodology": item["methodology"],
+                }
+                for item in rows
+            ],
+        }
+        if "volume" in metric.casefold():
+            group["volume_consistency_status"] = (
+                "MEASURABLE" if len(rows) >= 3 and span_days >= 7
+                else "INSUFFICIENT_HISTORY"
+            )
+        metric_groups.append(group)
+
+    return {
+        "record_type": "THIRTY_DAY_MARKET_QUALITY_PROFILE",
+        "network_id": network_id,
+        "asset_identifier": asset_identifier,
+        "window_days": window_days,
+        "window_start": start.isoformat(),
+        "window_end": now.isoformat(),
+        "metric_group_count": len(metric_groups),
+        "history_available": bool(metric_groups),
+        "metric_groups": metric_groups,
+        "excluded_observation_counts": excluded,
+        "venue_metrics_are_not_aggregated": True,
+        "dex_amm_tvl_is_separate_from_cex_orderbook_depth": True,
+        "interpretation": (
+            "Descriptive, source-attributed market history only. One sample or "
+            "short coverage is insufficient to infer 30-day consistency. Missing "
+            "data remains unknown; venue-specific metrics are never combined."
+        ),
+        "qualification_effect": "NONE",
+        "outreach_authorized": False,
+    }
